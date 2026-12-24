@@ -169,6 +169,48 @@ static void icall_dump(void) {
   for (int k = 0; k < m; k++) icalls[v[k]].last = icalls[v[k]].n;
 }
 
+// From now on every call through a pointer reaches rc32_icall, and f sees it.
+static void icall_trace(void (*f)(rc_ctx *c, uint32_t g)) {
+  rc32_icall_trace = f;
+  memset(rc32_lookup_cache, 0, sizeof rc32_lookup_cache);
+  rc32_lookup_cache[0] = 1ull << 32 | RC32_LOOKUP_NONE;  // (address 0's: rc32_image_add)
+}
+
+// --- LP_PROF_CALLS=FILE: what the game's calls through a pointer reach ---------------------------
+// Which function was called from where, how often: "RETURN-ADDRESS FUNCTION CALLS" a line, the whole run's, written every
+// 10 seconds. tools/ws7/recomp/build/likely.py makes tools/targets/win-x86/likely.map of such files. The program has to be
+// built with RC_LIKELY=0, or the calls that the map has already don't come here.
+#define PAIR_N (1u << 17)
+static struct { uint64_t pair, n; } *pairs;
+static uint32_t pair_lo, pair_hi;  // the game's image
+
+static void pair_note(rc_ctx *c, uint32_t g) {
+  uint32_t ret = w32_rd32((uint32_t)c->r[4]);
+  if (ret < pair_lo || ret >= pair_hi || g < pair_lo || g >= pair_hi) return;
+  uint64_t p = (uint64_t)ret << 32 | g;
+  for (uint32_t i = 0, s = (uint32_t)(p * 0x9e3779b97f4a7c15ull >> 47); i < 64; i++, s = (s + 1) % PAIR_N) {
+    uint64_t have = 0;
+    if (__atomic_load_n(&pairs[s].pair, __ATOMIC_RELAXED) == p ||
+        __atomic_compare_exchange_n(&pairs[s].pair, &have, p, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED) || have == p) {
+      __atomic_fetch_add(&pairs[s].n, 1, __ATOMIC_RELAXED);
+      return;
+    }
+  }
+}
+static void *pair_dump(void *file) {
+  while (!(pair_lo = rc32_image_base(0))) usleep(1000);
+  pair_hi = pair_lo + w32_rd32(pair_lo + w32_rd32(pair_lo + 0x3c) + 0x50);
+  icall_trace(pair_note);
+  for (;;) {
+    sleep(10);
+    FILE *f = fopen(file, "w");
+    for (uint32_t k = 0; f && k < PAIR_N; k++)
+      if (pairs[k].pair) fprintf(f, "%x %x %llu\n", (uint32_t)(pairs[k].pair >> 32), (uint32_t)pairs[k].pair, (unsigned long long)pairs[k].n);
+    if (f) fclose(f);
+  }
+  return 0;
+}
+
 static int prof_cmp(const void *a, const void *b) {
   const prof_ent *x = *(prof_ent *const *)a, *y = *(prof_ent *const *)b;
   uint64_t dx = x->n - x->last, dy = y->n - y->last;
@@ -194,10 +236,7 @@ static void *prof_dump(void *arg) {
     for (int k = 0; k < m; k++) v[k]->last = v[k]->n;
     pthread_mutex_unlock(&prof_mu);
     if (round == 1) fnames_scan();
-    if (round == 1) {
-      rc32_icall_trace = icall_note;
-      memset(rc32_lookup_cache, 0, sizeof rc32_lookup_cache);   // from now on every call reaches rc32_icall
-    }
+    if (round == 1) icall_trace(icall_note);
     else icall_dump();
     const char *nw = getenv("LP_PROF_NEW");
     if (nw && round >= atoi(nw)) icall_new_log = 1;
@@ -362,5 +401,10 @@ void w32_init(void) {
     prof = calloc(PROF_N, sizeof *prof);
     pthread_t th;
     if (prof && !pthread_create(&th, 0, prof_dump, 0)) pthread_detach(th);
+  }
+  const char *f = getenv("LP_PROF_CALLS");
+  if (f && *f && (pairs = calloc(PAIR_N, sizeof *pairs))) {
+    pthread_t th;
+    if (!pthread_create(&th, 0, pair_dump, (void *)(uintptr_t)f)) pthread_detach(th);
   }
 }

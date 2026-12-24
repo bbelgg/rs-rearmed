@@ -148,13 +148,14 @@ int rc32_left_out(uint32_t g);
 _Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g);
 extern void (*rc32_end_run)(int code);
 // rc32_lookup's cache (rc32_image.c), and an indirect call through it at the call site: a branch of its own for each
-// site for the predictor, where rc32_icall has one for all of them. Whatever isn't a hit goes to rc32_icall.
+// site for the predictor, where rc32_icall has one for all of them. Whatever isn't a hit goes to rc32_icall. (An empty
+// entry is no hit: it has address 0, whose own entry never is empty.)
 #define RC32_LOOKUP_BITS 16
 #define RC32_LOOKUP_NONE 0x7fffffffu
 extern uint64_t rc32_lookup_cache[1u << RC32_LOOKUP_BITS];
 #define RC32_ICALL(c, g) do { uint32_t g_ = (g); \
     uint64_t e_ = __atomic_load_n(&rc32_lookup_cache[(g_ * 2654435761u) >> (32 - RC32_LOOKUP_BITS)], __ATOMIC_RELAXED); \
-    if (__builtin_expect((uint32_t)(e_ >> 32) == g_ && e_ && (uint32_t)e_ != RC32_LOOKUP_NONE, 1)) \
+    if (__builtin_expect((uint32_t)(e_ >> 32) == g_ && (uint32_t)e_ != RC32_LOOKUP_NONE, 1)) \
       ((rc_fn)(uintptr_t)((const char *)(uintptr_t)rc32_lookup + (int32_t)(uint32_t)e_))(c); \
     else rc32_icall(c, g_); } while (0)
 // When set, rc32_icall reports every target to it first (diagnostics: LP_PROF_IMPORTS).

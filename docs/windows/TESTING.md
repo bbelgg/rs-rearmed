@@ -1075,6 +1075,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_THREAD_CPU=S` | Each thread's CPU over the last S seconds, by name (`w32 game`, `w32 thread <start address>`). Also a line of what has gone of the guest's memory: the arena, what the heap has of it, `VirtualAlloc` and `VirtualFree`, threads made, handles open, and GL programs. |
 | `LP_PROF_IMPORTS=S` | Import calls and indirect-call targets per interval. |
 | `LP_PROF_NEW=N` | Indirect-call targets seen for the first time, from profile round N on. |
+| `LP_PROF_CALLS=FILE` | What each call through a pointer reached, and how often: what `tools/targets/win-x86/likely.map` is made of ([how](../../tools/targets/README.md#likely-calls)). |
 | `LP_DUMP_WAITS=S` | Each guest thread's pending wait, its handles and their state, every S seconds. |
 | `RC32_LOG_RAISE=N` | The first N guest exceptions: code, C++ type, and guest and host stack. |
 | `LP_SHADER_LOG=DIR` | A line in `DIR/log.tsv` per shader created and program linked. The bytecode goes in `DIR/sm`, and the GLSL in `DIR/glsl` ([Shaders of a run](#shaders-of-a-run)). |

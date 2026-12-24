@@ -85,7 +85,7 @@ def hook_tables_hash():
     leave a new point without its call, or an old one calling another's hooks."""
     tables = os.path.join(ROOT, "tools", "targets")
     return tree_hash([os.path.join(tables, "names", n + ".list") for n in ("hooks", "relaxed", "edits", "mids")] +
-                     [os.path.join(tables, TARGET, n + ".map") for n in ("symbols", "relaxed", "edits", "mids")] +
+                     [os.path.join(tables, TARGET, n + ".map") for n in ("symbols", "relaxed", "edits", "mids", "likely")] +
                      [os.path.join(tables, "targets.py")])
 
 
@@ -554,6 +554,7 @@ class Unit:
             k["lean"] = [sha256_file(f) for f in (*self.drop, FALSE_RELOCS)] if self.drop else True
         if sys.platform != "darwin":
             k["cc"] = host_cc()  # build.ninja names it: another $CC is another translation (on the Mac, always clang)
+        k.update({v: os.environ[v] for v in ("RC_FORMS", "RC_LIKELY") if os.environ.get(v)})  # (docs/recompiler/README.md)
         return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
 
     def lib_key(self, tkey, headers=None):

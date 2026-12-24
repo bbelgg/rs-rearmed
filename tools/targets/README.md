@@ -19,6 +19,7 @@ tools/targets/
     relaxed.map      ADDRESS [+calls] WHY                   relaxed functions relaxed.list doesn't name (xlat/relaxed.py)
     false_relocs.map ADDRESS...                             words its rebuilt relocation table has that are no
                                                             addresses (docs/recompiler, PE images)
+    likely.map       RETURN-ADDRESS  FUNCTION... [...]      what calls through a pointer mostly reach (below)
   names/             shared by every target
     overrides/*.list the functions each override module replaces: the Mac's modules, and win32.list, Learn &
                      Play's built-in fixes (`NAME wrap`: kept translated beside the native one)
@@ -237,6 +238,23 @@ That address is the game's, and the build doesn't warn. Until 2026-11-27, the Ma
 tuning's expected pitch, group `seven_string`) sent every bass string 0-3 into the game's code this way.
 
 Lay a replacement out with no such branch. `test_targets.py` checks for one, with capstone.
+
+## Likely calls
+
+`win-x86/likely.map` says what the busiest of the game's calls through a pointer mostly reach: a call's return address,
+then the functions, the most called first, and `...` where many of its calls go elsewhere. At such a call the translator
+compares the pointer with them before anything is looked up ([recompiler](../../docs/recompiler/README.md#decode-and-memory)).
+
+It is a hint. A wrong line or a missing one changes how long something takes, never what it does. So nothing has to be added
+here for a new fix or hook point.
+
+To make it again, on Linux:
+
+1. Translate the game with `RC_LIKELY=0` in the environment, so that every such call is looked up.
+2. Play what should count, each run with `LP_PROF_CALLS=FILE`.
+3. `python3 tools/ws7/recomp/build/likely.py --keep MAP FILE... > NEW`, then put the new file in the old one's place.
+
+A new map is a new translation for every player, half an hour on their PC: change it with something else that needs one.
 
 ## Adding a game function, global or field
 

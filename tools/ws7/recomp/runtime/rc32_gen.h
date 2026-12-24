@@ -66,6 +66,10 @@ int _setjmp(void *) __attribute__((returns_twice));
 #define RC_MR(r, d) (M_ + (r) + (uint64_t)(int64_t)(int32_t)(d))
 #endif
 
+// A call that reaches the runtime's look-up is a rare one in the generated code (Translator32.call_pointer): the compiler
+// puts it, and what leads to it alone, out of the way of the rest
+void rc32_icall(rc_ctx *c, uint32_t g) __attribute__((cold));
+
 // `rep movs` from s to d, host addresses, d not inside what is copied: n bytes at once. Upwards, so that a copy down over
 // its own source is as the instruction's (memmove). The game's are mostly a matrix or another small structure: a size the
 // compiler knows, and then it is a few loads and stores in place

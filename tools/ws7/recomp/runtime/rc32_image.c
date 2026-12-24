@@ -53,6 +53,7 @@ int rc32_tls_images(const rc32_tls_image **out) {
 rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);
 rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len) {
   if (rc32_mem_init()) return 0;
+  rc32_lookup_cache[0] = 1ull << 32 | RC32_LOOKUP_NONE;  // address 0's: 1, which has another one (RC32_ICALL)
   if (nimages == MAX_IMAGES) { fprintf(stderr, "rc32: too many images\n"); return 0; }
   long n = (long)len;
   if (n < 0x40 || d[0] != 'M' || d[1] != 'Z') return 0;

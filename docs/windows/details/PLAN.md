@@ -366,6 +366,15 @@ Being looked into, with no promise of if or when:
   1. Build the Mac edition's `bink2` target as `libRSBink.dylib`, and put it beside the program.
   2. Compare it with the DLL (`bink_probe`, [testing](../TESTING.md)), and play the credits and a lesson's video.
   3. Have the build make the library, and leave the DLL out, as for D3DX.
+- **The faster C on a Mac, an iPhone and an iPad.** On Linux the translation has forms that take a tenth off the game's own
+  thread ([Linux](../../linux/details/PERFORMANCE.md#learn--plays-route), not released). A translation made on a Mac keeps
+  the ones it had ([the Mac's forms](../../recompiler/README.md#the-macs-forms)). What is owed there:
+  - A build with `RC_FORMS=new` in the environment of the setup, on a Mac and with `ios/build_lp.sh`, and a song and the
+    menus played with it. The recompiler's suites pass with both forms, and for arm64 Linux.
+  - Then the default for every system (`NEW_FORMS` in `tools/ws7/recomp/xlat/spills.py`), and the CPU of a song measured
+    before and after.
+  - What a Mac's translation has of it already, as it isn't behind the switch: the condition bits of the x87 status word
+    are in a byte of their own (`cc` in `rc_fpu`), and a copy of a small known size is done in place.
 - **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
   already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
   inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not

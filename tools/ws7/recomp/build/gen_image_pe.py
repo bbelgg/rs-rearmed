@@ -33,6 +33,8 @@ Usage: venv/bin/python -I gen_image_pe.py IMAGE OUTDIR [options]
   --inner JSON      edits and mid points (xlat/inner.py) in place of the target's, for the tests
                     (test/x86/innercases.py): {"edits": [[addr, group, "LEN:CHECK", "EDIT"]], "mids": [[addr,
                     point, [continuation addrs], name]]}, the edits as edits.map has them
+  --likely FILE     what calls through a pointer mostly reach, in place of the target's likely.map (the tests: test/x86/
+                    spillcases.py)
   --module NAME     an image that shares the process with others (a DLL beside the game):
                     every global this tree defines is prefixed NAME_ (NAME_rc32_table,
                     NAME_rc32_imports, NAME_rc32_mod, NAME_I_<slot>), so several trees link into
@@ -84,7 +86,7 @@ _tr = None
 
 
 def _init(img, funcs, resume, flag_callees, data_code, wrappers, prefix="", inline_interlocked=False, inner=None,
-          hooks=(), not_relocs=()):
+          hooks=(), not_relocs=(), likely=None):
     global _tr
     from xlat.x86_32 import Translator32
     _tr = Translator32(img, functions=funcs, wrappers=wrappers, not_relocs=not_relocs)
@@ -94,6 +96,7 @@ def _init(img, funcs, resume, flag_callees, data_code, wrappers, prefix="", inli
     # always called, never translated in place (stack_check): a hook point, whose hooks run around the call, and a
     # function an override module defines or wraps
     _tr.keep_calls = set(hooks)
+    _tr.likely = likely or {}
     _tr.resume = resume
     _tr.flag_callees = flag_callees
     _tr.set_data_code(data_code)
@@ -164,6 +167,25 @@ def inner_tables(target):
         return targets.inner_points(targets.Target(target), targets.name_lists())
     except targets.TargetError as e:
         sys.exit("gen_image_pe.py: %s" % e)
+
+
+def likely_calls(target, path=None):
+    """{return address: ([functions], others)} of the target's likely.map (or of the file path): what the game's calls
+    through a pointer mostly reach, and whether many reach something else (`...` at the line's end). The translator
+    compares the pointer with these first (Translator32.call_pointer). It is a guess that costs little when it is wrong, so
+    a site or a function the translation hasn't is no error. RC_LIKELY=0 in the environment leaves the map out, and so do
+    a Mac's forms (spills.NEW_FORMS)."""
+    if not path and (not NEW_FORMS or os.environ.get("RC_LIKELY") == "0"):
+        return {}
+    path = path or os.path.join(RECOMP, "..", "..", "targets", target, "likely.map")
+    out = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            for ln in f:
+                w = ln.partition("#")[0].split()
+                if w:
+                    out[int(w[0], 16)] = [int(a, 16) for a in w[1:] if a != "..."], w[-1] == "..."
+    return out
 
 
 def check_inner(inner, placed, tables):
@@ -276,6 +298,7 @@ def main():
     ap.add_argument("--target", default=None)
     ap.add_argument("--inner", default=None)
     ap.add_argument("--no-gaps", dest="gaps", action="store_false")
+    ap.add_argument("--likely", default=None)
     args = ap.parse_args()
     if args.module is not None and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", args.module):
         ap.error("--module: a C identifier")
@@ -351,8 +374,9 @@ def main():
         inner = ({e[0]: (e[1],) + targets.parse_edit(e[2], e[3], "edit %x" % e[0]) + ("edit %x" % e[0],)
                   for e in d.get("edits", [])}, {m[0]: (m[1], m[2], m[3]) for m in d.get("mids", [])})
     placed, table_errors, back = set(), [], []
+    likely = likely_calls(args.target, args.likely) if args.likely or args.target and not P else {}
     with mp.Pool(args.jobs, _init, (args.image, starts, resume, flag_callees, data_code, wrappers, P,
-                                    bool(args.target), inner, set(hooks) | skip | wrap, not_relocs)) as pool:
+                                    bool(args.target), inner, set(hooks) | skip | wrap, not_relocs, likely)) as pool:
         done, total = 0, len(todo)
         while todo:
             for res in pool.imap(_work, [todo[i:i + args.batch] for i in range(0, len(todo), args.batch)]):

@@ -483,7 +483,7 @@ class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
                 continue
             for s in stmts:
                 body.append("  %s  // %x: %s %s" % (s, a, i.mnemonic, i.op_str) if s is stmts[0]
-                            else "  " + s)
+                            else s if s.startswith("L_") else "  " + s)
             # falls through to an address that is not emitted next: jump there
             nxt = a + i.size
             ends = i.mnemonic in ("jmp",) + self.STOP or (

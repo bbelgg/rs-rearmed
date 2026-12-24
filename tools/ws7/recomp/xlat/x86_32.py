@@ -76,7 +76,7 @@ PADDING = {0xcc, 0x90}
 # A call of a function this small is translated in place (inline_body): 2% of the call sites, and a fifth of the calls a
 # menu makes. In place, its registers are the caller's locals: no trip through rc_ctx and back.
 INLINE_INSNS = int(os.environ.get("RC_INLINE_INSNS", "16"))
-INLINE = re.compile(r"^  (.*)RC32_INLINE\(0x([0-9a-f]+), 0x([0-9a-f]+)\);")
+INLINE = re.compile(r"^  (.*?)RC32_INLINE\(0x([0-9a-f]+), 0x([0-9a-f]+)\);")
 DCACHE = 50000   # decoded instructions a translator keeps: 2-3 KB each with Capstone's detail
 # instructions compiled 32-bit code does not contain: a gap piece that decodes to one is data
 JUNK = {"daa", "das", "aaa", "aas", "aam", "aad", "lds", "les", "lfs", "lgs", "lss", "lgdt", "lidt",
@@ -251,6 +251,8 @@ class Translator32(X87Mixin, core.Translator):
         self.flag_callees = set()  # functions whose callers read the flags they leave (find_functions)
         self.inline_interlocked = False  # the game's: the difftest stops at imports (gen_image_pe.py --target)
         self.keep_calls = set()          # functions always called, never inlined at a call site: the hook points
+        self.likely = {}                 # a call through a pointer, by its return address -> the functions it mostly
+                                         # reaches, and whether many go elsewhere (likely.map; {}: nothing is known)
         self._stack_checks = {}
         self._inline = {}                # function -> its body for a call site, or None (inline_body)
         self.gaps, self.more_seeds = gaps, seeds   # find_functions: its last pass, and starts to look at besides
@@ -830,10 +832,32 @@ class Translator32(X87Mixin, core.Translator):
                 self.imports_used.add(slot)
                 out.append("/* %s */ SPILL(); %s%x(c); FILL();" % (self.imports[slot], self.thunk_prefix, slot))
                 return True
-            out.append("{ uint32_t tgt = %s; %s SPILL_CALL(); RC32_ICALL(c, tgt); FILL_CALL(); %s }"
-                       % (self.rd(i, op, 4), self.push4("0x%xu" % ret), self.ret_other(ret)))
+            self.call_pointer(self.rd(i, op, 4), ret, out)
             return True
         return False
+
+    def call_pointer(self, value, ret, out):
+        """A call of the function value points to. Where likely.map has the functions it mostly is, the pointer is
+        compared with each, and the one it is has a call of its own (or is there in place, inline_body): no look-up, whose
+        table is out of the cache more often than not, and nothing for the processor to guess but the compare. Any other is
+        looked up: here (RC32_ICALL) if the map says that many go elsewhere, else in the runtime, as is every call of a
+        site the map hasn't, one that hardly ever runs. The look-up is a third of such a call's code."""
+        push = self.push4("0x%xu" % ret)
+        likely, others = self.likely.get(ret, ((), not self.likely)) if not self.in_edit and spills.MODE != "whole" else ((), True)
+        look = "RC32_ICALL" if others else "rc32_icall"
+        likely = [t for t in likely if t in self.fset and t not in self.flag_callees]
+        here = [] if self.relaxed else [t for t in likely if self.inline_body(t)]
+        calls = "".join("if (%s == 0x%xu) F_%x(c); else " % ("tgt_%x" % ret if here else "tgt", t, t) for t in likely if t not in here)
+        self.callees |= {t for t in likely if t not in here}
+        if not here:
+            out.append("{ uint32_t tgt = %s; %s SPILL_CALL(); %s%s(c, tgt); FILL_CALL(); %s }" % (value, push, calls, look, self.ret_other(ret)))
+            return
+        out.append("; uint32_t tgt_%x = %s; %s" % (ret, value, push))
+        out += ["if (tgt_%x == 0x%xu) goto L_%x_is_%x;" % (ret, t, ret, t) for t in here]
+        out.append("SPILL_CALL(); %s%s(c, tgt_%x); FILL_CALL(); %s" % (calls, look, ret, self.ret_other(ret)))
+        for t in here:
+            out += ["goto L_%x_done;" % ret, "L_%x_is_%x:" % (ret, t), "; RC32_INLINE(0x%x, 0x%x);  // it is" % (t, ret)]
+        out += ["L_%x_done:" % ret, ";"]
 
     def edit_block(self, a, labels):
         self.in_edit = True       # its two variants are compared as text, and one of them may be another call
@@ -895,17 +919,28 @@ class Translator32(X87Mixin, core.Translator):
             self.imports_used |= imports
             out.append("  %s%s, in place: 0x%x, %d instructions" % (m.group(1).rstrip(), s[m.end():], t, n))
             out.append("  { RC32_OWN_FLAGS();" + (" RC32_ENTERS_HERE(0x%xu);" % t if core.TRACE else ""))
+            called = False                # a path of it ends in a call, and that function's `ret`
             for b in body:
                 code, sep, note = b.partition("  // ")
                 code = re.sub(r"\bL_([0-9a-f]+)\b", r"L_\1" + tag, code)
+                was = code
                 code = code.replace("SPILL(); RC32_ICALL(c, tgt); return;", "SPILL_CALL(); RC32_ICALL(c, tgt); FILL_CALL(); goto L_ret%s;" % tag)
                 code = re.sub(r"\bSPILL_CALL\(\); (F_[0-9a-f]+\(c\);) return;", r"SPILL_CALL(); \1 FILL_CALL(); goto L_ret%s;" % tag, code)
-                code = code.replace("SPILL_RET(); return;", ("RC32_LEAVES_HERE(0x%xu); " % t if core.TRACE else "") + "goto L_ret%s;" % tag)
-                if re.search(r"\breturn;", code):
+                leaves = "RC32_LEAVES_HERE(0x%xu); " % t if core.TRACE else ""
+                if spills.NEW_FORMS and "SPILL" not in code.replace("SPILL_RET(); return;", ""):
+                    # its own `ret`: the address is compared here, and rc_ctx needs no copy of it when it is the caller's
+                    code = code.replace("RC32_RET_SAVE();", "{ uint32_t ret_ = RC_LDS(uint32_t, RC_MR(rsp, 0));").replace("SPILL_RET(); return;", (
+                        "%sif (__builtin_expect(ret_ != 0x%xu, 0)) { c->ret_to = ret_; SPILL(); %sreturn; } goto L_out%s; }" % (leaves, ret, self.leave_fn(), tag)))
+                else:
+                    called = called or code != was or "SPILL_RET(); return;" in code
+                    code = code.replace("SPILL_RET(); return;", "%sgoto L_ret%s;" % (leaves, tag))
+                if re.search(r"\breturn;", code.replace("SPILL(); %sreturn; } goto L_out" % self.leave_fn(), "")):
                     raise ValueError("0x%x in place: %s" % (t, code))
                 out.append(code + sep + note)
             # back in the caller. If the function returned somewhere else, so does the caller, with rc_ctx complete
-            out += ["L_ret%s:" % tag, "  ; }", "  if (RC32_RET_OTHER(0x%xu)) { SPILL(); %sreturn; }" % (ret, self.leave_fn())]
+            if called:
+                out += ["L_ret%s:" % tag, "  if (RC32_RET_OTHER(0x%xu)) { SPILL(); %sreturn; }" % (ret, self.leave_fn())]
+            out += ["L_out%s:" % tag, "  ; }"]
         return out
 
     def call_internal(self, t, tail=False):

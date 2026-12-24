@@ -412,6 +412,13 @@ an override is `N_<addr>` in the override module, and the hooks run around that.
 - `call/jmp [IAT slot]` goes to the import's thunk, `I_<slot>`. Any other indirect transfer goes through `RC32_ICALL`:
   a look at the shared lookup cache and a call at the site, then `rc32_icall` on a miss. That gives the predictor one
   branch per site, as `rc_icall` does on the Mac.
+- **What a call through a pointer mostly reaches** (`Translator32.call_pointer`). The target's
+  [`likely.map`](../../tools/targets/README.md#likely-calls) names the functions the busiest of these calls went to in
+  recordings of the game.
+  - At such a call the pointer is compared with them first. The one it is has a direct call, or is there in place when it
+    is small. Anything else is looked up as before. So a wrong guess costs a compare and changes nothing.
+  - Each function is still entered by its own address, a hook point through its hooks.
+  - A call the map hasn't is a rare one: it is looked up in `rc32_icall`, not at the site.
 - With `--target`, `InterlockedIncrement` and `InterlockedDecrement` become one atomic in place (the game's reference
   counts). Without `--target` they don't, because the difftest stops at imports.
 - **The stack check in place.** MSVC's `__security_check_cookie` is a function that is
@@ -431,8 +438,8 @@ an override is `N_<addr>` in the override module, and the hooks run around that.
 - **Small functions in place** (`Translator32.inline_calls`). A direct call of a function of at most 16 instructions,
   with no call in it, is translated as the function's own statements, on the caller's locals. Such a function is a
   getter, or a jump to an import.
-  - The return address still goes on the guest's stack and is compared. The flags are the function's own. A jump out of
-    it stores and loads as a call does.
+  - The return address still goes on the guest's stack, and what the function's own `ret` finds there is compared, without
+    the way through `rc_ctx`. The flags are the function's own. A jump out of it stores and loads as a call does.
   - That is 18,000 of the game's 380,000 calls, and about a fifth of the ones a menu makes.
   - These are always called: a hook point, an override, an edited function, one with a mid point or a resume point, and
     a relaxed one.
@@ -542,7 +549,9 @@ every `ST(k)` is reloaded after each guest access, because that access's fence h
 A translation made on a Mac, for the iPhone and the iPad too, still has these:
 
 - the wrapped address (`RC32_WRAP` in `rc32_gen.h`);
-- the x87 `runs`.
+- the x87 `runs`;
+- no `likely.map`;
+- every return address compared by way of `rc_ctx`.
 
 That is until a game has been built and run there with the new forms
 ([Windows plan](../windows/details/PLAN.md#next-work)). `RC_FORMS=new` at the translation makes the new ones there, and

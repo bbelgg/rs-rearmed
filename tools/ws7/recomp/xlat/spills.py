@@ -33,8 +33,9 @@ FIELD = {r: ("c->r[%d]" if k < 8 else "c->x[%d]") % (k & 7) for k, r in enumerat
 LOADED = {r: "(uint32_t)" * (k < 8) + FIELD[r] for k, r in enumerate(REGS)}
 MODE = os.environ.get("RC_SPILLS", "")
 # The forms of the 32-bit front end's C that aren't on a Mac, an iPhone or an iPad until a game has been built and run there with
-# them (docs/windows/details/PLAN.md): an address without the wrap (rc32_gen.h: RC_MR), and x87 code in locals over a whole function
-# (x87_locals.py). RC_FORMS=old or new in the environment of a translation decides.
+# them (docs/windows/details/PLAN.md): an address without the wrap (rc32_gen.h: RC_MR), x87 code in locals over a whole function
+# (x87_locals.py), what calls through a pointer mostly reach (likely.map), and a return address compared in place (x86_32.py:
+# inline_calls). RC_FORMS=old or new in the environment of a translation decides.
 NEW_FORMS = (os.environ.get("RC_FORMS") or ("old" if sys.platform == "darwin" else "new")) != "old"
 
 NAMES = re.compile(r"\b(%s)\b" % "|".join(REGS))

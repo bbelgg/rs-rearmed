@@ -540,6 +540,41 @@ class InnerRules(unittest.TestCase):
                     self.fail("%s: %s" % (tid, ln.strip()))
 
 
+class Likely(unittest.TestCase):
+    """win-x86/likely.map (gen_image_pe.py: likely_calls), and what makes it of recordings (build/likely.py)."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(targets.ROOT, "tools", "ws7", "recomp", "build"))
+        import likely
+        self.tool = likely
+
+    def test_committed_map(self):
+        with open(os.path.join(HERE, "win-x86", "likely.map")) as f:
+            rows = [ln.split() for ln in f if not ln.startswith("#")]
+        self.assertGreater(len(rows), 100)
+        for w in rows:
+            self.assertGreater(len(w), 1, w)
+            for a in w[:-1] + [w[-1]] * (w[-1] != "..."):
+                self.assertRegex(a, r"^0x[0-9a-f]{6,7}$")
+            self.assertEqual(len(set(w[1:])), len(w) - 1, w)
+        at = [int(w[0], 16) for w in rows]
+        self.assertEqual(at, sorted(set(at)))
+
+    def test_recordings_weigh_the_same(self):
+        d = tempfile.mkdtemp()
+        try:
+            for name, text in (("a", "10 a0 900\n10 b0 90\n10 c0 9\n20 a0 1\n"), ("b", "10 b0 9\n30 c0 1\n")):
+                with open(os.path.join(d, name), "w") as f:
+                    f.write(text)
+            rows, covered = self.tool.likely([self.tool.read(os.path.join(d, n)) for n in "ab"], 0.01, 0.1, 3)
+            self.assertEqual(rows, [(0x10, [0xb0, 0xa0], False), (0x30, [0xc0], False)])
+            self.assertEqual([round(x, 2) for x in covered], [0.99, 1.0])
+            rows, covered = self.tool.likely([self.tool.read(os.path.join(d, "a"))], 0.01, 0.1, 3)
+            self.assertEqual(rows, [(0x10, [0xa0], True)])      # b0 and c0: a tenth of its calls, each less than that
+        finally:
+            shutil.rmtree(d)
+
+
 class Sources(unittest.TestCase):
     def test_scanner_finds_uses(self):
         syms, offs, hooks = check.source_uses()

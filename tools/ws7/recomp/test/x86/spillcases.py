@@ -86,6 +86,15 @@ SNIPPETS = [
     ("s_loop", "push esi\n push ebx\n mov esi, 5\n xor ebx, ebx\n s_loop_1: call leaf_get\n add ebx, eax\n test ebx, 1\n je s_loop_2\n call big\n xor ebx, eax\n"
      " s_loop_2: dec esi\n jnz s_loop_1\n mov eax, ebx\n pop ebx\n pop esi\n ret"),
     ("s_indirect", "mov ebx, offset big\n mov esi, offset leaf_changes\n call ebx\n call esi\n mov dword ptr [edx], ebp\n ret"),
+    # the pointer compared with what it mostly is (likely.map; LIKELY below): the function there, in place or called, one of
+    # two, none of them; one that returns two levels up; and a pointer that is another one each time round
+    ("s_likely", "mov eax, offset leaf_get\n s_likely_1: call eax\n mov edi, eax\n mov eax, offset leaf_pops\n push edi\n s_likely_2: call eax\n add edi, eax\n"
+     " mov eax, offset big\n s_likely_3: call eax\n xor edi, eax\n mov eax, offset leaf_changes\n s_likely_4: call eax\n mov eax, offset leaf_loop\n"
+     " s_likely_5: call eax\n add eax, edi\n ret"),
+    ("s_likely_up2", "mov edi, 1\n mov eax, offset leaf_up2\n s_likely_6: call eax\n mov edi, 2\n ret"),
+    ("s_likely_up2_big", "mov edi, 1\n call big\n mov ebx, eax\n mov eax, offset s_likely_up2\n s_likely_7: call eax\n mov edi, 3\n ret"),
+    ("s_likely_loop", "push esi\n mov esi, 4\n s_likely_loop_1: mov eax, offset leaf_get\n test esi, 1\n je s_likely_loop_2\n mov eax, offset leaf_jump\n"
+     " test esi, 2\n je s_likely_loop_2\n mov eax, offset leaf_x87\n s_likely_loop_2: call eax\n add ebx, eax\n dec esi\n jnz s_likely_loop_1\n mov eax, ebx\n pop esi\n ret"),
     ("s_over", "mov ebx, 5\n test eax, 1\n jne s_over_1\n call big\n s_over_1: call big\n ret"),
     ("check_cookie", "cmp ecx, dword ptr [cookie]\n jne check_cookie_1\n ret\n check_cookie_1: jmp big"),
     ("s_cookie", "push ecx\n mov ebx, 6\n mov ecx, dword ptr [cookie]\n test eax, 1\n je s_cookie_1\n mov ecx, dword ptr [esp]\n s_cookie_1: call check_cookie\n"
@@ -93,6 +102,10 @@ SNIPPETS = [
     ("s_import", "mov ebx, 9\n call leaf_get\n inc edi\n call leaf_import\n ret"),
     ("iat", "iat_GetVersion: .long 0\n cookie: .long 0x1234567"),
 ]
+
+LIKELY = {"s_likely_1": ["leaf_get"], "s_likely_2": ["leaf_get", "leaf_pops", "..."], "s_likely_3": ["leaf_get", "leaf_changes", "big"],
+          "s_likely_4": ["leaf_get", "big", "..."], "s_likely_5": ["big", "leaf_loop"], "s_likely_6": ["leaf_up2"],
+          "s_likely_7": ["s_likely_up2"], "s_likely_loop_2": ["leaf_get", "leaf_x87"]}
 
 # --- spillrun.c: (in, out) as arguments. Every register comes from in, and goes to out at the end.
 LOAD = "".join(" movups xmm%d, xmmword ptr [eax + %d]\n" % (k, 16 * k) for k in range(8)) + "".join(
@@ -353,10 +366,15 @@ def main():
         ok = check_calls(dll, labels) and ok
         ok = check_run(os.path.join(args.out, "run"), args.jobs) and ok
         todo.insert(0, (dll, "snippets", 4 * args.cases))
+        likely = os.path.join(args.out, "likely.map")
+        with open(likely, "w") as f:
+            f.write("# made up\n" + "".join("0x%x %s\n" % (labels[s] + 2, " ".join("0x%x" % labels[t] if t in labels else t for t in ts))  # behind `call eax`
+                                            for s, ts in LIKELY.items()))
     for path, name, cases in todo:
         D.POINTER_REGS = (1, 2) if name == "snippets" else ()
         n, recs, place, diffs = compare_image(path, os.path.join(args.out, name), cases, args.jobs, args.sample,
-                                              [int(a, 16) for a in args.only.split(",")] if args.only else None)
+                                              [int(a, 16) for a in args.only.split(",")] if args.only else None,
+                                              ("--likely", likely) if name == "snippets" else ())
         print("spillcases: %s: %d cases, rc_ctx the same at %d entries and returns, %d calls in place: %d differences%s" % (
             name, n, recs, place, len(diffs), "".join("\n   " + d for d in diffs[:20])))
         ok = ok and not diffs and recs > 0

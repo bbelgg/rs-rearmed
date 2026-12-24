@@ -416,6 +416,12 @@ Being looked into, with no promise of if or when:
     - All of that would be new code in every script's way, for a version that stays 5.1.4. The Mac game's Lua
       is the same source as the library here, so nothing newer is missed. In a song Lua isn't in the profile. Not
       measured: Guitarcade and the lessons, whose games are Lua scripts (473, all but 7 the Mac game's to the byte).
+- **Two things that make a large library ready sooner on Linux** (not released), for the Mac and iOS. Each needs a
+  run there first, and its time before and after:
+  - The game's strings counted natively. The code is in the Mac's build, turned off: `LP_NATIVE_TEXT=1` runs it, and
+    `=check` compares it ([DESIGN.md](../DESIGN.md#libraries)).
+  - A folder's names kept (`rc_folder.c`). The Mac's file system finds a name in any letter case. But for a file that
+    isn't there, `ci_find` still reads the whole folder.
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how

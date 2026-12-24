@@ -41,12 +41,12 @@ MACDIR = $(OUT)/mac-game
 # adapter under the name the fixes' sng_verify calls, rs_crypto_dsa_verify, with shims/game's crypto); `vorbis` and
 # `kissfft`, the sound engine's Vorbis decoder and FFT, the ones Learn & Play has too; `online`, the game never calls
 # home; `audio`, the queue's reader and the sink's ring, the Mac's own, and the sound engine's thread, Linux's
-# (src/audio_glue.c); `mods`, the built-in fixes, with the LZMA SDK's decoder for one of them; and `hooks`, the hook
+# (src/audio_glue.c); `text`, the game's strings counted; `mods`, the built-in fixes, with the LZMA SDK's decoder for one of them; and `hooks`, the hook
 # points, which the translation wraps (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. What a module stands
 # in for is not in the translation, so there is no switch as the game runs:
-# `make -C linux mac MAC_MODULES="zlib crypto online audio mods hooks"` leaves the others to the translation, whose build
+# `make -C linux mac MAC_MODULES="zlib crypto online audio text mods hooks"` leaves the others to the translation, whose build
 # reads modules.txt.
-MAC_MODULES = zlib lua png jpeg efd efd_qi crypto vorbis kissfft online dsp audio mods hooks
+MAC_MODULES = zlib lua png jpeg efd efd_qi crypto vorbis kissfft online dsp audio text mods hooks
 EFD_OBJ = $(EFD_SRC:%=$(OUT)/native/game_%.o)
 MAC_OV_zlib = $(ZLIB_OBJ)
 MAC_OV_lua = $(OUT)/native/ov_lua.o $(OUT)/native/lua_glue.o $(LUA_OBJ)
@@ -60,6 +60,7 @@ MAC_OV_kissfft = $(KISSFFT_OBJ)
 MAC_OV_online = $(OUT)/native/online.o $(OUT)/native/online_glue.o $(OUT)/native/online_stub.o
 MAC_OV_dsp = $(OUT)/native/dsp_glue.o
 MAC_OV_audio = $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o
+MAC_OV_text = $(TEXT_OBJ)
 MAC_OV_mods = $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o) $(LZMA_OBJ)
 MAC_OV_ALL = $(sort $(foreach m,$(MAC_MODULES),$(MAC_OV_$(m))))
 # (the archive after the objects that call it)
@@ -69,6 +70,8 @@ $(OUT)/native/ov_lua.o $(OUT)/native/ov_png.o $(OUT)/native/ov_jpeg.o $(OUT)/nat
     $(OUT)/native/ov_%.o: $(OVERRIDES)/gen/%.c $(wildcard $(OVERRIDES)/src/*.h) $(PICTURES)/lib/libpictures.a $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(PICTURES_CFLAGS) $(LUA_CFLAGS) $(NATIVE_CFLAGS) -ffp-contract=off -I$(OVERRIDES)/src -c -o $@ $<
+# (How long a string is, `text` counts for `efd` too: that one adapter has another name here, as crypto's DSA check has.)
+$(OUT)/native/ov_efd.o: NATIVE_CFLAGS += $(if $(filter text,$(MAC_MODULES)),-DRC_FN_rsg_efd_utf8string_length=rsl_efd_length_rewrite)
 $(OUT)/native/png_glue.o $(OUT)/native/efd_glue.o $(OUT)/native/dsp_glue.o: $(OUT)/native/%.o: $(OVERRIDES)/src/%.c \
     $(PICTURES)/lib/libpictures.a $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native

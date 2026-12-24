@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,355 of the 1,629 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,434 of the 1,708 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -761,6 +761,13 @@ the file go into the game's: that is one or none, and all the others would have 
 priority is asked first depends on the whole list, as the game's sort isn't stable. So it is that sort, step by step.
 
 `LP_NATIVE_ARCHIVES=0` turns both off, and `=check` compares.
+
+**Native strings, on Linux** (`win-x86/shims/win32_text.c`, not released). The length of the game's small string, and the
+character with a number, counted eight bytes at a time. It is one source with the Mac game's on Linux, whose design says
+[why](../linux/DESIGN.md#libraries).
+
+- The Mac and iOS still run the game's own, as the native ones have not been run there. `LP_NATIVE_TEXT=1` tries them.
+- `LP_NATIVE_TEXT=0` turns them off. `LP_NATIVE_TEXT=check` runs both and compares.
 
 **Two of the sound engine's effects** (`win-x86/shims/win32_effects.c`, on Linux, not released): the filters that part
 the sound into bands, and an expander. In the Windows game both do their sums on the x87, one sample at a time, as each

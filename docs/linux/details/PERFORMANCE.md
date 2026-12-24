@@ -975,11 +975,14 @@ at 3.2 GHz, ext4), the runs in turns:
 |---|---|---|
 | Before | 6.36, 6.30, 6.29 s | 9.13, 8.84, 10.55, 8.84 s |
 | A folder's names kept | 3.68, 3.65, 3.72, 4.92, 3.59 s | 6.89, 6.64, 6.60, 6.60 s |
+| And strings counted natively | 3.30, 3.17 s | 6.08, 6.19, 5.93, 6.30 s |
 
 - All of Learn & Play's runs had one more change in them, a trial of a faster sort of its JSON.
 - **A folder's names kept** ([Design](../DESIGN.md#platform)). Both games ask for songs in small letters, and for files
   that aren't there. Each of these questions read the whole folder. The song folder was read 4,400 times in either game,
   and smaller folders 12,000 times in the Mac game and 41,000 times in Learn & Play.
+- **Strings counted natively** ([Design](../DESIGN.md#libraries)). The hash of a name asked for the name's length and for
+  one character at every character, and the game counts from the first one each time.
 
 ## A long run
 

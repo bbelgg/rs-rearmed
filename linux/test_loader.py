@@ -644,7 +644,7 @@ class Picture(unittest.TestCase):
         # libjpeg's ten, Lua's 106, the Vorbis decoder's three, Kiss FFT's three and the thirteen of the built-in fixes are
         # replaced; every hook point is in, and the thirty-eight mid points the fixes have hooks on, with four players on,
         # as they are by default
-        self.assertIn("replaced: 185 game functions with native ones", out)
+        self.assertIn("replaced: 187 game functions with native ones", out)
         self.assertIn("hook points: 218; mid points with a hook: 42", out)
         self.assertNotIn("left as it is", err)
 

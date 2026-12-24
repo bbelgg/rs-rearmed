@@ -60,7 +60,8 @@ are in [tools/targets/README.md](../../tools/targets/README.md).
   a `CRITICAL_SECTION`. The Mac's is `path_table_lock`, a pthread mutex.
 - **What each build leaves out of translation is a table too.** An override module's functions are a list of names
   (`names/overrides/<module>.list`). `gen` writes the generator's skip file from it, with the target's addresses.
-  There is one per module of the Mac build, and `win32.list` for Learn & Play's built-in fixes. The code nothing
+  There is one per module of the Mac build, `win32.list` for Learn & Play's built-in fixes, and `text.list` for a module
+  of the Mac game's Linux builds alone. The code nothing
   reaches is in each target's `drops.map` ([Functions left out](#functions-left-out)).
 - **`tools/targets/check.py`** (ctest `targets.check`) keeps the lists, the maps and the code in step, Learn & Play's
   own sources included ([what it fails on](../../tools/targets/README.md#adding-a-game-function-global-or-field)).

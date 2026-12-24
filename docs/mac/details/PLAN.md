@@ -451,6 +451,9 @@ Being looked into, with no promise of if or when:
   is urgent. To move: `linux/pictures/build-pictures.sh`'s two in the place of `shims/game/third_party`'s in
   `shims/game/CMakeLists.txt` (the adapters take either libpng). Owed then: `game.difftest.x86_64` with the differences
   the Linux page names, and a run.
+- **The game's strings counted natively** (not released), as the Mac game's Linux builds have them, where a large
+  library is ready sooner ([Linux design](../../linux/DESIGN.md#libraries)). It is the `text` override module. Here it
+  would be one more module of the app's build. It needs a run, and the mounting's time before and after.
 - **iPhone and iPad** (the work is in [ios/README.md](../../../ios/README.md), none of it released): the Mac game runs
   on an iPad Air. Whether the project takes iOS into `main` and its releases is the maintainer's call.
   - How it got there, for whoever changes it:

@@ -56,7 +56,7 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
     $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(VORBIS_OBJ) $(KISSFFT_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o \
-    $(LUA_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(LUA_OBJ) $(TEXT_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -131,6 +131,14 @@ $(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list
 $(OUT)/target/overrides_crypto.inc: $(TARGET)/names/overrides/crypto.list Makefile
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\(rsg_rijndael_encrypt\|rsg_rijndael_decrypt\|rsg_cryptopp_aes_ctr_decrypt\|rsg_cryptopp_aes_cfb_decrypt\)[ \t]*$$/OV(\1)/p' $< > $@
+# Override module `text`: the game's strings, counted eight characters at a time (RS_NATIVE_TEXT)
+TEXT_OBJ = $(OUT)/native/text_glue.o
+$(OUT)/target/overrides_text.inc: $(TARGET)/names/overrides/text.list
+	@mkdir -p $(OUT)/target
+	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
+$(TEXT_OBJ): $(OVERRIDES)/src/text_glue.c $(OVERRIDES)/src/utf8_text.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
@@ -256,7 +264,7 @@ $(OUT)/native/mods.o $(OUT)/native/native_common.o: $(OUT)/native/%.o: src/%.c s
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
-    $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc \
+    $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc $(OUT)/target/overrides_text.inc \
     $(OUT)/target/overrides_vorbis.inc $(OUT)/target/overrides_kissfft.inc $(OUT)/target/mids.inc $(OUT)/target/edits.inc
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -725,6 +733,11 @@ $(OUT)/folder_test: test/folder_test.c $(RUNTIME)/rc_folder.c $(RUNTIME)/rc_fold
 	@mkdir -p $(OUT)
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -pthread -o $@ $<
 
+# The games' strings counted (overrides/src/utf8_text.h), against the game's way
+$(OUT)/text_test: test/text_test.c $(OVERRIDES)/src/utf8_text.h
+	@mkdir -p $(OUT)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $<
+
 ifeq ($(ARCH),aarch64)
 # The 64-bit runtime (RT64 above) with no game: calls each way between native code and functions of the test's own
 # in translated code's place, setjmp and longjmp, threads, the big native stack of the app's seam, variadic calls by
@@ -769,11 +782,13 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) $(OUT)/folder_test check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) $(OUT)/folder_test $(OUT)/text_test check-steam \
+    $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/folder_test
 	$(OUT)/folder_test off
+	$(OUT)/text_test
 	$(OUT)/vector_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
@@ -804,7 +819,7 @@ else
 # Python tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
 # mac-init-check)
 check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/layer_test $(OUT)/vector_test \
-    $(OUT)/folder_test $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/folder_test $(OUT)/text_test $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
 	$(OUT)/aes_test
 	$(LZMA_TEST)
@@ -812,6 +827,7 @@ check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/a
 	$(LISTING_TEST)
 	$(OUT)/folder_test
 	$(OUT)/folder_test off
+	$(OUT)/text_test
 	$(OUT)/vector_test
 	$(OUT)/rt_test
 	@if [ -f "$(IMAGE)" ]; then echo $(OUT)/rt64_test "$(IMAGE)"; $(OUT)/rt64_test "$(IMAGE)"; \

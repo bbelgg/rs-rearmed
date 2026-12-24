@@ -14,6 +14,8 @@
 // - 7-Zip: with the game's folder, the archives of its cache.psarc and of the overlay's (the ones a start unpacks),
 //   opened by the game's own reader and every file unpacked with the game's decoder, with the native one, and with both
 //   compared at each call; from a stream that gives a little at a time, and from damaged copies.
+// - The game's small string, counted (the `text` override module, src/utf8_text.h): made-up texts, how many characters
+//   and each one of them, by the game's functions and by the module's.
 // - The time each side takes, for the record (PERFORMANCE.md).
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +25,7 @@
 
 #include "crypto_cases.h"
 #include "rsl.h"
+#include "../../tools/ws7/recomp/overrides/src/utf8_text.h"
 
 static int failures, checks;
 #define CHECK(cond, ...)                                    \
@@ -342,6 +345,48 @@ static void aes_times(void) {
   free(in), free(out);
 }
 
+// --- text -------------------------------------------------------------------------------------------------------
+// The string: its text in place or a pointer to it, where the text ends, and where its room does (in place: the
+// address of the end's own field)
+typedef struct {
+  union {
+    uint8_t in_place[16];
+    const uint8_t *text;
+  };
+  const uint8_t *end;
+  const void *room;
+} small_string;
+typedef uint64_t (*length_fn)(const small_string *);
+typedef uint8_t *(*char_at_fn)(uint8_t *out, const small_string *, uint64_t number);
+
+static void text_cases(void) {
+  static const char *const longer[] = {"\xc3\xa9", "\xe2\x82\xac", "\xf0\x9f\x8e\xb8", "\xc2\xa0"};
+  static uint8_t room[256];
+  srandom(5);
+  for (int k = 0; k < 20000; k++) {
+    small_string s;
+    size_t want = (size_t)random() % (k & 1 ? 12 : 200), n = 0;
+    uint8_t *t = k & 1 ? s.in_place : room + 1;
+    while (n < want) {
+      const char *c = longer[random() % 4];
+      if (random() % 15 || n + strlen(c) > want) t[n++] = (uint8_t)(32 + random() % 95);
+      else memcpy(t + n, c, strlen(c)), n += strlen(c);
+    }
+    t[n] = 0;
+    s.end = t + n;
+    if (k & 1) s.room = &s.end;
+    else s.text = t, s.room = t + n + 1;
+    uint64_t length = GAME(length_fn, efd_str_length)(&s);
+    CHECK(length == utf8_count(t, s.end, 1), "a text of %zu bytes has %llu characters", n, (unsigned long long)length);
+    for (uint64_t number = 0; number <= length; number++) {
+      uint8_t a[8] = {7, 7, 7, 7, 7, 7, 7, 7}, b[8] = {7, 7, 7, 7, 7, 7, 7, 7};
+      GAME(char_at_fn, efd_str_char_at)(a, &s, number);
+      utf8_take(b, utf8_at(t, s.end, number, 1));
+      CHECK(!memcmp(a, b, 8), "character %llu of a text of %zu bytes", (unsigned long long)number, n);
+    }
+  }
+}
+
 int main(int argc, char **argv, char **envp) {
   if (argc < 2) {
     fprintf(stderr, "usage: crypto_test IMAGE [GAME_DIR]\n");
@@ -361,6 +406,7 @@ int main(int argc, char **argv, char **envp) {
   aes_times();
   zlib_cases();
   sevenzip_cases(argc > 2 ? argv[2] : NULL);
+  text_cases();
   if (failures) printf("crypto test: %d of %d checks failed\n", failures, checks);
   else printf("crypto test: all %d checks passed\n", checks);
   return failures != 0;

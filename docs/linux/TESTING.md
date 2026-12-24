@@ -175,6 +175,10 @@ What each test checks:
   400 streams that Python packs, LZMA and LZMA2 with every setting, go through the LZMA SDK's loop in assembly and its
   loop in C: whole, in pieces, and 2,394 damaged copies. Each buffer lies against a page nothing may touch. A Python
   with no `lzma` skips it.
+- **The games' strings counted**: `make -C linux check` (`linux/test/text_test.c`), on x86-64 and arm64. The native
+  counting of both games (`utf8_text.h`) against the game's way, a character at a time by its table, on 60,000 made-up
+  texts: in ASCII, with longer characters, and of any bytes. With the image, `crypto_test` holds it to the Mac game's own
+  two functions as well. In a run of Learn & Play, `LP_NATIVE_TEXT=check` compares every call.
 - **zlib, AES and 7-Zip**: `make -C linux check`, with the image. `RS_GAME_DIR=` the game's folder adds its archives and
   songs. `linux/test/crypto_test.c` loads the image as the program does, with nothing replaced. It runs what the
   program puts in place of the game's zlib (zlib-ng), AES (AES-NI) and LZMA decoder (the LZMA SDK's) against the
@@ -1498,6 +1502,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_STEAM_LOG=1` | the offline Steam library's calls (`[steam-shim]`) |
 | `RS_FILE_LOG=1` | each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). Here also each path found under another letter case, and each `fopen`, `mkdir`, `rename`, `unlink`, `remove` or `chdir` that failed (`[file]`) |
 | `RS_FOLDER_CACHE=0` | a folder read for each name that isn't there as the game writes it, as before the folders' names were kept ([Design](DESIGN.md#platform)). Learn & Play's too |
+| `RS_NATIVE_TEXT=0` | the Mac game's strings counted by its own functions ([Design](DESIGN.md#libraries)), or on arm64 a character at a time as they do. Learn & Play's switch is `LP_NATIVE_TEXT` |
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |

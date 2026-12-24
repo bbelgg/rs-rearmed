@@ -1,0 +1,5 @@
+# Override module `text`: the game's small string, counted natively (paths under tools/ws7/recomp/overrides). Linux's so
+# far, in the Mac game's builds there (src/text_glue.c). Learn & Play's are in win32.list.
+# tools/targets/targets.py makes gen_image.py's skip file of it for the target being built.
+efd_str_length    # its characters: a walk through the text, by each one's first byte
+efd_str_char_at   # the character with a number, by the same walk

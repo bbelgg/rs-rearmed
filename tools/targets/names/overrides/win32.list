@@ -107,6 +107,10 @@ archive_find wrap
 # and on the Mac and iOS.
 sound_filter wrap
 sound_expander wrap
+# The same string's characters counted (win32_text.c), which the hash of a name asks for at every character: most of
+# what mounting a song's archive took. Native on Linux; the original for LP_NATIVE_TEXT=0, and on the Mac and iOS.
+efd_str_length wrap
+efd_str_char_at wrap
 # The profile save's compression (win32_zlib.c): the game's own zlib at level 9, translated, was two fifths of its pause.
 # The original for LP_NATIVE_ZLIB=0.
 compress2 wrap

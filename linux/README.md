@@ -143,7 +143,9 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `patch_test.c`: edits and mid points
   - `netguard_host.c`: the network guard, with the Mac's self-test loaded as a mod is
   - `folder_test.c`: names in any letter case, with the folders' names kept
-  - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own
+  - `text_test.c`: the games' strings counted
+  - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own, and
+    the strings counted
   - `libraries_test.c`: the libpng, libjpeg-turbo and Lua that do, the same way
   - `vorbis_test.c`, `kissfft_test.c`: the Vorbis decoder and the Kiss FFT both games share, by themselves and against
     the Mac game's own (`game_image.h`: its image in a test's memory)
@@ -170,6 +172,7 @@ The build compiles these from the shared tree, unchanged:
 - the built-in fixes (`tools/ws7/recomp/overrides/mods`)
 - the `online` override module, the `zlib`, `vorbis` and `kissfft` modules, and the AES of `crypto`, with `shims/game`'s
   crypto, Vorbis decoder and Kiss FFT
+- the `text` override module, which is this edition's alone so far
 - the LZMA SDK's decoder (`shims/game/third_party/lzma-26.06`), for one of the built-in fixes' files, `sevenzip.c`
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)

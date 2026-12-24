@@ -902,9 +902,9 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 #ifndef RSL_PATCH_TEST  // (test/patch_test.c: the above on code of the test's own)
 // --- what this build puts in ---
 // The override modules, compiled as they are (tools/ws7/recomp/overrides): `online`, the game never calls home;
-// `zlib` (over zlib-ng) and the AES of `crypto` (AES-NI), for speed; `vorbis` and `kissfft`, the sound engine's
-// two that both games have alike; and of `mods`, the built-in fixes, the functions it replaces whole. And every hook
-// point of the tables.
+// `zlib` (over zlib-ng), the AES of `crypto` (AES-NI) and `text`, the game's strings counted, for speed; `vorbis` and
+// `kissfft`, the sound engine's two that both games have alike; and of `mods`, the built-in fixes, the functions it
+// replaces whole. And every hook point of the tables.
 #include "rc_target_names.h"
 #include "rc_ov.h"
 #define OV(name) void RC_FN_##name(rc_ctx *);
@@ -914,6 +914,7 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 #include "overrides_crypto.inc"  // the AES ones (Makefile)
 #include "overrides_vorbis.inc"
 #include "overrides_kissfft.inc"
+#include "overrides_text.inc"
 #undef OV
 // The fixes module's own table of the functions it replaces (overrides/mods/mods.c).
 extern const ov_entry ov_mods_entries[];
@@ -936,19 +937,17 @@ static const char *const k_hook_names[] = {
 void rsl_hook_dispatch(rc_ctx *c, int index) { rc_hook_call(index, c, g_original[index]); }
 
 int rsl_install_overrides(void) {
+#define OV(name) {RC_ADDR_##name, RC_FN_##name, #name},
   static const struct {
     uint64_t address;
     void (*native)(rc_ctx *);
     const char *name;
   } list[] = {
-#define OV(name) {RC_ADDR_##name, RC_FN_##name, #name},
 #include "overrides_online.inc"
 #include "overrides_audio.inc"
 #include "overrides_zlib.inc"
 #include "overrides_crypto.inc"
-#undef OV
   };
-#define OV(name) {RC_ADDR_##name, RC_FN_##name, #name},
   static const struct {
     const char *off, *what;
     struct {
@@ -956,26 +955,29 @@ int rsl_install_overrides(void) {
       void (*native)(rc_ctx *);
       const char *name;
     } f[4];
-  } shared[] = {  // one library for both games, each with a switch that leaves the game's own
-      {"RS_NATIVE_VORBIS", "Vorbis decoder", {
+  } switched[] = {  // each with a switch whose 0 leaves the game's own
+      {"RS_NATIVE_VORBIS", "the sound engine's Vorbis decoder", {
 #include "overrides_vorbis.inc"
       }},
-      {"RS_NATIVE_KISSFFT", "Kiss FFT", {
+      {"RS_NATIVE_KISSFFT", "the sound engine's Kiss FFT", {
 #include "overrides_kissfft.inc"
+      }},
+      {"RS_NATIVE_TEXT", "the counting of the game's strings", {
+#include "overrides_text.inc"
       }},
   };
 #undef OV
   int n = 0;
   for (size_t i = 0; i < sizeof list / sizeof *list; i++, n++)
     if (rsl_override(list[i].address, list[i].native, list[i].name)) return -1;
-  for (size_t i = 0; i < sizeof shared / sizeof *shared; i++) {
-    const char *off = getenv(shared[i].off);
+  for (size_t i = 0; i < sizeof switched / sizeof *switched; i++) {
+    const char *off = getenv(switched[i].off);
     if (off && !strcmp(off, "0")) {
-      fprintf(stderr, "[rs-rearmed] the sound engine's %s is the game's own (%s=0)\n", shared[i].what, shared[i].off);
+      fprintf(stderr, "[rs-rearmed] %s is the game's own (%s=0)\n", switched[i].what, switched[i].off);
       continue;
     }
-    for (int k = 0; shared[i].f[k].address; k++, n++)
-      if (rsl_override(shared[i].f[k].address, shared[i].f[k].native, shared[i].f[k].name)) return -1;
+    for (int k = 0; switched[i].f[k].address; k++, n++)
+      if (rsl_override(switched[i].f[k].address, switched[i].f[k].native, switched[i].f[k].name)) return -1;
   }
   for (int i = 0; i < OV_MODS_COUNT; i++) {
     const ov_entry *e = &ov_mods_entries[i];

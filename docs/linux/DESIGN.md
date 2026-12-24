@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>185 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>187 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
     end
     bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
@@ -217,7 +217,7 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, the strings 2, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 185 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
@@ -877,6 +877,18 @@ Learn & Play has the same zlib, libpng and libjpeg-turbo, but not the same Lua
 
 The Mac app's other rewrites (`efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in
 the place of native code on x86-64, so they aren't applied there. On arm64 they are, in the place of translated code.
+
+**The game's strings counted** (not released; the `text` override module, `utf8_text.h`). The game keeps its strings in
+UTF-8, and counts through the whole of one each time it asks for its length, or for one of its characters. When it takes
+the hash of a name, it asks for both at each character. That was three quarters of what a song's archive cost the
+game's thread while it was mounted.
+
+- The length and the character with a number are native now, on x86-64 and arm64. They pass over eight bytes at once
+  where each is a character by itself, and take a longer character as the game does.
+- Learn & Play's two functions are the same ones, from the same source (`win-x86/shims/win32_text.c`), on Linux alone
+  so far.
+- `RS_NATIVE_TEXT=0` runs the game's own functions, or on arm64 counts a character at a time as they do.
+  `LP_NATIVE_TEXT=0` runs Learn & Play's own.
 
 The game's C++ library is the system's GNU libstdc++: 91 of the 93 imports of `libstdc++.6.dylib` are `same` rows. The
 Mac app takes Apple's copy of it in the same way. Two shims aren't used here: `shims/libstdcxx`, the Mac's link stub,

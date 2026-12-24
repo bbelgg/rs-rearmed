@@ -2,10 +2,12 @@
 """Makes a small Bink 2 video out of nothing: random macroblocks, vectors and coefficients in the bitstream's own
 syntax, and random sound, for tests of a decoder (no picture was ever there to compress).
 
-    make_bk2.py OUT.bk2 [--kind g|f] [--size WxH] [--frames N] [--seed N] [--flags HEX] [--sound]
+    make_bk2.py OUT.bk2 [--kind f|g|j] [--size WxH] [--frames N] [--seed N] [--flags HEX] [--outside N] [--alpha]
+                     [--sound]
 
-The syntax is what FFmpeg's bink demuxer, third_party/ffmpeg-bink2.patch and binkaudio read. The vectors stay inside
-the picture. made_up.py has the videos the tests decode.
+The syntax is what FFmpeg's bink demuxer, third_party/ffmpeg-bink2.patch and binkaudio read; KB2j's is KB2g's with other
+slices and what its frames' flags change. The vectors stay inside the picture, unless --outside lets them point up to N
+samples away wherever that is. made_up.py has the videos the tests decode.
 
 The code tables below (F_QUANT to G_MV) are that patch's, and so under its licence, the LGPL 2.1 or later."""
 import argparse
@@ -26,6 +28,8 @@ G_SKIP = (((1, 0, 4, 0x2C, 0x6C, 0xC, 0x4C, 0xAC, 0xEC, 0x12C, 0x16C, 0x1AC, 2, 
 G_MV = ((1, 6, 0xC, 0x1C, 0x18, 0x38, 0x58, 0x78, 0x68, 0x48, 0x28, 8, 0x14, 4, 2, 0), (1, 3, 5, 5, 7, 7, 7, 7, 7, 7, 7, 7, 5, 5, 3, 4))
 F_DC_BITS = (1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 6)
 G_CHROMA = (0, 0, 0, 15, 0, 15, 15, 15, 0, 15, 15, 15, 15, 15, 15, 15)
+J_SLICES = (2, 3, 4, 8)
+SKIPS, FULL_DC = 0x10000, 0x40000   # a frame's flags: it says which edges aren't smoothed; KB2j's
 END = 12        # the skip symbol that ends a block; 13: the next seven values follow without a skip
 
 
@@ -63,10 +67,14 @@ def mid(a, b, c):
 
 
 class Video:
-    def __init__(self, kind, width, height, seed):
-        self.kind, self.w, self.h, self.r = kind, width, height, random.Random(seed)
+    def __init__(self, kind, width, height, seed, outside=0, alpha=False):
+        self.kind, self.form = ("g" if kind == "j" else kind), kind     # (the syntax, and the letter in the file)
+        self.w, self.h, self.r, self.outside, self.flags = width, height, random.Random(seed), outside, 0
         self.mbw, self.mbh = (width + 31) // 32, (height + 31) // 32
         self.header = 0x10      # Y, Cr and Cb use all of 0 to 255, as in the game's videos
+        if alpha:               # (which have none)
+            self.header |= 0x100000
+        self.planes = (0, 1, 2, 3) if alpha else (0, 1, 2)
 
     # --- what a test may choose (random here) -------------------------------------------------------------------
     def type(self, x, y):
@@ -76,6 +84,9 @@ class Video:
         """Half pixels, for each quarter of the macroblock; the filters read from 2 pixels before a block to 3 after
         it, and what they read is inside the picture."""
         r, one = self.r, self.r.random() < 0.5
+        if self.outside:
+            out = [tuple(r.randint(-2 * self.outside, 2 * self.outside) for _ in (0, 1)) for _ in range(1 if one else 4)]
+            return out * 4 if one else out
         out = []
         for k in range(4):
             v = []
@@ -367,7 +378,8 @@ class Video:
                         b.put(g, 4)
             else:
                 b.put(v, 16)
-        b.put(high, 1)
+        if low or not self.flags & FULL_DC:
+            b.put(high, 1)
         return low | (low << 16 if high else 0)
 
     def put_dq_g(self, b, d):
@@ -383,16 +395,17 @@ class Video:
         self.sign(b, d)
 
     def planes_f(self, b, x, first, kind):
-        for comp in range(3):
+        for comp in self.planes:
+            luma = comp in (0, 3)
             key = (kind, comp)
-            cbp = self.cbp[key] = self.put_cbp_f(b, comp == 0, self.cbp.get(key, 0))
+            cbp = self.cbp[key] = self.put_cbp_f(b, luma, self.cbp.get(key, 0))
             q0 = self.q.get(key, 8)
             q = self.quant(q0, 15)
             b.code(F_QUANT, abs(q - q0))
             self.sign(b, q - q0)
             self.q[key] = q
-            self.put_dc_f(b, self.dcs(16 if comp == 0 else 4, q), q, kind == INTRA and first and not x)
-            for g in range(4 if comp == 0 else 1):
+            self.put_dc_f(b, self.dcs(16 if luma else 4, q), q, kind == INTRA and first and not x)
+            for g in range(4 if luma else 1):
                 self.put_ac(b, (cbp >> 4 * g) & 0xF000F, q)
 
     def q_from(self, x, first, i):
@@ -411,21 +424,23 @@ class Video:
         self.put_dq_g(b, q - qs[i])
         qs[i] = q
         self.row_q[x] = tuple(qs)
-        for comp in range(3):
+        has = True
+        for comp in self.planes:
+            luma = comp in (0, 3)
             key = (kind, comp)
             if comp == 1 and kind == RESIDUE:
                 has = self.r.random() < 0.7
                 b.put(has, 1)
                 if not has:
                     self.cbp[kind, 1] = self.cbp[kind, 2] = 0
-                    break
-            cbp = self.cbp[key] = self.put_cbp_g(b, comp == 0, self.cbp.get(key, 0))
-            self.put_dc_g(b, self.dcs(16 if comp == 0 else 4, q))
-            for g in range(4 if comp == 0 else 1):
-                self.put_ac(b, cbp >> 4 * g & (0xFFFFFFFF if comp == 0 else 0xF000F), q)
+            if not luma and not has:
+                continue
+            cbp = self.cbp[key] = self.put_cbp_g(b, luma, self.cbp.get(key, 0))
+            self.put_dc_g(b, self.dcs(16 if luma else 4, q))
+            for g in range(4 if luma else 1):
+                self.put_ac(b, cbp >> 4 * g & (0xFFFFFFFF if luma else 0xF000F), q)
 
-    def slice(self, top, bottom, key):
-        b = Bits()
+    def slice(self, top, bottom, key, b):
         self.up_mv = [[(0, 0)] * 4 for _ in range(self.mbw)]
         self.up_q = [(0, 0)] * self.mbw
         for y in range(top, bottom):
@@ -454,11 +469,30 @@ class Video:
             self.up_mv, self.up_q = self.row_mv, self.row_q
         return b.bytes()
 
-    def frame(self, key, flags):
-        rows = [0, self.mbh]
+    def rows(self):
+        """Where the slices begin and the last one ends."""
+        if self.form == "j":
+            n = J_SLICES[self.header & 3]
+            start, end, rows = 0, 32 * self.mbh + 32 * n - 1, [0]
+            for k in range(n - 1):
+                start += ((end - start) // (n - k)) & ~31
+                end -= 32
+                rows.append(start // 32)
+            return rows + [self.mbh]
         if self.kind == "f" or self.mbh * 32 >= 128:
-            rows = [0, ((self.h // 2 + 16) & ~31) // 32, self.mbh]
-        parts = [self.slice(a, z, key) for a, z in zip(rows, rows[1:])]
+            return [0, ((self.h // 2 + 16) & ~31) // 32, self.mbh]
+        return [0, self.mbh]
+
+    def frame(self, key, flags):
+        self.flags = flags
+        first = Bits()
+        if flags & SKIPS:       # a bit for each edge between blocks that isn't smoothed, but for the picture's own
+            for off, n in ((0x8000, ((self.h + 15) & ~15) // 8 - 1), (0x4000, ((self.w + 31) & ~31) // 8 - 1)):
+                if not flags & off:
+                    first.put(0, 1)
+                    first.put(self.r.getrandbits(n) & self.r.getrandbits(n), n)
+        rows = self.rows()
+        parts = [self.slice(a, z, key, Bits() if a else first) for a, z in zip(rows, rows[1:])]
         head = struct.pack("<I", flags)
         end = 4 * len(parts)
         for p in parts[:-1]:
@@ -504,7 +538,8 @@ class Video:
     def file(self, frames, sound=False):
         """frames: (is a key frame, its flags) each."""
         data = [(self.sound(k, len(frames)) if sound else b"") + self.frame(*f) for k, f in enumerate(frames)]
-        track = struct.pack("<III", self.most, 0x70000000 | 48000, 0) if sound else b""
+        track = b"\0\x10\7\2" if self.form == "j" else b""      # (what those of the game have there)
+        track += struct.pack("<III", self.most, 0x70000000 | 48000, 0) if sound else b""
         at = 44 + len(track) + 4 * (len(data) + 1)
         index, body = [], b""
         for (key, _), d in zip(frames, data):
@@ -512,7 +547,7 @@ class Video:
             body += d
             at += len(d)
         index.append(at)
-        return (b"KB2" + self.kind.encode() +
+        return (b"KB2" + self.form.encode() +
                 struct.pack("<10I", at - 8, len(data), max(map(len, data)), len(data), self.w, self.h, 24, 1, self.header, int(sound)) + track +
                 struct.pack("<%dI" % len(index), *index) + body)
 
@@ -520,17 +555,19 @@ class Video:
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("out")
-    p.add_argument("--kind", choices="gf", default="g")
+    p.add_argument("--kind", choices="fgj", default="g")
     p.add_argument("--size", default="256x192")
     p.add_argument("--frames", type=int, default=8)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--flags", default=None, help="the frames' flags (default: the game's videos')")
+    p.add_argument("--outside", type=int, default=0, metavar="N")
+    p.add_argument("--alpha", action="store_true")
     p.add_argument("--sound", action="store_true")
     a = p.parse_args()
     w, h = map(int, a.size.split("x"))
-    flags = int(a.flags, 16) if a.flags else {"g": 0x2018, "f": 0x20}[a.kind]
+    flags = int(a.flags, 16) if a.flags else {"g": 0x2018, "f": 0x20, "j": 0x72018}[a.kind]
     with open(a.out, "wb") as f:
-        f.write(Video(a.kind, w, h, a.seed).file([(k == 0, flags) for k in range(a.frames)], a.sound))
+        f.write(Video(a.kind, w, h, a.seed, a.outside, a.alpha).file([(k == 0, flags) for k in range(a.frames)], a.sound))
 
 
 if __name__ == "__main__":

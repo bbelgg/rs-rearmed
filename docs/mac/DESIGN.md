@@ -233,11 +233,11 @@ minimal static FFmpeg 7.1.2. The build downloads FFmpeg, checks its checksum, an
 
 - `ffmpeg-bink2.patch`, FFmpeg's unmerged Bink 2 decoder;
 - `ffmpeg-bink2-exact.patch` (not released), ours. The decoder left out some smoothing, and its pictures drifted from
-  Bink's own as a video went on. With it, they are those of Learn & Play's `bink2w32.dll`, bit for bit
-  ([Windows design](../windows/DESIGN.md#video-bink)). RAD's library for the Mac makes slightly different ones: over
-  20 of the game's videos these are 41 to 55 dB from its own, and without this patch 37 to 43.
+  Bink's own as a video went on. With it, every frame of the game's 394 videos is the one RAD's library for the Mac
+  makes, bit for bit. One sample of the sound in 2,700 is one off (of 32,768).
 
-Learn & Play on Linux plays its videos with this library too (not released), as `libRSBink.so`.
+Learn & Play's `bink2w32.dll` makes other pictures where a vector points outside the picture. The library makes those
+when it is told to (`RSBinkAsDll`), which only the test does: Learn & Play plays its videos with the translated DLL.
 
 ## Steam
 

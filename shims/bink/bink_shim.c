@@ -1,8 +1,13 @@
 // libBink2Macx64.dylib replacement: the 16 Bink 2 entry points Rocksmith 2014
 // imports, decoding with FFmpeg's bink demuxer and the (out-of-tree) bink2
 // video / binkaudio decoders, statically linked. On Linux it is libRSBink.so,
-// which Learn & Play's 32-bit bink2w32.dll face calls (win-x86/shims/win32_bink.c),
-// with BinkCopyToBuffer, which that game uses in the place of the frame buffers.
+// which plays both games' videos: the Mac game's imports are bound to it
+// (linux/src/imports.c), and Learn & Play's 32-bit bink2w32.dll face calls it
+// (win-x86/shims/win32_bink.c), with BinkCopyToBuffer, which that game uses in
+// the place of the frame buffers.
+//
+// The pictures are those of the library the game came with: the Mac's, or with
+// RSBinkAsDll the DLL's. The two differ where a vector points outside the picture.
 //
 // FFmpeg reads from memory. A .bk2 the game reads itself (its BINKIO callbacks) comes
 // there a little ahead of the frames, on the threads that call this API; with
@@ -28,6 +33,7 @@
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/mem.h>
+#include <libavutil/opt.h>
 
 #define BINK_HEADER_SIZE 0x2c
 #define BINK_MAX_TRACKS  32
@@ -41,6 +47,7 @@ static uint64_t   g_io_size = UINT64_MAX;
 static uint32_t   g_snd_track_count;
 static uint32_t   g_snd_tracks[BINK_MAX_TRACKS];
 static char       g_error[256];
+static int        g_as_dll;  // RSBinkAsDll
 
 static int g_debug = -1;
 static void dbg(const char *fmt, ...) {
@@ -282,6 +289,7 @@ static AVCodecContext *open_decoder(AVStream *st) {
     if (!codec) return NULL;
     AVCodecContext *c = avcodec_alloc_context3(codec);
     if (!c) return NULL;
+    if (codec->id == AV_CODEC_ID_BINKVIDEO2) av_opt_set_int(c->priv_data, "vectors_inside", !g_as_dll, 0);
     if (avcodec_parameters_to_context(c, st->codecpar) < 0 || avcodec_open2(c, codec, NULL) < 0) {
         avcodec_free_context(&c);
         return NULL;
@@ -539,6 +547,8 @@ void BinkSetSoundTrack(uint32_t total, const uint32_t *tracks) {
     g_snd_track_count = total < BINK_MAX_TRACKS ? total : BINK_MAX_TRACKS;
     for (uint32_t i = 0; i < g_snd_track_count; i++) g_snd_tracks[i] = tracks ? tracks[i] : 0;
 }
+
+void RSBinkAsDll(int on) { g_as_dll = on; }
 
 void BinkSetIO(BINKIOOPEN open) { g_io_open = open; }
 void BinkSetIOSize(uint64_t size) { g_io_size = size; }

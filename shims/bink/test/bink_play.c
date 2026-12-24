@@ -1,16 +1,18 @@
 // Drives the Bink shim the way a game does: open, register frame buffers, then
 // DoFrame / GetTrackData / NextFrame for every frame.
 //
-//   bink_play [--io] [--realtime N] [--dump DIR] [--hash] file.bk2
+//   bink_play [--io] [--as-dll] [--realtime N] [--dump DIR] [--hash] file.bk2
 //
 //   --io          open through BinkSetIO + BINKIOPROCESSOR with stdio callbacks
 //                 (Rocksmith reads its videos out of video.psarc this way)
+//   --as-dll      the pictures of Learn & Play's library (RSBinkAsDll), not the Mac's
 //   --realtime N  pace N frames with BinkWait and check the wall-clock time
 //   --dump DIR    write frames at 10/50/90% as BMP (YUV -> RGB, BT.601) and the
 //                 audio of track 0 as WAV
 //   --hash        a line with the frames, a hash of their pictures as
-//                 BinkCopyToBuffer gives them, the sound's bytes and a hash of
-//                 them (made_up.py compares it)
+//                 BinkCopyToBuffer gives them (and of the alpha plane, where
+//                 the video has one), the sound's bytes and a hash of them
+//                 (made_up.py compares it)
 //
 // Prints "OK" when every frame decoded and the pictures aren't blank.
 #include "bink2_abi.h"
@@ -127,16 +129,17 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--io")) use_io = 1;
         else if (!strcmp(argv[i], "--hash")) hashing = 1;
+        else if (!strcmp(argv[i], "--as-dll")) RSBinkAsDll(1);
         else if (!strcmp(argv[i], "--realtime") && i + 1 < argc) realtime = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--dump") && i + 1 < argc) dump = argv[++i];
         else path = argv[i];
     }
     if (!path) {
-        fprintf(stderr, "usage: %s [--io] [--realtime N] [--dump DIR] [--hash] file.bk2\n", argv[0]);
+        fprintf(stderr, "usage: %s [--io] [--as-dll] [--realtime N] [--dump DIR] [--hash] file.bk2\n", argv[0]);
         return 2;
     }
 
-    uint32_t flags = 0;
+    uint32_t flags = BINKALPHA;  // (which a video without alpha loses again)
     if (use_io) {
         BinkSetIO(io_open);
         flags |= BINKIOPROCESSOR;
@@ -178,6 +181,7 @@ int main(int argc, char **argv) {
     uint64_t pictures_hash = 1, sound_hash = 1;
 
     uint32_t frames = realtime ? realtime : b->Frames, decoded = 0, blank = 0;
+    int failed = 0;
     uint32_t snap[3] = {b->Frames / 10, b->Frames / 2, b->Frames * 9 / 10};
     double t0 = seconds();
     for (uint32_t n = 0; n < frames; n++) {
@@ -206,9 +210,12 @@ int main(int argc, char **argv) {
         if (hashing) {
             if (BinkCopyToBuffer(b, pixels, (int32_t)b->Width * 4, b->Height, 0, 0, BINKSURFACE32)) {
                 printf("FAIL: BinkCopyToBuffer\n");
-                return 1;
+                failed = 1;
+                break;
             }
             pictures_hash = hash(pictures_hash, pixels, (size_t)b->Width * b->Height * 4);
+            for (uint32_t y = 0; set->APlane.Buffer && y < b->Height; y++)
+                pictures_hash = hash(pictures_hash, (uint8_t *)set->APlane.Buffer + (size_t)y * set->APlane.BufferPitch, b->Width);
         }
         if (dump)
             for (int k = 0; k < 3; k++)
@@ -221,14 +228,15 @@ int main(int argc, char **argv) {
             BinkNextFrame(b);
             if (b->FrameNum != 1) {
                 printf("FAIL: no loop back to frame 1 after the last frame\n");
-                return 1;
+                failed = 1;
             }
             break;
         }
         BinkNextFrame(b);
         if (b->FrameNum != cur + 1) {
             printf("FAIL: FrameNum %u after %u\n", b->FrameNum, cur);
-            return 1;
+            failed = 1;
+            break;
         }
     }
     double dt = seconds() - t0;
@@ -238,7 +246,7 @@ int main(int argc, char **argv) {
     printf("decoded %u frames in %.2fs (%.0f fps), %u blank; summary says %u played; audio %zu bytes\n", decoded,
            dt, decoded / dt, blank, sum.TotalPlayedFrames, audio_len);
 
-    int ok = decoded == frames && blank < decoded / 4 && sum.TotalPlayedFrames == decoded;
+    int ok = !failed && decoded == frames && blank < decoded / 4 && sum.TotalPlayedFrames == decoded;
     if (realtime) {
         double expect = (double)(frames - 1) * b->FrameRateDiv / b->FrameRate;
         printf("realtime: %.3fs for %u frames, expected %.3fs\n", dt, frames, expect);
@@ -264,6 +272,7 @@ int main(int argc, char **argv) {
     if (hashing)
         printf("%u frames %016llx sound %zu %016llx\n", decoded, (unsigned long long)pictures_hash, audio_len,
                (unsigned long long)sound_hash);
+    free(pixels), free(audio);
     printf("%s\n", ok ? "OK" : "FAIL");
     return ok ? 0 : 1;
 }

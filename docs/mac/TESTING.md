@@ -209,7 +209,7 @@ The tests by area. "Shared" means Learn & Play uses the same test.
 - **Cg**: `cg.*` (`shims/cg/tests`). The exports; ARB, GLSL and Metal rendering; the shader corpus (load, parameters,
   GLSL dump, and a render diff against the ARB path); a stress test in the game's call order.
 - **Bink**: `bink.exports`, `bink.made_up`, `bink.decode.*`, `bink.realtime` (`shims/bink/test`). The exports against
-  the game's imports; the pictures of nine videos made up on the spot, one of them cut short, against RAD's decoder's
+  the game's imports; the pictures of 14 videos made up on the spot, one of them cut short, against RAD's decoders'
   (not released); decoding and real-time playback of game videos, which need extracted videos.
 - **Game libraries**: `game.offline.no_network`, `game.difftest.x86_64`, `game.native.arm64` (`shims/game/test`).
   - The online stub and crypto import nothing that talks to a network.

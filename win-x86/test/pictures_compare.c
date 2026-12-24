@@ -4,7 +4,7 @@
 //
 //   pictures_compare IMAGE DLLS [PICTURE...]
 //     IMAGE  the game's code image (lp_game.exe beside the program, build/image of an install)
-//     DLLS   the folder with msvcr100.dll and msvcp100.dll
+//     DLLS   the folder with Microsoft's msvcr100.dll and msvcp100.dll, for a build that has them (LP_MSCRT=1)
 //     PICTURE  a PNG or a JPEG from anywhere, read both ways too; with pictures, no made-up files
 //   env PICTURES_SEED=N: other made-up files; PICTURES_KEEP=FOLDER: the files the two differ on are written there;
 //       PICTURES_DAMAGED=N: N damaged copies of each file too, by the native ones alone (with these built with the

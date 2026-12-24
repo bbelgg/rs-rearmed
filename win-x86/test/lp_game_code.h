@@ -1,5 +1,5 @@
 // Learn & Play's own code, translated, called from a test without the game running: the program's start as far as its
-// code image, Microsoft's two DLLs and its C++ statics, on a thread with the game's stack. Built and linked by
+// code image, its C runtime's two DLLs and its C++ statics, on a thread with the game's stack. Built and linked by
 // library_compare.sh beside this file. A test includes this, calls start(argc, argv, run) in main, and in run calls the
 // game's functions by their image addresses.
 #ifndef LP_GAME_CODE_H
@@ -86,6 +86,8 @@ static __attribute__((unused, noinline)) int attempt(void (*f)(void *), void *x)
 // --- the start of the program without the game (lp_main.c's) -------------------------------------------------------
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
 int w32_crtmath_register(void);
+const unsigned char *lp_crt_file(const char *dll, size_t *n);  // Wine's two are in the program (lp_main.c's weak one: none)
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
 static void (*g_run)(void);
 static void *guest(void *p) {
   (void)p;
@@ -112,8 +114,11 @@ static int start(int argc, char **argv, void (*run)(void)) {  // argv: IMAGE DLL
   } dll[] = {{&msvcr100_rc32_mod, "msvcr100.dll"}, {&msvcp100_rc32_mod, "msvcp100.dll"}};
   for (int k = 0; k < SLOTS(dll); k++) {
     char path[4096];
-    snprintf(path, sizeof path, "%s/%s", argv[2], dll[k].file);
-    if (!rc32_image_add(dll[k].m, path)) return fprintf(stderr, "cannot map %s\n", path), 2;
+    size_t n;
+    const unsigned char *own = lp_crt_file(dll[k].file, &n);
+    snprintf(path, sizeof path, "%s/%s", own ? "the program's own" : argv[2], dll[k].file);
+    if (!(own ? rc32_image_add_data(dll[k].m, path, own, n) : rc32_image_add(dll[k].m, path)))
+      return fprintf(stderr, "cannot map %s\n", path), 2;
   }
   if (!rc32_image_add(&rc32_mod, argv[1])) return fprintf(stderr, "cannot map %s\n", argv[1]), 2;
   w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod);

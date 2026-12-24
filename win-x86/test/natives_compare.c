@@ -5,7 +5,7 @@
 //
 //   natives_compare IMAGE DLLS [GAME_DIR]
 //     IMAGE     the game's code image (lp_game.exe beside the program, build/image of an install)
-//     DLLS      the folder with msvcr100.dll and msvcp100.dll
+//     DLLS      the folder with Microsoft's msvcr100.dll and msvcp100.dll, for a build that has them (LP_MSCRT=1)
 //     GAME_DIR  the game's folder, read only: its archives' tables, blocks and films, its songs, and the 7-Zip
 //               archives in its cache.psarc and the overlay's
 //   env NATIVES_SEED=N: other made-up inputs for zlib and after it
@@ -581,6 +581,8 @@ static void sevenzip_cases(const char *game) {
 // --- the start of the program without the game (lp_main.c's) ---------------------------------------------------
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
 int w32_crtmath_register(void);
+const unsigned char *lp_crt_file(const char *dll, size_t *n);  // Wine's two are in the program (lp_main.c's weak one: none)
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
 static const char *g_game;
 static void *guest(void *p) {
   (void)p;
@@ -606,8 +608,11 @@ int main(int argc, char **argv) {
   static const struct { rc32_module *m; const char *file; } dll[] = {{&msvcr100_rc32_mod, "msvcr100.dll"}, {&msvcp100_rc32_mod, "msvcp100.dll"}};
   for (size_t k = 0; k < sizeof dll / sizeof *dll; k++) {
     char path[4096];
-    snprintf(path, sizeof path, "%s/%s", argv[2], dll[k].file);
-    if (!rc32_image_add(dll[k].m, path)) return fprintf(stderr, "cannot map %s\n", path), 2;
+    size_t n;
+    const unsigned char *own = lp_crt_file(dll[k].file, &n);
+    snprintf(path, sizeof path, "%s/%s", own ? "the program's own" : argv[2], dll[k].file);
+    if (!(own ? rc32_image_add_data(dll[k].m, path, own, n) : rc32_image_add(dll[k].m, path)))
+      return fprintf(stderr, "cannot map %s\n", path), 2;
   }
   if (!rc32_image_add(&rc32_mod, argv[1])) return fprintf(stderr, "cannot map %s\n", argv[1]), 2;
   w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod);

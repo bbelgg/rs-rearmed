@@ -27,3 +27,4 @@ empties this file. -->
 - **For mod authors: the highway and the arrangements.** A mod can change the highway's look and speed, what each note looks
   like, and draw on it. It can also choose arrangements, and change a song's notes, judging, difficulty and speed. Mastery
   and scores of a song altered that way aren't saved.
+- **Learn & Play no longer ends itself at the credits**, or in one lesson's video.

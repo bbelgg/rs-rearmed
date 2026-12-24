@@ -560,6 +560,35 @@ CASES = [
         xor eax, eax
         ret
     """),
+    # a bound by a mask, with a constant added after it on one of the two ways to the switch (Bink 2's: only the way
+    # without the constant was followed, and the table was cut short to its two cases)
+    ("jt_and_add", """
+        mov eax, dword ptr [esp+4]
+        test al, 8
+        jz jt_a_plain
+        and eax, 1
+        add eax, 2
+        jmp jt_a_go
+    jt_a_plain:
+        and eax, 1
+    jt_a_go:
+        jmp dword ptr [jt_a_tab + eax*4]
+    jt_a0:
+        mov eax, 41
+        ret
+    jt_a1:
+        mov eax, 42
+        ret
+    jt_a2:
+        mov eax, 43
+        ret
+    jt_a3:
+        mov eax, 44
+        ret
+        .p2align 2, 0xcc
+    jt_a_tab:
+        .long jt_a0, jt_a1, jt_a2, jt_a3
+    """),
     # --- import calls through a packer's stubs (wrappers.tsv; the stubs are in DATA_CASES).
     # A case ends at its import call, so what follows a site only has to translate; the junk
     # byte would make it decode differently (0x62: bound, 0xc4: les) ---

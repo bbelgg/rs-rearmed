@@ -178,6 +178,10 @@ The rows marked "below" check this:
     who else is asked in which order, and who opens the file.
   - `effects_compare`: the sound effects, on noise, tones, silence and any numbers at all, with all of the memory
     afterwards.
+  - `detection_compare`: two of the game's own note detectors, one on the native spectra, given the same guitar: made-up
+    ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. The notes found and
+    the answers of the game's judge of a song's notes are compared, and then those of the game's own on samples a last
+    digit apart, for scale.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).

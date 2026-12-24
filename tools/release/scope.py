@@ -524,9 +524,10 @@ RULES = {
     "win-x86/bink/tests/bink_probe.c": rule(build=[LINUX], suites=["lp.shims"]),
     # (by hand, with a player's translated game: docs/windows/TESTING.md)
     **{"win-x86/test/" + f: NOTHING
-       for f in ("natives_compare.c", "natives_compare.sh", "library_compare.sh", "lp_game_code.h",
+       for f in ("natives_compare.c", "natives_compare.sh", "library_compare.sh", "lp_game_code.h", "lp_dlls.h",
                  "pictures_compare.c", "engine_compare.h", "engine_compare.sh", "scene_compare.c", "loops_compare.c",
-                 "spectra_compare.c", "json_compare.c", "archive_compare.c", "effects_compare.c")},
+                 "spectra_compare.c", "json_compare.c", "archive_compare.c", "effects_compare.c",
+                 "detection_compare.c")},
     # (make -C linux check-d3d9 and lp-check)
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/test/lp_screen_test.c": rule(build=[LINUX], suites=["lp.screen"]),

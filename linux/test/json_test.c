@@ -7,6 +7,7 @@
 //   byte), and with a profile's file (its save, <id>_PRFLDB, or its text) of that.
 // - Each function is asked by the game's own code first, then again with the native ones in front: the answers, the
 //   texts and the counts of references are to be the same.
+// - Objects get members, lose some and get them again; what they hold and every count are to be the same.
 // - The time each side takes, for the record (PERFORMANCE.md).
 #include <math.h>
 #include <pthread.h>
@@ -331,6 +332,67 @@ static double keys(void) {
   return t;
 }
 
+// --- an object that gets members, and loses some --------------------------------------------------------------------
+// What it holds, written down: each member's name, the count of its key, its value's count and place in the text
+static void members_put(uint64_t *o) {
+  uint8_t *at[4], *end;
+  memcpy(at, (uint8_t *)o + RC_OFF(json_object_members) + 0x10, sizeof at);  // (the pair, its block, the block's end, the map)
+  memcpy(&end, (uint8_t *)o + RC_OFF(json_object_members) + 0x30, 8);
+  while (at[0] != end) {
+    uint64_t *pair = (uint64_t *)at[0], *v = (uint64_t *)pair[1];
+    PUT("%s %d %d ", gstr_begin((const gstr *)pair[0]), *(int32_t *)(pair[0] + 0x28), v ? *(int32_t *)(v + 1) : -1);
+    uint64_t *in = v ? object_in(v) : NULL, *n = in ? member(in, "n") : NULL;
+    if (n) PUT("%.0f\n", *(double *)((uint8_t *)n + RC_OFF(json_number_value)));
+    if ((at[0] += 16) == at[2]) memcpy(&at[1], at[3] += 8, 8), at[0] = at[1], at[2] = at[1] + 0x200;
+  }
+  PUT(";\n");
+}
+static char *objects(double *took) {
+  static const int sizes[] = {0, 1, 2, 3, 5, 31, 32, 33, 34, 63, 64, 65, 200, 1000, 4000};
+  enum { SIZES = sizeof sizes / sizeof *sizes };
+  uint64_t before = keys_there();
+  size_t cap = 1u << 20, n;
+  char *text = malloc(cap), name[48];
+  mn = 0;
+  *took = 0;
+  for (int k = 0; k < SIZES; k++) {
+    const int many = sizes[k];
+    n = (size_t)sprintf(text, "{");
+    for (int j = 0; j < many; j++) {
+      n += (size_t)sprintf(text + n, "%s\"put %d %d\" : {\"n\" : %d}", j ? ", " : "", k, j, j);
+      if (n > cap - 200) text = realloc(text, cap *= 2);
+    }
+    sprintf(text + n, "}");
+    double t = now();
+    uint64_t *v = parse(text), *o = v ? object_in(v) : NULL;
+    *took += now() - t;
+    CHECK(o, "no object of %d members", many);
+    if (!o) continue;
+    members_put(o);
+    uint64_t r = 88172645463325252ull;
+    for (int i = 0; i < 2 * many && i < 400; i++) {  // some taken out, and some of those put in again
+      r ^= r << 13, r ^= r >> 7, r ^= r << 17;
+      uint64_t *key = NULL, *value = NULL;
+      snprintf(name, sizeof name, "put %d %d", k, (int)(r % (uint64_t)many));
+      OV_GUEST(json_key_make, A(&key), A(name));
+      if (OV_GUEST(json_object_remove, A(o), A(&key)) & 1) PUT("-%s\n", name);
+      else if (r >> 40 & 1) {
+        value = parse("{\"n\" : 7}");
+        OV_GUEST(json_object_set, A(o), A(&key), A(&value));
+        PUT("+%s\n", name);
+        let_go(value);
+      }
+      OV_GUEST(json_key_free, A(&key));
+      if (many < 100 || i % 64 == 0) members_put(o);
+    }
+    members_put(o);
+    let_go(v);
+  }
+  free(text);
+  CHECK(keys_there() == before, "%lld keys of objects let go are left", (long long)(keys_there() - before));
+  return strdup(mt);
+}
+
 // --- what the menus ask for ------------------------------------------------------------------------------------------
 // The manifests as the database has them: a document of songs' headers and tuning definitions, made up. (A tuning that is
 // not among them is the text for a custom one, which needs the game's localizer: a run's.)
@@ -500,7 +562,8 @@ int main(int argc, char **argv, char **envp) {
   static uint64_t answers[2][1024];
   static char names[2][8192];
   size_t nanswers[2];
-  char *formatted[2];
+  char *formatted[2], *held[2];
+  double objects_took[2];
   for (int side = 0; side < 2; side++) {
     if (side) {
       int in = put_in();
@@ -529,6 +592,7 @@ int main(int argc, char **argv, char **envp) {
     mn = 0;
     formats();
     formatted[side] = strdup(mt);
+    held[side] = objects(&objects_took[side]);
     keys_took[side] = keys();
     nanswers[side] = menus_ask(answers[side], names[side], menus_took[side]);
     double t0 = now();
@@ -549,9 +613,14 @@ int main(int argc, char **argv, char **envp) {
   printf("members by name: %zu asked, %zu there; the game's %.0f ns each, the native %.0f\n", nq, found,
          lookups[0] * ns, lookups[1] * ns);
   CHECK(!strcmp(formatted[0], formatted[1]), "the formatted texts differ: %s | %s", formatted[0], formatted[1]);
+  size_t at = 0;
+  while (held[0][at] && held[0][at] == held[1][at]) at++;
+  CHECK(held[0][at] == held[1][at], "what objects hold differs at %zu: %.60s | %.60s", at, held[0] + at, held[1] + at);
   CHECK(nanswers[0] == nanswers[1] && !memcmp(answers[0], answers[1], 8 * nanswers[0]),
         "the songs' records differ (%zu and %zu answers)", nanswers[0], nanswers[1]);
   CHECK(!strcmp(names[0], names[1]), "the tunings' names differ: %.200s | %.200s", names[0], names[1]);
+  printf("objects of up to 4,000 members made of their texts: the game's %.1f ms, the native %.1f; %zu bytes of what they hold\n",
+         objects_took[0] * 1e3, objects_took[1] * 1e3, strlen(held[0]));
   static const char *const what[3] = {"a player's record of a song", "a lesson's song", "a tuning's name"};
   for (int k = 0; k < 3; k++)
     printf("%s: the game's %.1f us, the native %.1f\n", what[k], menus_took[0][k] * 1e6, menus_took[1][k] * 1e6);

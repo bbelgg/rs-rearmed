@@ -9,8 +9,8 @@
 // and a reference to another value, which a look-up follows. A key is a game string, then its hash (FNV, in a word of
 // the game's) and the count of its references.
 //
-// Everything here only reads. For a value of a kind not known here the answer is JV_NOT_KNOWN, and the caller leaves
-// the whole question to the game's own code.
+// Everything here only reads, but jv_move_on. For a value of a kind not known here the answer is JV_NOT_KNOWN, and the
+// caller leaves the whole question to the game's own code.
 #ifndef JSON_VALUES_H
 #define JSON_VALUES_H
 
@@ -139,6 +139,22 @@ static inline jv jv_member_at(const jv_members *m, jv k) {
   return jv_rd(m->map + (jv)sizeof(jv) * b) + 2 * (jv)sizeof(jv) * (at & ((1u << JV_BLOCK_SHIFT) - 1));
 }
 static inline jv jv_pair_value(jv pair) { return jv_rd(pair + (jv)sizeof(jv)); }
+// N pairs moved by one place as they are: those at 0 to N-1 to 1 to N (UP), or back. A new member goes in at an end of
+// the deque, and all between that and its place move so. The games do it a pair at a time, with the counts of a key and
+// a value up and down for each: for an object of thousands (a player's songs, the songs' headers) that was the longest
+// part of reading it. The counts are the caller's, of what is there once more or less.
+static inline void jv_move_on(const jv_members *m, jv n, int up) {
+  enum { MOST = 1 << JV_BLOCK_SHIFT, PAIR = 2 * sizeof(jv) };
+  for (jv left = n; left;) {
+    jv to = up ? left : n - left, in = (m->first + to) & (MOST - 1), run = up ? in : MOST - 1 - in;  // within one block
+    uint8_t *p = RC_HOST(jv_member_at(m, to));
+    if (run > left) run = left;
+    if (!run) memcpy(p, RC_HOST(jv_member_at(m, up ? to - 1 : to + 1)), PAIR), run = 1;
+    else if (up) memmove(p - (run - 1) * PAIR, p - run * PAIR, run * PAIR);
+    else memmove(p, p + PAIR, run * PAIR);
+    left -= run;
+  }
+}
 
 // The member of an object by name: its value, 0 for none, or JV_NOT_KNOWN. A song's record has the members the last
 // one had, so the place the name was last found at is looked at first. (The parser takes a name twice, and the search

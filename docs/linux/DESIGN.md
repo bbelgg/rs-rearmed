@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>200 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>202 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
     end
     bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
@@ -217,7 +217,7 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, JSON 10, the strings 2, the archives 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, JSON 12, the strings 2, the archives 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 185 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
@@ -337,7 +337,7 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`. The
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
 | `bink-imports.tsv` | for `RS_NATIVE_BINK=0`, the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables, and the moved starts of `sng_verify` and the JSON's functions (387: 185 hook points, 11 moved starts, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables, and the moved starts of `sng_verify` and the JSON's functions (389: 185 hook points, 13 moved starts, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
@@ -358,7 +358,7 @@ The classes of `darwin-imports.tsv`:
 which follows a switch's table, with the target's edits and mid points in. That is needed because the bytes at a site
 can't tell whether a branch lands inside the covered bytes.
 
-Of the 387 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
+Of the 389 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
 `seven_pubgb`, `seven_tu_ret`, `seven_al1`). They are mid points, and get a breakpoint. A hook point or a moved start
 marked so would stop the build (`gen_mids.py`), as the program has no other way to write one. And a jump can be
 written at all 153 longer edits.
@@ -897,6 +897,7 @@ that reads them. These of the game's functions now read the same values in place
 | Function | What it did for each call |
 |---|---|
 | a member by name | made an interned key (an allocation, a lock, a hash table), searched with it and freed it |
+| a member put in its place | moved every member between the object's end and that place by one, each with the counts of its key and its value up and down |
 | a song by a lesson's key | listed all the songs, with a reference to each, and copied each one's key |
 | a tuning's name | listed the tuning definitions and formatted "string0", "string1" and so on, for every song |
 | a player's record of a song | built the song's id as text and looked up three names |

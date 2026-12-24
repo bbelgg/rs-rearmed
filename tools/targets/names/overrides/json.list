@@ -3,6 +3,8 @@
 # what it doesn't know (win32.list says how the word is read).
 json_object_find wrap
 json_object_member wrap
+json_members_copy wrap
+json_members_copy_back wrap
 profile_text wrap
 tuning_name wrap
 song_stats_of wrap

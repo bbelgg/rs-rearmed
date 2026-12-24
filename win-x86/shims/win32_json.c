@@ -114,19 +114,10 @@ void RC_FN(json_object_member)(rc_ctx *c) { get(c, RC_WFN(json_object_member)); 
 void RC_WFN(json_members_turn)(rc_ctx *c);
 static inline uint64_t *pair_at(const jv_members *m, uint32_t k) { return (uint64_t *)RC32_H(jv_member_at(m, k)); }
 static void turn(const jv_members *m, uint32_t middle) {
-  uint64_t *to, one;
-  if (middle == 1) {  // the first to the end
-    for (one = *(to = pair_at(m, 0)), middle = 1; middle < m->n; middle++) {
-      uint64_t *from = pair_at(m, middle);
-      *to = *from, to = from;
-    }
-  } else {  // the last to the front
-    for (one = *(to = pair_at(m, middle)); middle--;) {
-      uint64_t *from = pair_at(m, middle);
-      *to = *from, to = from;
-    }
-  }
-  *to = one;
+  uint32_t last = m->n - 1;
+  uint64_t one = *pair_at(m, middle == 1 ? 0 : last);  // the first to the end, or the last to the front
+  jv_move_on(m, last, middle != 1);
+  *pair_at(m, middle == 1 ? last : 0) = one;
 }
 void RC_FN(json_members_turn)(rc_ctx *c) {
   uint32_t sp = (uint32_t)c->r[4], d = rd(sp + 4), first = rd(sp + 8), middle = rd(sp + 0x10) - first;

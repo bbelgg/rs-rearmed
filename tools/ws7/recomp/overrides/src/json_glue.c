@@ -21,9 +21,9 @@
 extern const rc_mid_name rc_target_mids[];  // rc_target.c
 
 // --- RS_NATIVE_JSON -------------------------------------------------------------------------------
-enum { N_MEMBER, N_RECORD, N_TUNING, N_PROFILE, N_FORMAT, N_KEY, N_STATS, N_KINDS };
+enum { N_MEMBER, N_RECORD, N_TUNING, N_PROFILE, N_FORMAT, N_KEY, N_STATS, N_PLACE, N_KINDS };
 static const char *const kind_name[N_KINDS] = {"members", "records by id", "tuning names", "profile texts",
-                                                 "formats", "keys", "song records"};
+                                                 "formats", "keys", "song records", "members put in place"};
 static struct { uint64_t native, own, bad; } count[N_KINDS];
 static int mode_ = -1;  // 0 the game's own, 1 native, 2 both, compared
 static void counts(void) {
@@ -163,6 +163,67 @@ static inline void get(rc_ctx *c, int k) {
 }
 void RC_FN(json_object_find)(rc_ctx *c) { get(c, OWN_json_object_find); }
 void RC_FN(json_object_member)(rc_ctx *c) { get(c, OWN_json_object_member); }
+
+// --- the members moved for one that comes or goes -------------------------------------------------
+// json_members_copy, json_members_copy_back (place *out, place *first, place *last, place *result): the C++ library's
+// std::copy and std::copy_backward over the pairs of an object's deque, whose two callers move all of them by one place,
+// for a new member or one taken out. The pairs are moved as they are. Then the one that is there twice is counted, and
+// the one that isn't there any more is let go. A place is {the pair, its block, the block's end, its place in the map}.
+// Any other distance is the game's own.
+static jv_members from_place(uint64_t place) {
+  uint64_t p[4];
+  memcpy(p, RC_HOST(place), sizeof p);
+  return (jv_members){p[3], (jv)-1, (p[0] - p[1]) >> 4, 0};
+}
+static void place_at(uint64_t place, const jv_members *m, uint64_t k) {
+  uint64_t node = m->map + 8 * ((m->first + k) >> JV_BLOCK_SHIFT), b = jv_rd(node);
+  uint64_t p[4] = {jv_member_at(m, k), b, b + (16u << JV_BLOCK_SHIFT), node};
+  memcpy(RC_HOST(place), p, sizeof p);
+}
+static inline int64_t place_less(const jv_members *a, const jv_members *b) {  // a - b
+  return ((int64_t)(a->map - b->map) >> 3) * (1 << JV_BLOCK_SHIFT) + (int64_t)(a->first - b->first);
+}
+static void moved_on(rc_ctx *c, int k, int up) {
+  int md = mode();
+  const uint64_t out = c->r[7], first = c->r[6], last = c->r[2], result = c->r[1];
+  jv_members f = from_place(first), l = from_place(last), r = from_place(result), *m = up ? &f : &r;
+  int64_t n = place_less(&l, &f);
+  int known = md && n > 0 && n < 1 << 24 && place_less(&r, up ? &l : &f) == (up ? 1 : -1);
+  if (!known || md == 2) {
+    uint64_t(*want)[2] = known ? malloc((size_t)n * sizeof *want) : 0, ends[2][4];
+    for (int64_t i = 0; want && i < n; i++) memcpy(want[i], RC_HOST(jv_member_at(m, (uint64_t)i + !up)), 16);
+    if (want) place_at(G(ends[0]), m, up ? 0 : (uint64_t)n + 1), place_at(G(ends[1]), m, up ? 1 : (uint64_t)n);
+    rs_json_own[k](c);
+    if (md == 2) {
+      int same = !want || (!memcmp(ends[0], RC_HOST(up ? last : first), 32) &&
+                           !memcmp(ends[1], RC_HOST(result), 32) && !memcmp(ends[1], RC_HOST(out), 32));
+      for (int64_t i = 0; want && i < n; i++) same &= !memcmp(want[i], RC_HOST(jv_member_at(m, (uint64_t)i + up)), 16);
+      checked(N_PLACE, want != 0, same);
+    }
+    free(want);
+    return;
+  }
+  uint64_t gone[2], twice[2];
+  memcpy(gone, RC_HOST(jv_member_at(m, up ? (uint64_t)n : 0)), 16);
+  memcpy(twice, RC_HOST(jv_member_at(m, up ? 0 : (uint64_t)n)), 16);
+  if (twice[0]) {
+    int32_t *refs = RC_HOST(twice[0] + JV_KEY_REFS);
+    if (*(const volatile uint8_t *)RC_HOST(RC_GA(json_keys_shared))) __atomic_fetch_add(refs, 1, __ATOMIC_SEQ_CST);
+    else ++*refs;
+  }
+  if (twice[1]) OV_VCALL(twice[1], RC_SLOT(json_node_add_ref));
+  fence_write();
+  jv_move_on(m, (uint64_t)n, up);
+  if (up) place_at(last, m, 0), place_at(result, m, 1);
+  else place_at(first, m, (uint64_t)n + 1), place_at(result, m, (uint64_t)n);
+  memcpy(RC_HOST(out), RC_HOST(result), 32);
+  fence_write();
+  if (gone[1]) let_go(gone[1]);
+  if (gone[0]) OV_GUEST(json_key_release, gone[0]);
+  ov_ret_u64(c, out);
+}
+void RC_FN(json_members_copy)(rc_ctx *c) { moved_on(c, OWN_json_members_copy, 0); }
+void RC_FN(json_members_copy_back)(rc_ctx *c) { moved_on(c, OWN_json_members_copy_back, 1); }
 
 // --- the interned keys ----------------------------------------------------------------------------
 // Every key and text of the JSON is one of a table's, with a count of who has it: buckets, and nodes {next, ?, the

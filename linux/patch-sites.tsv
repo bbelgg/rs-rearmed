@@ -227,6 +227,8 @@ sz_crc_update	0x10018a7e0	5	yes
 sng_verify	0x10137683d	6	yes	
 json_object_find	0x1000faaf0	6	yes	
 json_object_member	0x1000fa950	6	yes	
+json_members_copy	0x1000ff380	6	yes	
+json_members_copy_back	0x1000ff200	6	yes	
 profile_text	0x1000a0bb0	6	yes	
 tuning_name	0x10020e540	6	yes	
 song_stats_of	0x100577630	6	yes	

@@ -1672,6 +1672,8 @@ json_keys_shared           0x1e625fb   data      uint8_t  # 0x13fc8d0: 0, and no
 json_key_of                0x013fc890  custom    void *(void *text@edi)  # plain ret: its interned key, counted; json_key_intern is this after a string of the text
 json_list_has              0x00fb0f20  stdcall   bool(void *owner, const void *text)  # ret 8; the array at owner+0xc, each text made a string and compared (0x1408f40); the song list 0x10f52b0
 song_stats_of              0x010ff820  custom    void **(bool make@ecx, const void *id@edx, void **out, int player)  # ret 8; "Stats" (0x10ffa80), "Songs", the id by "%02X" (0xfa22e0); song_stat_get
+json_members_copy          unsupported  a member is brought to its place by std::rotate there, 0x1405b80
+json_members_copy_back     unsupported  the same
 json_reference_vtable      unsupported  not asked for: json_node_unwrap_slot says it
 json_key_release           unsupported  json_key_free here
 json_parse                 unsupported  not asked for: the Mac game's test's (linux/test/json_test.c)

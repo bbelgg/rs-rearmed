@@ -1619,7 +1619,9 @@ manifest_document          0x10009d000  sysv  void *(void **out, void *manifests
 text_custom_tuning         unsupported  built in place, by immediates (0x10020ef25)
 json_object_find           0x1000faaf0  sysv  void *(void *object, const char *name)  # slot 7 of 0x1017f5d68; a name with a dot is a path; a key made (json_key_make), a lower bound over the deque (0x1000fc2d0), the key let go
 json_object_member         0x1000fa950  sysv  void *(void *object, const char *name)  # slot 6: the same (0x1000fb340)
-json_members_turn          unsupported  not looked for: the native JSON is Learn & Play's
+json_members_turn          unsupported  json_members_copy and json_members_copy_back do it there
+json_members_copy          0x1000ff380  sysv  void *(void *out, void *first, void *last, void *result)  # std::copy over an object's {key, value} pairs, its places by their addresses: a new member's insert (0x1000ffec0) and one taken out (0x1000fe420)
+json_members_copy_back     0x1000ff200  sysv  void *(void *out, void *first, void *last, void *result)  # std::copy_backward, the same two callers
 string_format              0x101303c20  sysv  int(void *out, const char *format, void *va_list)  # _vsnprintf for the length (0x10130b370), room, _vsprintf, the text put in; the length; with ... after (string, format, args) at 0x101303dd0 and 0x101305b00
 record_by_etude            0x100457030  sysv  void **(void **out, void *page, void **lesson)  # the "Attributes" of the song whose "SongKey" is the lesson's "EtudeKey", counted; the lesson stays the caller's; the lessons' page 0x1004553a0 asks for each
 tuning_name                0x10020e540  sysv  void(void *out, void *again, void **tuning, int cents)  # "TuningDefinitions", "Strings" / "string%d", "UIName"; no definition: loc_text of the text for a custom tuning in both; the tuning stays the caller's; the song list's rows (0x1007fa9d0, 0x1007fca60)

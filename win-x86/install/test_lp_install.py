@@ -33,6 +33,14 @@ import lp_install  # noqa: E402
 from lp_install import Failure, Progress, Redist, gamefiles  # noqa: E402
 
 
+def setUpModule():
+    """Every DLL in the build, as the Mac's has them: Linux's leaves out those with native code in their place
+    (TestNativeDlls)."""
+    env = mock.patch.dict(os.environ, {switch: "1" for switch in lp_build.NATIVE.values()})
+    env.start()
+    unittest.addModuleCleanup(env.stop)
+
+
 def cab(files, mszip=True):
     """A one-folder cabinet (MS-CAB) of files [(name, bytes)], MSZIP or stored."""
     blob = b"".join(d for _, d in files)
@@ -333,6 +341,31 @@ class TestRedist(Base):
     def test_rebase_moves_the_pointer(self):
         self.assertEqual(struct.unpack_from("<I", self.fx.rebased, 0x200)[0], 0x11001000)
         self.assertEqual(struct.unpack_from("<I", self.fx.rebased, 0x58 + 28)[0], 0x11000000)
+
+
+class TestNativeDlls(Base):
+    """The DLLs that native code of the program stands in for: not fetched and not built on Linux, unless asked for."""
+
+    @contextlib.contextmanager
+    def on(self, platform, **switches):
+        with mock.patch.dict(os.environ), mock.patch.object(sys, "platform", platform):
+            for switch in lp_build.NATIVE.values():
+                os.environ.pop(switch, None)
+            os.environ.update(switches)
+            yield
+
+    def test_linux_leaves_them_out(self):
+        with self.on("linux"):
+            self.assertEqual([m[0] for m in lp_build.modules()], ["msvcr100", "msvcp100", "bink2w32"])
+            log = self.redist()
+        self.assertEqual(sorted(os.listdir(self.out)), ["msvcp100.dll", "msvcr100.dll"])
+        self.assertNotIn("directx", log)  # (Microsoft's largest download)
+
+    def test_every_dll_when_asked_and_on_the_mac(self):
+        for platform, switches in (("linux", {s: "1" for s in lp_build.NATIVE.values()}), ("darwin", {})):
+            with self.on(platform, **switches):
+                self.assertEqual(lp_build.modules(), lp_build.MODULES)
+                self.assertEqual(Redist(self.fx.cfg, self.out, self.fx.steam).dlls, lp_install.DLLS)
 
 
 class TestGame(Base):

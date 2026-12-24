@@ -121,7 +121,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   an SDL 3 window, and an audio layer on this edition's sound ([DESIGN.md](../DESIGN.md#screen-and-window)).
   - **The setup** (`setup --learn-play`, or **Game: Learn & Play** in the installer's window) has Steam download the
     Windows game, or takes a folder. It unpacks the exe with the seed the AppImage carries (`RS_LP_SEED` at its
-    build) and downloads Microsoft's DLLs. Then it translates, compiles and links the game
+    build) and downloads Microsoft's C and C++ libraries. Then it translates, compiles and links the game
     (`linux/install/lp_build_linux.py`) with the PC's clang or gcc. Where the AppImage has a sysroot (`LP_SYSROOT=1`),
     it can download a pinned clang 23.
   - It installs into `learn-play/` with a menu entry of its own. A newer AppImage relinks it at its first start

@@ -544,7 +544,7 @@ def compiler_check(lp, host, say):
 
 def build_time():
     """How long it takes, as the setup and the window say it."""
-    return ("The first build takes about 40 minutes on a 6-core PC." if rsi().runs_as_is() else
+    return ("The first build takes about 30 minutes on a 6-core PC." if rsi().runs_as_is() else
             "On a Raspberry Pi 5 the whole setup takes about 4 hours; a faster PC takes less.")
 
 

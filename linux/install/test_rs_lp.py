@@ -141,7 +141,7 @@ class Setup(Base):
         self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1")
         self.assertEqual(read(os.path.join(image, "lp_game.exe")), "the code image")
         self.assertEqual(sorted(os.listdir(os.path.join(image, "dlls"))),
-                         sorted(["D3DCompiler_42.dll", "d3dx9_42.dll", "msvcp100.dll", "msvcr100.dll"]))
+                         ["msvcp100.dll", "msvcr100.dll"])  # (D3DX is the program's own: lp_build.NATIVE)
         for n in ("libRSOpenGL.so", "libSDL3.so.0", "libRSAudioPulse.so", "libRSAudioJack.so"):
             self.assertEqual(read(os.path.join(image, n)), n)  # the sound servers' modules beside the program
         with open(os.path.join(image, ".linked")) as f:
@@ -192,7 +192,15 @@ class Setup(Base):
         self.windows_game(self.depot)
         self.setup()
         self.assertIn("Microsoft's vcredist_x86.exe", sys.stdout.getvalue())
-        self.assertEqual(len(os.listdir(os.path.join(self.lp, "image", "dlls"))), 4)
+        self.assertEqual(len(os.listdir(os.path.join(self.lp, "image", "dlls"))), 2)
+
+    def test_microsofts_d3dx_when_asked(self):
+        self.windows_game(self.depot)
+        self.fx.install_steam_redist()
+        with mock.patch.dict(os.environ, {"LP_BUILD_D3DX": "1"}):
+            self.setup()
+        self.assertEqual(sorted(os.listdir(os.path.join(self.lp, "image", "dlls"))),
+                         ["D3DCompiler_42.dll", "d3dx9_42.dll", "msvcp100.dll", "msvcr100.dll"])
 
     def test_a_folder_given(self):
         game = self.windows_game(os.path.join(self.tmp, "from-a-pc"))

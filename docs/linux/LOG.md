@@ -1813,6 +1813,22 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **An update** from 1.24.0, by the setup's own steps on that PC: 56 of the 345 files compiled, and the objects those
     of a build from nothing. It took 22 minutes at three jobs, most of it the translation, and less than a quarter of a
     whole build's processor time.
+- **2026-12-24, Learn & Play's D3DX is native** (new, not released). Of the five DLLs that the build translated, two are
+  gone: Microsoft's d3dx9_42 and D3DCompiler_42, the largest.
+  - **What the game does with D3DX** was logged first, call by call, in runs through the menus, a song, a lesson with its
+    video, the tuner, the Guitarcade's menus and the Tone Designer: matrices, constant tables and 23 compiled effects.
+    What else could reach it was read from the game's code and from its 2,964 models.
+  - **The HLSL compiler is never called.** With the game's shader caches left out, so that every material was missing, it
+    still wasn't: the shipped game has no way left from a material to the compiler. So there is no compiler here either.
+    vkd3d-shader (LGPL) could stand in if one were needed: built to try, it compiled six of the seven HLSL files left in
+    the game's archive as they are, and the seventh wants a define.
+  - **The code** is 1,400 lines of this project's own (`win32_d3dx.c`, `win32_d3dx_effect.c`), over a library for its
+    size: MojoShader and Wine have the effect framework, each with much more around it, and the game's memory layout
+    would have been ours to write all the same.
+  - **Checked** against the DLL with the player's own files, bit by bit
+    ([Windows design](../windows/DESIGN.md#d3dx)), and by the pictures of the same routes with each, a Guitarcade game
+    among them ([Windows testing](../windows/TESTING.md#d3dx)).
+  - A multiplication of two matrices takes 24 ns instead of 200. A song makes about 20,000 a second.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

@@ -6,7 +6,7 @@ is all they share.
     python3 -I lp_build_linux.py build WORK --image EXE --dlls DIR --game DIR --py PYTHON --host DIR --tools DIR
                                      [--jobs N] [--progress-lines]
         the game's code image EXE (the setup's, checked against target.toml's image_sha256) and the DLLs in DIR
-        (msvcr100, msvcp100, d3dx9_42, D3DCompiler_42 rebased: lp_install.py redist) translated, compiled with the
+        (msvcr100, msvcp100: lp_install.py redist; D3DX's two with LP_BUILD_D3DX=1) translated, compiled with the
         player's clang, else gcc, else a pinned clang it downloads once into --tools, and linked with --host's
         lp-host.o by its lp-link.sh. --game: the copy of the game files (learn-play/game). --py: a Python with
         win-x86/install/requirements.txt's packages (the setup's). Resumable; each translation is kept by its key.

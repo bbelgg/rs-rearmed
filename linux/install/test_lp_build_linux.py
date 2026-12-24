@@ -12,6 +12,7 @@ import json
 import os
 import platform
 import shutil
+import struct
 import sys
 import tarfile
 import tempfile
@@ -31,6 +32,14 @@ def write(path, data=b"x"):
     with open(path, "wb" if isinstance(data, bytes) else "w") as f:
         f.write(data)
     return path
+
+
+def pe_at(base):
+    """As much of a PE32 as says it is at base already."""
+    d = bytearray(0x80)
+    struct.pack_into("<I", d, 0x3c, 0x40)
+    struct.pack_into("<I", d, 0x40 + 24 + 28, base)
+    return bytes(d)
 
 
 def fake_host(top):
@@ -53,7 +62,7 @@ class Tmp(unittest.TestCase):
         env = mock.patch.dict(os.environ, {})
         env.start()
         self.addCleanup(env.stop)
-        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD"):
+        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD", "LP_BUILD_D3DX"):
             os.environ.pop(k, None)
 
 
@@ -372,27 +381,54 @@ class TheBuild(WithKit):
             return Ok()
 
         b = lbl.linux_builder(self.lpb)(work, image, self.top, self.top, sys.executable, 2, run=runner, host=host)
-        units = [types.SimpleNamespace(name=n, lib=os.path.join(work, n if n == "game" else "modules/" + n, "obj",
-                                                                "libgame_rc.a")) for n in
-                 ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32", "game"]]
         b.label = "Building the app"
-        with mock.patch.object(b, "units", lambda: units):
-            b.app()
+        b.app()
         cmd, env = calls[0]
         self.assertEqual(cmd[:4], ["/bin/sh", os.path.join(host, "lp-link.sh"), os.path.join(work, "out", "rs2014_lp.new"),
                                    os.path.join(host, "lp-host.o")])
         rest = cmd[4:]
         self.assertTrue(rest[0].endswith("game/obj/libgame_rc.a"))
+        # every DLL whose library is there, one with native code in its place too, and all of them are left there
         self.assertEqual([os.path.basename(os.path.dirname(os.path.dirname(a))) for a in rest[1:6]],
                          ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32"])
-        self.assertEqual(rest[6:], ["-Wl,-u,d3dcompiler_42_rc32_mod", "-Wl,-u,bink2w32_rc32_mod"])
+        self.assertEqual(rest[6:], ["-Wl,-u,d3dx9_42_rc32_mod", "-Wl,-u,d3dcompiler_42_rc32_mod", "-Wl,-u,bink2w32_rc32_mod"])
         self.assertEqual(env["LP_LIBS"], os.path.dirname(host))
         out = os.path.join(work, "out")
         self.assertTrue(os.path.isfile(os.path.join(out, "rs2014_lp")))
         self.assertTrue(os.path.isfile(os.path.join(out, "lp_game.exe")))
         self.assertEqual(sorted(os.listdir(os.path.join(out, "dlls"))),
                          sorted(n + ".dll" for n, _, _ in self.lpb.MODULES))
+        self.assertTrue(all(os.path.isfile(a) for a in rest[:6]))
         self.assertFalse(b.corpus())
+
+    def test_a_dll_with_native_code_in_its_place_is_left_out_unless_asked_for(self):
+        work = os.path.join(self.top, "work")
+        dlls, game = os.path.join(self.top, "dlls"), os.path.join(self.top, "game")
+        for n in ("msvcr100.dll", "msvcp100.dll"):
+            write(os.path.join(dlls, n))
+        write(os.path.join(game, "bink2w32.dll"), pe_at(0x12000000))
+        image = write(os.path.join(self.top, "img", "Rocksmith2014.exe"), b"MZ")
+        native = sorted(self.lpb.NATIVE)
+        asked = {switch: "1" for switch in self.lpb.NATIVE.values()}
+        b = lbl.linux_builder(self.lpb)(work, image, dlls, game, sys.executable, 2, host=self.top)
+        with mock.patch.object(self.lpb.sys, "platform", "linux"):
+            self.assertEqual(sorted(self.lpb.left_out()), native)
+            b.check_inputs()  # (none of them is there)
+            # what a build before left of them isn't linked again
+            left = [write(os.path.join(work, f % n)) for n in native
+                    for f in ("modules/%s/obj/libgame_rc.a", "modules/in/%s.dll", "out/dlls/%s.dll")]
+            b.stage_dlls()
+            self.assertEqual([p for p in left if os.path.exists(p)], [])
+            self.assertTrue(os.path.isfile(os.path.join(work, "modules", "in", "msvcr100.dll")))
+            with mock.patch.dict(os.environ, asked):
+                self.assertEqual(self.lpb.modules(), self.lpb.MODULES)
+                self.assertRaisesRegex(self.lpb.BuildError, "no d3dx9_42.dll", b.check_inputs)
+                write(os.path.join(dlls, "d3dx9_42.dll"))
+                write(os.path.join(dlls, "D3DCompiler_42.dll"), pe_at(0x11000000))
+                b.check_inputs()
+                b.stage_dlls()
+            for n in native:
+                self.assertTrue(os.path.isfile(os.path.join(work, "modules", "in", n + ".dll")), n)
 
     def test_a_part_the_compiler_fails_on_by_itself_is_compiled_again_at_o1(self):
         gen = os.path.join(self.top, "gen")
@@ -495,6 +531,17 @@ class TheRelink(WithKit):
         del self.rec["abi"]  # a build that recorded none
         lbl.write_json(os.path.join(self.work, "build.json"), self.rec)
         self.assertEqual(self.relink()[0], lbl.EXIT_REBUILD)
+
+    def test_a_build_without_a_dll_is_no_older_versions_to_link(self):
+        """A program of a version before the native code lacks what stands in for the DLL: the build's key isn't the one
+        that version looks for, so it asks for a build. This one links it."""
+        without = ["d3dx9_42"]
+        self.rec.update(without=without, abi=lbl.abi_key(self.lpb, without))
+        self.assertNotEqual(self.rec["abi"], lbl.abi_key(self.lpb))
+        lbl.write_json(os.path.join(self.work, "build.json"), self.rec)
+        code, run = self.relink()
+        self.assertEqual(code, 0)
+        run.return_value.link.assert_called_once_with(self.rec)
 
     def test_the_key_leaves_out_the_compiler_and_the_python(self):
         k = lbl.abi_key(self.lpb)

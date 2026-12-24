@@ -391,8 +391,9 @@ the caller gave. The game looks at the errors' text after a failure, and never c
 - An inverse matrix differs in its last bits: at most 2 units in the last place for a game's matrices. The native one is
   the nearer to the exact inverse.
 
-**The switches.** `LP_BUILD_D3DX=1` at a Linux setup puts Microsoft's two DLLs in the program. In a program that has
-them, `LP_NATIVE_D3DX=0` or `1` picks. The log's `lp: D3DX:` line says which runs.
+**The switches.** `LP_BUILD_D3DX=1` at a Linux setup puts Microsoft's two DLLs in the program, and one that an earlier
+version set up keeps them. In a program that has them, `LP_NATIVE_D3DX=0` or `1` picks. The log's `lp: D3DX:` line says
+which runs.
 
 **The translated DLLs**: d3dx9 loads D3DCompiler_42 at run time, for compiling. Their `msvcrt.dll` imports are served by
 the translated msvcr100. Device calls go through the vtable to the D3D9 layer. d3dx9's SSE2 math table is what runs: the

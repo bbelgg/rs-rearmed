@@ -315,6 +315,7 @@ class Redist:
         self.allow_download = allow_download
         self.progress = progress or Progress()
         self.label = "Getting Microsoft libraries"
+        self.dlls = [d for d in DLLS if lp_build.translated(d[1])]  # (one the program has natively isn't needed)
 
     def final_sha(self, key):
         if key == "d3dcompiler_42" and self.cfg.get("d3dcompiler_42_base"):
@@ -322,7 +323,7 @@ class Redist:
         return self.cfg[key + "_sha256"]
 
     def missing(self):
-        return [d for d in DLLS if not has_sha(os.path.join(self.out, d[0]), self.final_sha(d[1]))]
+        return [d for d in self.dlls if not has_sha(os.path.join(self.out, d[0]), self.final_sha(d[1]))]
 
     def install(self, dll, path, source):
         """Check an extracted DLL and write it to OUTDIR (rebased if it must be). False if it is not the one."""
@@ -414,7 +415,7 @@ class Redist:
     def run(self):
         os.makedirs(self.out, exist_ok=True)
         missing = self.missing()
-        have = [d[0] for d in DLLS if d not in missing]
+        have = [d[0] for d in self.dlls if d not in missing]
         if have:
             self.progress.say("Already in place: " + ", ".join(have))
         for kind, path, source in self.local_sources():

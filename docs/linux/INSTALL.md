@@ -181,7 +181,7 @@ Remastered. Instead:
   less memory.
 - Free space: 5.5 GB for Steam's download plus your DLC, as much again for the copy ([as above](#requirements)), and
   2 GB for the build.
-- Time: the first build takes about 40 minutes on a 6-core PC with gcc.
+- Time: the first build takes about 30 minutes on a 6-core PC with gcc.
 
 To install it:
 

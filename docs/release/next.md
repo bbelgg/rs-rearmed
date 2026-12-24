@@ -82,3 +82,11 @@ empties this file. -->
   Its sound and its note detection use the processor's vector instructions, as on arm64. The game has to be built again
   for this: open the installer, choose Learn & Play and click **Install Again**. Until then the version you had still
   starts.
+
+- **Learn & Play's setup on Linux works with clang 14 to 16.**
+  On a PC with one of these, such as Ubuntu 22.04 or Debian 12 with its own clang, it stopped with an error while it
+  compiled the game.
+
+- **Learn & Play on Linux sets up a quarter faster**: in about 30 minutes instead of 40 on a 6-core PC. Microsoft's D3DX
+  is no longer downloaded, translated and compiled: this project's own code does its work. A game that is set up already
+  takes it at its next start.

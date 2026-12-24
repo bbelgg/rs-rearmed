@@ -15,7 +15,8 @@ they agree on, and installs what it makes.
         libraries the program links with. --tools: where a downloaded compiler is kept (<home>/learn-play/tools).
         Resumable: each translation is keyed by the SHA-256 of its input and of the translator, and one whose key
         matches is not redone. Then the build's intermediates are deleted but WORK/out, the translated libraries and
-        what a relink needs (LP_KEEP_BUILD=1 keeps everything).
+        what a relink needs (LP_KEEP_BUILD=1 keeps everything). A DLL that the program has native code in the place of
+        is not in it (lp_build.NATIVE has them, and the switch for each that puts it in, to compare the two).
     lp_build_linux.py relink WORK --host DIR --tools DIR [--progress-lines]
         WORK/out's program linked again from the translated libraries the last build kept, with --host's lp-host.o:
         the link alone, in seconds, whatever compiler or Python the PC has now (any that links; none is downloaded).
@@ -529,18 +530,25 @@ def linux_builder(lp_build):
             super().__init__(*a, **kw)
             self.host = host
 
+        def stage_dlls(self):
+            """What an earlier build left of a DLL that this one does without goes: the link takes every library that is
+            there. (A relink leaves it: an earlier version, whose program has no native code in the DLL's place, can
+            then be gone back to.)"""
+            for n in lp_build.left_out():
+                shutil.rmtree(os.path.join(self.work, "modules", n), ignore_errors=True)
+                for d in (os.path.join("modules", "in"), os.path.join("out", "dlls")):
+                    lp_build.remove(os.path.join(self.work, d, n + ".dll"))
+            super().stage_dlls()
+
         def app(self):
             out = os.path.join(self.work, "out")
             os.makedirs(os.path.join(out, "dlls"), exist_ok=True)
-            libs = {u.name: u.lib for u in self.units()}
-            # the game first, then the DLLs; D3DCompiler_42 and Bink 2 are weak in lp_main.c, so named (-u) to be
-            # taken from their archives
-            args = [libs["game"]] + [libs[n] for n, _, _ in lp_build.MODULES if os.path.isfile(libs[n])]
-            for n in ("d3dcompiler_42", "bink2w32"):
-                if os.path.isfile(libs[n]):
-                    args.append("-Wl,-u,%s_rc32_mod" % n)
-                else:
-                    self.say("  note: no %s: linking without it" % n)
+            # the game first, then each DLL whose library is there; those the program can do without are weak in
+            # lp_main.c, so named (-u) to be taken from their archives
+            libs = {n: os.path.join(self.work, "modules", n, "obj", "libgame_rc.a") for n, _, _ in lp_build.MODULES}
+            there = [n for n in libs if os.path.isfile(libs[n])]
+            args = [os.path.join(self.work, "game", "obj", "libgame_rc.a")] + [libs[n] for n in there] + \
+                ["-Wl,-u,%s_rc32_mod" % n for n in there if n in lp_build.NATIVE or n == "bink2w32"]
             exe = os.path.join(out, EXE)
             env = dict(os.environ, LP_LIBS=os.path.dirname(os.path.abspath(self.host)))
             os.makedirs(self.logs, exist_ok=True)
@@ -613,8 +621,9 @@ class Run:
 
     def build(self, image, dlls, game, py, jobs=None):
         lpb = self.lp_build
+        without = lpb.left_out()
         rec = {"image": os.path.abspath(image), "dlls": os.path.abspath(dlls), "game": os.path.abspath(game),
-               "py": py, "abi": abi_key(lpb)}
+               "py": py, "without": without, "abi": abi_key(lpb, without)}
         jobs = jobs or lpb.default_jobs()
         self.say("  %d jobs at a time" % jobs)
         b = linux_builder(lpb)(self.work, rec["image"], rec["dlls"], rec["game"], py, jobs, self.progress, self.say,
@@ -645,15 +654,19 @@ class Run:
         self.lock.close()
 
 
-def abi_key(lpb):
+def abi_key(lpb, without=()):
     """What the translated libraries were made against that the program they are linked into has to match: the
     translator (the generated C's calls into the runtime), the hook tables (the hook points, edits and mid points by
     their places), the runtime's headers (rc_ctx and the rest) and the built-in fixes' list (which functions the
-    translation leaves out for the program's own). Not the compiler or the Python: those make the same code."""
+    translation leaves out for the program's own). Not the compiler or the Python: those make the same code. WITHOUT:
+    the DLLs that build left to the program's native code. A key without them is what an earlier version, which has no
+    such code, looks for: it asks for a new build, where it would link a program that lacks them."""
     overrides = os.path.join(lpb.ROOT, "tools", "targets", "names", "overrides")
     k = {"translator": lpb.translator_hash(), "hooks": lpb.hook_tables_hash(),
          "runtime": lpb.tree_hash(lpb.files_in(os.path.join(lpb.RECOMP, "runtime"), (".h",))),
          "overrides": lpb.tree_hash(lpb.files_in(overrides, (".list",)))}
+    if without:
+        k["without"] = sorted(without)
     return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
 
 
@@ -691,7 +704,7 @@ def relink(work, host, tools, progress=None, say=say_nothing, **kw):
     kw.setdefault("fetch", False)
     run = Run(work, host, tools, progress, say, **kw)
     try:
-        if rec.get("abi") != abi_key(run.lp_build):
+        if rec.get("abi") != abi_key(run.lp_build, rec.get("without") or ()):
             return EXIT_REBUILD
         run.link(rec)
     finally:

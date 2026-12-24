@@ -45,7 +45,7 @@ The game doesn't have to be installed in Steam.
 4. When it's done, click **Play**. Later, start **RS Re-ARMed** from the applications menu.
 
 To set up Learn & Play instead, install clang or gcc first, then set **Game** to **Learn & Play** in step 3. The first
-build takes about 40 minutes:
+build takes about 30 minutes:
 [Learn & Play on Linux](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/linux/INSTALL.md#learn--play).
 
 **arm64 PCs (beta).** Download `RS_Re-ARMed-{version}-aarch64.AppImage` instead. It builds either game on your PC, so

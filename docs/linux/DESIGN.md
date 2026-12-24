@@ -1525,10 +1525,18 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     1. the seed, checked first
     2. Steam's console download of depot 221683, and the DLC
     3. the copy in `learn-play/game`
-    4. Microsoft's DLLs, their cabinets read by `cab.py`
+    4. Microsoft's C and C++ libraries, their cabinets read by `cab.py`; its D3DX isn't needed
+       ([Windows design](../windows/DESIGN.md#d3dx))
     5. a venv of the system's Python with pinned wheels
     6. the code image, unpacked with the seed (`RS_LP_SEED` at the AppImage's build, never in git)
     7. the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`)
+  - **The DLLs with native code in their place** (`NATIVE` in `win-x86/install/lp_build.py`; new, not released) are not
+    downloaded, translated or linked: D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)). `LP_BUILD_D3DX=1`, set for
+    the setup, puts them in, to compare the two.
+    - A program that an earlier version built keeps its DLLs when it is linked again. So `LP_NATIVE_D3DX=0` works there,
+      and so does going back to that version.
+    - **Install Again** deletes them. An earlier version then asks for a build of its own (the build's key says so:
+      `abi_key`).
   - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc, with its jobs by the free memory. Else it
     downloads clang 23.1.8 into `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with
     the AppImage's `lp-host.o`.

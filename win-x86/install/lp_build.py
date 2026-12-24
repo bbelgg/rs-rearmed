@@ -431,6 +431,24 @@ MODULES = [
     ("bink2w32", None, 0x12000000),
 ]
 
+# The DLLs that native code of the program stands in for (win-x86/shims), each with the switch that has it translated and
+# linked in all the same, to compare the two. On Linux alone so far: the Mac's build has every DLL until the native code
+# has been run there (docs/windows/details/PLAN.md).
+NATIVE = {"d3dx9_42": "LP_BUILD_D3DX", "d3dcompiler_42": "LP_BUILD_D3DX"}
+
+
+def translated(name):
+    """Whether this build translates the DLL, not leaving it to the program's native code."""
+    return sys.platform != "linux" or name not in NATIVE or os.environ.get(NATIVE[name]) == "1"
+
+
+def modules():
+    return [m for m in MODULES if translated(m[0])]
+
+
+def left_out():
+    return [m[0] for m in MODULES if not translated(m[0])]
+
 
 def find_case(folder, name):
     try:
@@ -554,7 +572,7 @@ class Builder:
     def units(self):
         mods = os.path.join(self.work, "modules")
         out = []
-        for name, file, base in MODULES:
+        for name, file, base in modules():
             src = os.path.join(mods, "in", name + ".dll")
             out.append(Unit(name, src, name, os.path.join(mods, name, "gen"), os.path.join(mods, name, "obj")))
         wrappers = os.path.splitext(self.image)[0] + ".wrappers.tsv"
@@ -576,7 +594,7 @@ class Builder:
     def check_inputs(self):
         if not os.path.isfile(self.image):
             raise BuildError("no game image at %s (the code image step makes it)" % self.image)
-        for name, file, base in MODULES:
+        for name, file, base in modules():
             if file and not find_case(self.dlls, file):
                 raise BuildError("no %s in %s (lp_install.py redist)" % (file, self.dlls))
         if not find_case(self.game, "bink2w32.dll"):
@@ -588,7 +606,7 @@ class Builder:
         from rebase_pe import rebase
         d = os.path.join(self.work, "modules", "in")
         os.makedirs(d, exist_ok=True)
-        for name, file, base in MODULES:
+        for name, file, base in modules():
             src = find_case(self.dlls, file) if file else find_case(self.game, "bink2w32.dll")
             with open(src, "rb") as f:
                 data = f.read()

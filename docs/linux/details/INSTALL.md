@@ -190,11 +190,11 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
 
 1. **The Windows game.** Steam downloads it (depot 221683) and your DLC, as for the Mac game, unless **Windows game
    folder** names a copy. RS Re-ARMed's copy goes in `learn-play/game`.
-2. **Microsoft's libraries**, from Steam's Common Redistributables. Else from Microsoft.
+2. **Microsoft's C and C++ libraries**, from Steam's Common Redistributables. Else from Microsoft (9 MB).
 3. **The game's code**: your exe, unpacked with the seed the AppImage carries.
 4. **The build.** The code is translated to C, compiled with the PC's clang, else its gcc, and linked with the
    AppImage's part of the program.
-   - The first build takes the longest: about 40 minutes with gcc on a 6-core PC.
+   - The first build takes the longest: about 30 minutes with gcc on a 6-core PC.
    - It needs about 2 GB. About 900 MB of that stays: the program, and what later builds and relinks use.
    - **Close**, then **Stop and Close**, ends it. The next Install goes on from there.
 5. **The install.** The program goes in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu,

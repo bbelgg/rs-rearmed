@@ -142,7 +142,7 @@ class Window(unittest.TestCase):
     def test_what_learn_and_play_needs(self):
         self.choose("learnplay")
         text = self.win.what_happens()
-        for words in ("5.5 GB", "2 GB free", "about 40 minutes", "clang or gcc"):
+        for words in ("5.5 GB", "2 GB free", "about 30 minutes", "clang or gcc"):
             self.assertIn(words, text)
         self.assertNotIn("not released", text)
         self.assertNotIn("beta", text)

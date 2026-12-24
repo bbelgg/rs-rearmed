@@ -882,7 +882,9 @@ Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 
 Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
 
-- Its first build took about 40 minutes with gcc on the Bazzite PC.
+- Its first build took about 40 minutes with gcc on the Bazzite PC. 9 of them were Microsoft's D3DX (D3DCompiler_42 6,
+  d3dx9_42 3), which the program has natively now (new, not released): about 30 are left. The whole setup wasn't timed
+  again.
 - Its frame times, memory and guitar delay in a game are not measured.
 - **Its processor time in a song** (2026-12-24, not released). On x86-64 each of the game's SSE instructions ran as
   four operations in C. Now each is the processor's own

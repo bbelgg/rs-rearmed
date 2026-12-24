@@ -15,7 +15,7 @@ void w32_user_focus(int active) { focus = (uint32_t)active; nfocus++; }
 
 // si_io is the audio layer's point (audio/wa_engine.c): the seam hands its hooks on
 static rc_hook_pre_fn si_io_pre;
-int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user) { si_io_pre = pre; return 0; }
+int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) { si_io_pre = pre; return 0; }
 
 static uint32_t code, a, b, nseen, npost, drop_a = ~0u, fseen, drop_focus, stay_focused, key_up;
 static int pre(rc_ctx *c, void *user) {
@@ -26,6 +26,7 @@ static int pre(rc_ctx *c, void *user) {
   if (code == 2 && a == 0x24) key_up++;
   return a == drop_a;
 }
+static int first(rc_ctx *c, void *user) { return (uint32_t)c->r[6] == 0x7a; }
 static void post(rc_ctx *c, void *user) { npost++; }
 static int pre_focus(rc_ctx *c, void *user) {
   fseen = (uint32_t)c->r[7] + 1;
@@ -43,10 +44,10 @@ int main(void) {
   CHECK(nfocus == 1 && focus == 1);
   w32_input_frame();
 
-  CHECK(!rc_hook_add_seam("input_sink", pre, post, NULL));
-  CHECK(!rc_hook_add_seam("set_app_focus", pre_focus, NULL, NULL));
-  CHECK(rc_hook_add_seam("no_such_point", pre, NULL, NULL));
-  CHECK(!rc_hook_add_seam("si_io", pre_focus, NULL, NULL) && si_io_pre == pre_focus);
+  CHECK(!rc_hook_add_seam("input_sink", pre, post, NULL, 0));
+  CHECK(!rc_hook_add_seam("set_app_focus", pre_focus, NULL, NULL, 0));
+  CHECK(rc_hook_add_seam("no_such_point", pre, NULL, NULL, 0));
+  CHECK(!rc_hook_add_seam("si_io", pre_focus, NULL, NULL, 0) && si_io_pre == pre_focus);
 
   // a key waits for the frame, and goes on with the Mac's code, key code and character
   nposted = 0;
@@ -99,6 +100,14 @@ int main(void) {
   w32_input_frame();
   CHECK(fseen == 1 && focus == 1 && nfocus == 3);
   stay_focused = 0;
+
+  // a hook of a lower order goes first, though it was added later: what it keeps no other sees
+  CHECK(!rc_hook_add_seam("input_sink", first, NULL, NULL, -100));
+  nposted = nseen = 0;
+  w32_input_key(0x7a, 1, 0);
+  w32_input_key(0x7b, 1, 0);
+  w32_input_frame();
+  CHECK(nseen == 1 && a == 0x7b && nposted == 1);
 
   // a mod's call to input_sink goes the way of a key from the host: through the hooks, then to the game
   uint64_t args[3] = {1, 0x24, 13};

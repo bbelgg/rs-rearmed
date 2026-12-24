@@ -81,6 +81,7 @@ typedef struct {
   rc_hook_pre_fn pre[SEAM_HOOKS];
   rc_hook_post_fn post[SEAM_HOOKS];
   void *pre_user[SEAM_HOOKS], *post_user[SEAM_HOOKS];
+  int pre_order[SEAM_HOOKS], post_order[SEAM_HOOKS];
   int npre, npost;
 } seam_point;
 static seam_point p_input = {.name = "input_sink"}, p_focus = {.name = "set_app_focus"};
@@ -94,19 +95,23 @@ static seam_ev seam_q[NSEAM];
 static uint32_t seam_h, seam_t;
 static pthread_mutex_t seam_mu = PTHREAD_MUTEX_INITIALIZER;
 
-int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user);  // audio/wa_engine.c
+int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order);  // audio/wa_engine.c
 
-int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user) {
-  if (!strcmp(name, "si_io")) return wa_si_io_hook(pre, post, user);  // the capture stream's, on its I/O thread
+int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
+  if (!strcmp(name, "si_io")) return wa_si_io_hook(pre, post, user, order);  // the capture stream's, on its I/O thread
   seam_point *p = !strcmp(name, p_input.name) ? &p_input : !strcmp(name, p_focus.name) ? &p_focus : NULL;
   if (!p || (pre && p->npre == SEAM_HOOKS) || (post && p->npost == SEAM_HOOKS)) return -1;
-  if (pre) {
-    p->pre_user[p->npre] = user;
-    p->pre[p->npre++] = pre;
+  if (pre) {  // from the lowest order to the highest, those of one order as they were added (rc_hook.c)
+    int k = p->npre++;
+    for (; k > 0 && p->pre_order[k - 1] > order; k--)
+      p->pre[k] = p->pre[k - 1], p->pre_user[k] = p->pre_user[k - 1], p->pre_order[k] = p->pre_order[k - 1];
+    p->pre[k] = pre, p->pre_user[k] = user, p->pre_order[k] = order;
   }
   if (post) {
-    p->post_user[p->npost] = user;
-    p->post[p->npost++] = post;
+    int k = p->npost++;
+    for (; k > 0 && p->post_order[k - 1] > order; k--)
+      p->post[k] = p->post[k - 1], p->post_user[k] = p->post_user[k - 1], p->post_order[k] = p->post_order[k - 1];
+    p->post[k] = post, p->post_user[k] = user, p->post_order[k] = order;
   }
   atomic_store(&seam_on, 1);
   return 0;

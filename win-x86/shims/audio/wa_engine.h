@@ -138,7 +138,7 @@ AudioObjectID wa_stream_device(wa_stream *s);
 // A pre hook that answers nonzero keeps the buffer from the game. The post hooks run when the game's ring has it.
 // The hooks run on the I/O thread: no locks, allocation or system calls. Hooks are added before the game runs
 // (a mod's constructor); 0, or -1 when the point's hooks are taken.
-int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user);
+int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order);
 
 // Endpoint volume (wa_com.c): one software gain per endpoint, shared by IAudioEndpointVolume
 // and the winmm mixer's volume and mute controls. 0..1; the gain is 0 while muted.

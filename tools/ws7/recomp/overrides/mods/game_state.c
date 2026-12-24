@@ -196,7 +196,7 @@ static int counts(const char *menu, int32_t *h, int32_t *m) {
 static rc_judged g_judged[NJUDGED], g_judging;
 static uint32_t g_njudged;
 static int g_finished;  // the song came to its end
-static int g_over;      // 1: it was set back to its start, or has come to its end, so what comes next starts
+static int g_over;      // 1: it was set back to its start, or its play is over, so what comes next starts
 
 static int before_judged(rc_ctx *c, void *user) {
   (void)user;
@@ -215,9 +215,13 @@ static int before_judged(rc_ctx *c, void *user) {
   pthread_mutex_unlock(&g_lock);
   return 0;
 }
+// At the song's end, and when the player leaves it, which the pause menu does: paused
 static int before_end(rc_ctx *c, void *user) {
   (void)c, (void)user;
-  __atomic_store_n(&g_finished, 1, __ATOMIC_RELAXED);
+  pthread_mutex_lock(&g_lock);
+  int paused = g_now.paused;
+  pthread_mutex_unlock(&g_lock);
+  __atomic_store_n(&g_finished, !paused, __ATOMIC_RELAXED);
   __atomic_store_n(&g_over, 1, __ATOMIC_RELAXED);
   return 0;
 }
@@ -300,6 +304,7 @@ static uint32_t new_song(char song[128], double *time) {
 static void frame(void) {
   static uint32_t selects, id;
   static double lost;  // since when the song's sound, or its screen, is gone
+  static double first;  // where the song's sound began: the pause menu's Restart posts it there again
   static int was_ready;
   if (ak_ready()) was_ready = 1;
   else if (was_ready) return;  // the game is quitting: its sound engine is gone, and a mod's calls with it
@@ -313,13 +318,14 @@ static void frame(void) {
   double t = now(), at = 0;
   char song[128];
   uint32_t new_id = new_song(song, &at);
-  // The same song's sound again goes on, unless it was set back to its start: after a pause near where it stopped, and
-  // with no pause from wherever Riff Repeater has gone to
+  // The same song's sound again goes on, unless the song was set back to its start: after a pause near where it stopped,
+  // and with no pause from wherever Riff Repeater has gone to
   int on = song_menu(s.menu);
   int goes_on = new_id && old.playing && !__atomic_load_n(&g_over, __ATOMIC_RELAXED) && !strcmp(song, old.song) &&
-                (!old.paused || (at > old.time - 5 && (at > 1 || old.time < 1)));
+                (!old.paused || (at > old.time - 5 && (at > first + 0.3 || at >= old.time || strstr(s.menu, "Riff"))));
   int started = new_id && !goes_on;
   if (new_id) __atomic_store_n(&g_over, 0, __ATOMIC_RELAXED);
+  if (started) first = at;
   if (new_id) id = new_id;
   s.playing = new_id || old.playing;
   memcpy(s.song, new_id ? song : old.song, sizeof s.song);
@@ -328,7 +334,8 @@ static void frame(void) {
     int sound = s.time >= 0, game = on && strlen(s.menu) > 5 && !strcmp(s.menu + strlen(s.menu) - 5, "_Game");
     // On a screen over the song its sound is gone for as long as the pause lasts. In the game itself it is over then,
     // and so it is on a screen of something else; each may be a moment behind the other, so has a second to be right.
-    s.paused = !sound && on && (!game || old.paused);
+    // What was paused stays so until then, wherever the player goes from the pause menu.
+    s.paused = !sound && (old.paused || (on && !game));
     if (sound && on) lost = 0;
     else if (on && !game) lost = 0;
     else if (!lost) lost = t;

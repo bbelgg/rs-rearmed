@@ -58,8 +58,8 @@ int rc_hook_exists(uint64_t vmaddr) { return index_of(vmaddr) >= 0; }
 
 const char *rc_target(void) { return rc_target_id[0] ? rc_target_id : "unknown"; }
 
-__attribute__((weak)) int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user) {
-  (void)name; (void)pre; (void)post; (void)user;
+__attribute__((weak)) int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
+  (void)name; (void)pre; (void)post; (void)user; (void)order;
   return -1;
 }
 
@@ -82,7 +82,7 @@ static int add(uint64_t vmaddr, rc_hook_pre_fn pre, rc_hook_post_fn post, void *
     if (h->vmaddr == vmaddr || h->mac_vmaddr == vmaddr) found = h;
   if (i < 0 && found) i = index_of(found->vmaddr);
   if (i < 0) {
-    if (found && !found->vmaddr && !rc_hook_add_seam(found->name, pre, post, user)) return 0;
+    if (found && !found->vmaddr && !rc_hook_add_seam(found->name, pre, post, user, order)) return 0;
     if (found && !found->vmaddr)
       fprintf(stderr, "[rc] hook %s: not on this game (%s), asked for by %s: %s\n", found->name, rc_target(), who,
               found->why);
@@ -134,7 +134,7 @@ static int add_name(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, 
   for (const rc_hook_name *h = rc_target_hooks; name && h->name; h++)
     if (!strcmp(h->name, name)) {
       if (h->vmaddr) return add(h->vmaddr, pre, post, user, order, who);
-      if (!rc_hook_add_seam(name, pre, post, user)) return 0;
+      if (!rc_hook_add_seam(name, pre, post, user, order)) return 0;
       fprintf(stderr, "[rc] hook %s: not on this game (%s), asked for by %s: %s\n", name, rc_target(), who, h->why);
       return -1;
     }

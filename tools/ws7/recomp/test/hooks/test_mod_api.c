@@ -195,6 +195,28 @@ static void songs(void) {
   sound[7] = -1;
   frames(60);
   CHECK(is("start:Satisfaction menu:Satisfaction end:Satisfaction "));
+  // Restart soon after the start: as its first sound was. Then left by the pause menu, where the game says its end too
+  set_menu("LearnASong_Game");
+  post("Play_Satisfaction", 8);
+  sound[8] = 4100;
+  frames(10);
+  sound[8] = 7200;
+  frames(1);
+  set_menu("LearnASong_Pause");
+  sound[8] = -1;
+  frames(4);
+  set_menu("LearnASong_Game");
+  post("Play_Satisfaction", 9);
+  sound[9] = 4120;
+  frames(10);
+  CHECK(is("menu start:Satisfaction menu:Satisfaction pause:Satisfaction menu:Satisfaction end:Satisfaction start:Satisfaction "));
+  set_menu("LearnASong_Pause");
+  sound[9] = -1;
+  frames(4);
+  run("song_play_end", 0, 0, 0, 0);
+  set_menu("LearnASong_SongOptions");
+  frames(60);
+  CHECK(is("menu:Satisfaction pause:Satisfaction menu:Satisfaction end:Satisfaction "));
   CHECK(rc_game_seek(1) == -1);
 }
 

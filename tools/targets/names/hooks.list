@@ -200,9 +200,9 @@ nonstop_hub_update        # (page): a frame of it
 # --- A third and a fourth player in a song: end
 # --- What a song does and how it is played, for every mode (built in: overrides/mods/game_state.c, rc_game.h): begin
 note_judged               # (game, bool hit, note): one note or chord judged, once each: a hit at the note's time or when a late pick is found, a miss as its window closes; note is the game's live note (judged_note_*)
-song_play_begin           # (game): the song itself starts, in each player's game, and again after a restart
-song_play_end             # (game): it has come to its end; not when the player leaves it
+song_play_begin           # (game): the song itself starts, in each player's game; not again after the pause menu's Restart
+song_play_end             # (game): it has come to its end, or the player leaves it by the pause menu (paused then)
 song_play_pause           # (game): paused; the notes whose window is open are judged missed inside this call
 song_play_resume          # (game): the pause is over
-song_play_reset           # (game): everything back to the song's start; song_play_begin follows
+song_play_reset           # (game): everything back to the song's start; the pause menu's Restart doesn't call it
 # --- What a song does and how it is played: end

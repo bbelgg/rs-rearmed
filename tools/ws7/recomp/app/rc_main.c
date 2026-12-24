@@ -368,11 +368,13 @@ int main(int argc, char **argv, char **envp, char **apple) {
   g_phase = "objc_fixup";
   int fixed = fix_objc();
 
-  // 3b. mods: every .dylib in the mods folder next to the game app (the install's <home>/mods, which a
-  // reinstall keeps), or RS_MODS_PATH (a folder or one library); RS_LOAD_MODS=0 skips them. A mod's constructor
+  // 3b. mods: every .dylib in <home>/mods, which a reinstall keeps: the launcher's home, as <home>/game is a link when
+  // the game is on another drive; without the launcher the mods folder next to the game app's. Or RS_MODS_PATH (a folder or one library); RS_LOAD_MODS=0 skips them. A mod's constructor
   // registers its hooks (rc_hook.h) now that the image is mapped; the game runs them later.
   g_phase = "mods";
-  snprintf(path, sizeof path, "%s/../../mods", bundle);  // <home>/game/Rocksmith2014.app -> <home>/mods
+  const char *home = getenv("RS_NATIVE_HOME");
+  if (home && *home) snprintf(path, sizeof path, "%s/mods", home);
+  else snprintf(path, sizeof path, "%s/../../mods", bundle);  // <home>/game/Rocksmith2014.app -> <home>/mods
   const char *mods = TARGET_OS_IPHONE ? NULL : rc_mods_where(have_bundle ? path : NULL);
   // A mod finds its settings in the game folder, and reads them in its constructor: the game makes that
   // folder the working directory only when its engine starts, and an app opened from the Finder starts in /.

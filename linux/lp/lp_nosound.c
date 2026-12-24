@@ -20,5 +20,5 @@ uint32_t wasapi_cocreate(uint32_t clsid, uint32_t iid, uint32_t out) { (void)cls
 int wa_taskmem_owns(uint32_t p) { (void)p; return 0; }
 void wa_taskmem_free(uint32_t p) { (void)p; }
 uint32_t wa_propvariant_clear(uint32_t p) { (void)p; return 0; }
-int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user) { (void)pre, (void)post, (void)user; return -1; }
+int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) { (void)pre, (void)post, (void)user, (void)order; return -1; }
 void wa_default_changed(void) {}

@@ -167,7 +167,7 @@ static void two_mods(void) {
   // an archive no edited file is in, and one the game doesn't have: opened as before
   CHECK(!rc_asset_file("cache0.7z", NULL, 0) && access(DISK "cache0.7z", F_OK));
   CHECK(lines("\n") == 4);
-  CHECK(!rc_asset_file("cache9.7z", NULL, 0) && lines("no cache9.7z to be read from cache.psarc") == 1);
+  CHECK(!rc_asset_file("cache9.7z", NULL, 0) && lines("cache9.7z") == 0);
   // no other file is one, nor what is made here or the overlay's name for it
   CHECK(!rc_asset_file("manifests/other.json", NULL, 0) && !rc_asset_file(f, NULL, 0));
   CHECK(!rc_asset_file("patchupdate/cache7.7z", NULL, 0) && !rc_asset_file("cache7.7z.x", NULL, 0));

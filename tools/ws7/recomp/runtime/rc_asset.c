@@ -178,13 +178,15 @@ static const uint8_t *game_key(void) {
   return have > 0 ? key : NULL;
 }
 
-// The file as the game would have opened it, from the first place that has it, malloc'ed with a NUL after it. NULL,
-// with a log line, when none has it or the one that has it can't be read.
+// The file as the game would have opened it, from the first place that has it, malloc'ed with a NUL after it. NULL when
+// none has it (the games ask for a cache2.7z that isn't there), and, with a log line, when it can't be read.
 static uint8_t *game_file(const target *t, const rc_asset_source *before, int n, const char *own, size_t *len,
                           const char **from) {
+  int opened = 0;
   for (int i = 0; i <= n; i++) {
     const rc_asset_source s = i < n ? before[i] : (rc_asset_source){own, t->name};
     rc_psarc *a = rc_psarc_open(s.archive, game_key());
+    if (i == n) opened = a != NULL;
     int f = a ? rc_psarc_find(a, s.name) : -1;
     uint8_t *d = f >= 0 ? rc_psarc_read(a, f, len) : NULL;
     rc_psarc_close(a);
@@ -195,7 +197,7 @@ static uint8_t *game_file(const target *t, const rc_asset_source *before, int n,
       return NULL;
     }
   }
-  fprintf(stderr, "[rc] file edits: no %s to be read from %s: the game's own, without edits\n", t->name, own);
+  if (!opened) fprintf(stderr, "[rc] file edits: no %s to be read from %s: the game's own, without edits\n", t->name, own);
   return NULL;
 }
 

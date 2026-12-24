@@ -1254,7 +1254,9 @@ from the copy's `static.psarc.original`, with a "Re-ARMed" tag on the title logo
 
 ### Mods
 
-`tools/ws7/recomp/runtime/rc_mods.c`, shared. Every `.dylib` in `<home>/mods/` is loaded at startup.
+`tools/ws7/recomp/runtime/rc_mods.c`, shared. Every `.dylib` in `<home>/mods/` is loaded at startup. The
+home is the launcher's (`RS_NATIVE_HOME`): with the game on another drive `<home>/game` is a link, and the folder above it
+is not the home.
 
 - `RS_MODS_PATH` names another folder or one library. `RS_LOAD_MODS=0` loads none.
 - `RS_MODS_OFF=NAME,NAME` leaves those files out. A mod that needs a newer RS Re-ARMed (`RC_MOD_NEEDS`) is left out too.
@@ -1329,8 +1331,10 @@ Nothing of it hooks the game until a mod, or the companion feed, asks for someth
     there with a position that moves.
   - A pause stops that sound, and going on posts the event again from the same place. A jump inside a song that isn't
     paused, as Riff Repeater makes, starts no new song.
-  - `song_play_reset` or `song_play_end` makes the next sound a new start. `song_play_end` also says that the song was
-    played to its end.
+  - The pause menu's Restart calls nothing of its own that was found. The sound then begins where it first did, which a
+    pause that ends never does. That makes it a new start.
+  - The game calls `song_play_end` at the song's end, and when the player leaves by the pause menu. It is the song's end
+    when the song isn't paused.
   - Events come on the game's thread, after its frame.
 - **Notes** (`note_judged`). The game judges each note or chord once. A hit comes at the note's time, or when a late
   one is found. A miss comes when it is too late for a hit. A pause makes the game miss the notes it lies over.

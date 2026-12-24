@@ -343,20 +343,27 @@ static struct {
   rc_hook_pre_fn pre[SI_HOOKS];
   rc_hook_post_fn post[SI_HOOKS];
   void *pre_user[SI_HOOKS], *post_user[SI_HOOKS];
+  int pre_order[SI_HOOKS], post_order[SI_HOOKS];
   _Atomic int npre, npost;
 } g_si;
 
-int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user) {
+// From the lowest order to the highest, those of one order as they were added (rc_hook.c). The streams read these on
+// threads of their own: a hook that goes before another is one added at the start, before there are any.
+int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
   int npre = atomic_load(&g_si.npre), npost = atomic_load(&g_si.npost);
   if ((pre && npre == SI_HOOKS) || (post && npost == SI_HOOKS)) return -1;
   if (pre) {
-    g_si.pre_user[npre] = user;
-    g_si.pre[npre] = pre;
+    int k = npre;
+    for (; k > 0 && g_si.pre_order[k - 1] > order; k--)
+      g_si.pre[k] = g_si.pre[k - 1], g_si.pre_user[k] = g_si.pre_user[k - 1], g_si.pre_order[k] = g_si.pre_order[k - 1];
+    g_si.pre[k] = pre, g_si.pre_user[k] = user, g_si.pre_order[k] = order;
     atomic_store(&g_si.npre, npre + 1);
   }
   if (post) {
-    g_si.post_user[npost] = user;
-    g_si.post[npost] = post;
+    int k = npost;
+    for (; k > 0 && g_si.post_order[k - 1] > order; k--)
+      g_si.post[k] = g_si.post[k - 1], g_si.post_user[k] = g_si.post_user[k - 1], g_si.post_order[k] = g_si.post_order[k - 1];
+    g_si.post[k] = post, g_si.post_user[k] = user, g_si.post_order[k] = order;
     atomic_store(&g_si.npost, npost + 1);
   }
   return 0;

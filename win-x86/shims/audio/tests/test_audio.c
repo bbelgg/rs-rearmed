@@ -515,8 +515,8 @@ static void test_si_io(void) {
   for (int i = 0; i < 64; i++) si_own[i] = 0.5f;
   si_own_list.mNumberBuffers = 1;
   si_own_list.mBuffers[0] = (AudioBuffer){1, sizeof si_own, si_own};
-  CHECK(!wa_si_io_hook(si_pre, NULL, &si_mode));
-  CHECK(!wa_si_io_hook(NULL, si_post, &si_bad));
+  CHECK(!wa_si_io_hook(si_pre, NULL, &si_mode, 0));
+  CHECK(!wa_si_io_hook(NULL, si_post, &si_bad, 0));
   wa_fmt f;
   wa_fmt_mix(1, &f);  // the guitar input as the game opens it: 48 kHz mono float
   wa_stream *st = wa_stream_open(&in, &f, 256, 256, 1);

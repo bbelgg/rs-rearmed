@@ -5,7 +5,8 @@
 #                tests/test_input (input_sink and set_app_focus, the hook points of the input layer, and
 #                si_io handed on to the audio layer), tests/test_digits ("%f"'s digits, win32_crtfmt.c),
 #                tests/test_crt (the native msvcr100 functions by msvcr100's rules, win32_crt*.c),
-#                tests/test_heap (the guest's heap, win32_heap.c), then the heap before it (LP_HEAP=old), and
+#                tests/test_heap (the guest's heap, win32_heap.c), then the heap before it (LP_HEAP=old),
+#                tests/test_frames (the host frames a diagnostic follows, rc32_seh.c) and
 #                tests/test_d3dx (the native D3DX on a made-up compiled effect, whole and damaged, under the
 #                address sanitizer)
 #
@@ -61,6 +62,8 @@ $(OUT)/test_d3dx: test_d3dx.c $(D3DX) $(D3DX_O) $(COMPAT)
 	$(CC) $(CFLAGS) -I../d3d9 -fsanitize=address -g -w $^ -lm -o $@
 $(OUT)/test_heap: test_heap.c ../win32_heap.c ../win32_heap_old.c ../win32_shims.h $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
 	$(CC) $(CFLAGS) test_heap.c ../win32_heap.c ../win32_heap_old.c $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -o $@
+$(OUT)/test_frames: test_frames.c $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
+	$(CC) $(CFLAGS) $^ -o $@
 ifneq ($(COMPAT),)
 $(OUT)/compat.o: $(compat)/compat.c $(wildcard $(compat)/*.h $(compat)/*/*.h) | $(OUT)
 	$(CC) -O2 -Wall -Wextra -I$(compat) -c $< -o $@
@@ -68,7 +71,8 @@ endif
 $(OUT):
 	mkdir -p $@
 
-test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits $(OUT)/test_crt $(OUT)/test_d3dx $(OUT)/test_heap
+test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits $(OUT)/test_crt $(OUT)/test_d3dx $(OUT)/test_heap \
+      $(OUT)/test_frames
 	$(OUT)/test_ksync
 	$(OUT)/test_ksync herd
 	$(OUT)/test_nofile
@@ -80,6 +84,7 @@ test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $
 	$(OUT)/test_d3dx
 	LP_HEAP=new $(OUT)/test_heap
 	LP_HEAP=old $(OUT)/test_heap
+	$(OUT)/test_frames
 
 clean:
 	rm -rf $(OUT)

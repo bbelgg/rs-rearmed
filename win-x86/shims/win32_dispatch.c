@@ -204,15 +204,10 @@ static void *prof_dump(void *arg) {
   }
   return 0;
 }
+int rc32_host_frames(void **fp, void **out, int max);  // rc32_seh.c
 static void prof_note(rc_ctx *c, const char *name) {
   void *fr[PROF_FR] = {0};
-  void **fp = __builtin_frame_address(0);
-  for (int k = 0; k < PROF_FR && fp; k++) {  // the frame-pointer chain
-    fr[k] = fp[1];
-    void **up = fp[0];
-    if (up <= fp) break;
-    fp = up;
-  }
+  rc32_host_frames(__builtin_frame_address(0), fr, PROF_FR);
   uint32_t tid = *w32_teb(c, RC32_TEB_TID), eax = (uint32_t)c->r[0];
   if (eax >= 0x200 && eax != 0xffffffffu) eax = 0x200;  // results that are not codes: one class
   uintptr_t hsh = (uintptr_t)name ^ tid * 31u ^ eax * 131u;

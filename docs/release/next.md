@@ -54,3 +54,6 @@ empties this file. -->
 - **Refreshing the game files no longer stops at a song file with an odd name.** A song from an old zip can have a
   letter such as ö written in an old way in its file's name. If the game's **ENUMERATE** entry had copied it in, each
   refresh ended with an error.
+- **Learn & Play's setup on Linux works with clang 14 to 16.**
+  On a PC with one of these, such as Ubuntu 22.04 or Debian 12 with its own clang, it stopped with an error while it
+  compiled the game.

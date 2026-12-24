@@ -219,6 +219,11 @@ LINUX_PICTURE = ("RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_ME
 LINUX_CHOICES = {
     "RS_METAL_MSAA": (("Default (off)", ""), ("2x", "2"), ("4x", "4"), ("8x", "8")),
 }
+# On a Raspberry Pi's graphics the texture filtering's default is the game's own (linux/gl/picture_gl.c, aniso_default).
+PI_CHOICES = {
+    "RS_METAL_ANISO": (("Default (the game's)", ""), ("1x (the game's)", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8"),
+                       ("16x", "16")),
+}
 # Linux's own options, which the Mac has not got, shown with the Mac's in their groups (after them).
 LINUX_ONLY = (
     Option("RS_AUDIO_BACKEND", "Sound system",
@@ -300,6 +305,9 @@ LINUX_DETAIL = {
                           "vertical sync.",
     "RS_METAL_MSAA": "Smooths the edges of the game's 3D scene. Higher settings take more graphics work, which "
                      "matters most with graphics built into the processor: lower it if the frame rate drops.",
+    "RS_METAL_ANISO": "The least anisotropic filtering of textures, from 1x to 16x. Higher keeps them sharp when seen "
+                      "at an angle, as on the note highway; 1x keeps the game's own. The default is 16x, except on a "
+                      "Raspberry Pi, where 16x lowers the frame rate: there it is the game's own.",
     "RS_METAL_HUD": "Shows MangoHud over the game, if it is installed: frame rate, frame times, and processor and "
                     "graphics load. With NVIDIA's driver the graphics load is left out, as reading it makes the "
                     "picture hitch once a second.",
@@ -506,7 +514,20 @@ def choices(option, value="", lp=False):
         if value and value not in [v for _, v in pairs]:
             pairs.append(("%s (not found)" % value, value))
         return pairs
+    if option.key in PI_CHOICES and raspberry_pi_graphics():
+        return PI_CHOICES[option.key]
     return LINUX_CHOICES.get(option.key, option.kind[1])
+
+
+def raspberry_pi_graphics(drm="/sys/class/drm"):
+    """Whether this computer draws with a Raspberry Pi's graphics alone: every render node is of the kernel's v3d
+    driver. The game goes by the name Mesa gives it, which only a running game has."""
+    try:
+        nodes = [n for n in os.listdir(drm) if n.startswith("renderD")]
+    except OSError:
+        return False
+    drivers = {os.path.basename(os.path.realpath(os.path.join(drm, n, "device", "driver"))) for n in nodes}
+    return drivers == {"v3d"}
 
 
 # --- the sound cards' outputs, for the ALSA output's list ---

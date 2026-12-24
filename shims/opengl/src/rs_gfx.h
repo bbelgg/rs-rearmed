@@ -46,6 +46,11 @@ void rs_gfx_set_output_size(rs_gfx_context *ctx, int w, int h);
 // RS_METAL_ANISO and RS_METAL_COLORS take VALUE ("" for their default) from the next frame on, for every context.
 // Returns 1 for one of those on Metal, 0 for any other (read only as the process starts) and on GL.
 int rs_gfx_set_switch(const char *name, const char *value);
+#ifdef __linux__
+// The default of a switch that depends on the graphics, as its value, for Adv Display Settings' rows: RS_METAL_ANISO's
+// (1 on a Raspberry Pi's, else 16). 0 for any other.
+int rs_gfx_switch_default(const char *name);
+#endif
 // End of frame: what flushBuffer does on GL. A layer context presents.
 void rs_gfx_present(rs_gfx_context *ctx);
 // The CGLLockContext / CGLUnlockContext pair (recursive).

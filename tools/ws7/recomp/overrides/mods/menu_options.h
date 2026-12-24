@@ -50,6 +50,9 @@ extern int (*rs_menu_renderer_env_given)(void);
 // A choice handed on as the game runs as well (the Mac shell's rsp_live_switch; NULL: Learn & Play, which reads the
 // switches as it starts): 1 when it takes effect from the next frame on.
 extern int (*rs_menu_live_switch)(const char *name, const char *value);
+// The default of a switch that depends on the graphics, as its value; 0: the option's own (Linux's; NULL elsewhere).
+// Asked at rs_menu_opts_init.
+extern int (*rs_menu_switch_default)(const char *name);
 
 // The list's scroll bar: the overlay's edit of SettingsScene puts the game's own scroll bar beside the panel
 // (cache_overlay.py: BAR_GAP and THUMB_LEAST there, SettingsScene's BACKGROUND_* in the movie: the same numbers as

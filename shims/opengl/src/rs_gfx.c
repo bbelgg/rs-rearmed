@@ -161,6 +161,7 @@ static struct {
     void (*FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
     void (*ActiveTexture)(GLenum);
     void (*back_buffer)(unsigned fbo, int w, int h);  // libRSSystemGL's own (NULL without it)
+    int (*switch_default)(const char *name);           // the same
 #endif
 } sys;
 static int sys_ok;
@@ -200,6 +201,7 @@ static void sys_load(void) {
     S(FramebufferTexture2D, "glFramebufferTexture2D");
     S(ActiveTexture, "glActiveTexture");
     *(void **)&sys.back_buffer = dlsym(h, "rs_system_gl_back_buffer");
+    *(void **)&sys.switch_default = dlsym(h, "rs_system_gl_default");
 #endif
 #undef S
     sys_ok = ok;
@@ -450,6 +452,10 @@ RS_EXPORT int rs_gfx_set_switch(const char *name, const char *value) {
 }
 
 #ifdef __linux__
+RS_EXPORT int rs_gfx_switch_default(const char *name) {
+    return !METAL && sys_get() && sys.switch_default ? sys.switch_default(name) : 0;
+}
+
 static int gl_show(rs_gfx_context *c) {
     c->show(c->user, c->color, c->w, c->h);
     return 1;

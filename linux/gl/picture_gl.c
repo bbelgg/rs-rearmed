@@ -4,6 +4,8 @@
 //   RS_METAL_ANISO=N (1-16, default 16): the least anisotropic filtering of a texture the game filters linearly
 //   between mipmaps (trilinear or bilinear mipmapped), more than the game's own 1 to 4; 1 keeps the game's. The
 //   note highway and the strings are seen at a shallow angle, where plain mipmapping blurs them along their length.
+//   On a Raspberry Pi's graphics (V3D) the default is 1: 16x took a fifth of a song's frame there (12 to 15 of 70 ms at
+//   1080p on a Raspberry Pi 5).
 //
 //   RS_METAL_MSAA=N (1 off, the default on Linux; 2, 4, 8): multisampling on the game's 3D picture. The game draws its 3D scene
 //   into textures of its render size with a depth (and stencil) texture, and has no multisampling of its own on
@@ -59,6 +61,19 @@ void rs_render_gl_bound(GLuint unit, GLuint texture);
 void rs_render_gl_param(GLuint texture, GLenum pname, GLint param);
 void rs_render_gl_deleted(GLsizei n, const GLuint *list);
 
+// Whether the driver's graphics chip is a Raspberry Pi's: Mesa names it "V3D 7.1.7.0" (a Pi 5's), "V3D 4.2.14.0" (a Pi
+// 4's) or "VC4 V3D 2.1"
+int rs_picture_gl_videocore(void) {
+  static int is = -1;
+  if (is < 0) {
+    MESA_FN(get_string, const GLubyte *(*)(GLenum), "glGetString");
+    const char *chip = (const char *)get_string(GL_RENDERER);
+    if (!chip) return 0;  // (no context yet)
+    is = strstr(chip, "V3D") || strstr(chip, "VideoCore");
+  }
+  return is;
+}
+
 // --- anisotropic filtering ---
 // The textures bound, unit by unit (glActiveTexture and glBindTexture below keep them; render_gl.c reads them too)
 GLenum g_active = GL_TEXTURE0;
@@ -68,20 +83,34 @@ static GLuint g_bound_cube[32];
 static int g_aniso = -1;           // the least anisotropy (RS_METAL_ANISO; Adv Display Settings sets it); -1 unread
 static unsigned g_aniso_gen = 1;   // changes with it: a texture is set again when next bound
 
+// Without a value: 16, and on a Raspberry Pi's graphics the game's own
+static int aniso_default(void) { return rs_picture_gl_videocore() ? 1 : 16; }
+
 static int aniso_value(const char *e) {
   MESA_FN(get_floatv, void (*)(GLenum, GLfloat *), "glGetFloatv");
   static float most = -1;
   if (most < 0) get_floatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &most);
-  int n = e && *e ? atoi(e) : 16;
+  int n = e && *e ? atoi(e) : aniso_default();
   n = n < 1 ? 1 : n > 16 ? 16 : n;
   if (most >= 1 && n > most) n = (int)most;
   return n;
 }
 
+// The log's line: what was taken, and whether it was asked for or is the default, and why
+static void aniso_say(const char *asked, const char *when) {
+  char how[24], why[96];
+  snprintf(how, sizeof how, g_aniso > 1 ? "at least %dx" : "the game's own", g_aniso);
+  if (asked && *asked) snprintf(why, sizeof why, "RS_METAL_ANISO=%s", asked);
+  else snprintf(why, sizeof why, "the default%s",
+                rs_picture_gl_videocore() ? " on a Raspberry Pi's graphics, where 16x is slow" : "");
+  fprintf(stderr, "[rs-gl] anisotropic filtering: %s on mipmapped textures%s (%s)\n", how, when, why);
+}
+
 static int aniso_min(void) {
   if (g_aniso < 0) {
-    g_aniso = aniso_value(getenv("RS_METAL_ANISO"));
-    if (g_aniso > 1) fprintf(stderr, "[rs-gl] anisotropic filtering: at least %dx on mipmapped textures (RS_METAL_ANISO)\n", g_aniso);
+    const char *e = getenv("RS_METAL_ANISO");
+    g_aniso = aniso_value(e);
+    aniso_say(e, "");
   }
   return g_aniso;
 }
@@ -1193,8 +1222,14 @@ EXPORT int rs_system_gl_set_switch(const char *name, const char *value) {
   if (!strcmp(name, "RS_METAL_ANISO")) {
     g_aniso = aniso_value(value);
     g_aniso_gen++;
-    fprintf(stderr, "[rs-gl] anisotropic filtering: at least %dx, from the next frame on (RS_METAL_ANISO)\n", g_aniso);
+    aniso_say(value, ", from the next frame on");
     return 1;
   }
   return 0;
+}
+
+// The default of a switch that depends on the graphics (Adv Display Settings' row shows it): RS_METAL_ANISO's, else 0.
+// Asked once the game draws.
+EXPORT int rs_system_gl_default(const char *name) {
+  return name && !strcmp(name, "RS_METAL_ANISO") ? aniso_default() : 0;
 }

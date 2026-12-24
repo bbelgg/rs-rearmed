@@ -229,6 +229,9 @@ static int ready(rc_ctx *c) {
   if (g_ready) return g_ready > 0;
   g_ready = -1;
   if (!rs_mods_cfg.overlay || rs_menu_nopts > sizeof g_id / sizeof *g_id) return 0;
+#ifdef __linux__
+  rs_menu_switch_default = rs_gfx_switch_default;
+#endif
   rs_menu_opts_init(1);
   // A change taking effect at once where it can, as on the Mac: Sharpening, Anti-Aliasing, Texture Filtering and
   // Color are libRSOpenGL's (from the next frame); it takes no other. Low Latency and the Performance Overlay are the

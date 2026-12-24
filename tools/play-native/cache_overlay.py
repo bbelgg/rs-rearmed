@@ -827,6 +827,8 @@ LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's draw
                                     "this uses a plain scale. Takes effect the next time the game starts.",
               "rsAntiAliasing": "Smooths the edges of the 3D scene with MSAA. Costly with graphics built into the "
                                 "processor: lower settings improve performance. Takes effect at once.",
+              "rsTextureFiltering": "Keeps textures sharp when seen at an angle. 1X is the game's own{C} and the default "
+                                    "on a Raspberry Pi{C} where more lowers the frame rate. Takes effect at once.",
               "rsPerformanceOverlay": "Shows MangoHud over the game where it is installed: frame rate{C} frame times "
                                       "and the processor's and graphics' load. Takes effect the next time the game "
                                       "starts."}

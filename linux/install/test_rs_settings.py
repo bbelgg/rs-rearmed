@@ -76,6 +76,23 @@ class Lists(unittest.TestCase):
         for key, offered in rs_settings.LINUX_CHOICES.items():  # Linux's own default, and otherwise the Mac's values
             self.assertEqual({v for _, v in offered} - {""}, {v for _, v in rs_settings.OPTION[key].kind[1]} - {"", "1"}, key)
 
+    def test_a_raspberry_pis_own_default(self):
+        """Texture filtering, whose default the renderer takes by its graphics (picture_gl.c, aniso_default)."""
+        with tempfile.TemporaryDirectory() as drm:
+            self.assertFalse(rs_settings.raspberry_pi_graphics(os.path.join(drm, "none")))
+            self.assertFalse(rs_settings.raspberry_pi_graphics(drm))
+            for node, driver in (("card0", "vc4"), ("renderD128", "v3d"), ("renderD129", "amdgpu")):
+                os.makedirs(os.path.join(drm, "drivers", driver))
+                os.makedirs(os.path.join(drm, node, "device"))
+                os.symlink(os.path.join(drm, "drivers", driver), os.path.join(drm, node, "device", "driver"))
+                self.assertEqual(rs_settings.raspberry_pi_graphics(drm), node == "renderD128", node)
+        o = rs_settings.OPTION["RS_METAL_ANISO"]
+        for pi, default in ((False, "Default (16x)"), (True, "Default (the game's)")):
+            with mock.patch.object(rs_settings, "raspberry_pi_graphics", return_value=pi):
+                self.assertEqual(rs_settings.choices(o)[0], (default, ""))
+                self.assertEqual([v for _, v in rs_settings.choices(o)], [v for _, v in o.kind[1]])
+        self.assertIn("Raspberry Pi", rs_settings.detail(o))
+
     def test_no_detail_shown_names_the_macs_things(self):
         for o in rs_settings.shown():
             for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple"):

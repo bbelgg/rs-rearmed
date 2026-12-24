@@ -823,7 +823,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_METAL_RETINA=1` | off | Full resolution. On a desktop scaled above 100%, the game draws every pixel of the screen, which can take up to four times the graphics work. Off, the desktop enlarges the picture. At 100% it makes no difference. |
 | `RS_METAL_SCALE=N` | 100 | The game renders at N% of the window's size, 50-200. Below 100, each frame is scaled up to the window: less graphics work for a softer picture, menus and text too. Above 100 it is drawn larger and scaled down (supersampling): a cleaner picture for more graphics work. What each costs: [PERFORMANCE.md](PERFORMANCE.md#renderer). |
 | `RS_METAL_UPSCALE=0` | on | Sharper upscaling off: below a render scale of 100%, a plain bilinear scale instead of a bicubic one. |
-| `RS_METAL_ANISO=N` | 16 | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |
+| `RS_METAL_ANISO=N` | 16 (1 on a Raspberry Pi, not released) | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |
 | `RS_METAL_MSAA=N` | 1 (off) | MSAA on the game's 3D picture: 2, 4 or 8. Off by default on Linux, unlike the Mac's 4, as graphics built into the processor pay for it. |
 | `RS_METAL_SHARPEN=N` | 0 | Sharpen the picture on the screen by N%, 0-100, after any scaling ([its cost](PERFORMANCE.md#renderer)). |
 | `RS_METAL_DRAWABLES=2` | the driver's own queue | Low-latency presentation: with vsync, each frame is finished before the next one starts, so none waits in a queue. |

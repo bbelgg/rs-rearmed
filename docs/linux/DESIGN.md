@@ -688,7 +688,11 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   - Played on Mesa, with AMD's graphics (the Bazzite PC and the Steam Deck) and Intel's (the Ubuntu PC's HD Graphics
     4600). Played on NVIDIA's own driver (the Arch desktop).
 - **The picture's options** that are the Metal renderer's on the Mac (`linux/gl/picture_gl.c`, in the same library):
-  - anisotropic filtering of the textures the game filters between mipmaps (`RS_METAL_ANISO`, 1 to 16, default 16)
+  - anisotropic filtering of the textures the game filters between mipmaps (`RS_METAL_ANISO`, 1 to 16, default 16). On a
+    Raspberry Pi's graphics, which Mesa calls V3D, the default is 1, the game's own (not released): 16x is slow there
+    ([Performance](details/PERFORMANCE.md#a-raspberry-pi-5)). The log says which was taken and why. Adv Display Settings
+    asks the renderer for the default (`rs_gfx_switch_default`), and the installer's page asks the kernel whose graphics
+    these are
   - MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8). It works through a multisampled twin of each
     framebuffer, resolved into the game's own textures. The default here is 1, off, where the Mac's is 4, for the cost
     on a GPU in the processor.

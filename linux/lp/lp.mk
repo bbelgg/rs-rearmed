@@ -157,6 +157,8 @@ check-lp-menu: $(LPO)/lp_menu_list
 	   [ "$$native" = "$$overlay" ] || { echo "Adv Display Settings ($$1): the native rows"; echo "$$native"; \
 	     echo "and the overlay's ($$2)"; echo "$$overlay"; exit 1; }; \
 	   echo "Adv Display Settings ($$1): the native half and the overlay have the same $$(echo "$$native" | wc -l) rows"; \
+	   for d in "0 16X" "16 16X" "1 1X"; do shown=$$(env -u RS_METAL_ANISO $(LPO)/lp_menu_list $$1 $${d% *}) || exit 1; \
+	     [ "$$shown" = "$${d#* }" ] || { echo "a TEXTURE FILTERING default of $${d% *} shows as $$shown"; exit 1; }; done; \
 	 done
 check: check-lp-menu
 

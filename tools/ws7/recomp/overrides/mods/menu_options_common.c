@@ -242,6 +242,9 @@ static int session_set(const option *o) {
 // The Mac's menu_options.c sets it to the shell's rsp_live_switch; Learn & Play has none.
 int (*rs_menu_live_switch)(const char *name, const char *value);
 
+// Each edition's glue sets it on Linux, to libRSOpenGL's rs_gfx_switch_default.
+int (*rs_menu_switch_default)(const char *name);
+
 void rs_menu_set_choice(option *o, int c) {
   o->now = c;
   const char *v = o->value[c];
@@ -260,6 +263,10 @@ void rs_menu_opts_init(int lp) {
     o->path = strdup(path);
     // Linux's anti-aliasing is off unless asked for (linux/gl/picture_gl.c): its default is the first choice
     if (LINUX_LIST && !strcmp(o->id, "rsAntiAliasing")) o->dflt = 0;
+    // and its texture filtering depends on the graphics: the game's own on a Raspberry Pi's
+    int value = LINUX_LIST && o->env && rs_menu_switch_default ? rs_menu_switch_default(o->env) : 0;
+    snprintf(path, sizeof path, "%d", value);
+    if (value > 0 && choice_of(o, path) >= 0) o->dflt = choice_of(o, path);
     o->session = session_set(o);
     o->now = choice_now(o);
     if (o->session && rs_menu_opt_here(o))

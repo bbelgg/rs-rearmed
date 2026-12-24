@@ -1969,6 +1969,16 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - Wwise's Kiss FFT went the same way, by its project's release 131.2.0 (`kissfft.list`). PortAudio, TLSF and TinyXML
     were looked at and left: PortAudio is Learn & Play's alone; TLSF shares out memory in place, with 32-bit words
     there; the engine uses TinyXML's objects directly, by 64 and 109 functions.
+- **2026-12-24, Learn & Play's memory, and a C runtime from Wine** (not released). Learn & Play's setup downloads
+  Microsoft's C runtime, and translates it with the game. Two steps toward doing without it:
+  - **The heap.** Every thread of the game's waited for one lock to get memory, the sound's too. Now each keeps the blocks
+    it frees, and `malloc` and `new` no longer go through the translated runtime
+    ([Windows design](../windows/DESIGN.md#libraries)). `LP_NATIVE_HEAP=0` and `LP_HEAP=old` bring back what was.
+  - **Wine's runtime.** `win-x86/crt/wine` makes `msvcr100` and `msvcp100` from Wine's source, translated. No build uses
+    them yet ([its page](../../win-x86/crt/wine/README.md)). A test compares their answers with Microsoft's. It says the
+    same on x86-64 and, under qemu-user, on arm64.
+  - Played on two x86-64 PCs, unseen and silent. With Microsoft's runtime: the menus and a song. With Wine's: the menus,
+    the same song and a video lesson. Not played on arm64, with real sound, or for long.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

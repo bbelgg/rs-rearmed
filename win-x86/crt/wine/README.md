@@ -47,13 +47,50 @@ headers. Without `RC_MO_TSO` its threads would go wrong on arm64.
 
 - `python3 -m unittest discover -s win-x86/crt/wine -p 'test_*.py'`: the lists, and what `gen_crt.py` refuses. It needs no
   compiler. Without capstone the second half is skipped.
+- `win-x86/crt/tests/pair.py lp-crt.tar.xz OUT` runs the pair without the game, and compares its answers with those of
+  Microsoft's ([Testing](../../../docs/windows/TESTING.md#tests-in-the-repository)). `make -C linux check-lp-crt` does the
+  same with `build/crt/lp-crt.tar.xz`, or `LP_CRT=FILE`.
+
+## What differs from Microsoft's
+
+Small things, as far as they are known: from `pair_answers.txt`, where most have a line for one pair and a line for the
+other, and from random calls of both pairs. The game isn't known to meet any of them.
+
+Files:
+
+- `ftell` in text mode, in a file where only some lines end in CR LF. The two can be thousands of bytes apart, and Wine's
+  is the nearer.
+- A file misused: reading one that is open for writing sets no error flag, and `fprintf` into one that is open for reading
+  returns 0, not -1.
+- `fopen` takes modes that Microsoft's refuses (`rw`, `w+x`, `R`), and `rbt` is text, not binary.
+- `errno` stays 0 when no more files can be open.
+- `fgets` with room for one byte returns nothing, not an empty text.
+- `fputc` of a line end writes out what was waiting.
+- `_stat` finds `.` and a path that starts with `\\?\`, but no file or folder with a separator after its name.
+
+Texts and numbers:
+
+- The words of `strerror`, and of the errors that streams throw.
+- The digits of a number from the 16th on: the last can be one off, and after the 17th Microsoft's are zeros. `%#g` of 0
+  has a zero less.
+- `fprintf` of a whole number with both a `0` flag and a precision, of a character or `%p` with a precision, and a
+  negative precision given with `*`.
+- Hexadecimal floats in streams.
+- `setlocale` takes `.65001` (UTF-8), which Microsoft's refuses.
+
+The rest:
+
+- `_aligned_malloc` with an alignment that is no power of two returns 0, and doesn't call the invalid parameter handler.
+- `std::uncaught_exception` is false once a `__try` block has taken a C++ exception, and while its destructors run.
+- The functions given to `_onexit` don't run when a program ends with `ExitProcess` alone.
+
 ## A newer Wine
 
 1. Check the tarball against its signature, `wine-VERSION.tar.xz.sign` beside it. 11.0's is good, by the key
    `DA23 579A 74D4 AD9A F9D3 F945 CEFA C8EA AF17 519D`, that of Wine's maintainer.
 2. Put the version, its SHA-256 and its day in `build.sh`, the version in `README.txt`, and move the patch over. Give each
    file it changes the new date.
-3. Make it twice, and run the test.
+3. Make it twice, and run both tests.
 
 ## The licence
 

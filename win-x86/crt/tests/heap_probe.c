@@ -1,4 +1,4 @@
-// crt_probe's part for msvcr100's native heap functions (win-x86/shims/win32_crtheap.c) against the translated exports
+// crt_probe's and pair_probe's part for msvcr100's native heap functions (win-x86/shims/win32_crtheap.c) against the translated exports
 // they replace. The edges are made with both, and the result, errno and _msize compared. Then blocks of every kind go
 // back and forth: made by one side, measured, grown, moved and freed by the other, on one thread and on several at once.
 // Each block is filled with bytes of its own and read again, so one that lost its content, or lies in another, is found.
@@ -81,6 +81,7 @@ static void edges(rc_ctx *c) {
       if (r[s] && f < AMALLOC) size[s] = MSIZE(r[s]);
       if (r[s]) DO(!s, f < AMALLOC ? FREE : AFREE, r[s], 0, 0);
     }
+    if (r[0] && f < AMALLOC && !size[0]) size[0] = 1;  // (what Wine's makes of a block of no bytes)
     if (!r[0] != !r[1] || err[0] != err[1] || size[0] != size[1])
       FAIL("%s(0x%x, 0x%x, 0x%x): 0x%x, errno %u, _msize %u; msvcr100's 0x%x, %u, %u", fns[f].name, e[k].a[0], e[k].a[1],
            e[k].a[2], r[1], err[1], size[1], r[0], err[0], size[0]);

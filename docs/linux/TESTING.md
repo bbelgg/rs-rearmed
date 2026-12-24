@@ -49,6 +49,7 @@ make -C linux check-bink check-lp-bink   # the videos' library, as each game use
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 make -C linux check-lp-resize  # Learn & Play's window size as its resolution, at the start (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
+make -C linux check-lp-crt     # Wine's C runtime for Learn & Play, when build/crt has one (also in check; not released)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
 

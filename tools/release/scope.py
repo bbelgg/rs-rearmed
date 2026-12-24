@@ -470,8 +470,10 @@ RULES = {
                             installer=True)
        for d in ("image/", "imports/", "d3dx/")},
     "win-x86/harvest/": NOTHING,
-    # (Wine's C runtime, made and translated by hand, win-x86/crt/wine/make.sh, which no build uses yet)
+    # (Wine's C runtime, made and translated by hand, win-x86/crt/wine/make.sh, which no build uses yet; and the probes:
+    # Linux's make check runs the pair's when there is one, check-lp-crt)
     "win-x86/crt/wine/": rule(suites=["lp.crt"]),
+    "win-x86/crt/tests/": rule(build=[LINUX], suites=["lp.crt"]),
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
     "win-x86/shims/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.shims"]),
     # (the audio layer: make -C linux check-lp-audio builds it, on the Linux edition's sound (linux/lp/lp_audio.c), and

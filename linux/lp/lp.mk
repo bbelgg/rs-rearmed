@@ -8,7 +8,9 @@
 #   make -C linux check-lp-bink  the videos, played through the game's bink2w32 imports. make check runs it
 #   make -C linux check-lp-menu     Adv Display Settings' rows, the native half's against the overlay's. make check runs
 #                           it too
-#   make -C linux lp-check  those two and the window's test, which needs a graphics driver
+#   make -C linux check-lp-crt      Wine's C runtime for it (win-x86/crt/wine), when one is made: its answers against
+#                           Microsoft's. make check runs it too
+#   make -C linux lp-check  check-lp-program, check-lp-menu and the window's test, which needs a graphics driver
 #
 # lp-host.o is one `ld -r` of the app (win-x86/app: lp_main.c, lp_screen.c, lp_settings.c; lp/: its window, its start
 # and the D3D9 context's hand-over), the SDL and OpenGL code it shares with the Mac game's shell (src/: the keys, the
@@ -175,6 +177,14 @@ $(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(
 check-lp-resize: $(LPO)/lp_resize_test
 	$(LPO)/lp_resize_test 2>/dev/null || { $(LPO)/lp_resize_test; exit 1; }
 check: check-lp-resize
+# Wine's C runtime for Learn & Play (win-x86/crt/wine), when there is a made one: build/crt/lp-crt.tar.xz, or LP_CRT=FILE.
+# Its answers have to be Microsoft's, which the test has written down (win-x86/crt/tests/pair_answers.txt). Nothing uses
+# it yet
+LP_CRT ?= $(wildcard ../build/crt/lp-crt.tar.xz)
+check-lp-crt:
+	@if [ -n "$(LP_CRT)" ]; then CC="$(CC)" $(PYTHON) $(LP)/crt/tests/pair.py "$(LP_CRT)" $(LPO)/crt; \
+	 else echo "Wine's C runtime for Learn & Play: not checked, there is none here (win-x86/crt/wine/make.sh)"; fi
+check: check-lp-crt
 
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
 lp-check: $(LPO)/lp_window_test check-lp-program check-lp-menu check-lp-resize
@@ -266,5 +276,5 @@ check-lp-bink: $(LPO)/bink_probe
 	$(PYTHON) -I $(BINK)/test/made_up.py $(LPO)/bink_probe -hash -
 check: check-lp-bink
 
-.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize check-lp-d3dx check-lp-bink
+.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-crt check-lp-resize check-lp-d3dx check-lp-bink
 endif

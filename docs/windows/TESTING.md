@@ -34,6 +34,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | The window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE`, and the resolution a resized window asks for. |
 | iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | The part of the iPhone and iPad build that needs no game, for the device and the simulator (below). |
 | CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-times N] [-eh OUT/eh.dll]` | The translated CRT without the game, and every native override against it (below). |
+| CRT pair | `win-x86/crt/tests/pair.py lp-crt.tar.xz OUT`; on Linux `make -C linux check-lp-crt` | (not released) Whether Wine's C runtime ([win-x86/crt/wine](../../win-x86/crt/wine/README.md)) answers as Microsoft's does (below). |
 | CRT maker | `python3 -m unittest discover -s win-x86/crt/wine -p 'test_*.py'` | (not released) What makes that pair, with no Wine and no compiler: the export lists, and what the translator refuses. |
 | Native D3DX | `test_d3dx`, in the suite of `win-x86/shims/tests` above | Matrices, constant tables, and a compiled effect made by the test: its descriptions, what a pass sets, a preshader, and the file damaged 62,000 ways, under the address sanitizer. |
 | Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
@@ -123,6 +124,16 @@ The rows marked "below" check this:
   - `-bench` times them. The probe builds on the Mac, and on x86-64 Linux with clang.
   - `-eh` checks C++ throw and catch, unwinding through inner frames, `__except`, and `setjmp` and `longjmp` on that
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
+- **CRT pair.** `pair_probe` runs `msvcr100` and `msvcp100` on the game's Win32 seam, without the game.
+  - It asks for what the game imports: memory, files, texts and locales, start-up, threads, streams. `pair_cases.cpp` adds
+    C++ as the game has it: exceptions, `__try`, `setjmp`, run-time types and streams, also on six threads at once.
+  - Each line it prints is compared with `pair_answers.txt`, which was recorded once from a user's copy of Microsoft's pair.
+    A line that starts with `wine:` or `ms:` is a known difference.
+  - Its files have names outside ASCII too, UTF-8 and not, found with `FindFirstFileA` as the game finds its songs.
+  - It runs twice, the second time with the native functions on top. They mustn't change a line.
+  - The seam must have every import that the pair uses, and a runtime error must get its message box.
+  - The C++ cases need clang, `lld-link` and capstone. Without them that half is left out, and the test says so.
+  - `make -C linux check` runs it when there is a pack: `build/crt/lp-crt.tar.xz`, or `LP_CRT=FILE`.
 - **Native libraries** (`natives_compare`, not released). It has the program's own host part and the player's translated
   game, without the game's start. Each native function and the game's own get the same call on the same memory: the
   answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads or fills lies

@@ -86,6 +86,9 @@ typedef struct {
   const char *keys;       // keys typed by a script: "600:return,900:down" (frame:key)
 } rsl_shell_options;
 int rsl_shell_run(const rsl_shell_options *opt);  // the window, the game's start and its frames; an exit status
+// The HDR test picture (hdr_picture.c; HDR itself: hdr.h), to set white and the peak on the screen at hand: Enter writes
+// them to the file SAVE (NULL: only says them). Of the options its size, frames, picture and keys. An exit status.
+int rsl_hdr_test_picture(const char *save, const rsl_shell_options *opt);
 // A mod's colour grade over the shown frame (picture_grade.c); the shell runs it after the overlay, before the swap.
 // rs_picture_grade is the call mods make (by dlsym: it is exported, as the overlay's calls are).
 int rs_picture_grade(const float *cube, int size);

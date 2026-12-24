@@ -48,6 +48,12 @@ typedef struct {
 } rsl_hdr_out;
 // What the desktop has said since the last frame taken in: where this frame goes. Between frames alone.
 const rsl_hdr_out *rsl_hdr_next(void);
+// The player's white and peak in nits from the next frame on, 0 the desktop's (the test picture's)
+void rsl_hdr_set(float white, float peak);
+// What the desktop says of the screen
+rsp_hdr_screen rsl_hdr_desk(void);
+// The window's format: 10, 16 (half floats) or 8 bits
+int rsl_hdr_bits(void);
 // What the window's values are, in words for a test's picture (linux/test/hdr_look.py reads them)
 const char *rsl_hdr_values(char *text, size_t n);
 // Just before the swap: the window's description, where it is another than the last frame's

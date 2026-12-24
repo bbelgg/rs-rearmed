@@ -8,6 +8,7 @@
 //       Play's (lp): what is above white and what isn't, in nits, with a mod's overlay and colour grade over it; the
 //       screen's way through the end: PQ, or a gamma where RS_HDR_BITS=8; a render scale (RS_METAL_SCALE)
 //   hdr_gl_test off           RS_HDR not set: the window as without HDR, and none of it in the game's OpenGL
+//   hdr_gl_test window        a white window, as RS_HDR has it, for a second (test_hdr.py's, on its compositor)
 //
 // prints "N passed, 0 failed"; linux/Makefile's check-hdr runs it in each way, with and without multisampling.
 #include "gl_api.h"
@@ -622,12 +623,35 @@ static void ordinary(void) {
         px[0], px[1], px[2], px[3]);
 }
 
+// A window's frames with nothing of HDR's in them but its description: white, in the way of the ordinary shell
+static int window_frames(SDL_Window *window) {
+  *(void **)&d_bind = SDL_GL_GetProcAddress("glBindFramebuffer");
+  void (*color)(GLfloat, GLfloat, GLfloat, GLfloat) = NULL;
+  void (*clear)(GLbitfield) = NULL;
+  *(void **)&color = SDL_GL_GetProcAddress("glClearColor");
+  *(void **)&clear = SDL_GL_GetProcAddress("glClear");
+  GLint red = 0;
+  SDL_GL_GetAttribute(SDL_GL_RED_SIZE, &red);
+  for (int k = 0; k < 60; k++) {
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {}
+    color(1, 1, 1, 1);
+    clear(0x4000);
+    rsl_hdr_before_swap();
+    SDL_GL_SwapWindow(window);
+    SDL_Delay(10);
+  }
+  printf("window: %d bits\n", (int)red);
+  return 0;
+}
+
 int main(int argc, char **argv) {
   const char *mode = argc > 1 ? argv[1] : "formulas";
   int lp = argc > 2 && !strcmp(argv[2], "lp"), hdr = !strcmp(mode, "auto");
   setenv("SDL_VIDEODRIVER", "offscreen", 0);
   setenv("RS_GL_BACKEND", "gl", 1);
-  unsetenv("RS_HDR"), unsetenv("RS_METAL_COLORS");
+  int only_window = !strcmp(mode, "window");
+  if (!only_window) unsetenv("RS_HDR"), unsetenv("RS_METAL_COLORS");
   if (hdr) setenv("RS_HDR", mode, 1), setenv("RS_HDR_TEST", "200,800", 1);
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   if (!SDL_Init(SDL_INIT_VIDEO)) return printf("FAIL no video: %s\n", SDL_GetError()), 1;
@@ -636,6 +660,7 @@ int main(int argc, char **argv) {
   if (window && !context) context = SDL_GL_CreateContext(window);
   if (!context || !SDL_GL_MakeCurrent(window, context)) return printf("FAIL no OpenGL context: %s\n", SDL_GetError()), 1;
   rsl_hdr_start(window);
+  if (only_window) return window_frames(window);
   *(void **)&d_bind = SDL_GL_GetProcAddress("glBindFramebuffer");
   *(void **)&d_read = SDL_GL_GetProcAddress("glReadPixels");
   *(void **)&d_error = SDL_GL_GetProcAddress("glGetError");

@@ -164,6 +164,9 @@ int rsl_hdr_asked(void) {
 
 int rsl_hdr_level(void) { return h.level; }
 int rsl_hdr_on(void) { return h.level != RSL_HDR_OFF; }
+int rsl_hdr_bits(void) { return h.bits; }
+rsp_hdr_screen rsl_hdr_desk(void) { return h.desk; }
+void rsl_hdr_set(float white, float peak) { h.set.white = white, h.set.peak = peak; }
 void rsl_hdr_fullscreen(int on) { atomic_store(&h.fullscreen, on); }
 
 void rsl_hdr_prefer_wayland(void) {

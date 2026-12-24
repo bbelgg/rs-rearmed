@@ -489,6 +489,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_FPS=N` | the display's rate | a fixed frame rate, a whole number from 1 to 1000, with vsync off |
 | `RS_AUDIO_FRAMES=N` | 256 | the output device's buffer, in frames (at least 32). 0 leaves the device's ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the audio thread is not a real-time thread |
+| `RS_AUDIO_WAKE=1` | off | with `ExclusiveMode=0`, the game's sound thread wakes as the device takes its sound, not every millisecond, so that the notes move evenly. On in the Linux edition; not tried on a Mac (not released; [DESIGN.md](../DESIGN.md#audio)) |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_SET_RATE=0` | on | a device is not switched to 48 kHz |
 | `RS_AUDIO_RS_NAMES=0` | on | keep CoreAudio's device names (by default only the cable is called "Rocksmith") |

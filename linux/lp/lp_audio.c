@@ -230,6 +230,7 @@ static int entry_io(uint32_t device, const void *now, const void *input, const v
 // --- the seam (wa_host.h) ---
 int wa_host_entries_budget(void) { return 0; }  // (the layer's 'dev#' is the list of entries already)
 int wa_host_applies_input(void) { return 1; }   // (the layer has applied the channel, the gain and the level)
+int wa_host_wakes_polls(void) { return 1; }
 uint32_t wa_host_capture_room(void) { return 4096; }  // (a PipeWire or JACK piece: up to a quantum of 4096)
 
 int wa_host_open(wa_stream *s) {

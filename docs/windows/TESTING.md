@@ -56,8 +56,8 @@ The rows marked "below" check this:
     `seven_barre`).
 - **Kernel32 and input.**
   - Waits (`test_ksync`, run again with `LP_WAKE_ALL=1`): events, mutexes, semaphores, wait-any and wait-all,
-    timeouts, `PulseEvent`, an idle waiter that other objects don't wake, and a wait that keeps objects whose handles
-    are closed.
+    timeouts, `PulseEvent`, an idle waiter that other objects don't wake, a wait that keeps objects whose handles are
+    closed, and a short wait whose end the audio layer gives (not released).
   - `CloseHandle` against the other handle calls (`test_close`, under the address sanitizer).
   - Files (`test_kfile`): paths per thread, finds, the overlay folder, moves, and a file a mod's provider serves.
   - The open-file limit from 256 (`test_nofile`, `rc_nofile.h`, shared with the Mac edition).
@@ -67,6 +67,8 @@ The rows marked "below" check this:
   - The digits of `%f` made two ways (`test_digits`).
 - **Audio layer.**
   - The faces: endpoints and names, formats, rings, exclusive event mode and trimming.
+  - A shared stream filled from a thread that sleeps and looks for room, as PortAudio fills the game's, with
+    `RS_AUDIO_WAKE` off and on (not released). On the Mac it prints how even the pieces came, and holds them to nothing.
   - The hook point `si_io` on the default input. Every frame a hook writes reaches the reader in order, from the
     stream's first. It is interpolated on a stream at another rate than its device. Also checked: a buffer changed in
     place, one of the hook's own, a hook keeping buffers back, and an input's `self` over a reopening.

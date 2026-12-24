@@ -170,6 +170,11 @@ int w32_event_reset(uint32_t handle);
 int w32_event_pulse(uint32_t handle);
 // WaitForMultipleObjects on host values (events; other handles count as signalled).
 uint32_t w32_wait_multiple(uint32_t n, const uint32_t *handles, int all, uint32_t timeout);
+// A thread that sleeps between its looks at something has its sleeps ended by who knows better when to look again: from
+// this call on each wait of the calling thread with a timeout of 1 to 50 ms has the end UNTIL gives it in place of its
+// own (both on CLOCK_MONOTONIC, in ns, as NOW is), called as the wait begins. It ends as at its timeout. NULL: no longer.
+typedef uint64_t (*w32_wait_end)(void *arg, uint64_t now, uint64_t end);
+void w32_wait_until(w32_wait_end until, void *arg);
 #ifdef __linux__
 // Before a Win32 wait blocks: on Linux the D3D9 layer's OpenGL context is current on one thread at a time, and a
 // thread that holds it outside the device lets it go (linux/lp/d3d9_ctx_egl.c), so the thread it waits for can use

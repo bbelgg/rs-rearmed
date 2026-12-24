@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "rs_audio_host.h"
@@ -317,9 +318,33 @@ uint32_t wa_render_queued(wa_stream *s) {
   return (uint32_t)(w - r);
 }
 
+static int64_t now_ns(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+static int64_t frames_ns(const wa_stream *s, uint64_t frames) { return (int64_t)(frames * 1000000000 / s->fmt.rate); }
+
+// Where the device is in the stream: it plays frame R as it calls for it, so frame 0 would have been begun R frames
+// earlier. A device that asks for several pieces at once plays the first of them then, the others after it, so the line
+// is the latest of these moments: up to one quickly, down from it slowly. A device that ran dry and took pieces again
+// without playing them leaves the line far too late: then all of a quarter of a second comes sooner than it says, and
+// it goes down at once. (A stream that starts, or was stopped, begins it anew.)
+static void device_line(wa_stream *s, uint64_t r) {
+  int64_t now = now_ns(), at = now - frames_ns(s, r), line = atomic_load_explicit(&s->line, memory_order_relaxed);
+  int64_t d = at - line;
+  if (!line || d > 200000000 || d < -200000000) line = at, d = 0;
+  else line += d > 0 ? (d < 800000 ? d / 8 : 100000) : d / 512;
+  if (d > -1000000) s->line_held = now, s->line_latest = INT64_MIN;
+  else if (at > s->line_latest) s->line_latest = at;
+  if (now - s->line_held > 250000000) line = s->line_latest, s->line_held = now, s->line_latest = INT64_MIN;
+  atomic_store_explicit(&s->line, line, memory_order_relaxed);
+}
+
 // The device's next frames: what the ring has, then silence (an underrun, once the guest has written)
 uint32_t wa_stream_render_io(wa_stream *s, float *out, uint32_t frames) {
   uint64_t r = atomic_load_explicit(&s->r, memory_order_relaxed);
+  device_line(s, r);
   uint64_t w = atomic_load_explicit(&s->w, memory_order_acquire);
   uint32_t avail = (uint32_t)(w - r), n = avail < frames ? avail : frames;
   if (n) ring_read(s, r, out, n);
@@ -644,6 +669,7 @@ int wa_stream_stop(wa_stream *s) {
 void wa_stream_reset(wa_stream *s) {
   atomic_store(&s->r, atomic_load(&s->w));
   atomic_store(&s->fed, 0);
+  atomic_store(&s->line, 0);
 }
 
 uint32_t wa_render_padding(wa_stream *s) {
@@ -674,7 +700,26 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
   }
   atomic_store_explicit(&s->w, w + frames, memory_order_release);
   atomic_store_explicit(&s->fed, 1, memory_order_relaxed);
+  atomic_store_explicit(&s->piece, frames, memory_order_relaxed);
   if (s->written) s->written(s);
+}
+
+// In step with the device's playing, whatever the pieces it takes at a time: a guest that keeps the buffer full has room
+// for its next piece when the device plays the frame a buffer's length before the stream's end. The look is half a
+// millisecond after that, as a look every millisecond came on average: the guest stays as far ahead of the device as it
+// was, and what an input gave in the same moment is there when the engine mixes.
+#define LOOK_AFTER 500000  // ns
+#define LOOK_AGAIN 500000  // the device's call is late
+uint64_t wa_render_look(wa_stream *s, uint64_t now, uint64_t end) {
+  int64_t line = atomic_load(&s->line), t = (int64_t)now, period = frames_ns(s, s->period_frames);
+  uint64_t w = atomic_load(&s->w), queued = w - atomic_load(&s->r);
+  uint32_t piece = atomic_load(&s->piece), more = piece > s->io_frames ? piece - s->io_frames : 0;
+  if (!line || !piece || w < s->buffer_frames || !atomic_load(&s->running)) return end;
+  int64_t at = line + frames_ns(s, w - s->buffer_frames + more) + LOOK_AFTER;
+  if (at > t) return (uint64_t)(at < t + period ? at : t + period);
+  // behind, or a device that has stopped: as the guest has it
+  if (queued + piece <= s->buffer_frames || t > at + 2 * period || end < now + LOOK_AGAIN) return end;
+  return now + LOOK_AGAIN;
 }
 
 uint64_t wa_render_played(wa_stream *s) { return atomic_load(&s->r); }

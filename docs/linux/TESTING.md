@@ -189,6 +189,8 @@ What each test checks:
   - Then come the list's order and game names, the tone through each input, the settings' gain once, the cable's control
     and another input's level with calibration's mark, 1024-frame input pieces with none dropped, the output's frames a
     call, and starts and stops.
+  - A shared stream is filled as PortAudio fills the game's, from a thread that sleeps and looks for room. With
+    `RS_AUDIO_WAKE` its pieces come evenly, one look a piece (not released).
   - 3 x 256 and 1024 frames are asked at once with no underrun (and many with `RS_AUDIO_ONE_CALLBACK=0`). The graph runs
     for an input alone. The cable is pulled out and put back while its stream runs.
 

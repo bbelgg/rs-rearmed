@@ -926,6 +926,10 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
   at most half the stream's ring a call. Another rate is refused, as nothing converts it. The output may ask for more
   than the ring has (PulseAudio's three buffers at once, a forced quantum). Each piece is then waited for, three
   quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio).
+- **The sound thread in shared mode** (`ExclusiveMode=0`; not released). The game fills a shared stream from a thread
+  that sleeps a millisecond and looks for room. Its sleeps end in step with the output here
+  ([Learn & Play's design](../windows/DESIGN.md#audio)). It looks once a piece, every 2.7 ms. `RS_AUDIO_WAKE=0` is the
+  original.
 - **Inputs**: each capture stream hangs off its entry's I/O procedure. The entry's channel, the settings' gain and the
   level are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
   backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs

@@ -26,6 +26,7 @@
 #include "rs_audio_input.h"
 #include "wa_engine.h"
 #include "win32_guestobj.h"
+#include "win32_shims.h"
 
 #define S_OK 0u
 #define S_FALSE 1u
@@ -296,7 +297,28 @@ static void obj_addref(wa_obj *o) { atomic_fetch_add(&o->refs, 1); }
 static _Thread_local wa_obj *t_rt_client;
 static _Thread_local rs_audio_workgroup t_wg;
 
+// A shared stream has no event: the thread that fills it (PortAudio's) sleeps a millisecond and looks for room, again and
+// again. Two pieces that a device takes at once (256 frames, the game's pieces being 128) are so written and mixed a
+// millisecond apart, the next two not for four, and the song's clock, which goes by the mixing, runs as unevenly. The
+// thread's sleeps end in step with the device's playing instead (RS_AUDIO_WAKE, wa_render_look).
+static _Thread_local wa_obj *t_looks;
+
+static uint64_t look_end(void *arg, uint64_t now, uint64_t end) {
+  wa_obj *cl = obj_of((uint32_t)(uintptr_t)arg);
+  return cl && cl->st ? wa_render_look(cl->st, now, end) : end;
+}
+
+static void look_enter(wa_obj *client) {
+  if (t_looks == client || client->exclusive || client->event_mode) return;
+  t_looks = client;
+  if (rs_audio_env_on("RS_AUDIO_WAKE", wa_host_wakes_polls())) w32_wait_until(look_end, (void *)(uintptr_t)client->g);
+}
+
 static void rt_leave(wa_obj *client) {
+  if (t_looks == client) {
+    w32_wait_until(NULL, NULL);
+    t_looks = NULL;
+  }
   if (t_rt_client == client) {
     rs_audio_wg_leave(&t_wg);
     t_rt_client = NULL;
@@ -998,7 +1020,7 @@ static uint64_t r_GetBuffer(rc_ctx *c, uint32_t self, const uint32_t *a) {
   // shared mode: no more than the free part of the buffer; exclusive event mode always gets a
   // period (the ring drops the oldest frames if the guest runs ahead)
   if (!cl->exclusive && n > cl->buffer_frames - wa_render_padding(cl->st)) return AUDCLNT_E_BUFFER_TOO_LARGE;
-  if (wa_stream_running(cl->st)) rt_enter(cl);
+  if (wa_stream_running(cl->st)) rt_enter(cl), look_enter(cl);
   wa_stream_set_gain(cl->st, volume_gain(cl->vol));
   cl->pending = n ? n : 0;
   w32_wr32(a[2], cl->scratch);

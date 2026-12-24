@@ -459,6 +459,12 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
   - Devices are set to 48 kHz when they can be (`RS_AUDIO_SET_RATE`).
   - A change of the system's default output reaches the game's `IMMNotificationClient`s (`wa_com.c`). Wwise then
     makes a new sink on the new default. The Mac edition's override does this by hand.
+- **The sound thread in shared mode** (`ExclusiveMode=0`). The game then asks for a stream without events. PortAudio
+  fills it from a thread that sleeps a millisecond, looks for room for a piece of 128 frames, and sleeps again. A
+  device takes 256 at once. So two pieces are mixed a millisecond apart and the next two four milliseconds later, and
+  the song's clock, which goes by the mixing, runs as unevenly. `RS_AUDIO_WAKE=1` ends the thread's sleeps in step with
+  the device's playing (`wa_render_look`): one look a piece, 2.7 ms apart. It is on in the Linux edition, and off on
+  the Mac until it has been tried there ([PLAN.md](details/PLAN.md#open-issues)).
 - **Input buffers.** Stale input is trimmed (`RS_AUDIO_INPUT_TRIM`). The capture stream takes any buffer size
   (`input_cb`), so it needs no collection like the Mac edition's `audio_chan.c`.
 - **The guitar input's channel and gain.** The capture stream reads the device's channels. It gives the game the one

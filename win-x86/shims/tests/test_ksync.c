@@ -128,6 +128,12 @@ void w32_ctx_park(int how) {
 }
 #endif
 
+static uint64_t at_40(void *arg, uint64_t now, uint64_t end) {
+  CHECK(end - now == 1000000);
+  ++*(int *)arg;
+  return now + 40000000;
+}
+
 int main(int argc, char **argv) {
   int herd = argc > 1 && !strcmp(argv[1], "herd");
   if (herd) setenv("LP_WAKE_ALL", "1", 1);
@@ -194,6 +200,21 @@ int main(int argc, char **argv) {
   double took = now_ms() - t0;
   printf("timeout of 60 ms after %.1f ms\n", took);
   CHECK(took >= 59 && took < 1000);
+
+  // a short wait whose end another gives (w32_wait_until), later than its own; a long one keeps its own, and an event
+  // ends either
+  int asked = 0;
+  w32_wait_until(at_40, &asked);
+  t0 = now_ms();
+  CHECK(w32_wait_multiple(1, &never, 0, 1) == TIMEOUT);
+  took = now_ms() - t0;
+  printf("a wait of 1 ms with an end of 40 ms given it: %.1f ms\n", took);
+  CHECK(took >= 39 && took < 1000 && asked == 1);
+  CHECK(w32_wait_multiple(1, &never, 0, 60) == TIMEOUT && w32_wait_multiple(1, &never, 0, 0) == TIMEOUT && asked == 1);
+  uint32_t once = event(0);
+  CHECK(w32_event_signal(once) && w32_wait_multiple(1, &once, 0, 1) == 0 && asked == 2);
+  w32_wait_until(NULL, NULL);
+  CHECK(w32_wait_multiple(1, &never, 0, 1) == TIMEOUT && asked == 2);
 
   // 6. a wait keeps its objects: closing their last handles frees nothing until it ends, and
   // new objects are not mistaken for them

@@ -110,6 +110,13 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames);
 // Render: frames played so far (device position).
 uint64_t wa_render_played(wa_stream *s);
 uint32_t wa_render_underruns(wa_stream *s);
+// Render, a guest that sleeps between its looks at the room (shared mode, without an event): the end for a sleep that
+// begins at NOW and would end at END (CLOCK_MONOTONIC, ns). It is when the device's playing makes room for the guest's
+// next piece, so that the guest looks once a piece and its pieces are as even as the device; END where the guest is
+// behind, or no device runs.
+uint64_t wa_render_look(wa_stream *s, uint64_t now, uint64_t end);
+// The host's (wa_host.h): 1 where a polling guest's sleeps have that end, unless RS_AUDIO_WAKE says otherwise.
+int wa_host_wakes_polls(void);
 
 // Capture: frames waiting (after the stale-input trim when trim is set).
 uint32_t wa_capture_available(wa_stream *s, int trim);

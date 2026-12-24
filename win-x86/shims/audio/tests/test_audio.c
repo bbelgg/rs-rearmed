@@ -399,6 +399,75 @@ static void test_render(uint32_t en) {
   CHECK(vcall(dev, RELEASE, 0, 0) == 0);
 }
 
+// Shared, without an event, as the game opens its sink with ExclusiveMode=0: a thread that sleeps a millisecond and
+// looks for room for a piece of 128 frames, again and again. For 1.5 s: how far from even its pieces came after the
+// first 0.3 s (the median, in ms), its looks and its pieces.
+static double polled(uint32_t dev, uint32_t mix, int wake, uint32_t *looks, uint32_t *pieces) {
+  static double at[2000];
+  uint32_t pc = W(), ppl = W(), pdata = W(), ppad = W(), pbuf = W(), never = create_event(0), n = 0;
+  setenv("RS_AUDIO_WAKE", wake ? "1" : "0", 1);
+  CHECK_HR(vcall(dev, D_ACTIVATE, 4, (uint32_t[]){IID_IAudioClient, 1, 0, pc}));
+  uint32_t client = rd(pc);
+  CHECK_HR(vcall(client, C_INIT, 8, (uint32_t[]){0, 0, 53333, 0, 0, 0, mix, 0}));
+  CHECK_HR(vcall(client, C_BUFSIZE, 1, (uint32_t[]){pbuf}));
+  CHECK_HR(vcall(client, C_SERVICE, 2, (uint32_t[]){IID_IAudioRenderClient, ppl}));
+  uint32_t rc = rd(ppl), buffer = rd(pbuf);
+  CHECK(buffer == 512);
+  CHECK_HR(vcall(client, C_START, 0, 0));
+  double t0 = now();
+  for (*looks = 0; now() - t0 < 1.5; ++*looks) {
+    CHECK(w32_wait_multiple(1, &never, 0, 1) == 0x102);  // (the stream's close request)
+    CHECK_HR(vcall(client, C_PADDING, 1, (uint32_t[]){ppad}));
+    if (buffer - rd(ppad) < 128) continue;
+    CHECK_HR(vcall(rc, 3, 2, (uint32_t[]){128, pdata}));
+    CHECK_HR(vcall(rc, 4, 2, (uint32_t[]){128, 2}));  // AUDCLNT_BUFFERFLAGS_SILENT
+    if (n < 2000) at[n++] = now() - t0;
+  }
+  CHECK_HR(vcall(client, C_STOP, 0, 0));
+  double t1 = now();
+  CHECK(w32_wait_multiple(1, &never, 0, 1) == 0x102 && now() - t1 < 1);  // (its sleeps are its own again)
+  vcall(rc, RELEASE, 0, 0);
+  vcall(client, RELEASE, 0, 0);
+  unsetenv("RS_AUDIO_WAKE");
+  *pieces = n;
+  uint32_t k = 0;
+  for (uint32_t i = 1; i < n; i++)
+    if (at[i] > 0.3) at[k++] = fabs((at[i] - at[i - 1]) * 1000 - 128 / 48.0);  // (into places read already)
+  CHECK(k > 100);
+  for (uint32_t i = 1; i < k; i++) {
+    double v = at[i];
+    uint32_t j = i;
+    for (; j && at[j - 1] > v; j--) at[j] = at[j - 1];
+    at[j] = v;
+  }
+  return at[k / 2];
+}
+static void test_polled(uint32_t en) {
+  uint32_t pd = W(), pc = W(), pmix = W(), looks, pieces;
+  if (vcall(en, E_DEFAULT, 3, (uint32_t[]){0, 1, pd})) return;
+  uint32_t dev = rd(pd);
+  CHECK_HR(vcall(dev, D_ACTIVATE, 4, (uint32_t[]){IID_IAudioClient, 1, 0, pc}));
+  CHECK_HR(vcall(rd(pc), C_MIXFMT, 1, (uint32_t[]){pmix}));
+  vcall(rd(pc), RELEASE, 0, 0);
+  // (on a busy machine the thread's sleeps end late: measured up to three times)
+  for (int wake = 0, k = 0; wake < 2; wake++) {
+    for (int good = 0; !good; k++) {
+      double off = polled(dev, rd(pmix), wake, &looks, &pieces);
+      printf("render shared, polled, RS_AUDIO_WAKE=%d: %u pieces of 128 frames in 1.5 s, %u looks; %.2f ms from even\n",
+             wake, pieces, looks, off);
+      good = !wake || (off < 1 && looks < pieces * 9 / 5);
+#ifdef __linux__  // (on the Mac, where it is off, not tried yet)
+      CHECK(!keeps_time() || (pieces < 640 && pieces > 480));  // (1.5 s are 562, and the buffer's four)
+      CHECK(!keeps_time() || good || k < 3);
+#else
+      break;
+#endif
+    }
+  }
+  wa_taskmem_free(rd(pmix));
+  CHECK(vcall(dev, RELEASE, 0, 0) == 0);
+}
+
 // --- the hook point si_io ----------------------------------------------------------------------
 // A mod's hooks on the capture stream (wa_engine.h): the Mac's call on the I/O thread, the buffer the hook leaves
 // is what the stream's reader gets, frame for frame, and an input keeps its `self` from one stream to the next.
@@ -900,6 +969,7 @@ int main(int argc, char **argv) {
   }
 #endif
   test_render(en);
+  test_polled(en);
   test_capture(en);
   test_wavein();
   test_si_io();  // last: its hooks stay; and after waveIn, whose device buffer is smaller than this stream's

@@ -226,6 +226,10 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   - This game's four frame edits (NGP `0x01365243`, PUBNL `0x01067b03`, RQ1 `0x01339533`, WC1 `0x013f60b3`) haven't
     been read against their functions' epilogues.
   - One that ends with `mov esp, ebp` needs nothing more. One that ends with `add esp` needs its partner.
+- **The sound thread's wake-ups in step with the output**, on the Mac, iPhone and iPad (not released). Linux has them on.
+  Here they stay off until someone has tried `RS_AUDIO_WAKE=1`, with `ExclusiveMode=0`. The highway should then move as
+  evenly as with `ExclusiveMode=1`, with no dropouts ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the
+  default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
   install scripts and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition

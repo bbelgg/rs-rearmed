@@ -40,3 +40,5 @@ empties this file. -->
   display's rate there on some graphics, about 30 frames a second at 60 Hz.
 - **Linux: both games take a new refresh rate while they run**, on a Wayland desktop. Changed from 60 to 144 Hz in the
   desktop's settings, the game was mostly held at about 60 frames a second until you started it again.
+- **Learn & Play on Linux: an even note highway with `ExclusiveMode=0`.** With that line in the game's `Rocksmith.ini`,
+  one frame in six showed the notes a little too far or too short.

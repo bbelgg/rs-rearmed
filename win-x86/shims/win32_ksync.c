@@ -548,6 +548,10 @@ __attribute__((weak)) void w32_ctx_park(int how) { (void)how; }  // (the D3D9 la
 #define PARK_AFTER_NS 2000000ull  // a wait still blocking after this lets the OpenGL context go (w32_ctx_park)
 #endif
 
+static __thread w32_wait_end t_until;  // (w32_wait_until)
+static __thread void *t_until_arg;
+void w32_wait_until(w32_wait_end until, void *arg) { t_until = until, t_until_arg = arg; }
+
 static uint32_t wait_tid(uint32_t tid, int n, const uint32_t *hs, int all, uint32_t ms, uint32_t *err) {
   w32_obj *o[64];
   if (n <= 0 || n > 64) {
@@ -555,6 +559,7 @@ static uint32_t wait_tid(uint32_t tid, int n, const uint32_t *hs, int all, uint3
     return WAIT_FAILED;
   }
   uint64_t t0 = now_ns(), end = ms == 0xffffffffu ? UINT64_MAX : t0 + (uint64_t)ms * 1000000;
+  if (t_until && ms && ms <= 50) end = t_until(t_until_arg, t0, end);
   uint32_t r = WAIT_TIMEOUT;
   pthread_mutex_lock(&w32_hlock);
   for (int k = 0; k < n; k++) {
@@ -596,7 +601,7 @@ static uint32_t wait_tid(uint32_t tid, int n, const uint32_t *hs, int all, uint3
   if (waiters) waiters->prev = w;
   waiters = w;
 #ifdef __linux__
-  int parked = 0;
+  int parked = t_until != NULL;  // (a thread of the sound's, which has no OpenGL context)
 #endif
   for (;;) {
     uint64_t now = now_ns(), wake = end;

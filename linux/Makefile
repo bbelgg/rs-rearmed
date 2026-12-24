@@ -611,6 +611,15 @@ check-gl: gl
 	RS_GL_BACKEND=gl RS_CG_BACKEND=arb $(GLDIR)/cg_render_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
 
+# The mathematics of an HDR picture, on the CPU, as the Mac's ctest runs them.
+$(OUT)/rsp_hdr_test: $(PLATFORM)/test/rsp_hdr_test.c $(PLATFORM)/include/rsp_hdr.h
+	@mkdir -p $(OUT)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -I$(PLATFORM)/include -o $@ $< -lm
+check-hdr: $(OUT)/rsp_hdr_test
+	$(OUT)/rsp_hdr_test
+.PHONY: check-hdr
+check-gl: check-hdr
+
 # Learn & Play's D3D9 layer (win-x86/shims/d3d9, with the pieces of its Win32 layer and runtime it is linked with)
 # and its host test, as win-x86/test/d3d9_test.sh runs them on the Mac: no game and no guest code, the layer's draws
 # read back pixel by pixel, here on the renderer's OpenGL backend with every call checked for an OpenGL error. The

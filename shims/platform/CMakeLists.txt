@@ -50,6 +50,10 @@ set_target_properties(rsp_shell PROPERTIES OSX_ARCHITECTURES "${rsp_gl_archs}")
 add_executable(rsp_core_test test/rsp_core_test.c)
 target_link_libraries(rsp_core_test PRIVATE rsp_core)
 set_target_properties(rsp_core_test PROPERTIES OSX_ARCHITECTURES "${rsp_archs}")
+# The mathematics of an HDR picture (rsp_hdr.h: Linux's so far), which linux/Makefile's check runs too.
+add_executable(rsp_hdr_test test/rsp_hdr_test.c)
+target_include_directories(rsp_hdr_test PRIVATE include)
+set_target_properties(rsp_hdr_test PROPERTIES OSX_ARCHITECTURES "${rsp_archs}")
 
 # The overlay API (rsp_overlay.c) on an offscreen GL context: no window.
 add_executable(rsp_overlay_test test/rsp_overlay_test.c src/rsp_overlay.c src/rsp_overlay_text.c)
@@ -88,6 +92,8 @@ foreach(arch arm64 x86_64)
   add_test(NAME platform.core.${arch} COMMAND arch -${arch} $<TARGET_FILE:rsp_core_test>)
   set_tests_properties(platform.core.${arch} PROPERTIES
     PASS_REGULAR_EXPRESSION "[0-9]+ passed, 0 failed")
+  add_test(NAME platform.hdr.${arch} COMMAND arch -${arch} $<TARGET_FILE:rsp_hdr_test>)
+  set_tests_properties(platform.hdr.${arch} PROPERTIES PASS_REGULAR_EXPRESSION "[0-9]+ passed, 0 failed")
   # Needs a logged-in GUI session (opens a 1280x720 window for a few seconds): only in this
   # directory's own build, not in the root build's ctest.
   if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)

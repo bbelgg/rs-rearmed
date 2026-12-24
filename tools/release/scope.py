@@ -427,6 +427,9 @@ RULES = {
     **{"shims/platform/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.platform", "lp.screen", "lp.d3d9"])
        for f in ("include/", "src/rsp_config.c", "src/rsp_engine.c", "src/rsp_logic.c", "src/rsp_overlay.c",
                  "src/rsp_overlay_text.c", "src/rsp_paths.c")},
+    # (the mathematics of an HDR picture: Linux's so far, whose make check-hdr runs its test too)
+    "shims/platform/include/rsp_hdr.h": rule([LINUX], build=[LINUX], run=[LINUX], suites=["ct.platform", "linux"]),
+    "shims/platform/test/rsp_hdr_test.c": rule(build=[LINUX], suites=["ct.platform", "linux"]),
     # (rs_overlay.h and rs_render.h are a mod's headers: the hooks tests compile with them)
     "shims/include/": rule(ALL, build=ALL, run=ALL, suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
     "shims/include/interpose.h": rule(BOTH, build=BOTH, run=BOTH,

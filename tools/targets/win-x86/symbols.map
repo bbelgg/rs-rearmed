@@ -1189,7 +1189,7 @@ png_set_expand_gray_1_2_4_to_8                                   0x1989d50  cdec
 png_set_tRNS_to_alpha                                            0x1989d70  cdecl     void(png_structp)
 png_set_gray_to_rgb                                              0x1989d90  cdecl     void(png_structp)
 png_set_gamma                                                    0x1989cf0  cdecl     void(png_structp, double, double)
-png_error                                                        0x1986da0  custom    void(png_structp, png_const_charp)  # register args eax (LTCG)
+png_error                                                        0x1986df0  cdecl     void(png_structp, png_const_charp)  # calls the game's error_fn, then png_default_error (0x1986da0, the message in eax)
 png_set_longjmp_fn                                               0x1986b30  cdecl     -
 png_get_error_ptr                                                0x1986bd0  cdecl     png_voidp(png_const_structp)
 png_longjmp                                                      0x1986b50  cdecl     void(png_structp, int)
@@ -1715,3 +1715,11 @@ sz_crc_table               0x01427040  cdecl     void(void)  # CrcGenerateTable,
 sz_open                    0x01429d80  custom    int(void *archive, void *stream@ecx)  # SzArEx_Open with the game's one allocator (0x1e68b2c) in it, from 0x1425785: its folders at +0xc, their number at +0x18, the files' at +0x1c
 sz_extract                 0x0142a110  custom    int(const void *archive@eax, void *stream, uint32_t file, uint32_t *folder, void **out, uint32_t *out_size, uint32_t *offset, uint32_t *size, void *alloc, void *alloc_temp)  # SzArEx_Extract, from the archive reader 0x1425ad0 and 0x1425c40
 sz_free                    0x01427e60  custom    void(void *archive@eax)  # SzArEx_Free
+# --- The game's PNG writer, natively (win-x86/shims/win32_png.c; Learn & Play's alone, called by Scaleform's 0x1814200): begin
+png_create_write_struct    0x0198e6e0  cdecl     png_structp(png_const_charp, png_voidp, png_error_ptr, png_error_ptr)
+png_set_write_fn           0x0198f770  cdecl     void(png_structp, png_voidp, png_rw_ptr, png_flush_ptr)
+png_set_IHDR               0x0198e8e0  cdecl     void(png_structp, png_infop, png_uint_32, png_uint_32, int, int, int, int, int)
+png_write_info             0x0198dcf0  cdecl     void(png_structp, png_infop)
+png_write_image            0x0198e680  cdecl     void(png_structp, png_bytepp)
+png_write_end              0x0198e000  cdecl     void(png_structp, png_infop)
+# --- The game's PNG writer, natively (win-x86/shims/win32_png.c; Learn & Play's alone): end

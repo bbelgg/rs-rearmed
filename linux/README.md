@@ -104,8 +104,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   `darwin/dw_accelerate.c`'s vDSP.
 - `zlib/build-zlib-ng.sh`: builds the zlib-ng that takes the place of the game's zlib (the `zlib` override module).
   It holds the release's checksum.
-- `pictures/build-pictures.sh`: builds the libpng and the libjpeg-turbo that take the place of the game's (the `png`
-  and `jpeg` override modules). It holds the releases' checksums.
+- `pictures/build-pictures.sh`: builds the libpng and the libjpeg-turbo that take the place of both games' (the `png`
+  and `jpeg` override modules, `win-x86/shims/win32_png.c` and `win32_jpeg.c`). It holds the releases' checksums.
 - `install/`:
   - `rs_install.py`: the setup and the start. It uses the Mac's tools, `tools/play-native/gamefiles.py` and
     `tools/steamless/decrypt.py`.

@@ -1879,6 +1879,22 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     names the address, as it should. The translator now follows those tables.
   - The arm64 build of the Mac game has run under emulation alone, to a lesson's video. Neither game's has run on an
     arm64 PC or a Mac.
+- **2026-12-24, both games on the same libpng and libjpeg-turbo, and the Mac game's own native Lua** (not released),
+  on x86-64 and arm64. The aim is one current version of each open library in both games.
+  - Each was held to the game's own code on the same inputs: the Mac game's on x86-64 (`linux/test/libraries_test.c`),
+    arm64's to those answers under qemu-user, Learn & Play's, translated, on both
+    (`win-x86/test/pictures_compare.c`). [Where the pictures may differ](DESIGN.md#libraries).
+  - The test of Lua's interface from C found two of its 106 functions under the wrong names in the Mac app's list.
+    0x100e0fc90 is `lua_setlevel`, not `lua_atpanic`, and 0x100e142d0 is `luaL_addlstring`, not `luaL_addstring`. So the
+    Mac app's Lua adds a text to its end mark, not to its length. The table is right now; a build and a run on the Mac
+    are owed ([Mac plan](../mac/details/PLAN.md#open-issues)).
+  - In the game, on x86-64, offscreen: the menus, over a minute of a song and back, Guitarcade's list, and a clean
+    end, with 14 of its Lua scripts loaded. A Guitarcade game itself was not reached, as it wants a cable. All 473
+    scripts are the same in the test ([TESTING.md](TESTING.md#tests-in-the-repository)).
+  - On arm64 the Mac game has all the native modules the Mac app has. That was not run on an arm64 PC yet.
+  - Learn & Play's translation had no code for the start of its own JPEG decoder, on every edition. No JPEG ever came by
+    to show it. Linux's has it since the build leaves out the dead code
+    ([Windows plan](../windows/details/PLAN.md#open-issues)).
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

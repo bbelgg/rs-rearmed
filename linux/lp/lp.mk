@@ -100,7 +100,10 @@ $(LP_CRYPTO:%=$(LPO)/%.o): $(LPO)/%.o: $(GAME)/src/%.c $(GAME)/src/crypto_intern
 # (the game's compress2 is zlib-ng's, win32_zlib.c: the members of its library that it takes, its names all rs_z_*)
 $(LPO)/win32_zlib.o: LP_CFLAGS += -I$(ZLIBNG)/include
 $(LPO)/win32_zlib.o: $(ZLIBNG)/lib/libz.a
-$(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o) $(ZLIBNG)/lib/libz.a
+# (its PNG and JPEG pictures are libpng's and libjpeg-turbo's, the Mac game's on Linux: linux/Makefile, PICTURES)
+$(LPO)/win32_png.o $(LPO)/win32_jpeg.o: LP_CFLAGS += -DLP_PICTURES $(PICTURES_CFLAGS)
+$(LPO)/win32_png.o $(LPO)/win32_jpeg.o: $(PICTURES)/lib/libpictures.a
+$(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o) $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
 	@mkdir -p $(LPDIR)
 	$(LD) -r -o $@ $^
 $(LPDIR)/lp-link.sh: lp/lp-link.sh

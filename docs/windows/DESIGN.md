@@ -537,7 +537,8 @@ which the menus' films and libpng call; and libpng's `crc32`. They are all the w
   data too. The stream's state is the host's, and nothing of the game's looks at it.
 - `LP_NATIVE_ZLIB=check` runs the game's own beside it and logs any difference. The Mac and iOS run the game's own until
   the native one has been tried there ([PLAN.md](details/PLAN.md#next-work)).
-- What is left of the game's zlib is the deflate side: the PNG writer's, and `compress2` when the native one can't.
+- What is left of the game's zlib is the deflate side, for `compress2` when the native one can't. The PNG writer, which
+  used it too, is native as well (below).
 
 **Native 7-Zip** (`tools/ws7/recomp/overrides/mods/sevenzip.c`, on Linux, not released). The archives a start unpacks go
 through the LZMA SDK's decoder of today in the place of the game's of 2010, and zlib-ng's CRC-32. It is the Mac game's
@@ -570,6 +571,23 @@ These of the game's functions now read the same values in place:
 - Larger blocks, and a list to refill or hand back, stay the game's.
 - Making and assigning the game's small string is native with it.
 - `LP_NATIVE_ALLOC=0` turns them off. `LP_NATIVE_ALLOC=check` compares.
+
+**Native PNG and JPEG** (`win-x86/shims/win32_png.c`, `win32_jpeg.c`, on Linux, not released). The pictures Scaleform
+reads and writes go through the Mac game's libraries on Linux, libpng 1.6.59 and libjpeg-turbo 3.2.2, in the place of
+the game's libpng 1.5.13 and libjpeg 8d ([Linux design](../linux/DESIGN.md#libraries), with where the pixels may
+differ). It is for the fixes since 2012: the game has no such picture among its files, nor have custom songs.
+
+- libpng's structs are known to the game by their addresses alone. So a small block of the game's memory stands for
+  each, and names the host's. libjpeg's are the game's own, in its 32-bit layout. The adapter copies the fields across at
+  each call, those the game sets one way and those it reads the other.
+- The game's own functions are called back: the file's reader and writer, and the error's. An error leaves as in the
+  original. The game's function calls `longjmp`, and the C runtime's goes back to where the game called `_setjmp3`,
+  dropping the host's frames between.
+- `LP_NATIVE_PNG=0` and `LP_NATIVE_JPEG=0` run the game's own, translated. There is no check of the two as the game
+  runs, as a picture's file can be read once only. The test is `pictures_compare` ([TESTING.md](TESTING.md)).
+- The game's own JPEG reader stops the program on the Mac, and in 1.24.0 on Linux: the start of its Huffman decoder is a
+  function the translator couldn't read ([PLAN.md](details/PLAN.md#open-issues)). On Linux a JPEG can be read now, by
+  either library.
 
 ## Audio
 

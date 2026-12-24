@@ -39,6 +39,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Native libraries | on Linux, `win-x86/test/natives_compare.sh <an install's build/lp> <build/linux> OUT [IMAGE DLLS [GAME_DIR]]` | What stands in the place of the game's own libraries against the game's code, translated, in one process (not released; below). |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | The translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, and an effect against the D3D9 layer. |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2>... [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM. On Linux, where the videos are native, the two players side by side (below). |
+| Pictures | on Linux, `win-x86/test/library_compare.sh pictures_compare <an install's build/lp> <build/linux> OUT [IMAGE DLLS]` | The native libpng and libjpeg-turbo against the game's own code, translated, in one process (not released; below). |
 
 The rows marked "below" check this:
 
@@ -84,6 +85,19 @@ The rows marked "below" check this:
   - Then `test_audio --fake` with `RS_AUDIO_FAKE_INPUT=tone:57,silence`. The test input is an endpoint per channel,
     capture only, and is found again by its id. A guitar input's stream on each channel, in real time, gets the tone
     (its peak, its zero crossings) and the silence.
+- **Pictures** (not released). The program's own host part and the player's translated game, without the
+  game's start. It needs a translation made with the functions' `wrap` marks (`win32.list`).
+  - **`pictures_compare`**: the game's Scaleform loaders and its PNG writer on the same made-up files with the library's
+    switch on the one and on the other. 1,500 PNGs and 600 JPEGs a run, one in five damaged, and 200 pictures written.
+    The pixels lie against a page nothing may touch. `PICTURES_SEED=N` makes others, and `PICTURES_DAMAGED=N` gives the
+    native ones N damaged copies of each. On the Bazzite PC: 15 runs, no difference that the Linux page doesn't name
+    ([Linux design](../linux/DESIGN.md#libraries)); and 165,900 damaged copies with the address and undefined behaviour
+    sanitizers on, with no report. PNG and JPEG files named after `DLLS` are read in the place of the made-up ones:
+    25,271 PNGs and 2,035 JPEGs found on a PC, every pixel the same but in 430 JPEGs that store their colours at a lower
+    resolution.
+  - The runs above were made with one function of the game's JPEG decoder translated by hand. The translation has no code
+    for it where it has everything in it ([PLAN.md](details/PLAN.md#open-issues)): two of three JPEGs are then read by
+    the native one alone. Linux's build has the function. With that build both read all 600, and nothing differed.
 - **iOS build.**
   - `ios/build_lp.sh`'s `gl`, `shims` and `runtime` steps, the app's source, and a link of all of it in which only
     the game's own symbols are missing.
@@ -1057,6 +1071,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone. |
 | `LP_NATIVE_ZLIB=0`, `=1`, `=check` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. Its inflate the same way (not released), which is native by default on Linux alone. `check` compares the inflate side. |
 | `RS_NATIVE_7Z=0`, `=check` | On Linux (not released), the 7-Zip archives of a start by the game's own decoder. `check`: by both, with counts in the log. |
+| `LP_NATIVE_PNG=0`, `LP_NATIVE_JPEG=0` | On Linux (not released), the pictures Scaleform reads and writes by the game's own libpng and libjpeg, translated. |
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
 | `LP_QOS=0` | The default QoS for the game's threads. |

@@ -196,11 +196,14 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   `menu load:` line, so the built-in fix for that screen did not come into it. Starts pinned to one core were fine, and
   no normal start has shown it. Seen without the native CRT functions, and not looked into further.
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
-- **A JPEG picture ended the program**, on every edition of 1.24.0. The translator read one word too many of a jump table
-  in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and left the function out. The table
-  now ends where its compare says (`xlat/x86_32.py`: `_jt_resolve`, not released), so the function is there.
-  Neither the game nor any of 2,242 custom songs has a JPEG, so nobody has met it. On a Mac it
-  has not been tried.
+- **A JPEG picture would end the program**, except on Linux (native there, not released). The translator reads one word
+  too many of a jump table in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and leaves the
+  function out. Neither the game nor any of 2,242 custom songs has a JPEG, so nobody meets it.
+  - That word is one of those in `tools/targets/win-x86/false_relocs.map`, which only look like addresses. A build without
+    the dead code, as Linux's is, knows them, so it has the function, and it agrees with the native one. The Mac's will
+    have it with `RS_BUILD_ONLINE=0` (below).
+  - The table's own bound applied (`xlat/x86_32.py`: `_jt_resolve`) does it too. 53 other functions have such a table;
+    there the words too many only add cases that nothing reaches.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each. The Mac edition takes 2.3 to
   3.3 ms an archive. Three things differ, none of them measured apart:
   - 2,100 of these archives are the Mac edition's, which a mod serves in this game's form as they are opened.
@@ -376,6 +379,12 @@ Being looked into, with no promise of if or when:
   owed there: `crt_probe` (it must say `0 functions with differences`), a run through the menus and a song with
   `LP_NATIVE_CRT=check` (it must say `0 differ`), and one with `LP_NATIVE_CRT=1`. Then `w32_crt_register` in
   `win-x86/shims/win32_crt.c` can turn them on there too.
+- **The game's open libraries, native** (not released). On Linux its PNG and its JPEG are the Mac game's there
+  ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the two files too, which hand every call to the
+  game's own.
+  - To have them on the Mac, iPhone and iPad: libpng 1.6 and libjpeg-turbo built for them
+    (`linux/pictures/build-pictures.sh` has no Linux in it but its name) with `-DLP_PICTURES`. Owed then: `pictures_compare`
+    and a start on each.
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how

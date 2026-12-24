@@ -482,7 +482,8 @@ RULES = {
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
     "win-x86/shims/win32_overrides.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims"]),
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "linux"])
-       for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_zlib.c", "win32_crypto.c", "win32_native.h")},
+       for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_zlib.c", "win32_crypto.c", "win32_png.c",
+                 "win32_jpeg.c", "win32_native.h")},
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
     # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and
@@ -503,7 +504,8 @@ RULES = {
     # (make -C linux check-lp-bink plays the made-up videos with it)
     "win-x86/bink/tests/bink_probe.c": rule(build=[LINUX], suites=["lp.shims"]),
     # (by hand, with a player's translated game: docs/windows/TESTING.md)
-    "win-x86/test/natives_compare.c": NOTHING, "win-x86/test/natives_compare.sh": NOTHING,
+    **{"win-x86/test/" + f: NOTHING
+       for f in ("natives_compare.c", "natives_compare.sh", "library_compare.sh", "lp_game_code.h", "pictures_compare.c")},
     # (make -C linux check-d3d9 and lp-check)
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/test/lp_screen_test.c": rule(build=[LINUX], suites=["lp.screen"]),

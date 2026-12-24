@@ -661,7 +661,8 @@ picture hitch once a second.
   the app keeps its own log, and only where it has no terminal.
 - **Its build.** `linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`. The AppImage carries that
   for the setup to link with the translated game (`lp-link.sh`, with ALSA's library). The sound servers' modules are
-  found beside the program, as this program's are. zlib-ng is in it too, for the game's `compress2` and its inflate; so
+  found beside the program, as this program's are. So are this program's libpng and libjpeg-turbo (not
+  released). zlib-ng is in it too, for the game's `compress2` and its inflate; so
   are the same AES as this program's, with the rest of `shims/game`'s crypto, for its encryption, and the same LZMA
   decoder, for its 7-Zip archives (all but `compress2` not released;
   [Learn & Play design](../windows/DESIGN.md#libraries)).
@@ -781,8 +782,8 @@ both games have one version of each open library, from one source, on x86-64 and
     field of them has libjpeg 8's place, and the sizes are checked as it is compiled. The numbers in a picture and its
     brightness come out the same. Its colours do too where they are stored in full. Where they are stored at half the
     size, as in most photographs, libjpeg-turbo draws them out as libjpeg 6 did, and libjpeg 8 in a way of its own. Of
-    2,036 JPEGs found on a PC 1,606 came out the same. The other 430 are 39 dB apart in the median, 27 at worst. A picture
-    made with libjpeg 8's own extension of JPEG (blocks of another size) isn't read, as in most programs.
+    2,036 JPEGs found on a PC 1,606 came out the same. The other 430 are 39 dB apart in the median, 27 at worst. A
+    picture made with libjpeg 8's own extension of JPEG (blocks of another size) isn't read, as in most programs.
   - IJG's own libjpeg 10 would be closer in those colours. It has no published checksum or signature, and its structs
     are not the game's.
 - **Lua** (not released). The Mac app's Lua: 5.1.4 with the LNUM patch, which the game's scripts are compiled for
@@ -794,6 +795,9 @@ On x86-64 the two sides have one calling convention, so each of the game's funct
 running. On arm64 the Mac app's adapters stand between them, and the game's own copies aren't in the translation, so the
 switches do nothing there but say so ([ARM64.md](ARM64.md#libraries)). `linux/test/crypto_test.c` and
 `linux/test/libraries_test.c` hold them all against the game's own ([TESTING.md](TESTING.md)).
+
+Learn & Play has the same zlib, libpng and libjpeg-turbo, but not the same Lua
+([its design](../windows/DESIGN.md#libraries)).
 
 The Mac app's other rewrites (`efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in
 the place of native code on x86-64, so they aren't applied there. On arm64 they are, in the place of translated code.

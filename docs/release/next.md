@@ -101,3 +101,6 @@ empties this file. -->
   the Mac game's. On an i7-7700, Learn & Play's build took 25 minutes in place of 32. Both have to be built again
   once: a window says so at the first start, and **Install Again** does it. For developers, **Build the old online
   code too** under Advanced builds all of it.
+
+- **On Linux both games have the same current libraries for PNG and JPEG pictures.** libpng 1.6.59 and libjpeg-turbo
+  3.2.2 take the place of the copies of 2012 inside both games. Nothing looks or plays differently.

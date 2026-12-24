@@ -1672,3 +1672,11 @@ sz_crc_table               0x10018a650  sysv  void(void)  # CrcGenerateTable, fr
 sz_open                    0x10018ba80  sysv  int(void *archive, void *stream, void *alloc, void *alloc_temp)  # SzArEx_Open: the signature "7z\xbc\xaf\x27\x1c"; its folders at +0x18, their number at +0x2c, the files' at +0x30
 sz_extract                 0x10018d610  sysv  int(const void *archive, void *stream, uint32_t file, uint32_t *folder, void **out, uint64_t *out_size, uint64_t *offset, uint64_t *size, void *alloc, void *alloc_temp)  # SzArEx_Extract, from the archive reader 0x100165bd0 and 0x100165d60
 sz_free                    0x10018b950  sysv  void(void *archive, void *alloc)  # SzArEx_Free
+# --- The game's PNG writer, natively (win-x86/shims/win32_png.c; Learn & Play's alone): begin
+png_create_write_struct    unsupported  the Mac game has libpng's reader alone
+png_set_write_fn           unsupported  the Mac game has libpng's reader alone
+png_set_IHDR               unsupported  the Mac game has libpng's reader alone
+png_write_info             unsupported  the Mac game has libpng's reader alone
+png_write_image            unsupported  the Mac game has libpng's reader alone
+png_write_end              unsupported  the Mac game has libpng's reader alone
+# --- The game's PNG writer, natively (win-x86/shims/win32_png.c; Learn & Play's alone): end

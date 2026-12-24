@@ -7,7 +7,8 @@
 // A texture is known by the hash of its level 0, the bytes the game gave the renderer, and the size. The hash of a
 // texture comes from the texture log (RS_GL_TEX_LOG, docs/mac/METAL.md), or rs_render_hash on bytes the mod has. The same
 // file in the game's data can give another hash in the other edition: an uncompressed texture, whose bytes are in another
-// order there. A mod lists them per edition (rc_target()).
+// order there. A mod lists them per edition (rc_target()). To change a texture by its file's name instead, before the game
+// has it, see rc_asset.h.
 //
 // Detecting the API:
 //
@@ -38,7 +39,7 @@ int rs_render_api_version(void);
 
 // A rule for the texture of this size and hash, 2D textures only. It applies to what the game uploads from now on, so make
 // rules in a mod's constructor, before the game starts. It lasts for the run. The same size and hash give the same rule,
-// so two mods share it, and the last to call rs_render_replace wins. NULL when there is no room (64 rules) or the renderer
+// so two mods share it, and the last to call rs_render_replace wins (the log names both: [render]). NULL when there is no room (64 rules) or the renderer
 // has no API. w and h 0: any size, which hashes every upload (for diagnostics).
 rs_tex_rule *rs_render_match(int w, int h, uint64_t hash);
 

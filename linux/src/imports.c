@@ -10,6 +10,7 @@
 #include "dw.h"
 #include "rsl.h"
 #include "../../shims/include/rs_render.h"
+#include "../../shims/opengl/src/rs_tex_who.h"
 
 #include "imports_table.inc"  // rsl_rows[], rsl_classes[]: linux/darwin-imports.tsv, through gen_import_table.py
 
@@ -92,6 +93,7 @@ int rs_render_api_version(void) {
 
 rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
   RENDER_FN(f, rs_tex_rule *(*)(int, int, uint64_t), "rs_render_match");
+  rs_tex_who(w, h, hash, __builtin_return_address(0));
   return f ? f(w, h, hash) : NULL;
 }
 

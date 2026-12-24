@@ -18,7 +18,7 @@
 //   int (*ver)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "rs_overlay_api_version");
 //   if (ver && ver() >= 1) { ...dlsym the functions below... } else { ...old path... }
 //
-// Version 1: everything in this header.
+// Version 1 (1.3.0): everything here but the text. Version 2 (1.25.0): the text too.
 #ifndef RS_OVERLAY_H
 #define RS_OVERLAY_H
 
@@ -28,7 +28,7 @@
 extern "C" {
 #endif
 
-#define RS_OVERLAY_API_VERSION 1
+#define RS_OVERLAY_API_VERSION 2
 
 typedef struct rs_overlay_frame {
   int width, height;  // framebuffer size in pixels
@@ -68,6 +68,19 @@ int rs_overlay_draw_image(rs_overlay_frame *frame, rs_overlay_image *img, float 
                           float alpha);
 // Fills the rect with rgba (0xRRGGBBAA), blended over the frame.
 int rs_overlay_fill_rect(rs_overlay_frame *frame, float x, float y, float w, float h, uint32_t rgba);
+
+// --- text (version 2), inside a callback too ---
+#define RS_OVERLAY_LEFT 0
+#define RS_OVERLAY_CENTER 1
+#define RS_OVERLAY_RIGHT 2
+// One line of UTF-8 text (up to 255 bytes) in Helvetica Bold, or what the system has for it, with a soft dark shadow:
+// its left end, middle or right end at x (align), its top at y; size is the font's, in pixels (the frame's height / 30
+// reads well), rgba the colour. A string is made into an image once and kept while it is drawn, so one that is another
+// each frame costs more than one that stays. 0, or -1 (no text drawn: Linux without FreeType, a line in the log).
+int rs_overlay_draw_text(rs_overlay_frame *frame, const char *text, float x, float y, float size, int align,
+                         uint32_t rgba);
+// How wide and high that text is, in pixels
+int rs_overlay_text_size(rs_overlay_frame *frame, const char *text, float size, float *w, float *h);
 
 // Copies the frame's pixels in (x, y, w, h), as drawn so far (the game's frame and the overlays drawn before
 // this call), into out: w * h RGBA pixels, rows top first, w * 4 bytes per row, alpha 255.

@@ -197,6 +197,19 @@ static void draw_cb(rs_overlay_frame *f, void *user) {
   CHECK(rs_overlay_read_pixels(f, 1, 0, INT_MAX, 1, rd) == -1, "read_pixels x + w overflow");
   CHECK(rs_overlay_read_pixels(f, 0, 1, 1, INT_MAX, rd) == -1, "read_pixels y + h overflow");
   CHECK(rs_overlay_read_pixels(f, INT_MAX, 0, 1, 1, rd) == -1, "read_pixels x past the frame");
+  // text: a word's size, drawn where it is put, in its colour, and an empty one nothing
+  float tw = 0, th = 0;
+  CHECK(rs_overlay_text_size(f, "HI", 10, &tw, &th) == 0 && tw > 6 && tw < 20 && th >= 7 && th < 20, "text_size %g x %g", tw, th);
+  CHECK(rs_overlay_draw_text(f, "HI", 30, 34, 10, RS_OVERLAY_RIGHT, 0xffff00ff) == 0, "draw_text");
+  uint8_t word[28 * 12 * 4];
+  int bright = 0, left = 0;
+  CHECK(rs_overlay_read_pixels(f, 2, 34, 28, 12, word) == 0, "read_pixels of the text");
+  for (int k = 0; k < 28 * 12; k++) {
+    int lit = word[k * 4] > 180 && word[k * 4 + 1] > 180 && word[k * 4 + 2] < 120;
+    bright += lit, left += lit && k % 28 < 8;
+  }
+  CHECK(bright > 8 && !left, "the text is there, against its right end: %d, %d", bright, left);
+  CHECK(rs_overlay_draw_text(f, "", 0, 0, 10, RS_OVERLAY_LEFT, 0xffffffff) == -1, "draw_text of nothing");
   // another thread holding the frame pointer gets nothing (its GL calls would race the render thread)
   pthread_t t;
   pthread_create(&t, NULL, other_thread_draw, f);

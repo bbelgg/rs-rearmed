@@ -169,10 +169,11 @@ runs:
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force
    ([No filter, no mods](#online-services)). Their constructors ask for hooks and switch edit groups on, which are
    written then.
-6. **Mid points.** Those that now have a hook are written: the built-in fixes' (38 points are theirs, asked for as the
+6. **Mid points.** Those that now have a hook are written: the built-in fixes' (39 points are theirs, asked for as the
    program starts) and the mods'.
-   - Of the 38, the frame rate's eight are asked for only while its switch is on, as it is by default. The twelve of a
-     third and a fourth player are asked for unless **Players** is 2.
+   - Of the 39, the song's chart has one, asked for only when a mod or the companion feed wants notes. The frame
+     rate's eight are asked for only while its switch is on, as it is by default. The twelve of a third and a fourth
+     player are asked for unless **Players** is 2.
    - At the five where a branch of the function lands inside the bytes a jump would cover, a breakpoint takes its place.
    - A mid point's hook asked for later is refused. A hook point takes one at any time.
 7. **Lock.** The game's code and the stubs become read-execute. The rest of its executable segments (constants,
@@ -219,7 +220,7 @@ flowchart TB
 |---|---|---|
 | Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 179 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
-| Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
+| Mid point | 191, written where hooked, 39 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
 **Beside the Mac edition.** The Mac edition starts from the same image and translates it to C for arm64. Linux leaves

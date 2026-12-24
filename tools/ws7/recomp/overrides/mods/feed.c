@@ -1,6 +1,7 @@
 // The companion feed: what rc_game.h knows, for a program beside the game (a stream overlay, practice statistics,
 // lights). RS_FEED=1 switches it on; it is off otherwise, and nothing here runs. Any number of mods or none may be
-// loaded. One source for both editions; none on iPhone and iPad.
+// loaded. One source for both editions; none on iPhone and iPad, where no other program could open it, and whose native
+// code has no socket in it (ios/check.sh).
 //
 // It is a unix socket, feed.sock in the app's home (the folder the mods folder is in), which only the player's own
 // account can open (0600). A unix socket never leaves the computer, and is the one kind Linux's network guard allows
@@ -23,6 +24,9 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include "feed.h"
 #include "mods_shared.h"
@@ -35,6 +39,13 @@
 #define MSG_NOSIGNAL 0
 #endif
 
+#if TARGET_OS_IPHONE
+int rs_feed_open(const char *home) {
+  (void)home;
+  fprintf(stderr, "[feed] off: none on iPhone and iPad\n");
+  return -1;
+}
+#else
 typedef struct { char *at; size_t n, room; } text;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static text g_new;  // lines for every client, under g_lock
@@ -231,6 +242,8 @@ int rs_feed_open(const char *home) {
   fprintf(stderr, "[feed] on: %s\n", a.sun_path);
   return 0;
 }
+
+#endif
 
 void rs_feed_start(const char *home) {
   if (rs_mods_env_on("RS_FEED", 0)) rs_feed_open(home);

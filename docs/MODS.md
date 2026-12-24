@@ -64,8 +64,9 @@ hook points, edits and mid points are in [`tools/targets/names`](../tools/target
   release to get. 1.24.0 and before don't know this. There, a mod with newer calls fails with a load error.
 - **Know your thread.** Events, keys and settings come on the game's thread, where you may call the game. The overlay
   draws on another. There, read the state with `rc_game_get`, and don't call the game.
-- **Hotkeys rest while the player may be typing.** That is in a text entry and in a song search. A click outside a song
-  may have opened the search, so it counts too. Escape or another screen ends it.
+- **Hotkeys rest while the player may be typing.** That is in a text entry and in a song search. A click in a song
+  list may have opened the search, so it counts too. Escape or another screen ends it. In Learn & Play, Shift opens the
+  search. A hotkey with Shift still works there until the player types.
 - **Don't wait.** Reading a big file or sleeping in an event stops the game. Use a thread of your own.
 - **Stay offline.** The network guard refuses every connection to the internet. On Linux, only unix sockets work.
 - **Never write the player's saves or the game's archives.**

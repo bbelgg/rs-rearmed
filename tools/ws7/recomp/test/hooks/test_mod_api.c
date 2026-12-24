@@ -10,6 +10,9 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <objc/runtime.h>
+#endif
 
 #include "rc.h"
 #include "rc_game.h"
@@ -75,7 +78,7 @@ static const struct { const char *name; int32_t v; } offs[] = {
     {"sng_level_notes", L_NOTES}, {"sng_level_size", L_SIZE}, {"sng_template_frets", T_FRETS},
     {"sng_template_name", T_NAME}, {"sng_template_size", T_SIZE}, {"sng_song_levels", S_LEVELS},
     {"sng_song_templates", S_TEMPLATES}, {"judged_note_chart", J_CHART}, {"judged_note_hit_time", J_HIT_TIME},
-    {"song_part_player", G_PLAYER}, {"song_search_key", 0x2c}, {"song_search_key2", 0x2c}};
+    {"song_part_player", G_PLAYER}, {"song_search_key", 0x2c}, {"song_search_key2", 0x38}};  // `/`, and Shift as in Learn & Play
 int64_t rc_off(const char *name) {
   for (size_t k = 0; k < sizeof offs / sizeof *offs; k++) if (!strcmp(name, offs[k].name)) return offs[k].v;
   return RC_NO_OFF;
@@ -260,6 +263,24 @@ static void chart(void) {
 // --- the keys -------------------------------------------------------------------------------------------------------
 static int keyed, take;
 static int on_key(const rc_key_event *e, void *user) { (void)user; keyed += e->down ? 1 : 100; return take; }
+// The modifiers held, as mod_keys.c asks the system for them
+static uint32_t held;  // RC_KEY_ bits
+#ifdef __APPLE__
+static unsigned long flags(Class c, SEL s) {
+  (void)c, (void)s;
+  return (held & RC_KEY_SHIFT ? 1ul << 17 : 0) | (held & RC_KEY_CTRL ? 1ul << 18 : 0);
+}
+static void modifiers_here(void) {
+  Class c = objc_allocateClassPair(objc_getClass("NSObject"), "NSEvent", 0);
+  CHECK(c);
+  objc_registerClassPair(c);
+  class_addMethod(object_getClass((id)c), sel_registerName("modifierFlags"), (IMP)flags, "Q@:");
+}
+#else
+uint16_t SDL_GetModState(void) { return (held & RC_KEY_SHIFT ? 1 : 0) | (held & RC_KEY_CTRL ? 0x40 : 0); }
+static void modifiers_here(void) {}
+#endif
+
 static int key(int code, int what) { return run("input_sink", (uint64_t)what, (uint64_t)code, 0, 0); }
 static void keys(void) {
   CHECK(rc_key_code("F5") == 0x60 && rc_key_code("vk_f5") == 0x60 && rc_key_code("nope") == -1);
@@ -274,6 +295,26 @@ static void keys(void) {
   key(0x60, 2);
   key(0x2c, 1), set_menu("MainMenu"), frames(1);
   CHECK(!rc_key_typing());
+
+  // Shift opens a list's search in Learn & Play, and is part of hotkeys. A screen without a search: only the latter
+  CHECK(!rc_key_on("ctrl+shift+LEFT", on_key, NULL));
+  keyed = 0;
+  CHECK(!key(0x38, 1) && !rc_key_typing() && !key(0x38, 2) && key(0x60, 1) && key(0x60, 2) && keyed == 101);
+  held = RC_KEY_CTRL | RC_KEY_SHIFT, keyed = 0;
+  CHECK(!key(0x3b, 1) && !key(0x38, 1) && key(0x7b, 1) && key(0x7b, 2) && keyed == 101);
+  CHECK(!key(0x38, 2) && !key(0x3b, 2));
+  // in a list the hotkey works too, again and again; without Shift a key is typing, and then Shift with it is as well
+  set_menu("LearnASong_Songs"), frames(1);
+  keyed = 0;
+  for (int i = 0; i < 2; i++) CHECK(!key(0x38, 1) && rc_key_typing() && key(0x7b, 1) && key(0x7b, 2) && !key(0x38, 2));
+  CHECK(keyed == 202);
+  held = 0, keyed = 0;
+  CHECK(!key(0x60, 1) && !key(0x60, 2) && !keyed && rc_key_typing());
+  held = RC_KEY_CTRL | RC_KEY_SHIFT;
+  CHECK(!key(0x38, 1) && !key(0x7b, 1) && !key(0x7b, 2) && !key(0x38, 2) && !keyed);
+  held = 0;
+  CHECK(!key(0x35, 1) && !rc_key_typing());
+  set_menu("MainMenu"), frames(1);
   rc_key_send(0x24, '\r');
   CHECK(nsunk == 2 && sunk[0] == 0x24);
 }
@@ -315,6 +356,9 @@ static void settings(void) {
   CHECK(key(0x7d, 1) && key(0x31, 1) && rc_setting_get(on) == 1);  // Down, Space
   CHECK(!key(0x7a, 2));                                        // let go what the game saw pressed
   CHECK(key(0x35, 1) && !rs_settings_is_open());
+  // a button the game saw pressed before the page was there is let go there; one pressed on the page is the page's
+  CHECK(!key(0, 5) && !rc_settings_open() && !key(0, 4) && key(0, 5) && key(0, 4));
+  CHECK(!rc_settings_open() && key(1, 5) && key(0x35, 1) && !rs_settings_is_open() && key(1, 4) && !key(1, 5) && !key(1, 4));
   f = fopen(path, "r");
   char all[300] = "";
   while (fgets(line, sizeof line, f)) strcat(all, line);
@@ -365,6 +409,7 @@ int main(int argc, char **argv) {
   CHECK(!rc_game_on(~(uint32_t)RC_GAME_FRAME, on_event, NULL));
   songs();
   chart();
+  modifiers_here();
   keys();
   settings();
   feed();

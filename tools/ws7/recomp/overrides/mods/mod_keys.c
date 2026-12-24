@@ -3,8 +3,9 @@
 //
 // Nothing in the game says that a song list's search is open: the screen's name stays. It opens with the game's own key
 // (`/` on the Mac, Shift in Learn & Play) or a click on it, and takes every letter until Escape or another screen; Return
-// doesn't end it, as with no match it stays open. So hotkeys stop from such a key, or any click on a screen outside a
-// song, and come back with Escape or the next screen (as rearmed-mods does it).
+// doesn't end it, as with no match it stays open. So in a song list hotkeys stop from such a key, or any click, and come
+// back with Escape or the next screen. Shift is part of hotkeys too: while it is all that opened the search, a hotkey
+// with Shift still goes to its mod, and the first other key pressed is the player's typing.
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,10 +89,21 @@ static uint32_t modifiers(void) {
 #endif
 }
 
-static char g_search[64];  // the screen whose search may be open
+static char g_search[64];   // the screen whose search may be open
+static int g_search_shift;  // and nothing but Shift opened it: no letter typed yet
 
-static void search_may_open(const rc_game_state *s) {
-  if (!s->playing) snprintf(g_search, sizeof g_search, "%s", s->menu);
+// The game's screens with a search box are its song lists (LearnASong_Songs, ScoreAttack_Songs, H2H_Songs, Duet_Songs,
+// NonStopPlay_SongList). Any other list counts as one too: better a hotkey that waits than one that goes off while the
+// player types.
+static int has_search(const char *menu) { return strstr(menu, "Songs") || strstr(menu, "List"); }
+
+static int is_shift(int key) { return key == 0x38 || key == 0x3c; }
+static int is_modifier(int key) { return key >= 0x36 && key <= 0x3f; }  // Command to Fn, either side
+
+static void search_may_open(const rc_game_state *s, int by_shift) {
+  if (s->playing || !has_search(s->menu)) return;
+  if (!*g_search || !by_shift) g_search_shift = by_shift;
+  snprintf(g_search, sizeof g_search, "%s", s->menu);
 }
 
 int rc_key_typing(void) {
@@ -101,15 +113,27 @@ int rc_key_typing(void) {
   return *g_search || !strcmp(s.menu, "TextEntryDialog");
 }
 
-// The input sink's codes: 1 key down, 2 key up (a its code), 5 button down
+static int is_hotkey(int code, uint32_t mods) {
+  for (int k = 0; k < g_n; k++) if (g_on[k].code == code && g_on[k].mods == mods) return 1;
+  return 0;
+}
+
+// The input sink's codes: 1 key down, 2 key up (a its code), 4 button up, 5 button down (a the button)
 static int on_input(rc_ctx *c, void *user) {
   (void)user;
-  static uint8_t taken[128];
+  static uint8_t taken[128], pressed[8];  // the keys and the buttons whose press the game didn't get
   OV_ARGS(a, c);
   int code = OV_I32(a), key = OV_I32(a);
   rc_game_state s = {.size = sizeof s};
   int page = rs_settings_is_open();  // the mods' settings page: every key and the mouse are its own
-  if (code == 5 && !page && !rc_game_get(&s)) search_may_open(&s);
+  if (code == 5 && !page && !rc_game_get(&s)) search_may_open(&s, 0);
+  if ((code == 4 || code == 5) && key >= 0 && key < 8) {  // (the release of a button the game has seen pressed is the game's)
+    int keep = code == 5 ? page : pressed[key];
+    pressed[key] = code == 5 && page;
+    if (!keep) return 0;
+    ov_ret_void(c);
+    return 1;
+  }
   if ((code != 1 && code != 2) || key < 0 || key >= 128) {
     if (!page || code < 3 || code > 5) return 0;
     ov_ret_void(c);
@@ -125,11 +149,16 @@ static int on_input(rc_ctx *c, void *user) {
     return 1;
   }
   if (code == 1 && (key == RC_OFF(song_search_key) || key == RC_OFF(song_search_key2)) && !rc_game_get(&s))
-    search_may_open(&s);
+    search_may_open(&s, is_shift(key));
   if (code == 1 && key == ESCAPE) g_search[0] = 0;
-  if (rc_key_typing()) {
-    if (code == 2) take = taken[key], taken[key] = 0;
-  } else {
+  int typing = rc_key_typing();
+  if (typing && *g_search && g_search_shift && code == 1 && !is_modifier(key)) {
+    uint32_t mods = modifiers();
+    if (mods & RC_KEY_SHIFT && is_hotkey(key, mods)) typing = 0;
+    else g_search_shift = 0;
+  }
+  if (code == 2 && taken[key]) typing = 0;  // the release of a press that was a mod's
+  if (!typing) {
     rc_key_event e = {sizeof e, key, code == 1, modifiers()};
     for (int k = 0; k < g_n && !take; k++) {
       if (g_on[k].code >= 0 && g_on[k].code != key) continue;

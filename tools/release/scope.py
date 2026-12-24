@@ -333,6 +333,9 @@ RULES = {
                                              suites=RECOMP + ("targets",))
        for f in ("rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
                  "rc_tramp_arm64.S", "rc_native_arm64.S")},
+    # (names in any letter case, on Linux alone: the Mac game's Darwin layer and Learn & Play's Win32 seam there)
+    **{"tools/ws7/recomp/runtime/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64])
+       for f in ("rc_folder.c", "rc_folder.h")},
     # (the game's Bink library translated beside the image, on arm64 Linux alone: its generator and header are in the
     # game's build there, and in no other edition's)
     "tools/ws7/recomp/library/": rule([LINUX], build=[LINUX_ARM64], run=[LINUX_ARM64],

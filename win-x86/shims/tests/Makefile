@@ -28,8 +28,8 @@ COMPAT   := $(OUT)/compat.o
 WRAP     := -Wl,--wrap=clock_gettime
 endif
 
-RT := rc32_mem rc32_teb rc32_image rc32_seh rc_file
-$(OUT)/rt_%.o: $(runtime)/%.c $(runtime)/rc_file.h | $(OUT)
+RT := rc32_mem rc32_teb rc32_image rc32_seh rc_file $(if $(COMPAT),rc_folder)
+$(OUT)/rt_%.o: $(runtime)/%.c $(runtime)/rc_file.h $(runtime)/rc_folder.h | $(OUT)
 	$(CC) $(CFLAGS) -w -c $< -o $@
 $(OUT)/win32_ksync.o: ../win32_ksync.c ../win32_handles.h ../win32_shims.h $(runtime)/rc_file.h | $(OUT)
 	$(CC) $(CFLAGS) -w -c $< -o $@

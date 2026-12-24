@@ -1,5 +1,6 @@
 // The file half of kernel32 (win32_kfile.c) on a folder of its own: paths resolved from two threads
-// at once stay each thread's own, a find gives its handle back (FindClose, and a find with no match),
+// at once stay each thread's own, a name in other capitals is found, also one put in, renamed or deleted
+// a moment ago, a find gives its handle back (FindClose, and a find with no match),
 // a name with [ matches itself, a folder in both the overlay and the game folder lists both, a host
 // path works in a find and only inside the guest's folders, a move out of the game folder leaves the file there, GetFullPathNameW's
 // file part, a file a mod's provider serves (rc_file.h): found, sized, read, seeked and mapped as a file is, and a
@@ -163,6 +164,42 @@ int main(void) {
   for (int k = 0; k < PATHS; k++) pthread_join(t[k], 0);
   printf("%d lookups on %d threads: %d wrong\n", PATHS * ROUNDS, PATHS, atomic_load(&wrong));
   CHECK(atomic_load(&wrong) == 0);
+
+  // 1b. a name in other capitals than the disk's: a song put into dlc/ while the game runs is found at once, under its
+  // new name after a rename, and not once it is gone. Of two that differ in capitals alone, the first in byte order
+  snprintf(p, sizeof p, "%s/Songs", game); mkdir(p, 0755);
+  uint32_t ca[1] = {gstr("c:\\rocksmith2014\\songs\\new song_p.PSARC")};
+  for (int k = 0; k < 3; k++) {
+    char q[1200];
+    CHECK(call(c, "GetFileAttributesA", 1, ca) == INVALID);
+    snprintf(p, sizeof p, "%s/Songs/Old Song_p.psarc", game); put(p);
+    CHECK(call(c, "GetFileAttributesA", 1, ca) == INVALID);
+    snprintf(q, sizeof q, "%s/Songs/New Song_p.psarc", game);
+    CHECK(!rename(p, q));
+    CHECK(call(c, "GetFileAttributesA", 1, ca) == 0x20);
+    CHECK(!unlink(q));
+  }
+  CHECK(call(c, "GetFileAttributesA", 1, ca) == INVALID);
+  // a file the game makes, asked for and deleted under other capitals
+  uint32_t mf[7] = {gstr("C:\\Rocksmith2014\\Songs\\Made.tmp"), 0x40000000u, 0, 0, 2, 0x80, 0};  // GENERIC_WRITE, CREATE_ALWAYS
+  uint32_t ma[1] = {gstr("C:\\Rocksmith2014\\songs\\MADE.TMP")};
+  for (int k = 0; k < 3; k++) {
+    uint32_t made = call(c, "CreateFileA", 7, mf);
+    CHECK(made != INVALID && call(c, "CloseHandle", 1, &made));
+    CHECK(call(c, "GetFileAttributesA", 1, ma) != INVALID);
+    CHECK(call(c, "DeleteFileA", 1, ma));
+    CHECK(call(c, "GetFileAttributesA", 1, ma) == INVALID);
+  }
+#ifdef __linux__
+  char two[1200];
+  snprintf(p, sizeof p, "%s/Songs/two.txt", game);
+  snprintf(two, sizeof two, "%s/Songs/TWO.txt", game);
+  put(p), put(two);
+  int tf = open(two, O_WRONLY | O_APPEND);
+  CHECK(tf >= 0 && write(tf, "xx", 2) == 2 && !close(tf));
+  uint32_t ta[3] = {gstr("C:\\Rocksmith2014\\songs\\Two.TXT"), 0, w32_galloc(36)};
+  CHECK(call(c, "GetFileAttributesExA", 3, ta) && w32_rd32(ta[2] + 32) == 3);
+#endif
 
   // 2. a find gives its handle back, hit or miss: far more of them than there are handles
   snprintf(p, sizeof p, "%s/one.txt", game); put(p);

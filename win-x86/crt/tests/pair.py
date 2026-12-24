@@ -41,7 +41,8 @@ RUNTIME = os.path.join(RECOMP, "runtime")
 MAC = platform.system() == "Darwin"
 # the runtime, and the part of the Windows layer that a C runtime asks
 SOURCES = [os.path.join(RUNTIME, f + ".c") for f in (
-               "rc32_mem", "rc32_image", "rc32_teb", "rc32_seh", "rc32_wrappers", "rc_file")] + \
+               "rc32_mem", "rc32_image", "rc32_teb", "rc32_seh", "rc32_wrappers", "rc_file",
+               *([] if MAC else ["rc_folder"]))] + \
           [os.path.join(SHIMS, "win32_%s.c" % f) for f in (
                "dispatch", "kernel32", "kfile", "ksync", "ntdll", "user32", "misc", "guestobj", "heap", "heap_old", "crtmath",
                "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc")]

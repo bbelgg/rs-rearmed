@@ -968,6 +968,19 @@ choice between a smooth room and the songs in sooner. On the Steam Deck (its own
   50 (not measured there this way).
 - Not measured: a first start after the system's, with the archives not in the page cache.
 
+**What makes a large library ready sooner** (not released). On an Ubuntu 24.04 PC (Intel Core i7-4790S, its clock held
+at 3.2 GHz, ext4), the runs in turns:
+
+| 1,949 archives mounted in | The Mac game | Learn & Play |
+|---|---|---|
+| Before | 6.36, 6.30, 6.29 s | 9.13, 8.84, 10.55, 8.84 s |
+| A folder's names kept | 3.68, 3.65, 3.72, 4.92, 3.59 s | 6.89, 6.64, 6.60, 6.60 s |
+
+- All of Learn & Play's runs had one more change in them, a trial of a faster sort of its JSON.
+- **A folder's names kept** ([Design](../DESIGN.md#platform)). Both games ask for songs in small letters, and for files
+  that aren't there. Each of these questions read the whole folder. The song folder was read 4,400 times in either game,
+  and smaller folders 12,000 times in the Mac game and 41,000 times in Learn & Play.
+
 ## A long run
 
 Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run

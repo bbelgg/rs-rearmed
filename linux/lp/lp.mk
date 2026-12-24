@@ -48,7 +48,7 @@ LP_FIXES = mods_shared framerate menu_options_common sevenzip game_state song_ch
 # (the game's encryption, win32_crypto.c: the Mac app's source of it, shims/game's)
 LP_CRYPTO = crypto_aes crypto_bn crypto_dsa
 LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
-    rc_asset rc_7z rc_psarc
+    rc_asset rc_7z rc_psarc rc_folder
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
     $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LZMA_OBJ) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o $(LPO)/pffft.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \

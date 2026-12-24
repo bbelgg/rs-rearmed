@@ -147,6 +147,15 @@ What each test checks:
   library's behaviour in stub mode with a home and a data folder of their own. Then, on Linux alone, that behaviour
   again with `RS_STEAM_DIR` naming a Steam folder of the test's own. The account's name is read from that folder's
   `config/loginusers.vdf` (`RS_TEST_PERSONA`).
+- **Names in any letter case**: `make -C linux check` (`linux/test/folder_test.c`), for both games. The names of a
+  folder are kept from one question to the next (`rc_folder.c`), and every answer has to be the one that reading the
+  folder again gives:
+  - after a file is added, renamed or deleted, on file systems whose times are 1 ms, 10 ms, 1 s and 2 s apart, and on
+    one that sets none
+  - at once when the game itself changed the folder or listed it, whatever its file system says
+  - on four threads at once, and while another folder takes its time to be read
+
+  It counts the folders read, and runs once more with `RS_FOLDER_CACHE=0`. The clocks are the test's own.
 - **Real-time threads**: `make -C linux check` (`linux/test/rt_test.c`). A thread is made real-time as the game's
   audio threads are (`linux/src/audio_common.c`). It runs 400 ms without a pause, twice the limit, twice. Each time,
   the warning makes it ordinary, and five seconds later it is real-time again, with the warning back before the limit.
@@ -1488,8 +1497,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_AUDIO_LOG=1` | the audio layer's answers to the game (the devices' properties it asks for, the graph, each input's level, start and stop: `[audio] `); the guitar input's policy (`[rs-audio] `); why each sound system before the one used was passed over; the real-time thread's request |
 | `RS_STEAM_LOG=1` | the offline Steam library's calls (`[steam-shim]`) |
 | `RS_FILE_LOG=1` | each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). Here also each path found under another letter case, and each `fopen`, `mkdir`, `rename`, `unlink`, `remove` or `chdir` that failed (`[file]`) |
-| `RC_HOOK_TRACE=NAME,NAME` | the raw calls of those hook points, the first 8 of each, refused ones too |
-| `RS_MODS_TIME=1` | how long each mod's hooks took, in lines that start `[rc] mod time:` |
+| `RS_FOLDER_CACHE=0` | a folder read for each name that isn't there as the game writes it, as before the folders' names were kept ([Design](DESIGN.md#platform)). Learn & Play's too |
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |

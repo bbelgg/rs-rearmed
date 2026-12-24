@@ -523,6 +523,15 @@ gathers them. `[darwin]` lines on standard error say what it refused or didn't k
     it. It is never a second name beside it.
   - Of two names in one folder that differ only in case, the first in byte order is found (`Song_p.psarc` before
     `song_p.psarc`), whatever order the folder lists them in.
+  - The names of the last 16 folders asked about are kept (`rc_folder.c` in the recompiler's runtime). Learn & Play's
+    Win32 seam asks the same source on Linux. An answer from it is the one that reading the folder again would give:
+    - Each question first asks for the folder's times. A file added, renamed or deleted, by the game, a mod or anyone
+      else, changes them, and the folder is read again.
+    - A folder that changed in the last 3 seconds is read for each question, as a file system's times can be 2 seconds
+      apart (FAT).
+    - When the game itself makes, renames or deletes a file, or lists a folder, no names from before that count any more.
+    - Nothing is kept for more than 2 seconds. Over a network (SMB), a folder's times can come a second late, and some
+      file systems don't change them. So a file added there by another program is found 2 seconds later at the latest.
 - **Threads** (`dw_pthread.c`), as on macOS:
   - Darwin's static initializers, made on first use
   - Darwin's error numbers

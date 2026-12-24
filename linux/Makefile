@@ -286,6 +286,15 @@ $(OUT)/darwin/dw_audio.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 OBJ += $(POLICY_OBJ)
 LAYER_OBJ += $(POLICY_OBJ)
 
+# A name in a folder whatever its letter case (darwin/dw_file.c asks it), one source with Learn & Play's Win32 seam
+FOLDER_OBJ = $(OUT)/darwin/rc_folder.o
+$(FOLDER_OBJ): $(RUNTIME)/rc_folder.c $(RUNTIME)/rc_folder.h
+	@mkdir -p $(dir $@)
+	$(CC) $(ALL_CFLAGS) -c -o $@ $<
+$(OUT)/darwin/dw_file.o: ALL_CFLAGS += -I$(RUNTIME)
+OBJ += $(FOLDER_OBJ)
+LAYER_OBJ += $(FOLDER_OBJ)
+
 # PFFFT (third_party/pffft, as it is): the FFT under vDSP's (darwin/dw_accelerate.c), built with its own flags (SSE's
 # form on x86-64, NEON's on arm64: it chooses by the compiler's architecture).
 PFFFT = third_party/pffft
@@ -711,6 +720,11 @@ $(OUT)/listing_test: test/listing_test.c $(OUT)/shell/audio_exclusive.o $(OUT)/s
 LISTING_TEST = $(OUT)/listing_test
 endif
 
+# A name in a folder whatever its letter case, with the folder's names kept (runtime/rc_folder.c, both games')
+$(OUT)/folder_test: test/folder_test.c $(RUNTIME)/rc_folder.c $(RUNTIME)/rc_folder.h
+	@mkdir -p $(OUT)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -pthread -o $@ $<
+
 ifeq ($(ARCH),aarch64)
 # The 64-bit runtime (RT64 above) with no game: calls each way between native code and functions of the test's own
 # in translated code's place, setjmp and longjmp, threads, the big native stack of the app's seam, variadic calls by
@@ -755,9 +769,11 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) $(OUT)/folder_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
+	$(OUT)/folder_test
+	$(OUT)/folder_test off
 	$(OUT)/vector_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
@@ -788,12 +804,14 @@ else
 # Python tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
 # mac-init-check)
 check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/layer_test $(OUT)/vector_test \
-    $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/folder_test $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
 	$(OUT)/aes_test
 	$(LZMA_TEST)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
+	$(OUT)/folder_test
+	$(OUT)/folder_test off
 	$(OUT)/vector_test
 	$(OUT)/rt_test
 	@if [ -f "$(IMAGE)" ]; then echo $(OUT)/rt64_test "$(IMAGE)"; $(OUT)/rt64_test "$(IMAGE)"; \

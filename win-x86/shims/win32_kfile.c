@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "rc_file.h"
+#include "rc_folder.h"
 #include "win32_handles.h"
 
 static const char GAME_WIN[] = "C:\\Rocksmith2014";
@@ -84,6 +85,11 @@ static void full_win(const char *in, char *out, size_t n) {
 }
 
 // a component of dir named `name` without case, written over name; 0 when there is none
+#ifdef __linux__
+#define ci_find rc_folder_find  // the folder's names kept from one question to the next, one source with the Mac game
+#define names_changed rc_folder_forget
+#else
+static void names_changed(void) {}
 static int ci_find(const char *dir, char *name) {
   DIR *d = opendir(dir);
   if (!d) return 0;
@@ -98,6 +104,7 @@ static int ci_find(const char *dir, char *name) {
   closedir(d);
   return ok;
 }
+#endif
 
 // base + "/" + rest (rest with backslashes), each component found without case when it does not
 // exist as spelt
@@ -233,6 +240,7 @@ static char *map_path(const char *win, char *host, size_t n, int wr) {
         if (in >= 0) close(in);
         if (out >= 0) close(out);
       }
+      names_changed();
       snprintf(host, n, "%s", ovl);
     }
   } else {
@@ -340,6 +348,7 @@ static uint32_t create_file(rc_ctx *c, const char *win, uint32_t access, uint32_
     if (e != ENOENT || flog()) fprintf(stderr, "w32: file: open \"%s\" (%s) failed: %s\n", win, host, strerror(e));
     return 0xffffffffu;
   }
+  if (!existed) names_changed();
   w32_obj *o;
   uint32_t h = w32_handle_new(H_FILE, &o);
   if (!h) { rc_file_close(fd); return 0xffffffffu; }
@@ -607,7 +616,8 @@ static int do_path(rc_ctx *c, const char *win, path_op op, const char *what) {
   char host[PATH_MAX];
   path_w(win, host, sizeof host, 1);
   int ok = op(host) == 0;
-  if (!ok) set_errno_err(c);
+  if (ok) names_changed();
+  else set_errno_err(c);
   if (flog() || !ok) fprintf(stderr, "w32: file: %s \"%s\"%s\n", what, win, ok ? "" : " failed");
   return ok;
 }
@@ -626,7 +636,8 @@ static int move(rc_ctx *c, const char *a, const char *b, int replace) {
   path_w(b, hb, sizeof hb, 1);
   if (!replace && !stat(hb, &st)) { w32_set_error(c, W32_ERROR_ALREADY_EXISTS); return 0; }
   int ok = rename(ha, hb) == 0;
-  if (!ok) set_errno_err(c);
+  if (ok) names_changed();
+  else set_errno_err(c);
   return ok;
 }
 static void k_MoveFileA(rc_ctx *c) { w32_ret(c, move(c, w32_cstr(w32_arg(c, 0)), w32_cstr(w32_arg(c, 1)), 0), 2); }
@@ -732,7 +743,7 @@ static uint32_t temp_name(rc_ctx *c, const char *dir, const char *pre, uint32_t 
     if (uniq) return u;
     char host[PATH_MAX];
     int fd = open(w32_path(out, host, sizeof host), O_CREAT | O_EXCL | O_WRONLY, 0644);
-    if (fd >= 0) { close(fd); return u; }
+    if (fd >= 0) { close(fd); names_changed(); return u; }
     if (errno != EEXIST) break;
   }
   set_errno_err(c);
@@ -819,6 +830,7 @@ static uint32_t find_first(rc_ctx *c, const char *win, uint32_t fd, int wide) {
   if (sl) *sl = 0;
   if (on_host) snprintf(host, sizeof host, "%s", sl == full ? "/" : full);  // checked with its last part
   else w32_path(sl == full + 2 ? (strcat(full, "\\"), full) : full, host, sizeof host);
+  names_changed();  // (perhaps: what is looked up after a listing is to be as new as the listing)
   DIR *d = rc_file_opendir(host);
   if (!d) {
     set_open_err(c, host);

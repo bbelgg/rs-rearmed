@@ -74,7 +74,8 @@ class Scope(unittest.TestCase):
         # (the setup is Python the AppImage carries: a run, no build; the tests are make check's: a build, no run)
         s = scope.scope(["linux/install/rs_install.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
-        for path in ("linux/install/container-build.sh", "linux/Makefile", "linux/lp/lp_audio.c", "linux/lp/lp.mk"):
+        for path in ("linux/install/container-build.sh", "linux/Makefile", "linux/lp/lp_audio.c", "linux/lp/lp.mk",
+                     "tools/ws7/recomp/runtime/rc_folder.c"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]),
                              (["linux"], ["linux", "linux-arm64"], ["linux", "linux-arm64"]), path)

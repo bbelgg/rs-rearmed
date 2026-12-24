@@ -393,6 +393,9 @@ To do before a release, and after it, with no promise of when:
 - **One case-insensitive file lookup.** The iPhone and iPad app's (`ci_path` in `tools/ws7/recomp/runtime/rc_file.c`,
   on iOS alone) and this edition's (`dw_path` in `linux/darwin/dw_file.c`) do the same job in two ways. Both turn the
   game's spelling of a path into the disk's.
+  - The look-up in one folder, with the folder's names kept (`rc_folder.c`, not released), is one source for both games
+    here. The iPhone and iPad app and the Mac's Learn & Play (`ci_find` in `win32_kfile.c`) read the folder each time,
+    as before. They could take it too. That needs a build and a run on each.
   - The iOS one takes whichever match the folder lists first, and covers the runtime's file calls.
   - This one takes the first in byte order, and covers the Darwin layer's calls too (`mkdir`, `rename`, `unlink`,
     `chdir`).

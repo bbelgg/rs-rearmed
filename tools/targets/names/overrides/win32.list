@@ -103,6 +103,10 @@ dsp_analysis_window wrap
 # A file looked up in a mounted archive (win32_archive.c): each is asked for the same path, whose MD5 is taken once. The
 # original for LP_NATIVE_ARCHIVES=0, and on the Mac and iOS.
 archive_find wrap
+# Two of the sound engine's effects (win32_effects.c), sample by sample on the x87. The original for LP_NATIVE_EFFECTS=0,
+# and on the Mac and iOS.
+sound_filter wrap
+sound_expander wrap
 # The profile save's compression (win32_zlib.c): the game's own zlib at level 9, translated, was two fifths of its pause.
 # The original for LP_NATIVE_ZLIB=0.
 compress2 wrap

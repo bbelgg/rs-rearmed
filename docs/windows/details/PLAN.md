@@ -560,6 +560,8 @@ Being looked into, with no promise of if or when:
     `=check`. That one alone of the native JSON is off there.
   - Owed for the look-ups in archives: the mounting of a large library with `LP_NATIVE_ARCHIVES=1` and with `=0`, and
     with `=check`.
+  - Owed for the two sound effects: a song with `LP_NATIVE_EFFECTS=check`, and the sound thread's time with `=1` and
+    with `=0`. They may save more on arm64, where the expander's translation has a fence at each access (`relaxed.map`).
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no

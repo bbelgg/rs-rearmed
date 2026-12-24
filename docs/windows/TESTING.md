@@ -176,6 +176,8 @@ The rows marked "below" check this:
   - `archive_compare`: made-up archives asked for the same paths, in small letters or not, with slashes of either kind.
     Then file systems the game's own code makes and fills, asked whether a file is there and to open it: the answers,
     who else is asked in which order, and who opens the file.
+  - `effects_compare`: the sound effects, on noise, tones, silence and any numbers at all, with all of the memory
+    afterwards.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -1140,6 +1142,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_LOOPS=0`, `=1`, `=check` | The game's long loops, the same way (not released). |
 | `LP_NATIVE_SPECTRUM=0`, `=1`, `=check` | The note detection's spectra, the same way (not released). |
 | `LP_NATIVE_ARCHIVES=0`, `=1`, `=check` | The look-up of a file in a mounted archive, the same way (not released). |
+| `LP_NATIVE_EFFECTS=0`, `=1`, `=check` | Two of the sound engine's effects, the same way (not released). |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
 | `LP_HOST_DIRECT=0` | Every call of a host method through its cell, instead of straight to the method. |

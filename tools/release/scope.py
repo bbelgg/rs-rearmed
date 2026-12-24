@@ -498,7 +498,7 @@ RULES = {
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "linux"])
        for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_kissfft.c", "win32_vorbis.c", "win32_zlib.c",
                  "win32_crypto.c", "win32_png.c", "win32_jpeg.c", "win32_native.h", "win32_scene.c", "win32_scene.h",
-                 "win32_trail.h", "win32_loops.c", "win32_spectrum.c", "win32_archive.c")},
+                 "win32_trail.h", "win32_loops.c", "win32_spectrum.c", "win32_archive.c", "win32_effects.c")},
     # (the native drawing, on the D3D9 layer's own functions; win-x86/test/draw_compare.sh holds it to the game's own,
     # by hand, as it takes an install's build of the game)
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "lp.d3d9", "linux"])
@@ -526,7 +526,7 @@ RULES = {
     **{"win-x86/test/" + f: NOTHING
        for f in ("natives_compare.c", "natives_compare.sh", "library_compare.sh", "lp_game_code.h",
                  "pictures_compare.c", "engine_compare.h", "engine_compare.sh", "scene_compare.c", "loops_compare.c",
-                 "spectra_compare.c", "json_compare.c", "archive_compare.c")},
+                 "spectra_compare.c", "json_compare.c", "archive_compare.c", "effects_compare.c")},
     # (make -C linux check-d3d9 and lp-check)
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/test/lp_screen_test.c": rule(build=[LINUX], suites=["lp.screen"]),

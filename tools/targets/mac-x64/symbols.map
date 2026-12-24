@@ -1653,6 +1653,12 @@ path_fold                  unsupported  not looked for: the native look-ups in a
 archive_vtable             unsupported  not looked for: the native look-ups in archives are Learn & Play's
 mounts_list_grow           unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
+# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): begin
+sound_filter               unsupported  not looked for: the native effects are Learn & Play's
+sound_expander             unsupported  not looked for: the native effects are Learn & Play's
+sound_power_made           unsupported  not looked for: the native effects are Learn & Play's
+sound_power_scale          unsupported  not looked for: the native effects are Learn & Play's
+# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             unsupported  not looked for: the native allocator is Learn & Play's
 efd_heap_free              unsupported  not looked for: the native allocator is Learn & Play's

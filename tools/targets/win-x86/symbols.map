@@ -1696,6 +1696,12 @@ path_fold                  0x01424100  custom    void(char *path@eax, bool small
 archive_vtable             0x1d5b22c   data      void *[]  # 0x14230b0; slot 6 asks archive_find, slot 3 (0x19bf420) reads archive_priority
 mounts_list_grow           0x0141f560  custom    void(void *list@edi, void *at@eax, const void *pair)  # ret 4; std::vector's, when a push finds it full; 0x141caaf, 0x141d18a
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
+# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): begin
+sound_filter               0x01ab4100  cdecl     void(unsigned samples, const float *in, float *out, void *filter)  # Wwise's: sections of one order; 0x1ab3d10 is its body; 0x1ac5b90 calls it four times a channel
+sound_expander             0x01a08300  thiscall  void(void *self, void *buffer, const float *asked)  # Wwise's: ret 8; threshold, ratio, two times; 0x1a08280
+sound_power_made           0x1ed2598   data      uint32_t  # the guard of the next, a static: bit 0; 0x1a08533
+sound_power_scale          0x1ed2594   data      float  # 2^23 log2(10); 0x1a08553
+# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8
 efd_heap_free              0x01309fc0  thiscall  void(void *heap, void *block, int hint, size_t size)  # slot 2; ret 0xc; a size of -1 is read before the block; 0x1309f50, 0x149e210

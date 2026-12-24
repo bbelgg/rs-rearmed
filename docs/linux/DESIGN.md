@@ -661,7 +661,9 @@ picture hitch once a second.
   (`lp_letterbox`), through this program's passes: the render scale's filters, sharpening and a mod's colour grade.
 - **One context, several threads.** EGL lets a context be current on one thread at a time, so the layer hands the
   window's one context over (`linux/lp/d3d9_ctx_egl.c`). The presenting thread keeps it. Another thread that calls the
-  device takes it for the call. A thread lets it go before a Win32 wait. `LP_GL_LOG=1` logs the hand-overs.
+  device takes it for the call. A thread lets it go before a Win32 wait, when it ends, and at the end of a call once
+  another thread asks. So having the context is the device's lock: the presenting thread's calls take no mutex and make
+  no context current. `LP_GL_LOG=1` logs the hand-overs.
 - **Dynamic buffers.** A dynamic buffer's upload at a draw is written without waiting for the GPU, where the game's
   locks allow it and Mesa runs no thread of its own for OpenGL
   ([Learn & Play's design](../windows/DESIGN.md#direct3d-9)). `LP_D3D9_UNSYNC=0` and `=1` decide it.

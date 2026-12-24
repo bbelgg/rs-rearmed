@@ -17,7 +17,8 @@
 //     flipping; only Present flips, drawing the back buffer onto the window's framebuffer 0.
 //   - The device's GL context is made current on whatever thread calls in, under the device
 //     lock (D3DCREATE_MULTITHREADED behaviour for every device). On Linux, where EGL has a context
-//     current on one thread at a time, the context passes between the threads (linux/lp/d3d9_ctx_egl.c).
+//     current on one thread at a time, the context passes between the threads, and holding it is the
+//     device's lock (linux/lp/d3d9_ctx_egl.c).
 //   - D3D state is recorded on the host and applied to GL at draw / clear time (dirty bits),
 //     so the layer's own draws (Present, StretchRect) can clobber GL freely.
 #ifndef D3D9_INTERNAL_H
@@ -210,8 +211,11 @@ typedef struct d3d9_program {
 
 struct d3d9_device {
     d3d9_obj o;
-    pthread_mutex_t mu;
+    pthread_mutex_t mu;        // the device's lock (not on Linux: hand)
     rs_gfx_context *ctx;
+#ifdef __linux__
+    struct d3d9_hand *hand;    // who holds ctx, and so the device (linux/lp/d3d9_ctx_egl.c)
+#endif
     uint32_t d3d;              // the IDirect3D9 guest object that made it
     uint32_t adapter, devtype, focus, behavior;
     uint32_t pp[14];           // D3DPRESENT_PARAMETERS as last applied
@@ -254,8 +258,9 @@ uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, 
 void d3d9_dev_lock(d3d9_device *d);    // takes the lock and makes the context current
 void d3d9_dev_unlock(d3d9_device *d);
 #ifdef __linux__
-// The context passed between threads, current on one at a time (linux/lp/d3d9_ctx_egl.c): taken at the outermost
-// lock, let go at the outermost unlock unless this thread presents (the owner) and no other wants it
+// The context passed between threads, current on one at a time (linux/lp/d3d9_ctx_egl.c), and the device with it, which
+// has no other lock: taken at the outermost lock, let go at the outermost unlock unless this thread presents (the
+// owner) and no other wants it
 void d3d9_ctx_take(d3d9_device *d);
 void d3d9_ctx_leave(d3d9_device *d);
 void d3d9_ctx_owner(d3d9_device *d);  // this thread presents: it keeps the context between its calls

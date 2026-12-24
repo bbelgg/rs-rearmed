@@ -42,24 +42,21 @@ __attribute__((weak)) void d3d9_game_device(int w, int h, int windowed) { (void)
 
 static d3d9_device *dev_of(uint32_t g) { return (d3d9_device *)d3d9_obj_get(g, D3D9K_DEVICE); }
 
-// On Linux the context is EGL's, current on one thread at a time: it passes between the threads that call the device
-// (linux/lp/d3d9_ctx_egl.c).
+// On Linux the context is EGL's, current on one thread at a time: it passes between the threads that call the device,
+// and the thread that has it has the device (linux/lp/d3d9_ctx_egl.c). No mutex: the game's thread keeps both from one
+// call to the next.
+#ifdef __linux__
+void d3d9_dev_lock(d3d9_device *d) { d3d9_ctx_take(d); }
+void d3d9_dev_unlock(d3d9_device *d) { d3d9_ctx_leave(d); }
+#else
 void d3d9_dev_lock(d3d9_device *d) {
     pthread_mutex_lock(&d->mu);
-#ifdef __linux__
-    d3d9_ctx_take(d);
-#else
     if (rs_gfx_current() != d->ctx) {
         rs_gfx_make_current(d->ctx);
     }
-#endif
 }
-void d3d9_dev_unlock(d3d9_device *d) {
-#ifdef __linux__
-    d3d9_ctx_leave(d);
+void d3d9_dev_unlock(d3d9_device *d) { pthread_mutex_unlock(&d->mu); }
 #endif
-    pthread_mutex_unlock(&d->mu);
-}
 
 // Every method body runs locked, with the device's context current.
 #define DEV(a)                              \

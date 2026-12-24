@@ -348,6 +348,8 @@ The D3D9 tests use it, on both backends.
   `LP_FRAME_CALLS=1` and `LP_LOG=3`, which time and log each call.
 - **Objects.** What the game has of the layer's objects lies in one array of its memory. An address is an index into
   the layer's own table, so nothing of the game's memory is read to find an object.
+- **The device's lock.** On the Mac it is a mutex, and the context is made current under it. On Linux, having the
+  context is the lock ([Linux design](../linux/DESIGN.md#screen-and-window)).
 - **Dynamic buffers.** An `Unlock` of a dynamic buffer only marks the range. A draw uploads the part it reads
   (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about 2,900 times a
   second.

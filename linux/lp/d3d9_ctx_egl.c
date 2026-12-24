@@ -13,6 +13,9 @@
 //   - a thread that ends holding it lets go as it ends (a thread-specific value's destructor), and stops presenting;
 //   - a later device over the window's context, made on a thread that doesn't hold it, takes it through the same
 //     hand-over before it is made current there (d3d9_ctx_hold, from lp_window.c).
+// The thread that holds the context has the device to itself, so the device needs no lock beside it: the game's thread,
+// which makes nearly all of the thousands of calls a frame, takes no mutex in them. It keeps the device as it keeps the
+// context, and gives both up when another thread asks.
 // The state belongs to the context (rs_gfx_cgl: the window's EGL context, whichever wrapper of it a device has).
 //
 // env: LP_GL_LOG=1  each hand-over, and how many there were each second
@@ -27,7 +30,7 @@
 #include "rs_gfx.h"
 #include "win32_shims.h"
 
-typedef struct {
+typedef struct d3d9_hand {
   void *cgl;                 // the context's (rs_gfx_cgl)
   pthread_mutex_t m;
   pthread_cond_t cv;
@@ -44,7 +47,7 @@ static int g_nhands;
 static pthread_mutex_t g_hands_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static _Thread_local char t_id;          // its address names the thread
-static _Thread_local int t_depth;        // the device lock's depth on this thread (it is recursive)
+static _Thread_local int t_depth;        // this thread's calls into the device, one inside another
 static _Thread_local hand *t_held;       // the context this thread holds, NULL none
 static uintptr_t thread_id(void) { return (uintptr_t)&t_id; }
 
@@ -124,8 +127,15 @@ static void let_go(hand *h, const char *why) {
   if (gl_log()) fprintf(stderr, "d3d9: the OpenGL context let go (%s)\n", why);
 }
 
+// D's, looked up at its first call (by any thread: each finds the same)
+static hand *device_hand(d3d9_device *d) {
+  hand *h = __atomic_load_n(&d->hand, __ATOMIC_ACQUIRE);
+  if (!h) __atomic_store_n(&d->hand, h = hand_of(rs_gfx_cgl(d->ctx)), __ATOMIC_RELEASE);
+  return h;
+}
+
 void d3d9_ctx_owner(d3d9_device *d) {
-  hand *h = hand_of(rs_gfx_cgl(d->ctx));
+  hand *h = device_hand(d);
   uintptr_t me = thread_id();
   if (atomic_load(&h->owner) != me) {
     atomic_store(&h->owner, me);
@@ -133,9 +143,8 @@ void d3d9_ctx_owner(d3d9_device *d) {
   }
 }
 
-// This thread waits until no other holds the context, then holds it. MU, when not NULL, is the device's lock, which
-// goes while it waits.
-static void take(hand *h, pthread_mutex_t *mu) {
+// This thread waits until no other holds the context, then holds it.
+static void take(hand *h) {
   uintptr_t me = thread_id();
   if (atomic_load(&h->owner) != me) {
     static atomic_int said;
@@ -151,9 +160,6 @@ static void take(hand *h, pthread_mutex_t *mu) {
       atomic_fetch_add(&h->wanted, 1);
       t0 = now_s();
     }
-    // The device's lock goes while this thread waits, so the holder can make its call and let go at its end; the
-    // device's lock is taken again without the hand-over's, which the holder takes at that end.
-    if (mu) pthread_mutex_unlock(mu);
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     ts.tv_nsec += 100000000;
@@ -163,11 +169,6 @@ static void take(hand *h, pthread_mutex_t *mu) {
     if (t >= said) {
       fprintf(stderr, "d3d9: a thread has waited %.0f s for the OpenGL context, which another thread holds\n", t);
       said = said < 1.5 ? 5 : said + 5;
-    }
-    if (mu) {
-      pthread_mutex_unlock(&h->m);
-      pthread_mutex_lock(mu);
-      pthread_mutex_lock(&h->m);
     }
   }
   if (waited) atomic_fetch_sub(&h->wanted, 1);
@@ -188,17 +189,20 @@ static void take(hand *h, pthread_mutex_t *mu) {
   pthread_mutex_unlock(&h->m);
 }
 
+// The device for this thread's call (d3d9_dev_lock). The usual one is the presenting thread's, which holds the context
+// still: t_held says so, as no other thread takes it away.
 void d3d9_ctx_take(d3d9_device *d) {
   if (t_depth++ > 0) return;
-  hand *h = hand_of(rs_gfx_cgl(d->ctx));
-  if (atomic_load(&h->holder) == thread_id()) {
+  hand *h = device_hand(d);
+  if (t_held != h) {
+    int mine = atomic_load(&h->holder) == thread_id();  // (held beside another window's context)
+    if (!mine) take(h);
     held(h);
-    if (rs_gfx_current() != d->ctx) rs_gfx_make_current(d->ctx);  // (another wrapper of the same context)
+    if (mine && rs_gfx_current() == d->ctx) return;
+  } else if (rs_gfx_current() == d->ctx) {
     return;
   }
-  take(h, &d->mu);
-  rs_gfx_make_current(d->ctx);
-  held(h);
+  rs_gfx_make_current(d->ctx);  // (just taken, or another wrapper of the same context was current)
 }
 
 // A device about to be made over a context that has one already (CGL: rs_gfx_cgl of the other's), on this thread:
@@ -207,10 +211,11 @@ void d3d9_ctx_take(d3d9_device *d) {
 void d3d9_ctx_hold(void *cgl) {
   if (t_depth > 0 || !cgl) return;
   hand *h = hand_of(cgl);
-  if (atomic_load(&h->holder) != thread_id()) take(h, NULL);
+  if (atomic_load(&h->holder) != thread_id()) take(h);
   held(h);
 }
 
+// The end of the call (d3d9_dev_unlock)
 void d3d9_ctx_leave(d3d9_device *d) {
   (void)d;
   if (--t_depth > 0) return;

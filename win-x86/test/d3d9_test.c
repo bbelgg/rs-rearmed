@@ -12,8 +12,9 @@
 //                             fixed-function draws (pre-transformed, transformed and textured, lit,
 //                             fogged, and mixed with shaders), no OpenGL error left; on Linux a
 //                             second thread's textures and draws while the first presents and waits
-//                             (the context passed between them), and which way each upload of a
-//                             dynamic buffer at a draw goes; prints "N passed, 0 failed"
+//                             (the context passed between them), a thread that ends holding the
+//                             device, and which way each upload of a dynamic buffer at a draw goes; prints
+//                             "N passed, 0 failed"
 //   d3d9_test --corpus DIR    also create every shader blob in DIR (vs_*.bin / ps_*.bin, e.g. the
 //                             ones embedded in the game image) and link each in a draw
 #include <dirent.h>
@@ -28,6 +29,7 @@
 #include "d3d9_internal.h"
 #include "rs_gfx.h"
 #ifdef __linux__
+#include <sched.h>
 #include <semaphore.h>
 #include <unistd.h>
 
@@ -208,6 +210,7 @@ static void read_target(uint32_t dev, uint32_t rt, int w, int h, uint32_t *out) 
 static void corpus(uint32_t dev, const char *dir);
 #ifdef __linux__
 static void two_threads(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
+static void lock_passed(uint32_t dev);
 #endif
 static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
 static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb, uint32_t vs, uint32_t ps);
@@ -567,6 +570,7 @@ int main(int argc, char **argv) {
     if (corpus_dir) corpus(dev, corpus_dir);
 #ifdef __linux__
     two_threads(dev, bb, rts, vb, decl, vs, ps);
+    lock_passed(dev);
 #endif
     // nothing above left an OpenGL error (with RS_GL_CHECK=1: no call made one)
     GLenum gl_error = glGetError();
@@ -1152,6 +1156,57 @@ static void two_threads(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t vb, ui
         }
     check(fbad == 0, "thread 1: Present shows the back buffer after the second thread's calls (%d wrong)", fbad);
     sem_destroy(&tt.drawn);
+    alarm(0);
+}
+// The device as one thread's at a time, with no lock beside the context (linux/lp/d3d9_ctx_egl.c): sums that only come
+// out when no two threads are in it at once, one of them the presenter, which keeps it from call to call; and a thread
+// that presents, and so keeps it, and ends.
+static int lp_sum;  // (under the device's lock alone)
+static void *lock_thread(void *arg) {
+    d3d9_device *D = arg;
+    for (int k = 0; k < 3000; k++) {
+        d3d9_dev_lock(D);
+        int v = lp_sum;
+        if (k % 64 == 0) sched_yield();
+        d3d9_dev_lock(D);  // (a call inside a call)
+        lp_sum = v + 1;
+        d3d9_dev_unlock(D);
+        d3d9_dev_unlock(D);
+        if (k % 256 == 0) nanosleep(&(struct timespec){0, 100000}, NULL);
+    }
+    return NULL;
+}
+static uint32_t dying_dev, dying_stack;
+static void *dying_thread(void *arg) {
+    (void)arg;
+    static rc_ctx ctx_d;
+    c = &ctx_d;
+    c->r[4] = dying_stack + (1 << 20) - 64;
+    check(com(dying_dev, DEV_Present, 4, 0, 0, 0, 0) == D3D_OK, "a Present from a thread that then ends");
+    return NULL;
+}
+static void lock_passed(uint32_t dev) {
+    alarm(60);
+    d3d9_device *D = (d3d9_device *)d3d9_obj_get(dev, D3D9K_DEVICE);
+    pthread_t t[3];
+    lp_sum = 0;
+    d3d9_ctx_owner(D);
+    for (int k = 0; k < 3; k++) pthread_create(&t[k], NULL, lock_thread, D);
+    lock_thread(D);
+    // the presenter's wait for the others: the device goes first, as in a Win32 wait
+    w32_ctx_park(W32_PARK_BLOCK);
+    for (int k = 0; k < 3; k++) pthread_join(t[k], NULL);
+    check(lp_sum == 4 * 3000, "four threads in the device one at a time: %d of %d", lp_sum, 4 * 3000);
+    dying_dev = dev;
+    dying_stack = rc32_alloc(1 << 20);
+    w32_ctx_park(W32_PARK_BLOCK);
+    pthread_create(&t[0], NULL, dying_thread, NULL);
+    pthread_join(t[0], NULL);
+    uint32_t out = galloc(4);
+    com(dev, DEV_SetRenderState, 2, RS_ALPHAREF, 77);
+    com(dev, DEV_GetRenderState, 2, RS_ALPHAREF, out);
+    check(gptr(out) == 77, "the device used after the thread that kept it ended");
+    check(com(dev, DEV_Present, 4, 0, 0, 0, 0) == D3D_OK, "a Present after the thread that kept the device ended");
     alarm(0);
 }
 #endif

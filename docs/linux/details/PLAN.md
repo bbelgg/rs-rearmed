@@ -261,6 +261,12 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Not tested or not done yet**
 
+- **The notes against the music, and the wait for the display** (not released): measured in both games
+  ([PERFORMANCE.md](PERFORMANCE.md#the-picture-and-the-music)).
+  - Left, on a PC: a player's eyes and ears at a real screen and real speakers; NVIDIA's driver, which doesn't say which
+    of a window's pictures are on the screen, so its own queue stays there; an AMD card.
+  - Left, of the sound: PulseAudio and JACK, where the difference to the Mac game is worked out and was not measured with
+    the sound; the guitar's delay in exclusive mode.
 - **Learn & Play** (new in 1.24.0): played with ALSA's exclusive mode and a USB interface, and with MangoHud. Not yet
   checked one by one:
   - the three window modes and their Resets;

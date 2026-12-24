@@ -80,6 +80,17 @@ graphics card has room. In Learn & Play, 4x took a four-player song on the Linux
 frames a second to 36, at 1280x720.
 [More](details/PERFORMANCE.md#renderer).
 
+HDR (not released) is off by default, and costs nothing then. On the Bazzite PC's Radeon graphics at 1920x1080, the main
+menu ran at about 110 frames a second without it, 75 with Auto HDR and 60 with Real glow
+([more](details/PERFORMANCE.md#hdr)).
+
+A picture is on the screen about 32 ms after the game has read your keys and its song's clock, in both games (not
+released; at 60 Hz through X11, on an Intel Core i7-4790S with its own graphics and Mesa 25.2). In 1.24.0 it was 49 ms
+in the Mac game and 65 ms in Learn & Play. With Mesa 26 the driver does as much itself (seen with a test window, not
+with the games). Learn & Play's notes now lie against the music as the Mac game's do. If they don't match on your
+screen or with your speakers: [The notes and the music](details/INSTALL.md#the-notes-and-the-music).
+[More](details/PERFORMANCE.md#the-picture-and-the-music).
+
 ### A Raspberry Pi 5
 
 The graphics chip is the limit, so the resolution decides. Choose 1280x720. What its graphics alone make of one recorded

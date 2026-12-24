@@ -115,6 +115,12 @@ not measured.
 Metal only. The D3D9 layer draws through libRSOpenGL's Metal backend, and there is no OpenGL build of this edition to
 compare. The [Mac page](../../mac/details/PERFORMANCE.md#renderer) has the two renderers side by side.
 
+### The picture and the music
+
+Not measured on a Mac yet. The Linux edition's figures, for both games, are in
+[its measurements](../../linux/details/PERFORMANCE.md#the-picture-and-the-music). What this edition has still to take
+over from it: [PLAN.md](PLAN.md#open-issues).
+
 ### Shader preparation
 
 The install compiles the game's Metal shaders, as the Mac's does ([DESIGN.md](../DESIGN.md#shader-corpus) has how).

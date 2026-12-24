@@ -643,7 +643,8 @@ picture hitch once a second.
     rule (`rsl_more_waits`; its test is `linux/test/wait_test.c`): more than three frames late in each of two seconds,
     for ten seconds and then longer each time. A frame that takes 60 ms and three refreshes too many is a load, not a
     late one. The log says when.
-  - `RS_WAIT_FIRST=0` leaves the wait and the queue to the driver and SDL.
+  - `RS_WAIT_FIRST=0` leaves the wait and the queue to the driver and SDL. The figures:
+    [PERFORMANCE.md](details/PERFORMANCE.md#the-picture-and-the-music).
 - **Full resolution.** `RS_METAL_RETINA=1` asks SDL for every pixel of a scaled desktop's screen
   (`SDL_WINDOW_HIGH_PIXEL_DENSITY`). The engine is told the window's size in pixels, and the pointer's points are
   turned into them. Off, the desktop enlarges the game's points.

@@ -235,7 +235,114 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 - **Mesa's multithreaded OpenGL** (`RS_GL_MTENGINE=1`) is off by default, as on the Mac. It carries out the game's
   drawing calls on a thread of the driver's (`mesa_glthread`). NVIDIA's driver doesn't take the switch.
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
-  GPU to finish that frame before it starts the next (`linux/src/upscale.c`).
+  GPU to finish that frame before it starts the next (`linux/src/upscale.c`), and no finished picture waits for the
+  screen ([below](#the-picture-and-the-music)).
+
+### The picture and the music
+
+How old a picture is when it comes on the screen, and how the notes on it lie against the music (not released;
+[DESIGN.md](../DESIGN.md#screen-and-window)). Measured on the Ubuntu 24.04 PC (Intel Core i7-4790S with its HD Graphics
+4600 and Mesa 25.2.8; GNOME 46, where SDL 3 goes through Xwayland), 2026-12-24. Both games played the same 45 s of a
+song in a window of 800x600 at 60 Hz, with vertical sync, made-up PipeWire devices, and the settings each game comes
+with. Two runs each.
+
+| | The Mac game: before | now | Learn & Play: before | now |
+|---|---|---|---|---|
+| From the song's clock being read to its picture on the screen | 48.9, 48.9 ms | 31.9, 32.0 | 64.5, 64.5 ms | 31.3, 31.3 ms |
+| From a key in the main menu to its picture on the screen (the middle of 50) | 29.3, 41.1 ms | 40.6, 41.8 | 70.9, 72.5 ms | 40.1, 41.4 |
+| Refreshes with no new picture, of the 2,700 in 45 s | 4 to 9 | 4 to 13 | 2 to 7 | 1 to 8 |
+| Steps of the highway on the screen more than 10 ms off, in a minute | 24, 19 | 19, 16 | 19, 13 | 3, 7 |
+| Processor time, of one core | 83, 84% | 83, 82% | 151, 149% | 150, 149% |
+
+- "Before" is the same program with `RS_WAIT_FIRST=0`, `RS_MODS_NOTE_SYNC=0` and `RS_AUDIO_WAKE=0`. The keys' "before"
+  is the program as it was.
+- "On the screen" is when Xwayland's answer for the picture comes. The desktop's own time after it is the same for both
+  games.
+- The Mac game's keys took 29 or 41 ms before, by how many finished pictures happened to wait.
+- The refreshes with no new picture are pictures the desktop shows late, though the game was done in time. They vary
+  from run to run, so all runs are in that row. The Mac game has a few more now, 8.5 on average in ten runs, where it
+  was 6.3 in seven: one picture less waits, to bridge a late one. Learn & Play has fewer: 3.3 in eleven runs, 4.6 in
+  five before.
+
+**The graphics driver's version** decides what there is to gain on X11. Mesa up to 25 lets two finished pictures wait,
+and Mesa from 26 on one. Tried with a small window in Learn & Play's order (the clock read, 9.5 ms of work, then the
+drawing into the window) at 60 Hz, not with the games. From the clock to the screen, two runs each:
+
+| Mesa | On | Before | Now |
+|---|---|---|---|
+| 23.2, 25.2.8, 25.3.6 | AMD, gamescope | 66 ms | 33 ms |
+| 26.0.3, 26.2.4, 26.3.1 | AMD, gamescope | 33 ms | 33 ms |
+| 26.2.4 | Intel, GNOME 50 through Xwayland | 33 ms | 33 ms |
+
+**The notes on the screen against the music**, Learn & Play's compared with the Mac game's (the sound of both runs laid
+on the song's clock, and each run's own time from that clock to the screen):
+
+| Learn & Play's sound | Before | Now |
+|---|---|---|
+| Exclusive mode through ALSA, as the game comes (the PC's own sound card) | 31, 29 ms later | 0.7, 0.8 ms sooner |
+| `ExclusiveMode=1` through PipeWire (`RS_AUDIO_EXCLUSIVE=0`) | 24.0, 24.0 ms later | 0.4, 0.4 ms sooner |
+| The same, on the PC's own sound card | not measured | 0.3, 0.3 ms sooner |
+| `ExclusiveMode=0` | 15.0, 15.0 ms later | 0.4, 0.4 ms sooner |
+
+**The notes against the song's own sound as it leaves the program**, with the game's Display Lag Correction at 0: 10 ms
+late in both games now. It was 27 ms in the Mac game and 51 ms in Learn & Play (`ExclusiveMode=1` through PipeWire).
+The screen's own time and the sound card's come on top. So with a new profile's 50 the notes are about 40 ms before the
+sound, and 10 is the better number to begin with ([INSTALL.md](INSTALL.md#the-notes-and-the-music)).
+
+**In a song slowed down** the notes keep their place. With Note timing at 100 they moved by 100 ms of the clock's in
+the Mac game, with Riff Repeater's slider at 100, at 88 (0.74 of the song's speed; two runs), at the steps between, and
+at 68 (0.51; one run). It was the same in a song at 1.2 of its speed, with rearmed-mods 0.23.0. In Learn & Play it was
+108 ms: the 100, and the 8 that line its notes up with the Mac game's.
+
+With `ExclusiveMode=0`, the song's clock was 1.5 ms or more off from one frame to the next in 15.8 and 16.0% of frames
+before, and in 0.1 and 0.2% now. The Mac game has 0.1 to 0.3%.
+
+**Gaps in the sound** in exclusive mode, in two minutes of Learn & Play after its start: 25 and 60 of 2.7 ms before, none
+in four runs now ([DESIGN.md](../DESIGN.md#audio)). The song's clock fell behind the PC's by 55 and 98 ms in 45 s with
+them. It keeps to it now.
+
+**The guitar's delay** hasn't grown (from the game's input to its output, as `linux/latency_test.py` measures it): 37.0 ms
+in the Mac game and 26.0 ms in Learn & Play, as before, and 31 to 34 ms with `ExclusiveMode=0` (34 to 37 before). In
+ALSA's exclusive mode it wasn't measured. The game writes no further ahead of the card there than before (5.6 to 6.9 ms;
+5.5 to 8.3 before).
+
+**At the PC's limit** the pictures on the screen in a second, two runs each:
+
+| | Before | Now |
+|---|---|---|
+| Learn & Play, its own work on a frame about as long as a refresh | 58.9, 56.9 | 59.1, 58.6 |
+| The Mac game at 1280x720, the graphics card 98% busy | 57.0, 56.4 | 58.0, 55.8 |
+| Learn & Play at 1280x720, the graphics card 99% busy | 55.1, 55.8 | 57.9, 55.7 |
+| The Mac game full screen at 1080p, drawn at half that size | 59.3, 57.6 | 57.9, 58.3 |
+| Learn & Play full screen at 1080p, the same way | 29.2, 29.6 | 30.3, 29.8 |
+
+**On Wayland itself**, on the Ubuntu 26.04.1 PC (GNOME 50, HD Graphics 630, a 120 Hz screen), a small window with
+made-up work, from the beginning of a frame to the screen (`wp_presentation`):
+
+| | As it is | Low-latency presentation |
+|---|---|---|
+| 60 Hz | 37.4, 37.4 ms | 20.9, 20.8 ms |
+| 120 Hz | 32.5, 32.5 ms | 24.6, 24.6 ms |
+
+GNOME keeps one frame more itself where the graphics card runs slowly. It is 66 ms at 60 Hz then.
+
+**On an X server of its own**, with no desktop in between, on the same Ubuntu 24.04 PC: from the song's clock being read
+to its picture on the screen, full screen at 800x600. Every refresh had a new picture, but for the Mac game's with
+low-latency presentation (six in 45 s had none).
+
+| | Before | Now | Low-latency presentation |
+|---|---|---|---|
+| The Mac game | 32.9 ms | 32.7, 32.7 ms | 15.2 ms |
+| Learn & Play | 48.2 ms | 31.9, 31.9 ms | 31.9 ms |
+
+- In a window on a 1080p screen it is 32.6 ms in the Mac game and 31.8 ms in Learn & Play.
+- Learn & Play's own work on a frame and the graphics card's don't fit in one refresh together on this PC. So with
+  low-latency presentation it went back to one waiting picture.
+
+**With a fixed rate** of 60 frames a second (`RS_FPS=60`), which waits for its own clock and not for the screen, a picture
+is there 15.0 and 15.8 ms after the song's clock was read in the Mac game, and 13.8 and 16.2 ms in Learn & Play. Some
+refreshes have no new picture then, as the two clocks drift past each other: 10 in 45 s in the Mac game, 17 and 38 in
+Learn & Play.
 
 ### A Raspberry Pi 5
 

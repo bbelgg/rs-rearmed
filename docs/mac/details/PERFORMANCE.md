@@ -218,6 +218,12 @@ renders 75 frames a second, where OpenGL stays at 60.
 - **Long session** (Metal, six full songs in a row, 37 minutes): 74.7 fps, memory footprint 943-983 MB from the first
   song to the last, no frame over 50 ms outside song loads.
 
+### The picture and the music
+
+Not measured on a Mac yet: how old a picture is when it comes on the screen, and how the notes on it lie against the
+music. The Linux edition's figures, for both games, are in
+[its measurements](../../linux/details/PERFORMANCE.md#the-picture-and-the-music).
+
 ### Shader preparation
 
 The Metal shader corpus (3880 distinct programs) compiles in about 270-390 s on a cold system cache (install-time

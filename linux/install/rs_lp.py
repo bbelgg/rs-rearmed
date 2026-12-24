@@ -6,12 +6,14 @@ their PC, as tools/play-native/learn-play.sh does it on the Mac, step for step a
                                             against tools/targets/win-x86/target.toml; 1a. the account's DLC
                                          1b. learn-play/game, the copy (clones on btrfs and XFS)
                                          2. Microsoft's DLLs (Steam's Common Redistributables, else Microsoft's, read
-                                            by cab.py)
+                                            by cab.py), for a build that takes any: with LP_MSCRT=1 or
+                                            LP_BUILD_D3DX=1, or from an AppImage without a C runtime
                                          3. the code image: the exe unpacked with the seed the AppImage carries
                                          4. the build (lp_driver.py: translated, compiled and linked on this PC)
                                          5. the install: learn-play/image, the home as the Mac's
-    rs_install.py run --learn-play       the game (linked again first when the AppImage's lp-host.o is another, and the
-                                         libraries beside it replaced when the AppImage's are others)
+    rs_install.py run --learn-play       the game (linked again first when the AppImage's lp-host.o or its C runtime,
+                                         lp-crt.o, is another, and the libraries beside it replaced when the AppImage's
+                                         are others)
 
 What both of this PC's builds need (the build's folder, the install's libraries and what the program was linked with) is
 here for the Mac game's on arm64 too (rs_mac.py).
@@ -30,6 +32,7 @@ What it makes in learn-play/ of the home, as the Mac's ~/Library/Application Sup
 """
 import contextlib
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -38,6 +41,7 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -48,6 +52,7 @@ FOLDER = "learn-play"
 PROGRAM = lp_driver.PROGRAM
 APP_ID = "rs-rearmed-learn-play"  # the window's (SDL_APP_ID), the menu entry's file and StartupWMClass
 HOST_PART = "lp-host.o"  # the program's part the AppImage carries, which the translated game is linked with
+MICROSOFTS = "microsoft"  # what LINKED says of a C runtime that was asked for (LP_MSCRT=1), in lp-crt.o's place
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD_DIR put it elsewhere (build_dir)
 LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
@@ -296,7 +301,11 @@ def python_env(build, progress, fetch=None, wheels=None):
     for name, url, want in wheels:
         whl = os.path.join(cache, url.rsplit("/", 1)[1])
         if not (os.path.isfile(whl) and sha256(whl) == want):
-            (fetch or download)(url, whl + ".part")
+            try:
+                (fetch or download)(url, whl + ".part")
+            except (OSError, http.client.HTTPException) as e:  # (said as lp_install.download does)
+                why = e if isinstance(e, urllib.error.HTTPError) else getattr(e, "reason", None) or e
+                raise Failure("could not download %s (%s); check the network and run again" % (url, why))
             got = sha256(whl + ".part")
             if got != want:
                 os.unlink(whl + ".part")
@@ -402,7 +411,7 @@ def install(lp, work, host, game, version):
         if f.lower().endswith(".dll"):
             shutil.copy2(os.path.join(dlls, f), os.path.join(new, "dlls", f))
     libraries(host, new)
-    stamp(new, host, version)
+    stamp(new, host, version, crt=crt_wanted(lp, host, new=True))
     old = dest + ".old"
     shutil.rmtree(old, ignore_errors=True)
     if os.path.exists(dest):
@@ -444,11 +453,13 @@ def libraries_key(host, names=LIBRARIES):
     return {os.path.basename(p): sha256(p) for p in library_files(host, names)}
 
 
-def stamp(dest, host, version, part=HOST_PART, names=LIBRARIES):
-    """LINKED in DEST: what the program there was linked with, and the libraries beside it."""
+def stamp(dest, host, version, part=HOST_PART, names=LIBRARIES, crt=None):
+    """LINKED in DEST: what the program there was linked with (CRT: crt_wanted's), and the libraries beside it."""
+    st = {"host": sha256(os.path.join(host, part)), "libraries": libraries_key(host, names), "version": version}
+    if crt:
+        st["crt"] = crt
     with open(os.path.join(dest, LINKED + ".part"), "w") as f:
-        json.dump({"host": sha256(os.path.join(host, part)), "libraries": libraries_key(host, names),
-                   "version": version}, f)
+        json.dump(st, f)
     os.replace(os.path.join(dest, LINKED + ".part"), os.path.join(dest, LINKED))
 
 
@@ -468,6 +479,17 @@ def relink_needed(home, host, part=HOST_PART):
     return not st or st.get("host") != sha256(os.path.join(host, part))
 
 
+def crt_wanted(home, host, new=False):
+    """The C runtime Learn & Play's program is to be linked with: the SHA-256 of this build's lp-crt.o, or MICROSOFTS
+    with LP_MSCRT=1. That holds for later starts, until LP_MSCRT=0 or a setup (NEW) without it. None: this build has no
+    lp-crt.o, and Microsoft's is all there is."""
+    part = os.path.join(host, lp_driver.CRT_PART)
+    if not os.path.isfile(part):
+        return None
+    before = not new and linked(home).get("crt") == MICROSOFTS
+    return sha256(part) if lp_driver.choose_crt(host, before) else MICROSOFTS
+
+
 def libraries_changed(home, host, names=LIBRARIES):
     """This build's libraries are not those beside the program (a release that changed one and not PART)."""
     return linked(home).get("libraries") != libraries_key(host, names)
@@ -480,18 +502,19 @@ def new_libraries(home, host, version, part=HOST_PART, names=LIBRARIES):
         dest = os.path.join(home, "image")
         try:
             libraries(host, dest, names)
-            stamp(dest, host, version, part, names)
+            stamp(dest, host, version, part, names, linked(home).get("crt"))
         except OSError as e:
             return e
     return None
 
 
 def relink(lp, host, progress, version, run=None):
-    """The program linked again with this build's lp-host.o, and this build's libraries put beside it."""
+    """The program linked again with this build's lp-host.o and C runtime, and this build's libraries put beside it."""
     if build_away(lp):
         raise Failure(CONNECT % build_away(lp), 3)
     work = os.path.join(build_dir(lp), "lp")
     tools_dir = os.path.join(lp, "tools")
+    crt = crt_wanted(lp, host)
     progress.say("Learn & Play's program is linked again for this version of RS Re-ARMed (%s)" % version)
     code = (run or lines_through)(lp_driver.relink_argv(work, host, tools_dir, progress.lines), progress)
     if code in (lp_driver.EXIT_NO_LINK, lp_driver.EXIT_REBUILD):
@@ -504,7 +527,7 @@ def relink(lp, host, progress, version, run=None):
     dest = os.path.join(lp, "image")
     put(program, dest)
     libraries(host, dest)
-    stamp(dest, host, version)
+    stamp(dest, host, version, crt=crt)
 
 
 def free_bytes(path):
@@ -565,6 +588,7 @@ def setup(args, run_child=None):
     say = progress.say
     r.no_game(lp, "learn-play")
     host = host_dir()
+    lp_driver.choose_crt(host)  # (what the build takes of Microsoft's: lp_build.translated)
     build_dir_there(lp)
     build = build_dir(lp)
     work = os.path.join(build, "lp")
@@ -602,13 +626,17 @@ def setup(args, run_child=None):
         game = lpi.game_copy(cfg, steam, game, os.path.join(lp, "game"), progress=gamefiles.Progress(lines))
     except lpi.Failure as e:
         raise Failure(str(e), e.code or 1)
-    # 2. Microsoft's DLLs
-    say("== Microsoft libraries")
+    # 2. Microsoft's DLLs, where the build takes any
     dlls = os.path.join(build, "dlls")
-    try:
-        lpi.Redist(cfg, dlls, steam, progress=lpi.Progress(lines)).run()
-    except lpi.Failure as e:
-        raise Failure(str(e), e.code or 1)
+    redist = lpi.Redist(cfg, dlls, steam, progress=lpi.Progress(lines))
+    if redist.dlls:
+        say("== Microsoft libraries")
+        try:
+            redist.run()
+        except lpi.Failure as e:
+            raise Failure(str(e), e.code or 1)
+    else:
+        shutil.rmtree(dlls, ignore_errors=True)  # (an earlier setup's)
     # 3. the code image
     py = python_env(build, progress)
     say("== Code image")
@@ -735,7 +763,7 @@ def start_game(args, home, lp, execve, run_child):
     version = r.version()
     notes = ["[steam] Steam's folder: %s (%s; %s)" % (r.tilde(steam), r.STEAM_NAMES[r.steam_kind(steam)], why)]
     older = not host  # the program that starts now is an earlier version's
-    if host and relink_needed(lp, host):
+    if host and (relink_needed(lp, host) or linked(lp).get("crt") != crt_wanted(lp, host)):
         gamefiles, _ = r.the_tools()
         older = True
         r.starting(NAME)

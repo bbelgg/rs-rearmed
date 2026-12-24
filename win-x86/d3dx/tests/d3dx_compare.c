@@ -12,7 +12,7 @@
 //             and sampler states, the textures and every constant register, bit by bit
 //
 // usage: d3dx_compare MODULES [-v] [-r ROUNDS] [-m MATRICES] FILE...
-//   MODULES  a Learn & Play build's modules folder (a build with LP_BUILD_D3DX=1): in/*.dll and each DLL's library
+//   MODULES  a Learn & Play build's modules folder (of a setup with LP_BUILD_D3DX=1 LP_MSCRT=1): in/*.dll and each DLL's library
 //   FILE     .fxo, .vso, .pso and .cache files of the player's static.psarc, or anything with bytecode in it
 // Built by compare.sh beside this file. The inputs are the player's own and stay with them.
 #include <math.h>

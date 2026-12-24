@@ -660,11 +660,9 @@ picture hitch once a second.
   the app keeps its own log, and only where it has no terminal.
 - **Its build.** `linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`. The AppImage carries that
   for the setup to link with the translated game (`lp-link.sh`, with ALSA's library). The sound servers' modules are
-  found beside the program, as this program's are. So are this program's libpng and libjpeg-turbo (not
-  released). zlib-ng is in it too, for the game's `compress2` and its inflate; so
-  are the same AES as this program's, with the rest of `shims/game`'s crypto, for its encryption, and the same LZMA
-  decoder, for its 7-Zip archives (all but `compress2` not released;
-  [Learn & Play design](../windows/DESIGN.md#libraries)).
+  found beside the program, as this program's are. This program's zlib-ng, encryption, LZMA decoder, libpng,
+  libjpeg-turbo, Vorbis decoder and Kiss FFT are in it too (all but zlib-ng's `compress2` not released). Beside it is
+  `lp-crt.o`, the game's C runtime (not released; [Learn & Play design](../windows/DESIGN.md#libraries)).
 
 ## Renderer
 
@@ -1622,31 +1620,35 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     1. the seed, checked first
     2. Steam's console download of depot 221683, and the DLC
     3. the copy in `learn-play/game`
-    4. Microsoft's C and C++ libraries, their cabinets read by `cab.py`; its D3DX isn't needed
-       ([Windows design](../windows/DESIGN.md#d3dx))
-    5. a venv of the system's Python with pinned wheels
-    6. the code image, unpacked with the seed (`RS_LP_SEED` at the AppImage's build, never in git)
-    7. the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`)
-  - **The DLLs with native code in their place** (`NATIVE` in `win-x86/install/lp_build.py`; new, not released) are not
-    downloaded, translated or linked: D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)) and `bink2w32.dll`
-    ([Video](#video-bink)). `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1`, set for the setup, put them in, to compare the two.
-    The build's key says which are left out (`abi_key`). An earlier version, whose program has no native code for them,
-    then asks for a build of its own.
+    4. a venv of the system's Python with pinned wheels, from PyPI: all that the setup downloads besides the game
+    5. the code image, unpacked with the seed (`RS_LP_SEED` at the AppImage's build, never in git)
+    6. the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`)
+  - **The DLLs that something else stands in for** (`NATIVE` in `win-x86/install/lp_build.py`; new, not released) are
+    not downloaded or translated. They are Microsoft's C and C++ libraries, for which the AppImage has Wine's ready-made
+    ([Windows design](../windows/DESIGN.md#libraries)), and D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)) and
+    `bink2w32.dll` ([Video](#video-bink)), which are native. `LP_MSCRT=1`, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1`, set
+    for the setup, put them in, to compare the two. The setup then has a step more, **Microsoft libraries**: from
+    Steam's Common Redistributables, else from Microsoft, their cabinets read by `cab.py`.
+    - An AppImage built without `lp-crt.o` takes Microsoft's C runtime by itself.
+    - Where a build has Microsoft's C runtime, a start with `LP_MSCRT=1` links it in again, and one with `LP_MSCRT=0`
+      Wine's.
+    - The build's key says which are left out (`abi_key`). An earlier version, whose program has no native code for
+      them, then asks for a build of its own.
   - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc, with its jobs by the free memory. Else it
     downloads clang 23.1.8 into `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with
-    the AppImage's `lp-host.o`.
+    the AppImage's `lp-host.o` and `lp-crt.o`.
   - **A build after an update** keeps what the update doesn't reach, for the Mac game on arm64 too.
     - The runtime's headers are compared as the PC's compiler has them (`kit_headers`, and `headers_changed` in
       `win-x86/install/lp_build.py`). When it has the same of both, the last build stands, and the start links it. A
       change for the other processor alone is one of those.
     - Else the game is translated again, as its C isn't kept. Of Learn & Play, only the files that name something that
       changed are compiled. The others' objects are taken out of the last build's library.
-  - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs,
-    and the AppImage's libraries and sound modules beside them.
+  - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs
+    if there are any, and the AppImage's libraries and sound modules beside them.
   - **The start.** `run --learn-play` takes `learn-play/logs/running.lock`, as the Mac game's start takes its own. Then
-    it relinks the program, the link alone, when the AppImage's `lp-host.o` changed. If it can't, the program linked
-    before starts with the menus it had. When only the AppImage's libraries changed (`.linked` has each one's SHA-256),
-    it puts them beside the program.
+    it relinks the program, the link alone, when the AppImage's `lp-host.o` or `lp-crt.o` changed. If it can't, the
+    program linked before starts with the menus it had. When only the AppImage's libraries changed (`.linked` has each
+    one's SHA-256), it puts them beside the program.
   - **A build folder** given with `RS_BUILD_DIR` is recorded in `learn-play/build-dir`, for the starts and setups after
     it.
   - The start and the build folder are one code with the Mac game's on arm64 (`rs_lp.py`, `rs_mac.py`).

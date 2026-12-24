@@ -1,7 +1,7 @@
 #!/bin/sh
 # Learn & Play's program on Linux, linked: lp-host.o (everything but the game: linux/lp/lp.mk) with the translated
-# game and its DLLs (their libgame_rc.a archives), as the setup does it (stage 3) and `make -C linux lp-check` does it
-# with no game (lp/test/lp_nogame.c).
+# game (its libgame_rc.a) and its C runtime (lp-crt.o), and with the archives of any DLL translated with it, as the setup
+# does it (stage 3) and `make -C linux lp-check` does it with no game (lp/test/lp_nogame.c).
 #
 #   lp-link.sh OUTPUT lp-host.o GAME-OBJECTS-OR-ARCHIVES...
 #

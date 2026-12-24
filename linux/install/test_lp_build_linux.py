@@ -44,8 +44,8 @@ def pe_at(base):
 
 def fake_host(top):
     """--host as the AppImage's usr/lib/rs-rearmed/learn-play is, in its folder of libraries."""
-    for f in ("learn-play/lp-host.o", "learn-play/lp-link.sh", "learn-play/sysroot/usr/include/string.h",
-              "libRSOpenGL.so", "libSDL3.so.0"):
+    for f in ("learn-play/lp-host.o", "learn-play/lp-crt.o", "learn-play/lp-link.sh",
+              "learn-play/sysroot/usr/include/string.h", "libRSOpenGL.so", "libSDL3.so.0"):
         write(os.path.join(top, f), f.encode())
     return os.path.join(top, "learn-play")
 
@@ -62,7 +62,7 @@ class Tmp(unittest.TestCase):
         env = mock.patch.dict(os.environ, {})
         env.start()
         self.addCleanup(env.stop)
-        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD", "LP_BUILD_D3DX", "LP_BUILD_BINK"):
+        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD", "LP_MSCRT", "LP_BUILD_D3DX", "LP_BUILD_BINK"):
             os.environ.pop(k, None)
 
 
@@ -386,26 +386,38 @@ class TheBuild(WithKit):
         cmd, env = calls[0]
         self.assertEqual(cmd[:4], ["/bin/sh", os.path.join(host, "lp-link.sh"), os.path.join(work, "out", "rs2014_lp.new"),
                                    os.path.join(host, "lp-host.o")])
+
+        def modules(args):
+            return [os.path.basename(os.path.dirname(os.path.dirname(a))) for a in args]
         rest = cmd[4:]
         self.assertTrue(rest[0].endswith("game/obj/libgame_rc.a"))
-        # every DLL whose library is there, one with native code in its place too, and all of them are left there
-        self.assertEqual([os.path.basename(os.path.dirname(os.path.dirname(a))) for a in rest[1:6]],
-                         ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32"])
-        self.assertEqual(rest[6:], ["-Wl,-u,d3dx9_42_rc32_mod", "-Wl,-u,d3dcompiler_42_rc32_mod", "-Wl,-u,bink2w32_rc32_mod"])
+        # the AppImage's C runtime, and not Microsoft's, which an earlier version translated; then every other DLL whose
+        # library is there, one with native code in its place too. All of them are left there
+        self.assertEqual(rest[1], os.path.join(host, "lp-crt.o"))
+        self.assertEqual(modules(rest[2:5]), ["d3dx9_42", "d3dcompiler_42", "bink2w32"])
+        named = ["-Wl,-u,d3dx9_42_rc32_mod", "-Wl,-u,d3dcompiler_42_rc32_mod", "-Wl,-u,bink2w32_rc32_mod"]
+        self.assertEqual(rest[5:], named)
         self.assertEqual(env["LP_LIBS"], os.path.dirname(host))
         out = os.path.join(work, "out")
         self.assertTrue(os.path.isfile(os.path.join(out, "rs2014_lp")))
         self.assertTrue(os.path.isfile(os.path.join(out, "lp_game.exe")))
         self.assertEqual(sorted(os.listdir(os.path.join(out, "dlls"))),
                          sorted(n + ".dll" for n, _, _ in self.lpb.MODULES))
-        self.assertTrue(all(os.path.isfile(a) for a in rest[:6]))
+        self.assertTrue(all(os.path.isfile(a) for a in rest[:5]))
         self.assertFalse(b.corpus())
+        # Microsoft's two when asked, and from an AppImage that has no C runtime
+        os.environ["LP_MSCRT"] = "1"
+        b.app()
+        os.environ.pop("LP_MSCRT")
+        os.remove(os.path.join(host, "lp-crt.o"))
+        b.app()
+        for cmd, _ in calls[1:]:
+            self.assertEqual(modules(cmd[5:10]), ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32"])
+            self.assertEqual(cmd[10:], named)
 
-    def test_a_dll_with_native_code_in_its_place_is_left_out_unless_asked_for(self):
+    def test_a_dll_with_something_in_its_place_is_left_out_unless_asked_for(self):
         work = os.path.join(self.top, "work")
         dlls, game = os.path.join(self.top, "dlls"), os.path.join(self.top, "game")
-        for n in ("msvcr100.dll", "msvcp100.dll"):
-            write(os.path.join(dlls, n))
         os.makedirs(game)
         image = write(os.path.join(self.top, "img", "Rocksmith2014.exe"), b"MZ")
         native = sorted(self.lpb.NATIVE)
@@ -419,9 +431,11 @@ class TheBuild(WithKit):
                     for f in ("modules/%s/obj/libgame_rc.a", "modules/in/%s.dll", "out/dlls/%s.dll")]
             b.stage_dlls()
             self.assertEqual([p for p in left if os.path.exists(p)], [])
-            self.assertTrue(os.path.isfile(os.path.join(work, "modules", "in", "msvcr100.dll")))
             with mock.patch.dict(os.environ, asked):
                 self.assertEqual(self.lpb.modules(), self.lpb.MODULES)
+                self.assertRaisesRegex(self.lpb.BuildError, "no msvcr100.dll", b.check_inputs)
+                write(os.path.join(dlls, "msvcr100.dll"))
+                write(os.path.join(dlls, "msvcp100.dll"))
                 self.assertRaisesRegex(self.lpb.BuildError, "no d3dx9_42.dll", b.check_inputs)
                 write(os.path.join(dlls, "d3dx9_42.dll"))
                 write(os.path.join(dlls, "D3DCompiler_42.dll"), pe_at(0x11000000))
@@ -489,6 +503,7 @@ class TheRelink(WithKit):
     def setUp(self):
         super().setUp()
         self.work = os.path.join(self.top, "work")
+        self.host = fake_host(os.path.join(self.top, "program"))
         self.rec = {"image": write(os.path.join(self.top, "img", "R.exe")), "dlls": os.path.join(self.top, "dlls"),
                     "game": os.path.join(self.top, "game"), "py": "P", "abi": lbl.abi_key(self.lpb)}
         lbl.write_json(os.path.join(self.work, "build.json"), self.rec)
@@ -497,8 +512,8 @@ class TheRelink(WithKit):
 
     def relink(self):
         with mock.patch.object(lbl, "Run") as run:
-            run.return_value.lp_build = self.lpb
-            code = lbl.relink(self.work, "H", "T")
+            run.return_value.lp_build, run.return_value.host = self.lpb, self.host
+            code = lbl.relink(self.work, self.host, "T")
         return code, run
 
     def test_the_link_alone_from_what_the_build_kept(self):
@@ -512,14 +527,13 @@ class TheRelink(WithKit):
         run.return_value.close.assert_called_once_with()
 
     def test_the_link_is_the_builds_last_step(self):
-        host = fake_host(os.path.join(self.top, "program"))
         r = lbl.Run.__new__(lbl.Run)
-        r.work, r.host, r.lp_build, r.say, r.progress = self.work, host, self.lpb, lbl.say_nothing, mock.Mock()
+        r.work, r.host, r.lp_build, r.say, r.progress = self.work, self.host, self.lpb, lbl.say_nothing, mock.Mock()
         r.runner = mock.Mock()
         with mock.patch.object(lbl, "linux_builder") as lb:
             r.link(self.rec)
         lb.assert_called_once_with(self.lpb)
-        self.assertEqual(lb.return_value.call_args.kwargs["host"], host)
+        self.assertEqual(lb.return_value.call_args.kwargs["host"], self.host)
         lb.return_value.return_value.app.assert_called_once_with()  # the link, and no translation or compile
         lb.return_value.return_value.run.assert_not_called()
 
@@ -544,6 +558,31 @@ class TheRelink(WithKit):
         code, run = self.relink()
         self.assertEqual(code, 0)
         run.return_value.link.assert_called_once_with(self.rec)
+
+    def test_microsofts_c_runtime_is_linked_only_where_it_was_built(self):
+        def asked():
+            os.environ.pop("LP_MSCRT", None)  # (each start's own)
+            return self.relink()[0]
+        self.assertEqual(asked(), 0)
+        with mock.patch.object(lbl.lp_driver, "choose_crt", lambda host: None):  # LP_MSCRT=1, or no lp-crt.o
+            self.assertEqual(asked(), lbl.EXIT_REBUILD)
+            for n in self.lpb.CRT:
+                write(lbl.module_library(self.work, n))
+            self.assertEqual(asked(), 0)
+
+    def test_which_c_runtime(self):
+        own, choose = os.path.join(self.host, "lp-crt.o"), lbl.lp_driver.choose_crt
+        for asked, before, there, wanted in ((None, False, True, own), ("0", False, True, own), ("1", False, True, None),
+                                             (None, True, True, None), ("0", True, True, own), (None, False, False, None),
+                                             ("0", False, False, None)):
+            os.environ.pop("LP_MSCRT", None)
+            if asked:
+                os.environ["LP_MSCRT"] = asked
+            if not there and os.path.exists(own):
+                os.remove(own)
+            self.assertEqual(choose(self.host, before), wanted, (asked, before, there))
+            self.assertEqual(os.environ["LP_MSCRT"], "0" if wanted else "1")
+            self.assertEqual(choose(self.host), wanted)  # (settled, for the driver too)
 
     def test_the_key_leaves_out_the_compiler_and_the_python(self):
         k = lbl.abi_key(self.lpb)

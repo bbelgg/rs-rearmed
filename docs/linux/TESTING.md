@@ -49,7 +49,7 @@ make -C linux check-bink check-lp-bink   # the videos' library, as each game use
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 make -C linux check-lp-resize  # Learn & Play's window size as its resolution, at the start (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
-make -C linux check-lp-crt     # Wine's C runtime for Learn & Play, when build/crt has one (also in check; not released)
+make -C linux check-lp-crt     # Learn & Play's C runtime, Wine's, where build/crt has it (also in check; not released)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
 
@@ -235,6 +235,12 @@ What each test checks:
   made up on the spot, one of them cut short, and compare every picture's hash with the one RAD's library gave: 14 by
   the Mac game's functions, with vectors that point outside the picture, alpha and the newer form KB2j among them, and
   nine by Learn & Play's ([Windows testing](../windows/TESTING.md#tests-in-the-repository)).
+- **Learn & Play's C runtime** (not released): `make -C linux check-lp-crt`, also in `check`. It asks `lp-crt.o` for
+  what the game asks it, and compares each answer with the one Microsoft's gave ([Windows
+  testing](../windows/TESTING.md#tests-in-the-repository)). `lp-crt.tar.xz`, which it is built from, is made by
+  `win-x86/crt/wine/make.sh`. `container-build.sh` runs that when the file isn't there, or is an earlier checkout's. The
+  AppImage's own container has no clang on x86-64, so the C++ half of the test is left out there. Run it where there is
+  one.
 - **Learn & Play's audio layer** (new in 1.24.0): `make -C linux check-lp-audio`, also in `check`. It is the layer's test
   (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`).
   - It runs first with no sound system: the output on the layer's clock, and a 44.1 kHz render refused.
@@ -677,12 +683,12 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   when it is started without a terminal (by `systemd-run`, or from an editor), it opens no zenity dialog and no
   installer window. The tests that want a window have a stand-in for zenity.
 - **`test_rs_lp.py`** (ctest `linux.lp-setup`) runs Learn & Play's setup and start (new in 1.24.0) on a made-up Windows
-  game and made-up Microsoft packages. The seed's unpacking and the build driver are stood in for (`lp_driver.py`). It
-  checks:
+  game, and made-up Microsoft packages for the setups that want any. The seed's unpacking and the build driver are stood
+  in for (`lp_driver.py`). It checks:
   - the install in `learn-play/`, and the menu entry
   - the console command when nothing may be downloaded
   - another build of the game, no seed, no room, and a failed build
-  - a refresh, the start's environment and saves, and a relink
+  - a refresh, the start's environment and saves, and a relink, also for another C runtime
   - the build's Python, from pinned wheels
 
   `win-x86/install/test_cab.py` (ctest `win-x86.cab`) checks the cabinet reader on LZX streams of its own making.
@@ -1144,9 +1150,9 @@ the game's rows to RS Re-ARMed's. The menu's first opening logs how many those a
 `SDL_VIDEODRIVER=offscreen`, `RS_FULLSCREEN=0`, `RS_AUDIO=silent`, `RS_MODS_LOG=1`, `LP_INPUT_WAIT=300` and no mods.
 
 1. **The program** links as the setup links it, into an `image/` of a home of its own: `lp-link.sh` with this tree's
-   `lp-host.o` and the home's `build/lp` archives. Those are `game/obj/libgame_rc.a` and each DLL's in `modules/`, with
-   `-Wl,-u,NAME_rc32_mod` for each of d3dx9_42, d3dcompiler_42 and bink2w32 that is there. `LP_LIBS` is the folder with
-   this tree's libraries.
+   `lp-host.o` and `lp-crt.o` and the home's `build/lp/game/obj/libgame_rc.a`. A home whose build has DLLs in `modules/`
+   can take their archives too, with `-Wl,-u,NAME_rc32_mod` for each of d3dx9_42, d3dcompiler_42 and bink2w32.
+   Microsoft's msvcr100 and msvcp100 go in the place of `lp-crt.o`. `LP_LIBS` is the folder with this tree's libraries.
 2. **The input.** The saves were a copy of a Mac game profile, whose input is the cable. The run then stayed at the
    tuner, as Skip Tuner and Return didn't pass it. On the main menu, Control is Path/Input. Down goes to the Input row,
    and Left from DIRECT CONNECT to DISCONNECTED. Esc leaves it, and the saves keep it:
@@ -1612,8 +1618,10 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
     changes.
   - `LICENSE`, `THIRD_PARTY_NOTICES.md` and `VERSION`
   - `COPYING.LGPLv2.1`: FFmpeg's licence, for the FFmpeg in `usr/lib/rs-rearmed/libRSBink.so`
+  - `wine-c-runtime/`: the licences of Learn & Play's C runtime, `usr/lib/rs-rearmed/learn-play/lp-crt.o` (not released)
 
-  It carries nothing of the game. FFmpeg's source and its two patches are beside the AppImage, not in it.
+  It carries nothing of the game. FFmpeg's source and its two patches are beside the AppImage, not in it. So are Wine's
+  source, its patch and `lp-crt.tar.xz` in a release (`tools/release/linux.sh`).
 - **It starts**: on a host with FUSE, run `./RS_Re-ARMed-<version>-x86_64.AppImage status`. Without FUSE, as in a
   container, `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract` unpacks it into `squashfs-root/`. Then
   `squashfs-root/AppRun status` must run, and `ls squashfs-root/usr/share/rs-rearmed` shows the files above.

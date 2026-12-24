@@ -344,7 +344,7 @@ class TestRedist(Base):
 
 
 class TestNativeDlls(Base):
-    """The DLLs that native code of the program stands in for: not fetched and not built on Linux, unless asked for."""
+    """The DLLs that something else stands in for: not fetched and not built on Linux, unless asked for."""
 
     @contextlib.contextmanager
     def on(self, platform, **switches):
@@ -356,7 +356,10 @@ class TestNativeDlls(Base):
 
     def test_linux_leaves_them_out(self):
         with self.on("linux"):
-            self.assertEqual([m[0] for m in lp_build.modules()], ["msvcr100", "msvcp100"])
+            self.assertEqual(lp_build.modules(), [])
+            self.assertEqual(Redist(self.fx.cfg, self.out, self.fx.steam).dlls, [])
+        with self.on("linux", LP_MSCRT="1"):
+            self.assertEqual([m[0] for m in lp_build.modules()], list(lp_build.CRT))
             log = self.redist()
         self.assertEqual(sorted(os.listdir(self.out)), ["msvcp100.dll", "msvcr100.dll"])
         self.assertNotIn("directx", log)  # (Microsoft's largest download)

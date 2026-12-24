@@ -120,7 +120,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `build-from-git.sh`: gets the source with git and builds the AppImage in a container
   - `test_rs_install.py`: the setup's tests
 - `lp/`: Learn & Play's program (new in 1.24.0). It is built without the game, as one object (`lp-host.o`). The setup
-  links that with the translated game (`lp-link.sh`).
+  links that with the translated game (`lp-link.sh`) and with `lp-crt.o`, the game's C runtime, which is Wine's (not
+  released; [its page](../win-x86/crt/wine/README.md)).
   - `lp.mk`: `make lp` and `lp-check`
   - `lp_host.c`: its home and start
   - `lp_window.c`: its SDL 3 window
@@ -173,6 +174,7 @@ The build compiles these from the shared tree, unchanged:
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)
 - `shims/steam`, `shims/opengl` and `shims/cg`
 - `shims/bink`, over FFmpeg, for both games' videos (`libRSBink.so`)
+- `win-x86/crt/wine`, for Learn & Play's C runtime (`lp-crt.o`), made in a container of its own
 
 ## Build and run
 

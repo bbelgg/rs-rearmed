@@ -850,6 +850,13 @@ appdir: all gl lp $(APP_MAC)
 	mkdir -p $(APPLIB)/learn-play
 	strip --strip-debug -o $(APPLIB)/learn-play/lp-host.o $(LPDIR)/lp-host.o
 	install -m 755 lp/lp-link.sh $(APPLIB)/learn-play/
+ifneq ($(LP_CRT),)
+	@# and its C runtime, which is Wine's, with the licences' texts and what says where the source is
+	strip --strip-debug -o $(APPLIB)/learn-play/lp-crt.o $(LP_CRT_O)
+	mkdir -p $(APPSHARE)/wine-c-runtime
+	for f in README.txt COPYING.LIB LICENSE AUTHORS COPYRIGHT.musl; do \
+	    install -m 644 $(LP_CRT_DIR)/lp-crt/$$f $(APPSHARE)/wine-c-runtime/ || exit 1; done
+endif
 	@# with the sysroot for the compiler the setup downloads where the PC has none, only when asked (LP_SYSROOT=1): it
 	@# is Ubuntu's C library, gcc's runtime and ALSA's library, which THIRD_PARTY_NOTICES.md doesn't list yet, so a
 	@# release leaves it out (docs/linux/details/PLAN.md)

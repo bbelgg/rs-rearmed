@@ -34,7 +34,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | The window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE`, and the resolution a resized window asks for. |
 | iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | The part of the iPhone and iPad build that needs no game, for the device and the simulator (below). |
 | CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-times N] [-eh OUT/eh.dll]` | The translated CRT without the game, and every native override against it (below). |
-| CRT pair | `win-x86/crt/tests/pair.py lp-crt.tar.xz OUT`; on Linux `make -C linux check-lp-crt` | (not released) Whether Wine's C runtime ([win-x86/crt/wine](../../win-x86/crt/wine/README.md)) answers as Microsoft's does (below). |
+| CRT pair | `win-x86/crt/tests/pair.py lp-crt.tar.xz OUT`; on Linux `make -C linux check-lp-crt` | (not released) Whether Linux's C runtime, Wine's ([win-x86/crt/wine](../../win-x86/crt/wine/README.md)), answers as Microsoft's does (below). |
 | CRT maker | `python3 -m unittest discover -s win-x86/crt/wine -p 'test_*.py'` | (not released) What makes that pair, with no Wine and no compiler: the export lists, and what the translator refuses. |
 | Native D3DX | `test_d3dx`, in the suite of `win-x86/shims/tests` above | Matrices, constant tables, and a compiled effect made by the test: its descriptions, what a pass sets, a preshader, and the file damaged 62,000 ways, under the address sanitizer. |
 | Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
@@ -133,7 +133,8 @@ The rows marked "below" check this:
   - It runs twice, the second time with the native functions on top. They mustn't change a line.
   - The seam must have every import that the pair uses, and a runtime error must get its message box.
   - The C++ cases need clang, `lld-link` and capstone. Without them that half is left out, and the test says so.
-  - `make -C linux check` runs it when there is a pack: `build/crt/lp-crt.tar.xz`, or `LP_CRT=FILE`.
+  - `make -C linux check` runs it on `lp-crt.o`, the object that the AppImage carries, where there is a pack:
+    `build/crt/lp-crt.tar.xz`, or `LP_CRT=FILE`.
 - **Native libraries** (`natives_compare`, not released). It has the program's own host part and the player's translated
   game, without the game's start. Each native function and the game's own get the same call on the same memory: the
   answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads or fills lies
@@ -179,8 +180,9 @@ The rows marked "below" check this:
 ### D3DX
 
 `d3dx_compare` holds the native D3DX to the translated DLL (new, not released). It needs a build with Microsoft's D3DX
-in it (`LP_BUILD_D3DX=1`) and the player's own files. FILE is any file with shaders in it: the `.fxo`, `.vso`, `.pso` and
-`.cache` files of `static.psarc`, extracted with `tools/psarc_extract.py`, and the code image, which has Scaleform's.
+and C runtime in it (`LP_BUILD_D3DX=1 LP_MSCRT=1`) and the player's own files. FILE is any file with shaders in it: the
+`.fxo`, `.vso`, `.pso` and `.cache` files of `static.psarc`, extracted with `tools/psarc_extract.py`, and the code image,
+which has Scaleform's.
 
 ```sh
 make -C linux gl
@@ -1083,6 +1085,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_REARMED=0` | The game's own title logo ([INSTALL.md](details/INSTALL.md#the-title-logo)). |
 | `LP_NATIVE_D3DX=0\|1` | In a program that has Microsoft's D3DX (the Mac's; Linux's, set up with `LP_BUILD_D3DX=1`), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
 | `LP_NATIVE_BINK=0` | In a program that has both (Linux's, set up with `LP_BUILD_BINK=1`): the videos by the translated `bink2w32.dll`, instead of `libRSBink` ([DESIGN.md](DESIGN.md#video-bink)). New, not released. |
+| `LP_MSCRT=1` | Linux's setup and start: Microsoft's C runtime (msvcr100, msvcp100) in the place of Wine's ([DESIGN.md](DESIGN.md#libraries)). A setup with it downloads and translates the two. A start with it links them again, in seconds, where the build has them. Later starts keep them, until `LP_MSCRT=0` or a setup without it. With it, `LP_NATIVE_CRT=check` compares with Microsoft's functions, else with Wine's. The log's `lp: C runtime:` line says which runs. New, not released. |
 | `LP_NATIVE_MATH=0` | The CRT's math translated, instead of libm, and its `div` and `ldiv`. |
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |

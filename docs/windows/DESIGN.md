@@ -30,7 +30,7 @@ libgame_rc.a                                                     v
 | Renderer | OpenGL 2.1 + Cg on `libRSOpenGL` | Direct3D 9 on `libRSOpenGL` |
 | Audio | Wwise CoreAudio sink | Wwise on PortAudio's WASAPI, and winmm, on CoreAudio |
 | Shell | `shims/platform` (Cocoa) | `win-x86/app/lp_window.m` under a Win32 seam |
-| Libraries | native replacements (overrides) | Microsoft's DLLs, translated |
+| Libraries | native replacements (overrides) | Microsoft's DLLs, translated; on Linux Wine's C runtime, and the rest native (not released) |
 
 The gameplay is the same C++ source compiled twice, so once translated it behaves the same. Learn & Play looks like
 the PC game, drawn through the same Metal renderer.
@@ -461,12 +461,28 @@ libraries:` says which run natively, and `[rs-mods] the 7-Zip archives:` that pa
 The game needs msvcr100 and msvcp100 (VC++ 2010 SP1 x86). Where D3DX isn't native it needs d3dx9_42 and D3DCompiler_42
 too (DirectX June 2010) ([D3DX](#d3dx)).
 
-They are translated, not rewritten. The guest runs Microsoft's own stdio, locale, C++ exceptions, RTTI, iostreams and
+They are translated, not rewritten. The guest runs a real stdio, locale, C++ exceptions, RTTI, iostreams and
 `std::string`, with exactly the layouts the game's code expects. The seam is the kernel32 the game needs anyway. So the
 Mac edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) isn't needed here, on the Mac or on iOS.
 
-None of these DLLs, nor anything generated from them, is shipped. The installer takes the user's copies
-([INSTALL.md](details/INSTALL.md#install-from-a-clone)).
+**Whose they are.** On the Mac, iPhone and iPad they are Microsoft's: the user's copies, translated with the game. None
+of those, nor anything generated from them, is shipped ([INSTALL.md](details/INSTALL.md#install-from-a-clone)). On Linux
+they are Wine's (not released).
+
+**Wine's C runtime** ([win-x86/crt/wine](../../win-x86/crt/wine/README.md)). Wine has the two DLLs as open source, with
+the same exports and layouts. They are built once for the project, cut to the names that something asks for, and
+translated: 1,075 functions, where Microsoft's two have 6,196.
+
+- **The AppImage carries them compiled**, as `lp-crt.o`, with the two DLLs in it. The runtime maps those from the
+  program as it maps a file. The setup only links it, and gets nothing of Microsoft's.
+- **They answer as Microsoft's do**, but for [small things](../../win-x86/crt/wine/README.md#what-differs-from-microsofts).
+  `pair.py` asks both for what the game imports ([TESTING.md](TESTING.md#tests-in-the-repository)). The native functions
+  below lie on top of either.
+- **Names of files** are the disk's bytes, for these functions as for the seam's narrow ones. Wine's own would read them
+  in Windows' code page 1252, and a song with an "ö" in its name would be missing.
+- **`LP_MSCRT=1`** at a Linux setup builds with Microsoft's instead, to compare. It works at a start too, where the
+  build has them: after such a setup, or in a home that 1.24.0 set up. It holds until `LP_MSCRT=0`. The log's
+  `lp: C runtime:` line says which runs.
 
 **Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`). The note detection calls `_CIpow`
 four times per spectrum element. So every math export the five images import runs on the host's libm, with the CRT's
@@ -1209,7 +1225,7 @@ editions and the parts both share. Neither touches the Mac game install or its s
      pinned. This is the only network access besides Steam.
 
    `/usr/bin/tar` unpacks the cabinets. Every DLL's SHA-256 is checked. D3DCompiler_42 is written rebased.
-   Linux's setup takes msvcr100 and msvcp100 alone, so it has no use for the DirectX redistributable (96 MB).
+   Linux's setup takes none of them ([Libraries](#libraries)), and leaves the step out.
 5. **The code image**, from the first of:
    - a capture folder, when one is given (`lp_image.py`);
    - the pinned image an earlier run made;
@@ -1248,9 +1264,10 @@ edition's ([Mac design](../mac/DESIGN.md#installer-and-build)).
 **On x86-64 Linux** (new in 1.24.0) the Linux edition's setup takes the same steps with the same tools
 ([Linux design](../linux/DESIGN.md#installer-and-build)). What differs:
 
-- `cab.py` reads the cabinets, as GNU tar can't.
+- It gets no DLLs of Microsoft's (not released). With `LP_MSCRT=1` or `LP_BUILD_D3DX=1`, `cab.py` reads the cabinets, as
+  GNU tar can't.
 - `linux/install/lp_build_linux.py` is in the place of step 6. It has `lp_build.py`'s units and keys, compiled by the
-  player's clang or gcc and linked with the AppImage's `lp-host.o`.
+  player's clang or gcc and linked with the AppImage's `lp-host.o` and C runtime (`lp-crt.o`).
 - The setup's Settings and switches page writes `learn-play/settings.env` and `options.env`, as the Mac sheet does. On
   Linux `lp_settings.c` also takes four of that edition's sound switches from them (`lp_linux_options_keys`). It reads
   two more of that edition's switches only for the log.

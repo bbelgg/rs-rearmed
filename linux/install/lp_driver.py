@@ -5,10 +5,11 @@ is all they share.
 
     python3 -I lp_build_linux.py build WORK --image EXE --dlls DIR --game DIR --py PYTHON --host DIR --tools DIR
                                      [--jobs N] [--progress-lines]
-        the game's code image EXE (the setup's, checked against target.toml's image_sha256) and the DLLs in DIR
-        (msvcr100, msvcp100: lp_install.py redist; D3DX's two with LP_BUILD_D3DX=1) translated, compiled with the
-        player's clang, else gcc, else a pinned clang it downloads once into --tools, and linked with --host's
-        lp-host.o by its lp-link.sh. --game: the copy of the game files (learn-play/game). --py: a Python with
+        the game's code image EXE (the setup's, checked against target.toml's image_sha256) translated, compiled with
+        the player's clang, else gcc, else a pinned clang it downloads once into --tools, and linked with --host's
+        lp-host.o and lp-crt.o by its lp-link.sh. So are the DLLs that lp_build.modules has: none, unless asked for or
+        where --host has no lp-crt.o (choose_crt). --dlls: the folder with those of Microsoft's (lp_install.py redist).
+        --game: the copy of the game files (learn-play/game). --py: a Python with
         win-x86/install/requirements.txt's packages (the setup's). Resumable; each translation is kept by its key.
         Makes WORK/out/rs2014_lp (the program), WORK/out/lp_game.exe (the image it runs) and WORK/out/dlls/ (the DLLs
         it loads), and keeps in WORK what a relink needs.
@@ -22,7 +23,7 @@ is all they share.
     Both: exit 0 done, 1 failed (said on stdout), 130 stopped; with --progress-lines, "progress F LABEL" lines and
     the rest as lines to show (gamefiles.Progress's format), as the setup's own steps write them.
 
---host: the folder with lp-host.o and lp-link.sh (the AppImage's usr/lib/rs-rearmed/learn-play, or the build's
+--host: the folder with lp-host.o, lp-crt.o and lp-link.sh (the AppImage's usr/lib/rs-rearmed/learn-play, or the build's
 build/linux/learn-play); the libraries the program links with (libRSOpenGL.so) are in its parent folder, which is
 LP_LIBS for lp-link.sh. --tools: <home>/learn-play/tools, where a downloaded compiler is kept between setups.
 """
@@ -34,10 +35,23 @@ EXIT_NO_LINK = 3  # relink: nothing to link from, build instead
 EXIT_REBUILD = 4  # relink: the kept archives were translated another way, build instead
 PROGRAM = "rs2014_lp"
 IMAGE = "lp_game.exe"
+CRT_PART = "lp-crt.o"  # in --host: the C runtime, Wine's, translated and compiled (win-x86/crt/wine; linux/lp/lp.mk)
 
 
 def script():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), SCRIPT)
+
+
+def choose_crt(host, microsofts=False):
+    """The C runtime a build or a link takes: --host's lp-crt.o, its path; or None for Microsoft's two DLLs, translated
+    with the game: with LP_MSCRT=1, to compare the two, and where the AppImage has no lp-crt.o. MICROSOFTS: LP_MSCRT=1
+    unless the environment says 0. LP_MSCRT then says which, for lp_build.py and for the driver when the setup starts it."""
+    asked = os.environ.get("LP_MSCRT")
+    own = os.path.join(host, CRT_PART)
+    if asked == "1" or (microsofts and asked != "0") or not os.path.isfile(own):
+        own = None
+    os.environ["LP_MSCRT"] = "0" if own else "1"
+    return own
 
 
 def build_argv(work, image, dlls, game, py, host, tools, jobs=None, lines=False):

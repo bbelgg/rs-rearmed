@@ -3,9 +3,13 @@
 (not released) Learn & Play needs Microsoft's C runtime, `msvcr100.dll` and `msvcp100.dll`. This folder makes a pair to
 stand in for it from [Wine](https://www.winehq.org)'s open source, already translated to C.
 
-**Nothing uses it yet.** Every build still translates the player's own copies of Microsoft's two DLLs. Leave the folder
-out, and nothing else changes. Whether our packages may carry Wine's code, which is under the LGPL, is for the
-maintainers to decide.
+**Linux uses it.** The AppImage carries it compiled, as one object, `lp-crt.o` (`linux/lp/lp.mk`). Learn & Play's setup
+links that with the translated game, and gets nothing of Microsoft's. The Mac, iPhone and iPad still translate the
+player's copies of Microsoft's two DLLs, until somebody has run Wine's there.
+
+**It can be left out.** Whether our packages may carry Wine's code, which is under the LGPL, is for the maintainers to
+decide. An AppImage built with `LP_MSCRT=1`, or where there is no `lp-crt.tar.xz`, has none of it. Its setup gets and
+translates Microsoft's two, as in 1.24.0. Nothing else changes.
 
 ## Make it
 
@@ -25,10 +29,28 @@ It takes one to two minutes, and a few more the first time, for the container. I
 | `COPYING.LIB`, `LICENSE`, `AUTHORS`, `COPYRIGHT.musl`, `README.txt` | The licences, and where the source is. |
 
 The same compilers make the same bytes: `--twice` makes it two times and compares. The file's SHA-256 shows whether two
-people made the same one.
+people made the same one. (The words "Microsoft Corporation" in `msvcr100.dll` are Wine's own: its version block names
+that company, as some programs look for it.) `tools/targets/win-x86/target.toml` has the one that the project's builds take
+(`lp_crt_sha256`). `linux/install/container-build.sh` makes it when it isn't in `build/crt`, or when another is there.
 
-The C is compiled as the game's is, with `-DRC_GUEST32 -DRC_MO_TSO -fno-strict-aliasing -ffp-contract=off` and the runtime's
-headers. Without `RC_MO_TSO` its threads would go wrong on arm64.
+The C is compiled as the game's is, with `-DRC_GUEST32 -DRC_MO_TSO -fno-strict-aliasing -ffp-contract=off` and the
+runtime's headers. Without `RC_MO_TSO` its threads would go wrong on arm64. `lp_crt.c` puts the two DLLs beside it in
+the object. So the program needs no file of theirs, and the code and its data can't come apart.
+
+## Put your own in
+
+Change the patch or anything else here, and make the file. Then one of these:
+
+- **Build the AppImage with it**: `LP_CRT=/path/to/lp-crt.tar.xz linux/install/container-build.sh`.
+- **Change the AppImage you have.** `make -C linux lp LP_CRT=/path/to/lp-crt.tar.xz` makes
+  `build/linux/learn-play/lp-crt.o`. Unpack the AppImage with `--appimage-extract`, put that in the place of
+  `squashfs-root/usr/lib/rs-rearmed/learn-play/lp-crt.o`, and start `squashfs-root/AppRun`.
+
+Learn & Play is linked again at its next start, in seconds. No checksum stands in the way. The log's `lp: C runtime:`
+line names Wine's version and the first figures of the file's SHA-256.
+
+**Microsoft's, to compare**: `LP_MSCRT=1` at the setup gets, translates and links them
+([Testing](../../../docs/windows/TESTING.md#diagnostics)).
 
 ## How
 
@@ -91,6 +113,8 @@ The rest:
 2. Put the version, its SHA-256 and its day in `build.sh`, the version in `README.txt`, and move the patch over. Give each
    file it changes the new date.
 3. Make it twice, and run both tests.
+4. Put the new file's SHA-256 in `tools/targets/win-x86/target.toml`, the version in `THIRD_PARTY_NOTICES.md`, and play
+   a song.
 
 ## The licence
 
@@ -98,6 +122,6 @@ Wine is under the GNU LGPL, version 2.1 or later, and so is what we change in it
 or a program made with it, has to:
 
 - say so, with the licence's text ([THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md));
-- offer the source beside the download: Wine's `wine-11.0.tar.xz` and this folder;
-- let the player put a changed one in. Their PC links the program, so a file that they made with `make.sh` can take the
-  place of ours.
+- offer the source beside the download: Wine's `wine-11.0.tar.xz` and this folder (`tools/release/linux.sh` puts the
+  tarball, the patch and `lp-crt.tar.xz` with a release's files);
+- let the player put a changed one in ([above](#put-your-own-in)).

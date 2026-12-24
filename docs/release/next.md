@@ -96,10 +96,11 @@ empties this file. -->
   Install** as usual and allow about 25 minutes. On Linux a window says so at the first start: open the installer,
   choose the game and click **Install Again**. Until then the version you had still starts. Your saves are kept.
 
-- **Learn & Play on Linux is set up in less time.** On an i7-7700 the build took 21 minutes, and 32 before.
-  Microsoft's D3DX, the game's video library and its encryption library are no longer downloaded or built: open code does
-  their work. Nor is the game's old online code, which nothing in the game reaches any more. The Mac game on arm64 Linux
-  is built without that code too. For developers, **Build the old online code too** under Advanced builds all of it.
+- **Learn & Play on Linux is set up in less time, and needs no Microsoft library.** On an i7-7700 the build took
+  21 minutes, and 32 before. Nothing is downloaded from Microsoft any more, and five libraries fewer are translated and
+  compiled on your PC: this project's own code, FFmpeg's and Wine's do their work. The game's old online code, which
+  nothing in the game reaches any more, isn't built either, and the Mac game on arm64 Linux is built without it too. For
+  developers, **Build the old online code too** under Advanced builds all of it.
 
 - **Learn & Play on an x86-64 Linux PC needs about a quarter less of the processor.** Its sound and its note detection use
   the processor's vector instructions, as on arm64.
@@ -110,7 +111,6 @@ empties this file. -->
 - **On Linux both games now have the same current open libraries**, in the place of the old copies inside each: for
   unpacking, encryption, pictures, songs and videos. Nothing looks or sounds different, and what was fixed in them since
   2012 is fixed here too.
-
 - **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
 
 - **The Mac game's videos on the Mac look as the game's own library shows them.** The picture drifted as a video went on,

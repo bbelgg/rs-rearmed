@@ -9,6 +9,7 @@ machine.
 import contextlib
 import errno
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -19,6 +20,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
 import zipfile
 from unittest import mock
 
@@ -64,6 +66,9 @@ class Base(test_rs_install.Base):
         self.libs = os.path.join(self.tmp, "lib")
         self.host = os.path.join(self.libs, "learn-play")
         write(os.path.join(self.host, "lp-host.o"), b"host 1")
+        self.crt = write(os.path.join(self.host, "lp-crt.o"), b"runtime 1")
+        for k in ("LP_MSCRT", "LP_BUILD_D3DX", "LP_BUILD_BINK"):
+            os.environ.pop(k, None)
         for n in ("libRSOpenGL.so", "libSDL3.so.0", "libRSAudioPulse.so", "libRSAudioJack.so"):
             write(os.path.join(self.libs, n), n)
         os.environ["LP_HOST_DIR"] = self.host
@@ -80,6 +85,10 @@ class Base(test_rs_install.Base):
             p = mock.patch.object(lp_install, name, value)
             p.start()
             self.addCleanup(p.stop)
+        # (on a Mac too: which of Microsoft's DLLs a build takes is Linux's here, lp_build.translated)
+        p = mock.patch.object(lp_install.lp_build, "sys", mock.Mock(wraps=sys, platform="linux"))
+        p.start()
+        self.addCleanup(p.stop)
         p = mock.patch.object(rs_lp, "python_env", lambda build, progress, **kw: sys.executable)
         p.start()
         self.addCleanup(p.stop)
@@ -112,15 +121,18 @@ class Base(test_rs_install.Base):
         self.online = os.environ.get("RS_BUILD_ONLINE")  # (what the driver, a child of the setup, is given)
         cmd, work = argv[3], argv[4]
         program, image, dlls = lp_driver.out_files(work)
+        fetched = argv[argv.index("--dlls") + 1] if cmd == "build" else dlls
         if cmd == "build":
             write(image, read(argv[argv.index("--image") + 1]))
-            for f in os.listdir(argv[argv.index("--dlls") + 1]):
+            for f in os.listdir(fetched) if os.path.isdir(fetched) else ():
                 if f.endswith(".dll"):
                     write(os.path.join(dlls, f), b"dll")
         elif not os.path.isfile(image):
             return lp_driver.EXIT_NO_LINK
-        write(program, b"program linked with " + read(os.path.join(argv[argv.index("--host") + 1], "lp-host.o"))
-              .encode())
+        host = argv[argv.index("--host") + 1]
+        crt = lp_driver.choose_crt(host)
+        write(program, ("program linked with %s and %s" % (read(os.path.join(host, "lp-host.o")),
+                                                          read(crt) if crt else "Microsoft's")).encode())
         return 0
 
     def args(self, **kw):
@@ -136,17 +148,18 @@ class Base(test_rs_install.Base):
 class Setup(Base):
     def test_from_steams_download_to_an_installed_program(self):
         self.windows_game(self.depot)
-        self.fx.install_steam_redist()
-        self.assertEqual(self.setup(), 0)
+        with mock.patch.object(lp_install, "download", side_effect=AssertionError("asked Microsoft")):
+            self.assertEqual(self.setup(), 0)
         image = os.path.join(self.lp, "image")
-        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1")
+        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1 and runtime 1")
         self.assertEqual(read(os.path.join(image, "lp_game.exe")), "the code image")
-        self.assertEqual(sorted(os.listdir(os.path.join(image, "dlls"))),
-                         ["msvcp100.dll", "msvcr100.dll"])  # (D3DX is the program's own: lp_build.NATIVE)
+        self.assertEqual(os.listdir(os.path.join(image, "dlls")), [])  # (nothing of Microsoft's: lp_build.NATIVE)
+        self.assertNotIn("Microsoft", sys.stdout.getvalue())
         for n in ("libRSOpenGL.so", "libSDL3.so.0", "libRSAudioPulse.so", "libRSAudioJack.so"):
             self.assertEqual(read(os.path.join(image, n)), n)  # the sound servers' modules beside the program
         with open(os.path.join(image, ".linked")) as f:
-            self.assertEqual(json.load(f)["host"], sha(b"host 1"))
+            self.assertEqual({k: v for k, v in json.load(f).items() if k in ("host", "crt")},
+                             {"host": sha(b"host 1"), "crt": sha(b"runtime 1")})
         # the home as the Mac's
         self.assertEqual(read(os.path.join(self.lp, "game-dir")), os.path.join(self.lp, "game") + "\n")
         for sub in ("userdata", "steam", "logs"):
@@ -203,16 +216,29 @@ class Setup(Base):
         # and not the Mac game's, which its own setup adds
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "data", "applications", "rs-rearmed.desktop")))
 
-    def test_the_dlls_from_microsoft_when_steam_has_none(self):
+    def test_microsofts_c_runtime_when_asked_or_when_there_is_no_other(self):
         self.windows_game(self.depot)
+        os.environ["LP_MSCRT"] = "1"
         self.setup()
-        self.assertIn("Microsoft's vcredist_x86.exe", sys.stdout.getvalue())
-        self.assertEqual(len(os.listdir(os.path.join(self.lp, "image", "dlls"))), 2)
+        self.assertIn("Microsoft's vcredist_x86.exe", sys.stdout.getvalue())  # (Steam has none here)
+        image = os.path.join(self.lp, "image")
+        self.assertEqual(sorted(os.listdir(os.path.join(image, "dlls"))), ["msvcp100.dll", "msvcr100.dll"])
+        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1 and Microsoft's")
+        self.assertEqual(rs_lp.linked(self.lp)["crt"], rs_lp.MICROSOFTS)
+        os.environ.pop("LP_MSCRT")
+        self.setup()  # Install Again
+        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1 and runtime 1")
+        self.assertFalse(os.path.exists(os.path.join(self.lp, "build", "dlls")))  # (nor are its copies left)
+        os.environ.pop("LP_MSCRT")
+        os.remove(self.crt)  # an AppImage made without it
+        self.setup()
+        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1 and Microsoft's")
+        self.assertNotIn("crt", rs_lp.linked(self.lp))
 
     def test_microsofts_d3dx_when_asked(self):
         self.windows_game(self.depot)
         self.fx.install_steam_redist()
-        with mock.patch.dict(os.environ, {"LP_BUILD_D3DX": "1"}):
+        with mock.patch.dict(os.environ, {"LP_BUILD_D3DX": "1", "LP_MSCRT": "1"}):
             self.setup()
         self.assertEqual(sorted(os.listdir(os.path.join(self.lp, "image", "dlls"))),
                          ["D3DCompiler_42.dll", "d3dx9_42.dll", "msvcp100.dll", "msvcr100.dll"])
@@ -639,9 +665,35 @@ class Start(Base):
         self.run_()
         self.assertEqual(self.built[0][3], "relink")
         image = os.path.join(self.lp, "image")
-        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 2")
+        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 2 and runtime 1")
         self.assertEqual(read(os.path.join(image, "libRSAudioPipewire.so")), "new module")
         self.assertFalse(rs_lp.relink_needed(self.lp, self.host))
+
+    def test_another_c_runtime_is_a_link(self):
+        def started(**env):
+            os.environ.pop("LP_MSCRT", None)
+            with mock.patch.dict(os.environ, env):
+                path, _, _ = self.run_()
+            self.assertTrue(all(a[3] == "relink" for a in self.built))
+            return read(path), len(self.built)
+        self.installed()
+        linked = os.path.join(self.lp, "image", ".linked")
+        st = json.loads(read(linked))
+        del st["crt"]  # an earlier version's home: Microsoft's, translated with the game
+        write(linked, json.dumps(st))
+        self.assertEqual(started(), ("program linked with host 1 and runtime 1", 1))
+        self.assertEqual(started(), ("program linked with host 1 and runtime 1", 1))
+        write(self.crt, b"a player's own runtime")
+        self.assertEqual(started(), ("program linked with host 1 and a player's own runtime", 2))
+        # Microsoft's when asked, and from then on, over an update too, until LP_MSCRT=0
+        self.assertEqual(started(LP_MSCRT="1"), ("program linked with host 1 and Microsoft's", 3))
+        self.assertEqual(started(), ("program linked with host 1 and Microsoft's", 3))
+        write(os.path.join(self.libs, "libRSOpenGL.so"), b"new")
+        self.assertEqual(started(), ("program linked with host 1 and Microsoft's", 3))
+        write(os.path.join(self.host, "lp-host.o"), b"host 2")
+        self.assertEqual(started(), ("program linked with host 2 and Microsoft's", 4))
+        self.assertEqual(started(LP_MSCRT="0"), ("program linked with host 2 and a player's own runtime", 5))
+        self.assertEqual(started(), ("program linked with host 2 and a player's own runtime", 5))
 
     def test_a_second_start_while_the_program_is_linked_again(self):
         """The first start after an update links the program again before there is a game to be found by its name: a
@@ -662,7 +714,7 @@ class Start(Base):
             return self.driver(argv, progress)
         with self.stderr():
             rs_lp.run(self.args(), execve=execve, run_child=linking)
-        self.assertEqual(started, ["program linked with host 2"])
+        self.assertEqual(started, ["program linked with host 2 and runtime 1"])
         self.assertEqual(refused, [
             "RS Re-ARMed Learn & Play is already running, or still starting. Give it a moment."] + 2 * [
             "RS Re-ARMed Learn & Play is running, or still starting: quit the game first."])
@@ -721,7 +773,7 @@ class Start(Base):
         self.assertTrue(rs_lp.libraries_changed(self.lp, self.host))
         path, _, _ = self.run_()
         self.assertEqual(self.built, [])  # (no relink: lp-host.o is the same)
-        self.assertEqual(read(path), "program linked with host 1")
+        self.assertEqual(read(path), "program linked with host 1 and runtime 1")
         self.assertEqual(read(os.path.join(self.lp, "image", "libRSOpenGL.so")), "fixed renderer")
         self.assertFalse(rs_lp.libraries_changed(self.lp, self.host))
 
@@ -732,13 +784,13 @@ class Start(Base):
         full = mock.patch.object(rs_lp, "put", side_effect=OSError(28, "No space left on device"))
         with full, self.stderr() as err:
             path, _, _ = self.run_()
-        self.assertEqual(read(path), "program linked with host 1")
+        self.assertEqual(read(path), "program linked with host 1 and runtime 1")
         self.assertIn("libraries were not put beside Learn & Play's program: [Errno 28] No space left", err.read())
         self.assertTrue(rs_lp.libraries_changed(self.lp, self.host))  # (tried again at the next start)
         write(os.path.join(self.host, "lp-host.o"), b"host 2")
         with full, self.stderr() as err:
             path, _, _ = self.run_()
-        self.assertEqual(read(path), "program linked with host 1")
+        self.assertEqual(read(path), "program linked with host 1 and runtime 1")
         self.assertIn("[lp] not linked again", err.read())
 
     def test_a_relink_with_nothing_to_link_from_says_to_install_again(self):
@@ -750,7 +802,7 @@ class Start(Base):
         with self.stderr() as err, mock.patch.object(rs_install, "tell") as tell:
             path, _, _ = self.run_()
         self.assertEqual(path, os.path.join(self.lp, "image", "rs2014_lp"))
-        self.assertEqual(read(path), "program linked with host 1")
+        self.assertEqual(read(path), "program linked with host 1 and runtime 1")
         self.assertEqual(read(os.path.join(self.lp, "image", "libRSOpenGL.so")), "libRSOpenGL.so")
         tell.assert_called_once()  # (in a window: a start from the menu has no terminal)
         self.assertIn("Open the installer, choose Game: Learn & Play and click Install Again", tell.call_args[0][0])
@@ -817,7 +869,7 @@ class Start(Base):
         with self.stderr(), mock.patch.object(rs_install, "tell") as tell:
             rs_lp.run(self.args(), execve=lambda path, argv, env: calls.append(path),
                       run_child=lambda argv, p: lp_driver.EXIT_REBUILD)
-        self.assertEqual(read(calls[0]), "program linked with host 1")
+        self.assertEqual(read(calls[0]), "program linked with host 1 and runtime 1")
         self.assertIn("Open the installer, choose Game: Learn & Play and click Install Again", tell.call_args[0][0])
 
     def test_a_failed_relink_starts_the_program_linked_before(self):
@@ -828,7 +880,7 @@ class Start(Base):
             rs_lp.run(self.args(), execve=lambda path, argv, env: calls.append(path), run_child=lambda argv, p: 1)
         tell.assert_not_called()  # (a fault of the link's, in the log: not the player's to act on)
         self.assertEqual(calls, [os.path.join(self.lp, "image", "rs2014_lp")])
-        self.assertEqual(read(calls[0]), "program linked with host 1")
+        self.assertEqual(read(calls[0]), "program linked with host 1 and runtime 1")
         self.assertIn("could not be linked again", err.read())
 
     @contextlib.contextmanager
@@ -898,6 +950,14 @@ class PythonEnv(Base):  # (Base stands in for python_env: PYENV is the real one)
         PYENV(build, gamefiles.Progress(False), wheels=[("lpfake", "https://x/lpfake.whl", digest)],
               fetch=lambda url, dest: fetched.append(url))
         self.assertEqual(len(fetched), 1)  # there already: nothing fetched
+
+    def test_no_network_is_said_in_a_line(self):
+        for why in (urllib.error.URLError(OSError(101, "Network is unreachable")), http.client.IncompleteRead(b""),
+                    urllib.error.HTTPError("https://x/w.whl", 503, "Service Unavailable", {}, None)):
+            with self.assertRaises(rs_install.Failure) as e:
+                PYENV(os.path.join(self.tmp, "build"), gamefiles.Progress(False), wheels=[("lpfake", "https://x/w.whl", "0" * 64)],
+                      fetch=mock.Mock(side_effect=why))
+            self.assertRegex(str(e.exception), r"could not download https://x/w\.whl \(.*(unreachable|IncompleteRead|503).*\); check the network")
 
     def test_a_wheel_not_the_one_pinned(self):
         whl, _ = self.wheel({"lpfake/__init__.py": ""})

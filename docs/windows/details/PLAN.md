@@ -572,11 +572,13 @@ Being looked into, with no promise of if or when:
   (about 19 frames a second at 1920x1080), Steam on Fedora Asahi Remix, and mods, which need an arm64 build.
 - **Wine's C runtime in place of Microsoft's** (not released). `win-x86/crt/wine` makes `msvcr100` and `msvcp100` from
   Wine's source, already translated, and `win-x86/crt/tests/pair.py` compares their answers with Microsoft's
-  ([its page](../../../win-x86/crt/wine/README.md)). Nothing uses them yet. Left:
-  - whether our packages may carry Wine's code, which is under the LGPL: the maintainers' decision;
-  - the builds: the file's checksum in `target.toml`, its C compiled and linked in the place of Microsoft's two, and
-    `LP_MSCRT=1` to build with Microsoft's;
-  - arm64 Linux, the Mac, iPhone and iPad: each keeps Microsoft's pair until somebody has played with Wine's there.
+  ([its page](../../../win-x86/crt/wine/README.md)). The Linux AppImages carry them, for x86-64 and arm64. Left:
+  - whether our packages may carry Wine's code, which is under the LGPL: the maintainers' decision. An AppImage without
+    it takes Microsoft's pair by itself;
+  - the Mac, iPhone and iPad keep Microsoft's pair until somebody has played with Wine's there. What that takes: the
+    installer app carries `lp-crt.tar.xz`, `lp_build.py` compiles its C and `lp_crt.c` and links them in the place of
+    the two modules, off until then;
+  - a run on an arm64 Linux PC ([Linux plan](../../linux/details/PLAN.md#status)).
 - **One code base for both games**: what is shared, and what is still written twice, is in the
   [Mac plan](../../mac/details/PLAN.md#next-work).
 
@@ -602,7 +604,8 @@ Being looked into, with no promise of if or when:
   the network guard in the process.
 - **A 32-bit guest in a reserved 4 GB window.**
 - **Microsoft's DLLs translated, or replaced by the little the game uses of them.** The C and C++ libraries are
-  translated, as the game relies on their data's layout. There, native overrides are only for functions with plain
+  translated, as the game relies on their data's layout: Microsoft's, or on Linux Wine's, which has the same (not
+  released). There, native overrides are only for functions with plain
   contracts: the CRT's math, its memory functions and `strchr`, its string formatting, and (not released) its strings,
   numbers from text, calendar, sorting and paths ([DESIGN.md](../DESIGN.md#libraries)). What shares state inside
   msvcr100 stays translated. D3DX has a plain contract throughout, and the game uses 12 of its functions. So it is

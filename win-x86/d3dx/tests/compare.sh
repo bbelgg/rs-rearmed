@@ -4,9 +4,9 @@
 #
 #   compare.sh <modules folder> <build/linux> <out dir> [d3dx_compare's arguments]
 #
-# The modules folder is that of a Learn & Play build with Microsoft's D3DX in it (LP_BUILD_D3DX=1;
-# <home>/learn-play/build/lp/modules, or build_modules.sh's), and build/linux has the renderer (make -C linux gl). It
-# draws nothing: the D3D9 layer's device is an offscreen one.
+# The modules folder is that of a Learn & Play build with Microsoft's D3DX and C runtime in it (LP_BUILD_D3DX=1
+# LP_MSCRT=1; <home>/learn-play/build/lp/modules, or build_modules.sh's), and build/linux has the renderer (make -C linux
+# gl). It draws nothing: the D3D9 layer's device is an offscreen one.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)

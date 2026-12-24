@@ -32,7 +32,7 @@ At run time `rs2014_lp`:
 
 An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`). On Linux those are D3DX's and
 Bink's too: d3dx9_42, D3DCompiler_42 and bink2w32 are not in the build (`LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` put them
-in).
+in). Its msvcr100 and msvcp100 are Wine's (`LP_MSCRT=1` puts Microsoft's in).
 
 ## Components
 
@@ -82,8 +82,8 @@ in).
 - `app/`: `lp_main.c` loads, binds, starts and runs the game. `lp_window.m` and `lp_screen.c` make the window
   and its rules. `lp_settings.c` reads `settings.env`, `options.env` and the copy's `steam.env`.
 - `crt/`, `d3dx/`, `bink/`: the CRT, D3DX and Bink probes, which run the DLLs without the game.
-- `crt/wine/`: makes a C runtime from Wine's source, for Microsoft's two DLLs ([its page](crt/wine/README.md)). Nothing uses
-  it yet.
+- `crt/wine/`: makes a C runtime from Wine's source, in the place of Microsoft's two DLLs
+  ([its page](crt/wine/README.md)). Linux links it (not released); the Mac doesn't yet.
 - `test/`: the host tests of the D3D9 layer and the window rules. The seam's tests are in `shims/tests`,
   `shims/audio/tests`, `shims/steam/tests` and `online/tests`.
 

@@ -131,8 +131,9 @@ native code that calls the game's bootstrap and per-frame entry points.
 **Learn & Play.** arm64 macOS leaves the low 4 GB unmapped. So reserve one 4 GB window, and address all guest memory
 as `base + (uint32_t)addr`. Everything the guest points at lives inside it. Then:
 
-- Translate the DLLs the game loads (msvcr100, msvcp100, d3dx9_42, D3DCompiler_42, bink2w32), rather than
-  reimplementing them: the game relies on their exact data layouts. Take Microsoft's from the user's own Steam
+- Translate the DLLs the game loads (msvcr100, msvcp100, d3dx9_42, D3DCompiler_42, bink2w32), rather than reimplementing
+  them: the game relies on their exact data layouts. (Wine's msvcr100 and msvcp100 have the same layouts, and can take
+  the place of Microsoft's: [how](../win-x86/crt/wine/README.md).) Take Microsoft's from the user's own Steam
   redistributables or from Microsoft's installers, and `bink2w32.dll` from the game folder. Load each at a fixed base,
   rebase any that collide, and run `DllMain` in dependency order. The game uses so little of D3DX that its two DLLs can
   be written instead ([what it uses](windows/DESIGN.md#d3dx)), and FFmpeg's decoder can take the place of `bink2w32.dll`

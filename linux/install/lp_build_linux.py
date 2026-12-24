@@ -7,16 +7,18 @@ they agree on, and installs what it makes.
 
     lp_build_linux.py build WORK --image EXE --dlls DIR --game DIR --py PYTHON --host DIR --tools DIR [--jobs N]
                             [--progress-lines]
-        the game's code image EXE and the Microsoft DLLs in DIR translated, compiled and linked with --host's
-        lp-host.o by its lp-link.sh into WORK/out: rs2014_lp (the program), lp_game.exe (the image it runs), dlls/
-        (the DLLs it loads). --game: the copy of the game files (Bink 2's DLL is read from it). --py: a Python with
-        win-x86/install/requirements.txt's packages. --host: the folder with lp-host.o, lp-link.sh and sysroot/ (the
+        the game's code image EXE translated, compiled and linked with --host's lp-host.o and lp-crt.o, its C runtime,
+        by its lp-link.sh into WORK/out: rs2014_lp (the program), lp_game.exe (the image it runs), dlls/ (the DLLs it
+        loads, if any). --dlls: Microsoft's DLLs, for a build that translates any (below). --game: the copy of the game
+        files (Bink 2's DLL is read from it). --py: a Python with win-x86/install/requirements.txt's packages. --host:
+        the folder with lp-host.o, lp-crt.o, lp-link.sh and sysroot/ (the
         AppImage's usr/lib/rs-rearmed/learn-play, or the repository's build/linux/learn-play), whose parent has the
         libraries the program links with. --tools: where a downloaded compiler is kept (<home>/learn-play/tools).
         Resumable: each translation is keyed by the SHA-256 of its input and of the translator, and one whose key
         matches is not redone. Then the build's intermediates are deleted but WORK/out, the translated libraries and
-        what a relink needs (LP_KEEP_BUILD=1 keeps everything). A DLL that the program has native code in the place of
-        is not in it (lp_build.NATIVE has them, and the switch for each that puts it in, to compare the two).
+        what a relink needs (LP_KEEP_BUILD=1 keeps everything). A DLL that the program has something else in the place of
+        is not in it (lp_build.NATIVE has them, and the switch for each that puts it in, to compare the two:
+        LP_MSCRT=1 for Microsoft's C runtime, which a build whose --host has no lp-crt.o takes too).
     lp_build_linux.py relink WORK --host DIR --tools DIR [--progress-lines]
         WORK/out's program linked again from the translated libraries the last build kept, with --host's lp-host.o:
         the link alone, in seconds, whatever compiler or Python the PC has now (any that links; none is downloaded).
@@ -73,6 +75,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = HERE if os.path.isfile(os.path.join(HERE, "win-x86", "install", "lp_build.py")) else \
     os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "play-native"))
+sys.path.insert(0, HERE)
+import lp_driver  # noqa: E402
 
 EXE = "rs2014_lp"
 # The repository's files the build reads (lp_build.py, the translator, the runtime's headers, the target's tables);
@@ -521,6 +525,11 @@ def use_compiler(c):
 
 # --- the build -----------------------------------------------------------------------------------------------
 
+def module_library(work, name):
+    """The translated library of a DLL in WORK."""
+    return os.path.join(work, "modules", name, "obj", "libgame_rc.a")
+
+
 def linux_builder(lp_build):
     class LinuxBuilder(lp_build.Builder):
         """lp_build.Builder with Linux's last step: lp-link.sh, not build.sh, and no Metal shaders."""
@@ -543,12 +552,13 @@ def linux_builder(lp_build):
         def app(self):
             out = os.path.join(self.work, "out")
             os.makedirs(os.path.join(out, "dlls"), exist_ok=True)
-            # the game first, then each DLL whose library is there; those the program can do without are weak in
-            # lp_main.c, so named (-u) to be taken from their archives
-            libs = {n: os.path.join(self.work, "modules", n, "obj", "libgame_rc.a") for n, _, _ in lp_build.MODULES}
+            # the game first, then the C runtime (the AppImage's object, or Microsoft's two), and each other DLL whose
+            # library is there; those are weak in lp_main.c, so named (-u) to be taken from their archives
+            crt = lp_driver.choose_crt(self.host)
+            libs = {n: module_library(self.work, n) for n, _, _ in lp_build.MODULES if not (crt and n in lp_build.CRT)}
             there = [n for n in libs if os.path.isfile(libs[n])]
-            args = [os.path.join(self.work, "game", "obj", "libgame_rc.a")] + [libs[n] for n in there] + \
-                ["-Wl,-u,%s_rc32_mod" % n for n in there if n in lp_build.NATIVE]
+            args = [os.path.join(self.work, "game", "obj", "libgame_rc.a")] + ([crt] if crt else []) + \
+                [libs[n] for n in there] + ["-Wl,-u,%s_rc32_mod" % n for n in there if n not in lp_build.CRT]
             exe = os.path.join(out, EXE)
             env = dict(os.environ, LP_LIBS=os.path.dirname(os.path.abspath(self.host)))
             os.makedirs(self.logs, exist_ok=True)
@@ -621,6 +631,8 @@ class Run:
 
     def build(self, image, dlls, game, py, jobs=None):
         lpb = self.lp_build
+        crt = lp_driver.choose_crt(self.host)
+        self.say("  the C runtime: %s" % ("Wine's (%s)" % crt if crt else "Microsoft's, translated with the game"))
         without = lpb.left_out()
         rec = {"image": os.path.abspath(image), "dlls": os.path.abspath(dlls), "game": os.path.abspath(game),
                "py": py, "without": without, "abi": abi_key(lpb, without)}
@@ -707,6 +719,10 @@ def relink(work, host, tools, progress=None, say=say_nothing, **kw):
     run = Run(work, host, tools, progress, say, **kw)
     try:
         if rec.get("abi") != abi_key(run.lp_build, rec.get("without") or ()):
+            return EXIT_REBUILD
+        if not lp_driver.choose_crt(run.host) and \
+                not all(os.path.isfile(module_library(work, n)) for n in run.lp_build.CRT):
+            say("  Microsoft's C runtime is not in what was built here (a setup with LP_MSCRT=1 puts it in)")
             return EXIT_REBUILD
         run.link(rec)
     finally:

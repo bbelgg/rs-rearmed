@@ -341,10 +341,12 @@ Code's `/release` follows them.
 - Linux, on Linux alone (x86-64 or arm64): [docs/linux/INSTALL.md](docs/linux/details/INSTALL.md#build-by-hand).
   `make -C linux all` builds the program into `build/linux`, with the library of Learn & Play's videos (the Mac game's
   is the game's own), and `make -C linux gl` the renderer's and Cg's libraries;
+  `win-x86/crt/wine/make.sh` makes Learn & Play's C runtime of Wine's source (`build/crt/lp-crt.tar.xz`; without it the
+  program is made for Microsoft's);
   `linux/install/container-build.sh` (`container-build.sh aarch64` for arm64) builds the AppImage in a container of
-  Ubuntu 22.04, and `linux/install/build-from-git.sh` does the whole of it from git. None of
-  these builds has anything of a game in it. On x86-64 the Mac game is not translated: its code runs as it is. Learn &
-  Play, and the Mac game on arm64, are translated and compiled on the player's PC by the installer's setup
+  Ubuntu 22.04, after that runtime where it isn't there, and `linux/install/build-from-git.sh` does the whole of it from
+  git. None of these builds has anything of a game in it. On x86-64 the Mac game is not translated: its code runs as it
+  is. Learn & Play, and the Mac game on arm64, are translated and compiled on the player's PC by the installer's setup
   (`linux/install/rs_lp.py`, `rs_mac.py`).
 - iPhone and iPad (the Mac and Learn & Play editions): `ios/build_mac.sh` and `ios/build_lp.sh` (`device` or
   `simulator`), then `ios/deploy_mac.sh` and `ios/deploy_lp.sh` to put the app, the game files and the saves on it,

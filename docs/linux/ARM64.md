@@ -253,7 +253,8 @@ AppImage without the part, which offers Learn & Play alone.
 - **At each start** the program is linked again when `mac-host.o` changed, with its lines in `logs/relink.log`. Only the
   libraries are copied again when they alone changed.
   - A window says to install again when a relink has nothing to link from, or when the archive was made against another
-    translator, tables, runtime headers, override modules or build options (exit 3 or 4).
+    translator, tables, runtime headers, override modules or build options (exit 3 or 4). A change of the headers that
+    arm64's compiler doesn't see, such as one for x86-64, doesn't count.
   - Any failure starts the program built before.
 - **Mods** load from `<home>/mods` as on x86-64. The network guard and its filter are in `mac-host.o`.
 

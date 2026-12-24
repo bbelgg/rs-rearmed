@@ -1810,6 +1810,9 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
       guitar a tenth of a second earlier, all but the first note had the same answer in four runs, two of each build.
   - **What it saves**: the whole game took 65% of a core in the song, and 100% before
     ([Performance](details/PERFORMANCE.md#learn--plays-route)).
+  - **An update** from 1.24.0, by the setup's own steps on that PC: 56 of the 345 files compiled, and the objects those
+    of a build from nothing. It took 22 minutes at three jobs, most of it the translation, and less than a quarter of a
+    whole build's processor time.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

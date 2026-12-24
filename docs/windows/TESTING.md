@@ -44,6 +44,8 @@ The rows marked "below" check this:
     `file://` downloads.
   - The steps checked include the build with a fake translator and compiler, the app's copy of the game files
     (`game-copy`, `game-refresh`), the app bundle, and cleaning.
+  - What a change of the runtime's headers compiles again (`TestHeaders`), with the compiler that is there: the
+    library is then the one a build from nothing makes, byte for byte.
   - The committed harvester is checked against its SHA-256.
   - `LP_REDIST_REAL=1` also extracts the real DLLs from this Mac's Steam. `LP_GAME_REAL=<depot folder>` checks a real
     download.

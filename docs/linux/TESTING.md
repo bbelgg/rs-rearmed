@@ -616,7 +616,7 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - `settings.env` and `options.env`, read and written as the launchers have them
 - **`test_lp_build_linux.py`** (ctest `linux.lp_build`; new in 1.24.0) checks Learn & Play's build driver, with no game
   and no compile:
-  - the copy of the build's tools
+  - the copy of the build's tools, and which runtime headers it has after an update
   - the compiler's choice: `$LP_CC`, clang, gcc, the recorded one, and the pinned clang with the sysroot. Without a
     sysroot there is no download.
   - the pinned clang's download, from a small archive the test makes: a partial one finished, another file refused

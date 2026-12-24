@@ -106,6 +106,9 @@ TSO_ALL = "100000000-110000000"
 TRANSLATE_CFLAGS = "-w -DRC_ABI_TRUST"
 OPT = "-O2"
 PASSES = 8
+# The headers its C includes (the game's parts, their table, the thunks), and how it is compiled: the parts, the rest
+INCLUDES = ("rc_gen.h", "rc_hook.h")
+FLAGS = (("-DRC_ABI_TRUST", "-DRC_MO_TSO"), ("-DRC_ABI_TRUST",))
 # The thunks as the Mac's app compiles them (tools/ws7/recomp/app/build.sh), position independent as the program is
 THUNK_CFLAGS = ["-fPIE", "-O2", "-g", "-fno-strict-aliasing", "-ffp-contract=off", "-w", "-DRC_ABI_TRUST"]
 # What the program loads from its own folder: the Steam library, the renderer's and Cg (src/imports.c), the renderer's
@@ -928,9 +931,10 @@ class Run:
             raise BuildError("another build of the Mac game is running in %s" % self.work)
         try:
             self.kit = os.path.join(self.work, "kit")
-            lbl.copy_kit(self.kit, ROOT, kit=KIT)
+            lbl.copy_kit(self.kit, ROOT, kit=KIT, headers=False)
             self.compiler = choose_compiler(self.work, os.path.abspath(tools), self.host, self.kit, fetch,
                                             self.progress, say, runner, fetcher)
+            lbl.kit_headers(self.kit, lp_build_at(self.kit), ROOT, cc=self.compiler.cc, include=INCLUDES, flags=FLAGS)
         except BaseException:
             self.lock.close()
             raise

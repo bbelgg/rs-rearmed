@@ -32,6 +32,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -39,6 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 RECOMP = os.path.join(ROOT, "tools", "ws7", "recomp")
+RUNTIME = os.path.join(RECOMP, "runtime")
 WINBUILD = os.path.join(ROOT, "win-x86", "build")
 APP_NAME = "RS Re-ARMed Learn & Play"
 ORIGINAL_NAME = "Rocksmith 2014 Learn & Play"  # RS_REARMED=0: the game's own Dock and menu name
@@ -108,10 +110,145 @@ def compiler_version():
     return _cc_version[0]
 
 
-def compiler_hash():
-    """What compiling the generated C depends on besides the C: the runtime headers and the compiler."""
-    return tree_hash(files_in(os.path.join(RECOMP, "runtime"), (".h",))) + hashlib.sha256(
+def compiler_hash(headers=None):
+    """What compiling the generated C depends on besides the C: the runtime headers (or HEADERS) and the compiler."""
+    return headers_hash(runtime_headers() if headers is None else headers) + hashlib.sha256(
         compiler_version().encode()).hexdigest()
+
+
+# --- what a change of the runtime's headers reaches --------------------------------------------------------
+#
+# Every generated file includes all of the runtime's headers and uses few of their helpers. So after a change of a
+# helper most objects are what compiling them again would make them. headers_changed says which:
+#
+#   * It compares the headers as this PC's compiler has them. A change for another processor, or of a comment, is none.
+#   * Their macros and inline functions are compared by name. What uses one that changed counts as changed, and so does
+#     a macro that puts names together (##), as what it names can't be told.
+#   * All else they declare (rc_ctx, the runtime's functions) has to be the same, or everything is compiled again.
+#
+# A file with none of the changed names in it is then the same file to the compiler as before (Builder.reuse).
+
+
+def runtime_headers(folder=None):
+    """{name: text} of the runtime's headers, or of those in FOLDER."""
+    out = {}
+    for p in files_in(folder or RUNTIME, (".h",)):
+        with open(p, encoding="utf-8") as f:
+            out[os.path.basename(p)] = f.read()
+    return out
+
+
+def headers_hash(headers):
+    """tree_hash of the runtime's headers, had they been these."""
+    h = hashlib.sha256()
+    for n in sorted(headers):
+        h.update(b"tools/ws7/recomp/runtime/" + n.encode() + b"\0" + hashlib.sha256(headers[n].encode()).digest())
+    return h.hexdigest()
+
+
+C_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[A-Za-z_]\w*|\.?\d[\w.]*|\S')
+C_NAME = re.compile(r"[A-Za-z_]\w*")
+
+
+def function_name(head):
+    """The name a function's tokens before its body define, or None: the word before its parameters."""
+    k = len(head) - 1
+    while k > 0 and head[k] == ")":
+        depth = 0
+        while k >= 0:
+            depth += {")": 1, "(": -1}.get(head[k], 0)
+            k -= 1
+            if depth == 0:
+                break
+        if k >= 0 and C_NAME.fullmatch(head[k]):
+            if head[k] not in ("__attribute__", "__asm__", "asm"):
+                return head[k]
+            k -= 1      # an attribute after the parameters
+    return None
+
+
+def header_items(text, folder):
+    """TEXT (cc -E -dD) as {name: (macro, function)}, each as it stands at the end, the list of all else in it, and the
+    macros of FOLDER's headers that put names together (##)."""
+    named, rest, pasting = {}, [], set()
+    item, depth, fn, ours = [], 0, None, False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            m = re.match(r"#\s*(?:define|undef)\s+(\w+)", line)
+            at = re.match(r'#\s*(?:line\s+)?\d+\s*(?:"([^"]*)")?', line)   # where the lines after it are from
+            if m:
+                named[m.group(1)] = (" ".join(line.split()), named.get(m.group(1), ("", ""))[1])
+                if ours and "##" in line:
+                    pasting.add(m.group(1))
+            elif at:
+                ours = (at.group(1) or "").startswith(folder + os.sep)
+            else:   # a pragma
+                rest.append(line)
+            continue
+        for t in C_TOKEN.findall(line):
+            if t == "{" and depth == 0:
+                fn = function_name(item)
+            item.append(t)
+            depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(t, 0)
+            if depth == 0 and (t == ";" or (t == "}" and fn)):
+                if t == "}":
+                    named[fn] = (named.get(fn, ("", ""))[0], " ".join(item))
+                else:
+                    rest.append(" ".join(item))
+                item, fn = [], None
+    return named, rest + ([" ".join(item)] if item else []), pasting
+
+
+# What the generated C includes (the parts, their table.c), and how it is compiled: the parts, and the rest
+INCLUDES = ("rc32_gen.h", "rc_hook.h")
+FLAGS = (("-DRC_GUEST32", "-DRC_MO_TSO"), ("-DRC_GUEST32",))
+
+
+def headers_seen(headers, cc, include, flags):
+    """header_items of HEADERS as a file that includes INCLUDE has them, compiled by CC with FLAGS; None when it doesn't
+    take them."""
+    arch = ["-arch", "arm64"] if sys.platform == "darwin" else ["-fPIE"]
+    opt = shlex.split(TRANSLATE_OPTS[-1].partition("=")[2])
+    with tempfile.TemporaryDirectory(prefix="lp-headers-") as d:
+        for n, t in headers.items():
+            with open(os.path.join(d, n), "w", encoding="utf-8") as f:
+                f.write(t)
+        src = os.path.join(d, "all.c")
+        with open(src, "w") as f:
+            f.write("".join('#include "%s"\n' % n for n in include))
+        r = subprocess.run(shlex.split(cc) + arch + list(flags) + opt + ["-w", "-I", d, "-E", "-dD", src],
+                           capture_output=True, text=True, errors="replace")
+    return header_items(r.stdout, d) if r.returncode == 0 else None
+
+
+def headers_changed(old, new, cc=None, include=INCLUDES, flags=FLAGS):
+    """The names of what differs between two sets of headers, and of what uses it, compiled in any of the ways of FLAGS.
+    None of them: the compiler has the same of both. None: everything made with the one is to be compiled again with the
+    other."""
+    out = set()
+    for way in flags if old != new else ():
+        a, b = (headers_seen(h, cc or host_cc(), include, way) for h in (old, new))
+        if a is None or b is None or a[1] != b[1]:
+            return None
+        names = set(a[0]) | set(b[0])
+        changed = {n for n in names if a[0].get(n) != b[0].get(n)}
+        if changed:
+            changed |= a[2] | b[2]
+        uses = {n: set(C_NAME.findall(" ".join(a[0].get(n, ()) + b[0].get(n, ())))) for n in names}
+        more = changed
+        while more:
+            more = {n for n in names - changed if uses[n] & changed}
+            changed |= more
+        out |= changed
+    return out
+
+
+_not_in_names = bytes(c if c < 128 and (chr(c).isalnum() or c == 0x5f) else 0x20 for c in range(256))
+
+
+def names_in(text):
+    """The words of a C file (bytes): every name in it, among others."""
+    return {w.decode() for w in set(text.translate(_not_in_names).split())}
 
 
 def read_key(path):
@@ -372,6 +509,7 @@ class Unit:
         self.name, self.src, self.module, self.gen, self.obj = name, src, module, gen, obj
         self.wrappers, self.skip = wrappers, skip
         self.lib = os.path.join(obj, "libgame_rc.a")
+        self.record = self.lib + ".made"  # what the library was made from (Builder.made)
 
     def translate_key(self, py_id=""):
         k = {"src": sha256_file(self.src), "module": self.module, "translator": translator_hash(), "py": py_id,
@@ -383,8 +521,8 @@ class Unit:
             k["cc"] = host_cc()  # build.ninja names it: another $CC is another translation (on the Mac, always clang)
         return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
 
-    def lib_key(self, tkey):
-        return hashlib.sha256((tkey + compiler_hash()).encode()).hexdigest()
+    def lib_key(self, tkey, headers=None):
+        return hashlib.sha256((tkey + compiler_hash(headers)).encode()).hexdigest()
 
 
 class Builder:
@@ -522,6 +660,75 @@ class Builder:
             Ninja(os.path.join(u.gen, "build.ninja")).run(
                 self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log, self.compile_retry)
 
+    # What each kept library was made from (u.record), so that after a change only the files it reaches are compiled
+    # again: the translation's key, the headers, the compiler, and each file's text and command by their SHA-256.
+
+    def made(self, u, tkey):
+        """The record of the library that is there, or None: no record, another compiler, or not that library. A record
+        with the headers alone (lp_build_linux.py: kit_headers) is of a library made before there were records: its
+        key says whether this translation made it, with those headers and this compiler."""
+        try:
+            with open(u.record) as f:
+                rec = json.load(f)
+            if "lib" not in rec:
+                if read_key(u.lib + ".key") != u.lib_key(tkey, rec["headers"]):
+                    return None
+                rec = {"translation": tkey, "headers": rec["headers"], "parts": None}
+                self.note(u, rec)  # (the key goes before anything is made again)
+                return rec
+            if rec["compiler"] == compiler_version() and rec["lib"] == sha256_file(u.lib):
+                return rec
+        except (OSError, ValueError, KeyError):
+            pass
+        return None
+
+    @staticmethod
+    def note(u, rec):
+        with open(u.record + ".tmp", "w") as f:
+            json.dump(dict(rec, compiler=compiler_version(), lib=sha256_file(u.lib)), f)
+        os.replace(u.record + ".tmp", u.record)
+
+    @staticmethod
+    def parts(u):
+        """{object: [SHA-256 of its C file, of its command]} of a translation."""
+        n = Ninja(os.path.join(u.gen, "build.ninja"))
+        return {os.path.basename(e["out"]): [sha256_file(e["in"][0]),
+                                             hashlib.sha256(n.command(e)[0].encode()).hexdigest()]
+                for e in n.edges if e["rule"] == "cc"}
+
+    def reuse(self, u, made, changed):
+        """The objects compiling would make the same again, taken out of the library that is there: each whose C file is
+        the text it was made from, names nothing that CHANGED in the headers and includes nothing else of the
+        translation's (decls.h). Returns how many, and of how many."""
+        n = Ninja(os.path.join(u.gen, "build.ninja"))
+        edges = [e for e in n.edges if e["rule"] == "cc"]
+        was = made["parts"]
+        if was is None:     # (the same translation: the same files)
+            was = self.parts(u) if made["translation"] == read_key(os.path.join(u.gen, ".lp-key")) else {}
+        same, out = 0, []
+        for e in edges:
+            with open(e["in"][0], "rb") as f:
+                text = f.read()
+            cmd, dep = n.command(e)
+            now = [hashlib.sha256(x).hexdigest() for x in (text, cmd.encode())]
+            if was.get(os.path.basename(e["out"])) == now and not names_in(text) & changed and \
+                    {m.decode() for m in re.findall(rb'^#include "([^"]*)"', text, re.M)} <= set(INCLUDES):
+                same += 1
+                if n.dirty(e, cmd, dep):    # (else a build that was stopped has it)
+                    out.append((e, now[1], dep))
+        ar = shlex.split(os.environ.get("AR") or "ar") if sys.platform != "darwin" else ["ar"]
+        names = [os.path.basename(e["out"]) for e, _, _ in out]
+        if names and subprocess.run(ar + ["x", u.lib] + names, cwd=u.obj, capture_output=True).returncode:
+            return 0, len(edges)
+        headers = sorted(files_in(RUNTIME, (".h",)))
+        for e, cmd, dep in out:     # as Ninja leaves an object it compiled
+            t = max([time.time_ns()] + [os.stat(p).st_mtime_ns for p in e["in"] + e["implicit"] + headers])
+            os.utime(e["out"], ns=(t, t))
+            with open(dep, "w") as f:
+                f.write("%s: %s\n" % (e["out"], " ".join(e["in"] + headers)))
+            write_key(e["out"] + ".cmd", cmd)
+        return same, len(edges)
+
     @contextlib.contextmanager
     def alive(self, what):
         """A line a minute while a step without progress of its own runs: d3dcompiler_42 takes three minutes, and the
@@ -548,6 +755,13 @@ class Builder:
         if read_key(u.lib + ".key") == lkey and os.path.isfile(u.lib):
             self.say("  %s: up to date" % what)
             return False
+        made = self.made(u, tkey)
+        changed = headers_changed(made["headers"], runtime_headers()) if made else None
+        if changed is not None and not changed and made["translation"] == tkey:
+            self.note(u, dict(made, headers=runtime_headers()))
+            write_key(u.lib + ".key", lkey)
+            self.say("  %s: up to date (nothing its compiler sees of the runtime's headers changed)" % what)
+            return False
         t0 = time.time()
         # A key is removed before what it vouches for is redone, so a run stopped halfway never leaves an
         # old key next to half-new files (a later run with the old inputs would take them as done).
@@ -562,9 +776,12 @@ class Builder:
             self.say("  %s: translated already" % what)
         if part_t:
             self.base += self.WEIGHTS[part_t]
-        self.say("  %s: compiling" % what)
+        kept, files = self.reuse(u, made, changed) if changed is not None else (0, 0)
+        self.say("  %s: compiling%s" % (what, " %d of its %d files (the rest is as it was)" % (files - kept, files)
+                                        if kept else ""))
         self.label = "Compiling %s" % what
         self.compile(u, part_c)
+        self.note(u, {"translation": tkey, "headers": runtime_headers(), "parts": self.parts(u)})
         write_key(u.lib + ".key", lkey)
         self.say("  %s: done (%d min)" % (what, round((time.time() - t0) / 60)))
         return True

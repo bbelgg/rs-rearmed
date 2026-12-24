@@ -12,7 +12,9 @@ import contextlib
 import functools
 import hashlib
 import io
+import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -1405,8 +1407,9 @@ class TestBuild(BuildBase):
         self.assertEqual([x.split()[0] for x in self.lines(self.tlog)[n_t:]], ["Rocksmith2014.exe"])
 
     def test_stopped_retranslation_is_not_taken_for_the_old_one(self):
-        # a translation of new inputs that stops halfway leaves no key: going back to the old inputs
-        # translates again instead of taking the half-new files for the old translation
+        # a translation of new inputs that stops halfway leaves no key: going back to the old inputs doesn't take the
+        # half-new files for the old translation. The old library is still there, and its record says so; without
+        # it, the game is translated again
         self.builder().run()
         old = open(self.image, "rb").read()
         write(self.image, os.urandom(300))
@@ -1416,6 +1419,11 @@ class TestBuild(BuildBase):
         del os.environ["FAKE_FAIL"]
         write(self.image, old)
         n_t = len(self.lines(self.tlog))
+        self.builder().run()
+        self.assertEqual(len(self.lines(self.tlog)), n_t)
+        lib = os.path.join(self.work, "game", "obj", "libgame_rc.a")
+        os.remove(lib + ".key")
+        os.remove(lib + ".made")
         self.builder().run()
         self.assertEqual([x.split()[0] for x in self.lines(self.tlog)[n_t:]], ["Rocksmith2014.exe"])
 
@@ -1479,6 +1487,265 @@ class TestBuild(BuildBase):
         text = lp_install.build_estimate(lp_install.load_config())
         self.assertRegex(text, r"about \d+ minutes")
         self.assertIn("GB free", text)
+
+
+# The runtime's headers as they were and changed, and three generated files: one uses the helper add, one twice, which
+# uses add, one neither. (OTHER is what the compiler here is not: a change for the other processor.)
+HEADERS = {"rc32_gen.h": '#include "rc.h"\n#define RC_ADD(a, b) add(a, b)\n',
+           "rc_hook.h": '#include "rc.h"\nint rc_hook(int);\n',
+           "rc.h": """#ifndef RC_H
+#define RC_H
+// a comment
+typedef struct rc_ctx { unsigned r[8]; } rc_ctx;
+extern unsigned rc_mem;
+#if defined(OTHER)
+static inline int other(int a) { return a; }
+#endif
+#define RC_ST(c, v) do { (c)->r[0] = (v); } while (0)
+static inline __attribute__((always_inline)) int add(int a, int b) { return a + b; }
+static inline int twice(int a) { return add(a, a); }
+static inline int half(int a) __attribute__((unused));
+static inline int half(int a) { return a >> 1; }
+#endif
+"""}
+PARTS = {"part_1": "void F_1(rc_ctx *c) { RC_ST(c, RC_ADD(1, 2)); }\n",
+         "part_2": "void F_2(rc_ctx *c) { RC_ST(c, twice(3)); }\n",
+         "part_3": "void F_3(rc_ctx *c) { RC_ST(c, half(4)); }\n"}
+REAL_TRANSLATOR = r'''
+import json, os, sys
+gen, args = sys.argv[2], sys.argv[3:]
+obj = args[args.index("--obj-dir") + 1]
+with open(os.environ["FAKE_LOG"], "a") as f:
+    f.write("translated\n")
+os.makedirs(gen, exist_ok=True)
+parts = json.loads(os.environ["FAKE_PARTS"])
+L = ["cc = " + os.environ["FAKE_CC"], "base = -w -I" + os.environ["FAKE_RUNTIME"], "rule cc",
+     "  command = $cc $base -MMD -MF $out.d -c $in -o $out && echo $in >> " + os.environ["FAKE_CC_LOG"],
+     "  depfile = $out.d", "rule ar", "  command = rm -f $out && " + os.environ["FAKE_AR"] + " $out $in"]
+objs = []
+for n, text in sorted(parts.items()):
+    with open(os.path.join(gen, n + ".c"), "w") as f:
+        f.write('#include "rc32_gen.h"\n' + text)
+    objs.append("%s/%s.o" % (obj, n))
+    L.append("build %s: cc %s/%s.c" % (objs[-1], gen, n))
+L.append("build %s/libgame_rc.a: ar %s" % (obj, " ".join(objs)))
+with open(os.path.join(gen, "build.ninja"), "w") as f:
+    f.write("\n".join(L) + "\n")
+'''
+COMPILER = "clang" if sys.platform == "darwin" else os.environ.get("CC") or "cc"
+
+
+def included(*files):
+    """The headers FILES' lines (a generator's C among them) include by name."""
+    return {m.decode() for f in files for m in re.findall(rb'#include "([^"]+)"', read(f))}
+
+
+def reached(folder, names):
+    """FOLDER's headers of these names, with those they include."""
+    out, new = set(), {n for n in names if os.path.isfile(os.path.join(folder, n))}
+    while new:
+        out |= new
+        new = {n for n in included(*(os.path.join(folder, x) for x in new)) if os.path.isfile(os.path.join(folder, n))}
+        new -= out
+    return out
+
+
+@unittest.skipUnless(shutil.which(COMPILER.split()[0]) and shutil.which("ar"), "no compiler here")
+class TestHeaders(BuildBase):
+    """What a change of the runtime's headers reaches, and a rebuild after one, with the compiler that is here."""
+
+    def setUp(self):
+        super().setUp()
+        self.runtime = os.path.join(self.top, "runtime")
+        self.put(HEADERS)
+        write(os.path.join(self.top, "translator.py"), REAL_TRANSLATOR.encode())
+        os.environ.update(FAKE_CC=COMPILER, FAKE_RUNTIME=self.runtime, FAKE_PARTS=json.dumps(PARTS),
+                          FAKE_AR="libtool -static -o" if sys.platform == "darwin" else "ar crs")
+        for what in (mock.patch.object(lp_build, "RUNTIME", self.runtime), mock.patch.dict(os.environ, {"AR": "ar"})):
+            what.start()
+            self.addCleanup(what.stop)
+        self.addCleanup(lambda: [os.environ.pop(k, None) for k in ("FAKE_RUNTIME", "FAKE_PARTS", "FAKE_AR")])
+
+    def put(self, headers):
+        for n, t in headers.items():
+            write(os.path.join(self.runtime, n), t.encode())
+            later = time.time() + 5      # (as an update writes them: after the last build)
+            os.utime(os.path.join(self.runtime, n), (later, later))
+
+    def changed(self, old, new, file="rc.h"):
+        self.assertEqual(HEADERS[file].count(old), 1)
+        return dict(HEADERS, **{file: HEADERS[file].replace(old, new)})
+
+    def names(self, headers, old=HEADERS):
+        return lp_build.headers_changed(old, headers)
+
+    def test_what_a_change_reaches(self):
+        self.assertEqual(lp_build.headers_changed(HEADERS, HEADERS), set())
+        for old, new in (("// a comment", "/* another */ // one"),
+                         ("int other(int a) { return a; }", "int other(int a) { return -a; }")):
+            self.assertEqual(lp_build.headers_changed(HEADERS, self.changed(old, new)), set())
+        add = self.names(self.changed("return a + b;", "return b + a;"))
+        self.assertEqual(add, {"add", "twice", "RC_ADD"})   # and what uses it, macros too
+        old = self.changed("// a comment", "#define RC_CALL(x) ad##x(1, 2)")
+        new = dict(old, **{"rc.h": old["rc.h"].replace("return a + b;", "return b + a;")})
+        self.assertEqual(self.names(new, old), {"add", "twice", "RC_ADD", "RC_CALL"})
+        self.assertEqual(self.names(self.changed("return a >> 1;", "return a / 2;")), {"half"})
+        self.assertEqual(self.names(self.changed("(c)->r[0] = (v)", "(c)->r[1] = (v)")), {"RC_ST"})
+        self.assertIn("extra", self.names(self.changed("// a comment", "static inline int extra(void) { return 1; }")))
+        # (a function that becomes a macro)
+        self.assertEqual(self.names(self.changed("static inline int half(int a) { return a >> 1; }",
+                                                 "#define half(a) ((a) >> 1)")), {"half"})
+
+    def test_each_way_the_files_are_compiled_counts(self):
+        # (the table and the imports are compiled without -DRC_MO_TSO, the parts with it)
+        for cond in ("#ifdef RC_MO_TSO", "#ifndef RC_MO_TSO"):
+            old = self.changed("// a comment", cond + "\n#define RC_LD 1\n#endif")
+            new = self.changed("// a comment", cond + "\n#define RC_LD 2\n#endif")
+            self.assertEqual(self.names(new, old), {"RC_LD"})
+        hook = self.changed("int rc_hook(int);", "int rc_hook(int, int);", "rc_hook.h")
+        self.assertIsNone(self.names(hook))
+
+    def test_a_change_of_anything_else_reaches_everything(self):
+        for old, new in (("unsigned r[8];", "unsigned r[9];"),
+                         ("extern unsigned rc_mem;", "extern unsigned long rc_mem;"),
+                         ("// a comment", "#pragma pack(4)"), ("// a comment", "static const int table[2] = {1, 2};"),
+                         ("// a comment", "syntax error {"), ("// a comment", "#error no")):
+            self.assertIsNone(self.names(self.changed(old, new)), new)
+
+    def test_every_header_the_translator_writes_is_compared(self):
+        runtime = os.path.join(lp_build.RECOMP, "runtime")
+        written = included(*(os.path.join(lp_build.RECOMP, f) for f in ("build/gen_image_pe.py", "xlat/x86_32.py")))
+        self.assertEqual(written - {"decls.h"} - reached(runtime, lp_build.INCLUDES), set())
+        self.assertLessEqual(set(lp_build.INCLUDES), written)
+
+    def test_the_hash_is_the_folders(self):
+        with mock.patch.object(lp_build, "ROOT", self.top), \
+                mock.patch.object(lp_build, "RUNTIME", os.path.join(self.top, "tools", "ws7", "recomp", "runtime")):
+            os.makedirs(os.path.dirname(lp_build.RUNTIME))
+            os.symlink(self.runtime, lp_build.RUNTIME)
+            self.assertEqual(lp_build.headers_hash(lp_build.runtime_headers()),
+                             lp_build.tree_hash(lp_build.files_in(lp_build.RUNTIME, (".h",))))
+
+    # -- a rebuild
+    def unit(self):
+        return self.builder().units()[-1]
+
+    def build(self):
+        """The game built; the files compiled for it."""
+        self.builder().stage_dlls()
+        n = len(self.lines(self.cclog))
+        b = self.builder()
+        b.unit(b.units()[-1], "translate:game", "compile:game", "the game")
+        return sorted(os.path.basename(x) for x in self.lines(self.cclog)[n:])
+
+    def members(self):
+        d = tempfile.mkdtemp(dir=self.top)
+        subprocess.run(["ar", "x", self.unit().lib], cwd=d, check=True)
+        return {f: read(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".o")}
+
+    def updated(self, new, clean=True):
+        """A build, cleaned as a setup leaves it, then one with the headers NEW: what it compiled, and its library held
+        to one built from nothing."""
+        self.assertEqual(self.build(), ["part_1.c", "part_2.c", "part_3.c"])
+        if clean:
+            lp_build.clean(self.work)
+        self.put(new)
+        got = self.build()
+        lib = self.members()
+        lp_build.clean(self.work, everything=True)
+        self.assertEqual(self.build(), ["part_1.c", "part_2.c", "part_3.c"])
+        self.assertEqual(lib, self.members())
+        return got
+
+    def test_only_the_files_a_change_reaches_are_compiled_again(self):
+        self.assertEqual(self.updated(self.changed("return a + b;", "return a - b;")), ["part_1.c", "part_2.c"])
+
+    def test_the_build_says_how_many(self):
+        self.build()
+        lp_build.clean(self.work)
+        self.put(self.changed("return a >> 1;", "return a >> 2;"))
+        self.assertEqual(self.build(), ["part_3.c"])
+        self.assertIn("  the game: compiling 1 of its 3 files (the rest is as it was)", self.said)
+
+    def test_a_struct_changed_compiles_everything(self):
+        self.assertEqual(self.updated(self.changed("unsigned r[8];", "unsigned r[9];")),
+                         ["part_1.c", "part_2.c", "part_3.c"])
+
+    def test_a_change_the_compiler_does_not_see_builds_nothing(self):
+        self.build()
+        lp_build.clean(self.work)
+        n = len(self.lines(self.tlog))
+        self.put(self.changed("int other(int a) { return a; }", "int other(int a) { return -a; }"))
+        self.assertEqual(self.build(), [])
+        self.assertEqual(len(self.lines(self.tlog)), n)      # nor translated
+        self.assertEqual(self.build(), [])
+        self.assertIn("  the game: up to date", self.said)   # by its key again
+
+    def test_a_file_that_includes_another_of_the_translations_is_compiled(self):
+        # (table.c's decls.h: its own text may be the same)
+        os.environ["FAKE_PARTS"] = json.dumps(dict(PARTS, table='#include "decls.h"\nint table;\n'))
+        write(os.path.join(self.work, "game", "gen", "decls.h"), b"")
+        self.build()
+        lp_build.clean(self.work)
+        write(os.path.join(self.work, "game", "gen", "decls.h"), b"")
+        self.put(self.changed("return a >> 1;", "return a >> 2;"))
+        self.assertEqual(self.build(), ["part_3.c", "table.c"])
+
+    def test_another_translation_keeps_the_files_whose_text_is_the_same(self):
+        self.build()
+        lp_build.clean(self.work)
+        write(self.image, os.urandom(300))
+        os.environ["FAKE_PARTS"] = json.dumps(dict(PARTS, part_3="void F_3(rc_ctx *c) { RC_ST(c, half(5)); }\n",
+                                                   part_4="void F_4(rc_ctx *c) { RC_ST(c, 4); }\n"))
+        self.assertEqual(self.build(), ["part_3.c", "part_4.c"])
+        self.assertEqual(sorted(self.members()), ["part_1.o", "part_2.o", "part_3.o", "part_4.o"])
+
+    def test_another_compiler_or_library_is_no_record(self):
+        for what in ("compiler", "library", "record", "flags"):
+            with self.subTest(what):
+                self.put(HEADERS)
+                lp_build.clean(self.work, everything=True)
+                self.build()
+                lp_build.clean(self.work)
+                u = self.unit()
+                self.put(self.changed("return a + b;", "return b - a;"))
+                if what == "library":
+                    with open(u.lib, "ab") as f:
+                        f.write(b"\n")
+                elif what == "record":
+                    write(u.record, b"{")
+                elif what == "flags":
+                    os.environ["FAKE_CC"] = COMPILER + " -O1"
+                with mock.patch.object(lp_build, "compiler_version", lambda: "another") if what == "compiler" else \
+                        contextlib.nullcontext():
+                    self.assertEqual(self.build(), ["part_1.c", "part_2.c", "part_3.c"])
+                os.environ["FAKE_CC"] = COMPILER
+
+    def test_a_library_from_before_the_records(self):
+        # 1.24.0's: its key, and the headers its tools had (lp_build_linux.py: kit_headers)
+        new = self.changed("return a + b;", "return a - b;")
+        for headers, want in ((HEADERS, ["part_1.c", "part_2.c"]),
+                              (self.changed("return a >> 1;", "return a;"), ["part_1.c", "part_2.c", "part_3.c"])):
+            with self.subTest(len(want)):
+                self.put(HEADERS)
+                lp_build.clean(self.work, everything=True)
+                self.build()
+                lp_build.clean(self.work)
+                # (the second: not the headers it was made with)
+                write(self.unit().record, json.dumps({"headers": headers}).encode())
+                self.put(new)
+                self.assertEqual(self.build(), want)
+
+    def test_a_stopped_rebuild_goes_on(self):
+        self.build()
+        lp_build.clean(self.work)
+        write(self.unit().record, json.dumps({"headers": HEADERS}).encode())
+        self.put(self.changed("return a + b;", "return a - b;"))
+        with mock.patch.object(lp_build.Builder, "compile", side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            self.build()
+        self.assertEqual(self.build(), ["part_1.c", "part_2.c"])
+        self.assertIn("  the game: translated already", self.said)
 
 
 def pe_with_icon(icon=b"\x89PNG-icon-bytes", group_id=101, icon_id=1):

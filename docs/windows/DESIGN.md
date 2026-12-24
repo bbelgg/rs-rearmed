@@ -999,6 +999,10 @@ editions and the parts both share. Neither touches the Mac game install or its s
 6. **The build** (`build`, `lp_build.py`). Each translation is keyed by the SHA-256 of its input, its options, the
    translator's sources, the Python and Capstone versions, and the compiler and runtime headers.
    - A step whose key matches is skipped. A stopped run continues. After an update, only what changed is redone.
+   - Each library has a record of what it was made from (`libgame_rc.a.made`): the headers, and each file's text and
+     command. When the headers or the translation change, only the files the change reaches are compiled. The others'
+     objects are taken out of the library. When the compiler has the same of both headers, nothing is redone. So it
+     is from the first build that wrote a record: later than 1.24.0.
    - A key is deleted before the step it vouches for is redone, so a stopped run never leaves stale output.
    - The first build takes about 25 minutes on an M2, with a peak of about 2 GB in the build folder.
 7. **The install** (`app-install`): one ad-hoc signed bundle, `~/Applications/RS Re-ARMed Learn & Play.app`.

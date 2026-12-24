@@ -955,7 +955,9 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
   the last build kept.
 - The link is refused when the new version changed the translator, the hook tables, the runtime's headers or the list
   of built-in fixes. A window says so. The program linked before starts instead, with the menus it had. **Install
-  Again** with **Game: Learn & Play** builds it anew, with the game files kept.
+  Again** with **Game: Learn & Play** builds it again, with the game files kept.
+- When only the headers changed, that build compiles only the files the change reaches
+  ([how](../DESIGN.md#installer-and-build)).
 - A build folder on another disk, given to `setup --learn-play` with `RS_BUILD_DIR`, is kept for later starts and
   installs (`learn-play/build-dir`). With its disk not connected, both ask for it. If you no longer have the disk,
   delete `learn-play/build-dir`. The next install then builds in RS Re-ARMed's own folder.

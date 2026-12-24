@@ -1532,6 +1532,12 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc, with its jobs by the free memory. Else it
     downloads clang 23.1.8 into `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with
     the AppImage's `lp-host.o`.
+  - **A build after an update** keeps what the update doesn't reach, for the Mac game on arm64 too.
+    - The runtime's headers are compared as the PC's compiler has them (`kit_headers`, and `headers_changed` in
+      `win-x86/install/lp_build.py`). When it has the same of both, the last build stands, and the start links it. A
+      change for the other processor alone is one of those.
+    - Else the game is translated again, as its C isn't kept. Of Learn & Play, only the files that name something that
+      changed are compiled. The others' objects are taken out of the last build's library.
   - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs,
     and the AppImage's libraries and sound modules beside them.
   - **The start.** `run --learn-play` takes `learn-play/logs/running.lock`, as the Mac game's start takes its own. Then

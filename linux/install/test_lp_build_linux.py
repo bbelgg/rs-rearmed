@@ -83,6 +83,58 @@ class TheKit(Tmp):
         self.assertTrue(os.path.isfile(mine))
         self.assertTrue(os.path.isfile(os.path.join(share, "tools", "ws7", "recomp", "build", "gen_image_pe.py")))
 
+    def test_headers_the_compiler_has_the_same_of_stay_the_last_builds(self):
+        # an update: the tools are this version's, the runtime's headers only when the compiler sees them change. The
+        # libraries with no record of the headers they were made with are given one
+        kit, work = os.path.join(self.top, "work", "kit"), os.path.join(self.top, "work")
+        lbl.copy_kit(kit)
+        now = {n: open(os.path.join(ROOT, lbl.HEADERS, n)).read() for n in os.listdir(os.path.join(ROOT, lbl.HEADERS))
+               if n.endswith(".h")}
+        old = dict(now, **{"rc_sse.h": now["rc_sse.h"] + "// a line more\n", "gone.h": "// not in this version\n"})
+
+        def before():
+            shutil.rmtree(os.path.join(kit, lbl.HEADERS))
+            for n, t in old.items():
+                write(os.path.join(kit, lbl.HEADERS, n), t)
+            write(os.path.join(kit, "VERSION"), "1.0.0\n")
+
+        def there():
+            d = os.path.join(kit, lbl.HEADERS)
+            return {n: open(os.path.join(d, n)).read() for n in os.listdir(d)}
+
+        libs = [write(os.path.join(work, d, "obj", "libgame_rc.a"))
+                for d in ("game", "modules/a", "modules/b", "modules/c")]
+        for lib in libs[:3]:
+            write(lib + ".key", "k")
+        write(libs[2] + ".made", "{}")
+        lpb = types.SimpleNamespace(runtime_headers=lambda d: {n: open(os.path.join(d, n)).read() for n in os.listdir(d)
+                                                               if n.endswith(".h")})
+        before()
+        lbl.copy_kit(kit, headers=False)
+        self.assertEqual(there(), old)
+        self.assertEqual(open(os.path.join(kit, "VERSION")).read(), open(os.path.join(ROOT, "VERSION")).read())
+        lpb.headers_changed = mock.Mock(return_value=set())
+        lbl.kit_headers(kit, lpb, work=work, cc="cc")
+        lpb.headers_changed.assert_called_once_with(old, now, cc="cc")
+        self.assertEqual(there(), old)
+        self.assertFalse(os.path.exists(libs[0] + ".made"))
+        for changed in ({"rc_addps"}, None):
+            before()
+            lbl.copy_kit(kit, headers=False)
+            lpb.headers_changed = mock.Mock(return_value=changed)
+            lbl.kit_headers(kit, lpb, work=work)
+            self.assertEqual(there(), now)
+            self.assertEqual(lbl.kit_hash(kit), lbl.kit_hash())
+        self.assertEqual(lbl.read_json(libs[0] + ".made"), {"headers": old})
+        self.assertEqual(lbl.read_json(libs[1] + ".made"), {"headers": old})
+        self.assertEqual(lbl.read_json(libs[2] + ".made"), {})          # its own record
+        self.assertFalse(os.path.exists(libs[3] + ".made"))             # a build that was stopped
+        lpb.headers_changed = mock.Mock(side_effect=AssertionError)     # the same: not asked
+        lbl.kit_headers(kit, lpb, work=work)
+        shutil.rmtree(kit)
+        lbl.copy_kit(kit, headers=False)                                # the first build: all of them
+        self.assertEqual(lbl.kit_hash(kit), lbl.kit_hash())
+
     def test_the_main_kit_command(self):
         share = os.path.join(self.top, "share")
         self.assertEqual(lbl.main(["kit", share]), 0)
@@ -371,6 +423,7 @@ class TheBuild(WithKit):
         lbl.write_json(os.path.join(work, "build.json"), {"image": "i"})
         lbl.write_json(os.path.join(work, "compiler.json"), {"kind": "gcc"})
         keep = [write(os.path.join(work, f)) for f in ("game/obj/libgame_rc.a", "game/obj/libgame_rc.a.key",
+                                                        "game/obj/libgame_rc.a.made",
                                                         "modules/msvcr100/obj/libgame_rc.a", "modules/in/msvcr100.dll",
                                                         "out/rs2014_lp", "out/lp_game.exe", "out/dlls/msvcr100.dll")]
         gone = [write(os.path.join(work, f)) for f in ("game/obj/x.o", "game/gen/x.c", "modules/msvcr100/gen/a.c",

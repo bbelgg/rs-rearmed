@@ -81,6 +81,7 @@ KIT = ["VERSION", "win-x86/install/lp_build.py", "win-x86/d3dx/rebase_pe.py", "t
        "tools/ws7/recomp/runtime/*.h", "tools/ws7/vtables/macho.py", "tools/targets/targets.py",
        "tools/targets/names/*.list", "tools/targets/names/*/*.list", "tools/targets/win-x86/*",
        "tools/targets/mac-x64/*"]
+HEADERS = "tools/ws7/recomp/runtime"  # in the kit: the headers the translated C includes
 EXIT_NO_LINK = 3
 EXIT_REBUILD = 4
 # The clang a PC with no compiler gets: LLVM's release for x86-64 Linux, or for arm64 Linux on an arm64 PC (each glibc
@@ -189,11 +190,17 @@ def kit_hash(root=ROOT, kit=None):
     return h.hexdigest()
 
 
-def copy_kit(dest, root=ROOT, prune=True, kit=None):
+def copy_kit(dest, root=ROOT, prune=True, kit=None, headers=True):
     """KIT's files from root into dest, each only when it differs; with prune, a file of dest's that is not one of
-    them removed (the build's copy: dest is the kit alone). Returns kit_hash."""
+    them removed (the build's copy: dest is the kit alone). Without HEADERS, the runtime's headers stay the last
+    build's when dest has them: kit_headers sees to those. Returns kit_hash."""
     files = kit_files(root, kit)
+    if not headers and glob.glob(os.path.join(dest, HEADERS, "*.h")):
+        files = [f for f in files if os.path.dirname(f) != HEADERS]
+        files += [os.path.relpath(p, dest) for p in glob.glob(os.path.join(dest, HEADERS, "*.h"))]
     for rel in files:
+        if os.path.dirname(rel) == HEADERS and not headers and os.path.isfile(os.path.join(dest, rel)):
+            continue
         src, dst = os.path.join(root, rel), os.path.join(dest, rel)
         with open(src, "rb") as f:
             data = f.read()
@@ -214,6 +221,26 @@ def copy_kit(dest, root=ROOT, prune=True, kit=None):
             if rel not in keep and "__pycache__" not in rel:
                 os.remove(os.path.join(d, n))
     return kit_hash(dest, kit)
+
+
+def kit_headers(kit, lpb, root=ROOT, work=None, **how):
+    """The runtime's headers in KIT, which copy_kit left as the last build had them, made this version's, unless this
+    PC's compiler has the same of both (lp_build.py, headers_changed: HOW). A change for another processor, or of a
+    comment, leaves them, and so the keys of what was made with them. WORK: beside each library there that has no
+    record of what it was made from, as 1.24.0's builds leave them, the headers it was made with (Builder.made)."""
+    here = os.path.join(kit, HEADERS)
+    old, new = lpb.runtime_headers(here), lpb.runtime_headers(os.path.join(root, HEADERS))
+    if old == new or lpb.headers_changed(old, new, **how) == set():
+        return
+    for lib in glob.glob(os.path.join(work, "game", "obj", "libgame_rc.a")) + \
+            glob.glob(os.path.join(work, "modules", "*", "obj", "libgame_rc.a")) if work else ():
+        if os.path.exists(lib + ".key") and not os.path.exists(lib + ".made"):
+            write_json(lib + ".made", {"headers": old})
+    for n in set(old) - set(new):
+        os.remove(os.path.join(here, n))
+    for n in new:
+        shutil.copyfile(os.path.join(root, HEADERS, n), os.path.join(here, n + ".tmp"))
+        os.replace(os.path.join(here, n + ".tmp"), os.path.join(here, n))
 
 
 _lp_build = []
@@ -573,14 +600,15 @@ class Run:
             raise BuildError("another build of Learn & Play is running in %s" % self.work)
         try:
             self.kit = os.path.join(self.work, "kit")
-            copy_kit(self.kit)
+            copy_kit(self.kit, headers=False)
             self.lp_build = lp_build_module(self.kit)
             self.compiler = choose_compiler(self.work, os.path.abspath(tools), self.host, fetch, self.progress, say,
                                             runner, fetcher)
+            use_compiler(self.compiler)
+            kit_headers(self.kit, self.lp_build, work=self.work)
         except BaseException:
             self.lock.close()
             raise
-        use_compiler(self.compiler)
         say("  the compiler: %s" % self.compiler.describe())
 
     def build(self, image, dlls, game, py, jobs=None):

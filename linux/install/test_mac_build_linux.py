@@ -9,6 +9,7 @@ link's, run by a stand-in. Runs anywhere.
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -748,6 +749,24 @@ class Compilers(Tmp):
 
 
 class Kit(Tmp):
+    def test_every_header_the_generated_c_includes_is_compared(self):
+        # INCLUDES (lp_build.headers_changed) has to reach each of the runtime's that a generator writes
+        recomp = os.path.join(mbl.ROOT, "tools", "ws7", "recomp")
+
+        def included(*files):
+            out = set()
+            for f in files:
+                with open(os.path.join(recomp, f), "rb") as h:
+                    out |= {os.path.basename(m.decode()) for m in re.findall(rb'#include "([^"]+)"', h.read())}
+            return {n for n in out if os.path.isfile(os.path.join(recomp, "runtime", n))}
+        there, new = set(), set(mbl.INCLUDES)
+        while new:
+            there |= new
+            new = included(*("runtime/" + n for n in new)) - there
+        self.assertLessEqual(included("build/gen_image.py", "xlat/core.py", "library/gen_library.py",
+                                      "library/rc_library.h", "library/rc_library_gen.h", "thunks/gen_thunks.py"),
+                             there)
+
     def test_the_kit_has_what_the_build_runs(self):
         kit = os.path.join(self.top, "kit")
         mbl.lbl.copy_kit(kit, mbl.ROOT, kit=mbl.KIT)

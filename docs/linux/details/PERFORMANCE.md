@@ -1053,6 +1053,9 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
     more), functions of up to 32 instructions in place instead of 16 (0.0), and the functions that run often put
     together by the compiler (0.3).
   - x87 in single precision, as Windows does it on this thread: 0.9 points more, with other last digits. Not taken.
+- **Its drawing** (2026-12-24, not released), measured after that on the second PC: the game's thread took 73% of a core
+  in a song, and 62% with the engine's drawing native and a shorter way into the Direct3D layer. The whole game took
+  117%, and 104% ([the Log](../LOG.md#log), 2026-12-24).
 - **Its C runtime makes no difference to its speed** (not released). The same song was measured with Wine's and with
   Microsoft's in turns, three times each: a PC with an Intel Core i7-4790S and its HD Graphics 4600, Ubuntu 24.04,
   800x600, the clock held at 3.2 GHz, 45 seconds in the venue.

@@ -742,3 +742,209 @@ note_colour_row                         # a gem's colour: float, which row of th
 note_colour_string                  # a gem's colour: u8, the string whose it is
 gem_fades_by_name                   # gem: u8, its fade is g_alphaFade of its shader and not its material's alpha
 # --- The note highway: end
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
+draw_sphere                      # what a shader is called with for a mesh, whose first word is the mesh: the sphere around it, a copy
+draw_effects                     # that: the mesh's lights and other effects
+draw_properties                  # that: the mesh's properties, a pointer for each kind
+draw_place                       # that: the mesh's place in the world, a copy
+draw_streams                     # that: the mesh's streams as the shader wants them
+draw_pass                        # that: the number of the pass
+draw_part                        # that: the part of the mesh
+draw_fresh                       # that: which of a program's lists of constants have to be set (constants' when)
+streams_decl                     # a mesh's streams as a shader wants them: Direct3D's declaration
+streams_which                    # those: the numbers of the mesh's streams, 16 bits each
+streams_count                    # those: how many, 16 bits
+streams_indices                  # those: the reference to the indices, null: none
+object_users                     # a counted object of the engine: how many have it
+object_free_slot                 # a counted object: (object), its end
+object_name                      # an object with a name: that
+object_controllers               # an object with a name: the first of what changes it with time
+object_extras                    # an object with a name: its further values, sorted by the address of their names
+object_extras_used               # an object with a name: how many, 16 bits
+object_sphere                    # an object in the scene: the sphere around it
+object_world                     # an object in the scene: its place in the world, 13 floats
+controller_next                  # what changes an object with time: the next
+controller_ready_slot            # that: (it), to be done before the object is drawn
+extra_name                       # a further value of an object: its name
+extra_float                      # a further value: a float, a colour's four
+extra_floats                     # a further value: many floats, a pointer
+shared_used                      # the further value a mesh keeps what its programs' constants found in: how much of each list is used
+shared_found                     # that: the lists, a pass and a place and the value found for them
+drawn_properties                 # something drawn: its properties
+object_effects                   # something drawn: its effects
+mesh_materials                   # a mesh: what it can be drawn with
+mesh_materials_used              # a mesh: how many of those
+mesh_material                    # a mesh: which it is
+mesh_material_size               # each of those: its bytes
+mesh_material_streams            # each of those: the mesh's streams as its shader wants them
+mesh_streams                     # a mesh: its references to its streams
+mesh_streams_used                # a mesh: how many of those
+mesh_instances                   # a mesh drawn many times over: the reference to its instances' stream
+mesh_instanced                   # a mesh: a byte, it is drawn many times over
+mesh_modifiers_used              # a mesh: a byte, how many things change its streams
+mesh_primitives                  # a mesh: what its elements make: triangles, a strip, lines, a line strip, quads, points
+mesh_parts                       # a mesh: how many parts it has, 16 bits
+stream_ref_parts                 # a reference to a stream, whose first word is the stream: the region of it that each part has, 16 bits each
+stream_ref_instances             # a reference to a stream: a byte, an element is an instance's, not a vertex's
+stream_layout                    # a stream: what says how its elements lie, an object of its own
+stream_regions                   # a stream: its regions, each its first element and how many
+stream_size                      # a stream: its bytes
+stream_usage                     # a stream: indices (0), vertices (1) or another thing
+stream_access                    # a stream: who reads and writes it: 8, rewritten for every draw; 16, the graphics chip reads it
+stream_one_for_all               # a stream: a byte, every vertex has its first element
+stream_buffer                    # a stream: the record of the Direct3D buffer it is in
+stream_data                      # a stream: its bytes in the engine's own memory
+stream_d3d_usage                 # a stream: its buffer's usage
+stream_place                     # a stream: where in its buffer it is
+stream_changed                   # a stream: a byte, written since it went to its buffer
+stream_buffer_used               # a stream's buffer: the bytes given out of it in this frame
+stream_buffer_room               # a stream's buffer: its bytes
+stream_buffer_frame              # a stream's buffer: the frame it was last written in
+stream_buffer_at                 # a stream's buffer: where it is while it is locked
+stream_buffer_d3d                # a stream's buffer: Direct3D's
+stream_buffer_shared             # a stream's buffer: a byte, other streams go into it too
+stream_buffer_locks              # a stream's buffer: how many have it locked
+layout_stride                    # a stream's layout: the bytes from one element to the next
+layout_stride_slot               # a stream's layout: (layout), that
+renderer_properties              # the engine's renderer: the properties of what is drawn now
+renderer_effects                 # the engine's renderer: its effects
+renderer_texture_lock            # the engine's renderer: the critical section of whoever makes textures
+renderer_frame                   # the engine's renderer: the number of the frame
+renderer_states                  # the engine's renderer: the record of what it last set in Direct3D
+renderer_textures                # the engine's renderer: its textures' keeper
+renderer_lights                  # the engine's renderer: its lights' keeper
+renderer_place                   # the engine's renderer: the matrix of what is drawn now, its place in the world
+renderer_view                    # the engine's renderer: the camera's matrix
+renderer_projection              # the engine's renderer: the projection's
+states_blends                    # the record of Direct3D's states: Direct3D's number for each of the engine's ways to blend
+states_alpha_tests               # that: for its alpha tests
+states_stencil_tests             # that: for its stencil tests
+states_stencil_ops               # that: for what a stencil test does
+states_culls                     # that: for the side that isn't drawn, as it is and mirrored
+states_mirrored                  # that: the picture is mirrored
+states_material                  # that: the material, and after it a byte: it has changed
+states_depth_tests               # that: the numbers of its depth tests
+states_render                    # that: the render states, each as it is and as it was before a shader's own
+states_stage                     # that: 33 states of each fixed stage, in the same way
+states_sampler                   # that: 14 states of each sampler, in the same way
+states_texture                   # that: the textures
+states_vertex_shader             # that: the vertex shader
+states_pixel_shader              # that: the pixel shader
+states_store                     # that: the constants on their way to Direct3D
+states_decl_known                # that: a byte, the declaration is known
+states_decl                      # that: the declaration
+states_device                    # that: the Direct3D device
+store_floats                     # the constants on their way: the floats' part
+store_ints                       # those: the integers'
+store_bools                      # those: the bools'
+store_from                       # a part of those, whose first word is the values (the pixel shader's 8 further): the first that changed
+store_to                         # a part of those: the one after the last that changed
+store_most                       # a part of those: how many there are (the pixel shader's 4 further)
+props_alpha                      # the properties of something drawn: how it blends and its alpha test
+props_dither                     # those: dithering
+props_fog                        # those: fog
+props_material                   # those: the material
+props_shade                      # those: smooth or flat
+props_specular                   # those: highlights
+props_stencil                    # those: the stencil, and which side isn't drawn
+props_lit                        # those: how it is textured, which the lights look at
+props_colours                    # those: the colours of its vertices
+props_wire                       # those: lines alone
+props_depth                      # those: the depth test
+property_flags                   # a property: its bits
+alpha_ref                        # how something blends: what its alpha is held against, a byte
+stencil_ref                      # the stencil's property: what it is held against
+stencil_mask                     # the stencil's property: its mask
+material_colours                 # a material: ambient, diffuse, specular and emissive, three floats each
+material_shine                   # a material: how sharp its highlights are
+material_alpha                   # a material: its alpha
+material_age                     # a material: counts its changes
+material_d3d                     # a material: Direct3D's record of it
+material_d3d_age                 # Direct3D's record of a material: the count it was made at
+group_set                        # a list of render states: those set and left, each its number, its value and the next
+group_kept                       # a list of render states: those set and put back
+texture_data                     # a texture: the renderer's record of it
+texture_data_size                # that record: its height and its width
+texture_data_d3d                 # that record: Direct3D's texture
+texture_data_levels              # that record: how many sizes it has, 16 bits
+texture_data_flags               # that record: 1, it is written while the game runs
+texture_ready_slot               # the textures' keeper: (keeper, texture, made now, sizes, odd), Direct3D's texture
+pass_stages_room                 # a pass of a shader: how many stages its list has room for
+pass_stages                      # a pass: its stages
+pass_stages_used                 # a pass: how many it uses, 16 bits
+pass_group                       # a pass: its render states
+pass_pixel_values                # a pass: the constants it has for its pixel shader
+pass_pixel_shader                # a pass: its pixel shader
+pass_vertex_values               # a pass: the constants it has for its vertex shader
+pass_vertex_shader               # a pass: its vertex shader
+pass_programs_slot               # a pass: (pass, call), its programs set
+pass_textures_slot               # a pass: (pass, call), its textures set
+pass_after_slot                  # a pass: (pass, number), its end
+stage_number                     # a stage of a pass: its number
+stage_texture                    # a stage: its texture
+stage_map                        # a stage: the map of the states it sets
+stage_moves                      # a stage: a byte, its coordinates are changed on the way
+map_stage                        # the map of a stage's states: the fixed stage's
+map_has_stage                    # that map: a byte for each it has
+map_stage_own                    # that map: the fixed stage's that come before those
+map_has_stage_own                # that map: a byte for each of these
+map_sampler                      # that map: the sampler's
+map_has_sampler                  # that map: a byte for each it has
+map_sampler_own                  # that map: the sampler's that come before those
+map_has_sampler_own              # that map: a byte for each of these
+values_side                      # the constants a pass or a shader has for a program: which of the three keepers of such it is
+values_lists                     # those: three lists, each a pointer to its entries and how many, 16 bytes apart
+values_program                   # those: the program they are being set for
+values_renderer                  # those: the engine's renderer
+values_set_slot                  # those: (values, call, program, late), all of them set
+values_named_slot                # those: (values, call, program, entry), one that stands for a thing of the engine's
+values_fixed_slot                # those: the same, one with a value of its own
+values_meshs_own_slot            # those: (values, call, program, entry, late, shared), one that is a further value of the mesh
+values_everywhere_slot           # those: (values, call, program, entry), one that is the same for all
+values_worked_out_slot           # those: the same, one worked out from two others
+values_object_slot               # those: (values, call, program, entry, light), one that is a light's
+constant_name                    # a program's constant: its name
+constant_which                   # a constant: the thing it stands for, 16 bits, and in the others which of several
+constant_flags                   # a constant: its type (8 bits), a light's kind (8) and at the top where its value comes from
+constant_object                  # a constant that is a light's: which light
+constant_at                      # a constant: the row it starts at in the program
+constant_rows                    # a constant: how many rows the program has of it
+constant_name_there              # a constant: its name in the program
+constant_floats                  # a constant: the floats of its own value
+constant_count                   # a constant: how many it is an array of
+constant_value                   # a constant: its own value
+constant_found                   # a constant: a byte, it has been looked up in the program
+constant_turned                  # a constant: a byte, a matrix the program has by columns
+program_code                     # a program: its code
+program_states                   # a program: the record of Direct3D's states
+pixel_shader_handle              # a pixel shader: Direct3D's
+vertex_shader_handle             # a vertex shader: Direct3D's
+pixel_shader_table               # a pixel shader: its table of constants
+vertex_shader_table              # a vertex shader: its table of constants
+program_constant_set_slot        # a program: (program, entry, value, rows), a constant set
+pixel_shader_handle_slot         # a pixel shader: (shader), Direct3D's
+vertex_shader_handle_slot        # a vertex shader: (shader), Direct3D's
+shader_ready                     # what draws meshes, a shader of the engine's: a byte, it can
+shader_renderer                  # a shader: the engine's renderer
+shader_states                    # a shader: the record of Direct3D's states
+shader_takes_properties          # a shader: a byte, a mesh's properties are for it
+shader_lit                       # a shader: a byte, the lights are for it
+shader_group                     # a shader: its render states
+shader_pixel_values              # a shader: the constants it has for its passes' pixel shaders
+shader_vertex_values             # a shader: the constants it has for its passes' vertex shaders
+shader_pass_number               # a shader: the number of the pass it is at
+shader_passes_used               # a shader: how many passes it has
+shader_pass                      # a shader: the pass it is at
+shader_passes                    # a shader: its passes
+shader_before_slot               # a shader: (shader, call), before a mesh; not 0: it isn't drawn
+shader_update_slot               # a shader: (shader, call), after that
+shader_first_pass_slot           # a shader: (shader), its first pass; how many there are
+shader_textures_slot             # a shader: (shader, call), the pass's textures and states
+shader_place_slot                # a shader: (shader, call), the mesh's place
+shader_programs_slot             # a shader: (shader, call), the pass's programs and their constants
+shader_streams_slot              # a shader: (shader, call), the streams and the indices
+shader_after_part_slot           # a shader: (shader, call), after a part of the mesh is drawn
+shader_after_pass_slot           # a shader: (shader, call), after a pass
+shader_next_pass_slot            # a shader: (shader), the next pass; how many are left
+shader_after_mesh_slot           # a shader: (shader, call), after the mesh
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end

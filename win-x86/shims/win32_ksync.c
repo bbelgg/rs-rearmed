@@ -1078,15 +1078,13 @@ static void k_LeaveCriticalSection(rc_ctx *c) {
   w32_cs_leave(w32_arg(c, 0));
   w32_ret(c, 0, 1);
 }
-static void k_TryEnterCriticalSection(rc_ctx *c) {
-  uint32_t cs = w32_arg(c, 0);
-  int ok = pthread_mutex_trylock(cs_mutex(cs)) == 0;
-  if (ok) {
-    w32_wr32(cs + 8, w32_rd32(cs + 8) + 1);
-    w32_wr32(cs + 12, me(c));
-  }
-  w32_ret(c, ok, 1);
+int w32_cs_try(rc_ctx *c, uint32_t cs) {
+  if (pthread_mutex_trylock(cs_mutex(cs))) return 0;
+  w32_wr32(cs + 8, w32_rd32(cs + 8) + 1);
+  w32_wr32(cs + 12, me(c));
+  return 1;
 }
+static void k_TryEnterCriticalSection(rc_ctx *c) { w32_ret(c, (uint32_t)w32_cs_try(c, w32_arg(c, 0)), 1); }
 
 // --- interlocked, SLists -----------------------------------------------------------------------
 static uint32_t *g32p(uint32_t g) { return (uint32_t *)RC32_H(g); }

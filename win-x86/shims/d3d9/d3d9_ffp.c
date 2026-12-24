@@ -75,19 +75,20 @@ static int xf_index(uint32_t ts) {
     return -1;
 }
 
+void d3d9_dev_set_transform(d3d9_device *d, uint32_t which, const void *m) {
+    D3D9_WATCH(D3D9W_TRANSFORM, which, 0, 0, 0, m, 64);
+    int k = xf_index(which);
+    if (k < 0) return;
+    memcpy(wstate(d)->xf[k], m, 64);
+    if (wmask(d)) wmask(d)->xf[k] = 1;
+}
 uint64_t d3d9_ffp_set_transform(rc_ctx *c, uint32_t self, const uint32_t *a) {
     (void)c;
     d3d9_device *d = lock_dev(a[0]);
     if (!d) return D3DERR_INVALIDCALL;
-    int k = xf_index(a[1]);
-    uint32_t hr = D3D_OK;
-    if (!a[2]) hr = D3DERR_INVALIDCALL;
-    else if (k >= 0) {
-        memcpy(wstate(d)->xf[k], RC32_H(a[2]), 64);
-        if (wmask(d)) wmask(d)->xf[k] = 1;
-    }
+    if (a[2]) d3d9_dev_set_transform(d, a[1], RC32_H(a[2]));
     d3d9_dev_unlock(d);
-    return hr;
+    return a[2] ? D3D_OK : D3DERR_INVALIDCALL;
 }
 uint64_t d3d9_ffp_get_transform(rc_ctx *c, uint32_t self, const uint32_t *a) {
     (void)c;
@@ -117,18 +118,18 @@ uint64_t d3d9_ffp_multiply_transform(rc_ctx *c, uint32_t self, const uint32_t *a
     d3d9_dev_unlock(d);
     return hr;
 }
+void d3d9_dev_set_material(d3d9_device *d, const void *m) {
+    D3D9_WATCH(D3D9W_MATERIAL, 0, 0, 0, 0, m, 68);
+    memcpy(wstate(d)->mat, m, 68);
+    if (wmask(d)) wmask(d)->mat = 1;
+}
 uint64_t d3d9_ffp_set_material(rc_ctx *c, uint32_t self, const uint32_t *a) {
     (void)c;
     d3d9_device *d = lock_dev(a[0]);
     if (!d) return D3DERR_INVALIDCALL;
-    uint32_t hr = D3D_OK;
-    if (!a[1]) hr = D3DERR_INVALIDCALL;
-    else {
-        memcpy(wstate(d)->mat, RC32_H(a[1]), 68);
-        if (wmask(d)) wmask(d)->mat = 1;
-    }
+    if (a[1]) d3d9_dev_set_material(d, RC32_H(a[1]));
     d3d9_dev_unlock(d);
-    return hr;
+    return a[1] ? D3D_OK : D3DERR_INVALIDCALL;
 }
 uint64_t d3d9_ffp_get_material(rc_ctx *c, uint32_t self, const uint32_t *a) {
     (void)c;

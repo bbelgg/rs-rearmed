@@ -498,6 +498,10 @@ RULES = {
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "linux"])
        for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_kissfft.c", "win32_vorbis.c", "win32_zlib.c",
                  "win32_crypto.c", "win32_png.c", "win32_jpeg.c", "win32_native.h")},
+    # (the native drawing, on the D3D9 layer's own functions; win-x86/test/draw_compare.sh holds it to the game's own,
+    # by hand, as it takes an install's build of the game)
+    **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "lp.d3d9", "linux"])
+       for f in ("win32_draw.c", "win32_draw.h")},
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
     # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and
@@ -523,6 +527,8 @@ RULES = {
     # (make -C linux check-d3d9 and lp-check)
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/test/lp_screen_test.c": rule(build=[LINUX], suites=["lp.screen"]),
+    # (by hand, with an install's build of the game)
+    "win-x86/test/draw_compare.": rule(run=[LINUX]),
     "win-x86/README.md": NOTHING,
 
     # iPhone and iPad (experimental, not in a release's installer).

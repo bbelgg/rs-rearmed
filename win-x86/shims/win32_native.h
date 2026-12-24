@@ -15,6 +15,12 @@
 
 #include "rc_abi.h"
 
+// What is native rounds each product and each sum, as the game's code does: no product and sum in one instruction. (On
+// Linux the whole host part is built so, lp.mk; gcc knows no such pragma.)
+#ifdef __clang__
+#pragma STDC FP_CONTRACT OFF
+#endif
+
 enum { W32_GAMES_OWN, W32_NATIVE, W32_BOTH };
 typedef struct {
   const char *name, *what;  // the switch, and what the log calls the part

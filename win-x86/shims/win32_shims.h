@@ -186,6 +186,7 @@ uint64_t lp_frame_now(void);
 
 // EnterCriticalSection and LeaveCriticalSection of the guest's section at cs
 void w32_cs_enter(rc_ctx *c, uint32_t cs);
+int w32_cs_try(rc_ctx *c, uint32_t cs);  // entered, or 0 when another thread is in it
 void w32_cs_leave(uint32_t cs);
 
 // Events from host code (win32_kernel32.c), for host threads that stand in for a Windows driver

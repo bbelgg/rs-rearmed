@@ -2050,6 +2050,39 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **What it saves** is in [Performance](details/PERFORMANCE.md#learn--plays-route), and huge pages
     [beside it](details/PERFORMANCE.md#huge-pages).
   - **For the player** all of it is one translation, the same one that the SSE form above needs.
+- **2026-12-24, Learn & Play's drawing** (not released). In a song the game's thread spent two fifths of its time in the
+  engine's drawing of its meshes and the Direct3D layer below it. The functions that take most of it are native now, and
+  the way into the layer is shorter ([Windows design](../windows/DESIGN.md#native-drawing)). Measured on an Intel Core
+  i7-4790S held at 3.2 GHz, with its HD Graphics 4600 and Ubuntu 24.04, at 800x600 and 60 frames a second, in the venue
+  of one song:
+
+  | | The game's thread, % of a core | Its instructions a frame | All threads |
+  |---|---|---|---|
+  | Before (with the SSE change above) | 73.4 (71.9 to 75.6) | 36.2 million | 117.2 |
+  | After | **61.7** (59.4 to 62.8) | 28.4 million | 104.0 |
+
+  Four runs of 45 s each, in turn. The parts, switched on one after another within three runs of 140 s, every half
+  second another one, so that all see the same song:
+
+  | | Points of a core |
+  |---|---|
+  | a call straight to the layer's method | -1.7 |
+  | no mutex beside the context | -1.2 |
+  | the shader program in use no longer tracked | -1.1 |
+  | the engine's drawing native | -3.9 |
+  | the vertices copied once | -2.6 |
+
+  - Each figure is good to about half a point. The same code measured against itself in those runs came out 0.6 higher,
+    0.7 lower and 0.7 higher, 0.2 in the mean.
+  - Two parts have no switch. One is how the layer finds its objects. The other is that it looks for the vertices a draw
+    reads only when there is something to upload: for 27 of 293 indexed draws a frame, not for all of them. To keep what
+    it found, and to look with vectors, saved too little to see here.
+  - The layer alone, with the recorded calls of that song, four runs each, in turn: 3.30 ms a frame of the thread before
+    and 2.24 ms after. The search for the vertices is 0.6 ms of that, the largest step.
+  - The pictures of the recorded start, menus and song are the same to the byte before and after, on that PC and on the
+    Bazzite PC. In the game, 8.4 million calls of the drawing were compared (`LP_NATIVE_DRAW=check`), with no
+    difference, and as many again with rearmed-mods 0.23.0 loaded.
+  - Not run on arm64 hardware. Its tests pass under qemu.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

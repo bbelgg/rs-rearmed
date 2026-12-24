@@ -375,6 +375,14 @@ Being looked into, with no promise of if or when:
     before and after.
   - What a Mac's translation has of it already, as it isn't behind the switch: the condition bits of the x87 status word
     are in a byte of their own (`cc` in `rc_fpu`), and a copy of a small known size is done in place.
+- **The native drawing on the Mac, the iPhone and the iPad** (`win-x86/shims/win32_draw.c`,
+  [DESIGN.md](../DESIGN.md#native-drawing)). It is compiled there and off, as nobody has run it there. What is owed:
+  - a song and the menus with `LP_NATIVE_DRAW=check`, which has to log `0 different`;
+  - the same with `LP_NATIVE_DRAW=1`, and its pictures;
+  - the game thread's time with each.
+- **More of the engine's drawing, native** (not started): the lights of a mesh (0x1759150), a mesh's place
+  (0x174f880), and the steps that three classes of shader have of their own (0x17bb150, 0x17be840, 0x1768e10). A light,
+  a bone and a value worked out from two others still go through the engine's own functions, one by one.
 - **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
   already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
   inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not

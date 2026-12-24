@@ -732,3 +732,209 @@ note_colour_row                    0x2c        # compared in 0x1329cb0, given to
 note_colour_string                 0x30        # 0x1329d07
 gem_fades_by_name                  0x39        # 0x132612e
 # --- The note highway: end
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
+draw_sphere                      0x4     # 0x176afdc
+draw_effects                     0x8     # 0x176afe7
+draw_properties                  0xc     # 0x176aff5
+draw_place                       0x10    # 0x176affe
+draw_streams                     0x14    # 0x176b55c
+draw_pass                        0x18    # 0x176b009
+draw_part                        0x1c    # 0x176b6d4
+draw_fresh                       0x20    # 0x176aeb2
+streams_decl                     0x8     # 0x176b0d4
+streams_which                    0x10    # 0x176b606
+streams_count                    0x16    # 0x176b5e6
+streams_indices                  0x1c    # 0x176b564
+object_users                     0x4     # 0x176af7f
+object_free_slot                 1       # +4 (0x176b0a9)
+object_name                      0x10    # 0x176b083
+object_controllers               0x14    # 0x176af09
+object_extras                    0x18    # 0x1559d36
+object_extras_used               0x1c    # 0x1559d22
+object_sphere                    0x2c    # 0x176af9d
+object_world                     0x80    # 0x176af89
+controller_next                  0x38    # 0x176af19
+controller_ready_slot            24      # +0x60 (0x176af12)
+extra_name                       0x10    # 0x1559d58
+extra_float                      0x14    # 0x177529e
+extra_floats                     0x18    # 0x17752cb
+shared_used                      0x2c    # 0x1776ec3
+shared_found                     0x44    # 0x1776ebf
+drawn_properties                 0xd4    # 0x176af20
+object_effects                   0xd8    # 0x176af29
+mesh_materials                   0xdc    # 0x176af47
+mesh_materials_used              0xe4    # 0x176af38
+mesh_material                    0xe8    # 0x176af32
+mesh_material_size               0x2c    # 0x176af44
+mesh_material_streams            0xc     # 0x176af74
+mesh_streams                     0x100   # 0x176b610
+mesh_streams_used                0x108   # 0x176b7d6
+mesh_instances                   0x13c   # 0x1649df7
+mesh_instanced                   0x144   # 0x176b703
+mesh_modifiers_used              0x146   # 0x164201b
+mesh_primitives                  0x148   # 0x176b036
+mesh_parts                       0x150   # 0x1649dfd
+stream_ref_parts                 0x4     # 0x176b6d7
+stream_ref_instances             0xc     # 0x176b70f
+stream_layout                    0x10    # 0x176b6e9
+stream_regions                   0x18    # 0x176b6e0
+stream_size                      0x34    # 0x176b64a
+stream_usage                     0x38    # 0x176b66a
+stream_access                    0x3c    # 0x176b625
+stream_one_for_all               0x40    # 0x176b6ee
+stream_buffer                    0x44    # 0x176b62b
+stream_data                      0x48    # 0x176b64d
+stream_d3d_usage                 0x4c    # 0x176423c
+stream_place                     0x50    # 0x176b761
+stream_changed                   0x54    # 0x176b61b
+stream_buffer_used               0x0     # 0x1764204
+stream_buffer_room               0x4     # 0x1764208
+stream_buffer_frame              0xc     # 0x17641de
+stream_buffer_at                 0x10    # 0x17642fe
+stream_buffer_d3d                0x14    # 0x1764281
+stream_buffer_shared             0x18    # 0x1764245
+stream_buffer_locks              0x20    # 0x17641e7
+layout_stride                    0x20    # 0x1402780
+layout_stride_slot               2       # +8 (0x176b6e3)
+renderer_properties              0x1c    # 0x176af26
+renderer_effects                 0x20    # 0x176af2f
+renderer_texture_lock            0x84    # 0x175a0e2
+renderer_frame                   0xb0    # 0x17641d5
+renderer_states                  0x75c   # 0x176ae7c
+renderer_textures                0x760   # 0x1770dc5
+renderer_lights                  0x764   # 0x176b423
+renderer_place                   0x7f0   # 0x1775d60
+renderer_view                    0x830   # 0x1775d35
+renderer_projection              0x870   # 0x1775cd2
+states_blends                    0x20    # 0x1761642
+states_alpha_tests               0x4c    # 0x1761703
+states_stencil_tests             0x9c    # 0x1761b30
+states_stencil_ops               0xbc    # 0x1761bac
+states_culls                     0xd4    # 0x1761c78
+states_mirrored                  0xf4    # 0x1761c69
+states_material                  0xf8    # 0x17615b8
+states_depth_tests               0x100   # 0x1761d2c
+states_render                    0x120   # 0x1769d95
+states_stage                     0x920   # 0x176a73c
+states_sampler                   0x19a0  # 0x176a813
+states_texture                   0x20a0  # 0x1770de9
+states_vertex_shader             0x20e0  # 0x17572d5
+states_pixel_shader              0x20e8  # 0x1757255
+states_store                     0x20f0  # 0x176b1c9
+states_decl_known                0x20f6  # 0x1757415
+states_decl                      0x2100  # 0x175741e
+states_device                    0x2238  # 0x1769da5
+store_floats                     0x8     # 0x1772908
+store_ints                       0x30    # 0x17729a4
+store_bools                      0x58    # 0x1772956
+store_from                       0x10    # 0x17728f0
+store_to                         0x14    # 0x17728f3
+store_most                       0x20    # 0x17729dd
+props_alpha                      0x8     # 0x1761542
+props_dither                     0xc     # 0x1761554
+props_fog                        0x10    # 0x17615ec
+props_material                   0x14    # 0x17615b5
+props_shade                      0x1c    # 0x176150e
+props_specular                   0x20    # 0x1761580
+props_stencil                    0x24    # 0x17615ac
+props_lit                        0x28    # 0x176b439
+props_colours                    0x2c    # 0x176b430
+props_wire                       0x30    # 0x17614da
+props_depth                      0x34    # 0x176154b
+property_flags                   0x20    # 0x17614dd
+alpha_ref                        0x22    # 0x1761729
+stencil_ref                      0x24    # 0x1761b59
+stencil_mask                     0x28    # 0x1761b7e
+material_colours                 0x24    # 0x1772a4d
+material_shine                   0x54    # 0x1772a8b
+material_alpha                   0x58    # 0x1772a2f
+material_age                     0x5c    # 0x1772a24
+material_d3d                     0x60    # 0x1772aa8
+material_d3d_age                 0x44    # 0x1772a27
+group_set                        0x8     # 0x1769d79
+group_kept                       0x10    # 0x1769dc9
+texture_data                     0x2c    # 0x175a0fb
+texture_data_size                0x14    # 0x175a128
+texture_data_d3d                 0x64    # 0x175a1c4
+texture_data_levels              0x68    # 0x175a1b7
+texture_data_flags               0x6a    # 0x175a16a
+texture_ready_slot               3       # +0xc (0x1770dda)
+pass_stages_room                 0x1c    # 0x1757359
+pass_stages                      0x28    # 0x1757483
+pass_stages_used                 0x2e    # 0x175746c
+pass_group                       0x34    # 0x1757459
+pass_pixel_values                0x38    # 0x175727b
+pass_pixel_shader                0x48    # 0x1757237
+pass_vertex_values               0x4c    # 0x17572fb
+pass_vertex_shader               0x5c    # 0x17572bd
+pass_programs_slot               2       # +8 (0x176b4ff)
+pass_textures_slot               3       # +0xc (0x176b468)
+pass_after_slot                  4       # +0x10 (0x176b38f)
+stage_number                     0x8     # 0x1757490
+stage_texture                    0xc     # 0x1770dae
+stage_map                        0x14    # 0x1757493
+stage_moves                      0x62    # 0x1770c22
+map_stage                        0xc     # 0x176a70f
+map_has_stage                    0x90    # 0x176a765
+map_stage_own                    0xbc    # 0x176a72d
+map_has_stage_own                0x140   # 0x176a723
+map_sampler                      0x16c   # 0x176a7df
+map_has_sampler                  0x1a4   # 0x176a83a
+map_sampler_own                  0x1bc   # 0x176a7fd
+map_has_sampler_own              0x1f4   # 0x176a7f3
+values_side                      0x8     # 0x1776ebc
+values_lists                     0x20    # 0x1774e09
+values_program                   0x50    # 0x1774df1
+values_renderer                  0x5c    # 0x1775ccf
+values_set_slot                  15      # +0x3c (0x1757287)
+values_named_slot                18      # +0x48 (0x1774ec1)
+values_fixed_slot                19      # +0x4c (0x1774ecb)
+values_meshs_own_slot            20      # +0x50 (0x1774eab)
+values_everywhere_slot           21      # +0x54 (0x1774ed2)
+values_worked_out_slot           22      # +0x58 (0x1774f45)
+values_object_slot               24      # +0x60 (0x1774f36)
+constant_name                    0x8     # 0x1776ee4
+constant_which                   0xc     # 0x1774e76
+constant_flags                   0x10    # 0x1774e80
+constant_object                  0x14    # 0x1774ef5
+constant_at                      0x18    # 0x1772d29
+constant_rows                    0x1c    # 0x1772d26
+constant_name_there              0x20    # 0x1774e63
+constant_floats                  0x24    # 0x17754b0
+constant_count                   0x28    # 0x17754b5
+constant_value                   0x2c    # 0x177551b
+constant_found                   0x31    # 0x1772c14
+constant_turned                  0x32    # 0x1772e15
+program_code                     0x20    # 0x1772bfd
+program_states                   0x28    # 0x1772e31
+pixel_shader_handle              0x2c    # 0x18ce480
+vertex_shader_handle             0x30    # 0x176e000
+pixel_shader_table               0x38    # 0x177342b
+vertex_shader_table              0x40    # 0x1772beb
+program_constant_set_slot        14      # +0x38 (0x1776c3a)
+pixel_shader_handle_slot         16      # +0x40 (0x175724a)
+vertex_shader_handle_slot        18      # +0x48 (0x17572ca)
+shader_ready                     0x38    # 0x176b3f6
+shader_renderer                  0x40    # 0x176b420
+shader_states                    0x44    # 0x176b412
+shader_takes_properties          0x48    # 0x176b404
+shader_lit                       0x49    # 0x176b41a
+shader_group                     0x4c    # 0x176b441
+shader_pixel_values              0x50    # 0x176b505
+shader_vertex_values             0x54    # 0x176b523
+shader_pass_number               0x58    # 0x176b337
+shader_passes_used               0x5c    # 0x176b374
+shader_pass                      0x60    # 0x176b33f
+shader_passes                    0x68    # 0x176b334
+shader_before_slot               6       # +0x18 (0x176affb)
+shader_update_slot               7       # +0x1c (0x176b02a)
+shader_first_pass_slot           8       # +0x20 (0x176b10e)
+shader_textures_slot             9       # +0x24 (0x176b123)
+shader_place_slot                10      # +0x28 (0x176b131)
+shader_programs_slot             11      # +0x2c (0x176b1bb)
+shader_streams_slot              12      # +0x30 (0x176b1da)
+shader_after_part_slot           13      # +0x34 (0x176b240)
+shader_after_pass_slot           14      # +0x38 (0x176b25d)
+shader_next_pass_slot            15      # +0x3c (0x176b26b)
+shader_after_mesh_slot           16      # +0x40 (0x176b284)
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end

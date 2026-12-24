@@ -376,6 +376,36 @@ The D3D9 tests use it, on both backends.
   fog, and up to 8 texture stages. These are logged once and not implemented: vertex blending, sphere maps, bump
   mapping, `PREMODULATE`, user clip planes and point sprites.
 
+### Native drawing
+
+New, on Linux (`win-x86/shims/win32_draw.c`). Gamebryo's renderer hands each mesh's states, textures, constants and
+vertices to Direct3D. In a song, those functions of the engine and the layer below them took two fifths of the game
+thread's time. These are native now, and call the layer's functions where the engine calls the device's methods:
+
+| Function | What it does | What is saved |
+|---|---|---|
+| `batch_draw` | goes through the meshes and their passes, with eleven methods of the shader's for each | the calls through tables, and most of the methods themselves |
+| `properties_set`, `state_group_set` | the states of a mesh's properties, and a shader's or a pass's own | the same |
+| `pass_textures_set` | a pass's textures, stage and sampler states | the same, and looking at each of 47 states a stage for the few it has |
+| `pass_programs_set`, `constants_set` | the two programs and their constants | the camera's and the mesh's matrices: each product is made once, not for every constant that wants it |
+| `constants_send` | the constants gathered for a draw, to Direct3D | the calls |
+| `mesh_streams_set` | the vertices and indices, written to their buffers when they have changed | one of two copies: the bytes go from the mesh to OpenGL, not through the buffer's copy in the game's memory |
+
+- They read and write the engine's own records as the originals do, and ask Direct3D for the same in the same order. A
+  matrix product is still D3DX's.
+- They ask for the records of several objects at once, before they read them. Waiting for the game's data in memory was
+  the largest part of the thread's time.
+- A shader class with a method of its own gets that one called. Whatever a native function doesn't know goes to the
+  original: a texture that isn't made yet, a light, a buffer that is locked.
+- None of them is a hook point. A mod that puts its own method into the device's table wouldn't see these calls. No mod
+  is known to do that.
+- A `Lock` of a buffer that was filled this way brings its bytes back from OpenGL first. That happens where a mesh has a
+  stream without a buffer: the original takes the mesh, and locks the buffer that its other streams share.
+- `LP_NATIVE_DRAW=0` runs the game's own functions. `LP_NATIVE_DRAW=check` runs both: the native one only says what it
+  would write and ask for, the original does it, and the two are compared.
+- On the Mac the game's own functions run, until somebody has run the native ones there
+  ([PLAN.md](details/PLAN.md)).
+
 ### Shader corpus
 
 This works as on the Mac ([METAL.md](../mac/METAL.md#shader-translation)). The MSL is made at build time from the

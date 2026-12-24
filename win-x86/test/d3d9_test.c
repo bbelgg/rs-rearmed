@@ -15,7 +15,8 @@
 //                             (the context passed between them), a thread that ends holding the
 //                             device, and which way each upload of a dynamic buffer at a draw goes;
 //                             the vertices of indexed draws from a dynamic buffer, with the indices
-//                             changed between draws; prints "N passed, 0 failed"
+//                             changed between draws; buffers filled in one call, between locks of
+//                             every kind; prints "N passed, 0 failed"
 //   d3d9_test --corpus DIR    also create every shader blob in DIR (vs_*.bin / ps_*.bin, e.g. the
 //                             ones embedded in the game image) and link each in a draw
 #include <dirent.h>
@@ -216,6 +217,7 @@ static void lock_passed(uint32_t dev);
 #endif
 static void minmax(void);
 static void index_ranges(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps);
+static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps);
 static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
 static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb, uint32_t vs, uint32_t ps);
 #ifdef __linux__
@@ -568,6 +570,7 @@ int main(int argc, char **argv) {
 
     minmax();
     index_ranges(dev, bb, rts, decl2, vs3, ps3);
+    fills(dev, bb, rts, decl2, vs3, ps3);
 #ifdef __linux__
     antialiasing(dev, bb, rts, decl2, vs3, ps3);
 #endif
@@ -683,6 +686,122 @@ static void index_ranges(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl,
     check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer (index ranges)");
 }
 
+// --- buffers filled at once --------------------------------------------------------------------------
+// d3d9_buffer_fill, the native drawing's (win32_draw.c), against what the same Lock, writes and Unlock leave: quads
+// filled into a dynamic and a static vertex buffer and drawn, and after a fill, which on Linux goes past the guest's
+// copy, locks of every kind: what they read, and what is drawn of the bytes they didn't write.
+static void quad_at(float *v, int q) {
+    float x0 = -1 + 0.5f * (float)q, x1 = x0 + 0.5f;
+    float w[4][4] = {{x0, 1, 0.5f, 1}, {x1, 1, 0.5f, 1}, {x0, -1, 0.5f, 1}, {x1, -1, 0.5f, 1}};
+    memcpy(v, w, sizeof w);
+}
+// the quads of MASK drawn from vertices 4 * k on, and the target looked at: their quarters and no others
+static void draw_quads(uint32_t dev, uint32_t rts, int mask, const char *what) {
+    uint32_t px[W * H];
+    com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET, 0xFF102030u, fbits(1.0f), 0);
+    com(dev, DEV_BeginScene, 0);
+    for (int k = 0; k < 4; k++)
+        if (mask >> k & 1) com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, 4 * k, 2);
+    com(dev, DEV_EndScene, 0);
+    read_target(dev, rts, W, H, px);
+    int bad = 0;
+    for (int k = 0; k < W * H; k++) bad += mask >> ((k % W) * 4 / W) & 1 ? !near(px[k], 0xFF4080BFu, 1) : px[k] != 0xFF102030u;
+    check(bad == 0, "filled buffers: %s (%d wrong)", what, bad);
+}
+static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps) {
+    uint32_t out = galloc(4);
+    check(com(dev, DEV_SetRenderTarget, 2, 0, rts) == D3D_OK, "SetRenderTarget (fills)");
+    com(dev, DEV_SetVertexDeclaration, 1, decl);
+    com(dev, DEV_SetVertexShader, 1, vs);
+    com(dev, DEV_SetPixelShader, 1, ps);
+    for (int dynamic = 0; dynamic < 2; dynamic++) {
+        const char *kind = dynamic ? "dynamic" : "static";
+        enum { SIZE = 16 * 16 };
+        check(com(dev, DEV_CreateVertexBuffer, 6, SIZE, (dynamic ? USAGE_DYNAMIC : 0) | USAGE_WRITEONLY, 0, POOL_DEFAULT, out, 0) == D3D_OK,
+              "VB 5 (%s)", kind);
+        uint32_t vb = gptr(out);
+        d3d9_buffer *b = (d3d9_buffer *)d3d9_obj_get(vb, D3D9K_VB);
+        com(dev, DEV_SetStreamSource, 4, 0, vb, 0, 16);
+        float q[16];
+        char what[80];
+#define FILL(k, flags) (quad_at(q, k), d3d9_dev_lock(b->dev), d3d9_buffer_fill(b, 64 * (k), q, 64, flags))
+#define DRAWN(mask, ...) (snprintf(what, sizeof what, __VA_ARGS__), draw_quads(dev, rts, mask, what))
+        int did = FILL(0, dynamic ? LOCK_DISCARD : 0);
+        d3d9_dev_unlock(b->dev);
+        check(did, "%s: filled", kind);
+        DRAWN(1, "%s, a fill", kind);
+        did = FILL(1, dynamic ? LOCK_NOOVERWRITE : 0);
+        d3d9_dev_unlock(b->dev);
+        DRAWN(3, "%s, a fill after another", kind);
+        // a lock that writes the third quad alone, then one that writes the fourth: the first two are the fills'
+        for (int k = 2; k < 4; k++) {
+            check(com(vb, BUF_Lock, 4, 0, 0, out, dynamic && k == 2 ? LOCK_NOOVERWRITE : 0) == D3D_OK, "%s: a lock after fills", kind);
+            quad_at(q, k);
+            memcpy(RC32_H(gptr(out) + 64 * (uint32_t)k), q, 64);
+            check(!d3d9_buffer_fill(b, 0, q, 64, 0), "%s: a locked buffer isn't filled", kind);
+            com(vb, BUF_Unlock, 0);
+            DRAWN((2 << k) - 1, "%s, lock %d after fills", kind, k - 1);
+        }
+        // fills again, over what the locks wrote; then what a reader sees
+        did = FILL(2, dynamic ? LOCK_NOOVERWRITE : 0);
+        did &= FILL(0, dynamic ? LOCK_NOOVERWRITE : 0);
+        d3d9_dev_unlock(b->dev);
+        d3d9_dev_unlock(b->dev);
+        check(did, "%s: filled again", kind);
+        DRAWN(15, "%s, fills after locks", kind);
+        check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_READONLY) == D3D_OK, "%s: a read lock after fills", kind);
+        int bad = 0;
+        for (int k = 0; k < 4; k++) quad_at(q, k), bad += memcmp(RC32_H(gptr(out) + 64 * (uint32_t)k), q, 64) != 0;
+        com(vb, BUF_Unlock, 0);
+        check(bad == 0, "%s: a read lock after fills sees them (%d quads don't)", kind, bad);
+        DRAWN(15, "%s, after a read lock", kind);
+        check(!d3d9_buffer_fill(b, SIZE - 32, q, 64, 0) && !d3d9_buffer_fill(b, SIZE + 1, q, 0, 0), "%s: no fill past the end", kind);
+        if (dynamic) {
+            did = FILL(3, LOCK_DISCARD);
+            d3d9_dev_unlock(b->dev);
+            DRAWN(8, "dynamic, a fill with new storage");
+            check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_DISCARD) == D3D_OK, "dynamic: a discarding lock after a fill");
+            for (int k = 0; k < 2; k++) quad_at(q, k), memcpy(RC32_H(gptr(out) + 64 * (uint32_t)k), q, 64);
+            com(vb, BUF_Unlock, 0);
+            DRAWN(3, "dynamic, a discarding lock after a fill");
+            did = FILL(2, LOCK_NOOVERWRITE);  // (the lock's bytes were not all uploaded: none was drawn of the third)
+            d3d9_dev_unlock(b->dev);
+            DRAWN(7, "dynamic, a fill after a discarding lock");
+        }
+        com(dev, DEV_SetStreamSource, 4, 0, 0, 0, 0);
+        com(vb, RES_Release, 0);
+    }
+    // what nobody has written of a buffer is zeros on the GPU's side as on the guest's, where a driver would hand out
+    // storage with another buffer's bytes in it
+    enum { ROOM = 65536 };
+    int stale = 0;
+    for (int r = 0; r < 16; r++) {
+        GLuint junk[4];
+        uint32_t quad[16] = {1};
+        void *bytes = malloc(ROOM);
+        memset(bytes, 0xa5, ROOM);
+        glGenBuffers(4, junk);
+        for (int k = 0; k < 4; k++) glBindBuffer(GL_ARRAY_BUFFER, junk[k]), glBufferData(GL_ARRAY_BUFFER, ROOM, bytes, GL_STATIC_DRAW);
+        glFinish();
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glDeleteBuffers(4, junk);
+        free(bytes);
+        com(dev, DEV_CreateVertexBuffer, 6, ROOM, USAGE_WRITEONLY, 0, POOL_DEFAULT, out, 0);
+        uint32_t vb = gptr(out);
+        d3d9_buffer *b = (d3d9_buffer *)d3d9_obj_get(vb, D3D9K_VB);
+        d3d9_dev_lock(b->dev);
+        d3d9_buffer_fill(b, 64, quad, 64, 0);
+        b->aside_lo = 0, b->aside_hi = ROOM;  // (so that a lock brings all of it back, on Linux)
+        d3d9_dev_unlock(b->dev);
+        check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_READONLY) == D3D_OK, "a filled buffer locked to be read");
+        const uint8_t *p = RC32_H(gptr(out));
+        for (int k = 0; k < ROOM; k++) stale += p[k] != (k == 64);
+        com(vb, BUF_Unlock, 0);
+        com(vb, RES_Release, 0);
+    }
+    check(stale == 0, "a new buffer's bytes that nobody wrote are zeros (%d aren't)", stale);
+    check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer (fills)");
+}
 #undef FILL
 #undef DRAWN
 

@@ -677,3 +677,44 @@ vorbis_sincos1            # data: of the places halfway between those
 vorbis_windows            # data: the rising half of each block size's window, 128 to 2,048 numbers, one after another
 vorbis_floor_steps        # data: the floor curve's 256 steps
 # --- Wwise's Vorbis decoder, natively: end
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
+layout_stride_of          # (layout): the bytes from one element of a stream to the next
+shader_states_set         # (shader, call): a mesh's properties and the shader's render states set
+shader_pass_first         # (shader): at its first pass
+shader_pass_next          # (shader): at its next pass
+shader_textures_set       # (shader, call): the pass's textures set
+shader_programs_set       # (shader, call): the pass's programs and all their constants set
+mesh_streams_after        # (shader, call): no stream is an instance's any more
+shader_states_back        # (shader, call): the shader's render states as they were
+shader_does_nothing       # (shader, call): nothing
+pass_states_back          # (pass, number): the pass's render states as they were
+lights_set                # (how it is textured, keeper, effects, colours): the lights of a mesh set
+fog_states_set            # (states, fog): the fog's render states set
+mesh_modifiers_ready      # (mesh, which data and for what): whatever changes the mesh has done so
+mesh_shader_of            # (mesh, renderer, streams): the shader of a mesh that has none yet, and its streams for it
+engine_says               # (format, ...): an error for the engine's log
+said_no_streams           # data: what it says of a mesh without streams
+renderer                  # data: the engine's renderer
+texture_ready             # (keeper, texture, made now, sizes, odd): Direct3D's texture for the engine's
+stage_texture_odd         # (stage): the states for a texture whose size is no power of two
+stage_transform_set       # (stage): how its coordinates are changed on the way
+fixed_stages              # data: how many fixed stages Direct3D has
+samplers                  # data: how many samplers
+sampler_states            # data: Direct3D's numbers of a sampler's states, in the order of the stages' maps
+constant_types            # data: the type of a constant by the number in its flags
+constant_row              # data: where a value is laid out as a row
+constant_ints             # data: where a bool, and after it an integer, is laid out
+constant_matrix           # data: where a matrix is laid out
+values_when               # data: when each of the three lists of constants is set
+shared_name               # data: the name of the further value a mesh keeps what its constants found in
+object_kinds              # data: the kind of light a constant is about
+object_of                 # (effects, kind, number): a light of a mesh
+extra_floats_table        # data: the table of a further value that is many floats
+extra_colour_table        # data: the table of a further value that is a colour
+vertex_constant_set       # (program, entry, value, rows): a vertex shader's constant into the store
+pixel_constant_set        # (program, entry, value, rows): a pixel shader's constant into the store
+vertex_shader_handle_of   # (shader): Direct3D's vertex shader
+pixel_shader_handle_of    # (shader): Direct3D's pixel shader
+d3dx_multiply             # data: the import of D3DXMatrixMultiply
+d3dx_inverse              # data: the import of D3DXMatrixInverse
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end

@@ -1739,3 +1739,52 @@ ak_fftr_alloc              0x1a056c0  cdecl     void *(int points, int inverse, 
 ak_fftr                    0x1a057e0  cdecl     void(void *plan, const float *time, void *spectrum)
 ak_fftri                   0x1a058f0  cdecl     void(void *plan, const void *spectrum, float *time)
 # --- Wwise's Kiss FFT, natively: end
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
+mesh_streams_set           0x0176b550  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_streams of the shaders' tables, 0x1d9b308 and five more
+properties_set             0x017614d0  custom    void(void *states [eax], void *properties)  # ret 4; Direct3D's states as a mesh's properties have them
+state_group_set            0x01769d70  stdcall   uint32_t(void *group)  # a list of render states set
+pass_textures_set          0x01757450  thiscall  uint32_t(void *pass, void *call)  # ret 4; pass_textures of 0x1d9ab10
+pass_programs_set          0x01757230  thiscall  uint32_t(void *pass, void *call)  # ret 4; pass_programs of 0x1d9ab10
+constants_set              0x01774de0  thiscall  uint32_t(void *values, void *call, void *program, uint32_t late)  # ret 0xc; values_set of 0x1d9db40
+constants_send             0x017728f0  custom    void(void *store [esi])  # the constants on their way, sent
+batch_draw                 0x0176ae20  thiscall  void(void *shader, void *batch)  # ret 4; the meshes of a batch: slot 27 of the shaders' tables
+layout_stride_of           0x01402780  thiscall  uint32_t(void *layout)  # slot 2 of 0x1d9b748, 0x1d9b7d0, 0x1d9b858 and 0x1d9b8e0: [ecx + 0x20]
+shader_states_set          0x0176b3f0  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_before of most shaders
+shader_pass_first          0x0176b330  thiscall  uint32_t(void *shader)  # shader_first_pass of most shaders
+shader_pass_next           0x0176b380  thiscall  uint32_t(void *shader)  # shader_next_pass of most shaders
+shader_textures_set        0x0176b460  thiscall  uint32_t(void *shader, void *call)  # jmp to the pass's; shader_textures of most shaders
+shader_programs_set        0x0176b4d0  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_programs of most shaders
+mesh_streams_after         0x0176b7c0  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_after_part of most shaders
+shader_states_back         0x017bb330  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_after_mesh of most shaders
+shader_does_nothing        0x0157b290  thiscall  uint32_t(void *shader, void *call)  # xor eax, eax; ret 4
+pass_states_back           0x01757500  thiscall  uint32_t(void *pass, uint32_t number)  # ret 4; pass_after of 0x1d9ab10
+lights_set                 0x01759150  custom    void(void *lit [ecx], void *lights, void *effects, void *colours)  # ret 0xc
+fog_states_set             0x01761790  stdcall   void(void *states, void *fog)
+mesh_modifiers_ready       0x01642010  stdcall   void(void *mesh, uint16_t *which)
+mesh_shader_of             0x01750e60  custom    void *(void *mesh [eax], void *renderer [ecx], void **streams)  # ret 4
+engine_says                0x0155bd60  cdecl     void(const char *fmt, ...)
+said_no_streams            0x01d9d0d8  data      char[]  # 0x176b088
+renderer                   0x01ee1af0  data      void **  # 0x17641ab
+texture_ready              0x0175a0b0  thiscall  void *(void *keeper, void *texture, uint8_t *made, uint8_t *sizes, uint8_t *odd)  # ret 0x10
+stage_texture_odd          0x01770970  custom    void(void *stage [eax])
+stage_transform_set        0x01770c10  custom    void(void *stage [eax])
+fixed_stages               0x01e65968  data      uint32_t  # 0x1757498
+samplers                   0x01e65970  data      uint32_t  # 0x17574dd
+sampler_states             0x01e64fa4  data      uint32_t[14]  # 0x176a800
+constant_types             0x01ed990c  data      uint32_t[]  # 0x1772cc9
+constant_row               0x01edb73c  data      float[4]  # 0x17752a1
+constant_ints              0x01ee1e70  data      uint32_t[5]  # 0x177525c
+constant_matrix            0x01f05798  data      float[16]  # 0x17753b6
+values_when                0x01edb74c  data      uint32_t[3]  # 0x1774e20
+shared_name                0x01f05730  data      char **  # 0x1774df6
+object_kinds               0x01ed9d88  data      uint32_t[]  # 0x1774f11
+object_of                  0x01608830  custom    void *(void *effects [ecx], uint32_t kind, uint32_t number)  # the caller takes its words back
+extra_floats_table         0x01d69a30  data      void *[]  # 0x10c0b40
+extra_colour_table         0x01d6a200  data      void *[]  # 0x13aa929
+vertex_constant_set        0x01772bd0  thiscall  uint8_t(void *program, void *entry, const void *value, uint32_t rows)  # ret 0xc; program_constant_set of 0x1d9d488
+pixel_constant_set         0x01773410  thiscall  uint8_t(void *program, void *entry, const void *value, uint32_t rows)  # ret 0xc; program_constant_set of 0x1d9d420
+vertex_shader_handle_of    0x0176e000  thiscall  void *(void *shader)  # [ecx + 0x30]; vertex_shader_handle of 0x1d9d488
+pixel_shader_handle_of     0x018ce480  thiscall  void *(void *shader)  # [ecx + 0x2c]; pixel_shader_handle of 0x1d9d420
+d3dx_multiply              0x01f13e8b  data      void *  # the import of D3DXMatrixMultiply, 0x1775dcb
+d3dx_inverse               0x0216074e  data      void *  # the import of D3DXMatrixInverse, 0x1775cf1
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end

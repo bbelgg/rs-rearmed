@@ -1407,15 +1407,18 @@ static uint64_t m_get_viewport(rc_ctx *c, uint32_t self, const uint32_t *a) {
     END;
 }
 
-static uint64_t m_set_rs(rc_ctx *c, uint32_t self, const uint32_t *a) {
-    DEV(a);
-    uint32_t st = a[1];
-    if (st >= D3D9_RS_COUNT) DONE(D3D_OK);
-    wstate(d)->rs[st] = a[2];
+void d3d9_dev_set_rs(d3d9_device *d, uint32_t st, uint32_t v) {
+    D3D9_WATCH(D3D9W_RS, st, v, 0, 0, 0, 0);
+    if (st >= D3D9_RS_COUNT) return;
+    wstate(d)->rs[st] = v;
     if (wmask(d)) wmask(d)->rs[st] = 1;
     else d->dirty |= rs_dirty_group(st);
-    if (st == RS_SRGBWRITEENABLE && a[2]) d3d9_log_once("d3d9: sRGB writes are not supported\n");
-    if (st == RS_CLIPPLANEENABLE && a[2]) d3d9_log_once("d3d9: user clip planes are not supported\n");
+    if (st == RS_SRGBWRITEENABLE && v) d3d9_log_once("d3d9: sRGB writes are not supported\n");
+    if (st == RS_CLIPPLANEENABLE && v) d3d9_log_once("d3d9: user clip planes are not supported\n");
+}
+static uint64_t m_set_rs(rc_ctx *c, uint32_t self, const uint32_t *a) {
+    DEV(a);
+    d3d9_dev_set_rs(d, a[1], a[2]);
     END;
 }
 static uint64_t m_get_rs(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -1462,17 +1465,21 @@ static uint64_t m_get_texture(rc_ctx *c, uint32_t self, const uint32_t *a) {
     d3d9_wr32(a[2], o ? o->guest : 0);
     END;
 }
-static uint64_t m_set_texture(rc_ctx *c, uint32_t self, const uint32_t *a) {
-    DEV(a);
-    int k = sampler_index(a[1]);
-    if (k < 0) DONE(D3DERR_INVALIDCALL);
-    d3d9_obj *o = a[2] ? d3d9_obj_get(a[2], -1) : 0;
-    if (a[2] && (!o || (o->kind != D3D9K_TEXTURE && o->kind != D3D9K_CUBE))) {
+void d3d9_dev_set_texture(d3d9_device *d, uint32_t k, uint32_t tex) {
+    D3D9_WATCH(D3D9W_TEXTURE, k, tex, 0, 0, 0, 0);
+    d3d9_obj *o = tex ? d3d9_obj_get(tex, -1) : 0;
+    if (tex && (!o || (o->kind != D3D9K_TEXTURE && o->kind != D3D9K_CUBE))) {
         d3d9_log_once("d3d9: SetTexture with an unsupported texture object\n");
         o = 0;
     }
     SETREF(wstate(d)->tex[k], o);
     if (wmask(d)) wmask(d)->tex[k] = 1;
+}
+static uint64_t m_set_texture(rc_ctx *c, uint32_t self, const uint32_t *a) {
+    DEV(a);
+    int k = sampler_index(a[1]);
+    if (k < 0) DONE(D3DERR_INVALIDCALL);
+    d3d9_dev_set_texture(d, (uint32_t)k, a[2]);
     END;
 }
 static uint64_t m_get_tss(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -1481,12 +1488,15 @@ static uint64_t m_get_tss(rc_ctx *c, uint32_t self, const uint32_t *a) {
     d3d9_wr32(a[3], d->st.tss[a[1]][a[2]]);
     END;
 }
+void d3d9_dev_set_tss(d3d9_device *d, uint32_t stage, uint32_t st, uint32_t v) {
+    D3D9_WATCH(D3D9W_TSS, stage, st, v, 0, 0, 0);
+    if (stage >= 8 || st >= 33) return;
+    wstate(d)->tss[stage][st] = v;
+    if (wmask(d)) wmask(d)->tss[stage][st] = 1;
+}
 static uint64_t m_set_tss(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
-    if (a[1] < 8 && a[2] < 33) {
-        wstate(d)->tss[a[1]][a[2]] = a[3];
-        if (wmask(d)) wmask(d)->tss[a[1]][a[2]] = 1;
-    }
+    d3d9_dev_set_tss(d, a[1], a[2], a[3]);
     END;
 }
 static uint64_t m_get_ss(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -1496,12 +1506,17 @@ static uint64_t m_get_ss(rc_ctx *c, uint32_t self, const uint32_t *a) {
     d3d9_wr32(a[3], d->st.ss[k][a[2]]);
     END;
 }
+void d3d9_dev_set_ss(d3d9_device *d, uint32_t k, uint32_t st, uint32_t v) {
+    D3D9_WATCH(D3D9W_SS, k, st, v, 0, 0, 0);
+    if (st >= D3D9_SS_COUNT) return;
+    wstate(d)->ss[k][st] = v;
+    if (wmask(d)) wmask(d)->ss[k][st] = 1;
+}
 static uint64_t m_set_ss(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
     int k = sampler_index(a[1]);
-    if (k < 0 || a[2] >= D3D9_SS_COUNT) DONE(D3D_OK);
-    wstate(d)->ss[k][a[2]] = a[3];
-    if (wmask(d)) wmask(d)->ss[k][a[2]] = 1;
+    if (k < 0) DONE(D3D_OK);
+    d3d9_dev_set_ss(d, (uint32_t)k, a[2], a[3]);
     END;
 }
 static uint64_t m_validate(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -1528,39 +1543,47 @@ static uint64_t m_get_scissor(rc_ctx *c, uint32_t self, const uint32_t *a) {
 }
 static uint64_t m_zero(rc_ctx *c, uint32_t self, const uint32_t *a) { (void)c; (void)a; return 0; }
 
+void d3d9_dev_draw(d3d9_device *d, uint32_t type, uint32_t start, uint32_t prims) {
+    D3D9_WATCH(D3D9W_DRAW, type, start, prims, 0, 0, 0);
+    GLsizei n;
+    GLenum mode = gl_prim(type, prims, &n);
+    int inst;
+    vrange vr = {.lo = (int64_t)start, .hi = (int64_t)start + n};
+    if (!n || !draw_prep(d, 0, 0, &inst, vr)) return;
+    if (inst > 1) glDrawArraysInstancedARB(mode, (GLint)start, n, inst);
+    else glDrawArrays(mode, (GLint)start, n);
+}
 static uint64_t m_draw(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
     // PrimitiveType, StartVertex, PrimitiveCount
-    GLsizei n;
-    GLenum mode = gl_prim(a[1], a[3], &n);
-    int inst;
-    vrange vr = {.lo = (int64_t)a[2], .hi = (int64_t)a[2] + n};
-    if (!n || !draw_prep(d, 0, 0, &inst, vr)) DONE(D3D_OK);
-    if (inst > 1) glDrawArraysInstancedARB(mode, (GLint)a[2], n, inst);
-    else glDrawArrays(mode, (GLint)a[2], n);
+    d3d9_dev_draw(d, a[1], a[2], a[3]);
     END;
 }
 
-static uint64_t m_draw_indexed(rc_ctx *c, uint32_t self, const uint32_t *a) {
-    DEV(a);
-    // PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, startIndex, primCount
+void d3d9_dev_draw_indexed(d3d9_device *d, uint32_t type, int32_t base, uint32_t start, uint32_t prims) {
+    D3D9_WATCH(D3D9W_DRAW_INDEXED, type, (uint32_t)base, start, prims, 0, 0);
     GLsizei n;
-    GLenum mode = gl_prim(a[1], a[6], &n);
+    GLenum mode = gl_prim(type, prims, &n);
     d3d9_buffer *ib = d->st.ib;
     if (!ib) {
         d3d9_log_once("d3d9: DrawIndexedPrimitive without an index buffer skipped\n");
-        DONE(D3D_OK);
+        return;
     }
     int inst;
     uint32_t isz = ib->format == FMT_INDEX32 ? 4 : 2;
-    vrange vr = {.ib = ib, .start = a[5], .n = (uint32_t)n, .base = (int32_t)a[2]};
-    if (!n || !draw_prep(d, (int32_t)a[2], 0, &inst, vr)) DONE(D3D_OK);
-    if (d3d9_buffer_pending(ib)) d3d9_buffer_sync(ib, (uint64_t)a[5] * isz, ((uint64_t)a[5] + (uint32_t)n) * isz);
+    vrange vr = {.ib = ib, .start = start, .n = (uint32_t)n, .base = base};
+    if (!n || !draw_prep(d, base, 0, &inst, vr)) return;
+    if (d3d9_buffer_pending(ib)) d3d9_buffer_sync(ib, (uint64_t)start * isz, ((uint64_t)start + (uint32_t)n) * isz);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib->buf);
-    const void *off = (const void *)(uintptr_t)(a[5] * isz);
+    const void *off = (const void *)(uintptr_t)(start * isz);
     GLenum it = isz == 4 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT;
     if (inst > 1) glDrawElementsInstancedARB(mode, n, it, off, inst);
     else glDrawElements(mode, n, it, off);
+}
+static uint64_t m_draw_indexed(rc_ctx *c, uint32_t self, const uint32_t *a) {
+    DEV(a);
+    // PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, startIndex, primCount
+    d3d9_dev_draw_indexed(d, a[1], (int32_t)a[2], a[5], a[6]);
     END;
 }
 
@@ -1613,14 +1636,19 @@ static uint64_t m_create_decl(rc_ctx *c, uint32_t self, const uint32_t *a) {
     d3d9_wr32(a[2], g);
     END;
 }
-static uint64_t m_set_decl(rc_ctx *c, uint32_t self, const uint32_t *a) {
-    DEV(a);
-    d3d9_obj *o = a[1] ? d3d9_obj_get(a[1], D3D9K_DECL) : 0;
-    if (a[1] && !o) DONE(D3DERR_INVALIDCALL);
+int d3d9_dev_set_decl(d3d9_device *d, uint32_t decl) {
+    D3D9_WATCH(D3D9W_DECL, decl, 0, 0, 0, 0, 0);
+    d3d9_obj *o = decl ? d3d9_obj_get(decl, D3D9K_DECL) : 0;
+    if (decl && !o) return 0;
     d3d9_state *s = wstate(d);
     SETREF(s->decl, o);
     if (o) s->fvf = ((d3d9_decl *)o)->fvf;
     if (wmask(d)) wmask(d)->decl = wmask(d)->fvf = 1;
+    return 1;
+}
+static uint64_t m_set_decl(rc_ctx *c, uint32_t self, const uint32_t *a) {
+    DEV(a);
+    if (!d3d9_dev_set_decl(d, a[1])) DONE(D3DERR_INVALIDCALL);
     END;
 }
 static uint64_t m_get_decl(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -1663,20 +1691,23 @@ static uint64_t m_create_ps(rc_ctx *c, uint32_t self, const uint32_t *a) {
     d3d9_wr32(a[2], g);
     END;
 }
+int d3d9_dev_set_shader(d3d9_device *d, int ps, uint32_t shader) {
+    D3D9_WATCH(ps ? D3D9W_PS : D3D9W_VS, shader, 0, 0, 0, 0, 0);
+    d3d9_obj *o = shader ? d3d9_obj_get(shader, ps ? D3D9K_PS : D3D9K_VS) : 0;
+    if (shader && !o) return 0;
+    if (ps) SETREF(wstate(d)->ps, o);
+    else SETREF(wstate(d)->vs, o);
+    if (wmask(d)) *(ps ? &wmask(d)->ps : &wmask(d)->vs) = 1;
+    return 1;
+}
 static uint64_t m_set_vs(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
-    d3d9_obj *o = a[1] ? d3d9_obj_get(a[1], D3D9K_VS) : 0;
-    if (a[1] && !o) DONE(D3DERR_INVALIDCALL);
-    SETREF(wstate(d)->vs, o);
-    if (wmask(d)) wmask(d)->vs = 1;
+    if (!d3d9_dev_set_shader(d, 0, a[1])) DONE(D3DERR_INVALIDCALL);
     END;
 }
 static uint64_t m_set_ps(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
-    d3d9_obj *o = a[1] ? d3d9_obj_get(a[1], D3D9K_PS) : 0;
-    if (a[1] && !o) DONE(D3DERR_INVALIDCALL);
-    SETREF(wstate(d)->ps, o);
-    if (wmask(d)) wmask(d)->ps = 1;
+    if (!d3d9_dev_set_shader(d, 1, a[1])) DONE(D3DERR_INVALIDCALL);
     END;
 }
 static uint32_t get_shader(d3d9_device *d, d3d9_shader *s, uint32_t out) {
@@ -1692,6 +1723,7 @@ static uint64_t m_get_ps(rc_ctx *c, uint32_t self, const uint32_t *a) { DEV(a); 
 // Set*ShaderConstant{F,I,B}(StartRegister, pConstantData, Count)
 static uint32_t set_constf(d3d9_device *d, int ps, const uint32_t *a) {
     uint32_t start = a[1], n = a[3], max = ps ? 224 : 256;
+    D3D9_WATCH(D3D9W_CONST_F, (uint32_t)ps, start, n, 0, a[2] ? RC32_H(a[2]) : 0, a[2] && n <= 256 ? 16 * n : 0);
     if (!a[2] || start > max || n > max - start) return D3DERR_INVALIDCALL;
     d3d9_state *s = wstate(d);
     memcpy(ps ? &s->psc[start][0] : &s->vsc[start][0], RC32_H(a[2]), 16 * (size_t)n);
@@ -1708,6 +1740,7 @@ static uint32_t get_constf(d3d9_device *d, int ps, const uint32_t *a) {
 }
 static uint32_t set_consti(d3d9_device *d, int ps, const uint32_t *a) {
     uint32_t start = a[1], n = a[3];
+    D3D9_WATCH(D3D9W_CONST_I, (uint32_t)ps, start, n, 0, a[2] ? RC32_H(a[2]) : 0, a[2] && n <= 16 ? 16 * n : 0);
     if (!a[2] || start > 16 || n > 16 - start) return D3DERR_INVALIDCALL;
     d3d9_state *s = wstate(d);
     memcpy(ps ? &s->psi[start][0] : &s->vsi[start][0], RC32_H(a[2]), 16 * (size_t)n);
@@ -1723,6 +1756,7 @@ static uint32_t get_consti(d3d9_device *d, int ps, const uint32_t *a) {
 }
 static uint32_t set_constb(d3d9_device *d, int ps, const uint32_t *a) {
     uint32_t start = a[1], n = a[3];
+    D3D9_WATCH(D3D9W_CONST_B, (uint32_t)ps, start, n, 0, a[2] ? RC32_H(a[2]) : 0, a[2] && n <= 16 ? 4 * n : 0);
     if (!a[2] || start > 16 || n > 16 - start) return D3DERR_INVALIDCALL;
     d3d9_state *s = wstate(d);
     memcpy(ps ? &s->psb[start] : &s->vsb[start], RC32_H(a[2]), 4 * (size_t)n);
@@ -1735,6 +1769,12 @@ static uint32_t get_constb(d3d9_device *d, int ps, const uint32_t *a) {
     if (!a[2] || start > 16 || n > 16 - start) return D3DERR_INVALIDCALL;
     memcpy(RC32_H(a[2]), ps ? &d->st.psb[start] : &d->st.vsb[start], 4 * (size_t)n);
     return D3D_OK;
+}
+void d3d9_dev_set_const(d3d9_device *d, int what, int ps, uint32_t start, uint32_t values, uint32_t n) {
+    uint32_t a[4] = {0, start, values, n};
+    if (what == D3D9W_CONST_F) set_constf(d, ps, a);
+    else if (what == D3D9W_CONST_I) set_consti(d, ps, a);
+    else set_constb(d, ps, a);
 }
 static uint64_t m_set_vsf(rc_ctx *c, uint32_t self, const uint32_t *a) { DEV(a); hr_ = set_constf(d, 0, a); END; }
 static uint64_t m_get_vsf(rc_ctx *c, uint32_t self, const uint32_t *a) { DEV(a); hr_ = get_constf(d, 0, a); END; }
@@ -1749,17 +1789,34 @@ static uint64_t m_get_psi(rc_ctx *c, uint32_t self, const uint32_t *a) { DEV(a);
 static uint64_t m_set_psb(rc_ctx *c, uint32_t self, const uint32_t *a) { DEV(a); hr_ = set_constb(d, 1, a); END; }
 static uint64_t m_get_psb(rc_ctx *c, uint32_t self, const uint32_t *a) { DEV(a); hr_ = get_constb(d, 1, a); END; }
 
+void (*d3d9_watch)(int what, uint32_t a, uint32_t b, uint32_t c, uint32_t d, const void *data, uint32_t size);
+
+void d3d9_dev_set_stream(d3d9_device *d, uint32_t k, d3d9_buffer *b, uint32_t off, uint32_t stride) {
+    D3D9_WATCH(D3D9W_STREAM, k, D3D9_GUEST(b), off, stride, 0, 0);
+    d3d9_state *s = wstate(d);
+    SETREF(s->vb[k], b);
+    s->vb_off[k] = off;
+    s->vb_stride[k] = stride;
+    if (wmask(d)) wmask(d)->vb[k] = 1;
+}
+void d3d9_dev_set_stream_freq(d3d9_device *d, uint32_t k, uint32_t freq) {
+    D3D9_WATCH(D3D9W_FREQ, k, freq, 0, 0, 0, 0);
+    wstate(d)->vb_freq[k] = freq ? freq : 1;
+    if (wmask(d)) wmask(d)->vb[k] = 1;
+}
+void d3d9_dev_set_indices(d3d9_device *d, d3d9_buffer *b) {
+    D3D9_WATCH(D3D9W_INDICES, D3D9_GUEST(b), 0, 0, 0, 0, 0);
+    SETREF(wstate(d)->ib, b);
+    if (wmask(d)) wmask(d)->ib = 1;
+}
+
 static uint64_t m_set_stream(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
     // StreamNumber, pStreamData, OffsetInBytes, Stride
     if (a[1] >= D3D9_MAX_STREAMS) DONE(D3DERR_INVALIDCALL);
     d3d9_obj *o = a[2] ? d3d9_obj_get(a[2], D3D9K_VB) : 0;
     if (a[2] && !o) DONE(D3DERR_INVALIDCALL);
-    d3d9_state *s = wstate(d);
-    SETREF(s->vb[a[1]], o);
-    s->vb_off[a[1]] = a[3];
-    s->vb_stride[a[1]] = a[4];
-    if (wmask(d)) wmask(d)->vb[a[1]] = 1;
+    d3d9_dev_set_stream(d, a[1], (d3d9_buffer *)o, a[3], a[4]);
     END;
 }
 static uint64_t m_get_stream(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -1775,8 +1832,7 @@ static uint64_t m_get_stream(rc_ctx *c, uint32_t self, const uint32_t *a) {
 static uint64_t m_set_stream_freq(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
     if (a[1] >= D3D9_MAX_STREAMS) DONE(D3DERR_INVALIDCALL);
-    wstate(d)->vb_freq[a[1]] = a[2] ? a[2] : 1;
-    if (wmask(d)) wmask(d)->vb[a[1]] = 1;
+    d3d9_dev_set_stream_freq(d, a[1], a[2]);
     END;
 }
 static uint64_t m_get_stream_freq(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -1789,8 +1845,7 @@ static uint64_t m_set_indices(rc_ctx *c, uint32_t self, const uint32_t *a) {
     DEV(a);
     d3d9_obj *o = a[1] ? d3d9_obj_get(a[1], D3D9K_IB) : 0;
     if (a[1] && !o) DONE(D3DERR_INVALIDCALL);
-    SETREF(wstate(d)->ib, o);
-    if (wmask(d)) wmask(d)->ib = 1;
+    d3d9_dev_set_indices(d, (d3d9_buffer *)o);
     END;
 }
 static uint64_t m_get_indices(rc_ctx *c, uint32_t self, const uint32_t *a) {

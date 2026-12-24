@@ -30,7 +30,8 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Audio layer | `make -C win-x86/shims/audio test OUT=DIR` (`test_audio --list` prints the endpoints the game would see) | The WASAPI and winmm faces on CoreAudio, the hook point `si_io`, and the test input (below). |
 | Steam face | `make -C win-x86/shims/steam test OUT=DIR` | The guest ABI end to end (`test_steam32`): exports, interface vtables, `thiscall`, callbacks and call results. |
 | Online layer | `make -C win-x86/online test OUT=DIR` | The three vtables in guest memory, with fake game functions: every replaced slot, the posted events, and a layout that doesn't match being left alone. |
-| D3D9 layer | `win-x86/test/d3d9_test.sh <cmake build dir> [out dir]` (needs `cmake --build <dir> --target opengl`) | The layer's host test, on both libRSOpenGL backends. Fixed-function draws checked pixel by pixel, every stage operation, lights, fog, generated texture coordinates, the draw-time upload of dynamic buffers, the range of vertices a draw reads (the vector search against the plain one, and the ranges kept), and the wait in Present while the window is hidden. On Linux also the device passed between four threads and kept by one that ends. |
+| D3D9 layer | `win-x86/test/d3d9_test.sh <cmake build dir> [out dir]` (needs `cmake --build <dir> --target opengl`) | The layer's host test, on both libRSOpenGL backends. Fixed-function draws checked pixel by pixel, every stage operation, lights, fog, generated texture coordinates, the draw-time upload of dynamic buffers, the range of vertices a draw reads (the vector search against the plain one, and the ranges kept), and the wait in Present while the window is hidden. On Linux also buffers filled in one go, and the device passed between four threads and kept by one that ends. |
+| Native drawing | `win-x86/test/draw_compare.sh BUILD LINUX OUT [CASES [SEED]]` (on Linux) | The native drawing against the engine's own functions, translated, on made-up meshes (below). It takes an install's build of the game. |
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | The window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE`, and the resolution a resized window asks for. |
 | iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | The part of the iPhone and iPad build that needs no game, for the device and the simulator (below). |
 | CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-times N] [-eh OUT/eh.dll]` | The translated CRT without the game, and every native override against it (below). |
@@ -62,6 +63,15 @@ The rows marked "below" check this:
   - The edits and mid points are held to what rearmed-mods' one source for both games needs (`InnerRules`, as on the
     Mac). This includes this edition's injected `Entity_SetScale` calls, in groups of their own (`seven_glow`,
     `seven_barre`).
+- **Native drawing** (`win-x86/test/draw_compare.c`). It makes up meshes, shaders, passes, constants and streams in the
+  engine's own layouts, and calls each function three times from the same memory: the engine's own, the native one, and
+  both as `LP_NATIVE_DRAW=check` has them.
+  - What each asked of Direct3D (every call, with its data), what it wrote anywhere, its answer, the stack and the
+    registers have to be the same. The device is the test's own, so no picture is drawn and no graphics card is needed.
+  - The made-up values have NaNs, infinities and denormals. Streams and buffers are shared, meshes come twice in a
+    batch, stores are too small, and some shaders have methods of their own.
+  - It needs a translation that has these functions both ways
+    (`tools/targets/names/overrides/win32.list`), so one made by this version.
 - **Kernel32 and input.**
   - Waits (`test_ksync`, run again with `LP_WAKE_ALL=1`): events, mutexes, semaphores, wait-any and wait-all,
     timeouts, `PulseEvent`, an idle waiter that other objects don't wake, a wait that keeps objects whose handles are
@@ -1066,12 +1076,12 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_METAL_MSAA=1\|2\|4\|8`, `RS_METAL_ANISO=1-16` | MSAA on the game's screen-sized targets with depth (1 is off). The least anisotropy of mipmapped textures (1 is the game's). |
 | `RS_METAL_UPSCALE=0`, `RS_METAL_COLORS=vivid` | No MetalFX upscaling on a Retina screen. When it runs, the log has `upscaling WxH to WxH with MetalFX`. `vivid` leaves the layer untagged (not sRGB). |
 | `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N` | One of the built-in fixes off, and the DLC mounting's time per frame (0: one archive a frame): [INSTALL.md](details/INSTALL.md#settings-and-switches). |
-| `LP_LOG=1\|2\|3` | Imports: 1 logs the first call of each, 2 every call, and 3 also every call into the seam's COM objects (D3D9, audio, Steam), with its result. Also every `LoadLibrary` and `GetProcAddress`. |
+| `LP_LOG=1\|2\|3` | Imports: 1 logs the first call of each, 2 every call, and 3 also every call into the seam's COM objects (D3D9, audio, Steam), with its result. What the native drawing asks of the D3D9 layer isn't such a call: `LP_NATIVE_DRAW=0` has it logged. Also every `LoadLibrary` and `GetProcAddress`. |
 | `LP_LOG_FILES=1\|2` | The files the game opens, including the missing ones it probes for. |
 | `LP_LOG_DLC_CLOSE=1` | For the first closes of a song archive the game read from, the code addresses on the caller's stack. |
 | `LP_LOG_TO=FILE` | Appends the log there. |
 | `LP_FRAME_LOG=MS` | Every frame longer than MS ms, with the time it ended, the game thread's CPU, its context switches, and what ran in it: links, file reads, first import calls and exceptions. The time is in seconds of the monotonic clock, as `perf record -k CLOCK_MONOTONIC` stamps its samples on Linux. Also the frame rate every 10 s. |
-| `LP_FRAME_CALLS=1` | With `LP_FRAME_LOG`, the slowest COM methods and imports of each frame too. Each call is timed, which slows the frames: a menu's busiest make millions of calls, and the pause into Learn a Song showed about 40% longer than it was. Where a clock read is slow, the calls are not timed, and the log says so. That is a PC whose clock source is HPET: about a microsecond a read, against tens of nanoseconds with the TSC. |
+| `LP_FRAME_CALLS=1` | With `LP_FRAME_LOG`, the slowest COM methods and imports of each frame too (with `LP_NATIVE_DRAW=0`, those of the drawing as well). Each call is timed, which slows the frames: a menu's busiest make millions of calls, and the pause into Learn a Song showed about 40% longer than it was. Where a clock read is slow, the calls are not timed, and the log says so. That is a PC whose clock source is HPET: about a microsecond a read, against tens of nanoseconds with the TSC. |
 | `LP_THREAD_CPU=S` | Each thread's CPU over the last S seconds, by name (`w32 game`, `w32 thread <start address>`). Also a line of what has gone of the guest's memory: the arena, what the heap has of it, `VirtualAlloc` and `VirtualFree`, threads made, handles open, and GL programs. |
 | `LP_PROF_IMPORTS=S` | Import calls and indirect-call targets per interval. |
 | `LP_PROF_NEW=N` | Indirect-call targets seen for the first time, from profile round N on. |
@@ -1106,10 +1116,12 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_PNG=0`, `LP_NATIVE_JPEG=0` | On Linux (not released), the pictures Scaleform reads and writes by the game's own libpng and libjpeg, translated. |
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
+| `LP_NATIVE_DRAW=0`, `=check` | The engine's drawing of its meshes translated, instead of native ([DESIGN.md](DESIGN.md#native-drawing)). `check` runs both and compares what each asks of Direct3D and writes, with counts in the log (`lp: native drawing: ... compared, ... different`). On the Mac, `=1` runs the native one. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
 | `LP_HOST_DIRECT=0` | Every call of a host method through its cell, instead of straight to the method. |
 | `LP_D3D9_EAGER=1` | Dynamic buffers uploaded at `Unlock`, instead of at the draw. |
+| `LP_D3D9_FILL=0` | On Linux, the native drawing's vertices through the buffer's copy in the game's memory, as a `Lock` and an `Unlock` have them. The device's release logs how many buffers were filled in one go. |
 | `LP_D3D9_UNSYNC=0\|1` | On Linux (new in 1.24.0), how those uploads at the draw are made. 0: always with `glBufferSubData`, which can wait for the GPU. 1: written without waiting where Mesa runs its own thread too ([DESIGN.md](DESIGN.md#direct3d-9)). The device's release logs how many went each way, and how many event queries waited for the GPU. |
 | `LP_INPUT_SCRIPT`, `LP_INPUT_WAIT`, `LP_WINDOW_SCRIPT`, `LP_OFFSCREEN=1` | [Unattended runs](#unattended-runs). |
 | `LP_GAME_DIR`, `LP_USER_DIR`, `LP_HOME`, `LP_IMAGE`, `LP_DLL_DIR`, `LP_ARGS`, `RS_STEAM_DATA_DIR` | Folders, images and the command line (`win-x86/app/lp_main.c`). |

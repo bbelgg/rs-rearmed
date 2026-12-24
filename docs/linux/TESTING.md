@@ -241,6 +241,9 @@ What each test checks:
   `win-x86/crt/wine/make.sh`. `container-build.sh` runs that when the file isn't there, or is an earlier checkout's. The
   AppImage's own container has no clang on x86-64, so the C++ half of the test is left out there. Run it where there is
   one.
+- **Learn & Play's native drawing**: `win-x86/test/draw_compare.sh BUILD LINUX OUT`, by hand, as it takes an install's
+  build of the game ([Windows testing](../windows/TESTING.md#tests-in-the-repository)). It draws nothing and needs no
+  graphics card, so the arm64 one runs under qemu-user too.
 - **Learn & Play's audio layer** (new in 1.24.0): `make -C linux check-lp-audio`, also in `check`. It is the layer's test
   (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`).
   - It runs first with no sound system: the output on the layer's clock, and a 44.1 kHz render refused.

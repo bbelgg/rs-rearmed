@@ -160,3 +160,13 @@ vorbis_decode wrap
 ak_fftr_alloc wrap
 ak_fftr wrap
 ak_fftri wrap
+# The drawing of a mesh (win32_draw.c): what the engine's Direct3D renderer does for each, with the D3D9 layer's own
+# objects. The original for LP_NATIVE_DRAW=0 and for what the native one doesn't know.
+mesh_streams_set wrap
+properties_set wrap
+state_group_set wrap
+pass_textures_set wrap
+pass_programs_set wrap
+constants_set wrap
+constants_send wrap
+batch_draw wrap

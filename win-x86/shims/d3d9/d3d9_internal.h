@@ -94,6 +94,7 @@ typedef struct {
     // that upload is written without waiting for the GPU (d3d9_resource.c, LP_D3D9_UNSYNC) unless waits: set at the
     // Unlock of a lock that wrote with neither NOOVERWRITE nor DISCARD (plain), cleared by a DISCARD's new storage
     int plain, waits;
+    uint32_t aside_lo, aside_hi;  // bytes a fill wrote into the GPU's copy alone lie in [aside_lo, aside_hi)
 #endif
 } d3d9_buffer;
 
@@ -101,16 +102,32 @@ typedef struct {
 // the device lock; dynamic buffers only, a no-op for the others and with LP_D3D9_EAGER=1).
 void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi);
 static inline int d3d9_buffer_pending(const d3d9_buffer *b) { return b && b->pend_hi > b->pend_lo; }
+// For native callers, under the device lock: a Lock of the whole buffer with FLAGS, N bytes from SRC written at OFF and
+// the Unlock, in one. On Linux a vertex buffer's bytes are copied once, from SRC to the GPU's copy. 0: not done, as the
+// buffer is locked or too small.
+int d3d9_buffer_fill(d3d9_buffer *b, uint32_t off, const void *src, uint32_t n, uint32_t flags);
 #ifdef __linux__
 // Those uploads so far, by kind: [0] written without waiting for the GPU, [1] with glBufferSubData; count and bytes.
 // The tests read them; the device's release logs them. d3d9_buffer_unsync (the tests'): whether they may be [0],
 // decided at the first with the context made. d3d9_events: event queries that waited for the GPU, [0] issued, [1]
 // GetData's answers of not yet.
-extern uint64_t d3d9_buffer_uploads[2][2];
+// d3d9_buffer_fills: d3d9_buffer_fill's, the same way.
+extern uint64_t d3d9_buffer_uploads[2][2], d3d9_buffer_fills[2][2];
 extern uint64_t d3d9_events[2];
 void d3d9_buffer_log_uploads(void);
 int d3d9_buffer_unsync(void);
 #endif
+
+// What the device is asked for, told to whoever compares two ways of asking (win32_draw.c's check); 0 but then. a..d:
+// the method's arguments, objects as their guest addresses, and the bytes it is given, if any.
+enum {
+    D3D9W_LOCK = 1, D3D9W_UNLOCK, D3D9W_INDICES, D3D9W_STREAM, D3D9W_FREQ, D3D9W_RS, D3D9W_TEXTURE, D3D9W_TSS,
+    D3D9W_SS, D3D9W_VS, D3D9W_PS, D3D9W_DECL, D3D9W_CONST_F, D3D9W_CONST_I, D3D9W_CONST_B, D3D9W_TRANSFORM,
+    D3D9W_MATERIAL, D3D9W_DRAW, D3D9W_DRAW_INDEXED,
+};
+extern void (*d3d9_watch)(int what, uint32_t a, uint32_t b, uint32_t c, uint32_t d, const void *data, uint32_t size);
+#define D3D9_WATCH(...) do { if (__builtin_expect(d3d9_watch != 0, 0)) d3d9_watch(__VA_ARGS__); } while (0)
+#define D3D9_GUEST(o_) ((o_) ? (o_)->o.guest : 0)
 
 // Fixed-function state indices: D3DTS_VIEW, _PROJECTION, _TEXTURE0..7, _WORLD.._WORLD3.
 enum { D3D9_XF_VIEW, D3D9_XF_PROJ, D3D9_XF_TEX0, D3D9_XF_WORLD = D3D9_XF_TEX0 + 8, D3D9_XF_COUNT = D3D9_XF_WORLD + 4 };
@@ -270,6 +287,22 @@ void d3d9_ctx_hold(void *cgl);        // a device about to be made over context 
 void d3d9_set_hidden_period(uint64_t ns);  // the window can't be seen: at most a Present per ns; 0 when it can
 void d3d9_set_fixed_period(uint64_t ns);   // RS_FPS: a Present per ns, shown or hidden; 0 without it
 void d3d9_dev_unbind(d3d9_device *d, d3d9_obj *o);  // drop every binding of a resource
+// Methods on host values, for native callers that hold the device (win32_draw.c). TEXTURE, SHADER and DECL are guest
+// addresses of objects. d3d9_dev_set_const: WHAT is D3D9W_CONST_F, _I or _B, VALUES the guest address of N of them.
+void d3d9_dev_set_stream(d3d9_device *d, uint32_t k, d3d9_buffer *b, uint32_t off, uint32_t stride);
+void d3d9_dev_set_stream_freq(d3d9_device *d, uint32_t k, uint32_t freq);
+void d3d9_dev_set_indices(d3d9_device *d, d3d9_buffer *b);
+void d3d9_dev_set_rs(d3d9_device *d, uint32_t state, uint32_t v);
+void d3d9_dev_set_texture(d3d9_device *d, uint32_t sampler, uint32_t texture);
+void d3d9_dev_set_tss(d3d9_device *d, uint32_t stage, uint32_t state, uint32_t v);
+void d3d9_dev_set_ss(d3d9_device *d, uint32_t sampler, uint32_t state, uint32_t v);
+int d3d9_dev_set_shader(d3d9_device *d, int ps, uint32_t shader);  // 0: no such object
+int d3d9_dev_set_decl(d3d9_device *d, uint32_t decl);
+void d3d9_dev_set_const(d3d9_device *d, int what, int ps, uint32_t start, uint32_t values, uint32_t n);
+void d3d9_dev_set_transform(d3d9_device *d, uint32_t which, const void *m);
+void d3d9_dev_set_material(d3d9_device *d, const void *m);
+void d3d9_dev_draw(d3d9_device *d, uint32_t type, uint32_t start, uint32_t prims);
+void d3d9_dev_draw_indexed(d3d9_device *d, uint32_t type, int32_t base, uint32_t start, uint32_t prims);
 // draw a texture into the current framebuffer: rect = dst in NDC (x0 y0 x1 y1), src texcoords
 void d3d9_dev_blit(d3d9_device *d, GLuint tex, const float dst[4], const float src[4], int linear);
 void d3d9_dev_bind_target(d3d9_device *d, d3d9_surface *color, d3d9_surface *depth);

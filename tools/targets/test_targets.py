@@ -259,9 +259,9 @@ class Synthetic(Tree, unittest.TestCase):
         self.assertEqual((lists["overrides/m"], wraps), (["f_one", "f_two"], {"overrides/m": {"f_one"}}))
         skip = targets.gen_skip(targets.Target("win-x86", self.base), lists, wraps)
         self.assertEqual(skip["m"].split("\n")[1:], ["401000 wrap", "401010", ""])
-        # the 64-bit generator reads `ADDR wrap` as a hook point: no skip file of such a module there
+        # the 64-bit generator reads `ADDR wrap` as a hook point: `ADDR own` there
         mac = targets.gen_skip(targets.Target("mac-x64", self.base), lists, wraps)
-        self.assertNotIn("m", mac)
+        self.assertEqual(mac["m"].split("\n")[1:], ["1000 own", "1010", ""])
         self.assertIn("hooks", mac)
         # any other second word, and the mark outside an override list, are mistakes
         self.write("names/overrides/m.list", "f_one wrapped\nf_two\n")

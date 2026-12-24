@@ -351,7 +351,8 @@ function start in `__text`.
 - `--skip FILE` (repeatable) names the functions not to translate. A line `ADDR` means an override module provides
   `F_ADDR`, which stays in `rc_table`. `ADDR drop` and `ADDR empty` leave a function out
   ([Functions left out](#functions-left-out)). `ADDR wrap` makes a hook point: `W_ADDR`, with a generated `F_ADDR` that
-  runs the hooks.
+  runs the hooks. `ADDR own` is an
+  override whose function stays translated too, as `W_ADDR`, for the override to call.
 - `--o1 FILE` compiles the listed functions alone at `-O1`.
 
 Memory ordering: x86 is TSO and arm64 is not. So translation units get `-DRC_MO_TSO`, and their memory accesses are

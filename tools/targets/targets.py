@@ -658,21 +658,25 @@ def gen_runtime_c(t, lists):
     return "\n".join(L)
 
 
+# The override modules of one game alone, by the target's ABI: Learn & Play's built-in fixes
+MODULE_ABI = {"win32": "win32"}
+
+
 def gen_skip(t, lists, wraps=None):
     """{module: text} of gen_image.py and gen_image_pe.py --skip files: the override modules, with their `drop` and
     `empty` lines, a file for each group of drops.map that has no list (dead code no module replaces: `online_code`),
-    hooks (`wrap`). A name its list marks `wrap` (name_lists' wraps) is an `ADDR wrap` line, which is gen_image_pe.py's:
-    gen_image.py reads `ADDR wrap` as a hook point and would make an F_ of its own beside the module's. So a module
-    with such marks has a skip file on a win32 target only."""
+    hooks (`wrap`). A name its list marks `wrap` (name_lists' wraps) stays translated beside the module's native one: an
+    `ADDR wrap` line for gen_image_pe.py, `ADDR own` for gen_image.py, where `ADDR wrap` is a hook point."""
     out = {}
     pe = t.info.get("abi") == "win32"
     for key, names in sorted(lists.items()):
         if key.startswith("overrides/"):
             mod = key.split("/", 1)[1]
-            marked = (wraps or {}).get(key, ())
-            if marked and not pe:
+            if MODULE_ABI.get(mod, t.info.get("abi")) != t.info.get("abi"):
                 continue
-            lines = ["%x%s" % (a, " wrap" if n in marked else "") for n, a in ((n, t.addr(n)) for n in names)
+            marked = (wraps or {}).get(key, ())
+            mark = " wrap" if pe else " own"
+            lines = ["%x%s" % (a, mark if n in marked else "") for n, a in ((n, t.addr(n)) for n in names)
                      if a is not None]
             out[mod] = lines
     for m, a, how in t.drops:

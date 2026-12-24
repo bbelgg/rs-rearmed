@@ -56,9 +56,9 @@ for that target; code can test `#ifndef RC_UNSUPPORTED_<name>`.
   - The edit groups and mid points (`rc_edit_enable`, `rc_mid_add_name`).
 - `skip/<module>.skip`: the generators' skip lists, one per override module. Each has its names' addresses and its
   `drops.map` lines as `ADDR drop` or `ADDR empty`. A group of `drops.map` that is no override module has a file of its
-  own. `hooks.skip` has `ADDR wrap` for each hook point. A name marked `wrap` in its list also gets an `ADDR wrap` line.
-  Only the 32-bit generator reads that line as "keep it translated beside the override". `gen_image.py` (64-bit) reads
-  `ADDR wrap` as a hook point. So `win32.list`, the one list with the mark, makes a skip file for a 32-bit target only.
+  own. `hooks.skip` has `ADDR wrap` for each hook point. A name marked `wrap` in its list stays translated beside the
+  override: `ADDR wrap` for the 32-bit generator, `ADDR own` for `gen_image.py` (64-bit), which reads `ADDR wrap` as a
+  hook point. `win32.list` is for one game, and makes a skip file for its target only.
 
 Who runs it:
 

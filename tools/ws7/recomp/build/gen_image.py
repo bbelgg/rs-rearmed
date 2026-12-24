@@ -12,7 +12,9 @@ Usage: venv/bin/python -I gen_image.py IMAGE OUTDIR [options]
                     start-up function (an initializer) of code that is dropped.
                     A line `ADDR wrap` is a hook point: generated as W_<addr>, and F_<addr>
                     (rc_table, direct calls) is a generated wrapper that runs the hooks
-                    registered for it at run time around W_<addr> (runtime/rc_hook.h)
+                    registered for it at run time around W_<addr> (runtime/rc_hook.h).
+                    A line `ADDR own`: an override module defines F_<addr> here too, and
+                    the function is still translated, as W_<addr>, for it to call
   --tso-ranges FILE lo-hi (hex) per line; TUs whose functions fall
                     in a range are compiled with -DRC_MO_TSO
   --o1 FILE         addresses of functions clang compiles badly at -O2; each goes
@@ -85,9 +87,9 @@ def stub_text(a, reason):
             % (a, a, r, a))
 
 
-def read_addrs(path, drop=None, wrap=None, empty=None):
-    """Hex addresses, one per line. With `drop` / `wrap` / `empty` (sets), lines `ADDR drop` /
-    `ADDR wrap` / `ADDR empty` go there instead of into the returned set."""
+def read_addrs(path, drop=None, wrap=None, empty=None, own=None):
+    """Hex addresses, one per line. With `drop` / `wrap` / `empty` / `own` (sets), lines `ADDR drop` /
+    `ADDR wrap` / `ADDR empty` / `ADDR own` go there instead of into the returned set."""
     s = set()
     for ln in open(path):
         p = ln.split("#")[0].split()
@@ -99,6 +101,8 @@ def read_addrs(path, drop=None, wrap=None, empty=None):
             wrap.add(int(p[0], 16))
         elif len(p) > 1 and p[1] == "empty" and empty is not None:
             empty.add(int(p[0], 16))
+        elif len(p) > 1 and p[1] == "own" and own is not None:
+            own.add(int(p[0], 16))
         else:
             s.add(int(p[0], 16))
     return s
@@ -322,20 +326,24 @@ def main():
         lo, hi = (int(x, 16) for x in args.only.split("-"))
         starts = [f for f in starts if lo <= f < hi]
     del tr
-    skip, drop, wrap, empty = set(), set(), set(), set()
+    skip, drop, wrap, empty, own = set(), set(), set(), set(), set()
     for p in args.skip:
-        skip |= read_addrs(p, drop, wrap, empty)
+        skip |= read_addrs(p, drop, wrap, empty, own)
     skip -= drop
     wrap -= drop
     skip -= wrap
-    empty -= skip | drop | wrap
+    empty -= skip | drop | wrap | own
     if args.only:
         empty = {a for a in empty if lo <= a < hi}
+    own -= drop | skip
+    if own & wrap:
+        sys.exit("gen_image.py: a hook point that a module has a function in front of: "
+                 + " ".join("%x" % a for a in sorted(own & wrap)))
     tso = read_ranges(args.tso_ranges) if args.tso_ranges else []
     o1 = read_addrs(args.o1) if args.o1 else set()
     todo = [f for f in starts if f not in skip and f not in drop and f not in empty]
     batches = [todo[i:i + args.batch] for i in range(0, len(todo), args.batch)]
-    ch = Chunker(args.outdir, args.chunk_insns, tso, o1, wrap)
+    ch = Chunker(args.outdir, args.chunk_insns, tso, o1, wrap | own)
     hook_index = {a: i for i, a in enumerate(sorted(wrap))}
     if len(wrap) > MAX_HOOK_POINTS:
         sys.exit("gen_image.py: %d hook points, and the runtime has room for %d (rc_hook.c: MAX_POINTS)"
@@ -351,6 +359,9 @@ def main():
             text = text.replace("void F_%x(rc_ctx *c) {" % a, "void W_%x(rc_ctx *c) {" % a, 1)
             text += "\nvoid F_%x(rc_ctx *c) { rc_hook_call(%d, c, W_%x); }\n" % (a, hook_index[a], a)
             st = "wrapped" if st == "ok" else st
+        elif a in own:  # the original under another name: F_<a> is an override module's
+            text = text.replace("void F_%x(rc_ctx *c) {" % a, "void W_%x(rc_ctx *c) {" % a, 1)
+            st = "own" if st == "ok" else st
         ch.add(a, n, text, cs)
         status[a] = [st, reason, n, None]
         callees.update(cs)
@@ -388,7 +399,7 @@ def main():
     allf = sorted((set(starts) | skip | set(status)) - drop)
     decls = ["// generated: prototypes of every translated function",
              '#include "rc.h"'] + ["void F_%x(rc_ctx *c);" % a for a in allf] + \
-            ["void W_%x(rc_ctx *c);" % a for a in sorted(wrap)]
+            ["void W_%x(rc_ctx *c);" % a for a in sorted(wrap | own)]
     write_if_changed(os.path.join(args.outdir, "decls.h"), "\n".join(decls) + "\n")
     tab = [PRELUDE.rstrip("\n"), '#include "decls.h"',
            "typedef struct { uint64_t vmaddr; rc_fn fn; } rc_entry;",

@@ -109,6 +109,7 @@ class Base(test_rs_install.Base):
     def driver(self, argv, progress):
         """The build driver's stand-in: what lp_driver.py says a build and a relink make."""
         self.built.append(argv)
+        self.online = os.environ.get("RS_BUILD_ONLINE")  # (what the driver, a child of the setup, is given)
         cmd, work = argv[3], argv[4]
         program, image, dlls = lp_driver.out_files(work)
         if cmd == "build":
@@ -160,6 +161,20 @@ class Setup(Base):
         self.assertEqual(argv[argv.index("--game") + 1], os.path.join(self.lp, "game"))
         self.assertEqual(argv[argv.index("--tools") + 1], os.path.join(self.lp, "tools"))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "data")))  # (the menu's entry: its callers')
+
+    def test_the_developers_option_reaches_the_build(self):
+        """Build the old online code too, from the page's options.env; the environment's own value wins."""
+        self.windows_game(self.depot)
+        self.fx.install_steam_redist()
+        with mock.patch.dict(os.environ):
+            self.assertEqual(self.setup(), 0)
+            self.assertIsNone(self.online)
+            write(os.path.join(self.lp, "options.env"), "RS_BUILD_ONLINE=1\nRS_FPS=60\n")
+            self.assertEqual(self.setup(), 0)
+            self.assertEqual((self.online, os.environ.get("RS_FPS")), ("1", None))
+            os.environ["RS_BUILD_ONLINE"] = "0"
+            self.assertEqual(self.setup(), 0)
+            self.assertEqual(self.online, "0")
 
     def test_the_menus_entry_is_the_callers(self):
         """A terminal's setup adds Learn & Play's own entry and the AppImage's copy it starts; the window's leaves both

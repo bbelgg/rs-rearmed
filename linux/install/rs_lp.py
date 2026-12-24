@@ -633,6 +633,8 @@ def setup(args, run_child=None):
     build_room(lpi, cfg, work)
     keep_build_dir(lp, build)
     os.makedirs(work, exist_ok=True)
+    import rs_settings
+    rs_settings.build_environment(lp, os.environ)
     argv = lp_driver.build_argv(work, img, dlls, game, py, host, os.path.join(lp, "tools"),
                                 getattr(args, "jobs", None), lines)
     code = (run_child or lines_through)(argv, progress)

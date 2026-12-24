@@ -132,8 +132,9 @@ game's calls before they get there ([Online services](#online-services)).
 this build leaves out`. Please report that line. A build with everything in it plays on meanwhile.
 
 **`RS_BUILD_ONLINE`** decides when the game is built: `1` builds everything in, `0` leaves it out. Without it, Linux
-leaves it out and the Mac builds it in. It is for developers who want the old code at hand. The code goes nowhere: the
-offline Steam layer, the online stub and the refused network calls are the same either way.
+leaves it out and the Mac builds it in. On Linux it is also a setting under Advanced, **Build the old online code too**.
+It is for developers who want the old code at hand. The code goes nowhere: the offline Steam layer, the online stub and
+the refused network calls are the same either way.
 
 ## Per-game tables
 

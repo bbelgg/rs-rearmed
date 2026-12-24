@@ -324,8 +324,9 @@ translated on Linux leave out what they can't reach, the old online services abo
 - Learn & Play, a quarter of its code ([Windows design](../windows/DESIGN.md#what-the-build-leaves-out));
 - the Mac game on arm64, a tenth ([ARM64.md](ARM64.md#translation)).
 
-If the game gets to a function left out, the run ends with its address in the log, with exit status 5 on arm64.
-`RS_BUILD_ONLINE=1` is for developers. It builds all of it in at the next setup.
+If the game gets to a function left out, the run ends with its address in the log, with exit status 5 on arm64. The
+setting **Build the old online code too** (`RS_BUILD_ONLINE=1`) is for developers. It builds all of it in at the next
+setup.
 
 ## Per-game tables
 

@@ -57,6 +57,7 @@ class Base(test_rs_install.Base):
     def driver(self, argv, progress):
         """The build driver's stand-in: what mac_driver.py says a build and a relink make."""
         self.built.append(argv)
+        self.online = os.environ.get("RS_BUILD_ONLINE")  # (what the driver, a child of the setup, is given)
         cmd, work = argv[3], argv[4]
         if cmd in self.answer:
             return self.answer[cmd]
@@ -107,6 +108,14 @@ class Setup(Base):
         self.assertEqual([w[0] for w in self.pythons[0]["wheels"]], ["capstone"])  # (the translator's alone)
         os.environ["RS_BUILD_DIR"] = os.path.join(self.tmp, "builds")
         self.assertEqual(rs_mac.work_dir(self.home), os.path.join(self.tmp, "builds", "mac-arm64", "mac"))
+
+    def test_the_developers_option_reaches_the_build(self):
+        with mock.patch.dict(os.environ):
+            game = self.installed()
+            self.assertIsNone(self.online)
+            write(os.path.join(self.home, "options.env"), "RS_BUILD_ONLINE=1\n")
+            self.assertEqual(self.setup("--game", os.path.join(self.tmp, "game"), "--no-download"), 0)
+            self.assertEqual((self.online, game), ("1", os.path.join(self.home, "game")))
 
     def test_what_the_setup_says(self):
         self.tools()

@@ -95,7 +95,7 @@ class Page(unittest.TestCase):
     def test_every_line_under_an_option_is_short(self):
         for o in rs_settings.shown() + list(rs_settings.MODS):
             self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX, o.key)
-        shown = {o.key for o in rs_settings.shown()}
+        shown = {o.key for o in rs_settings.shown(builds=True)}
         for key, line in rs_settings.LINUX_BRIEF.items():
             self.assertIn(key, shown)
             self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
@@ -171,13 +171,33 @@ class Files(unittest.TestCase):
         mac = {o.key for o in rs_settings.OPTIONS}
         for o in rs_settings.LINUX_ONLY:
             self.assertNotIn(o.key, mac)
-            self.assertIn(o, rs_settings.shown())
+            self.assertIn(o, rs_settings.shown(builds=True))
             self.assertIn(o.group, rs_settings.GROUPS)
         rs_settings.save_options(self.home, {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
         self.assertEqual(rs_settings.read_options(self.home),
                          {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
         env, _ = rs_settings.start_environment(self.home, {})
         self.assertEqual(env.get("RS_AUDIO_EXCLUSIVE"), "1")
+
+    def test_the_builds_options(self):
+        """What the setup reads, under Advanced and off: where this PC builds a game, Learn & Play's page and the Mac
+        game's on arm64. They go into the build driver's environment, where a value that is there already stays."""
+        o = rs_settings.OPTION["RS_BUILD_ONLINE"]
+        self.assertEqual((o.kind, rs_settings.advanced(o), rs_settings.BUILD_OPTIONS), (("toggle", False), True, (o.key,)))
+        self.assertIn(o, rs_settings.shown(True))
+        self.assertIn(o, rs_settings.shown(builds=True))
+        self.assertNotIn(o, rs_settings.shown(builds=False))   # (x86-64's Mac game: its own code runs, nothing is built)
+        self.assertIn("Install Again", rs_settings.brief(o))    # (the page says a change needs no reinstall)
+        env = {}
+        rs_settings.build_environment(self.home, env)
+        self.assertEqual(env, {})
+        rs_settings.save_options(self.home, {"RS_BUILD_ONLINE": "1", "RS_FPS": "60"})
+        rs_settings.build_environment(self.home, env)
+        self.assertEqual(env, {"RS_BUILD_ONLINE": "1"})
+        for there, after in (("0", "0"), ("", "1")):
+            env = {"RS_BUILD_ONLINE": there}
+            rs_settings.build_environment(self.home, env)
+            self.assertEqual(env, {"RS_BUILD_ONLINE": after})
 
     def test_the_render_when_it_is_needed_can_be_set_off(self):
         """Its default is the program's (on with PulseAudio, and with the USB rule): Off is a value of its own."""

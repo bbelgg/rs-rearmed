@@ -33,9 +33,10 @@ const char *const lp_options_keys[] = {
 // start's (linux/install/rs_lp.py), and are here for the log.
 const char *const lp_linux_options_keys[] = {
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
-    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", NULL,
+    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_BUILD_ONLINE", NULL,  // (the last: the setup's)
 };
-static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", NULL};
+static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
+                                            "RS_BUILD_ONLINE", NULL};
 #else
 const char *const lp_linux_options_keys[] = {NULL};
 static const char *const linux_toggles[] = {NULL};

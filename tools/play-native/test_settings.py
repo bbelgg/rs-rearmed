@@ -578,7 +578,7 @@ int main(int argc, char **argv) {
         body = re.search(r"#ifdef __linux__\n.*?lp_linux_options_keys\[\] = \{(.*?)\};", src, re.S).group(1)
         own = re.findall(r'"([A-Z0-9_]+)"', body)
         self.assertEqual(own, ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
-                               "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF"])
+                               "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_BUILD_ONLINE"])
         self.assertEqual(set(own) & set(lp_options()), set())
 
 

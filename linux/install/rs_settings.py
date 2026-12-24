@@ -24,6 +24,7 @@ reads itself: the same mods, and the options that program reads on Linux.
 """
 import collections
 import os
+import platform
 import re
 import subprocess
 
@@ -265,8 +266,18 @@ LINUX_ONLY = (
            "developer setting Enable Wi-Fi Power Management). Without it, or with power saving already off, nothing "
            "changes. Off: as the system has it.",
            toggle(False), AUDIO, False, "yes"),
+    Option("RS_BUILD_ONLINE", "Build the old online code too",
+           "For developers. The game's program is built on this PC, without the code of its old online services: "
+           "nothing in the game reaches it any more. With this on, that code is built in all the same. The game stays "
+           "offline and plays no differently, and the build takes longer. Takes effect at the next Install Again, "
+           "which then builds the game again.",
+           toggle(False), STARTUP, True, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
+# What the setup reads, not the game: a build made on this PC, Learn & Play's and on arm64 the Mac game's. The Mac game's
+# page on x86-64 leaves them out, as nothing is built there (BUILDS_MAC_GAME).
+BUILD_OPTIONS = ("RS_BUILD_ONLINE",)
+BUILDS_MAC_GAME = platform.machine() not in ("x86_64", "AMD64")
 
 # Where a title names a Mac thing: Linux's for the same switch.
 LINUX_TITLE = {
@@ -344,6 +355,7 @@ LINUX_BRIEF = {
     "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
     "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
     "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",
+    "RS_BUILD_ONLINE": "For developers: the game's unused online code too. Takes effect at the next Install Again.",
 }
 # What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
 # sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's.
@@ -420,13 +432,14 @@ LP_OFFERED = {
     "RS_STEAM_LOG": "shims/steam/src/shim.cpp",
     "RS_FILE_LOG": "tools/ws7/recomp/runtime/rc_file.c",
     "RS_MODS_TIME": "tools/ws7/recomp/runtime/rc_hook.c",
-    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; the last two are the start's)
+    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; the last three are the start's and the setup's)
     "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
     "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
+    "RS_BUILD_ONLINE": "win-x86/install/lp_build.py",
 }
 # The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and
 # Linux's for what Learn & Play's program does otherwise here; a line under the option where its words are long.
@@ -637,9 +650,13 @@ def advanced(option):
     return option.advanced and option.key not in LINUX_NOT_ADVANCED
 
 
-def shown(lp=False):
-    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options)."""
-    return lp_options() if lp else [o for o in ALL_OPTIONS if o.linux != "no"]
+def shown(lp=False, builds=None):
+    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options), and the
+    build's only where the Mac game is built (BUILDS: this PC)."""
+    if lp:
+        return lp_options()
+    builds = BUILDS_MAC_GAME if builds is None else builds
+    return [o for o in ALL_OPTIONS if o.linux != "no" and (builds or o.key not in BUILD_OPTIONS)]
 
 
 def available(option, lp=False):
@@ -747,6 +764,15 @@ def save_options(home, values):
                  "the game. Each line is KEY=value; the switches are in docs/linux/details/INSTALL.md, \"Settings and "
                  "switches\".\n"
            + "".join("%s=%s\n" % (o.key, values[o.key]) for o in ALL_OPTIONS if o.key in values))
+
+
+def build_environment(home, env):
+    """The options that are the build's (BUILD_OPTIONS) from HOME's options.env into ENV, which the build driver gets: a
+    value ENV has already stays, as at a start."""
+    options = read_options(home)
+    for key in BUILD_OPTIONS:
+        if not env.get(key) and options.get(key):
+            env[key] = options[key]
 
 
 def _write(path, content):

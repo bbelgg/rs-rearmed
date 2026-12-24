@@ -25,6 +25,7 @@ import sys
 
 import mac_driver
 import rs_lp
+import rs_settings
 
 PROGRAM = mac_driver.PROGRAM
 HOST_PART = "mac-host.o"
@@ -184,6 +185,7 @@ def build(home, image, args, progress, run_child=None):
     rs_lp.keep_build_dir(home, build)
     py = rs_lp.python_env(build, progress, wheels=wheels())
     os.makedirs(work, exist_ok=True)
+    rs_settings.build_environment(home, os.environ)
     bink = os.path.join(home, "image", rsi().BINK_LIBRARY)  # (the game's videos: built without it, there are none)
     argv = mac_driver.build_argv(work, image, py, host, os.path.join(home, "tools"), getattr(args, "jobs", None),
                                  args.progress_lines, bink if os.path.isfile(bink) else None)

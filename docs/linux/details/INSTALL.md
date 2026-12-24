@@ -728,6 +728,8 @@ source).
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
+- **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
+  Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files.
 
@@ -846,6 +848,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_WAKE=0` | on | Learn & Play with `ExclusiveMode=0` (not released): the game's sound thread looks for room every millisecond, as in the original, and not as the output takes its sound. The notes then move less evenly ([DESIGN.md](../DESIGN.md#audio)). |
 | `RS_AUDIO_STABLE_UIDS=0` | on | The game's own device scan, which opens each input again whenever a device comes or goes. |
 | `RS_AUDIO_LOG=1` | off | Log the audio setup to `logs/last-run.log`. |
+| `RS_BUILD_ONLINE=1` | off | For developers, on arm64 and for Learn & Play: the setup also builds the code the game can't reach, the old online services above all ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). It takes effect at the next Install Again. The build then takes longer, and the game plays the same, offline (not released). |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | Log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log`. |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.so` in `mods/` | No mods; or another folder of mods, or one library (in the environment only). |
 | `RS_MODS_OFF=NAME,NAME` | none | These mods in `mods/` aren't loaded. |
@@ -914,6 +917,8 @@ of the Mac game's. It also has the switches its program reads on Linux:
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`).
 
   The last two are put back when the game ends, as for the Mac game.
+- **Build the old online code too** (`RS_BUILD_ONLINE`, under Advanced; not released). It is for developers and takes
+  effect at the next **Install Again** ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)).
 
 **Exclusive mode** is a choice of three. By default it follows `ExclusiveMode` in Learn & Play's `Rocksmith.ini`, which
 is on as the Windows game comes. So the game takes its sound cards through ALSA unless you choose **Off**

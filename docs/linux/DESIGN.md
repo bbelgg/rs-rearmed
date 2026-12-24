@@ -691,6 +691,8 @@ picture hitch once a second.
 - **The screen saver.** The shell sets nothing for it, and leaves it to SDL. Whether the screen saver and display sleep
   stay off while the game is open isn't checked.
 
+- **HDR** (`RS_HDR`) has a window and a frame of its own: [HDR](#hdr).
+
 **Learn & Play's window** (new in 1.24.0) is SDL 3's too (`linux/lp/lp_window.c`). It is the counterpart of the Mac's
 `lp_window.m`, with its switches, modes and log lines.
 
@@ -724,6 +726,111 @@ picture hitch once a second.
   `compress2` not released), and so is the game's C runtime (not released; [Learn & Play
   design](../windows/DESIGN.md#libraries)).
 
+### HDR
+
+New, off by default, for both games ([what a player sees](details/INSTALL.md#hdr)). With `RS_HDR` not set, none of what
+follows runs, and the window, its frames and the calls to the driver are as they were.
+
+Where each part is:
+
+| Part | Where |
+|---|---|
+| The curves, PQ and the shaders | `shims/platform/include/rsp_hdr.h`, shared: C and GLSL from one text, so that the Mac and iOS can take them later |
+| The window, and what the desktop is told of it | `linux/src/hdr_window.c` |
+| The frame's way into the window | `linux/src/hdr.c` |
+| What happens inside the game's frame | `linux/gl/hdr_gl.c`, and `picture_gl.c` that finds its places |
+| The test picture | `linux/src/hdr_picture.c` (`rs-rearmed --hdr-test`) |
+
+**The window.**
+
+- Neither Mesa's EGL nor NVIDIA's has an HDR colour space for a Wayland window, and SDL describes no OpenGL window. So
+  the window's surface is described here, over Wayland's color-management-v1, on SDL's connection and an event queue of
+  our own. Only one colour-management object may exist for a surface. SDL 3.4.20 makes none, nor do the drivers' EGL.
+- The messages are declared by hand and `libwayland-client` is the one SDL has loaded. So the build needs nothing of
+  Wayland, and a system without it starts the game as before.
+- The format is the first the driver has: 10 bits, half floats, 8 bits. `RS_HDR_BITS` picks one, for a test. There is no
+  depth or stencil, as the game's framebuffer 0 is a texture of ours. EGL is held loaded meanwhile: SDL ends it when a
+  format isn't to be had, and MangoHud 0.8.4 crashes in that end.
+- 10 bits and half floats are BT.2020 with PQ. 8 bits are gamma 2.2 whose end is the peak, as its steps at white are
+  1.6% where 8-bit PQ's are 3.8%. sway takes no such range and Hyprland takes no notice of it, so both get 8-bit PQ.
+- The brightest value is always stated, as the mastering luminance where a desktop takes one and as MaxCLL. Without it
+  KWin takes PQ's 10,000 nits for the picture's, and darkens white to make room. Hyprland reads it from the luminances
+  alone, where the protocol has the others ignore it with PQ. No luminances end below the desktop's white, for which
+  Mutter ends the program.
+- The screen is asked about once the window is shown. KWin tells a hidden one, as Learn & Play's is at first, of an
+  ordinary screen.
+- The description goes out on the presenting thread, just before the swap, whose commit it belongs to. Nothing here
+  commits the surface.
+- The desktop's word on the screen (`preferred_changed`) is followed. Where the peak is under 1.1 times white, the
+  description is taken away and the picture is the ordinary one. On Hyprland, which turns HDR on only for a full-screen
+  window that says it is HDR, such a window says so first, with nothing in it above white.
+
+**White and the peak.** PQ's signal has 203 nits for white, and a desktop shows that as its own white, R. So a white of
+N nits is N x 203 / R in the signal, and the peak likewise. The peak is never more than the desktop says the screen can
+show. A desktop's peak of 5,000 nits or more (Mutter gives PQ's 10,000) counts as not told.
+
+KWin's own white is 200 nits and up, and a projector may show no more at its brightest. So a lower white of the player's
+makes the room there, but only where the desktop has the screen in HDR (it is described with PQ, or in BT.2020): a white
+saved for the projector would darken an ordinary screen.
+
+**The frame.** Both games make their picture in the same steps: the stage in textures of the render size, its post
+effects, one opaque draw of it into the back buffer, and over that the highway, the notes, the lyrics and the menus.
+
+1. The back buffer has half floats: the Mac game's framebuffer 0 (supersampling's, at any render scale), and Learn &
+   Play's Direct3D back buffer (`rs_gfx_back_texture`).
+2. The first opaque draw into it that samples a texture of its size ends the stage. What it drew is lifted there, before
+   anything is drawn over it, so text and menus never are. A stage with a lesson's video on it isn't lifted, nor does it
+   go above white in Real glow: the video is a picture, whose hands and guitars would shine. `render_gl.c` knows its
+   textures by their size (1024 x 576 in both games) and by how they are given: whole pictures in Learn & Play, three
+   planes in the Mac game, which it draws into one. The lift is back half a second after the video.
+3. The frame is scaled to the window, sharpened, and gets the mods' overlay and colour grade, in half floats. The
+   grade's cube ends at white, so a colour above it is looked up at white and keeps how far above it is.
+4. The last pass encodes it for the window, and dithers it.
+
+A frame without such a draw isn't lifted (`hdr_gl_test` has the case). Learn & Play makes that draw with the game's post
+effects off too: in a run so, the stage was lifted as ever.
+
+**The curves** are this project's own. Light is value^2.2, and a colour's three channels are always scaled together, by
+the largest, so that its hue stays.
+
+- *The lift* raises light from a value of 0.6 on, to 1 + 1.4 (room - 1) times at white, 2.5 at most, room being the
+  peak over white. With the end below, a lamp gets three quarters of a small room, and 2.2 times white where the peak is
+  four times it. (With half the room for the lift, a lamp on a projector with white at 100 nits and a peak of 150 came
+  to 120, hardly brighter than white.)
+- A wall and a lamp are both white in an ordinary picture. So the lift is held back where the picture is bright all
+  around: from a mean of 0.35 to 0.7 over about a sixth of the height. A smaller area left the middle of a large lamp
+  darker than its rim. Nothing tells a lamp from paint whose largest channel is as high: an orange amplifier's edge is
+  lifted too.
+- *The end* leaves everything up to white as it is. Above it, 1 + (room - 1)(1 - e^(-(m - 1) / (room - 1))), which nears
+  the peak and never passes it.
+- The stage of Auto HDR has 8 bits, and the lift makes a step in it up to 2.2 times as large. Half a step of noise goes
+  in before it.
+
+**Real glow** keeps what the game's own targets cut off at white.
+
+- A colour texture gets half floats when it is first attached to a framebuffer, if it has the frame's shape and at least
+  an eighth of its width. The lyrics, the tuner's scope and shadow maps have other shapes and stay as they are.
+- What is drawn over the finished stage is cut off at white draw by draw, as in Auto HDR, and only what the draws add up
+  to goes above it. A target of half the frame's width stays at 8 bits. The glow of the tuner's lit peg needs both: a
+  yellow peg was orange without, the colour of another string, and five times as bright.
+- 8 bits also cut what the game's shaders count on having cut: alphas up to 24, and colours below 0. So every fragment
+  program, ARB or GLSL, gets an end of ours, which keeps its colour from 0 to 64 and its alpha from 0 to 1. (Auto HDR
+  needs none: `glClampColor` cuts there as 8 bits do.)
+- The menus' colour correction adds both halves of its overlay blend for a value of exactly 0.5, which 8 bits never
+  have. Half floats do, in coloured specks. That draw gets a copy of the scene in 8 bits, so what it cuts off stays cut
+  off: half of the main menu's wall is above white. Without depth of field it is the draw that ends the stage too.
+- In songs, up to 3% of the picture is above white, in either level: stage lamps, the highway's edges and lit strings.
+  Where the stage has lamps, Real glow has them up to 1.4 times as bright as Auto HDR, in the median of a frame.
+
+**MangoHud** draws in the swap, after all of this, into the window as it is. Its white would be PQ's 10,000 nits. So
+where it is around the game, its colours are put into `MANGOHUD_CONFIG` as the window's values, before it reads that at
+the first frame. It reads them once. So with a screen that isn't in HDR yet it gets an HDR window's too, which are grey
+in an ordinary one: its own would be blinding once HDR comes on. A player's own `MANGOHUD_CONFIG` is left alone, with a
+line in the log.
+
+**Vivid colours** is the ordinary window, 8 bits, described as gamma 2.2 with the screen's own primaries as the desktop
+tells them.
+
 ## Renderer
 
 The game draws OpenGL 2.1 with Cg programs (Gamebryo) and GLSL 1.20 (Scaleform). Everything goes through
@@ -753,7 +860,7 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   - MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8). It works through a multisampled twin of each
     framebuffer, resolved into the game's own textures. The default here is 1, off, where the Mac's is 4, for the cost
     on a GPU in the processor.
-  - supersampling's framebuffer 0
+  - supersampling's framebuffer 0, which HDR uses too, in half floats ([HDR](#hdr))
 
   These are Learn & Play's too (new in 1.24.0). Its Direct3D 9 layer has one framebuffer, whose attachments it changes
   for each target, and a depth that is a renderbuffer. So a pass there begins at `glCheckFramebufferStatus`, once they

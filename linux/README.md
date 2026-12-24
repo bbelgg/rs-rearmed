@@ -71,6 +71,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `shell.c`: the window, its OpenGL context, the frame loop and input
   - `upscale.c`: the render scale, sharpening and low-latency presentation. `gl_pass.c` holds what those passes share.
   - `picture_grade.c`: a colour grade for mods
+  - `hdr_window.c`, `hdr.c`, `hdr.h`: HDR's window and its frames ([DESIGN.md](../docs/linux/DESIGN.md#hdr)).
+    `hdr_picture.c` is its test picture (`--hdr-test`).
   - `audio_select.c`: picks the sound system
   - `audio_pipewire.c`, `audio_jack.c`, `audio_pulse.c`: each built as a module beside the program
   - `audio_exclusive.c`, `audio_alsa.c`: ALSA, and exclusive mode
@@ -97,6 +99,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `picture_gl.c`: MSAA, anisotropic filtering and the supersampled screen
   - `tile_gl.c`: what a tile-based graphics chip, as a Raspberry Pi's, need not load or store
   - `halves_gl.c`: uploads in two halves on a Raspberry Pi, around a fault of its driver
+  - `hdr_gl.c`: what of HDR happens inside the game's frame
   - `gen_system_gl.py`, `khronos_headers.py`: the build runs them. The first makes libRSSystemGL's forwarders. The
     second makes OpenGL's headers from Khronos's, as Mesa installs them.
 - `compat/`: the few macOS functions and header names the shared code uses, so `shims/` builds from its own sources.
@@ -155,6 +158,9 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `rt64_test.c`: the recompiler's 64-bit runtime on arm64, with no game
   - `mods/test_mod.c`: a small mod, with its build line
   - `mods/trap_mod.c`: a mod that traps a list of the game's functions, to see which a run reaches (x86-64)
+  - `hdr_gl_test.c`: HDR's shaders and a frame made as the games make theirs, in nits
+  - `test_hdr.py`, `hdr_compositor.py`: HDR's window, on a Wayland compositor of the test's own
+  - `hdr_look.py`: an HDR frame looked at without an HDR screen
 - `first_run.py`: runs the game's initializers in a Python process, with nothing built. It is the first thing to run
   on a new x86-64 Linux machine. Under Rosetta it also runs on a Mac, for reference.
 - `import_census.py`, `darwin-imports.tsv`: every import of the image, with what the Linux build does about it.

@@ -141,13 +141,14 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | The **Lower guitar latency** switch: no spare buffer of guitar input, for 2.7 ms less delay | ✅ | ❌ | ✅ |
 | Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ | ❌ ToneHost's helper is a Mac program |
 | **Picture** | | | |
-| Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked | ✅ a window and full screen; ❌ MetalFX and the colour choice, which are Metal's |
+| Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked | ✅ a window and full screen; ⚠️ the colour choice, as HDR's Vivid colours; ❌ MetalFX, which is Metal's |
 | Render scale, 50-200%: less GPU work below 100%, a cleaner picture above (the installer's Render scale, under Advanced) | ✅ | ✅ 50% is fine; ⚠️ above 100% not yet tried | ✅ on OpenGL |
 | The picture switches in the game's own menu (OPTIONS → ADV DISPLAY SETTINGS) | ✅ | ✅ the eleven that apply to Metal, without RENDERER and MULTITHREADED GL ENGINE; ⚠️ SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR changing without a restart, not yet tried | ⚠️ the eleven that apply to OpenGL, without RENDERER and COLOR |
 | A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |
 | Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off | ⚠️ on OpenGL; not compared with them off |
 | Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried | ✅ on OpenGL |
 
+| HDR: lights brighter than white on an HDR screen (off by default) | ❌ | ❌ | ⚠️ Auto HDR and Real glow, on a Wayland desktop; measured, not yet seen on an HDR screen: [how](docs/linux/INSTALL.md#hdr) |
 | A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried | ✅ MangoHud's, where it is installed; ⚠️ low-latency presentation |
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ one frame a refresh of the display at 60 Hz ([measured](docs/linux/details/PERFORMANCE.md#measured-runs)); ⚠️ other rates |
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |

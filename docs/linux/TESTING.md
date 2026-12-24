@@ -41,6 +41,8 @@ The Python tests run with `python3` on any machine. The root CMake build on a Ma
 make -C linux check            # the Darwin layer, calls into the game, the patches, the network guard, Steam, the initializers,
                                # and the Python tests of the setup, the import table and the first run
 make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
+make -C linux check-hdr        # HDR's mathematics and OpenGL, with no HDR screen (also in check-gl)
+python3 linux/test/test_hdr.py # HDR's window, on a Wayland compositor of its own (after `all` and check-hdr)
 make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (new in 1.24.0)
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
@@ -270,6 +272,23 @@ What each test checks:
   `linux/test/halves_gl_test.c` checks the uploads given in halves around a fault of V3D's driver (not released), with
   `RS_GL_HALVES=1` and as it is by default. After a draw that samples units 0 and 2 it gives textures of every shape,
   reads them back and compares every pixel. On a Raspberry Pi, `RS_GL_HALVES=0` shows the fault: it ends in the driver.
+- **HDR**: `make -C linux check-hdr`, also in `check-gl`, then `python3 linux/test/test_hdr.py`. No HDR screen is
+  needed, as each reads the window's values back and turns them into nits.
+  - `shims/platform/test/rsp_hdr_test.c` (the Mac's `platform.hdr`) holds the mathematics to PQ's own values. The curves
+    leave everything up to white alone, always rise, never pass the peak, and keep a colour's hue.
+  - `linux/test/hdr_gl_test.c` holds the shaders to the same formulas in C. It then draws a frame as the games make
+    theirs, through each game's way into the window: lamps and a colour below white on a stage, lights added up on a
+    highway, a lit peg's glow, text whose alpha is past 1, a lesson's video, the menus' colour correction with and
+    without depth of field, a mod's overlay and grade. Each must come out at its nits. It runs with and without
+    anti-aliasing, at render scales of 50% and 150%, and in a window of 8 bits. With `RS_HDR` not set, a target of the
+    game's must cut off at white.
+  - `linux/test/test_hdr.py` opens the real window on `hdr_compositor.py`, a Wayland compositor with no screen, on
+    Mesa's software renderer. That checks what the window says of itself, as the protocol wants it, and keeps its last
+    frame. The desktops are KWin's kind, Mutter's, sway's and Hyprland's, one without colour management, one whose white
+    is as bright as the screen gets, and a screen turned HDR and back. Learn & Play's window starts hidden: it is
+    `lp-check`'s `lp_window_test`, where that is built. Without `RS_HDR`, nothing may be said of the window.
+
+  Half floats are beyond that compositor: those were run on a headless KWin.
 - **Learn & Play's window** (new in 1.24.0): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
   `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, and the context handed
   between threads. It also has an X server of its own (`Xvfb`), which the test ends while the window is drawn. The game
@@ -973,6 +992,10 @@ The program plays its own script, with no input device, or takes its keys one at
   in six digits. With `--picture-frame N`, frame N is saved as `FILE`; without either, frame 1. A picture is the window
   as shown, as a PPM: after the render scale's scaling, the sharpening, and the mods' overlay and colour grade. Each
   comes with a line `[rs-rearmed] frame saved: PATH (W x H)`.
+- **An HDR run**: `RS_HDR=glow RS_HDR_TEST=200,800` needs no HDR screen. Its pictures, and Learn & Play's of
+  `RS_GL_SNAPSHOT_DIR`, then have the window's own values in 16 bits, and a comment saying how they are encoded.
+  `python3 linux/test/hdr_look.py FRAME.ppm --view v.png --map m.png` gives their nits, an ordinary picture of them,
+  and a map of what is above white.
 - **Into a song of the Mac game** without a guitar, at 60 frames a second, with one profile saved: `--keys
   1300:return,1800:return,2300:ctrl,2600:down,2700:left,3100:escape,3400:return,4000:return,4600:return,5000:return,5400:return,5800:return,6200:return,6600:return,7000:return`.
   It chooses Disconnected Mode under Path/Input, then the first song of Learn a Song, which plays from about frame
@@ -1680,6 +1703,8 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NATIVE_GLUE=0`, `=check` | the same for its particles. Learn & Play's is `LP_NATIVE_GLUE` |
 | `RS_NATIVE_THINGS=0`, `=check` | the same for its searches for the scene's things. Learn & Play's is `LP_NATIVE_THINGS` |
 | `RS_NATIVE_DETECT=0`, `=check` | the same for the note detection's own sums. Learn & Play's is `LP_NATIVE_DETECT` |
+| `RS_HDR_TEST=WHITE,PEAK` | with `RS_HDR=auto` or `glow`, a screen of that white and peak in nits, in place of the desktop's word. HDR then runs with no HDR screen, and offscreen too. |
+| `RS_HDR_BITS=10`, `16` or `8` | with HDR, a window of that format alone, 16 being half floats |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |
 | `RS_GL_TILES=1`, `0` or `poison` | what a tile-based graphics chip need not load or store, given up on any chip, or on none (`linux/gl/tile_gl.c`, not released; by default on a Raspberry Pi's alone). `poison` fills it with magenta, and a depth with 0.5, first: magenta in the picture, or anything drawn otherwise than with `0`, is a mistake |
 | `RS_GL_HALVES=1` or `0` | a texture's first level uploaded in two halves: every one on any chip, or none (`linux/gl/halves_gl.c`, not released; by default on a Raspberry Pi's alone, after a draw that would end in its driver) |

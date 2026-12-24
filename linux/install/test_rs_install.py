@@ -1219,6 +1219,49 @@ class Overlay(unittest.TestCase):
                                  "here"])
 
 
+class HdrTest(unittest.TestCase):
+    """hdr-test: what the test picture sets is saved for both games, beside the options there are."""
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="rs-hdr-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.program = os.path.join(self.home, "program")
+
+    def run_it(self, script, homes=("", "learn-play"), env=()):
+        write(self.program, "#!/bin/sh\n[ \"$1 $2\" = \"--hdr-test --hdr-save\" ] || exit 9\n" + script)
+        os.chmod(self.program, 0o755)
+        home = os.path.join(self.home, "rs")
+        for h in homes:
+            os.makedirs(os.path.join(home, h), exist_ok=True)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, dict(env, RS_REARMED_BIN=self.program)), \
+                mock.patch.object(rs_install, "runs_as_is", lambda: True):
+            status = rs_install.hdr_test(argparse.Namespace(home=home), out)
+        import rs_settings
+        return status, out.getvalue(), [rs_settings.read_options(os.path.join(home, h)) for h in ("", "learn-play")]
+
+    def test_saved_for_both(self):
+        import rs_settings
+        home = os.path.join(self.home, "rs")
+        rs_settings.save_options(home, {"RS_HDR": "glow", "RS_HDR_PEAK": "900", "RS_METAL_MSAA": "4"})
+        status, said, options = self.run_it('[ "$RS_HDR $RS_HDR_PEAK" = "glow 900" ] || exit 8\n'
+                                            'printf "RS_HDR_WHITE=120\\nRS_HDR_PEAK=\\n" > "$3"\n')
+        self.assertEqual(status, 0)
+        self.assertEqual(options, [{"RS_HDR": "glow", "RS_HDR_WHITE": "120", "RS_METAL_MSAA": "4"}, {"RS_HDR_WHITE": "120"}])
+        self.assertEqual(said.count("saved in"), 2)
+        self.assertNotIn("HDR is off", said)
+
+    def test_left_as_it_was(self):
+        status, said, options = self.run_it("exit 0\n")
+        self.assertEqual((status, said, options), (0, "", [{}, {}]))
+        self.assertEqual(self.run_it("exit 1\n")[0], 1)
+
+    def test_with_no_game_set_up_and_hdr_off(self):
+        status, said, options = self.run_it('echo RS_HDR_WHITE=150 > "$3"\n', homes=())
+        self.assertEqual(options, [{}, {}])
+        self.assertIn("nothing was saved: RS_HDR_WHITE=150", said)
+        self.assertIn("HDR is off in Settings and switches", said)
+
+
 class Start(Base):
     def made(self):
         self.tools()

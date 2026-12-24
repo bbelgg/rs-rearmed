@@ -32,13 +32,14 @@ const char *const lp_options_keys[] = {
 // The Linux edition's own switches, which its installer's page offers for Learn & Play too
 // (linux/install/rs_settings.py, LP_OFFERED): the program's sound reads the first three there
 // (linux/src/audio_select.c, audio_exclusive.c), and RS_AUDIO_LAST_MOMENT is what the first trial builds called
-// RS_AUDIO_ONE_CALLBACK and RS_AUDIO_INPUT_LEAN together (win-x86/shims/audio/wa_ask.c); the built-in fixes read the
-// notes' (overrides/mods/note_timing.c). Read from options.env as the others, after them.
+// RS_AUDIO_ONE_CALLBACK and RS_AUDIO_INPUT_LEAN together (win-x86/shims/audio/wa_ask.c); its window reads the
+// three of HDR (linux/src/hdr_window.c), and the built-in fixes the notes' (overrides/mods/note_timing.c). Read from options.env as the others, after them.
 // RS_AUDIO_MIN_QUANTUM and RS_WIFI_POWER_SAVE_OFF are the start's and the last one the setup's
 // (linux/install/rs_lp.py), here for the log.
 const char *const lp_linux_options_keys[] = {
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_LAST_MOMENT",
-    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING", "RS_BUILD_ONLINE", NULL,
+    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK", "RS_NOTE_TIMING",
+    "RS_BUILD_ONLINE", NULL,
 };
 static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM",
                                             "RS_WIFI_POWER_SAVE_OFF", "RS_BUILD_ONLINE", NULL};

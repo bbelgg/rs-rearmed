@@ -530,6 +530,16 @@ Being looked into, with no promise of if or when:
   (`win32_vorbis.c` and `win32_kissfft.c` want `-DLP_VORBIS` and `-DLP_KISSFFT`). Owed, on a Mac: the modules in
   `overrides/build.sh` and the app's builds, `linux/test/vorbis_test.c` and `kissfft_test.c` built and run (against the
   game's own under Rosetta), and a song in each game.
+- **HDR**, as Linux has it (not released; [its design](../../linux/DESIGN.md#hdr)): stage lamps brighter than white on a
+  screen with room for it, a MacBook Pro's or an HDR display's. Not begun here.
+  - Shared already: `shims/platform/include/rsp_hdr.h`, with the lift, the end, PQ and the shaders. The Metal core would
+    take the formulas into its own shaders, and `platform.hdr` tests them.
+  - Left: a `CAMetalLayer` of half floats with `wantsExtendedDynamicRangeContent`, its room from the screen's
+    `maximumExtendedDynamicRangeColorComponentValue`, and an end for it in `rsp_hdr.h`, whose 1 is white. In the Metal
+    core, the draw that ends the stage, the lessons' videos, which aren't lifted, and a cut at white in the fragment
+    functions that draw over the stage (`glClampColor` does it on Linux). For Real glow, the float targets and those
+    functions' ends. The same for Learn & Play and the iPhone and iPad app.
+  - The switch would be Linux's `RS_HDR`. **Colour**'s Vivid (`RS_METAL_COLORS`) is one of its levels there.
 - **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference
   algorithm here. On x86-64 Linux the same file uses AES-NI. There it decrypts the songs' files 5 times, and the
   archives' tables 7 times, as fast as the game's own Crypto++

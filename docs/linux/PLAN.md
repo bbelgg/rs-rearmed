@@ -12,6 +12,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **The game** | Played: menus, official and custom songs from a library of about 2,000, the tuner, calibration, note detection, lessons with their videos, full screen. |
 | **Sound** | PipeWire, JACK or PulseAudio, or the sound cards through ALSA, with an exclusive mode. About 21 ms from the string to the game's sound ([Performance](PERFORMANCE.md)). |
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver. Render scale, sharpening, MSAA, anisotropic filtering, low-latency presentation, and MangoHud as the performance overlay. |
+| **HDR** | Auto HDR, Real glow and Vivid colours on a Wayland desktop, off by default (not released). Measured, not yet seen on an HDR screen ([INSTALL.md](INSTALL.md#hdr)). |
 | **Fixes and mods** | All the built-in fixes run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but ToneHost and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
 | **Learn & Play** | Plays (new in 1.24.0): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
@@ -44,7 +45,7 @@ Songs have been played on each. Details: [Status](details/PLAN.md#status).
 | A cable pulled out and put back while the game runs wasn't heard again. | Fixed for PulseAudio and exclusive mode. Still to try through PipeWire. Some rarer cases are predicted from the code. |
 | A sound server restarted while the game runs. | Predicted from the code: no sound until the game is restarted. |
 | One player sees their DLC's songs but not the game's own (issue 18). | Not seen here. Waiting for their answer. |
-| No renderer choice, no COLOR option, no ToneHost. | These need macOS or the Metal renderer. |
+| No renderer choice, no COLOR option in the game's menu, no ToneHost. | These need macOS or the Metal renderer. COLOR's Vivid is one of HDR's levels. |
 | arm64 (new in 1.24.0): on a Raspberry Pi 5, about 20 frames a second at 1920x1080. | The Pi's GPU is the limit. 1280x720 is about twice as fast. |
 
 Not tried yet: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on GNOME, two
@@ -56,6 +57,7 @@ ENUMERATE, and the AppImage on a desktop without FUSE. Every issue in full: [Ope
 With no promise of when:
 
 - Play the 1.23.0 AppImage as downloaded from the release page.
+- HDR (not released): look at it on an HDR screen, and on GNOME, Hyprland and sway.
 - A third and a fourth player (new in 1.24.0): a beta, on by default, from the Mac's code, and played on Linux. What it
   costs a Steam Deck's graphics is still to be measured.
 - Try the installer's third-party mods page (not released) on a real PC, and play with the mods it installed.

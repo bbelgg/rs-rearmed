@@ -131,3 +131,11 @@ empties this file. -->
   ticks or sounds wrong. The figures were measured on Linux. On Linux, **Render sound when it is needed** already
   existed, and in Learn & Play it only waited for the game's own sound. If you had set it to On for both games, Learn &
   Play now mixes its sound that way too.
+
+- **HDR on Linux, in both games.** On an HDR screen or projector, stage lamps and other lights can be brighter than
+  white, while text and menus stay as they were. It is off by default: set **HDR** to **Auto HDR** or **Real glow** in
+  **Settings and switches**, with HDR turned on in a Wayland desktop. The command `hdr-test` opens a test picture to
+  set the brightness by eye. So far it has been checked by measuring the picture, not on an HDR screen: tell us how it
+  looks.
+- **Vivid colours on Linux.** The same **HDR** setting has the Mac's **Vivid**: a more saturated picture on a
+  wide-colour screen, on a Wayland desktop with colour management.

@@ -390,6 +390,27 @@ is there 15.0 and 15.8 ms after the song's clock was read in the Mac game, and 1
 refreshes have no new picture then, as the two clocks drift past each other: 10 in 45 s in the Mac game, 17 and 38 in
 Learn & Play.
 
+### HDR
+
+HDR (`RS_HDR`, not released) costs graphics work: the back buffer has 64 bits a pixel, and the frame two more passes.
+The Mac game's main menu on the Bazzite PC's Radeon, 1920x1080 with no display and `RS_FPS=1000`, on 2026-12-24. Each is
+the mean of runs of 9,000 frames, the first 2,000 left out:
+
+| HDR | Frames a second |
+|---|---|
+| before HDR was there (three runs) | 104 |
+| off (three runs) | 115 |
+| Auto HDR (one run) | 75 |
+| Real glow (one run) | 60 |
+
+- Other programs used the processor and the graphics meanwhile, so the first two rows differ by that alone. A second
+  run of each level came at three times the load and isn't here.
+- With HDR off, no pass, target or shader is another than before. The shell's passes gave the same bytes as the version
+  before at each render scale, sharpening and anti-aliasing tried. So did recordings of both games' OpenGL calls, frame
+  for frame, and the title screens gave the same pictures once they had faded in.
+- Vivid colours costs nothing: the frame is the ordinary one.
+- A song wasn't measured, nor a graphics card of its own.
+
 ### A Raspberry Pi 5
 
 Measured on 2026-12-24 (64-bit Raspberry Pi OS 12, V3D 7.1, Mesa 24.2.8), with no game running. One recorded frame was

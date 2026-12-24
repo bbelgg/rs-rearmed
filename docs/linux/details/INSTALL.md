@@ -548,11 +548,67 @@ paths it takes on a Mac.
 - There is no Metal renderer, so no choice, no fallback and no `renderer` file.
 - The Metal renderer's picture switches are done on OpenGL here: render scale, sharper upscaling, sharpening, full
   resolution, anti-aliasing, texture filtering, low-latency presentation, and the performance overlay as MangoHud.
-  Its colour choice is not ([Settings and switches](#settings-and-switches)).
+  Its colour choice is one of [HDR](#hdr)'s ([Settings and switches](#settings-and-switches)).
 - `logs/last-run.log` names the graphics card, its driver and the window system
   (`[rs-rearmed] graphics: …, by … (OpenGL …); the window through …`).
 - On a laptop with two graphics cards, the applications menu's entry asks the desktop to start the game on the
   dedicated one (`PrefersNonDefaultGPU`).
+
+### HDR
+
+New, off by default, and for both games. Its picture has been measured, not yet seen on an HDR screen.
+
+**HDR** in Settings and switches (`RS_HDR`) has three levels:
+
+- **Vivid colours** (`vivid`): the picture in the screen's own colours, as the Mac's Vivid. More saturated on a
+  wide-colour screen, no brighter. It makes no difference where the desktop takes the screen for an ordinary one.
+- **Auto HDR** (`auto`): the game's picture with the lights of its stage lifted above white. Its highway's lights go
+  above white where they add up. Text, menus, videos and mods' overlays stay at ordinary white. The room behind the
+  menus is a stage too, so the sun in its window is a little brighter than white. So is very bright paint, an orange
+  amplifier's. While a lesson's video is on the screen, nothing of the stage is lifted.
+- **Real glow** (`glow`): the same, and what the game's lights add up to on stage is kept, where the original cuts it
+  off at white. Some of the Guitarcade's games draw their figures brighter than white, and those shine with it.
+
+**What it needs**: a Wayland desktop with colour management (color-management-v1), and a screen with HDR turned on in
+that desktop's settings. The log's `HDR` lines say what the desktop offers, what the window has, and the reason when the
+picture stays the ordinary one. HDR turned on or off while the game runs is followed.
+
+| Desktop | HDR here |
+|---|---|
+| KDE Plasma (KWin) | Yes. Its white is 200 nits or more. Where the screen's peak is no higher, as a projector's may be, set a lower **HDR white brightness**: the log and the test picture say so. |
+| GNOME (Mutter 48 and later) | Yes. It doesn't tell the screen's peak, so 1000 nits are taken: set **HDR peak brightness**. |
+| Hyprland | Yes. It turns the screen's HDR on once the game is in full screen. |
+| sway 1.12 and later | Yes, with its Vulkan renderer and `output … hdr on`. No Vivid colours. |
+| gamescope (a Steam Deck's Game Mode) | No: it doesn't offer the protocol to a game's OpenGL window. |
+| X11, and a window through Xwayland | No. |
+
+Only KWin was tried, with no HDR screen. What the others do is from their source and a stand-in for each.
+
+**The window** has 10 bits a colour, or half floats, or 8 bits, the first that the graphics driver has. Mesa has 10
+bits. NVIDIA's driver is said to have half floats from version 610, and 8 bits alone before that. 8 bits are less
+smooth in dark places, and dithered.
+
+**Two brightnesses**, in nits:
+
+- **HDR white brightness** (`RS_HDR_WHITE`): white text and menus. Empty: as bright as the desktop shows white.
+- **HDR peak brightness** (`RS_HDR_PEAK`): the most light any part of the picture gets, and never more than the desktop
+  says the screen can show. Empty: that. Auto HDR's lamps stay below it: three quarters of the way from white to the
+  peak on a dim screen, and 2.2 times white where the peak is four times white.
+
+To set both by eye, run `hdr-test` after the AppImage's name, or `rs_install.py hdr-test`. It shows a test picture in
+the game's own window: white beside the peak, numbered steps of nits, ramps and lamps. The arrow keys set the two,
+Enter saves them for both games, and Escape leaves. A projector often maps bright light down by itself and shows far
+fewer nits than it is sent, so trust your eyes and not the numbers. Starting points:
+
+| Screen | White | Peak |
+|---|---|---|
+| A monitor or television | empty | empty |
+| A monitor of the DisplayHDR 400 kind | empty | 400 |
+| A projector in a dark room | 120 | 500 |
+
+- **The performance overlay**: MangoHud draws in the window after everything else. Its colours are given to it as an HDR
+  window has them, unless `MANGOHUD_CONFIG` is set. While the screen isn't in HDR they look grey.
+- What it costs: [PERFORMANCE.md](PERFORMANCE.md#hdr). How it works: [DESIGN.md](../DESIGN.md#hdr).
 
 ### Audio latency
 
@@ -776,14 +832,15 @@ The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../../linux/install/rs_settings.py); a test holds it to the Mac installer's
 source).
 
-- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice, CoreAudio's device scan and
-  Learn & Play's desktop size.
-- **Linux's own seven**:
+- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
+  CoreAudio's device scan and Learn & Play's desktop size.
+- **Linux's own ten**:
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
+  - **HDR** (`RS_HDR`), **HDR white brightness** and **HDR peak brightness** ([HDR](#hdr)).
 - **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
@@ -883,6 +940,9 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_METAL_ANISO=N` | 16 (1 on a Raspberry Pi, not released) | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |
 | `RS_METAL_MSAA=N` | 1 (off) | MSAA on the game's 3D picture: 2, 4 or 8. Off by default on Linux, unlike the Mac's 4, as graphics built into the processor pay for it. |
 | `RS_METAL_SHARPEN=N` | 0 | Sharpen the picture on the screen by N%, 0-100, after any scaling ([its cost](PERFORMANCE.md#renderer)). |
+| `RS_HDR=auto`, `glow` or `vivid` | off | HDR: Auto HDR, Real glow or Vivid colours ([HDR](#hdr)). `RS_METAL_COLORS=vivid`, the Mac's switch, counts as `vivid` where `RS_HDR` isn't set. |
+| `RS_HDR_WHITE=N` | the desktop's white | How bright white is in HDR, 50 to 1000 nits. |
+| `RS_HDR_PEAK=N` | the screen's, as the desktop says, else 1000 | How bright the brightest lights are in HDR, 100 to 10000 nits. No more than the desktop says the screen can show. |
 | `RS_METAL_DRAWABLES=2` | off: one finished picture waits | Low-latency presentation: with vsync, each frame is finished before the next one starts, and none waits for the screen. Each is there up to a refresh sooner (not released). Where frames then come late, one waits again for a while. |
 | `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load. With NVIDIA's driver it leaves out the graphics' readings, which make the picture hitch once a second there (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`: MangoHud's own settings file, without them), unless `MANGOHUD_CONFIG` is set. |
 | `RS_WINDOW_ANY_SHAPE=0` | on | A window keeps 16:9, as in the original ([Window modes](#window-modes)). |
@@ -923,7 +983,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 
 **Not in the Linux build**:
 
-- `RS_METAL_COLORS` (the Metal renderer's colour choice);
+- `RS_METAL_COLORS` (the Metal renderer's colour choice), but for its `vivid`, which counts as `RS_HDR=vivid`;
 - `RS_GL_BACKEND` (OpenGL is the only renderer);
 - `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's device scan);
 - `RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input and cables);
@@ -977,7 +1037,8 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **The trials for less guitar delay**, not released ([above](#less-guitar-delay-trials)): **Sound engine block**
   (`RS_WWISE_BLOCK`; 128, 64 and 32 here), **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`) and the four
   named **Guitar delay**, as on the Mac game's page.
-- **Six of Linux's own**:
+- **Nine of Linux's own**:
+  - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive

@@ -297,6 +297,27 @@ LINUX_ONLY = (
            "Correction (Options, Visual Settings), which can only bring them sooner. When a note counts as hit "
            "doesn't move, so it can't make up for speakers that are far later, such as Bluetooth ones. Empty: 0.",
            text(signed_range(-300, 300), "ms"), PICTURE, False, "yes"),
+    Option("RS_HDR", "HDR",
+           "For an HDR screen or projector, with HDR turned on in the desktop's display settings. Vivid colours: the "
+           "picture in the screen's own colours, more saturated and no brighter. Auto HDR: stage lamps and other lights "
+           "are shown brighter than white, while text and menus keep their ordinary white. Real glow: as Auto HDR, and "
+           "lights that shine over each other go on getting brighter where the original game cuts them off at white, "
+           "for more graphics work. Needs a desktop on Wayland with colour management, such as KDE Plasma, GNOME, "
+           "Hyprland or sway. Anywhere else the picture is the ordinary one, and the game's log says why.",
+           choice(("Off", ""), ("Vivid colours", "vivid"), ("Auto HDR", "auto"), ("Real glow", "glow")), PICTURE, False,
+           "yes"),
+    Option("RS_HDR_WHITE", "HDR white brightness",
+           "How bright white text and menus are with Auto HDR and Real glow, in nits, from 50 to 1000. Empty: as bright "
+           "as the desktop shows white, usually about 200. For a projector in a dark room, try 120. If the desktop's white "
+           "is as bright as the screen gets, HDR only shows with a lower one. To set it by eye, start RS Re-ARMed from a "
+           "terminal with hdr-test after its name: a test picture, with this and the peak brightness on the arrow keys.",
+           text(int_range(50, 1000), "nits"), PICTURE, False, "yes"),
+    Option("RS_HDR_PEAK", "HDR peak brightness",
+           "The most light any part of the picture gets with Auto HDR and Real glow, in nits, from 100 to 10000. Most "
+           "stage lamps stay below it. Empty: as bright as the desktop says the screen can be, or 1000 where it doesn't "
+           "say. If bright lights lose their colour or look flat, lower it. hdr-test (see HDR white brightness) sets it by "
+           "eye.",
+           text(int_range(100, 10000), "nits"), PICTURE, False, "yes"),
     Option("RS_BUILD_ONLINE", "Build the old online code too",
            "For developers. The game's program is built on this PC, without the code of its old online services: "
            "nothing in the game reaches it any more. With this on, that code is built in all the same. The game stays "
@@ -418,6 +439,9 @@ LINUX_BRIEF = {
     "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
     "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
     "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
+    "RS_HDR": "Lights brighter than white on an HDR screen, with HDR turned on in a Wayland desktop.",
+    "RS_HDR_WHITE": "Brightness of text and menus in nits, 50 to 1000. Empty: as the desktop shows white.",
+    "RS_HDR_PEAK": "The most light in the picture, in nits, 100 to 10000. Empty: as the screen reports.",
     "RS_MODS_PLAYERS": "Beta: up to four players on one screen, each with their own input and profile. 2 turns it off.",
     "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
     "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
@@ -439,7 +463,8 @@ LINUX_ORDER = (
     "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
-    "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
+    "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
+    "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
@@ -507,13 +532,17 @@ LP_OFFERED = {
     "RS_STEAM_LOG": "shims/steam/src/shim.cpp",
     "RS_FILE_LOG": "tools/ws7/recomp/runtime/rc_file.c",
     "RS_MODS_TIME": "tools/ws7/recomp/runtime/rc_hook.c",
-    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; the last three are the start's and the setup's)
+    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; those of rs_lp.py are the start's, the last one the
+    # setup's)
     "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
     "RS_NOTE_TIMING": "tools/ws7/recomp/overrides/mods/note_timing.c",
+    "RS_HDR": "linux/src/hdr_window.c",
+    "RS_HDR_WHITE": "linux/src/hdr_window.c",
+    "RS_HDR_PEAK": "linux/src/hdr_window.c",
     "RS_BUILD_ONLINE": "win-x86/install/lp_build.py",
 }
 # The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and

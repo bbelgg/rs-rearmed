@@ -88,6 +88,9 @@ in the Mac game and 65 ms in Learn & Play. With Mesa 26 the driver does as much 
 with the games). Learn & Play's notes now lie against the music as the Mac game's do. If they don't match on your
 screen or with your speakers: [The notes and the music](details/INSTALL.md#the-notes-and-the-music).
 [More](details/PERFORMANCE.md#the-picture-and-the-music).
+HDR (not released) is off by default, and costs nothing then. On the Bazzite PC's Radeon graphics at 1920x1080, the main
+menu ran at about 110 frames a second without it, 75 with Auto HDR and 60 with Real glow
+([more](details/PERFORMANCE.md#hdr)).
 
 ### A Raspberry Pi 5
 

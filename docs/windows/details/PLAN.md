@@ -612,6 +612,8 @@ Being looked into, with no promise of if or when:
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. The switch,
   `RS_AUDIO_INPUT_LEAN`, is for the game's own buffer of the guitar here (`win32_lastmoment.c`; a trial).
+- **HDR**, as Learn & Play has it on Linux (`RS_HDR`, not released). On a Mac it would come with the Mac game's, in the
+  shared Metal renderer ([Mac plan](../../mac/details/PLAN.md#next-work)).
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them. Their rows
   take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game starts.
   It would need what the Mac's presenter does (`rsp_live_switch`): the layer set again by the next present after a

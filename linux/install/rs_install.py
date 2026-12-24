@@ -24,6 +24,8 @@
     rs_install.py run [-- ARGS]      start the game (ARGS go to rs-rearmed)
         --learn-play                 Learn & Play's (rs2014_lp), linked again first after the AppImage changed
     rs_install.py status             what is set up
+    rs_install.py hdr-test           the HDR test picture (linux/src/hdr_picture.c), with no game: white and the peak set
+                                     by eye on the screen at hand, and saved for both games
 
 On arm64 Linux, where the Mac game's x86-64 code can't run, the setup builds the Mac game's program on the PC from
 the game's own code (rs_mac.py), where the AppImage has the part of it that is built without the game;
@@ -1755,6 +1757,52 @@ def start_game(args, home):
     os.execve(argv[0], argv, env)
 
 
+def hdr_test(args, out=sys.stdout):
+    """The HDR test picture, in the game's own window and last pass (rs-rearmed --hdr-test): its arrow keys set how bright
+    white and the peak are, and Enter writes both into options.env, the Mac game's and Learn & Play's, where each is set
+    up. HDR itself stays as Settings and switches has it."""
+    import rs_lp
+    import rs_settings
+    home = home_folder(args.home)
+    homes = [h for h in (home, rs_lp.home_of(home)) if os.path.isdir(h)]
+    if runs_as_is():
+        exe = program()
+    else:
+        import rs_mac
+        exe = rs_mac.program(home)
+        if not os.path.isfile(exe):
+            raise Failure("The HDR test picture is the Mac game's program's, which isn't built here yet: install the Mac "
+                          "game first.")
+    values = {}
+    for h in reversed(homes):
+        values.update(rs_settings.read_options(h))
+    env = dict(os.environ)
+    for key in ("RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK"):
+        if values.get(key) and not env.get(key):
+            env[key] = values[key]
+    with tempfile.TemporaryDirectory(prefix="rs-hdr-") as d:
+        path = os.path.join(d, "set")
+        status = subprocess.run([exe, "--hdr-test", "--hdr-save", path], env=env).returncode
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().split()
+        except OSError:  # (left without Enter)
+            lines = []
+    if not lines:
+        return status
+    new = dict(line.split("=", 1) for line in lines)
+    for h in homes:
+        options = rs_settings.read_options(h)
+        options.update(new)
+        rs_settings.save_options(h, options)
+        out.write("saved in %s\n" % tilde(rs_settings.options_file(h)))
+    if not homes:
+        out.write("RS Re-ARMed isn't set up yet, so nothing was saved: %s\n" % ", ".join(lines))
+    if values.get("RS_HDR") not in ("auto", "glow"):
+        out.write("HDR is off in Settings and switches: choose Auto HDR or Real glow there.\n")
+    return status
+
+
 def mac_status(home, out):
     game = os.path.join(home, "game")
     out.write("the game's copy: %s\n" % ("complete" if os.path.isfile(os.path.join(game, ".rearmed", "manifest.json"))
@@ -2464,6 +2512,8 @@ def main(argv=None):
     p.add_argument("--remove", metavar="NAME")
     sub.add_parser("menu")
     sub.add_parser("machine")
+    p = sub.add_parser("hdr-test")
+    p.add_argument("--home", default=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     try:
         if as_root() and a.cmd not in ("status", "machine"):
@@ -2495,6 +2545,8 @@ def main(argv=None):
             return status(a)
         if a.cmd == "machine":
             return machine_report()
+        if a.cmd == "hdr-test":
+            return hdr_test(a)
         if a.cmd == "installer":
             return installer(a)
         if a.cmd == "mods":

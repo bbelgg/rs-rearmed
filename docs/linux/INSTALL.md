@@ -136,6 +136,23 @@ start the game again. MULTIPLAYER is then the game's own, and each player's inpu
 
 More: [Three and four players](details/INSTALL.md#three-and-four-players).
 
+### HDR
+
+On an HDR screen or projector, stage lamps and other lights can be brighter than white. Text and menus stay as bright
+as before. HDR is off by default. It has been checked by measuring the picture, but no one has seen it on an HDR screen
+yet, so please [report](https://github.com/bbelgg/rs-rearmed/issues) how it looks.
+
+1. Turn on HDR in your desktop's display settings. You need a Wayland desktop with colour management, such as KDE
+   Plasma, GNOME, Hyprland or sway. There is no HDR on X11.
+2. In **Settings and switches…**, set **HDR**. **Auto HDR** suits most screens. **Real glow** also keeps the brightness
+   of lights that shine over each other, for more graphics work.
+3. Set the brightness by eye. This command shows a test picture that says what to do:
+   `./RS_Re-ARMed-<version>-x86_64.AppImage hdr-test`
+
+**Vivid colours**, in the same setting, makes the picture more saturated on a wide-colour screen, and no brighter.
+
+More: [HDR](details/INSTALL.md#hdr).
+
 ## Settings and switches
 
 **Settings and switches…** in the installer sets the game's options: the built-in mods (custom songs, skipping the
@@ -326,7 +343,9 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
 - **Setups not tried yet**, such as playing to a microphone, Steam as a Flatpak and a standalone JACK server:
   [the list](PLAN.md#open-issues).
 - **The game copy is always in your home folder.** You can't move it to another drive yet.
-- **No COLOR choice** in Adv Display Settings. It is Mac-only.
+- **No COLOR choice** in Adv Display Settings. Its Vivid is **HDR**'s **Vivid colours** in Settings and switches.
+- **[HDR](#hdr)** hasn't been seen on an HDR screen yet. It isn't there on X11 or in a Steam Deck's Game Mode. With
+  NVIDIA's driver before version 610 it probably has 8 bits a colour, which is less smooth.
 - **No network, even to this PC.** The game, and any program it or a mod starts, can't open a network connection. So a
   sound server or display reached over the network (`PULSE_SERVER=tcp:…`, `ssh -X`) doesn't work. The usual local ones
   do.

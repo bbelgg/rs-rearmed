@@ -10,6 +10,7 @@
 
 #include "rc_abi.h"
 #include "win32_efd.h"
+#include "win32_native.h"
 
 void RC_WFN(vorbis_setup)(rc_ctx *c);
 void RC_WFN(vorbis_release)(rc_ctx *c);
@@ -24,21 +25,8 @@ void RC_FN(vorbis_decode)(rc_ctx *c) { RC_WFN(vorbis_decode)(c); }
 #define RSV_AT(p) RC32_H(p)
 #include "rs_vorbis_game.h"
 
-static int mode_ = -1;  // 0 the game's own, 1 native, 2 both, compared
-static uint64_t n_calls, n_bad;
-static int mode(void) {
-  if (mode_ < 0) {
-    const char *e = getenv("LP_NATIVE_VORBIS");
-    mode_ = !e || !*e ? 1 : !strcmp(e, "0") ? 0 : !strcmp(e, "check") ? 2 : 1;
-    if (mode_ != 1)
-      fprintf(stderr, "lp: the sound engine's Vorbis decoder runs translated%s (LP_NATIVE_VORBIS=%s)\n",
-              mode_ ? ", checked" : "", e);
-  }
-  return mode_;
-}
-static void differs(const char *what) {
-  if (n_bad++ < 20) fprintf(stderr, "lp: native Vorbis: call %llu: %s not the game's\n", (unsigned long long)n_calls, what);
-}
+w32_native w32_native_vorbis = {.name = "LP_NATIVE_VORBIS", .what = "Vorbis decoder", .mode = -1, .original = RC_WFN(vorbis_decode)};
+static inline int mode(void) { return w32_native_mode(&w32_native_vorbis, 1); }
 
 static const uint8_t *book(unsigned id, size_t *size) {  // packed one after another, 874 bytes the longest
   if (id >= RC_OFF(ak_vorbis_codebook_count)) return NULL;
@@ -58,17 +46,17 @@ void RC_FN(vorbis_setup)(rc_ctx *c) {
   uint32_t sp = (uint32_t)c->r[4], a[3];
   memcpy(a, RC32_H(sp + 4), sizeof a);
   int m = mode(), ok = m && rsv_game_setup(a[0], (int)a[1], a[2]);
-  if (m == 1) {
+  if (m == W32_NATIVE) {
     w32_guest_ret(c, ok ? 0 : (uint32_t)-133, 0);  // OV_EBADHEADER: the engine gives the sound up
     return;
   }
   RC_WFN(vorbis_setup)(c);
-  if (m && ok != !(uint32_t)c->r[0]) differs("a setup's answer");
+  if (m == W32_BOTH) w32_native_checked(&w32_native_vorbis, "a setup's answer", ok == !(uint32_t)c->r[0]);
 }
 
 // thiscall void (AkVorbisCodebookMgr *, AkVorbisSourceState *)
 void RC_FN(vorbis_release)(rc_ctx *c) {
-  if (mode()) {
+  if (mode() != W32_GAMES_OWN) {
     uint32_t *from;
     const rsv_game_codebook *k = rsv_game_find((uint32_t)c->r[1], RC32_H(w32_rd32((uint32_t)c->r[4] + 4)), &from);
     if (k && k->users <= 1 && k->memory) rsv_keep(k->memory, NULL);
@@ -97,18 +85,19 @@ static void both(rc_ctx *c, rsv_game_state *g, const uint32_t *a) {
     rsv_decode(s, &d, &had.result, a[1] & 0xffff, RC32_H(a[2]), g->size, g->last != 0, pcm, g->frames);
   }
   RC_WFN(vorbis_decode)(c);
-  n_calls++;
-  if (!s) differs("a sound without a setup");
-  if (!ran) return;
-  if (memcmp(&g->result, &had.result, sizeof had.result))
-    differs("what it says");
+  const char *apart = NULL;
+  if (!s)
+    apart = "a sound without a setup";
+  else if (!ran)
+    return;
+  else if (memcmp(&g->result, &had.result, sizeof had.result))
+    apart = "what it says";
   else if (memcmp(RC32_H(a[3]), pcm, (size_t)g->result.returned * (size_t)g->dsp.channels * 2))
-    differs("a sample");
+    apart = "a sample";
   else if (g->dsp.out_begin != d.out_begin || g->dsp.out_end != d.out_end || g->dsp.W != d.W || g->dsp.lW != d.lW ||
            g->dsp.skip_begin != d.skip_begin)
-    differs("the state");
-  if (n_calls >= 1024 && !(n_calls & (n_calls - 1)))
-    fprintf(stderr, "lp: native Vorbis: %llu calls, %llu different\n", (unsigned long long)n_calls, (unsigned long long)n_bad);
+    apart = "the state";
+  w32_native_checked(&w32_native_vorbis, apart, !apart);
 }
 
 // cdecl void (AkTremorInfo *, uint16_t max_packet, uint8_t *data, int16_t *out)
@@ -116,8 +105,9 @@ void RC_FN(vorbis_decode)(rc_ctx *c) {
   uint32_t sp = (uint32_t)c->r[4], a[4];
   memcpy(a, RC32_H(sp + 4), sizeof a);
   rsv_game_state *g = RC32_H(a[0]);
-  if (mode() != 1) {
-    if (mode())
+  int m = mode();
+  if (m != W32_NATIVE) {
+    if (m == W32_BOTH)
       both(c, g, a);
     else
       RC_WFN(vorbis_decode)(c);

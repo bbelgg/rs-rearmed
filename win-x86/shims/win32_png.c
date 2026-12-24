@@ -35,7 +35,7 @@ FUNCTIONS(PASS)
 #else
 #include <png.h>
 
-w32_native w32_native_png = {.name = "LP_NATIVE_PNG", .what = "PNG pictures", .mode = -1};
+w32_native w32_native_png = {.name = "LP_NATIVE_PNG", .what = "PNG pictures", .mode = -1, .original = RC_WFN(png_read_info)};
 // The game's own when it is asked for, and in a check, which this part has none of
 #define OWN_RUNS(name) \
   if (w32_native_mode(&w32_native_png, RC_WFN(name) != 0) != W32_NATIVE) { \

@@ -21,8 +21,10 @@ typedef struct {
   int mode;                 // -1: not read yet
   int alone;                // the log has said that the build has no other
   uint64_t calls, bad;
+  void (*original)(rc_ctx *);  // one of the game's own functions: NULL in a build without them
 } w32_native;
-extern w32_native w32_native_crypto, w32_native_inflate;  // (natives_compare.c sets them as it goes)
+// (natives_compare.c and pictures_compare.c set them as they go; the last four are in Linux's build alone)
+extern w32_native w32_native_inflate, w32_native_crypto, w32_native_png, w32_native_jpeg, w32_native_vorbis, w32_native_kissfft;
 
 // (the name pasted here, not handed on: with zlib-ng's zlib.h a name of zlib's is a macro too)
 #define W32_OWN(name) void RC_WFN_##name(rc_ctx *c) __attribute__((weak))

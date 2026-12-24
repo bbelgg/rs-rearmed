@@ -42,7 +42,7 @@ FUNCTIONS(PASS)
 #include <jpeglib.h>
 #include <jerror.h>
 
-w32_native w32_native_jpeg = {.name = "LP_NATIVE_JPEG", .what = "JPEG pictures", .mode = -1};
+w32_native w32_native_jpeg = {.name = "LP_NATIVE_JPEG", .what = "JPEG pictures", .mode = -1, .original = RC_WFN(jpeg_read_header)};
 #define OWN_RUNS(name) \
   if (w32_native_mode(&w32_native_jpeg, RC_WFN(name) != 0) != W32_NATIVE) { \
     RC_WFN(name)(c); \

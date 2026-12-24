@@ -73,7 +73,7 @@ W32_OWN(inflateInit_);
 W32_OWN(inflate);
 W32_OWN(inflateReset);
 W32_OWN(inflateEnd);
-w32_native w32_native_inflate = {.name = "LP_NATIVE_ZLIB", .what = "inflate", .mode = -1};
+w32_native w32_native_inflate = {.name = "LP_NATIVE_ZLIB", .what = "zlib (inflate)", .mode = -1, .original = RC_WFN(inflate)};
 #define MODE(name) w32_native_mode(&w32_native_inflate, RC_WFN_##name != 0)
 
 static inline uint32_t stack(rc_ctx *c, int k) { return w32_rd32((uint32_t)c->r[4] + 4 + 4 * (uint32_t)k); }  // argument k

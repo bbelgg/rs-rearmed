@@ -12,6 +12,7 @@
 
 #include "rc_abi.h"
 #include "win32_efd.h"
+#include "win32_native.h"
 
 void RC_WFN(ak_fftr_alloc)(rc_ctx *c);
 void RC_WFN(ak_fftr)(rc_ctx *c);
@@ -24,21 +25,12 @@ void RC_FN(ak_fftri)(rc_ctx *c) { RC_WFN(ak_fftri)(c); }
 #else
 #include "kiss_fftr.h"
 
-static int mode_ = -1;  // 0 the game's own, 1 native, 2 the game's own, compared
-static uint64_t n_calls, n_bad;
-static int mode(void) {
-  if (mode_ < 0) {
-    const char *e = getenv("LP_NATIVE_KISSFFT");
-    mode_ = !e || !*e ? 1 : !strcmp(e, "0") ? 0 : !strcmp(e, "check") ? 2 : 1;
-    if (mode_ != 1)
-      fprintf(stderr, "lp: the sound engine's Kiss FFT runs translated%s (LP_NATIVE_KISSFFT=%s)\n", mode_ ? ", checked" : "", e);
-  }
-  return mode_;
-}
+w32_native w32_native_kissfft = {.name = "LP_NATIVE_KISSFFT", .what = "Kiss FFT", .mode = -1, .original = RC_WFN(ak_fftr)};
+static inline int mode(void) { return w32_native_mode(&w32_native_kissfft, 1); }
 
 // cdecl void *(int points, int inverse, void *memory, size_t *size), size_t 32 bits
 void RC_FN(ak_fftr_alloc)(rc_ctx *c) {
-  if (mode() != 1) {
+  if (mode() != W32_NATIVE) {
     RC_WFN(ak_fftr_alloc)(c);
     return;
   }
@@ -77,11 +69,7 @@ static void both(rc_ctx *c, const uint32_t *a, int inverse) {
       kiss_fftr(plan[0], in, (kiss_fft_cpx *)out);
     for (size_t i = 0; i < (inverse ? (size_t)points : n); i++)
       most = fmaxf(most, fabsf(own[i])), apart = fmaxf(apart, fabsf(own[i] - out[i]));
-    n_calls++;
-    if (!(apart <= 1e-6f * most) && n_bad++ < 20)
-      fprintf(stderr, "lp: Kiss FFT: %d points %s: %g apart, the largest number %g\n", points, inverse ? "back" : "there", apart, most);
-    if (n_calls >= 1024 && !(n_calls & (n_calls - 1)))
-      fprintf(stderr, "lp: Kiss FFT: %llu transforms, %llu different\n", (unsigned long long)n_calls, (unsigned long long)n_bad);
+    w32_native_checked(&w32_native_kissfft, inverse ? "a transform back" : "a transform", apart <= 1e-6f * most);
   }
   free(in), free(out);
 }
@@ -90,8 +78,9 @@ static void both(rc_ctx *c, const uint32_t *a, int inverse) {
 static void run(rc_ctx *c, int inverse) {
   uint32_t sp = (uint32_t)c->r[4], a[3];
   memcpy(a, RC32_H(sp + 4), sizeof a);
-  if (mode() != 1) {
-    if (mode())
+  int m = mode();
+  if (m != W32_NATIVE) {
+    if (m == W32_BOTH)
       both(c, a, inverse);
     else if (inverse)
       RC_WFN(ak_fftri)(c);

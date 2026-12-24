@@ -28,10 +28,9 @@ static int mode(void) {
   if (__builtin_expect(mode_ < 0, 0)) {
     const char *e = getenv("RS_NATIVE_7Z");
     int m = !e || !*e ? NATIVE : !strcmp(e, "0") ? OWN : !strcmp(e, "check") ? BOTH : NATIVE;
-    if (e && *e && mode_ < 0)
-      fprintf(stderr, "[rs-mods] the 7-Zip archives: %s (RS_NATIVE_7Z=%s)\n",
-              m == BOTH ? "native and the game's own, compared" : m ? "native" : "the game's own code", e);
-    mode_ = m;
+    if (__atomic_exchange_n(&mode_, m, __ATOMIC_RELAXED) < 0)
+      fprintf(stderr, "[rs-mods] the 7-Zip archives: %s\n",
+              m == BOTH ? "native and the game's own, compared" : m ? "native" : "the game's own code");
   }
   return mode_;
 }

@@ -98,6 +98,7 @@
 #include "../../tools/ws7/recomp/app/rc_mods_tell.h"
 #endif
 #include "rsp_layer.h"
+#include "win32_native.h"
 #include "win32_shims.h"
 #ifdef __linux__
 #include "lp_audio.h"
@@ -620,6 +621,23 @@ static int native_bink(void) {
   return native || !dll;
 }
 
+#ifdef __linux__
+// The open libraries inside the game whose work the seam does natively (win32_native.h: each with its switch), in one line,
+// as the Mac game's program on Linux says which of that game's functions it replaces. (On Apple's systems the game's own
+// run without a switch.)
+static void log_libraries(void) {
+  static w32_native *const part[] = {&w32_native_inflate, &w32_native_crypto, &w32_native_png, &w32_native_jpeg,
+                                     &w32_native_vorbis, &w32_native_kissfft};
+  char native[256] = "", own[256] = "";
+  for (size_t k = 0; k < sizeof part / sizeof *part; k++) {
+    char *to = w32_native_mode(part[k], part[k]->original != NULL) == W32_NATIVE ? native : own;
+    size_t n = strlen(to);
+    snprintf(to + n, sizeof native - n, "%s%s", n ? ", " : "", part[k]->what);
+  }
+  fprintf(stderr, "lp: the game's libraries: native: %s%s%s\n", *native ? native : "none", *own ? "; its own: " : "", own);
+}
+#endif
+
 typedef struct { uint32_t entry; int rc; } run_arg;
 static void *run_game(void *p) {
   run_arg *r = p;
@@ -770,6 +788,9 @@ int main(int argc, char **argv) {
   fprintf(stderr, "lp: %d native msvcr100 memory overrides\n", w32_crtmem_register());
   fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
   fprintf(stderr, "lp: %d native msvcr100 string, number and calendar overrides\n", w32_crt_register(&msvcr100_rc32_mod));
+#ifdef __linux__
+  log_libraries();
+#endif
   if (rc32_images_bind()) {
     fprintf(stderr, "lp: cannot bind the imports\n");
     return 1;

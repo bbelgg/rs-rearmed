@@ -29,7 +29,7 @@ W32_OWN(rsg_rijndael_key_setup_dec);
 W32_OWN(rsg_rijndael_encrypt);
 W32_OWN(rsg_rijndael_decrypt);
 
-w32_native w32_native_crypto = {.name = "LP_NATIVE_CRYPTO", .what = "encryption", .mode = -1};
+w32_native w32_native_crypto = {.name = "LP_NATIVE_CRYPTO", .what = "encryption", .mode = -1, .original = RC_WFN(rsg_cryptopp_aes_ctr_decrypt)};
 #define MODE(name) w32_native_mode(&w32_native_crypto, RC_WFN_##name != 0)
 
 static inline uint32_t stack(rc_ctx *c, int k) { return w32_rd32((uint32_t)c->r[4] + 4 + 4 * (uint32_t)k); }  // argument k

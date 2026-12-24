@@ -51,6 +51,22 @@ See [tools/steamless/README.md](../../tools/steamless/README.md).
 The 64-bit front end and its switches (memory-order fences, relaxed functions, the `-O1` list):
 [recompiler](../recompiler/README.md#the-64-bit-front-end-mac).
 
+### What the build leaves out
+
+What each override module replaces, and the code that is dead with it. Beyond that the Mac's app still translates
+everything. `RS_BUILD_ONLINE=0`, set for `build-m4.sh`, also leaves out what the game can't reach with the modules in
+(not released): 6,592 of its 63,110 functions, a tenth of the code.
+
+- **The old online services**, 5,227 functions: Quazal Rendez-Vous, UbiServices, and the OpenSSL, cURL, zlib and cJSON
+  they bring. The `online` module answers the game's calls before they get there.
+- **Crypto++**, 1,365 functions. The `crypto` module has the three calls the game makes of it.
+- 13 start-up functions of theirs are empty, as the game's list of initializers still calls them.
+
+The game built for arm64 Linux has been without them since the same change
+([Linux on arm64](../linux/ARM64.md#translation)). The Mac's app has yet to be built and played that way
+([PLAN.md](details/PLAN.md#open-issues)). How the lists are made, and what happens if the game gets to one all the same:
+[Windows design](../windows/DESIGN.md#what-the-build-leaves-out).
+
 ## Per-game tables
 
 `tools/targets/mac-x64` holds the image's identity (SHA-256). Its `symbols.map`, `offsets.map`, `drops.map`,

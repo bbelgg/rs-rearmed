@@ -164,7 +164,7 @@ class Pieces(Tmp):
         lines = mbl.skip_lines(os.path.join(self.top, "t"), ["hooks", "zlib"])
         self.assertEqual(lines, ["10017a020 wrap", "100e07620", "100e076d0 drop", "100e0b070 drop"])
         self.assertEqual(mbl.dropped(lines), {0x100e076d0, 0x100e0b070})
-        self.assertEqual(mbl.summary(lines + ["100e07620"]), (1, 2, 1))  # (each address once)
+        self.assertEqual(mbl.summary(lines + ["100e07620", "100363e00 empty"]), (1, 2, 1, 1))  # (each address once)
         with self.assertRaisesRegex(mbl.BuildError, "no skip file for the override module online"):
             mbl.skip_lines(os.path.join(self.top, "t"), ["zlib", "online"])
         write(os.path.join(self.host, "modules.txt"), "\n")
@@ -172,6 +172,17 @@ class Pieces(Tmp):
             mbl.modules(self.host)
         with self.assertRaisesRegex(mbl.BuildError, "has no modules.txt"):
             mbl.modules(self.top)
+
+    def test_the_dead_code_of_the_modules_there(self):
+        """drops.map's groups named after a module (online_code), once it is one of mac-host.o's; none of them when the
+        developer's option builds it in."""
+        t = os.path.join(self.top, "t")
+        for m, text in dict(SKIP, zlib_code="# zlib's\n100e08000 drop\n100363e00 empty\n", crypto_code="101352230 drop\n").items():
+            write(os.path.join(t, "skip", m + ".skip"), text)
+        self.assertEqual(mbl.dead_code(t, ["zlib", "mods", "hooks"], {}), ["100e08000 drop", "100363e00 empty"])
+        self.assertEqual(mbl.dead_code(t, ["zlib", "hooks"], {"RS_BUILD_ONLINE": "0"}), ["100e08000 drop", "100363e00 empty"])
+        self.assertEqual(mbl.dead_code(t, ["mods"], {}), [])
+        self.assertEqual(mbl.dead_code(t, ["zlib"], {"RS_BUILD_ONLINE": "1"}), [])
 
     def test_the_drops_still_called_are_read_by_their_elf_names(self):
         # (F_ and only F_: an import's thunk, the runtime and a Mach-O name are not the translation's functions)
@@ -252,6 +263,25 @@ class TheBuild(Tmp):
         self.assertEqual([p["undropped"] for p in rec["passes"]], [1, 0])
         self.assertEqual([s["step"] for s in rec["steps"]], ["target", "image", "library", "thunks", "link"])
         self.assertEqual(rec["sizes"]["rs-rearmed"], len("rs-rearmed"))
+
+    def test_a_build_leaves_the_dead_code_out_or_builds_it_in(self):
+        SKIP_ = dict(SKIP)
+        try:
+            SKIP["zlib_code"] = "# generated\n100e08000 drop\n100e08010 drop\n100363e00 empty\n"
+            for env, words in (({}, "2 functions left out, 1 start-up ones empty (RS_BUILD_ONLINE=1 builds them in)"),
+                               ({"RS_BUILD_ONLINE": "1"}, "built in")):
+                shutil.rmtree(self.work, ignore_errors=True)
+                tools = FakeTools(self.work, nm=[""])
+                del self.said[:]
+                with redirect_stdout(io.StringIO()):
+                    self.build(tools, env=dict({"CC": CC, "NM": "nm"}, **env)).build()
+                self.assertEqual("100e08000 drop\n100e08010 drop\n100363e00 empty\n" in tools.skips[0], not env)
+                self.assertIn("the game's old online code and Crypto++, which nothing reaches: " + words, self.said)
+                self.assertIn("skip list: the modules zlib mods hooks: 3 game functions in mac-host.o, 2 dropped, "
+                              "1 hook points", self.said)
+        finally:
+            SKIP.clear()
+            SKIP.update(SKIP_)
 
     def test_a_list_that_does_not_converge_stops_the_build(self):
         drops = ["%x" % (0x100e10000 + 0x10 * i) for i in range(mbl.PASSES + 1)]

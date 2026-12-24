@@ -320,6 +320,17 @@ files come from on Linux is under [Installer and build](#installer-and-build).
   fixed-width types throughout. But the runtime, the overrides and the shims were written and tested with a signed
   `char`, and `thunks/sigs.py` reads a prototype's `char` as signed. Everything is compiled with
   `-fsigned-char` (the Makefile's compilers, and `$CC` in `mac_build_linux.py`).
+- **Left out** (not released): what the game can't reach with the override modules in, 6,592 of its 63,110 functions
+  and a tenth of the code. That is the old online services and Crypto++
+  ([Mac design](../mac/DESIGN.md#what-the-build-leaves-out)).
+  - It would be 8.6 MB of the program's 99.9, and 6.8 minutes of the compile's CPU time. This was measured on the x86-64
+    PC with clang 23: those functions alone, translated and compiled the same way.
+  - `RS_BUILD_ONLINE=1` builds it in. If the game gets to one all the same, the run ends with exit status 5 and the
+    address in the log.
+  - What shows that it can't is [a run on x86-64](TESTING.md#every-screen-with-traps-in-the-dead-code), with a trap in
+    each of them. Built without them, the program runs its 3,487 initializers under qemu-user (`mac-init-check`).
+  - Under qemu-user the game without them also went to a lesson, and played its video (5,400 frames, undrawn). The
+    video's pictures were x86-64's, by their hashes: 1,236 of 1,236, and 2,471 of 2,471 of the smaller colour planes.
 - **Flags.** `-arch arm64` goes. `libtool -static` becomes `llvm-ar`. `sysctl -n hw.ncpu` becomes `nproc`
   ([Installer and build](#installer-and-build)).
 - **Memory order, later.** Step 1's build fences the whole image, as the Mac's does (`--tso-ranges`). Asahi's kernel can

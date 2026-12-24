@@ -993,88 +993,57 @@ no Bink call. Return on Welcome To Rocksmith! starts the new player's questions 
 before?). Its sound went to a null sink, recorded with `parec -d NAME.monitor --file-format=wav`: about -70 dB in the
 menu, and -35 while the video talks.
 
-**The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released; 2026-12-24, the Bazzite PC, offscreen,
-`RS_AUDIO=silent`). The check is [the Mac's](../mac/TESTING.md#unattended-runs): `sound_list_mod.so` alone in
-`RS_MODS_PATH`, at the title.
+**Without a cable, or any input** (2026-12-24, the Bazzite PC, `RS_AUDIO=silent`, a profile on DIRECT CONNECT). The
+tuner, a song, Session Mode and the Guitarcade's games come up all the same. The notice "It sounds like your cable is
+unplugged" covers each after a few seconds.
 
-| Game, x86-64 | Lock | The list changed | Result |
-|---|---|---|---|
-| the Mac game | off | 3 to 13 million times | crashed in four of four runs, after 14 to 114 s: `Segmentation fault: address 0x18, at 0x101328177 (the game's code)`, on the thread `rs-wwise` |
-| | on | 35 million times in 310 s, and 124 million in 315 s | no fault, a clean quit both times |
-| Learn & Play | off | 1 to 12 million times | crashed in three of three runs, after 43 to 49 s: `lp: signal 11: guest address 0xc`, in `W_17cf690` |
-| | on | 75 million times in 200 s, and 116 million in 320 s | no fault, a clean quit both times |
+- **At the tuner**: Escape closes the notice, and forward delete within a second is Skip Tuner. The song starts at once.
+- **In a song**, the notice pauses it. Escape closes it and leaves the pause menu: EXIT is Down five times, and the menu
+  keeps its cursor for the next time. In Nonstop Play it is Down six times, as SKIP is on top. In Session Mode the second
+  entry is EXIT SESSION, and in Score Attack EXIT SONG.
+- **For a song that plays on**, set DISCONNECTED first: Control, Down, Left from DIRECT CONNECT, Escape, then Return on
+  each of the notice's two pages. "TUNE UP!" takes a Return. It greys out Session Mode, Lessons, the Guitarcade and the
+  Tone Designer, so visit those before.
 
-- One of the Mac game's four crashes was the program as it was before the lock.
-- Three of those four, and the Mac game's first run with the lock, changed the list for 2 ms of a frame
-  (`SOUND_LIST_US=2000`), the others for the mod's 8 ms. An early form of the mod, a tenth as fast, didn't crash the Mac
-  game in two minutes.
-- Under 8 ms of changes a frame, 9% of the walks were left out, in either game.
-- **The list has to become empty for the crash**, as it does when a page closes. A second mod, not in the repository,
-  changed the list in a random order, and looked the whole of it over after every frame.
-  - While it always left some entries in, neither game crashed without the lock, in two minutes and more than 110
-    million changes.
-  - With the list emptied now and then, the program as it was before the lock crashed within 40 s of its start: in four
-    of four runs of the Mac game, three of them on the Ubuntu 26.04 PC, and in two of two of Learn & Play. Learn & Play
-    with `RS_MODS_SOUND_LOCK=0` crashed too, after two minutes.
-  - With the lock, the Mac game ran three times (two on that PC) for two and a half to four minutes, and Learn & Play
-    twice for four. Each run had 110 to 260 million changes. None crashed, and the list was whole every time.
-- **What the lock costs the sound thread**: a build that timed it, with twelve busy loops beside the game, one for each
-  of the PC's processors.
-  - Taking the lock, or being refused it, took the sound thread 1.2 µs on average in the Mac game and 0.3 in Learn &
-    Play. Giving it back took half of one. The longest of these took 53. In longer runs on a busy PC a few took up to
-    6 ms: the sound thread, which had no real-time priority in these runs, lost its own processor there.
-  - Meanwhile the game thread lost its processor with the lock in hand, for up to 26 ms. 15% of the walks were left out.
-- **The game's own changes** (`SOUND_LIST_US=0`):
-  - In both games, seven on a route from the title to the main menu, into a song, out of it and back.
-  - In the Mac game, 109 with Session Mode in and out four times, a song to its end, the song again and out of it. In
-    Learn & Play, 63 with Session Mode in and out three times. Both had a made-up Real Tone Cable, in a PipeWire of its
-    own, and notes played into that moved Session Mode's meters. A change waited a microsecond or so at most for the
-    lock, and no walk was left out.
-  - Every change and every read of the list was on the game's main thread, and the walks alone on the sound engine's, in
-    Session Mode too: in the Mac game by a debugger, in Learn & Play by a build that logged them.
-  - rearmed-mods 0.23.0 was loaded beside both games, with all its hook points. Both quit cleanly.
-- **On arm64** the Mac game's translation was run under qemu-user alone. No mod loads there, as the system-call filter
-  can't be set. So the mod was linked into a test program, which ran with no network. Without the lock it crashed after
-  30 s, in the walk (`W_1013280b0`, address 0x18). With it, it ran six minutes through 4 million changes, and quit
-  cleanly.
+#### Every screen, with traps in the dead code
 
-**A tone's sound banks** (`RS_MODS_TONE_BANKS`, not released; 2026-12-28, the Bazzite PC, offscreen, sound to an empty
-sink of its own). A player on an arm64 laptop had reported that the main menu stayed an empty room after Multiplayer,
-where a new profile had just been made.
+A list of functions the game can't reach (`tools/targets/mac-x64/drops.map`,
+[what it is for](../mac/DESIGN.md#what-the-build-leaves-out)) can be tried on x86-64 with no build without them.
+`linux/test/mods/trap_mod.c` puts a trap at each, in the game's own code. One that is reached is written down with what
+called it, and the game goes on:
 
-- **What it needs**: a Player 2 whose tone has effects Player 1's hasn't. Player 1's PATH was set to Bass for that.
-  Player 2 signs in at PROFILE, with Right, and stays signed in. Their tone is loaded again at each visit.
-- **A visit** is Return on MULTIPLAYER, 5.5 s, Escape, 3 s. A script sent these keys, and compared a picture of the
-  menu's words after each visit with the one before the first.
-- **Every bank early.** A bank that comes before the game has noted that it asked for it is rare by itself: with the
-  Mac game kept to one processor (`taskset -acp`), the first visit of one run left the empty room, but 12 of another
-  were fine. So something that isn't in the repository held the game thread for 30 ms after each bank it asked for: in
-  the Mac game a build with two more names and a mod, in Learn & Play a library in `LD_PRELOAD`.
+```sh
+make -C linux ../build/linux/test/mods/trap_mod.so
+echo "$ADDRESS true" > dsa.skip      # ADDRESS: targets.py addr rsg_cryptopp_dsa_sha1_verify
+RS_TRAPS=build/linux/target/skip/online_code.skip,build/linux/target/skip/crypto_code.skip,dsa.skip \
+  RS_TRAPS_LOG=traps.log RS_MODS_PATH=DIR ...     # DIR has links to trap_mod.so and keyfifo.so
+```
 
-| Game | `RS_MODS_TONE_BANKS` | Visits with every bank early |
-|---|---|---|
-| Mac | off | the first one left the empty room |
-| | on | 12, and the menu came back every time |
-| Learn & Play | off | the first one left the empty room, as in a build without the fix |
-| | on | 12, and the menu came back every time |
+- `dsa.skip` stands in for the one call of Crypto++ that x86-64 leaves to the game: arm64 has it native.
+- An empty `traps.log` is the result to look for. The log of the run says `[trap-mod] N functions trapped`.
 
-- **A song** in the Mac game, with the fix on: played, paused, left, played again, and left for another. Nothing was
-  out of place, and the game quit cleanly.
-- **Not run on arm64**, where it was reported.
+The run of 2026-12-24 took 38 minutes and 112,455 frames, with its keys sent one at a time, and reached none of the
+6,592. Its screens, in an order that works without an input:
 
-**The archives of a long sitting** (`RS_MODS_LONG_PLAY`, not released; 2026-12-28, the same PC, the same visits to
-Multiplayer). In the Mac game a mod that isn't in the repository logged the numbers in use, and the free places for
-archives.
+1. The title, the profile, the main menu with 1,987 archives mounted.
+2. LEARN A SONG: a song's page, the tuner, the note highway, the pause menu's CHORDS, EXIT.
+3. SESSION MODE: the band's page, an instrument's list, a session (Space).
+4. NONSTOP PLAY: a song, EXIT, the SONG LIST EDITOR.
+5. LESSONS: Attaching Your Strap, its video.
+6. GUITARCADE: TECHNIQUE GAMES (String Skip Saloon), LEADERBOARD CHALLENGES, SCORE ATTACK (a song, the mixer, EXIT SONG).
+   `l` on Score Attack's Song Options opens the leaderboards, which answer "The Ubisoft servers are not available":
+   Return.
+7. MULTIPLAYER's page. TONE DESIGNER: EDIT TONE, the gear on a slot, LOAD TONE.
+8. ENUMERATE. Tools (Space): SHOP (the same as Enumerate), STATS with each of its seven pages, TECHNIQUE GUIDE, CHORD
+   BOOK, and OPTIONS with every page and the CREDITS.
+9. Path/Input (Control): INPUT to DISCONNECTED, MY REWARDS. Then a song in Disconnected Mode, with Riff Repeater (Space).
+10. EXIT GAME (Down to the last entry), and Return on "Yes, quit": exit status 0.
 
-| Game | `RS_MODS_LONG_PLAY` | Visits |
-|---|---|---|
-| Mac | off | crashed on the 36th in two of two runs, of a build without the fix: `Segmentation fault: address 0x20, at 0x100377f72 (the game's code)`. The free places fell from 13 to none once all 100 numbers were taken |
-| | on | 45, and a clean quit. 146 numbers were in use by then, and 11 to 13 places free all the time |
-| Learn & Play | off | crashed on the 36th: `lp: signal 11: guest address 0x6f687024` |
-| | on | 45, and a clean quit |
-
-- rearmed-mods 0.22.0 loaded beside both fixes in both games, and named no missing hook point.
-- **Not run**: 110 songs in one sitting, nor any of this on arm64.
+A second run, of nine minutes, with keys from [keyfifo](#unattended-runs), had `RS_MODS_OVERLAY=0` and
+[a made-up cable](#every-screen-of-learn--play-with-a-made-up-cable) with notes in it. It reached none either. It has the
+game's own SHOP ("You must enable Steam Community In-Game to access the Shop.") and UPLAY ("The Ubisoft servers are not
+available."). Then Gone Wailin' to its end, its leaderboards ("Sign in to access online features of this title."), a
+mission completed, and out by Escape, "Yes, quit", the title, Escape and EXIT GAME.
 
 **The song list against the Mac's.** With the same game files, the Mac and Linux list the same songs. The exception is
 custom songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)).
@@ -1469,6 +1438,7 @@ The program's exit status:
 | 2 | something not written yet, or arguments it doesn't take |
 | 3 | the game reached an import with no answer. The report names it, with its class, where it was called from, and in which initializer. |
 | 4 | a fault |
+| 5 | on arm64: the game reached a function that its build left out. The line before says which ([DESIGN.md](DESIGN.md#what-the-build-leaves-out)). |
 | the signal SIGALRM | the report of a 3 or a 4 waited five seconds |
 
 For a report from a new machine, run `python3 linux/first_run.py --machine`. The AppImage carries it as its `machine`

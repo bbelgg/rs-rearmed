@@ -316,6 +316,17 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - the launcher forcing the game's offline settings when there is no `Rocksmith.ini` yet.
 - **Auto Save**: the skip with a Real Tone cable or a Microphone profile. Learn & Play's title screen calls the dialog
   itself ([Windows plan](../../windows/PLAN.md#open-issues)); this game has not been read for such a call.
+- **The app without its dead code** (not released): `RS_BUILD_ONLINE=0 tools/ws7/recomp/app/build-m4.sh` leaves out the
+  old online services and Crypto++, a tenth of the game's C ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). The
+  game built for arm64 Linux is without them. The Mac's app has everything in it, as before, until somebody has done
+  this on a Mac:
+  - built it that way (a function left out that something still names stops the link), and run the suites;
+  - played every screen of
+    [the run without the dead code](../../windows/TESTING.md#a-build-without-the-dead-code), and found no
+    `[rc] the game called 0x…, which this build leaves out` in the log;
+  - then made it the default in `build-m4.sh`, with **Build the old online code too** in the installer's Advanced
+    settings, as on Linux, and given `rc_end_run` the app's own exit;
+  - and the same for the iPhone and iPad app, which takes the Mac's build of the game.
 - **The guitar input's queue** (new in 1.23.0): the trim's crossfade and Lower guitar latency.
   - Built for the Mac and played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal. Two
     sessions of songs with a guitar, on 2026-12-09, with a build of the Linux branch.

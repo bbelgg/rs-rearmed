@@ -814,6 +814,9 @@ after an update it links it again ([the setup](../ARM64.md#the-setup-on-arm64)).
 - **On the x86-64 PC**: the installer's tests, the AppImage's build and checks under emulation, and a player's build
   from its AppDir with a cross clang (633 s).
 - **Left**: a Raspberry Pi 5; the route from Steam's download on arm64; and a song from a home the setup made.
+- **Left too**: a run on an arm64 PC of the build [without its old online code and Crypto++](../ARM64.md#translation) (not
+  released). It has run under emulation alone, and with traps in place of that code on x86-64. Learn & Play's, without
+  [its own](../../windows/DESIGN.md#what-the-build-leaves-out), has been played on x86-64 and not on arm64.
 
 ### 5. Parity and performance
 

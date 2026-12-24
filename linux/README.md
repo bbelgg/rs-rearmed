@@ -139,6 +139,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own
   - `rt64_test.c`: the recompiler's 64-bit runtime on arm64, with no game
   - `mods/test_mod.c`: a small mod, with its build line
+  - `mods/trap_mod.c`: a mod that traps a list of the game's functions, to see which a run reaches (x86-64)
 - `first_run.py`: runs the game's initializers in a Python process, with nothing built. It is the first thing to run
   on a new x86-64 Linux machine. Under Rosetta it also runs on a Mac, for reference.
 - `import_census.py`, `darwin-imports.tsv`: every import of the image, with what the Linux build does about it.

@@ -381,6 +381,9 @@ time. They fence at entry and exit instead. `RC_RELAXED=0` fences them too, for 
 memory-ordering problem. Learn & Play's are by address, in `tools/targets/win-x86/relaxed.map` ([its Build
 options](../../windows/details/PERFORMANCE.md#build-options)).
 
+**`RS_BUILD_ONLINE=0`** (at the build; not released): the code the game can't reach is left out, a tenth of the
+generated C ([design](../DESIGN.md#what-the-build-leaves-out)). Its gain on a Mac is not measured.
+
 ## Opportunities, by expected payoff
 
 1. **The note detection's FFT**: `dsp_fft` is 2.7 points of a core. A native FFT in its place, or the same loop with the

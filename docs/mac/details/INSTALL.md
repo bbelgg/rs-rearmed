@@ -226,6 +226,7 @@ Variables the build reads:
 | `RC_PGO` | none | `gen`: an instrumented build; `use:FILE.profdata`: optimise with a profile |
 | `RC_PGO_DIR` | `<output>/pgo` | where an instrumented game writes its profiles |
 | `RC_JOBS` | all cores | parallel compile jobs |
+| `RS_BUILD_ONLINE` | on | `0`: leave out the code the game can't reach, the old online services above all: a shorter build (not released; not tried on a Mac yet: [the design](../DESIGN.md#what-the-build-leaves-out)) |
 | `RS_SHADER_CORPUS` | on | `0`: no shader corpus |
 | `RS_MSL_CORPUS_FILE` | none | bundle this `rsmsl-corpus.bin` instead of making one |
 | `RS_MSL_VERIFY` | off | `1`: also check every corpus program against OpenGL (a few minutes) |

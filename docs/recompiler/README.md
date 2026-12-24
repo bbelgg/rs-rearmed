@@ -332,6 +332,15 @@ addresses (`tools/targets/<target>/drops.map`, [its form](../../tools/targets/RE
   it after all and says so. The 64-bit one leaves an undefined name, which the build's link stops at. A function that
   has a name in the tables is refused: an override module, a hook point or a mod may need it.
 
+| Build | Left out | `RS_BUILD_ONLINE` |
+|---|---|---|
+| Learn & Play on Linux | yes | `1` builds everything in, for developers |
+| The Mac game on arm64 Linux | yes | `1`, the same |
+| The Mac's apps, iPhone and iPad | no: not built and played there yet | `0` leaves it out (not on iPhone and iPad) |
+| The Mac game on x86-64 Linux | nothing is translated | |
+
+How the lists were made, and what proves them: [Windows design](../windows/DESIGN.md#what-the-build-leaves-out).
+
 ## The 64-bit front end (Mac)
 
 `gen_image.py IMAGE OUT [--skip FILE]... [--o1 FILE] [--tso-ranges FILE] [--only LO-HI] [--target T]` translates every

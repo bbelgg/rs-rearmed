@@ -316,6 +316,17 @@ with no diagnostic (243 parts, [LOG.md](LOG.md), 2026-11-26). The original's cod
 the shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game is translated as on the
 Mac (new in 1.24.0): [ARM64.md](ARM64.md#translation).
 
+### What the build leaves out
+
+Not applicable to the Mac game on x86-64, whose code is all there and runs as it is. The two games that are
+translated on Linux leave out what they can't reach, the old online services above all (not released):
+
+- Learn & Play, a quarter of its code ([Windows design](../windows/DESIGN.md#what-the-build-leaves-out));
+- the Mac game on arm64, a tenth ([ARM64.md](ARM64.md#translation)).
+
+If the game gets to a function left out, the run ends with its address in the log, with exit status 5 on arm64.
+`RS_BUILD_ONLINE=1` is for developers. It builds all of it in at the next setup.
+
 ## Per-game tables
 
 The Mac target's tables are used as they are. `tools/targets/targets.py gen --target mac-x64` makes the game's

@@ -30,7 +30,9 @@ Each build does:
         1. the target's names and skip lists (tools/targets/targets.py gen) into WORK/target;
         2. the skip list of the override modules --host's modules.txt names, in its order (WORK/skip.txt): the game
            functions mac-host.o has in their place are left out of the translation, those only they called dropped,
-           the hook points wrapped;
+           the hook points wrapped; and the code nothing reaches with those modules (tools/targets/mac-x64/drops.map:
+           online_code, the old online services, and crypto_code, Crypto++) dropped too, a tenth of the game's.
+           RS_BUILD_ONLINE=1 builds that in all the same, for developers;
         3. IMAGE translated (gen_image.py, with the Mac's choices: the whole image in x86's memory order, -w
            -DRC_ABI_TRUST, -O2) into WORK/gen, and compiled (its build.ninja, run by lp_build.py's Ninja: no ninja
            needed) into WORK/obj/libgame_rc.a;
@@ -184,6 +186,15 @@ def skip_lines(target_dir, names):
     return out
 
 
+def dead_code(target_dir, names, env):
+    """The lines of what nothing in the game reaches once the modules NAMES are in: each MODULE_code group of drops.map
+    (tools/targets: skip/MODULE_code.skip). None with RS_BUILD_ONLINE=1 (lp_build.leaves_out is Learn & Play's)."""
+    if env.get("RS_BUILD_ONLINE") == "1":
+        return []
+    return skip_lines(target_dir, [m + "_code" for m in names
+                                   if os.path.isfile(os.path.join(target_dir, "skip", m + "_code.skip"))])
+
+
 def dropped(lines):
     """The addresses the skip list drops (`ADDRESS drop`: neither translated nor in the table)."""
     out = set()
@@ -218,13 +229,13 @@ def undrop(lines, addresses):
 
 
 def summary(lines):
-    """What a skip list leaves out: (functions the modules stand in for, dropped, hook points)."""
-    plain, drop, wrap = set(), set(), set()
+    """What a skip list leaves out: (functions the modules stand in for, dropped, hook points, empty ones)."""
+    plain, drop, wrap, empty = set(), set(), set(), set()
+    kinds = {"drop": drop, "wrap": wrap, "empty": empty}
     for ln in lines:
         p = ln.split()
-        a = int(p[0], 16)
-        (drop if len(p) > 1 and p[1] == "drop" else wrap if len(p) > 1 and p[1] == "wrap" else plain).add(a)
-    return len(plain - drop - wrap), len(drop), len(wrap - drop)
+        kinds.get(p[1] if len(p) > 1 else "", plain).add(int(p[0], 16))
+    return len(plain - drop - wrap - empty), len(drop), len(wrap - drop), len(empty)
 
 
 def compiler(env=None):
@@ -559,11 +570,15 @@ class Build:
 
     def skip_list(self):
         names = modules(self.host)
-        lines = skip_lines(self.target_dir, names)
-        n, d, w = summary(lines)
+        lines, dead = skip_lines(self.target_dir, names), dead_code(self.target_dir, names, self.env)
+        n, d, w, _ = summary(lines)
         self.say("skip list: the modules %s: %d game functions in mac-host.o, %d dropped, %d hook points"
                  % (" ".join(names), n, d, w))
-        return lines
+        _, d, _, e = summary(dead)
+        self.say("the game's old online code and Crypto++, which nothing reaches: %s"
+                 % ("%d functions left out, %d start-up ones empty (RS_BUILD_ONLINE=1 builds them in)" % (d, e) if dead else
+                    "built in"))
+        return lines + dead
 
     def write_skip(self, lines):
         with open(os.path.join(self.work, "skip.txt"), "w") as f:

@@ -483,6 +483,10 @@ translated: 1,075 functions, where Microsoft's two have 6,196.
 - **`LP_MSCRT=1`** at a Linux setup builds with Microsoft's instead, to compare. It works at a start too, where the
   build has them: after such a setup, or in a home that 1.24.0 set up. It holds until `LP_MSCRT=0`. The log's
   `lp: C runtime:` line says which runs.
+- **What is left of Microsoft's** in the Linux program is what Visual C++ put into the game's own exe: its start-up code
+  and the compiler's helpers, about 4 KB around the entry point, and the C++ templates the game was compiled with. The
+  exe's copy protection has a C runtime of Microsoft's of its own, in the section `.UBX0`. It stays in the exe's file:
+  none of it is translated, so none of it runs.
 
 **Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`). The note detection calls `_CIpow`
 four times per spectrum element. So every math export the five images import runs on the host's libm, with the CRT's

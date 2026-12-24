@@ -547,6 +547,9 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
 - **The other modes.**
   - SESSION MODE: a first visit shows two notices. Space starts it, then the tuner. Esc, Down, Return ends it.
   - NONSTOP PLAY: Return on START, the tuner, then the song. Esc pauses, with SKIP on top.
+    - **A long run by itself**, on a profile whose input is DISCONNECTED: Down twice to PLAY TIME, Right to its end (60
+      minutes), Up twice, and Return. The list counts ten seconds down to each song, and TUNE UP! wants a Return before
+      each. A Return every 97 seconds does that, as a song in play takes no notice of it.
   - LESSONS: Down to a lesson, Return twice. Esc, Down, Return leaves. A lesson with practice (Bass 101, the third
     Down from the first video one): Return twice, Skip Tuner, Return. Esc there gives RESUME LESSON, EXIT LESSON,
     RESTART LESSON, TUNER, TECHNIQUE GUIDE and MIXER.

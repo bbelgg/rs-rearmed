@@ -977,7 +977,8 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
   released): 21 minutes in place of 32 to 33 on an i7-7700 ([below](#learn--plays-build)). On the Bazzite PC the whole of
   it wasn't timed again on a quiet PC. By the same share it would be about 26 minutes.
   - What each part took there in 1.24.0: D3DCompiler_42 6 minutes, d3dx9_42 3 and bink2w32 1. Native code is in their
-    place now.
+    place now. msvcr100 and msvcp100 took 3.6 more on 2026-12-24, with three jobs. The AppImage has Wine's in their
+    place, translated already.
 - **Both games in a song** (2026-12-25): 1.24.0's, and with all that isn't released yet. In percent of one core, at 60
   frames a second:
 
@@ -1018,6 +1019,13 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
     song.
   - What the instructions compute is the same, but for three corner cases that none of the song's calls met
     ([the Log](../LOG.md#log), 2026-12-24).
+- **Its C runtime makes no difference to its speed** (not released). The same song was measured with Wine's and with
+  Microsoft's in turns, three times each: a PC with an Intel Core i7-4790S and its HD Graphics 4600, Ubuntu 24.04,
+  800x600, the clock held at 3.2 GHz, 45 seconds in the venue.
+  - Both kept 60 pictures a second. 99 of 100 took less than 18.5 ms with Wine's, and 18.2 with Microsoft's.
+  - Of one core the program took 158.5% with Wine's and 158.8% with Microsoft's. The runs of one program are as far
+    apart: 157.8 to 160.6.
+  - 1,949 songs were in the lists after 11.0 and 11.2 seconds with Wine's, and after 11.0 twice with Microsoft's.
 - **Its videos** (not released) are decoded natively, by the library the Mac game's have
   ([Where the CPU goes](#where-the-cpu-goes)).
 - Its audio layer's own delay, between made-up PipeWire devices, is in

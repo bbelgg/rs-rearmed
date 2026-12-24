@@ -1979,6 +1979,31 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     same on x86-64 and, under qemu-user, on arm64.
   - Played on two x86-64 PCs, unseen and silent. With Microsoft's runtime: the menus and a song. With Wine's: the menus,
     the same song and a video lesson. Not played on arm64, with real sound, or for long.
+- **2026-12-24, Learn & Play sets up with nothing of Microsoft's** (not released). The AppImage carries Wine's C runtime,
+  translated and compiled (`lp-crt.o`), and the setup links it in the place of Microsoft's two DLLs
+  ([Windows design](../windows/DESIGN.md#libraries)). `LP_MSCRT=1` brings Microsoft's back, to compare.
+  - **The setup from nothing**, with the game's folder given and the network cut but for PyPI: 33 minutes on the Bazzite
+    PC, with three jobs and other work beside it. It asked PyPI for its three packages, and nobody for anything else.
+    Microsoft's two DLLs, built after it to compare, took another 3.6 minutes.
+  - **An install of 1.24.0** was started with the new AppImage, with `LP_MSCRT=1`, with `LP_MSCRT=0`, with 1.24.0 again
+    and with the new one again. Each linked its own program, in one or two seconds. 1.24.0 can't link an install that the
+    new AppImage set up. It says so, and starts the program that is there.
+  - **Played**, unseen and silent: a song into its second minute, a video lesson, the Tone Designer, a Guitarcade
+    game to its tuner, Session Mode's band, two players as far as a song's tuner, a new profile and the credits. The song
+    also with rearmed-mods 0.23.0 loaded. All ended with exit 0, and no log has a fault.
+  - **Half an hour in one go**, on a second PC: Nonstop Play, the same short song nine times to its end. The game's heap
+    had 180 MB after five minutes and 182 at the end. With Microsoft's it had 194 after five of those songs, where Wine's
+    had 181. The count of open handles rises by two a song with either.
+  - **The saves** go both ways. A profile made or saved with one C runtime was read, and saved again, with the other.
+  - **Songs with names outside ASCII** were missing with Wine's runtime at first. It read their names in Windows' code
+    page 1252, and the disk has UTF-8. Now three of them, one with a name that isn't UTF-8, were in the list beside a
+    plain one. The one with a Japanese name was played.
+  - **Its speed** is the same with either runtime ([Performance](details/PERFORMANCE.md#learn--plays-route)).
+  - **What is left of Microsoft's** in the program was looked for, function by function. All are the game's, this
+    project's or Wine's. The game's own exe has about 4 KB that Visual C++ put into every program: the start-up code and
+    the compiler's helpers. Its copy protection has a whole C runtime of Microsoft's, in the exe's section `.UBX0`. None
+    of that is translated, so it isn't in the program.
+  - **arm64**: the AppImage builds, and `lp-crt.o` answers as on x86-64, under qemu-user. No game was run with it there.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

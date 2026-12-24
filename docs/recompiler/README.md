@@ -549,7 +549,8 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   - Unicorn's own results for partial `fprem`, out-of-domain `fsqrt`/`fyl2x`, `f2xm1` of a small number, and
     `ret imm16` from `0x8000` up.
 
-  Unicorn is also told that `in` and `out` fault at user level, and that a compare clears C1.
+  Unicorn is also told that `in` and `out` fault at user level, and that a compare clears C1. Its processor starts each
+  case afresh, segment registers too, as data that reads as code can load them (an `iretd` in `d3dx9_42.dll` does).
 - **What `rc_ctx` holds** (`test/x86/spillcases.py`). It checks the analysis on small functions with the answers beside
   them. Then it translates snippets, and the DLLs given, twice: as usual, and with every register stored and loaded at
   every call and no function in place (`RC_SPILLS=whole`). The two run the same cases, and every register in `rc_ctx` is

@@ -195,6 +195,7 @@ class Unicorn:
             elif kind == "rdtsc":
                 u.hook_add(UC_HOOK_CODE, self._rdtsc_post, begin=nxt, end=nxt)
         self._leaf = {}
+        self.start = u.context_save()
 
     def _fsw(self, uc, addr, size, ud):
         X = self.X
@@ -297,6 +298,8 @@ class Unicorn:
     def run(self, case, limit):
         from unicorn import UcError
         X, u = self.X, self.u
+        # the segments too, which data taken for code sets: an iretd in d3dx9_42.dll left every later case in others
+        u.context_restore(self.start)
         u.mem_write(self.ld.base, self.ld.bytes)
         for a, data in case["write"]:
             u.mem_write(a, bytes(data))

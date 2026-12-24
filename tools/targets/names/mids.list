@@ -308,3 +308,11 @@ loop_peaks             # a sound's peaks: before they are counted
 loop_peaks_done        # and after
 loop_packs             # the shop's texts: before the next pack is asked after
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+mounts_asked           # whether a file is there: before what is mounted at a place of its path is copied, to be asked
+mounts_asked_listed    # the list of all that is mounted on the way: before it is sorted
+mounts_asked_sorted    # and after
+mounts_opened          # a file is opened: the same
+mounts_opened_listed   # its list, before it is sorted
+mounts_opened_sorted   # and after
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

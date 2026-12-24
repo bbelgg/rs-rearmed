@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,349 of the 1,623 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,351 of the 1,625 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -752,7 +752,15 @@ spectrum, as the other half is its mirror image.
 a file it asks every mounted archive in turn, and there is one for each song. Each copied the path, folded its case,
 took its MD5 from the table of paths and looked that up in its list. But they are all asked for the same path. So a
 thread now keeps the MD5 of the path it asked for last, made by the game's own code, and each archive only looks into
-its list. `LP_NATIVE_ARCHIVES=0` turns it off, and `=check` compares.
+its list.
+
+Most of what a question took was not the look-ups. For each one the game copied the set of all that is mounted, added
+the copy to a list, sorted the list by priority, and only then asked. Now the list is made and sorted natively, at mid
+points in those two functions (`mounts_asked`, `mounts_opened` and those after them), and only the archives that have
+the file go into the game's: that is one or none, and all the others would have said is no. Which of two with the same
+priority is asked first depends on the whole list, as the game's sort isn't stable. So it is that sort, step by step.
+
+`LP_NATIVE_ARCHIVES=0` turns both off, and `=check` compares.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

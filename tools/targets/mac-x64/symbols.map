@@ -1650,6 +1650,8 @@ dsp_third                  unsupported  not looked for: the native spectra are L
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 archive_find               unsupported  not looked for: the native look-ups in archives are Learn & Play's
 path_fold                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
+archive_vtable             unsupported  not looked for: the native look-ups in archives are Learn & Play's
+mounts_list_grow           unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             unsupported  not looked for: the native allocator is Learn & Play's

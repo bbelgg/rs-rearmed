@@ -746,6 +746,11 @@ path_obj_md5                   0xc     # 0x1423d86
 archive_contents               0x58    # 0x1423d24
 archive_flags                  0x1c    # 0x1423d64
 archive_files                  0x74    # 0x1423da3
+file_system_top                0x50    # 0x141ca01
+place_mounts                   0x30    # 0x141ca51
+mount_priority                 0xc     # 0x141c960
+mounts_listed                  0x3c    # 0x141ca74, 0x141d175
+archive_priority               0x5c    # 0x19bf420
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        0xc     # 0x1309e8d

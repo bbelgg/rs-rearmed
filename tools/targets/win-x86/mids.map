@@ -328,3 +328,11 @@ loop_peaks            0x01096359  (void *channel@edi, const void *sound@edx) -> 
 loop_peaks_done       0x010963a1  (void *channel@edi)  # what follows it
 loop_packs            0x0145b1db  (void *shop@edi, int offset@ebx, int pack@[ebp-0x2c]) -> done=0x0145b2be  # 0x145b180: the loop's head
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+mounts_asked           0x0141ca1d  (void *system@[esp+0x24], void *place@[esp+0x18], const char *path@[esp+0x1c], uint32_t sp@esp) -> listed=0x0141cb2e  # 0x141c980, whether a file is there: before the copy of a place's mounts
+mounts_asked_listed    0x0141cca1  (uint32_t sp@esp, uint32_t first@ebx) -> sorted=0x0141ccc0  # before the sort, 0x141ccb8
+mounts_asked_sorted    0x0141ccc0  (uint32_t sp@esp)  # and after it
+mounts_opened          0x0141d0fb  (void *system@[esp+0x28], void *place@[esp+0x18], const char *path@[esp+0x14], uint32_t sp@esp) -> listed=0x0141d204  # 0x141d060, a file opened: the same
+mounts_opened_listed   0x0141d34a  (uint32_t sp@esp, uint32_t first@esi, uint32_t end@edx, uint32_t none@edi) -> sorted=0x0141d36f  # before the sort, 0x141d361
+mounts_opened_sorted   0x0141d36f  (uint32_t sp@esp)  # and after it
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

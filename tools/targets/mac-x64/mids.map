@@ -326,3 +326,11 @@ loop_peaks            unsupported not looked for: the native loops are Learn & P
 loop_peaks_done       unsupported not looked for: the native loops are Learn & Play's
 loop_packs            unsupported not looked for: the native loops are Learn & Play's
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+mounts_asked           unsupported not looked for: the native look-ups in archives are Learn & Play's
+mounts_asked_listed    unsupported not looked for: the native look-ups in archives are Learn & Play's
+mounts_asked_sorted    unsupported not looked for: the native look-ups in archives are Learn & Play's
+mounts_opened          unsupported not looked for: the native look-ups in archives are Learn & Play's
+mounts_opened_listed   unsupported not looked for: the native look-ups in archives are Learn & Play's
+mounts_opened_sorted   unsupported not looked for: the native look-ups in archives are Learn & Play's
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

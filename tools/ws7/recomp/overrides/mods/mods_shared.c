@@ -15,7 +15,11 @@
 #include <TargetConditionals.h>
 #endif
 
+#include "feed.h"
+#include "rc_game.h"
+#include "rc_keys.h"
 #include "rc_mod.h"
+#include "rc_settings.h"
 #include "rc_nofile.h"
 
 #include "framerate.h"
@@ -1614,6 +1618,10 @@ void rs_mods_start(void) {
   else if (!players_here()) rs_mods_logf("players: 2 (three and four are not for this edition)");
   else if (asked)
     rs_mods_logf("players: 2 (%s is off)", rs_mods_cfg.overlay ? "RS_MODS_MULTIPLAYER" : "RS_MODS_OVERLAY");
+  // What a mod calls and nothing here does, linked in for them: game_state.c with feed.c, mod_keys.c, mod_settings.c
+  static const void *volatile for_mods[4];
+  for_mods[0] = (const void *)rc_game_on, for_mods[1] = (const void *)rs_feed_start;
+  for_mods[2] = (const void *)rc_key_on, for_mods[3] = (const void *)rc_setting_add;
   rs_players_start();  // players.c: the inputs of a third and a fourth player
   rs_players_mixer_start();  // players_mixer.c: their volumes
   int fr = rs_framerate_init();  // framerate.c: its own switch, RS_MODS_FRAME_RATE

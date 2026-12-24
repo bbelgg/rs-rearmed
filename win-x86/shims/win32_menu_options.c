@@ -30,6 +30,7 @@
 #include "rc_abi.h"
 #include "menu_options.h"
 #include "mods_shared.h"
+#include "rc_settings.h"
 #include "rs_gfx.h"
 #ifdef __linux__
 // On Linux the window's passes take Sharpening and Low Latency, and libRSSystemGL Anti-Aliasing and Texture Filtering
@@ -311,7 +312,9 @@ void RC_FN(menu_ads_press)(rc_ctx *c) {
     RC_WFN(menu_ads_press)(c);
     return;
   }
-  if (!rs_menu_locked(o) && g_name[index_of(o)]) {  // (a locked one: nothing to edit)
+  if (o->page) {
+    if (!rs_menu_locked(o)) rc_settings_open();
+  } else if (!rs_menu_locked(o) && g_name[index_of(o)]) {  // (a locked one: nothing to edit)
     frame f;
     frame_open(&f, c);
     st32(RC_ADDR(menu_current_setting), g_name[index_of(o)]);

@@ -94,6 +94,10 @@ const char *rc_mods_where(const char *dflt);
 // A folder of the calling mod's own, made if it isn't there: <home>/mods-data/<its library's name without the suffix>.
 // Its files stay when the mod or the game is installed again. 0, or -1 when there is none (an app run without a home).
 int rc_mod_dir(char *out, size_t n);
+// The same for the library that CALLER, an address in it, is of
+int rc_mod_dir_for(const void *caller, char *out, size_t n);
+// The home, the folder the app's own mods folder is in, "" when the run has none; known once rc_mods_where was asked
+const char *rc_mods_home(void);
 // In a crash handler: names each mod among the pcs of the stack on stderr ("[rc] a mod is in the stack: NAME").
 void rc_mods_in_stack(void *const *pcs, int n);
 int rc_mods_count(const char *where);  // how many rc_mods_load would try

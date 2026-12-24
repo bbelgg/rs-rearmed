@@ -31,13 +31,14 @@ for f in "$shims"/win32_*.c "$shims"/d3d9/*.c "$shims"/audio/wa_*.c "$root/shims
 done
 # the built-in fixes' part that is the Mac's source (overrides/mods: mods_shared.c, the switches, the log and the start;
 # framerate.c, the frame rate fixes; players*.c, a third and a fourth player, which this game does not have yet;
-# menu_options_common.c, Adv Display Settings' options): built as a mod is, by the game's names at run time
-for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common; do
-  clang -arch arm64 -O2 -g -Wall -I"$runtime" -I"$root/tools/ws7/recomp/overrides" -I"$root/shims/platform/include" \
+# menu_options_common.c, Adv Display Settings' options; game_state.c to feed.c, what mods are given): built as a mod is, by the game's names at run time
+for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common game_state song_chart mod_keys mod_settings feed; do
+  clang -arch arm64 -O2 -g -Wall -I"$runtime" -I"$root/tools/ws7/recomp/overrides" -I"$root/shims/platform/include" -I"$root/shims/include" \
     -c "$mods/$f.c" -o "$obj/shims/$f.o"
 done
 # the overlay API for mods, the Mac's (shims/include/rs_overlay.h): linked as an object, as only mods call it
 $CC -I"$root/shims/platform/include" -c "$root/shims/platform/src/rsp_overlay.c" -o "$obj/rsp_overlay.o"
+$CC -I"$root/shims/platform/include" -c "$root/shims/platform/src/rsp_overlay_text.c" -o "$obj/rsp_overlay_text.o"
 # the trackpad accumulator the scroll handler shares with the Mac shell (rsp_scroll_steps):
 # in the archive, pulled in by lp_window.o's reference to it
 $CC -I"$root/shims/platform/include" -c "$root/shims/platform/src/rsp_logic.c" -o "$obj/shims/rsp_logic.o"

@@ -59,6 +59,7 @@
 #include "rsp_renderer.h"
 #include "seam.h"
 
+void rs_feed_start(const char *home) __attribute__((weak_import));  // overrides/mods/feed.c; none in the stub
 int rsp_shell_main(int argc, const char **argv);  // shims/platform/src/rsp_shell.m
 int rsp_mtl_warm_only(double max_seconds, double interval, FILE *out);  // rsp_present_metal.m
 int rsp_mtl_loaded_backend(void);                                         // rsp_present_metal.m
@@ -380,6 +381,7 @@ int main(int argc, char **argv, char **envp, char **apple) {
     if (chdir(img)) fprintf(stderr, "[rc] cannot go to the game folder %s: %s\n", img, strerror(errno));
   }
   if (mods) rc_mods_load(mods);
+  if (rs_feed_start) rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c)
   rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
 
   // 4. initializers, translated, on the main thread's guest context. The

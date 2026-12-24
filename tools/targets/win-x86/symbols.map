@@ -1658,3 +1658,11 @@ string_make                0x00f87920  custom    void(void *s@eax, const char *b
 string_assign              0x00f87790  custom    void *(void *s@eax, const char *begin, const char *end)  # ret 8
 string_append              0x00f87660  custom    void *(void *s@esi, const char *begin, const char *end)  # ret 8; more room: what it had, twice that or the text, and one (0xf876cc)
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+note_judged                0x013674c0  custom    void(void *game@edx, bool hit@ecx, void *note)  # ret 4; hit in cl (0x13674f8); callers 0x136370b (hit), 0x1363725 (miss), 0x1363231 (on pausing)
+song_play_begin            0x01360960  thiscall  void(void *game)  # the vtables' +0xa0; 0xff4ae4, 0x136c958, 0xfedbb5
+song_play_end              0x01360a10  thiscall  void(void *game)  # +0xa8; 0xff4d5d, 0xfede40
+song_play_pause            0x01362710  thiscall  void(void *game)  # +0x70; 0x136d13a, 0xfee4e9
+song_play_resume           0x01362a70  thiscall  void(void *game)  # +0x74; 0x136d1da, 0xfee57a
+song_play_reset            0x01362510  thiscall  void(void *game)  # +0x84, every class's
+# --- What a song does and how it is played: end

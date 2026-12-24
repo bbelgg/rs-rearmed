@@ -680,3 +680,9 @@ efd_pool_used                    0x4     # 0x149e1c6
 efd_pool_block                   0xc     # 0x149e1c3
 efd_pool_lock                    0x2c    # 0x149e19f
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+judged_note_chart                  0x2c        # 0x131e19e, 0x131f1d5
+judged_note_hit_time               0xc4        # 0x1363545
+sng_note_fret                      0x11        # 0x13635a4
+sng_note_iteration                 0x20        # 0x1367517
+# --- What a song does and how it is played: end

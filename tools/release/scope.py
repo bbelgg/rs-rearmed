@@ -265,7 +265,8 @@ RULES = {
     "tools/ws7/vtables/test_macho.py": rule(suites=["macho"]),
     **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
        for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
-                 "runtime/rc_file.h", "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",
+                 "runtime/rc_file.h", "runtime/rc_game.h", "runtime/rc_keys.h", "runtime/rc_settings.h",
+                 "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",
                  "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h", "runtime/rc_rt.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
@@ -350,7 +351,7 @@ RULES = {
     "shims/platform/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.platform", "lp.screen", "lp.d3d9"]),
     **{"shims/platform/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.platform", "lp.screen", "lp.d3d9"])
        for f in ("include/", "src/rsp_config.c", "src/rsp_engine.c", "src/rsp_logic.c", "src/rsp_overlay.c",
-                 "src/rsp_paths.c")},
+                 "src/rsp_overlay_text.c", "src/rsp_paths.c")},
     # (rs_overlay.h and rs_render.h are a mod's headers: the hooks tests compile with them)
     "shims/include/": rule(ALL, build=ALL, run=ALL, suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
     "shims/include/interpose.h": rule(BOTH, build=BOTH, run=BOTH,

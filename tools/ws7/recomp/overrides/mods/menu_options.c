@@ -213,6 +213,10 @@ static uint64_t my_press(uint64_t menu) {
   option *o = opt_of_path(gstr_text(path));
   if (!o) return call1(g_press, menu);
   if (locked(o)) return 0;  // nothing to edit
+  if (o->page) {
+    rc_settings_open();
+    return 0;
+  }
   RC_ST(const char *, RC_GA(menu_current_setting), o->name);
   uint64_t screens = OV_GUEST(menu_screens, OV_GUEST(ui_current));
   gstr cls, alias;

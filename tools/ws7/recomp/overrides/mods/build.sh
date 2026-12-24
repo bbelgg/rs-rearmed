@@ -45,6 +45,8 @@ $CC -c "$here/players_arrangement.c" -o "$out/obj/mods/players_arrangement.o"
 $CC -c "$here/players_scene.c" -o "$out/obj/mods/players_scene.o"
 $CC -c "$here/players_mixer.c" -o "$out/obj/mods/players_mixer.o"
 $CC -c "$here/players_saved.c" -o "$out/obj/mods/players_saved.o"
+# what mods are given of the game (runtime/rc_game.h, rc_keys.h, rc_settings.h) and the companion feed
+for f in game_state song_chart mod_keys mod_settings feed; do $CC -I"$root/shims/include" -c "$here/$f.c" -o "$out/obj/mods/$f.o"; done
 # this edition's own, apart from the game's tables: the FFT setups the game's import thunks ask for
 $CC -c "$here/fftsetup.c" -o "$out/obj/mods/fftsetup.o"
 # and the quit's teardown of the two JSON tables (mods.c's num_table_free, json_key_table_free)
@@ -54,7 +56,8 @@ $CC -c "$here/quit_tables.c" -o "$out/obj/mods/quit_tables.o"
 $CC -c "$here/menu_options.c" -o "$out/obj/mods/menu_options.o"
 $CC -I"$root/shims/platform/include" -c "$here/menu_options_common.c" -o "$out/obj/mods/menu_options_common.o"
 rm -f "$out/lib/liboverrides_mods.a"
-ar rcs "$out/lib/liboverrides_mods.a" "$out/obj/mods/mods.o" "$out/obj/mods/mods_shared.o" "$out/obj/mods/framerate.o" \
+ar rcs "$out/lib/liboverrides_mods.a" "$out/obj/mods/game_state.o" "$out/obj/mods/song_chart.o" "$out/obj/mods/mod_keys.o" "$out/obj/mods/mod_settings.o" "$out/obj/mods/feed.o" \
+    "$out/obj/mods/mods.o" "$out/obj/mods/mods_shared.o" "$out/obj/mods/framerate.o" \
     "$out/obj/mods/players.o" "$out/obj/mods/players_menu.o" "$out/obj/mods/players_signin.o" \
     "$out/obj/mods/players_song.o" "$out/obj/mods/players_view.o" "$out/obj/mods/players_tones.o" "$out/obj/mods/players_guitars.o" \
     "$out/obj/mods/players_scene.o" "$out/obj/mods/players_camera.o" "$out/obj/mods/players_mixer.o" "$out/obj/mods/players_tuner.o" \

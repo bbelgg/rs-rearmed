@@ -690,3 +690,9 @@ efd_pool_used                            # pool: the bytes handed out
 efd_pool_block                           # pool: the size of its blocks
 efd_pool_lock                            # pool: its critical section
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+judged_note_chart                   # a live note: its note in the chart (sng_note_*), in the level's own array
+judged_note_hit_time                # the song's time when the hit was found, a float; for a hit alone
+sng_note_fret                       # SNG note: u8, the fret, 0 open
+sng_note_iteration                  # SNG note: i32, the phrase iteration it is in; -1: not counted
+# --- What a song does and how it is played: end

@@ -1,0 +1,91 @@
+// What the game is doing, for a mod: the menu, the song and where in it, the player's notes; and events when that
+// changes. The app finds it out once (overrides/mods/game_state.c), for every mod and every game alike, so a mod
+// needs no hook point or offset for it.
+//
+//   static void on_song(const rc_game_event *e, void *user) {
+//     if (e->kind == RC_GAME_SONG_START) fprintf(stderr, "[my mod] %s\n", e->song);
+//   }
+//   RC_MOD_NEEDS(2, "1.25.0");
+//   __attribute__((constructor)) static void init(void) { rc_game_on(RC_GAME_SONG_ANY, on_song, NULL); }
+//
+// Events come on the game's thread, after its frame: a mod may call the game from one (OV_GUEST), and must not wait in
+// one. rc_game_get may be asked on any thread. Nothing here runs until a mod asks for the first of it, which it does in
+// its constructor: what the game did before that isn't known.
+#ifndef RC_GAME_H
+#define RC_GAME_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+// The kinds of event, a bit each
+enum {
+  RC_GAME_MENU = 1 << 0,          // another menu or screen
+  RC_GAME_SONG_SELECTED = 1 << 1, // a song's preview plays: the player is on it in a list
+  RC_GAME_SONG_START = 1 << 2,    // a song's sound starts, from a restart too
+  RC_GAME_SONG_PAUSE = 1 << 3,
+  RC_GAME_SONG_RESUME = 1 << 4,
+  RC_GAME_SONG_END = 1 << 5,      // played to its end, or left
+  RC_GAME_FRAME = 1 << 6,         // every frame
+  RC_GAME_NOTES = 1 << 7,         // the counts of notes hit or missed went up (hits, misses)
+  RC_GAME_TONE = 1 << 8,          // the game asks for a player's tone (player, tone)
+  RC_GAME_NOTE = 1 << 9,          // a note or chord was hit or missed (note)
+  RC_GAME_CHART = 1 << 10,        // an arrangement was loaded (rc_chart_get has it)
+};
+#define RC_GAME_SONG_ANY (RC_GAME_SONG_START | RC_GAME_SONG_PAUSE | RC_GAME_SONG_RESUME | RC_GAME_SONG_END)
+
+// One note or chord of the chart, played with all its difficulty on
+typedef struct rc_note {
+  float time, sustain;  // seconds
+  uint32_t mask;        // the chart's flags, as the game has them (a SNG note's NoteMask)
+  int8_t string, fret;  // string 0 is the lowest; of a chord -1
+  int8_t frets[6];      // a chord's, by string: -1 not played; of a single note all -1 but its own
+  char chord[32];       // a chord's name ("Em7"), "" for none
+} rc_note;
+
+// What the game judged. A chord is judged once, as a whole. A hit is told at the note's time, or at once when it is
+// played late, and a miss when it is too late for a hit. The game itself calls a note missed when the player pauses over it.
+typedef struct rc_judged {
+  int32_t player;    // from 0
+  int32_t hit;
+  int32_t counted;   // 0: the game leaves it out of its counts
+  float hit_time;    // when it was played, in the song's seconds; the note's time for a miss
+  rc_note note;
+} rc_judged;
+
+typedef struct rc_game_event {
+  uint32_t size;       // of this struct in the app: a later one has more at its end
+  uint32_t kind;       // one RC_GAME_ bit
+  const char *menu;    // the menu now ("LearnASong_Game"), "" before there is one; the strings hold until the return
+  const char *song;    // the song it is about: its key ("CherubRock"), "" for none
+  double time;         // the position in the playing song, in seconds; -1 without one
+  int32_t hits, misses;  // the player's counts in this song so far; -1 where the game keeps none
+  int32_t player, tone;  // RC_GAME_TONE: whose, from 0, and its slot as the game counts them; else -1
+  int32_t finished;      // RC_GAME_SONG_END: 1 played to its end, 0 left, or started over
+  const rc_judged *note; // RC_GAME_NOTE; else NULL
+} rc_game_event;
+typedef void (*rc_game_fn)(const rc_game_event *e, void *user);
+
+typedef struct rc_game_state {
+  uint32_t size;       // set by the caller to sizeof(rc_game_state)
+  int32_t playing;     // 1 while a song is on, paused or not
+  int32_t paused;
+  int32_t hits, misses;  // as in rc_game_event
+  double time;
+  char menu[64];
+  char song[128];      // the playing song's key, "" without one
+  char selected[128];  // the last song whose preview played
+} rc_game_state;
+
+// Adds fn for the events of `kinds`; 0, or -1 with a log line (this game or build can't tell, or no room: 64)
+int rc_game_on(uint32_t kinds, rc_game_fn fn, void *user);
+// The state as of the last frame: 0, or -1 when it isn't known
+int rc_game_get(rc_game_state *out);
+// Moves the playing song to `seconds`, on the game's thread (an event, or a hook of game_frame); 0, or -1
+int rc_game_seek(double seconds);
+
+// The chart of the arrangement loaded last, at full difficulty and in time order: how many notes and chords, the first
+// at *notes; 0 without one. On the game's thread; they hold until the event or hook returns. Only for a mod that asks for
+// RC_GAME_CHART in its constructor. With more players than one, each one's arrangement is loaded and told in turn.
+int rc_chart_get(const rc_note **notes);
+
+#endif

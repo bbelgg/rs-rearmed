@@ -62,3 +62,22 @@ dw_CFStringGetCString
 # whose colour is read now, which rearmed-mods' Seven-String looks up for a third and a fourth player
 rs_players_colour_for
 rs_players_guitar_for
+# What the app finds out for the mods, their keys, their settings and their place in the order (rc_hook.h, rc_mod.h,
+# rc_game.h, rc_keys.h, rc_settings.h), and the overlay API's text: no mod out yet looks these up
+rc_chart_get
+rc_game_get
+rc_game_on
+rc_game_seek
+rc_hook_add_order
+rc_key_code
+rc_key_on
+rc_key_send
+rc_key_typing
+rc_mod_dir
+rc_mod_dir_for
+rc_setting_add
+rc_setting_get
+rc_setting_set
+rc_settings_open
+rs_overlay_draw_text
+rs_overlay_text_size

@@ -1615,3 +1615,11 @@ string_make                unsupported  not looked for: the native allocator is 
 string_assign              unsupported  not looked for: the native allocator is Learn & Play's
 string_append              unsupported  not looked for: the native allocator is Learn & Play's
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+note_judged                0x100438c20  sysv  void(void *game, bool hit, void *note)  # its own log's words 0x100438c9e; callers 0x100439ae0 (hit), 0x100439b0b (miss), 0x100438006 (on pausing)
+song_play_begin            0x100435d70  sysv  void(void *game)  # the vtables' +0x148; 0x1003b5bbe, 0x1004443b5, 0x10063f53e
+song_play_end              0x100435e30  sysv  void(void *game)  # +0x158; 0x1003b5e75, 0x100445a44, 0x10063f7a4
+song_play_pause            0x100437f60  sysv  void(void *game)  # +0xe8; 0x100445df2, 0x10063fff3
+song_play_resume           0x1004383e0  sysv  void(void *game)  # +0xf0; 0x100445ea4, 0x1006402e7
+song_play_reset            0x100437ce0  sysv  void(void *game)  # +0x110, every class's
+# --- What a song does and how it is played: end

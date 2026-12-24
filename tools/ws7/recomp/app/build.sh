@@ -85,7 +85,7 @@ cc_obj() {  # src [extra flags]  -> work/o/<base>.o
 }
 
 objs=""
-for s in rsp_engine.c rsp_paths.c rsp_config.c rsp_logic.c rsp_renderer.c rsp_overlay.c; do objs="$objs $(cc_obj "$plat/src/$s")"; done
+for s in rsp_engine.c rsp_paths.c rsp_config.c rsp_logic.c rsp_renderer.c rsp_overlay.c rsp_overlay_text.c; do objs="$objs $(cc_obj "$plat/src/$s")"; done
 rs_version=$(head -n1 "$root/VERSION")  # the window title's release, as CMake sets it
 objs="$objs $(cc_obj "$plat/src/rsp_shell.m" -fno-objc-arc -Wno-deprecated-declarations -DRSP_VERSION="\"$rs_version\"")"
 objs="$objs $(cc_obj "$plat/src/rsp_present_metal.m" -fno-objc-arc)"
@@ -93,7 +93,7 @@ objs="$objs $(cc_obj "$here/seam_platform.c" -I"$tgt")"
 objs="$objs $(cc_obj "$tgt/rc_target.c" -w)"  # the target's name tables for the runtime (rc_hook_add_name)
 for s in "$rt"/rc_*.c; do objs="$objs $(cc_obj "$s" -w)"; done
 for s in "$rt"/rc_*.S; do objs="$objs $(cc_obj "$s")"; done
-FW="-framework AppKit $shim_opengl -framework CoreVideo -framework IOKit -framework CoreAudio -framework AudioToolbox -framework Metal -framework QuartzCore -framework Foundation -framework CoreFoundation -lobjc -lz"
+FW="-framework AppKit -framework CoreText $shim_opengl -framework CoreVideo -framework IOKit -framework CoreAudio -framework AudioToolbox -framework Metal -framework QuartzCore -framework Foundation -framework CoreFoundation -lobjc -lz"
 exe=$app/Contents/MacOS/Rocksmith2014
 # rc_main.o names the profile file of a gen build (the image TUs carry the counters only)
 pgo_main=$(rc_pgo_main "$out/pgo")

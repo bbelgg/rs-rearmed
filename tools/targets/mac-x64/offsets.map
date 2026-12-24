@@ -673,3 +673,9 @@ efd_pool_used                    unsupported  not looked for: the native allocat
 efd_pool_block                   unsupported  not looked for: the native allocator is Learn & Play's
 efd_pool_lock                    unsupported  not looked for: the native allocator is Learn & Play's
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+judged_note_chart                  0x38        # 0x10040b5e4
+judged_note_hit_time               0xf8        # as Learn & Play's, by the match of the two loops
+sng_note_fret                      0x11        # 0x100438cc5's log
+sng_note_iteration                 0x20        # 0x100438cde
+# --- What a song does and how it is played: end

@@ -23,6 +23,7 @@ typedef struct {
                      // edition's glue makes it)
   int now;           // the choice this run has (-1: a value of the switch no choice has)
   int session;       // the session sets its switch: locked
+  int page;          // no setting: a press opens the mods' settings page (rc_settings.h); its switch is ""
 } rs_menu_option;
 enum { RS_MENU_METAL = 1, RS_MENU_OPENGL };  // the renderer's choices, after 0
 

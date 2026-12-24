@@ -104,6 +104,7 @@ rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod, d3dx9_42_rc32_mod;
 // optional: without it LoadLibrary("d3dcompiler_42.dll") fails and D3DX cannot compile HLSL
+void rs_feed_start(const char *home);  // overrides/mods/feed.c
 extern rc32_module d3dcompiler_42_rc32_mod __attribute__((weak));
 // optional: without it the game's Bink imports go to the seam's stubs (no videos)
 extern rc32_module bink2w32_rc32_mod __attribute__((weak));
@@ -736,6 +737,7 @@ int main(int argc, char **argv) {
   if (mods_folder && installed && chdir(getenv("LP_GAME_DIR")))
     fprintf(stderr, "lp: cannot go to the game folder %s: %s\n", getenv("LP_GAME_DIR"), strerror(errno));
   if (mods_folder) rc_mods_load(mods_folder);
+  rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c)
   rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
   uint32_t base = rc32_image_base(0);
   uint32_t lfanew = *(uint32_t *)RC32_H(base + 0x3c), entry = base + *(uint32_t *)RC32_H(base + lfanew + 40);

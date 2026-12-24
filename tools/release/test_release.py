@@ -122,7 +122,8 @@ class Scope(unittest.TestCase):
     def test_what_the_linux_program_compiles_of_the_others_reaches_linux(self):
         for path in ("tools/ws7/recomp/overrides/src/audio_in.c", "tools/ws7/recomp/runtime/rc_file.c",
                      "tools/ws7/recomp/runtime/rc_mods.c", "tools/ws7/recomp/runtime/rc_mid.h",
-                     "tools/ws7/recomp/overrides/mods/mods_shared.c", "tools/targets/names/hooks.list",
+                     "tools/ws7/recomp/overrides/mods/mods_shared.c", "tools/ws7/recomp/overrides/mods/game_state.c",
+                     "tools/ws7/recomp/runtime/rc_game.h", "tools/targets/names/hooks.list",
                      "shims/opengl/src/rs_gfx.c", "shims/platform/src/rsp_engine.c", "shims/coreaudio/rs_audio_input.c",
                      "shims/include/rs_render.h", "tools/ws7/recomp/xlat/core.py",
                      "tools/ws7/recomp/build/gen_image.py", "tools/ws7/vtables/macho.py",
@@ -274,7 +275,7 @@ class Scope(unittest.TestCase):
         s = scope.scope(["ios/compat/rs_hal_ios.m"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["ios.compile"]))
         for path in ("shims/opengl/src/metal/mtl_context.m", "shims/coreaudio/rs_audio_fake.c",
-                     "shims/platform/src/rsp_overlay.c", "win-x86/app/lp_main.c", "win-x86/shims/audio/wa_engine.c",
+                     "shims/platform/src/rsp_overlay.c", "shims/platform/src/rsp_overlay_text.c", "win-x86/app/lp_main.c", "win-x86/shims/audio/wa_engine.c",
                      "win-x86/online/online32.c"):
             self.assertIn("ios.compile", scope.scope([path])["suites"], path)
         # the tests beside the shims build nothing for iOS

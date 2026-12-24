@@ -137,8 +137,12 @@ static void load_one(const char *path, const char *shown) {
   else fprintf(stderr, "[rc] mod not loaded: %s: %s\n", shown, dlerror());
 }
 
-int rc_mod_dir(char *out, size_t n) {
-  const char *who = RC_CALLER();
+const char *rc_mods_home(void) { return g_home; }
+
+int rc_mod_dir(char *out, size_t n) { return rc_mod_dir_for(__builtin_return_address(0), out, n); }
+
+int rc_mod_dir_for(const void *caller, char *out, size_t n) {
+  const char *who = rc_who(caller);
   char dir[PATH_MAX];
   if (!g_home[0] || !out || !n) return -1;
   int len = snprintf(dir, sizeof dir, "%s/mods-data", g_home);

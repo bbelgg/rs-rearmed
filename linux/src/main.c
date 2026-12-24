@@ -188,6 +188,7 @@ int main(int argc, char **argv, char **envp) {
     // that the image is mapped, from the game's folder, where a mod looks for its settings, and switches its edit
     // groups on, which are written then; the mid points are written after, for the ones that have a hook by then.
     rsl_load_mods(home, run ? run : boot, filter == 0);
+    rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c), before the mid points
     rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
     int mids = rsl_install_mids();
     printf("hook points: %d; mid points with a hook: %d", hooks, mids);

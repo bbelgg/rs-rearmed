@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "menu_options.h"
+#include "mod_settings.h"
 #include "mods_shared.h"
 #include "rsp_scale.h"
 
@@ -37,6 +38,7 @@ rs_menu_option rs_menu_opts[] = {
      {"1X", "2X", "4X", "8X", "16X"}, 0},
     {"rsColor", "RS_METAL_COLORS", 1, METAL, 2, 0, {"", "vivid"}, {"SRGB", "VIVID"}, 0},
     {"rsPerformanceOverlay", "RS_METAL_HUD", 0, METAL, 2, 0, OFF_ON, 0},
+    {"rsModSettings", "", 0, 0, 1, 0, {""}, {"OPEN"}, 0, .page = 1},
 };
 const size_t rs_menu_nopts = sizeof rs_menu_opts / sizeof *rs_menu_opts;
 #define NOPTS rs_menu_nopts
@@ -293,6 +295,7 @@ static int upscaled(const option *scale) {
 // switch the session sets (session_set).
 const char RS_MENU_SESSION[] = "SET FOR THIS SESSION";
 const char *rs_menu_locked(const option *o) {
+  if (o->page) return rs_settings_count() ? NULL : "NO MOD HAS ANY";
   const option *renderer = rs_menu_opt_of_id("rsRenderer"), *fps = rs_menu_opt_of_id("rsFrameRate");
   const option *retina = rs_menu_opt_of_id("rsFullRetina"), *scale = rs_menu_opt_of_id("rsRenderScale");
   int r = renderer ? rs_menu_choice(renderer) : LINUX_LIST ? OPENGL - 1 : METAL - 1;

@@ -30,6 +30,7 @@ static void log_end(void);  // a failure while the log is captured is said on th
             (unsigned long long)b_); exit(1); } } while (0)
 
 const char rc_target_id[] = "test";
+int rc_mod_dir_for(const void *caller, char *out, size_t n) { (void)caller, (void)out, (void)n; return -1; }  // rc_mods.c's
 
 // --- the target's tables: the hook points of the fixes, each game's own convention and field offsets, and what
 // the fixes call and read in the game by name: its functions at ADDR, its data at DATA

@@ -650,8 +650,9 @@ picture hitch once a second.
   the app keeps its own log, and only where it has no terminal.
 - **Its build.** `linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`. The AppImage carries that
   for the setup to link with the translated game (`lp-link.sh`, with ALSA's library). The sound servers' modules are
-  found beside the program, as this program's are. zlib-ng is in it too, for the game's `compress2`
-  ([Learn & Play design](../windows/DESIGN.md#libraries)).
+  found beside the program, as this program's are. zlib-ng is in it too, for the game's `compress2` and its inflate, and
+  the same AES as this program's, with the rest of `shims/game`'s crypto, for its encryption (both not released;
+  [Learn & Play design](../windows/DESIGN.md#libraries)).
 
 ## Renderer
 

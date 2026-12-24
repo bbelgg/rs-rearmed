@@ -104,10 +104,13 @@ The rows marked "below" check this:
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
 - **Native libraries** (`natives_compare`, not released). It has the program's own host part and the player's translated
   game, without the game's start. Each native function and the game's own get the same call on the same memory: the
-  answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads lies against a
-  page nothing may touch.
+  answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads or fills lies
+  against a page nothing may touch. It needs a translation made with the functions' `wrap` marks (`win32.list`).
   - **Encryption**: the Mac's cases (`shims/game/test/crypto_cases.h`), and with the game's folder its archives' tables
     and its songs, one in four with a flipped bit. On the Bazzite PC 4,789 checks over the tables of 2,242 archives.
+  - **zlib**: made-up streams, whole and damaged, with every header, into room of every size, in pieces of every size, and
+    the blocks of the game folder's archives. The stream's fields after each call are compared too. On the same PC 50
+    million calls, in nine sequences (`NATIVES_SEED`), and the 48,000 blocks of 250 archives.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -1001,7 +1004,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`). `1` turns them on where they are off, on Apple's systems. |
 | `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone. |
-| `LP_NATIVE_ZLIB=0` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. |
+| `LP_NATIVE_ZLIB=0`, `=1`, `=check` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. Its inflate the same way (not released), which is native by default on Linux alone. `check` compares the inflate side. |
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
 | `LP_QOS=0` | The default QoS for the game's threads. |

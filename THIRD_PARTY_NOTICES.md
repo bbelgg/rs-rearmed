@@ -127,8 +127,8 @@ SOFTWARE.
 zlib-ng 2.3.3, (C) 1995-2024 Jean-loup Gailly and Mark Adler, and the zlib-ng contributors. zlib licence. It is not
 stored in this repo, and is not altered. `linux/zlib/build-zlib-ng.sh` downloads its release, checked against its
 SHA-256, and builds it as a static library that the Linux program links. The library has zlib's interface, with its
-names prefixed `rs_z_` by zlib-ng's own configure option. It answers the game's zlib functions. The Mac and Learn &
-Play builds do not use it. Its licence:
+names prefixed `rs_z_` by zlib-ng's own configure option. It answers the zlib functions of the Mac game and of Learn &
+Play. The builds for the Mac, iPhone and iPad do not use it. Its licence:
 
 ```
 (C) 1995-2024 Jean-loup Gailly and Mark Adler

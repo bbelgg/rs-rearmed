@@ -491,6 +491,16 @@ host's zlib (zlib-ng on Linux, the system's on the Mac), at level 5.
   time or less. The Mac's isn't measured.
 - The game's inflate reads them all. `LP_NATIVE_ZLIB=0` turns the fix off.
 
+On Linux the inflate side is native too, by the same zlib-ng as the Mac game's there (not released): `uncompress`, which
+reads the archives' blocks, the songs' files and the profile; `inflateInit_`, `inflate`, `inflateReset` and `inflateEnd`,
+which the menus' films and libpng call; and libpng's `crc32`. They are all the ways in.
+
+- What a call answers, and what it leaves in the stream and in the length, is what the game's 1.2.7 does, for damaged
+  data too. The stream's state is the host's, and nothing of the game's looks at it.
+- `LP_NATIVE_ZLIB=check` runs the game's own beside it and logs any difference. The Mac and iOS run the game's own until
+  the native one has been tried there ([PLAN.md](details/PLAN.md#next-work)).
+- What is left of the game's zlib is the deflate side: the PNG writer's, and `compress2` when the native one can't.
+
 **Native JSON** (`win-x86/shims/win32_json.c`, new in 1.24.0). The songs' manifests, the profile and the menus' data are
 JSON values in the game's memory. Most of what was left of the menus' pauses was the translated code that reads them.
 These of the game's functions now read the same values in place:

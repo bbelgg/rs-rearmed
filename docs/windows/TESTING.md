@@ -36,6 +36,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-times N] [-eh OUT/eh.dll]` | The translated CRT without the game, and every native override against it (below). |
 | Native D3DX | `test_d3dx`, in the suite of `win-x86/shims/tests` above | Matrices, constant tables, and a compiled effect made by the test: its descriptions, what a pass sets, a preshader, and the file damaged 62,000 ways, under the address sanitizer. |
 | Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
+| Native libraries | on Linux, `win-x86/test/natives_compare.sh <an install's build/lp> <build/linux> OUT [IMAGE DLLS [GAME_DIR]]` | What stands in the place of the game's own libraries against the game's code, translated, in one process (not released; below). |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | The translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, and an effect against the D3D9 layer. |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2>... [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM. On Linux, where the videos are native, the two players side by side (below). |
 
@@ -101,6 +102,12 @@ The rows marked "below" check this:
   - `-bench` times them. The probe builds on the Mac, and on x86-64 Linux with clang.
   - `-eh` checks C++ throw and catch, unwinding through inner frames, `__except`, and `setjmp` and `longjmp` on that
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
+- **Native libraries** (`natives_compare`, not released). It has the program's own host part and the player's translated
+  game, without the game's start. Each native function and the game's own get the same call on the same memory: the
+  answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads lies against a
+  page nothing may touch.
+  - **Encryption**: the Mac's cases (`shims/game/test/crypto_cases.h`), and with the game's folder its archives' tables
+    and its songs, one in four with a flipped bit. On the Bazzite PC 4,789 checks over the tables of 2,242 archives.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -993,6 +1000,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`). `1` turns them on where they are off, on Apple's systems. |
+| `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone. |
 | `LP_NATIVE_ZLIB=0` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. |
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |

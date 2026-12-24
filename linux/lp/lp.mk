@@ -40,10 +40,12 @@ LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
 LP_FIXES = mods_shared framerate menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed \
     $(patsubst $(OVERRIDES)/mods/%.c,%,$(sort $(wildcard $(OVERRIDES)/mods/players*.c)))
+# (the game's encryption, win32_crypto.c: the Mac app's source of it, shims/game's)
+LP_CRYPTO = crypto_aes crypto_bn crypto_dsa
 LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
     rc_asset rc_7z rc_psarc
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
-    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
+    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
     $(OUT)/native/netguard.o $(OUT)/native/crypto_aes.o $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
@@ -86,6 +88,12 @@ $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o &
     $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h)
 	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC) -fPIE" CXX="$(CXX) -fPIE" $(abspath $(LPO))/steam/libsteam32.a
 
+$(LPO)/win32_crypto.o: LP_CFLAGS += -I$(GAME)/include
+$(LPO)/win32_crypto.o: $(GAME)/include/rs_crypto.h
+$(LP_CRYPTO:%=$(LPO)/%.o): $(LPO)/%.o: $(GAME)/src/%.c $(GAME)/src/crypto_internal.h $(GAME)/include/rs_crypto.h
+	@mkdir -p $(LPO)
+	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wextra -pthread -D_GNU_SOURCE -Icompat -include compat/rs_linux.h \
+	    -I$(GAME)/include -c -o $@ $<
 # (the game's compress2 is zlib-ng's, win32_zlib.c: the members of its library that it takes, its names all rs_z_*)
 $(LPO)/win32_zlib.o: LP_CFLAGS += -I$(ZLIBNG)/include
 $(LPO)/win32_zlib.o: $(ZLIBNG)/lib/libz.a

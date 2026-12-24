@@ -92,9 +92,11 @@ step_shims() {
   o=$obj/shims
   mkdir -p "$o" && rm -f "$o"/*.o
   inc="-DRC_GUEST32 -I$root/ios/compat -I$runtime -I$shims -I$root/shims/opengl/src -I$obj/gl/inc -I$tgt -I$mods \
-       -I$root/shims/coreaudio -I$root/shims/platform/include"
+       -I$root/shims/coreaudio -I$root/shims/platform/include -I$root/shims/game/include"
+  # (shims/game's three: the game's encryption, win32_crypto.c)
   for f in "$shims"/win32_*.c "$shims"/d3d9/*.c "$shims"/audio/wa_*.c "$root"/shims/coreaudio/rs_audio_*.c \
-           "$root"/win-x86/online/online32.c; do
+           "$root"/win-x86/online/online32.c "$root"/shims/game/src/crypto_aes.c "$root"/shims/game/src/crypto_bn.c \
+           "$root"/shims/game/src/crypto_dsa.c; do
     echo "$o/$(basename "$f" .c).o $CC -O2 -g -Wall -Wno-unused-parameter $inc $f"
   done > "$o/jobs.txt"
   echo "$o/rs_hal_ios.o $CC -O2 -g -Wall -fobjc-arc $inc $root/ios/compat/rs_hal_ios.m" >> "$o/jobs.txt"

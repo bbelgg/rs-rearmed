@@ -41,6 +41,7 @@ static void published(void) {
       "df10132415e54b92a13ed0a8267ae2f975a385741ab9cef82031623d55b1e471", in);
   for (int i = 0; i < 16; i++) iv[i] = (uint8_t)i;
   check(rsg_cryptopp_aes_cfb_decrypt(in, 64, k256, 64, got, iv) && !memcmp(got, text, 64), "SP 800-38A CFB", 256);
+  check(!rsg_cryptopp_aes_ctr_decrypt(in, 15, k256, 64, got, 64), "data shorter than a counter", 15);
   check(!rsg_cryptopp_aes_ctr_decrypt(in, 64, k256, 62, got, 64) && !rsg_cryptopp_aes_cfb_decrypt(in, 64, k256, 34, got, iv),
         "a key of another size", 0);
 }

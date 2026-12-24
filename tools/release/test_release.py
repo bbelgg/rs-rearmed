@@ -131,7 +131,8 @@ class Scope(unittest.TestCase):
                      "shims/include/rs_render.h", "tools/ws7/recomp/xlat/core.py",
                      "tools/ws7/recomp/build/gen_image.py", "tools/ws7/vtables/macho.py",
                      "tools/ws7/recomp/runtime/rc32_hook.c", "tools/ws7/recomp/runtime/rc32_mem.c",
-                     "tools/ws7/recomp/runtime/rc.h", "tools/ws7/recomp/runtime/rc_hook.c"):
+                     "tools/ws7/recomp/runtime/rc.h", "tools/ws7/recomp/runtime/rc_hook.c",
+                     "shims/game/src/crypto_aes.c"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], self.EVERY, self.EVERY),
                              path)
@@ -143,7 +144,7 @@ class Scope(unittest.TestCase):
         self.assertEqual((s["build"], s["run"]), (self.EVERY, self.EVERY))
         self.assertIn("mods", s["suites"])
         # (the Mac game's own: the Mac app and Linux, not Learn & Play)
-        for path in ("shims/game/src/crypto_aes.c", "shims/cg/src/cg_shim.cpp",
+        for path in ("shims/game/src/crypto_game.c", "shims/cg/src/cg_shim.cpp",
                      "tools/ws7/recomp/app/seam_platform.c", "tools/targets/mac-x64/mids.map"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "linux"], self.MAC_GAME, self.MAC_GAME),

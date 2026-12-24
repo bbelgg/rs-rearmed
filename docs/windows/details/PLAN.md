@@ -500,6 +500,10 @@ Being looked into, with no promise of if or when:
   The changes are the JSON, the allocator and zlib made native ([DESIGN.md](../DESIGN.md#libraries)), and fewer
   registers stored at calls ([recompiler](../../recompiler/README.md#decode-and-memory)). What is left is spread thinly
   over the game's own list code. The Mac's and iOS's builds have the same changes; neither has been run with them yet.
+- **The game's libraries, native** (not released). The game's encryption is native on Linux
+  ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the same code in them, with the game's own running.
+  Owed there: a build, a start and a song with `LP_NATIVE_CRYPTO=check` (its log says `0 different`), then the default
+  set to native in `win32_native.h`.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no

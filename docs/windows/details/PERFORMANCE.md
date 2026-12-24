@@ -339,6 +339,8 @@ worked out from the numbers above, not run on one.
   quarters of what is saved is `_splitpath_s`, called 100,000 times, mostly at the start: 14,000 cycles a call before
   and 480 now.
 - **`LP_NATIVE_ZLIB=0`** (at run time): the game's `compress2` runs translated.
+- **`LP_NATIVE_CRYPTO=0`** (at run time, not released): the game's Crypto++ and Rijndael code runs translated. Native, on
+  Linux, 2,242 archives' tables take 12 ms in the place of 148, and a song's file is decrypted ten times as fast.
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the first runs the game's JSON translated, the second
   its allocator and small string. The menus' pauses are then three to five times as long
   ([DESIGN.md](../DESIGN.md#libraries)).

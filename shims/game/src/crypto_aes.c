@@ -387,6 +387,7 @@ static int aes_key_from_hex(const char *hex, size_t n, uint32_t rk[60]) {
 bool rsg_cryptopp_aes_ctr_decrypt(const uint8_t *data, uint64_t len, const char *key_hex,
                                   uint32_t key_hex_len, uint8_t *out, uint32_t out_len) {
   uint32_t rk[60];
+  if (len < 16) return false;  // a file cut off in its counter block, which the original reads on past
   int nr = aes_key_from_hex(key_hex, key_hex_len, rk);
   if (!nr) return false;
   uint8_t ctr[16], ks[16];

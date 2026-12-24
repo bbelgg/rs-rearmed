@@ -25,9 +25,11 @@ mods=$root/tools/ws7/recomp/overrides/mods
 CC="clang -arch arm64 -O2 -g -Wall -Wno-unused-parameter -DRC_GUEST32 -I$runtime -I$shims -I$gl_inc -I$tgt -I$mods"
 echo "=== Win32 shims ==="
 rm -f "$obj/shims"/*.o
+game=$root/shims/game  # (the game's encryption, win32_crypto.c: the Mac app's source of it)
 for f in "$shims"/win32_*.c "$shims"/d3d9/*.c "$shims"/audio/wa_*.c "$root/shims/coreaudio"/rs_audio_*.c \
-         "$root"/win-x86/online/online32.c; do
-  $CC -I"$root/shims/coreaudio" -I"$root/shims/platform/include" -c "$f" -o "$obj/shims/$(basename "$f" .c).o"
+         "$root"/win-x86/online/online32.c "$game/src/crypto_aes.c" "$game/src/crypto_bn.c" "$game/src/crypto_dsa.c"; do
+  $CC -I"$root/shims/coreaudio" -I"$root/shims/platform/include" -I"$game/include" -c "$f" \
+    -o "$obj/shims/$(basename "$f" .c).o"
 done
 # the built-in fixes' part that is the Mac's source (overrides/mods: mods_shared.c, the switches, the log and the start;
 # framerate.c, the frame rate fixes; players*.c, a third and a fourth player, which this game does not have yet;

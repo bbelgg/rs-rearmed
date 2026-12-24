@@ -407,11 +407,13 @@ RULES = {
     "shims/cg/src/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.cg"]),
     "shims/cg/tests/render_test.c": rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.cg"]),
     **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game"])
-       for f in ("include/rs_names.h", "include/rs_online.h", "src/crypto_bn.c", "src/crypto_dsa.c",
-                 "src/crypto_game.c", "src/online_stub.cpp")},
-    # (the AES, which reads the game's archives for the mods' edits of its files too, runtime/rc_psarc.c: in both of
-    # Linux's programs, and in the hook points' tests)
-    **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game", "hooks"])
+       for f in ("include/rs_names.h", "include/rs_online.h", "src/crypto_game.c", "src/online_stub.cpp")},
+    # (and Learn & Play's encryption is the Mac app's source too: win-x86/shims/win32_crypto.c)
+    **{"shims/game/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.game"])
+       for f in ("src/crypto_bn.c", "src/crypto_dsa.c")},
+    # (the AES reads the game's archives for the mods' edits of its files too, runtime/rc_psarc.c: in the hook
+    # points' tests)
+    **{"shims/game/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.game", "hooks"])
        for f in ("include/rs_crypto.h", "src/crypto_aes.c", "src/crypto_internal.h")},
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h")},
@@ -454,7 +456,7 @@ RULES = {
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
     "win-x86/shims/win32_overrides.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims"]),
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "linux"])
-       for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_zlib.c")},
+       for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_zlib.c", "win32_crypto.c", "win32_native.h")},
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
     # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and
@@ -474,6 +476,8 @@ RULES = {
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
     # (make -C linux check-lp-bink plays the made-up videos with it)
     "win-x86/bink/tests/bink_probe.c": rule(build=[LINUX], suites=["lp.shims"]),
+    # (by hand, with a player's translated game: docs/windows/TESTING.md)
+    "win-x86/test/natives_compare.c": NOTHING, "win-x86/test/natives_compare.sh": NOTHING,
     # (make -C linux check-d3d9 and lp-check)
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/test/lp_screen_test.c": rule(build=[LINUX], suites=["lp.screen"]),

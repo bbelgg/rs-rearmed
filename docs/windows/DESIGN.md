@@ -469,6 +469,19 @@ msvcr100 is still translated: of the 220 names, 103 are its own. They share stat
 | the start, the exit lists, threads, locks | 23 | the CRT's start-up and its data for each thread |
 | the locale, `errno`, the environment, `strerror`, the rest | 12 | little each, and nothing gained while the rest stays |
 
+**Native encryption** (`win-x86/shims/win32_crypto.c`, on Linux, not released). The game asks three things of its
+Crypto++, and nothing else of the game reaches that library: a song's file decrypted (AES-CTR), an archive's table
+(AES-CFB), and a signature checked (DSA). The profile's file goes through a copy of the public Rijndael code instead.
+All of it is answered by the source the Mac edition has (`shims/game/src/crypto_*.c`), on the processor's AES
+instructions.
+
+- The game's code hands over its own keys, as it does to its own functions. The one value the original has inside its
+  code, the tables' IV, is read from the code image. No key is in this repository.
+- A song file cut off inside its first 16 bytes is refused. The original read on past its end.
+- `LP_NATIVE_CRYPTO=0` runs the game's own code, translated. `check` runs both and logs any difference. The Mac and iOS
+  run the game's own until the native one has been tried there ([PLAN.md](details/PLAN.md#next-work)).
+- With the three native, 2,120 functions of Crypto++ (243 KB) are dead, and a build can leave them out.
+
 **Native zlib** (`win-x86/shims/win32_zlib.c`, new in 1.24.0). The profile save compresses the JSON with the game's own
 `compress2`, at level 9. Translated, deflate's match search was about 40% of that pause. A built-in fix gives it to the
 host's zlib (zlib-ng on Linux, the system's on the Mac), at level 5.

@@ -85,3 +85,13 @@ string_make wrap
 # The profile save's compression (win32_zlib.c): the game's own zlib at level 9, translated, was two fifths of its pause.
 # The original for LP_NATIVE_ZLIB=0.
 compress2 wrap
+# The game's encryption (win32_crypto.c), by the Mac app's source (shims/game/src/crypto_*.c): the three calls the game
+# makes of Crypto++ (a song's file, an archive's table, a signature), which are all that reaches that library, and the
+# Rijndael reference code of the profile. The original for LP_NATIVE_CRYPTO=0, and on the Mac and iOS.
+rsg_cryptopp_aes_ctr_decrypt wrap
+rsg_cryptopp_aes_cfb_decrypt wrap
+rsg_cryptopp_dsa_sha1_verify wrap
+rsg_rijndael_key_setup_enc wrap
+rsg_rijndael_key_setup_dec wrap
+rsg_rijndael_encrypt wrap
+rsg_rijndael_decrypt wrap

@@ -1,6 +1,7 @@
 #!/bin/sh
-# Build and run natives_compare on x86-64 or arm64 Linux: Learn & Play's native libraries (win-x86/shims/win32_crypto.c)
-# against the game's own code, translated, on made-up inputs and on the player's own files.
+# Build and run natives_compare on x86-64 or arm64 Linux: Learn & Play's native libraries (win-x86/shims/win32_crypto.c,
+# win32_zlib.c, tools/ws7/recomp/overrides/mods/sevenzip.c) against the game's own code, translated, on made-up inputs
+# and on the player's own files.
 #
 #   natives_compare.sh BUILD LINUX OUT [IMAGE DLLS [GAME_DIR]]
 #     BUILD   an install's build of the game (<home>/learn-play/build/lp): game/obj and modules/*/obj have its libraries
@@ -10,9 +11,10 @@
 # env: CC, OBJCOPY; GAME_LIB: another translation of the game (libgame_rc.a)
 #
 # The translation has to have the functions both ways (W_, tools/targets/names/overrides/win32.list): one made before
-# a function was in that list, or that leaves the library out, doesn't link.
+# a function was in that list, or that leaves the library out, doesn't link. Nor does the 7-Zip part pass without its
+# hook points (names/hooks.list).
 set -eu
-[ $# -ge 3 ] || { sed -n 2,14p "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n 2,16p "$0"; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 build=$(cd "$1" && pwd)

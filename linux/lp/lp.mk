@@ -38,14 +38,15 @@ LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/gl_pass.c src/upscale.c src/
     $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_overlay_text.c $(PLATFORM)/src/rsp_logic.c
 LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/online/online32.c
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
-LP_FIXES = mods_shared framerate menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed \
+# (sevenzip: the 7-Zip archives of a start, over the LZMA SDK's decoder, linux/Makefile's LZMA_OBJ)
+LP_FIXES = mods_shared framerate menu_options_common sevenzip game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed \
     $(patsubst $(OVERRIDES)/mods/%.c,%,$(sort $(wildcard $(OVERRIDES)/mods/players*.c)))
 # (the game's encryption, win32_crypto.c: the Mac app's source of it, shims/game's)
 LP_CRYPTO = crypto_aes crypto_bn crypto_dsa
 LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
     rc_asset rc_7z rc_psarc
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
-    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
+    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LZMA_OBJ) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
     $(OUT)/native/netguard.o $(OUT)/native/crypto_aes.o $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
@@ -68,7 +69,9 @@ $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h
 $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
-	    -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -I../shims/include -c -o $@ $<
+	    -D_GNU_SOURCE $(LP_FIX_CFLAGS) -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -I../shims/include -c -o $@ $<
+$(LPO)/fix_sevenzip.o: LP_FIX_CFLAGS = $(SEVENZIP_CFLAGS)
+$(LPO)/fix_sevenzip.o: $(wildcard $(LZMA)/C/*.h) $(ZLIBNG)/lib/libz.a
 # (rc_hook.c and rc_mid.c at -O0, as linux/Makefile builds them: each has weak, constant defaults for the tables the
 # translated game gives it, the hook points' among them; optimizing, gcc reads a default's value where it is used, and
 # the game's hook points would number none)

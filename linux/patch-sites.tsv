@@ -222,6 +222,8 @@ sng_song_load	0x1001eb6a0	6	yes
 highway_make_beat	0x1007d9a40	6	yes	
 note_colour	0x100409730	6	yes	
 lane_light	0x1001b3000	8	yes	
+sz_folder_decode	0x10018a8d0	6	yes	
+sz_crc_update	0x10018a7e0	5	yes	
 sng_verify	0x10137683d	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	

@@ -1,6 +1,7 @@
-// What the Linux build puts in place of the game's zlib and AES (the `zlib` override module over zlib-ng; the AES of
-// `crypto`, shims/game/src/crypto_aes.c on AES-NI), against the game's own functions on the same inputs, in this
-// process: the game's image loaded and its initializers run as the program does it, nothing of it replaced.
+// What the Linux build puts in place of the game's zlib, AES and 7-Zip decoder (the `zlib` override module over zlib-ng;
+// the AES of `crypto`, shims/game/src/crypto_aes.c on AES-NI; the hooks of overrides/mods/sevenzip.c), against the
+// game's own functions on the same inputs, in this process: the game's image loaded and its initializers run as the
+// program does it, nothing of it replaced until the last part, which puts the hook points in.
 //
 //   crypto_test IMAGE [GAME_DIR]
 //
@@ -10,6 +11,9 @@
 //   game's folder its archives' tables (psarc) and songs (sng).
 // - zlib: made-up streams, and with the game's folder every compressed block of some of its archives, each inflated
 //   by the game's uncompress and by zlib-ng's, the results compared; crc32 on the same bytes.
+// - 7-Zip: with the game's folder, the archives of its cache.psarc and of the overlay's (the ones a start unpacks),
+//   opened by the game's own reader and every file unpacked with the game's decoder, with the native one, and with both
+//   compared at each call; from a stream that gives a little at a time, and from damaged copies.
 // - The time each side takes, for the record (PERFORMANCE.md).
 #include <stdio.h>
 #include <stdlib.h>
@@ -184,6 +188,140 @@ static void zlib_cases(void) {
          (unsigned long long)z_blocks, (double)z_bytes / 1e6, archives, z_game, z_mine);
 }
 
+// --- 7-Zip ------------------------------------------------------------------------------------------------------
+void rs_sevenzip_test(int mode, uint64_t counts[2]);  // overrides/mods/sevenzip.c: 0 the game's, 1 native, 2 both
+int rsl_install_hooks(void);
+
+typedef struct {  // the SDK's ILookInStream, over memory
+  int (*look)(void *, const void **, size_t *);
+  int (*skip)(void *, size_t);
+  int (*read)(void *, void *, size_t *);
+  int (*seek)(void *, int64_t *, int);
+  const uint8_t *data;
+  size_t n, at, piece;
+} mem_stream;
+static int m_look(void *p, const void **buf, size_t *n) {
+  mem_stream *m = p;
+  size_t left = m->n - m->at, most = left < m->piece ? left : m->piece;
+  if (*n > most) *n = most;
+  *buf = m->data + m->at;
+  return 0;
+}
+static int m_skip(void *p, size_t n) { return ((mem_stream *)p)->at += n, 0; }
+static int m_read(void *p, void *buf, size_t *n) {
+  mem_stream *m = p;
+  if (*n > m->n - m->at) *n = m->n - m->at;
+  memcpy(buf, m->data + m->at, *n);
+  return m->at += *n, 0;
+}
+static int m_seek(void *p, int64_t *at, int from) {
+  mem_stream *m = p;
+  int64_t to = *at + (from == 0 ? 0 : from == 1 ? (int64_t)m->at : (int64_t)m->n);
+  if (to < 0 || (uint64_t)to > m->n) return 8;  // SZ_ERROR_READ
+  *at = to;
+  return m->at = (size_t)to, 0;
+}
+static void *m_alloc(void *p, size_t n) { return (void)p, n ? malloc(n) : NULL; }
+static void m_free(void *p, void *a) { (void)p, free(a); }
+static struct { void *(*alloc)(void *, size_t); void (*free)(void *, void *); } g_alloc = {m_alloc, m_free};
+
+typedef struct {
+  int r;
+  size_t size;
+  unsigned long crc;
+} sz_file;
+static double sz_time[3];
+static uint64_t sz_bytes, sz_files;
+// Every file of an archive by the game's reader, its answers in *out; how many, or -1 when it doesn't open
+static int sevenzip_all(const uint8_t *data, size_t n, size_t piece, int mode, sz_file **out) {
+  uint64_t counts[2];
+  rs_sevenzip_test(mode, counts);
+  mem_stream in = {m_look, m_skip, m_read, m_seek, data, n, 0, piece};
+  uint8_t archive[0x80] = {0};
+  double t0 = now();
+  int r = GAME(int (*)(void *, void *, void *, void *), sz_open)(archive, &in, &g_alloc, &g_alloc);
+  int files = 0;
+  if (r == 0) {
+    memcpy(&files, archive + 0x30, 4);
+    *out = calloc((size_t)files + 1, sizeof **out);
+    for (int i = 0; i < files; i++) {
+      uint32_t folder = 0xffffffff;
+      uint8_t *buf = NULL;
+      size_t room = 0, offset = 0, size = 0;
+      sz_file *f = &(*out)[i];
+      f->r = GAME(int (*)(const void *, void *, uint32_t, uint32_t *, uint8_t **, size_t *, size_t *, size_t *, void *, void *),
+                  sz_extract)(archive, &in, (uint32_t)i, &folder, &buf, &room, &offset, &size, &g_alloc, &g_alloc);
+      sz_time[mode] += now() - t0;
+      if (f->r == 0 && offset + size <= room) f->size = size, f->crc = crc32(0, buf + offset, (uInt)size);
+      free(buf);
+      t0 = now();
+    }
+  }
+  GAME(void (*)(void *, void *), sz_free)(archive, &g_alloc);
+  return r ? -1 : files;
+}
+
+static void sevenzip_three_ways(const uint8_t *data, size_t n, size_t piece, const char *what, int k) {
+  sz_file *a[3] = {NULL, NULL, NULL};
+  int files[3];
+  for (int mode = 0; mode < 3; mode++) files[mode] = sevenzip_all(data, n, piece, mode, &a[mode]);
+  for (int mode = 1; mode < 3; mode++) {
+    CHECK(files[mode] == files[0], "7-Zip: %s %d: %d files, %d with the native decoder", what, k, files[0], files[mode]);
+    for (int i = 0; i < files[0] && files[mode] == files[0]; i++)
+      CHECK(a[0][i].r == a[mode][i].r && a[0][i].size == a[mode][i].size && a[0][i].crc == a[mode][i].crc,
+            "7-Zip: %s %d, file %d: the game's %d, %zu bytes; mode %d: %d, %zu", what, k, i, a[0][i].r, a[0][i].size, mode,
+            a[mode][i].r, a[mode][i].size);
+  }
+  for (int i = 0; i < files[0]; i++) sz_files++, sz_bytes += a[0][i].size;
+  for (int mode = 0; mode < 3; mode++) free(a[mode]);
+}
+
+static void sevenzip_cases(const char *game) {
+  if (!game) return;
+  if (rsl_install_hooks() <= 0) CHECK(0, "no hook points");
+  GAME(void (*)(void), sz_crc_table)();
+  static const char *const in[] = {"cache.psarc", "Update/patcharchives.psarc"};
+  int archives = 0;
+  uint64_t damaged = 0;
+  for (int k = 0; k < 2; k++) {
+    char path[1200];
+    snprintf(path, sizeof path, "%s/%s", game, in[k]);
+    cr_psarc a;
+    if (cr_psarc_open(path, &a)) continue;
+    for (uint32_t e = 1; e < a.nent; e++) {
+      uint32_t n;
+      uint8_t *z = cr_psarc_entry(path, &a, e, &n);
+      if (z && n > 64 && !memcmp(z, "7z\xbc\xaf\x27\x1c", 6)) {
+        archives++;
+        sevenzip_three_ways(z, n, 1 << 14, "archive", archives);  // as the game's own stream gives it
+        double kept[3];
+        uint64_t files = sz_files, bytes = sz_bytes;
+        memcpy(kept, sz_time, sizeof kept);
+        if (n < 1000000) sevenzip_three_ways(z, n, 7, "archive, 7 bytes at a time,", archives);
+        uint64_t lists;  // where the packed data end and the archive's lists begin
+        memcpy(&lists, z + 12, 8);
+        uint8_t *bad = malloc(n);
+        for (int d = 0; d < (n < 1000000 ? 12 : 1) && lists > 16 && lists + 32 < n; d++, damaged++) {
+          memcpy(bad, z, n);
+          for (uint64_t j = 0; j <= lists / 3000; j++) bad[32 + (((uint64_t)rand() << 16) ^ (uint64_t)rand()) % lists] ^= (uint8_t)(1 << rand() % 8);
+          sevenzip_three_ways(bad, n, 1 << 14, "a damaged archive", d);
+        }
+        free(bad);
+        memcpy(sz_time, kept, sizeof kept);
+        sz_files = files, sz_bytes = bytes;
+      }
+      free(z);
+    }
+    cr_psarc_close(&a);
+  }
+  uint64_t counts[2];
+  rs_sevenzip_test(1, counts);
+  CHECK(counts[1] == 0, "7-Zip: %llu calls differ", (unsigned long long)counts[1]);
+  printf("7-Zip: %d archives, %llu files, %.1f MB, and %llu damaged ones; %llu calls compared; the game's %.3f s, the Linux "
+         "build's %.3f s\n", archives, (unsigned long long)sz_files, (double)sz_bytes / 1e6, (unsigned long long)damaged,
+         (unsigned long long)counts[0], sz_time[0], sz_time[1]);
+}
+
 // --- the time of the AES modes alone --------------------------------------------------------------------------
 static void aes_times(void) {
   const uint32_t n = 4 << 20;
@@ -222,6 +360,7 @@ int main(int argc, char **argv, char **envp) {
   aes_cases();
   aes_times();
   zlib_cases();
+  sevenzip_cases(argc > 2 ? argv[2] : NULL);
   if (failures) printf("crypto test: %d of %d checks failed\n", failures, checks);
   else printf("crypto test: all %d checks passed\n", checks);
   return failures != 0;

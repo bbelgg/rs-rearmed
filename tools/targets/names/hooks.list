@@ -249,3 +249,7 @@ highway_make_beat         # (factory, game, beat, int index, float) -> the live 
 note_colour               # (a gem's colour) -> int: the colour of a gem is what its string has now, or as grey as its note is; each frame
 lane_light                # (light, anchor, float time): the lanes of the hand's place are lit, those of that anchor of the chart; each frame
 # --- The note highway: end
+# --- The 7-Zip archives of a start (overrides/mods/sevenzip.c, RS_NATIVE_7Z; Linux; not released): begin
+sz_folder_decode          # SzFolder_Decode(folder, sizes of its packed streams, ILookInStream *, uint64_t start, out, out's size, ISzAlloc *) -> SRes: one folder of an archive unpacked; sevenzip.c does it with today's LZMA SDK
+sz_crc_update             # CrcUpdateT4(uint32_t crc, data, size, table) -> crc: the CRC-32 of what was unpacked
+# --- The 7-Zip archives of a start: end

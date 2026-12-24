@@ -1,16 +1,19 @@
 // Learn & Play's native libraries held to the game's own code, translated, in one process: every function of
 // win32_crypto.c, and of win32_zlib.c's inflate side, called twice with the same memory, switched to the game's own and
-// to the native one, and the answers, the memory and the stack compared.
+// to the native one, and the answers, the memory and the stack compared; and the 7-Zip archives of a start unpacked by
+// the game's own reader with and without the hooks of overrides/mods/sevenzip.c.
 //
 //   natives_compare IMAGE DLLS [GAME_DIR]
 //     IMAGE     the game's code image (lp_game.exe beside the program, build/image of an install)
 //     DLLS      the folder with msvcr100.dll and msvcp100.dll
-//     GAME_DIR  the game's folder, read only: its archives' tables, blocks and films, and its songs
-//   env NATIVES_SEED=N: other made-up inputs for zlib
+//     GAME_DIR  the game's folder, read only: its archives' tables, blocks and films, its songs, and the 7-Zip
+//               archives in its cache.psarc and the overlay's
+//   env NATIVES_SEED=N: other made-up inputs for zlib and after it
 //
 // Built by natives_compare.sh beside this file, with the translation of an install's build and the program's own host
 // part. The encryption's cases are the Mac's (shims/game/test/crypto_cases.h). zlib's are made-up streams, whole, in
-// pieces and damaged. Nothing of the game's is printed: counts, times, and for a difference the number of the case.
+// pieces and damaged. The 7-Zip archives are also given a few bytes at a time, and damaged. Nothing of the game's is
+// printed: counts, times, and for a difference the number of the case.
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +24,7 @@
 
 #include "rc_abi.h"
 #include "win32_efd.h"
+#include "win32_guestobj.h"
 #include "win32_native.h"
 
 // The game's z_stream (zlib 1.2.7 for 32 bits)
@@ -421,6 +425,159 @@ static void zlib_cases(void) {
          (unsigned long long)z_blocks, (double)z_bytes / 1e6, (unsigned long long)films, spent[0], spent[1]);
 }
 
+// --- 7-Zip -----------------------------------------------------------------------------------------------------
+void rs_sevenzip_test(int mode, uint64_t counts[2]);  // overrides/mods/sevenzip.c: 0 the game's, 1 native, 2 both
+void RC_FN_sz_open(rc_ctx *c);
+void RC_FN_sz_extract(rc_ctx *c);
+void RC_FN_sz_free(rc_ctx *c);
+
+// The archive's file as the game's reader has it (0x14256f0): a block with the file's Read and Seek, which are this
+// program's here, the SDK's own look-ahead over them (four functions and 16 KB), and the archive's lists
+#define SZ_BLOCK 0x4078
+#define SZ_LISTS 0x4028
+#define SZ_ALLOC 0x1e68b2c  // the game's ISzAlloc and the one for what a call throws away, {alloc, free} each
+#define SZ_ALLOC_TEMP 0x1e68b34
+static struct { const uint8_t *data; uint32_t n, at, piece; } sz;
+static uint64_t sz_read(rc_ctx *c, uint32_t self, const uint32_t *a) {  // (stream, buffer, size *): 8 at the end
+  (void)c, (void)self;
+  uint32_t n = w32_rd32(a[2]);
+  if (n > sz.n - sz.at) n = sz.n - sz.at;
+  if (n > sz.piece) n = sz.piece;
+  memcpy(RC32_H(a[1]), sz.data + sz.at, n);
+  sz.at += n;
+  w32_wr32(a[2], n);
+  return n ? 0 : 8;
+}
+static uint64_t sz_seek(rc_ctx *c, uint32_t self, const uint32_t *a) {  // (stream, int64 *, from)
+  (void)c, (void)self;
+  int64_t to;
+  memcpy(&to, RC32_H(a[1]), 8);
+  to += a[2] == 1 ? sz.at : a[2] == 2 ? sz.n : 0;
+  if (to < 0 || to > sz.n) return 8;
+  sz.at = (uint32_t)to;
+  memcpy(RC32_H(a[1]), &to, 8);
+  return 0;
+}
+
+typedef struct {
+  int32_t r;
+  uint32_t size;
+  uLong crc;
+} sz_file;
+static double sz_time[3];
+static uint64_t sz_files, sz_bytes;
+// Every file of an archive, its answers in *out; how many, or -1 when it doesn't open
+static int sevenzip_all(const uint8_t *data, uint32_t n, uint32_t piece, int mode, sz_file **out) {
+  static uint32_t block, read, seek;
+  uint64_t counts[2];
+  rs_sevenzip_test(mode, counts);
+  if (!block) {
+    block = galloc(SZ_BLOCK);
+    read = w32_hostfn_new("Read", W32_CDECL, 3, sz_read, 0), seek = w32_hostfn_new("Seek", W32_CDECL, 3, sz_seek, 0);
+  }
+  sz.data = data, sz.n = n, sz.at = 0, sz.piece = piece;
+  uint32_t *b = RC32_H(block), lists = block + SZ_LISTS, stream = block + 0xc;
+  memset(b, 0, SZ_BLOCK);
+  b[0] = read, b[1] = seek, b[3] = 0x142a3b0, b[4] = 0x142a410, b[5] = 0x142a420, b[6] = 0x142a480, b[7] = block;
+  double t0 = now();
+  regs[ECX] = stream;
+  int32_t r = (int32_t)run(RC_FN_sz_open, "sz_open", &lists, 1);
+  int files = 0;
+  if (!r) {
+    files = (int)w32_rd32(lists + 0x1c);
+    *out = calloc((size_t)files + 1, sizeof **out);
+    uint32_t g = g_small;  // {folder, what was unpacked, its room, the file's place in it, its size}
+    w32_wr32(g, 0xffffffff), w32_wr32(g + 4, 0), w32_wr32(g + 8, 0);
+    for (int i = 0; i < files; i++) {
+      sz_file *f = &(*out)[i];
+      if (i % 3 == 0) {  // two files of a folder one after the other are unpacked once: every third asks anew
+        uint32_t old = w32_rd32(g + 4);
+        if (old) rc32_call(C, w32_rd32(SZ_ALLOC + 4), (uint32_t[]){0, old}, 2, 0, 0, 0);
+        w32_wr32(g, 0xffffffff), w32_wr32(g + 4, 0), w32_wr32(g + 8, 0);
+      }
+      w32_wr32(g + 12, 0), w32_wr32(g + 16, 0);
+      regs[EAX] = lists;
+      f->r = (int32_t)run(RC_FN_sz_extract, "sz_extract",
+                          (uint32_t[]){stream, (uint32_t)i, g, g + 4, g + 8, g + 12, g + 16, SZ_ALLOC, SZ_ALLOC_TEMP}, 9);
+      sz_time[mode] += now() - t0;
+      uint32_t made = w32_rd32(g + 4), room = w32_rd32(g + 8), at = w32_rd32(g + 12), size = w32_rd32(g + 16);
+      if (!f->r && at + size <= room) f->size = size, f->crc = crc32(0, made ? RC32_H(made + at) : (void *)"", size);
+      t0 = now();
+    }
+    uint32_t old = w32_rd32(g + 4);
+    if (old) rc32_call(C, w32_rd32(SZ_ALLOC + 4), (uint32_t[]){0, old}, 2, 0, 0, 0);
+  }
+  regs[EAX] = lists;
+  run(RC_FN_sz_free, "sz_free", regs, 0);
+  return r ? -1 : files;
+}
+
+static void sevenzip_three_ways(const uint8_t *data, uint32_t n, uint32_t piece, const char *what, int k) {
+  sz_file *a[3] = {NULL, NULL, NULL};
+  int files[3];
+  for (int mode = 0; mode < 3; mode++) files[mode] = sevenzip_all(data, n, piece, mode, &a[mode]);
+  for (int mode = 1; mode < 3; mode++) {
+    checks++;
+    if (files[mode] != files[0]) differ(what, k);
+    for (int i = 0; i < files[0] && files[mode] == files[0]; i++, checks++)
+      if (a[0][i].r != a[mode][i].r || a[0][i].size != a[mode][i].size || a[0][i].crc != a[mode][i].crc) {
+        differ(what, k);
+        if (fails < 10) fprintf(stderr, "  file %d: the game's %d, %u; mode %d: %d, %u\n", i, a[0][i].r, a[0][i].size, mode, a[mode][i].r, a[mode][i].size);
+      }
+  }
+  for (int i = 0; i < files[0]; i++) sz_files++, sz_bytes += a[0][i].size;
+  for (int mode = 0; mode < 3; mode++) free(a[mode]);
+}
+
+static void sevenzip_cases(const char *game) {
+  if (!game) return;
+  rc32_call(C, RC_ADDR(sz_crc_table), NULL, 0, 0, 0, 0);
+  static const char *const in[] = {"cache.psarc", "Update/patcharchives.psarc"};
+  int archives = 0;
+  uint64_t damaged = 0;
+  for (int k = 0; k < 2; k++) {
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s", game, in[k]);
+    cr_psarc a;
+    if (cr_psarc_open(path, &a)) continue;
+    for (uint32_t e = 1; e < a.nent; e++) {
+      uint32_t n;
+      uint8_t *z = cr_psarc_entry(path, &a, e, &n);
+      if (z && n > 64 && !memcmp(z, "7z\xbc\xaf\x27\x1c", 6)) {
+        archives++;
+        sevenzip_three_ways(z, n, 1u << 14, "archive", archives);  // as the game's own stream gives it
+        double kept[3];
+        uint64_t files = sz_files, bytes = sz_bytes;
+        memcpy(kept, sz_time, sizeof kept);
+        if (n < 1000000) sevenzip_three_ways(z, n, 7, "archive, 7 bytes at a time,", archives);
+        uint64_t lists;  // where the packed data end and the archive's lists begin
+        memcpy(&lists, z + 12, 8);
+        uint8_t *bad = malloc(n);
+        for (int d = 0; d < (n < 1000000 ? 12 : 1) && lists > 16 && lists + 32 < n; d++, damaged++) {
+          memcpy(bad, z, n);
+          for (uint64_t j = 0; j <= lists / 3000; j++) {
+            uint8_t *at = &bad[32 + rnd() % lists];
+            *at ^= (uint8_t)(1 << rnd() % 8);
+          }
+          sevenzip_three_ways(bad, n, 1u << 14, "a damaged archive", d);
+        }
+        free(bad);
+        memcpy(sz_time, kept, sizeof kept);
+        sz_files = files, sz_bytes = bytes;
+      }
+      free(z);
+    }
+    cr_psarc_close(&a);
+  }
+  uint64_t counts[2];
+  rs_sevenzip_test(1, counts);
+  if (counts[1]) differ("7-Zip calls", (int)counts[1]);
+  if (archives && !counts[0]) differ("7-Zip calls compared: the hook points aren't in this translation", 0);
+  printf("7-Zip     %d archives: %llu files, %.1f MB, and %llu damaged ones; %llu calls compared; the game's %.3f s, native %.3f s\n",
+         archives, (unsigned long long)sz_files, (double)sz_bytes / 1e6, (unsigned long long)damaged,
+         (unsigned long long)counts[0], sz_time[0], sz_time[1]);
+}
+
 // --- the start of the program without the game (lp_main.c's) ---------------------------------------------------
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
 int w32_crtmath_register(void);
@@ -434,6 +591,7 @@ static void *guest(void *p) {
   rc32_call(C, 0x1adc31c, (uint32_t[]){0x1c3796c, 0x1c49d68}, 2, 0, 0, 0);
   encryption(g_game);
   zlib_cases();
+  sevenzip_cases(g_game);
   printf("natives_compare: %llu checks, %llu differences\n", (unsigned long long)checks, (unsigned long long)fails);
   fflush(NULL);
   _exit(fails != 0);

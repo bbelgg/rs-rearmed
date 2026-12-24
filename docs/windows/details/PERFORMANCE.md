@@ -342,6 +342,9 @@ worked out from the numbers above, not run on one.
   Native, the blocks of 25 archives (1,495 MB) take 1.1 s in the place of 2.9 (`natives_compare`, on the Bazzite PC).
 - **`LP_NATIVE_CRYPTO=0`** (at run time, not released): the game's Crypto++ and Rijndael code runs translated. Native, on
   Linux, 2,242 archives' tables take 12 ms in the place of 148, and a song's file is decrypted ten times as fast.
+- **`RS_NATIVE_7Z=0`** (at run time, on Linux, not released): the game's own decoder unpacks the 7-Zip archives. Native, a
+  start's 1,428 files take 0.80 s of CPU time in the place of 1.43
+  ([Linux](../../linux/details/PERFORMANCE.md#zlib-aes-and-7-zip)).
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the first runs the game's JSON translated, the second
   its allocator and small string. The menus' pauses are then three to five times as long
   ([DESIGN.md](../DESIGN.md#libraries)).

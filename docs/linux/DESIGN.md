@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 218 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>37 overrides, 181 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>241 imports"]
@@ -164,9 +164,8 @@ runs:
    class, it takes the host's, a library beside the program, or Bink's. Else it gets an address with no access, which
    stops the run if called. The image's unwind tables are registered with the host's unwinder. So a C++ exception the
    game throws (through the host's libstdc++) can unwind the game's own frames.
-4. **Patch.** The overrides and the 218 hook points are written: 5-byte jumps to stubs just past the image. Then come
-   the edit groups the built-in fixes have switched on, if any (`archive_numbers`,
-   and `four_players` unless **Players** is 2).
+4. **Patch.** The overrides and the 181 hook points are written: 5-byte jumps to stubs just past the image. Then come
+   the edit groups the built-in fixes have switched on, if any (`four_players`, unless **Players** is 2).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force
    ([No filter, no mods](#online-services)). Their constructors ask for hooks and switch edit groups on, which are
    written then.
@@ -220,8 +219,8 @@ flowchart TB
 | Kind | How many | What runs |
 |---|---|---|
 | Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 218 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
-| Mid point | 191, written where hooked, 42 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
+| Hook point | 181 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
 **Beside the Mac edition.** The Mac edition starts from the same image and translates it to C for arm64. Linux leaves
@@ -327,7 +326,7 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`. The
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
 | `bink-imports.tsv` | the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (410: 218 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (373: 181 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
@@ -348,7 +347,7 @@ The classes of `darwin-imports.tsv`:
 which follows a switch's table, with the target's edits and mid points in. That is needed because the bytes at a site
 can't tell whether a branch lands inside the covered bytes.
 
-Of the 410 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
+Of the 373 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
 `seven_pubgb`, `seven_tu_ret`, `seven_al1`). They are mid points, and get a breakpoint. A hook point or the moved start
 marked so would stop the build (`gen_mids.py`), as the program has no other way to write one. And a jump can be
 written at all 153 longer edits.
@@ -650,8 +649,9 @@ picture hitch once a second.
   the app keeps its own log, and only where it has no terminal.
 - **Its build.** `linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`. The AppImage carries that
   for the setup to link with the translated game (`lp-link.sh`, with ALSA's library). The sound servers' modules are
-  found beside the program, as this program's are. zlib-ng is in it too, for the game's `compress2` and its inflate, and
-  the same AES as this program's, with the rest of `shims/game`'s crypto, for its encryption (both not released;
+  found beside the program, as this program's are. zlib-ng is in it too, for the game's `compress2` and its inflate; so
+  are the same AES as this program's, with the rest of `shims/game`'s crypto, for its encryption, and the same LZMA
+  decoder, for its 7-Zip archives (all but `compress2` not released;
   [Learn & Play design](../windows/DESIGN.md#libraries)).
 
 ## Renderer
@@ -737,7 +737,7 @@ the driver compiles the game's programs as it loads them.
 ## Libraries
 
 The game's statically linked libraries run as the original's, as nothing is translated: zlib, libpng, libjpeg, Lua,
-its crypto, `efd`, and the DSP code. Two are replaced, for speed:
+its crypto, `efd`, and the DSP code. Three are replaced, for speed:
 
 - **zlib.** The Mac app's `zlib` override module answers all eight functions, over zlib-ng
   (`linux/zlib/build-zlib-ng.sh`). zlib-ng is 2.3.3, downloaded and checked, static, with its SIMD chosen as it runs.
@@ -747,10 +747,19 @@ its crypto, `efd`, and the DSP code. Two are replaced, for speed:
   CTR and CFB decryption, which the songs' files and the archives' tables use. They run on the processor's AES
   instructions, x86-64's or arm64's (`shims/game/src/crypto_aes.c`; arm64's are not released), or the reference
   algorithm where there are none.
+- **7-Zip** (not released). A start unpacks the ten or so 7-Zip archives in `cache.psarc` and the menu overlay. Both
+  games do that with the LZMA SDK of 2010 inside them. Its two busy functions, a folder unpacked and the CRC-32, are
+  hook points now, `sz_folder_decode` and `sz_crc_update`. The hooks (`overrides/mods/sevenzip.c`, one source for both
+  games on either CPU) answer them with today's SDK, 26.06 (`shims/game/third_party/lzma-26.06`), and zlib-ng.
+  - The game's own code still reads an archive's lists and its stream. It also unpacks a folder the hooks don't know (a
+    file stored as it is, or packed with a filter), which the games' archives don't have.
+  - What makes the difference is the SDK's own loop in assembly. The SDK has arm64's in GNU syntax, and x86-64's for
+    MASM alone: `x86_64.py` beside it made the GNU form once, and held the two to be the same instructions.
+  - `RS_NATIVE_7Z=0` is the game's own decoder. `check` runs both, and logs any difference.
 
 The game's own zlib 1.2 and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites
 (`png`, `jpeg`, `lua`, `efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in the
-place of native code, so they aren't applied. `linux/test/crypto_test.c` holds the two against the game's own
+place of native code, so they aren't applied. `linux/test/crypto_test.c` holds the three against the game's own
 ([TESTING.md](TESTING.md)).
 
 The game's C++ library is the system's GNU libstdc++: 91 of the 93 imports of `libstdc++.6.dylib` are `same` rows. The
@@ -1175,7 +1184,7 @@ How they get into the game:
   special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
   through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`). The Mac calls its native
   verifier there.
-- The rest are hooks on the 218 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
+- The rest are hooks on the 181 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
   `mids.map`, written as [Runtime](#runtime) has it.
 
 What differs from the Mac:

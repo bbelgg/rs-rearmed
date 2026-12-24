@@ -299,6 +299,8 @@ RULES = {
     # linux/test_import_census.py)
     "tools/ws7/recomp/overrides/mods/": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "linux")),
     "tools/ws7/recomp/overrides/mods/build.sh": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
+    # (the 7-Zip archives of a start, over the LZMA SDK's decoder: Linux's alone for now, for either game)
+    "tools/ws7/recomp/overrides/mods/sevenzip.c": rule([LINUX], build=[LINUX], run=[LINUX], suites=["targets", "linux"]),
     "tools/ws7/recomp/app/": rule([MAC], build=[MAC], run=[MAC]),
     # (the Mac app's seam to the shell, which Linux's shell takes too)
     **{"tools/ws7/recomp/app/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME) for f in ("seam.h", "seam_platform.c")},
@@ -418,6 +420,11 @@ RULES = {
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h")},
     "shims/game/test/aes_test.c": rule(build=[LINUX], suites=["ct.game"]),
+    # (the LZMA SDK's decoder, which Linux alone builds: overrides/mods/sevenzip.c; its make check runs the test)
+    "shims/game/third_party/lzma-26.06/": rule([LINUX], build=[LINUX], run=[LINUX]),
+    "shims/game/third_party/lzma-26.06/x86_64.py": NOTHING,
+    "shims/game/third_party/lzma-26.06/Asm/x86/": NOTHING,  # (what x86_64.py makes LzmaDecOpt-x86_64.S from, by hand)
+    "shims/game/test/lzma_test.c": rule(build=[LINUX]), "shims/game/test/lzma_test.py": rule(build=[LINUX]),
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
     # (the GNU runtime the game imports, natively: iOS's, and a Mac app's only when built with RC_GNU_STDCXX)
     "shims/libstdcxx/gnu/": rule(suites=["ct.shims", "ios.compile"]),

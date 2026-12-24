@@ -55,7 +55,7 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
-    $(ASSET_OBJ) $(CRYPTO_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -147,6 +147,21 @@ $(OUT)/native/crypto_%.o: $(GAME)/src/crypto_%.c $(GAME)/src/crypto_internal.h $
     $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -O2 -c -o $@ $<
+# The LZMA SDK's decoder (shims/game/third_party/lzma-26.06, as it is), for the 7-Zip archives of a start, in either
+# game (overrides/mods/sevenzip.c, with zlib-ng's crc32). Its loop is the SDK's own assembly: arm64's as it is, and
+# x86-64's, which the SDK has for MASM alone, in GNU syntax (x86_64.py there makes it).
+LZMA = $(GAME)/third_party/lzma-26.06
+LZMA_OBJ = $(OUT)/native/LzmaDec.o $(OUT)/native/Lzma2Dec.o $(OUT)/native/LzmaDecOpt.o
+LZMA_LOOP = $(LZMA)/$(if $(filter x86_64,$(ARCH)),LzmaDecOpt-x86_64.S,Asm/arm64/LzmaDecOpt.S)
+$(OUT)/native/LzmaDec.o $(OUT)/native/Lzma2Dec.o: $(OUT)/native/%.o: $(LZMA)/C/%.c $(wildcard $(LZMA)/C/*.h)
+	@mkdir -p $(OUT)/native
+	$(CC) -O2 -g -fPIE -fvisibility=hidden -Wall -DZ7_LZMA_DEC_OPT -c -o $@ $<
+$(OUT)/native/LzmaDecOpt.o: $(LZMA_LOOP) $(wildcard $(LZMA)/Asm/arm64/*.S)
+	@mkdir -p $(OUT)/native
+	$(CC) -c -o $@ $<
+SEVENZIP_CFLAGS = -I$(LZMA)/C -I$(ZLIBNG)/include
+$(OUT)/native/mods_sevenzip.o: NATIVE_CFLAGS := $(SEVENZIP_CFLAGS) $(NATIVE_CFLAGS)
+$(OUT)/native/mods_sevenzip.o: $(wildcard $(LZMA)/C/*.h) $(ZLIBNG)/lib/libz.a
 $(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I../shims/coreaudio -c -o $@ $<
@@ -546,8 +561,8 @@ $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
 $(OUT)/vector_test: $(OUT)/test/vector_test.o $(LAYER_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-# The zlib and AES the program puts in the game's place, against the game's own on the same inputs (the image
-# loaded as the program loads it; RS_GAME_DIR, the game's folder, adds its archives and songs).
+# The zlib, AES and 7-Zip decoder the program puts in the game's place, against the game's own on the same inputs (the
+# image loaded as the program loads it; RS_GAME_DIR, the game's folder, adds its archives and songs).
 CRYPTO_TEST_CFLAGS = -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(GAME)/test -Wno-sign-compare -Wno-unused-variable
 $(OUT)/test/crypto_test.o: test/crypto_test.c $(GAME)/test/crypto_cases.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h
 	@mkdir -p $(dir $@)
@@ -560,6 +575,11 @@ $(OUT)/crypto_test: $(OUT)/test/crypto_test.o $(filter-out $(OUT)/src/main.o,$(O
 # processor's instructions held to the reference code.
 $(OUT)/aes_test: $(GAME)/test/aes_test.c $(GAME)/src/crypto_aes.c $(GAME)/src/crypto_internal.h $(GAME)/include/rs_crypto.h
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -pthread -I$(GAME)/include -o $@ $<
+# The LZMA SDK's decoder as it is built above, its loop in assembly, held to its loop in C, with no game: streams that
+# lzma_test.py packs, whole, in pieces and damaged.
+$(OUT)/lzma_test: $(GAME)/test/lzma_test.c $(LZMA_OBJ) $(LZMA)/C/LzmaDec.c $(wildcard $(LZMA)/C/*.h)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $< $(LZMA_OBJ)
+LZMA_TEST = $(PYTHON) $(GAME)/test/lzma_test.py $(OUT)/lzma_test
 
 # The calls native code makes into the game's code (src/direct.c), on functions of the test's own.
 $(OUT)/call_test: test/call_test.c $(OUT)/native/direct.o
@@ -632,7 +652,7 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/aes_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/vector_test
@@ -640,6 +660,7 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	$(OUT)/patch_test
 	$(NETGUARD_TEST)
 	$(OUT)/aes_test
+	$(LZMA_TEST)
 	$(OUT)/rt_test
 	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
@@ -651,7 +672,7 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	@if [ -f "$(IMAGE)" ]; then rm -rf $(OUT)/check-home && mkdir -p $(OUT)/check-home && \
 	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only && \
 	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR); \
-	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib and AES against the game's"; fi
+	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib, AES and 7-Zip against the game's"; fi
 	@# (the setup's Python the AppImage carries, under the build system's Python: Ubuntu 22.04's 3.10 in the container;
 	@# test_loader.py is not here: it builds and runs the tests above itself)
 	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
@@ -659,14 +680,15 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
 else
 # arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
-# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the shared AES, the Darwin layer (its own
-# test and its vector maths) and the recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's
+# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the shared AES and LZMA decoder, the Darwin
+# layer (its own test and its vector maths) and the recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's
 # Python tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
 # mac-init-check)
-check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/aes_test $(OUT)/layer_test $(OUT)/vector_test \
+check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/layer_test $(OUT)/vector_test \
     $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
 	$(OUT)/aes_test
+	$(LZMA_TEST)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/vector_test
@@ -789,7 +811,7 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
 .PHONY: all gl bink check-bink check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean

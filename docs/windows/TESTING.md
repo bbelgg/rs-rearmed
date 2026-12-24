@@ -111,6 +111,9 @@ The rows marked "below" check this:
   - **zlib**: made-up streams, whole and damaged, with every header, into room of every size, in pieces of every size, and
     the blocks of the game folder's archives. The stream's fields after each call are compared too. On the same PC 50
     million calls, in nine sequences (`NATIVES_SEED`), and the 48,000 blocks of 250 archives.
+  - **7-Zip**: the archives of the game's `cache.psarc` and of its overlay, as the Mac game's on Linux
+    ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). On the same PC 1,699 files of 10 archives, and 65
+    damaged ones.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -1005,6 +1008,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`). `1` turns them on where they are off, on Apple's systems. |
 | `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone. |
 | `LP_NATIVE_ZLIB=0`, `=1`, `=check` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. Its inflate the same way (not released), which is native by default on Linux alone. `check` compares the inflate side. |
+| `RS_NATIVE_7Z=0`, `=check` | On Linux (not released), the 7-Zip archives of a start by the game's own decoder. `check`: by both, with counts in the log. |
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
 | `LP_QOS=0` | The default QoS for the game's threads. |

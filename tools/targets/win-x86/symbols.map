@@ -1708,3 +1708,10 @@ entity_set_alpha           0x0132e2f0  custom    void(void *entity@eax, float al
 entity_set_visible         0x0132f400  custom    void(void *entity@eax, uint8_t on)  # the call in guitar_piece_on, 0x1116f69
 entity_set_float           0x0132e600  custom    void(void *entity@eax, const char *name, float value)  # 0x1326147, g_alphaFade
 # --- The note highway: end
+# The 7-Zip archives of a start (names/hooks.list): the LZMA SDK 9.20's
+sz_folder_decode           0x01427c10  custom    int(const void *folder, const void *pack_sizes, void *stream, uint64_t start, void *out@ecx, uint32_t out_size, void *alloc@edi)  # its two callers: SzArEx_Extract 0x142a110 (0x142a262, which removes 0x18) and the packed header's 0x1429060; a folder of 0x28 bytes, its coders of 0x18
+sz_crc_update              0x01427140  fastcall  uint32_t(uint32_t crc, const void *data, uint32_t size, const void *table)  # CrcGenerateTable 0x1427040 puts it in 0x1ed9160, or 0x14271f0, which jumps to it; every caller goes by that
+sz_crc_table               0x01427040  cdecl     void(void)  # CrcGenerateTable, from 0x101ab50
+sz_open                    0x01429d80  custom    int(void *archive, void *stream@ecx)  # SzArEx_Open with the game's one allocator (0x1e68b2c) in it, from 0x1425785: its folders at +0xc, their number at +0x18, the files' at +0x1c
+sz_extract                 0x0142a110  custom    int(const void *archive@eax, void *stream, uint32_t file, uint32_t *folder, void **out, uint32_t *out_size, uint32_t *offset, uint32_t *size, void *alloc, void *alloc_temp)  # SzArEx_Extract, from the archive reader 0x1425ad0 and 0x1425c40
+sz_free                    0x01427e60  custom    void(void *archive@eax)  # SzArEx_Free

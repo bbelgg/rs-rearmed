@@ -103,7 +103,7 @@ edition, and a profile would show it:
   ([Mac](../../mac/details/PERFORMANCE.md#build-options)). In Learn & Play the fences cost about 1 ms a frame
   ([Windows](../../windows/details/PERFORMANCE.md#memory-order)).
 - **Two of the Mac edition's native builds of the game's libraries are used**, for speed: its `zlib` override module,
-  over zlib-ng, and the AES of `crypto`, on AES-NI ([zlib and AES](#zlib-and-aes)). The others are not: `png`, `jpeg`,
+  over zlib-ng, and the AES of `crypto`, on AES-NI ([below](#zlib-aes-and-7-zip)). The others are not: `png`, `jpeg`,
   `lua`, `efd`, `dsp`, the DSA check ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What
   the Linux build replaces (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the
   `audio` module's three, zlib's eight, four of AES, and the built-in fixes'.
@@ -227,21 +227,37 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
   GPU to finish that frame before it starts the next (`linux/src/upscale.c`).
 
-### zlib and AES
+### zlib, AES and 7-Zip
 
-The game's zlib and AES against the Linux build's (zlib-ng; AES-NI). Measured in `linux/test/crypto_test.c` on the
-Bazzite PC, 2026-12-08. Each side had the same inputs and gave the same results.
+The game's zlib, AES and LZMA decoder against the Linux build's (zlib-ng; AES-NI; the LZMA SDK's of today). Measured in
+`linux/test/crypto_test.c` on the Bazzite PC, 2026-12-08, and the archives of 7-Zip on 2026-12-24. Each side had the
+same inputs and gave the same results.
 
 | | The game's | The Linux build's |
 |---|---|---|
 | Inflating 68,014 blocks, 3.7 GB (49 of the game's archives and made-up streams) | 7.91 s | 4.12 s |
 | AES-CTR, 4 MB (the songs' files) | 19.9 ms | 4.0 ms |
 | AES-CFB, 4 MB (the archives' tables) | 18.1 ms | 2.5 ms |
+| Unpacking the 1,396 files of the game's ten 7-Zip archives, 109 MB (not released) | 1.49 s | 0.79 s |
 
-It changes little in a run, as little of the mounting is zlib or AES. Mounting the PC's library of 1,987 archives
+zlib and AES change little in a run, as little of the mounting is either. Mounting the PC's library of 1,987 archives
 took 3.30 and 3.58 s, against 4.16 and 3.48 s before. That is two runs each, offscreen, with `RS_MODS_LOG=1`, and
 within what runs differ by. A song's start inflates and decrypts more (its sound banks, its arrangements). It hasn't
 been timed.
+
+The 7-Zip archives are the start's: most of their files are unpacked in its first seconds, by the game's loading
+threads. In the game, medians of three starts of each, the checksums with them, in CPU time:
+
+| | Files | PC | By the game's own decoder | By the native one |
+|---|---|---|---|---|
+| The Mac game | 1,219, 67 MB | the Bazzite PC | 1.28 s | 0.75 s |
+| Learn & Play | 1,428, 73 MB | the Bazzite PC | 1.43 s | 0.80 s |
+| Learn & Play | 1,428, 73 MB | an i7-7700 with Ubuntu 26.04 | 1.28 s | 0.62 s |
+
+On that second PC, with nothing else running, Learn & Play's title took keys 2.27 s after the program started, and 2.49 s
+with the program before (medians of six starts in turn, offscreen, the files in the page cache). That has its native
+inflate and encryption in it too ([Windows](../../windows/details/PERFORMANCE.md#build-options)). The first five seconds
+took 4.6 s of CPU time, and 5.4 s before.
 
 On arm64 the same AES runs on that processor's instructions, where it has them (a Raspberry Pi 5 does, a Pi 4
 doesn't; not released). `make -C linux check` holds it to the reference code and to the published answers
@@ -927,9 +943,9 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 | Patch | On each call | Where |
 |---|---|---|
 | An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the built-in fixes' |
-| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 215 (28 for mods, 31 for what a song does, 152 for a third and a fourth player, 4 for the lock on the menus' sound parameters), with a hook on them or not |
+| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 181 (28 for mods, 151 for a third and a fourth player, 2 for the 7-Zip archives), with a hook on them or not |
 | A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
-| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 410 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
+| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 373 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
 | An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
 | An edit longer than its range | a jump to the new instructions in a stub, and a jump back | 153 (`linux/patch-edits.tsv`), all with a jump |
 

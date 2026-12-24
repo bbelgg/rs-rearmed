@@ -1665,3 +1665,10 @@ entity_set_alpha           0x1002a0ef0  sysv  void(void *entity, float alpha)  #
 entity_set_visible         0x1002a29b0  sysv  void(void *entity, uint8_t on)  # 0x1000e2e49, which guitar_piece_on calls
 entity_set_float           0x1002a1330  sysv  void(void *entity, const char *name, float value)  # the other gems' 0x100017451, g_alphaFade
 # --- The note highway: end
+# The 7-Zip archives of a start (names/hooks.list): the LZMA SDK 9.20's, between the packages' code and the archive reader's
+sz_folder_decode           0x10018a8d0  sysv  int(const void *folder, const void *pack_sizes, void *stream, uint64_t start, void *out, uint64_t out_size, void *alloc)  # its two callers: SzArEx_Extract 0x10018d610 and the packed header in SzArEx_Open 0x10018ba80; a folder of 0x38 bytes, its coders of 0x20
+sz_crc_update              0x10018a7e0  sysv  uint32_t(uint32_t crc, const void *data, uint64_t size, const void *table)  # CrcGenerateTable 0x10018a650 puts it in 0x10194ba08, or 0x10018a8c0, which jumps to it; CrcCalc 0x10018a620 calls it by that
+sz_crc_table               0x10018a650  sysv  void(void)  # CrcGenerateTable, from 0x100157680
+sz_open                    0x10018ba80  sysv  int(void *archive, void *stream, void *alloc, void *alloc_temp)  # SzArEx_Open: the signature "7z\xbc\xaf\x27\x1c"; its folders at +0x18, their number at +0x2c, the files' at +0x30
+sz_extract                 0x10018d610  sysv  int(const void *archive, void *stream, uint32_t file, uint32_t *folder, void **out, uint64_t *out_size, uint64_t *offset, uint64_t *size, void *alloc, void *alloc_temp)  # SzArEx_Extract, from the archive reader 0x100165bd0 and 0x100165d60
+sz_free                    0x10018b950  sysv  void(void *archive, void *alloc)  # SzArEx_Free

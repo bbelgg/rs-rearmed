@@ -467,10 +467,16 @@ Being looked into, with no promise of if or when:
 - **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference
   algorithm here. On x86-64 Linux the same file uses AES-NI. There it decrypts the songs' files 5 times, and the
   archives' tables 7 times, as fast as the game's own Crypto++
-  ([Linux](../../linux/details/PERFORMANCE.md#zlib-and-aes)). On arm64 Linux it uses ARMv8's (not released), which
+  ([Linux](../../linux/details/PERFORMANCE.md#zlib-aes-and-7-zip)). On arm64 Linux it uses ARMv8's (not released), which
   Apple silicon has too. For the Mac, iPhone and iPad that form is written and off: `-DRS_AES_ARMV8` in the build of
   `shims/game` turns it on. The test `game.aes` runs it on a Mac. Owed: that test's run, and a song played with it on.
   Whether a song's start would notice is not measured.
+- **The 7-Zip archives by today's LZMA decoder** (not released). On Linux both games' are
+  ([Linux design](../../linux/DESIGN.md#libraries)). The hook points are in this game's translation too, and nothing
+  here uses them. To have it on the Mac, iPhone and iPad: `overrides/mods/sevenzip.c` and the SDK's `LzmaDec.c`,
+  `Lzma2Dec.c` and `Asm/arm64/LzmaDecOpt.S` in `overrides/mods/build.sh` (Learn & Play: `build_shims.sh`,
+  `ios/build_lp.sh`), over the system's zlib. Owed then: a start with `RS_NATIVE_7Z=check`, whose log says
+  `0 different`.
 - **The engine's render in the output's callback**: on Linux, `RS_AUDIO_ONE_CALLBACK=1` has Wwise render in the
   output's own callback, a block when the output needs it. Without it, Wwise's thread renders a period ahead.
   - It took 2.7 ms off at 128 frames on made-up devices. Through an interface it took 2.6 ms off (22.7 ms to 20.1),

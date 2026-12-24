@@ -710,6 +710,9 @@ both ([The machine](#the-machine)).
 portable C and C++, with no Mach, dispatch, CoreFoundation or blocks. It makes one Apple call: CommonCrypto's SHA-1 in
 `src/crypto_dsa.c`, a few lines to replace. Its differential harness is another matter ([Tests](#tests)).
 
+Both games have the same open libraries here as on x86-64 (not released): zlib-ng, the crypto of `shims/game` on the
+processor's AES instructions, and the LZMA SDK's decoder with its arm64 loop ([design](DESIGN.md#libraries)).
+
 ## Audio
 
 Nothing replaces CoreAudio today. The game's Wwise engine calls it itself. The override module

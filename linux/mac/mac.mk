@@ -31,13 +31,13 @@ MACDIR = $(OUT)/mac-game
 # zlib-ng; `crypto` whole, in the form the Mac's fixes build has (crypto_mods: the DSA check's adapter under the name
 # the fixes' sng_verify calls, rs_crypto_dsa_verify, with shims/game's crypto); `online`, the game never calls home;
 # `audio`, the queue's reader and the sink's ring, the Mac's own, and the sound engine's thread, Linux's
-# (src/audio_glue.c); `mods`, the built-in fixes; and `hooks`, the hook points, which the translation wraps
-# (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. The Mac's others (lua, png, jpeg, efd, efd_qi, dsp)
-# are left to the translation for now: they are for speed, not needed.
+# (src/audio_glue.c); `mods`, the built-in fixes, with the LZMA SDK's decoder for one of them; and `hooks`, the hook
+# points, which the translation wraps (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. The Mac's others
+# (lua, png, jpeg, efd, efd_qi, dsp) are left to the translation for now: they are for speed, not needed.
 MAC_MODULES = zlib crypto online audio mods hooks
 MAC_OV_OBJ = $(ZLIB_OBJ) $(CRYPTO_OBJ) $(OUT)/native/online.o $(OUT)/native/online_glue.o $(OUT)/native/online_stub.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o \
-    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o) $(LZMA_OBJ)
 MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/src/video.o $(OUT)/native/mods.o \
     $(OUT)/native/native_common.o $(LAYER_OBJ) $(SHELL_OBJ) $(OUT)/native/netguard.o $(OUT)/native/compat.o $(RT64_OBJ) \
     $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_mods.o $(OUT)/native/rc_file.o \

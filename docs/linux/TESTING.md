@@ -159,17 +159,26 @@ What each test checks:
 - **AES with no game**: `make -C linux check`, on either CPU (`shims/game/test/aes_test.c`; not released). The published
   answers of FIPS-197 and NIST SP 800-38A, and the processor's instructions held to the reference code: 20,000 keys of
   the three sizes, with odd lengths, counters that carry, and CFB in place.
-- **zlib and AES**: `make -C linux check`, with the image. `RS_GAME_DIR=` the game's folder adds its archives and
+- **LZMA with no game**: `make -C linux check`, on either CPU (`shims/game/test/lzma_test.c` and `.py`; not released).
+  400 streams that Python packs, LZMA and LZMA2 with every setting, go through the LZMA SDK's loop in assembly and its
+  loop in C: whole, in pieces, and 2,394 damaged copies. Each buffer lies against a page nothing may touch. A Python
+  with no `lzma` skips it.
+- **zlib, AES and 7-Zip**: `make -C linux check`, with the image. `RS_GAME_DIR=` the game's folder adds its archives and
   songs. `linux/test/crypto_test.c` loads the image as the program does, with nothing replaced. It runs what the
-  program puts in place of the game's zlib (zlib-ng) and AES (AES-NI) against the game's own, on the same inputs:
+  program puts in place of the game's zlib (zlib-ng), AES (AES-NI) and LZMA decoder (the LZMA SDK's) against the
+  game's own, on the same inputs:
   - The shared crypto cases that reach the AES (`shims/game/test/crypto_cases.h`) run on the game's functions and on
     the Linux build's mix, and the transcripts are compared: rijndael, ctr, cfb and preview. With the game's folder,
     every archive's table and the songs' files are added.
   - Both inflate every compressed block of the game's own archives and of one DLC archive in fifty, and made-up
     streams. An error must be the same error. `crc32` is checked too.
+  - With the game's folder, the game's own 7-Zip reader opens the archives a start unpacks (not released). Every file is
+    unpacked with the game's decoder, with the Linux build's, and with both compared at each call: as the game reads
+    them, 7 bytes at a time, and from damaged copies.
   - The time each side took.
 
-  On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files.
+  On the Bazzite PC: 148,989 checks, 1,980 archives, 349 songs' files, 1,396 files in 7-Zip archives and 65 damaged
+  archives.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -1404,6 +1413,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_CG_LOG=1` | the Cg library's own log |
 | `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |
 | `RS_AUDIO=silent` | no sound system: the game's sound is asked for and dropped |
+| `RS_NATIVE_7Z=0`, `=check` | either game's 7-Zip archives by its own decoder; `check`: by both, with the count of calls and differences in the log (`[rs-mods] 7-Zip: ... compared`; not released) |
 | `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](details/INSTALL.md#settings-and-switches) |
 | `--count` | each import's calls counted, and listed at the end |
 | `--survey` | with `--boot` or `--run`: a function with no answer is noted and returns 0, and the run goes on, to list what a stage asks for. What follows such a call proves nothing. |

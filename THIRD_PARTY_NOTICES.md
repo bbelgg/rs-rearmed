@@ -9,6 +9,7 @@ included.
 | Lua + LNUM patch | Lua 5.1.4, LNUM `lua514-lnum-20090417` | https://www.lua.org/ftp/lua-5.1.4.tar.gz, http://lua-users.org/wiki/LnumPatch | MIT | `shims/game/third_party/lua-5.1.4-lnum` |
 | libpng | 1.5.13 (altered) | https://github.com/pnggroup/libpng, tag v1.5.13 | libpng licence | `shims/game/third_party/libpng-1.5.13` |
 | libjpeg | IJG 8d (15-Jan-2012) | https://www.ijg.org/files/jpegsrc.v8d.tar.gz | IJG licence | `shims/game/third_party/jpeg-8d` |
+| LZMA SDK (the Linux build only) | 26.06 | https://github.com/ip7z/7zip, release 26.06, `lzma2606.7z` | public domain | `shims/game/third_party/lzma-26.06`: the LZMA and LZMA2 decoders' files, unchanged, and one made from them |
 | FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch`, `shims/bink/third_party/ffmpeg-bink2-exact.patch` |
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
 | AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains musl libc (MIT), libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2 (BSD-2-Clause), zstd 1.5.6 (BSD-3-Clause), zlib 1.3.1 (zlib licence) and mimalloc (MIT), each under its own licence | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
@@ -46,6 +47,16 @@ This software is based in part on the work of the Independent JPEG Group.
 Copyright (C) 1991-2012, Thomas G. Lane, Guido Vollbeding. IJG licence: see "LEGAL ISSUES" in
 `shims/game/third_party/jpeg-8d/README`. Only the library sources are included, with `jmemnobs.c`
 and `jconfig.txt` as `jconfig.h`.
+
+## LZMA SDK 26.06 (the Linux build)
+
+"LZMA SDK is written and placed in the public domain by Igor Pavlov." Only the files of its LZMA and LZMA2 decoders are
+included (`C`, `Asm`), unchanged, from the release's `lzma2606.7z` (SHA-256
+`1d9da340870b12712e9068be178a4436fbad785486b62aed6e2aa88ea1e3bb65`, as GitHub gives it). They unpack the games' 7-Zip
+archives in the Linux build. The Mac, iPhone and iPad builds do not use them.
+
+`LzmaDecOpt-x86_64.S` beside them is not the SDK's: it is its `Asm/x86/LzmaDecOpt.asm` in GNU syntax, made by
+`x86_64.py` with the assembler JWasm (https://github.com/Baron-von-Riedesel/JWasm), which is no part of it.
 
 ## SDL 3 (the Linux package)
 

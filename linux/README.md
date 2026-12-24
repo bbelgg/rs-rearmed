@@ -136,7 +136,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `call_test.c`: calls into the game
   - `patch_test.c`: edits and mid points
   - `netguard_host.c`: the network guard, with the Mac's self-test loaded as a mod is
-  - `crypto_test.c`: the zlib and AES that take the game's place, checked against the game's own
+  - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own
   - `rt64_test.c`: the recompiler's 64-bit runtime on arm64, with no game
   - `mods/test_mod.c`: a small mod, with its build line
 - `first_run.py`: runs the game's initializers in a Python process, with nothing built. It is the first thing to run
@@ -157,6 +157,7 @@ The build compiles these from the shared tree, unchanged:
   Mac target's tables (`tools/targets/mac-x64`)
 - the built-in fixes (`tools/ws7/recomp/overrides/mods`)
 - the `online` override module, the `zlib` module, and the AES of `crypto` with `shims/game`'s crypto
+- the LZMA SDK's decoder (`shims/game/third_party/lzma-26.06`), for one of the built-in fixes' files, `sevenzip.c`
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)
 - `shims/steam`, `shims/opengl` and `shims/cg`
@@ -186,8 +187,8 @@ python3 linux/install/rs_install.py        # the game (status, refresh, run, ins
 ```
 
 `check` runs the tests of the layer, the calls, the patches, the network guard and Steam. Where the image is there,
-it also runs `--init-only`, and checks the zlib and AES modules against the game's (with the game's folder in
-`RS_GAME_DIR`). `check-gl` runs the renderer's offscreen tests and Cg's.
+it also runs `--init-only`, and checks the zlib, the AES and the 7-Zip decoder against the game's (with the game's
+folder in `RS_GAME_DIR`). `check-gl` runs the renderer's offscreen tests and Cg's.
 
 `make -C linux` alone builds no program: name the targets.
 

@@ -112,6 +112,8 @@ Play 130.
   name, edit or mid point does its work there. For example, the mid points `colours_player1` to `19` do
   `string_colour_at`'s.
 
+`sz_folder_decode` and `sz_crc_update`, in both games, are the native 7-Zip decoder's on Linux (not released).
+
 A call by name (`rc_call_name`, a mod's `OV_GUEST`) to a `custom` function passes the prototype's arguments where the
 prototype says. They are the Mac's arguments, in the Mac's order. So a prototype with every register named is all it
 takes, and one that names none is refused. Where the stack has them in another order, `@stack0` is its first word and

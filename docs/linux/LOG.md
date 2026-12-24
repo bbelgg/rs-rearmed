@@ -1851,6 +1851,19 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     Those runs were the menus, a song with its venue, one with a guitar's signal, a video lesson, the tuner, the Tone
     Designer, a Guitarcade game, Session Mode's band, the shop's place, two players' options and a new profile.
   - Not played: a two-player song, and anything on an arm64 PC or a Mac.
+- **2026-12-24, both games on the same open libraries** (not released). Learn & Play's inflate and encryption are native
+  now, and so are both games' 7-Zip archives: zlib-ng 2.3.3, the crypto of `shims/game` on the processor's AES
+  instructions (arm64's are new), and the decoder of the LZMA SDK 26.06, on x86-64 and arm64.
+  - Each was held to the game's own code on the same calls (`linux/test/crypto_test.c`,
+    `win-x86/test/natives_compare.c`): made-up inputs, damaged ones, the games' archives and 2,242 custom songs. No
+    difference on x86-64, nor on arm64 under qemu-user, where the Mac game's 7-Zip and all of Learn & Play's were run.
+  - Both games ran from the start into a song on x86-64 with every call made both ways (`LP_NATIVE_CRYPTO=check`,
+    `LP_NATIVE_ZLIB=check`, `RS_NATIVE_7Z=check`): no difference.
+  - A start's 7-Zip archives take 0.75 s of CPU time in the place of 1.28 in the Mac game, and 0.80 in the place of 1.43
+    in Learn & Play. On an i7-7700 with Ubuntu 26.04, Learn & Play's title takes keys after 2.27 s instead of 2.49
+    ([PERFORMANCE.md](details/PERFORMANCE.md#zlib-aes-and-7-zip)).
+  - Not measured on a real arm64 PC. The Mac, iPhone and iPad keep the game's own until somebody has run the native ones
+    there ([Mac plan](../mac/details/PLAN.md#next-work), [Windows plan](../windows/details/PLAN.md#next-work)).
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

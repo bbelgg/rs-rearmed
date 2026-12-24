@@ -501,6 +501,11 @@ which the menus' films and libpng call; and libpng's `crc32`. They are all the w
   the native one has been tried there ([PLAN.md](details/PLAN.md#next-work)).
 - What is left of the game's zlib is the deflate side: the PNG writer's, and `compress2` when the native one can't.
 
+**Native 7-Zip** (`tools/ws7/recomp/overrides/mods/sevenzip.c`, on Linux, not released). The archives a start unpacks go
+through the LZMA SDK's decoder of today in the place of the game's of 2010, and zlib-ng's CRC-32. It is the Mac game's
+source on Linux too, on two hook points ([Linux design](../linux/DESIGN.md#libraries)). `RS_NATIVE_7Z=0` is the game's
+own decoder, `check` both. The Mac and iOS apps don't have it yet ([PLAN.md](details/PLAN.md#next-work)).
+
 **Native JSON** (`win-x86/shims/win32_json.c`, new in 1.24.0). The songs' manifests, the profile and the menus' data are
 JSON values in the game's memory. Most of what was left of the menus' pauses was the translated code that reads them.
 These of the game's functions now read the same values in place:

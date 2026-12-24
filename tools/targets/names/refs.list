@@ -664,3 +664,8 @@ efd_pool_tls_index        # data: the TLS index of a thread's lists
 string_assign             # (string, const char *begin, const char *end): the game's small string is that text
 string_append             # (string, const char *begin, const char *end): and has it added
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# the 7-Zip reader around sz_folder_decode (hooks.list): the tests' (linux/test/crypto_test.c, win-x86/test/natives_compare.c)
+sz_crc_table
+sz_open
+sz_extract
+sz_free

@@ -208,6 +208,11 @@ What each test checks:
   Off the Mac, a draw that samples the texture it draws into must have its texture barrier, which is counted. The case
   is the tuner's pattern, in a core profile and the legacy one. Draws that leave that texture bound to a unit they don't
   sample must have none (a GLSL program's, an ARB fragment program's, fixed function's).
+
+  `linux/test/tile_gl_test.c` checks what is left out for a tile-based chip (not released), three times:
+  `RS_GL_TILES=1`, `poison` and `0`. It draws quads that cover their target, and ones that don't by one thing each: a
+  number, a vertex, a viewport, a test, a discard. It counts what was given up and compares every pixel. The count alone
+  shows a depth given up in the middle of a pass, which only a Raspberry Pi's V3D draws wrong.
 - **Learn & Play's window** (new in 1.24.0): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
   `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, and the context handed
   between threads. It also has an X server of its own (`Xvfb`), which the test ends while the window is drawn. The game
@@ -217,7 +222,8 @@ What each test checks:
   (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac
   ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the
   runtime it links. It runs on the renderer's OpenGL backend with every call checked for an OpenGL error, and again with
-  anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It draws as
+  anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It runs twice more
+  with the rules for a tile-based chip (`RS_GL_TILES=1` and `poison`, not released). It draws as
   `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display.
 - **The videos' library** (not released): `make -C linux check-bink check-lp-bink`, also in `check`. They decode nine
   videos made up on the spot, by the Mac game's functions and by Learn & Play's, and compare every picture's hash with
@@ -1438,6 +1444,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |
+| `RS_GL_TILES=1`, `0` or `poison` | what a tile-based graphics chip need not load or store, given up on any chip, or on none (`linux/gl/tile_gl.c`, not released; by default on a Raspberry Pi's alone). `poison` fills it with magenta, and a depth with 0.5, first: magenta in the picture, or anything drawn otherwise than with `0`, is a mistake |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format. The lines have the seconds since the start where the Mac's have the frame, and there is no `FILE.draws`. Each content is saved to DIR. Textures of those hashes are drawn solid magenta. |
 | `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit; an OpenGL error check after every call (`check-gl` runs with it); counts; the load and every first error; the sources handed to `glShaderSource` |
 | `RS_GL_TRACE_DIR=DIR` and the rest of the Mac's frame tracer | compiled into libRSOpenGL, but nothing ends its frames here. An experiment that called its `rs_tr_frame_end` before each swap (`linux/src/shell.c`) traced the blank second ([LOG.md](LOG.md), 2026-12-10). |

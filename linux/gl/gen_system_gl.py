@@ -23,6 +23,8 @@ OWN = {"glGetString", "glGetIntegerv", "glBindVertexArrayAPPLE", "glGenVertexArr
        # picture_gl.c's too: what a draw samples (GLSL programs and their sampler units, ARB fragment programs)
        "glUseProgram", "glLinkProgram", "glProgramBinary", "glDeleteProgram", "glUniform1i", "glUniform1iv",
        "glBindProgramARB", "glProgramStringARB", "glDeleteProgramsARB",
+       # picture_gl.c's too: a buffer's contents given (tile_gl.c knows a full-screen draw by them)
+       "glBufferData", "glBufferSubData", "glUnmapBuffer",
        # render_gl.c's: the render API for mods (uploads find a texture's rule, draws take the mod's pixels)
        "glCompressedTexImage2D", "glTexSubImage2D", "glDrawArrays", "glDrawArraysInstancedARB", "glDrawElements",
        "glDrawElementsInstanced", "glDrawElementsInstancedARB"}

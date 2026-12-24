@@ -703,6 +703,19 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   are in place, and the render size is its back buffer's (`rs_system_gl_back_buffer`).
 
   `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
+- **What a tile-based graphics chip need not move** (`linux/gl/tile_gl.c`, not released). Such a chip draws a pass in
+  memory of its own. It reads every picture attached into that memory first and writes it back after, wanted or not.
+  Two rules tell it what nobody wants, only where that is certain, so the picture stays the same to the byte:
+  - A depth and stencil that a clear is about to cover whole are given up first (`glInvalidateFramebuffer`), when the
+    pass before used them with another picture.
+  - A target whose first draw covers all of it is cleared first, so that its old contents aren't read. That the draw
+    covers it is measured on the graphics chip, once, and holds while its program, numbers, vertices and size stay the
+    same.
+
+  They are on by default on a Raspberry Pi's V3D alone. What they add, about 1,000 calls to the driver a frame, nearly
+  all of them questions about OpenGL's state, would be for nothing on a PC. `RS_GL_TILES=1` turns them on for any chip
+  and `0` turns them off. `poison` fills what is given up with magenta first, so that a mistake shows on any chip. Only
+  one doesn't: a depth given up in the middle of a pass, which V3D alone draws wrong.
 - **Draws that sample the texture they draw into** have a texture barrier before them, where the Metal core samples a
   copy. The tuner blurs its peg's glow in place that way, twice a frame.
   - OpenGL leaves such a draw undefined. A driver that keeps a pass in tile memory (Mesa's asahi on an Apple M1) gives

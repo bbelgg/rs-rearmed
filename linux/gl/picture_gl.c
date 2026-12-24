@@ -41,6 +41,7 @@
 #include <GL/glext.h>
 
 #include "rsp_scale.h"
+#include "tile_gl.h"
 
 #define EXPORT __attribute__((visibility("default")))
 
@@ -292,7 +293,8 @@ typedef struct {
   int twin_stencil;               // and whether the depth's is the stencil's too
   unsigned twin_gen;              // g_twin_gen then
 } fbo_rec;
-enum { OTHER_COLOR = 1, OTHER_DEPTH = 2, OTHER_STENCIL = 4, OTHER_MORE = 8 };  // (a level, a cube's face, a second colour)
+// (a level, a cube's face, a second colour; and nothing else, but that it shows Learn & Play's back buffer)
+enum { OTHER_COLOR = 1, OTHER_DEPTH = 2, OTHER_STENCIL = 4, OTHER_MORE = 8, OTHER_SHOWN = 16 };
 static unsigned g_twin_gen;  // changes as a renderbuffer of ours is deleted, whose name the next may take
 
 typedef struct {
@@ -346,7 +348,7 @@ static GLint g_back_w, g_back_h;
 EXPORT void rs_system_gl_back_buffer(unsigned fbo, int w, int h) {
   g_back_w = w, g_back_h = h;
   fbo_rec *r = fbo_of(fbo, 1);
-  if (r) r->other |= OTHER_MORE;
+  if (r) r->other |= OTHER_SHOWN;
 }
 
 // The size the game renders at: the back buffer's, where there is one, else the window's surface, at the render scale
@@ -790,6 +792,48 @@ static int driver_extension(int major, const char *name) {
   return 0;
 }
 
+// tile_gl.c's: whether the driver is of version MAJOR.MINOR at least, or lists the extension
+int rs_picture_gl_has(int major, int minor, const char *extension) {
+  MESA_FN(get_string, const GLubyte *(*)(GLenum), "glGetString");
+  const char *version = (const char *)get_string(GL_VERSION);
+  int a = 0, b = 0;
+  if (version) sscanf(version, "%d.%d", &a, &b);
+  return a > major || (a == major && b >= minor) || driver_extension(a, extension);
+}
+
+int rs_picture_gl_samples_target(void) { return g_own_units && (g_own_units & sampled_units()); }
+
+void rs_picture_gl_window(GLint *w, GLint *h) {
+  *w = g_screen_w, *h = g_screen_h;
+  if (target_of(0)) return;  // (ours in the window's place)
+  EGLDisplay d = eglGetCurrentDisplay();
+  EGLSurface s = eglGetCurrentSurface(EGL_DRAW);
+  if (d == EGL_NO_DISPLAY || s == EGL_NO_SURFACE || !eglQuerySurface(d, s, EGL_WIDTH, w) ||
+      !eglQuerySurface(d, s, EGL_HEIGHT, h))
+    *w = *h = 0;
+}
+
+int rs_picture_gl_target(rs_tiles_target *t) {
+  memset(t, 0, sizeof *t);
+  if (g_on_twin || msaa_samples() > 1 || bound_fbo() != target_of(g_bound)) return 0;
+  if (!g_bound) return 1;
+  static int sizes = -1;  // (the driver can be asked a texture's size by its name)
+  if (sizes < 0) sizes = rs_picture_gl_has(4, 5, "GL_ARB_direct_state_access");
+  fbo_rec *r = fbo_of(g_bound, 0);
+  if (!r || !r->color || (r->other & ~OTHER_SHOWN)) return 0;
+  tex_rec *c = tex_of(r->color, 1);  // (made now: glTexImage2D says when it is another size)
+  if (!c || (!c->format && !sizes)) return 0;
+  if (!c->format) tex_query(r->color, c);
+  t->color = r->color, t->w = c->w, t->h = c->h;
+  if (!r->depth) return 1;
+  tex_rec *d = depth_of(r, 1);
+  if (!d || (!d->format && (r->depth_rb || !sizes))) return 0;
+  if (!d->format) tex_query(r->depth, d);
+  t->depth = r->depth, t->depth_rb = r->depth_rb, t->stencil = r->depth_stencil;
+  t->depth_w = d->w, t->depth_h = d->h;
+  return 1;
+}
+
 // render_gl.c's, before a draw with g_own_units set: a barrier when the draw samples one of those units. The barrier
 // is looked for once, at the first such draw: OpenGL 4.5 has it, and below that the extensions are asked.
 void rs_picture_gl_own_target(void) {
@@ -832,12 +876,14 @@ EXPORT void glLinkProgram(GLuint program) {
   MESA_FN(real, void (*)(GLuint), "glLinkProgram");
   real(program);
   glsl_linked(program, 0);
+  if (RS_TILES) rs_tiles_linked(program, 0);
 }
 
 EXPORT void glProgramBinary(GLuint program, GLenum format, const void *binary, GLsizei length) {
   MESA_FN(real, void (*)(GLuint, GLenum, const void *, GLsizei), "glProgramBinary");
   real(program, format, binary, length);
   glsl_linked(program, 1);
+  if (RS_TILES) rs_tiles_linked(program, 1);
 }
 
 // (one in use stays in use until another is: its record is kept until the name is linked again)
@@ -871,6 +917,7 @@ EXPORT void glProgramStringARB(GLenum target, GLenum format, GLsizei len, const 
   real(target, format, len, string);
   arb_rec *r = target == GL_FRAGMENT_PROGRAM_ARB ? arb_of(g_arb_bound, 1) : NULL;
   if (r) r->known = string && len >= 0 && arb_units(string, len, &r->units);
+  if (RS_TILES) rs_tiles_arb(target, string, len);
 }
 
 // (a bound one deleted leaves the default program, 0, bound in its place)
@@ -896,6 +943,7 @@ EXPORT void glBindFramebuffer(GLenum target, GLuint framebuffer) {
   g_bound = framebuffer;
   own_units();
   real(GL_FRAMEBUFFER, target_of(framebuffer));
+  if (RS_TILES) rs_tiles_fresh = 1;
   fbo_rec *r = fbo_of(framebuffer, 0);
   if (!r || !r->by_status) begin_pass(framebuffer);
 }
@@ -912,6 +960,7 @@ EXPORT GLenum glCheckFramebufferStatus(GLenum target) {
 
 EXPORT void glClear(GLbitfield mask) {
   MESA_FN(real, void (*)(GLbitfield), "glClear");
+  if (RS_TILES) rs_tiles_clear(mask);
   fbo_rec *r = !g_on_twin && g_bound ? twinnable(g_bound) : NULL;
   if (r) {
     // a clear of all of a target makes its twin as good as the target: when that leaves both up to date, the
@@ -983,6 +1032,7 @@ EXPORT void glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum text
   if (!r) return;
   attached(r, attachment, texture, 0, textarget == GL_TEXTURE_2D && level == 0);
   own_units();
+  if (RS_TILES) rs_tiles_fresh = 1;
   if (texture) {
     tex_rec *t = tex_of(texture, 1);
     if (t && !r->by_status) t->format = 0, t->valid = 0;  // asked of the driver again when a twin is made
@@ -998,6 +1048,7 @@ EXPORT void glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum r
   fbo_rec *r = fbo_of(g_bound, 1);
   if (r) attached(r, attachment, rb, 1, attachment != GL_COLOR_ATTACHMENT0);  // (a colour is a texture)
   own_units();
+  if (RS_TILES) rs_tiles_fresh = 1;
 }
 
 EXPORT void glRenderbufferStorage(GLenum target, GLenum internal, GLsizei w, GLsizei h) {
@@ -1080,6 +1131,27 @@ EXPORT void glTexImage2D(GLenum target, GLint level, GLint internal, GLsizei w, 
   rs_render_gl_image(g_bound_2d[unit], internal, w, h, format, type, data);
 }
 
+
+// A buffer's contents given, for tile_gl.c (which only then asks which buffer it is). A mapped one's count when it is
+// unmapped, whoever mapped it (Learn & Play's layer maps its dynamic ones itself).
+EXPORT void glBufferData(GLenum target, GLsizeiptr size, const void *data, GLenum usage) {
+  MESA_FN(real, void (*)(GLenum, GLsizeiptr, const void *, GLenum), "glBufferData");
+  real(target, size, data, usage);
+  if (RS_TILES) rs_tiles_buffer(target);
+}
+
+EXPORT void glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const void *data) {
+  MESA_FN(real, void (*)(GLenum, GLintptr, GLsizeiptr, const void *), "glBufferSubData");
+  real(target, offset, size, data);
+  if (RS_TILES) rs_tiles_buffer(target);
+}
+
+EXPORT GLboolean glUnmapBuffer(GLenum target) {
+  MESA_FN(real, GLboolean (*)(GLenum), "glUnmapBuffer");
+  GLboolean kept = real(target);
+  if (RS_TILES) rs_tiles_buffer(target);
+  return kept;
+}
 
 // What a draw samples by fixed function or an ARB fragment program, on or off (above)
 static void sampling_on(GLenum cap, int on) {

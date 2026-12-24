@@ -519,6 +519,13 @@ Being looked into, with no promise of if or when:
     ([Linux](../../linux/DESIGN.md#renderer)).
   - Here the same would go in front of Apple's OpenGL, in `rsgl.c`'s GL backend or a library like Linux's.
     `rs_gfx.c` already takes the API from the system library where it has one.
+- **What a tile-based graphics chip need not move**: Apple's chips draw a pass in memory of their own, as a Raspberry
+  Pi's does. The Metal core stores every picture of a pass, wanted or not, and loads each that isn't cleared
+  (`mtl_draw.m`). On Linux a depth that a clear is about to cover, and a target that a draw is about to cover, are given
+  up first (`linux/gl/tile_gl.c`, not released).
+  That took 3 to 6% off a frame on a Raspberry Pi 5
+  ([Linux](../../linux/details/PERFORMANCE.md#a-raspberry-pi-5)). Here it would be the load and store actions of the
+  core's passes, for Learn & Play too. Not measured.
 - **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports. So a report
   that waits on a lock another thread holds still ends the process ([Linux log](../../linux/LOG.md), 2026-12-11).
   - The app's `crash_handler` (`tools/ws7/recomp/app/rc_main.c`) writes its lines with `write` alone. Then it writes a

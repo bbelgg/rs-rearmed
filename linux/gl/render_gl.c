@@ -46,6 +46,7 @@
 
 #include "rs_hash.h"
 #include "rs_render.h"
+#include "tile_gl.h"
 
 #define EXPORT __attribute__((visibility("default")))
 
@@ -603,39 +604,44 @@ static void draw_end(void) {
 }
 
 // A draw: as it is with no rule's texture bound (one test); else skipped when hidden, or drawn with ours in place.
-// One that samples the target it draws into has a texture barrier first (picture_gl.c).
-#define DRAW(call)                                \
-  do {                                            \
-    if (g_own_units) rs_picture_gl_own_target();  \
-    if (!g_rule_units) {                          \
-      call;                                       \
-      return;                                     \
-    }                                             \
-    if (!draw_begin()) call;                      \
-    draw_end();                                   \
+// One that samples the target it draws into has a texture barrier first (picture_gl.c), and the first drawn into a
+// target may have it cleared (tile_gl.c, which is told of it by what follows CALL).
+#define DRAW(call, ...)                                 \
+  do {                                                  \
+    if (g_own_units) rs_picture_gl_own_target();        \
+    if (!g_rule_units) {                                \
+      if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);   \
+      call;                                             \
+      return;                                           \
+    }                                                   \
+    if (!draw_begin()) {                                \
+      if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);   \
+      call;                                             \
+    }                                                   \
+    draw_end();                                         \
   } while (0)
 
 EXPORT void glDrawArrays(GLenum mode, GLint first, GLsizei count) {
   MESA_FN(real, void (*)(GLenum, GLint, GLsizei), "glDrawArrays");
-  DRAW(real(mode, first, count));
+  DRAW(real(mode, first, count), 1, mode, first, count, 0, NULL);
 }
 
 EXPORT void glDrawArraysInstancedARB(GLenum mode, GLint first, GLsizei count, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLint, GLsizei, GLsizei), "glDrawArraysInstancedARB");
-  DRAW(real(mode, first, count, instances));
+  DRAW(real(mode, first, count, instances), 0, mode, first, instances > 0 ? count : 0, 0, NULL);
 }
 
 EXPORT void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *), "glDrawElements");
-  DRAW(real(mode, count, type, indices));
+  DRAW(real(mode, count, type, indices), 1, mode, 0, count, type, indices);
 }
 
 EXPORT void glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *, GLsizei), "glDrawElementsInstanced");
-  DRAW(real(mode, count, type, indices, instances));
+  DRAW(real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
 }
 
 EXPORT void glDrawElementsInstancedARB(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *, GLsizei), "glDrawElementsInstancedARB");
-  DRAW(real(mode, count, type, indices, instances));
+  DRAW(real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
 }

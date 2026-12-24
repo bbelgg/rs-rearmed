@@ -3,7 +3,9 @@
 // The whole window is reserved PROT_NONE at start and committed in pieces: each image at its
 // preferred base, and an arena for everything else the guest may point to (stacks, TEBs, heap
 // blocks, the import areas). The first 64 KB stay unmapped, so a null pointer still faults. The
-// arena steps over the images inside its range (Microsoft's DLLs prefer 0x78000000 and up).
+// arena steps over the images inside its range (Microsoft's DLLs prefer 0x78000000 and up). 64 KB on
+// either side of the window are kept free with it: an address the translated code computes without
+// the wrap at 4 GB (rc32_gen.h, RC_MR) faults there, as the wrapped one would.
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -13,6 +15,7 @@
 #include "rc32.h"
 
 #define WINDOW (1ull << 32)
+#define EDGE 0x10000u  // (a whole number of pages: they have 4, 16 or 64 KB)
 // The arena: above the usual image bases (0x400000, DLLs at 0x10000000..0x3fffffff) and below
 // the top of the space a 32-bit large-address-aware process would see.
 #define ARENA_LO 0x50000000u
@@ -30,13 +33,13 @@ static int nreserved;
 
 int rc32_mem_init(void) {
   if (rc_mem) return 0;
-  void *p = mmap(0, WINDOW, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+  void *p = mmap(0, WINDOW + 2 * EDGE, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
   if (p == MAP_FAILED) {
     fprintf(stderr, "rc32: cannot reserve the 4 GB guest window (errno %d)\n", errno);
     return -1;
   }
-  rc_mem = p;
-  rc_slide = (uint64_t)(uintptr_t)p;
+  rc_mem = (uint8_t *)p + EDGE;
+  rc_slide = (uint64_t)(uintptr_t)rc_mem;
   return 0;
 }
 

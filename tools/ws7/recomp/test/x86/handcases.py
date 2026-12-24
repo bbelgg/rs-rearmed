@@ -344,6 +344,79 @@ CASES = [
         pop esi
         ret
     """),
+    # a size the compiler knows (runtime/rc32_gen.h: rc32_copy): apart, over its source from below and from above (which
+    # repeats what it has just written), and onto itself
+    ("str_movs_known", """
+        push esi
+        push edi
+        mov esi, ecx
+        lea edi, [ecx+0x300]
+        mov ecx, 9
+        rep movsd
+        lea esi, [edx+0x40]
+        lea edi, [edx+0x38]
+        mov ecx, 16
+        rep movsd
+        lea esi, [edx+0x80]
+        lea edi, [edx+0x88]
+        mov ecx, 12
+        rep movsd
+        lea esi, [edx+0x100]
+        mov edi, esi
+        mov ecx, 4
+        rep movsd
+        lea esi, [edx+0x120]
+        lea edi, [edx+0x141]
+        mov ecx, 33
+        rep movsb
+        mov eax, edi
+        sub eax, edx
+        pop edi
+        pop esi
+        ret
+    """),
+    ("str_stos_known", """
+        push edi
+        xor eax, eax
+        lea edi, [edx+0x20]
+        mov ecx, 9
+        rep stosd
+        mov eax, 0x01020304
+        mov ecx, 5
+        rep stosd
+        mov ecx, 7
+        rep stosb
+        mov eax, edi
+        sub eax, edx
+        pop edi
+        ret
+    """),
+    # --- addresses: a register plus an offset at either end of what RC_MR takes (xlat/x86_32.py: FIELD_LO, FIELD_HI), one
+    # past it, and an index below zero, which wraps
+    ("mem_fields", """
+        mov eax, dword ptr [ecx+0x7ffc]
+        add eax, dword ptr [ecx+0x7fff]
+        add eax, dword ptr [ecx+0x8000]
+        lea edx, [ecx+0x8040]
+        xor eax, dword ptr [edx-0x8000]
+        add eax, dword ptr [edx-0x8001]
+        mov dword ptr [edx-0x7ffc], eax
+        mov word ptr [edx-0x8002], ax
+        add al, byte ptr [edx-1]
+        mov ecx, -3
+        add eax, dword ptr [edx+ecx*4]
+        mov ecx, -0x10
+        sub eax, dword ptr [edx+ecx+0x20]
+        movups xmm0, xmmword ptr [edx-0x7ff0]
+        ret
+    """),
+    # a sum outside 4 GB: the wrapped address is in the first 64 KB or the last 256 MB, which nothing maps, and the one that
+    # isn't wrapped beside the window. A fault either way
+    ("mem_below_zero", "mov ecx, 0x10\n mov eax, dword ptr [ecx-0x20]\n ret"),
+    ("mem_past_4gb", "mov ecx, 0xfffffff0\n mov eax, dword ptr [ecx+0x7ff0]\n ret"),
+    ("mem_store_below_zero", "mov ecx, 0x7ff0\n mov dword ptr [ecx-0x8000], ecx\n ret"),
+    ("mem_push_at_zero", "xor esp, esp\n push eax\n mov esp, ebp\n ret"),
+    ("mem_pop_at_the_top", "mov esp, 0xfffffffc\n pop eax\n mov esp, ebp\n ret"),
     ("str_scas", """
         push edi
         mov edi, ecx

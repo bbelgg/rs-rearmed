@@ -55,6 +55,24 @@ int _setjmp(void *) __attribute__((returns_twice));
 
 // host address of guest address g
 #define RC_M(g) (M_ + (uint64_t)(uint32_t)(g))
+// ... of a register r (its local, always zero-extended) plus a field's small offset d: one addressing mode on x86-64, and
+// on arm64 one sum for all the fields of an object. It doesn't wrap at 4 GB, as the guest's address does. A sum that would
+// is an access that faults either way: the guest's lands in its first 64 KB or its last 256 MB, which nothing maps
+// (rc32_mem.c), and this one in the 64 KB kept free on either side of the window (Translator32.ea has the bounds of d).
+// A translation made on a Mac has RC32_WRAP, the wrapped sum (xlat/spills.py: NEW_FORMS)
+#ifdef RC32_WRAP
+#define RC_MR(r, d) RC_M((uint32_t)(r) + (uint32_t)(d))
+#else
+#define RC_MR(r, d) (M_ + (r) + (uint64_t)(int64_t)(int32_t)(d))
+#endif
+
+// `rep movs` from s to d, host addresses, d not inside what is copied: n bytes at once. Upwards, so that a copy down over
+// its own source is as the instruction's (memmove). The game's are mostly a matrix or another small structure: a size the
+// compiler knows, and then it is a few loads and stores in place
+static inline __attribute__((always_inline)) void rc32_copy(uint64_t d, uint64_t s, uint32_t n) {
+  if (__builtin_constant_p(n) && n <= 128 && s - d >= n) memcpy((void *)(uintptr_t)d, (const void *)(uintptr_t)s, n);
+  else memmove((void *)(uintptr_t)d, (const void *)(uintptr_t)s, n);
+}
 
 // The guest's registers are locals of a generated function, and rc_ctx's between functions: a function loads the ones
 // it names at its entry and after a call, and stores the ones it wrote before a call and at its end (xlat/spills.py).
@@ -67,7 +85,7 @@ int _setjmp(void *) __attribute__((returns_twice));
 // (`pop eax; ret` in a callee). On a mismatch the caller returns at once (the registers are in
 // rc_ctx already), and so on up, until the frame whose call site the guest returned to: what the
 // guest does. A native -> guest call (rc32_call) fails when its sentinel does not come back.
-#define RC32_RET_SAVE() (c->ret_to = RC_LDS(uint32_t, RC_M(rsp)))
+#define RC32_RET_SAVE() (c->ret_to = RC_LDS(uint32_t, RC_MR(rsp, 0)))
 // Flags across a call whose caller reads them after it (Translator32.flag_callees): out before the
 // call and at the callee's `ret`, in at the callee's entry and after the call.
 #define RC32_FLAGS_OUT() (c->ret_flags = (uint32_t)rc_flags_pack(cf, pf, zf, sf, of))

@@ -403,6 +403,10 @@ an override is `N_<addr>` in the override module, and the hooks run around that.
 
 - Capstone `CS_MODE_32`. A memory operand is `RC_M(guest) = rc_mem + (uint32_t)guest`, so the cast does the address
   wrap. `lea` and address arithmetic wrap at 32 bits. `FS:` operands address the per-thread TEB (`c->fs`).
+- **A register plus an offset** of up to 32 KB, which most operands are, is `RC_MR(register, offset)`: the sum without
+  the cast, one addressing mode of the processor's instead of two or three instructions. Where the guest's sum would
+  wrap, both forms fault: the guest's in its first 64 KB or its last 256 MB, this one in the 64 KB that
+  `rc32_mem.c` keeps free on either side of the window.
 - Stack slots are 4 bytes. `call` pushes a 32-bit return address, and `ret N` adds `4 + N` to `esp`. Inside
   translated code, the split between caller and callee of `stdcall`, `thiscall` and `fastcall` needs nothing more.
 - `call/jmp [IAT slot]` goes to the import's thunk, `I_<slot>`. Any other indirect transfer goes through `RC32_ICALL`:
@@ -525,6 +529,14 @@ by a known amount, so `ST(k)` becomes a C local, named after its register relati
 start of the run. `c->fpu` is read at the start of the run and written at the end. Between runs the state is as it
 always was. Only a register the run leaves empty isn't written. Without this, every `ST(k)` is reloaded after each
 guest access, because that access's fence has a memory clobber.
+### The Mac's forms
+
+A translation made on a Mac, for the iPhone and the iPad too, still has the wrapped address (`RC32_WRAP` in
+`rc32_gen.h`).
+
+That is until a game has been built and run there with the new forms
+([Windows plan](../windows/details/PLAN.md#next-work)). `RC_FORMS=new` at the translation makes the new ones there, and
+`RC_FORMS=old` the Mac's anywhere (`xlat/spills.py`, `NEW_FORMS`).
 
 ### Conventions
 

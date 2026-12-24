@@ -7,7 +7,9 @@ emit_int / emit_sse / jumptab is shared, only what depends on the mode is overri
   * decoding: Capstone in CS_MODE_32, from a PE image (xlat/pe.py);
   * memory: a guest address is 32 bits and memory is the 4 GB window, so an operand's host
     address is RC_M(guest) = rc_mem + (uint32_t)guest (runtime/rc32_gen.h). `lea` and every
-    address computation wrap at 32 bits; FS:-relative operands add the thread's TEB (c->fs);
+    address computation wrap at 32 bits; FS:-relative operands add the thread's TEB (c->fs).
+    A register plus a small offset, which most operands are, is RC_MR(register, offset): what
+    would wrap there faults on either side of the window (ea);
   * the stack: 4-byte slots, return addresses are guest addresses, `ret N` removes the
     callee-cleaned arguments of stdcall/thiscall/fastcall functions (the convention needs no
     other handling inside translated code: the caller pushes, the callee pops, as on x86);
@@ -54,6 +56,7 @@ from .emit_x87 import X87Mixin, x87_runs
 from .pe import SCN_WRITE, Image
 
 M32 = 0xffffffff
+FIELD_LO, FIELD_HI = -0x8000, 0x7fff   # the offsets RC_MR takes: with an operand's size well inside rc32_mem.c's 64 KB on either side
 JCC = {"j" + c for c in COND}
 INTERLOCKED = {"kernel32.dll!InterlockedIncrement": "1", "kernel32.dll!InterlockedDecrement": "-1"}
 FLAG_KEEPING = {"mov", "lea", "push", "wait", "fwait", "fnstcw", "fstcw", "nop"}   # between a call and the jump that reads its flags
@@ -424,7 +427,19 @@ class Translator32(X87Mixin, core.Translator):
             return "RC_M(c->fs + %s)" % self.gea(i, op)
         if seg not in (None, "ds", "es", "ss", "cs"):
             raise Unsupported("segment %s at 0x%x" % (seg, i.address))
+        if m.base and not m.index:
+            d = m.disp & M32
+            if FIELD_LO <= d - ((d >> 31) << 32) <= FIELD_HI:
+                return self.field(self.reg(i, m.base)[0], d)
         return "RC_M(%s)" % self.gea(i, op)
+
+    @staticmethod
+    def field(r, d=0):
+        """Host address of register r plus the small offset d (two's complement: a displacement as the edits compare it,
+        inner.py). Every general register's local is zero-extended (what writes one casts, and a fill loads 32 bits),
+        and esp stays so without a cast where a push or pop is: a push below address 0 faults, and what a pop reads
+        lies below 4 GB."""
+        return "RC_MR(%s, %s)" % (r, "0x%xu" % (d & M32) if d else "0")
 
     def read_only(self, op):
         """A fixed address in a section nothing writes (a constant of .rdata, a table of them with a
@@ -702,7 +717,7 @@ class Translator32(X87Mixin, core.Translator):
         raise Unsupported("%s %s at 0x%x" % (m, i.op_str, i.address))
 
     def push4(self, v):
-        return "rsp = (uint32_t)(rsp - 4); RC_STS(uint32_t, RC_M(rsp), %s);" % v
+        return "rsp = rsp - 4; RC_STS(uint32_t, RC_MR(rsp, 0), %s);" % v
 
     def ret_other(self, ret):
         """After a call: the callee returned to another address than ret (rc32_gen.h)."""
@@ -733,13 +748,13 @@ class Translator32(X87Mixin, core.Translator):
             n = (ops[0].imm & 0xffff) if ops else 0
             if self.entry in self.flag_callees:
                 out.append("RC32_FLAGS_OUT();")
-            out.append("%sRC32_RET_SAVE(); rsp = (uint32_t)(rsp + %d); %sSPILL_RET(); return;" % (self.relax_exit(), 4 + n, self.leave_fn()))
+            out.append("%sRC32_RET_SAVE(); rsp = rsp + %d; %sSPILL_RET(); return;" % (self.relax_exit(), 4 + n, self.leave_fn()))
             return True
         if m == "jmp" and ops[0].type != x86.X86_OP_IMM:
             slot = self.iat_slot(i, ops[0])
             if slot is not None:
                 self.imports_used.add(slot)
-                out.append("/* %s (tail) */ RC32_RET_SAVE(); rsp = (uint32_t)(rsp + 4); %sSPILL(); %s%x(c); FILL(); SPILL_RET(); return;"
+                out.append("/* %s (tail) */ RC32_RET_SAVE(); rsp = rsp + 4; %sSPILL(); %s%x(c); FILL(); SPILL_RET(); return;"
                            % (self.imports[slot], self.leave_fn(), self.thunk_prefix, slot))
                 return True
             tgt = self.rd(i, ops[0], 4)
@@ -792,7 +807,7 @@ class Translator32(X87Mixin, core.Translator):
                     # the function's own compare; with the right cookie it only returns, leaving the return
                     # address it was called with below esp, and its flags are its own as after any call
                     out.append("if (__builtin_expect((uint32_t)rcx != %s(uint32_t, RC_M(0x%xu)), 0)) { %s %s %s } "
-                               "else { RC_STS(uint32_t, RC_M((uint32_t)(rsp - 4)), 0x%xu); }"
+                               "else { RC_STS(uint32_t, RC_MR(rsp, -4), 0x%xu); }"
                                % ("RC_LDR" if self.relaxed else "RC_LD", cookie, self.push4("0x%xu" % ret), self.call_internal(t), self.ret_other(ret), ret))
                     return True
                 if not flags and not self.in_edit and not self.relaxed and self.inline_body(t):
@@ -807,7 +822,7 @@ class Translator32(X87Mixin, core.Translator):
                 # stdcall, one argument; what the call leaves in ecx and edx is unspecified
                 add = INTERLOCKED.get(self.imports[slot]) if self.inline_interlocked else None
                 if add:
-                    out.append("/* %s */ { uint32_t p = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4); "
+                    out.append("/* %s */ { uint32_t p = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4; "
                                "rax = (uint32_t)__atomic_add_fetch((int32_t *)(uintptr_t)RC_M(p), %s, __ATOMIC_SEQ_CST); }"
                                % (self.imports[slot], add))
                     return True
@@ -915,7 +930,7 @@ class Translator32(X87Mixin, core.Translator):
             if ops[0].type == x86.X86_OP_REG and i.reg_name(ops[0].reg) in ("cs", "ds", "es", "ss", "fs", "gs"):
                 out.append(self.push4("0x%xu" % {"fs": 0x3b, "cs": 0x23}.get(i.reg_name(ops[0].reg), 0x2b)))
             elif n == 2:
-                out.append("{ uint16_t v = %s; rsp = (uint32_t)(rsp - 2); RC_STS(uint16_t, RC_M(rsp), v); }"
+                out.append("{ uint16_t v = %s; rsp = (uint32_t)(rsp - 2); RC_STS(uint16_t, RC_MR(rsp, 0), v); }"
                            % self.rd(i, ops[0], 2))
             else:
                 out.append("{ uint32_t v = %s; %s }" % (self.rd(i, ops[0], 4), self.push4("v")))
@@ -924,14 +939,14 @@ class Translator32(X87Mixin, core.Translator):
             if ops[0].type == x86.X86_OP_REG and i.reg_name(ops[0].reg) in ("ds", "es", "ss", "fs", "gs"):
                 out.append("rsp = (uint32_t)(rsp + 4);")
             elif ops[0].size == 2:
-                out.append("{ uint64_t v = RC_LDS(uint16_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 2); %s }"
+                out.append("{ uint64_t v = RC_LDS(uint16_t, RC_MR(rsp, 0)); rsp = rsp + 2; %s }"
                            % self.wr(i, ops[0], "v"))
             else:
-                out.append("{ uint64_t v = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4); %s }"
+                out.append("{ uint64_t v = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4; %s }"
                            % self.wr(i, ops[0], "v"))
             return True
         if m == "leave":
-            out.append("rsp = rbp; rbp = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4);")
+            out.append("rsp = rbp; rbp = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4;")
             return True
         if m == "enter":
             size, lvl = ops[0].imm & 0xffff, ops[1].imm & 31
@@ -949,8 +964,8 @@ class Translator32(X87Mixin, core.Translator):
                                         "(uint32_t)rbp", "(uint32_t)rsi", "(uint32_t)rdi")))
             return True
         if m in ("popal", "popad"):
-            ld = lambda k: "RC_LDS(uint32_t, RC_M(rsp + %d))" % (4 * k)
-            out.append("rdi = %s; rsi = %s; rbp = %s; rbx = %s; rdx = %s; rcx = %s; rax = %s; rsp = (uint32_t)(rsp + 32);"
+            ld = lambda k: "RC_LDS(uint32_t, %s)" % self.field("rsp", 4 * k)
+            out.append("rdi = %s; rsi = %s; rbp = %s; rbx = %s; rdx = %s; rcx = %s; rax = %s; rsp = rsp + 32;"
                        % tuple(ld(k) for k in (0, 1, 2, 4, 5, 6, 7)))
             return True
         if m in ("pushfd", "pushf"):
@@ -960,7 +975,7 @@ class Translator32(X87Mixin, core.Translator):
                        % self.push4("f"))
             return True
         if m in ("popfd", "popf"):
-            out.append("{ uint32_t f = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4); "
+            out.append("{ uint32_t f = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4; "
                        "cf = f & 1; pf = (f >> 2) & 1; zf = (f >> 6) & 1; sf = (f >> 7) & 1; df = (f >> 10) & 1; "
                        "of = (f >> 11) & 1; eflags_other = f & 0x3ff138u; }")   # 0x3ff138: EFLAGS less modelled/pack bits
             # the trap flag: a single-step exception (raised here, not after the next instruction;
@@ -1046,13 +1061,13 @@ class Translator32(X87Mixin, core.Translator):
         cond = ""
         if kind in ("scas", "cmps") and rep:
             cond = " if (!zf) break;" if pfx in ("rep", "repe", "repz") else " if (zf) break;"
-        S, D = "RC_M(rsi)", "RC_M(rdi)"
+        S, D = self.field("rsi"), self.field("rdi")
         if kind == "movs":
             one = "RC_ST(%s, %s, RC_LD(%s, %s)); %s %s" % (ct, D, ct, S, adv("rsi"), adv("rdi"))
             if rep:
-                out.append("{ uint32_t len = (uint32_t)rcx * %d; if (!df && (uint32_t)(rdi - rsi) >= len && "
-                           "(uint64_t)rsi + len <= 0x100000000ull && (uint64_t)rdi + len <= 0x100000000ull) { RC_FENCE_ST(); "
-                           "memmove((void *)(uintptr_t)%s, (const void *)(uintptr_t)%s, len); RC_FENCE_LD(); rsi = (uint32_t)(rsi + len); "
+                # (a copy that runs past 4 GB faults on its way there, wrapped or not: nothing maps the last 256 MB)
+                out.append("{ uint32_t len = (uint32_t)rcx * %d; if (!df && (uint32_t)(rdi - rsi) >= len) { RC_FENCE_ST(); "
+                           "rc32_copy(%s, %s, len); RC_FENCE_LD(); rsi = (uint32_t)(rsi + len); "
                            "rdi = (uint32_t)(rdi + len); rcx = 0; } else while ((uint32_t)rcx) { %s rcx = (uint32_t)(rcx - 1); } }"
                            % (n, D, S, one))
             else:
@@ -1061,8 +1076,8 @@ class Translator32(X87Mixin, core.Translator):
             one = "RC_ST(%s, %s, v); %s" % (ct, D, adv("rdi"))
             if rep:
                 fast = "1" if n == 1 else "v == 0"
-                out.append("{ %s v = (%s)rax; uint32_t len = (uint32_t)rcx * %d; if (!df && (%s) && "
-                           "(uint64_t)rdi + len <= 0x100000000ull) { RC_FENCE_ST(); memset((void *)(uintptr_t)%s, (int)(uint8_t)v, len); "
+                out.append("{ %s v = (%s)rax; uint32_t len = (uint32_t)rcx * %d; if (!df && (%s)) { "
+                           "RC_FENCE_ST(); memset((void *)(uintptr_t)%s, (int)(uint8_t)v, len); "
                            "rdi = (uint32_t)(rdi + len); rcx = 0; } else while ((uint32_t)rcx) { %s rcx = (uint32_t)(rcx - 1); } }"
                            % (ct, ct, n, fast, D, one))
             else:

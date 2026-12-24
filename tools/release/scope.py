@@ -128,8 +128,9 @@ LINUX_RUN = ("an unattended run on x86-64 Linux of each game the change reaches,
 # hand
 LINUX_ARM64_BUILD = ("the arm64 AppImage's make check, mac-check and rt64_test in it (tools/release/linux.sh aarch64, "
                      "the Release workflow's arm64 job, or the Tests workflow's for a push's last commit); by hand, "
-                     "mac-init-check and mac-video-check on a build of the game (linux/install/mac_build_linux.py), on "
-                     "arm64 Linux or with a cross compiler and qemu-user (docs/linux/TESTING.md, The recompiler)")
+                     "mac-init-check, mac-libraries-check and mac-video-check on a build of the game "
+                     "(linux/install/mac_build_linux.py), on arm64 Linux or with a cross compiler and qemu-user "
+                     "(docs/linux/TESTING.md, The recompiler)")
 LINUX_ARM64_RUN = ("an unattended run on arm64 Linux of each game the change reaches, from a home its setup made "
                    "(docs/linux/TESTING.md, Unattended runs)")
 
@@ -299,6 +300,13 @@ RULES = {
     "tools/ws7/recomp/runtime/rc_mods_known.inc": rule(ALL, build=ALL, run=ALL, suites=("mods", "hooks")),
     # (the Mac apps' word to the player about one of those; Linux's is linux/install/rs_mods.py's)
     "tools/ws7/recomp/app/rc_mods_tell.h": rule(BOTH, build=BOTH, run=BOTH),
+    # (the Mac app's override modules that its arm64 Linux build has too, and the x86-64 one another way:
+    # linux/src/libraries.c; linux/mac/mac.mk)
+    **{"tools/ws7/recomp/overrides/" + f: rule(ALL, build=BOTH + (LINUX_ARM64,), run=BOTH + (LINUX_ARM64,),
+                                               suites=RECOMP + ("targets",))
+       for f in ("gen/lua.c", "gen/lua_adapters.h", "gen/png.c", "gen/png_adapters.h", "gen/jpeg.c", "gen/jpeg_adapters.h",
+                 "gen/efd.c", "gen/efd_adapters.h", "gen/efd_qi.c", "gen/efd_qi_adapters.h", "src/png_glue.c",
+                 "src/png_glue.h", "src/jpeg_glue.h", "src/efd_glue.c", "src/dsp_glue.c")},
     # (the built-in fixes: their sources also name the mid points the Linux design counts as theirs,
     # linux/test_import_census.py)
     "tools/ws7/recomp/overrides/mods/": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "linux")),
@@ -421,6 +429,10 @@ RULES = {
     # points' tests)
     **{"shims/game/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.game", "hooks"])
        for f in ("include/rs_crypto.h", "src/crypto_aes.c", "src/crypto_internal.h")},
+    # (the engine's foundation, which arm64's has too: linux/mac/mac.mk's efd and efd_qi)
+    **{"shims/game/" + f: rule(MAC_GAME, build=(MAC, LINUX_ARM64), run=(MAC, LINUX_ARM64), suites=["ct.game"])
+       for f in ("include/rs_efd.h", "include/rs_game.h", "src/efd_internal.h", "src/ak_hash.c", "src/efd_log.c",
+                 "src/efd_id.c", "src/efd_util.c", "src/efd_fixedstring.cpp", "src/efd_msghelper.cpp")},
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h", "jpeg_cases.h", "lua_api_cases.h", "lua_cases.h", "lua_drive.h",
                  "picture_loaders.h", "png_cases.h", "vectors.h")},

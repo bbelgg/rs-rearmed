@@ -14,7 +14,12 @@
 #   make -C linux mac-video-check MAC_BUILD=WORK RS_GAME_DIR=GAME NATIVE=PROGRAM
 #                            some of the game's own videos decoded by that program and by x86-64's (NATIVE, RAD's code
 #                            as it is, or VIDEO_LINES, a folder of its lines), frame by frame (video_test.py)
-# arm64's make check runs all four; each says what it could not run (no image, no build of the game, no videos).
+#   make -C linux mac-libraries-check MAC_BUILD=WORK ANSWERS=FILE
+#                            the libpng, libjpeg-turbo and Lua in the game's place, called by the game's own translated
+#                            code (../test/libraries_test.c), held to the answers of the game's own, which x86-64's
+#                            test keeps in FILE (build/linux/libraries_test IMAGE --write FILE)
+# arm64's make check runs all five; each says what it could not run (no image, no build of the game, no videos, no
+# answers).
 #
 # mac-host.o is one `ld -r` of x86-64's program with its loader swapped (src/main.c, src/imports.c, the Darwin layer,
 # the shell and its seam, the sound, the network guard, compat; src/translated.c in the place of loader.c, patch.c and
@@ -27,17 +32,50 @@ ifeq ($(ARCH),aarch64)
 ifneq ($(SDL_LIBS),)
 MACO = $(OUT)/mac
 MACDIR = $(OUT)/mac-game
-# The override modules, as the x86-64 program has them (linux/Makefile), each from its own sources: `zlib` over
-# zlib-ng; `crypto` whole, in the form the Mac's fixes build has (crypto_mods: the DSA check's adapter under the name
-# the fixes' sng_verify calls, rs_crypto_dsa_verify, with shims/game's crypto); `online`, the game never calls home;
-# `audio`, the queue's reader and the sink's ring, the Mac's own, and the sound engine's thread, Linux's
-# (src/audio_glue.c); `mods`, the built-in fixes, with the LZMA SDK's decoder for one of them; and `hooks`, the hook
-# points, which the translation wraps (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. The Mac's others
-# (lua, png, jpeg, efd, efd_qi, dsp) are left to the translation for now: they are for speed, not needed.
-MAC_MODULES = zlib crypto online audio mods hooks
-MAC_OV_OBJ = $(ZLIB_OBJ) $(CRYPTO_OBJ) $(OUT)/native/online.o $(OUT)/native/online_glue.o $(OUT)/native/online_stub.o \
-    $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o \
-    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o) $(LZMA_OBJ)
+# The override modules, all the Mac's app has and in its order (build-m4.sh), each from its own sources: `zlib` over
+# zlib-ng; `lua`, `png` and `jpeg` over the libraries the x86-64 program has for them (linux/Makefile), through the
+# Mac's adapters; `efd`, `efd_qi` and `dsp`, the Mac's own rewrites of the engine's foundation and of the note
+# detection's window, for speed; `crypto` whole, in the form the Mac's fixes build has (crypto_mods: the DSA check's
+# adapter under the name the fixes' sng_verify calls, rs_crypto_dsa_verify, with shims/game's crypto); `online`, the
+# game never calls home; `audio`, the queue's reader and the sink's ring, the Mac's own, and the sound engine's thread,
+# Linux's (src/audio_glue.c); `mods`, the built-in fixes, with the LZMA SDK's decoder for one of them; and `hooks`, the
+# hook points, which the translation wraps (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. What a module
+# stands in for is not in the translation, so there is no switch as the game runs:
+# `make -C linux mac MAC_MODULES="zlib crypto online audio mods hooks"` leaves the others to the translation, whose build
+# reads modules.txt.
+MAC_MODULES = zlib lua png jpeg efd efd_qi crypto online dsp audio mods hooks
+EFD_OBJ = $(EFD_SRC:%=$(OUT)/native/game_%.o)
+MAC_OV_zlib = $(ZLIB_OBJ)
+MAC_OV_lua = $(OUT)/native/ov_lua.o $(OUT)/native/lua_glue.o $(LUA_OBJ)
+MAC_OV_png = $(OUT)/native/ov_png.o $(OUT)/native/png_glue.o $(PICTURES)/lib/libpictures.a
+MAC_OV_jpeg = $(OUT)/native/ov_jpeg.o $(PICTURES)/lib/libpictures.a
+MAC_OV_efd = $(OUT)/native/ov_efd.o $(OUT)/native/efd_glue.o $(EFD_OBJ)
+MAC_OV_efd_qi = $(OUT)/native/ov_efd_qi.o $(EFD_OBJ)
+MAC_OV_crypto = $(CRYPTO_OBJ)
+MAC_OV_online = $(OUT)/native/online.o $(OUT)/native/online_glue.o $(OUT)/native/online_stub.o
+MAC_OV_dsp = $(OUT)/native/dsp_glue.o
+MAC_OV_audio = $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o
+MAC_OV_mods = $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o) $(LZMA_OBJ)
+MAC_OV_ALL = $(sort $(foreach m,$(MAC_MODULES),$(MAC_OV_$(m))))
+# (the archive after the objects that call it)
+MAC_OV_OBJ = $(filter %.o,$(MAC_OV_ALL)) $(filter %.a,$(MAC_OV_ALL))
+# The adapters (overrides/gen), and what they call of shims/game, compiled as the Mac's CMake does
+$(OUT)/native/ov_lua.o $(OUT)/native/ov_png.o $(OUT)/native/ov_jpeg.o $(OUT)/native/ov_efd.o $(OUT)/native/ov_efd_qi.o: \
+    $(OUT)/native/ov_%.o: $(OVERRIDES)/gen/%.c $(wildcard $(OVERRIDES)/src/*.h) $(PICTURES)/lib/libpictures.a $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(PICTURES_CFLAGS) $(LUA_CFLAGS) $(NATIVE_CFLAGS) -ffp-contract=off -I$(OVERRIDES)/src -c -o $@ $<
+$(OUT)/native/png_glue.o $(OUT)/native/efd_glue.o $(OUT)/native/dsp_glue.o: $(OUT)/native/%.o: $(OVERRIDES)/src/%.c \
+    $(PICTURES)/lib/libpictures.a $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(PICTURES_CFLAGS) $(NATIVE_CFLAGS) -ffp-contract=off -c -o $@ $<
+EFD_SRC = ak_hash efd_log efd_id efd_util efd_fixedstring efd_msghelper
+$(OUT)/native/game_%.o: $(GAME)/src/%.c $(GAME)/src/efd_internal.h $(GAME)/include/rs_efd.h $(GAME)/include/rs_game.h $(GAME)/include/rs_names.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -O2 -ffp-contract=off -c -o $@ $<
+$(OUT)/native/game_%.o: $(GAME)/src/%.cpp $(GAME)/src/efd_internal.h $(GAME)/include/rs_efd.h $(GAME)/include/rs_game.h $(GAME)/include/rs_names.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CXX) -std=c++17 -O2 -g -fPIE -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -Wno-invalid-offsetof \
+	    -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(GAME)/include -I../shims/include -c -o $@ $<
 MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/src/video.o $(OUT)/native/mods.o \
     $(OUT)/native/native_common.o $(LAYER_OBJ) $(SHELL_OBJ) $(OUT)/native/netguard.o $(OUT)/native/compat.o $(RT64_OBJ) \
     $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_mods.o $(OUT)/native/rc_file.o \
@@ -176,6 +214,25 @@ mac-video-check:
 	 else $(PYTHON) -B video_test.py --image "$(IMAGE)" --game "$(RS_GAME_DIR)" --native "$(NATIVE)" --lines "$(VIDEO_LINES)" \
 	   --translated "$(MAC_EXE)" --every $(VIDEO_EVERY) --match "$(VIDEO_MATCH)"; fi
 
+# --- mac-libraries-check ------------------------------------------------------------------------------------------
+# The test in the program's place: linked as the program is, with the game's translation, its thunks and, where the
+# build has them, its videos.
+ANSWERS ?=
+OBJCOPY ?= objcopy
+mac-libraries-check:
+	@if [ -z "$(MAC_BUILD)" ] || [ ! -f "$(MAC_BUILD)/obj/libgame_rc.a" ]; then \
+	   echo "no build of the game at MAC_BUILD=$(MAC_BUILD): its libpng, libjpeg and Lua not called"; \
+	 elif [ ! -f "$(IMAGE)" ] || [ ! -f "$(ANSWERS)" ]; then \
+	   echo "no image at $(IMAGE), or no answers of x86-64's at ANSWERS=$(ANSWERS): libpng, libjpeg and Lua not compared"; \
+	 else $(MAKE) --no-print-directory mac-libraries-run; fi
+mac-libraries-run: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(OUT)/test/libraries_test.o
+	@mkdir -p $(MACO)/check
+	$(OBJCOPY) --redefine-sym main=rsl_program_main $(MACDIR)/mac-host.o $(MACO)/libraries_host.o
+	CC="$(CC)" MAC_LIBS=$(abspath $(OUT)) sh $(MACDIR)/mac-link.sh $(MACO)/check/libraries_test $(MACO)/libraries_host.o \
+	    $(OUT)/test/libraries_test.o $(MAC_BUILD)/obj/thunks.o $(MAC_BUILD)/obj/libgame_rc.a \
+	    $(wildcard $(MAC_BUILD)/obj/thunks_bink.o $(MAC_BUILD)/obj/libbink_rc.a) $(PICTURES)/lib/libpictures.a
+	$(MACO)/check/libraries_test "$(IMAGE)" --against "$(ANSWERS)"
+
 # The names a mod looks up in the program $(1) (test/mod_names.list): among its dynamic symbols, and SDL 3 one of its
 # libraries, as x86-64's check holds its program to them
 define mac_mod_names
@@ -207,8 +264,8 @@ endef
 mac-library-check:
 	CC="$(CC)" $(PYTHON) -B ../tools/ws7/recomp/library/test_library.py
 
-check: mac-check mac-library-check mac-init-check mac-video-check
+check: mac-check mac-library-check mac-init-check mac-video-check mac-libraries-check
 
-.PHONY: mac mac-check mac-init-check mac-init-run mac-library-check mac-video-check
+.PHONY: mac mac-check mac-init-check mac-init-run mac-library-check mac-video-check mac-libraries-check mac-libraries-run
 endif
 endif

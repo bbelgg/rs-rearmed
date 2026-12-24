@@ -79,9 +79,9 @@ How it is made:
     ([the setup](#the-setup-on-arm64)).
 - **The imports** are bound from x86-64's table (`darwin-imports.tsv`), in its order, through `rc_image_bind`. The image
   sits at its own address, so `rc_slide` is 0, as on x86-64.
-- **The built-in fixes** come as in the Mac's translated build. x86-64's override modules (zlib, crypto, online, audio,
-  mods, hooks) are linked natively and left out of the translation. The edits and mid points are written into the
-  translation. The Mac's other modules (lua, png, jpeg, efd, efd_qi, dsp) are for speed, and stay translated for now.
+- **The built-in fixes** come as in the Mac's translated build. The override modules (zlib, crypto, online, audio,
+  mods, hooks, and from the next version lua, png, jpeg, efd, efd_qi and dsp) are linked natively and left out of the
+  translation ([Libraries](#libraries)). The edits and mid points are written into the translation.
 - **The videos** are played by the game's own Bink library, RAD's. It is translated beside the game, and loaded from the
   same file as on x86-64 ([Video](#video-bink)). That was checked on the M1 too.
 
@@ -722,7 +722,19 @@ portable C and C++, with no Mach, dispatch, CoreFoundation or blocks. It makes o
 `src/crypto_dsa.c`, a few lines to replace. Its differential harness is another matter ([Tests](#tests)).
 
 Both games have the same open libraries here as on x86-64 (not released): zlib-ng, the crypto of `shims/game` on the
-processor's AES instructions, and the LZMA SDK's decoder with its arm64 loop ([design](DESIGN.md#libraries)).
+processor's AES instructions, the LZMA SDK's decoder with its arm64 loop, libpng 1.6 and libjpeg-turbo
+([design](DESIGN.md#libraries)).
+
+The Mac game here has every native module the Mac app has (not released). libpng and libjpeg are x86-64 Linux's, and Lua
+is the Mac app's. They go through the Mac's adapters (`overrides/gen`), and so do `efd`, `efd_qi` (the engine's
+foundation) and `dsp` (the note detection's window).
+
+- 721 of the game's functions are native instead of 40. 742 more, which only those called, are left out of the
+  translation.
+- What they replace isn't in the program, so no switch puts it back as the game runs. `make -C linux mac
+  MAC_MODULES="zlib crypto online audio mods hooks"` leaves the others to the translation.
+- `efd_ds`, the engine's data stream, stays translated, as in the Mac app. The native one takes its memory from another
+  place than the code that frees it.
 
 ## Audio
 

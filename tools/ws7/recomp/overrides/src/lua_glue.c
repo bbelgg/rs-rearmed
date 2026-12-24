@@ -65,7 +65,7 @@ void RC_FN(lua_pushfstring)(rc_ctx *c) {
   uint64_t slots[rc_va_max(fmt)];
   void *vl = rc_va_from_regs(&a, fmt, RC_VA_PRINTF, slots);
   va_list ap;
-  memcpy(&ap, &vl, sizeof ap);
+  OV_VA_LIST(ap, vl);
   OV_PROTECT_BEGIN(c);  // may collect garbage: finalizers can unwind through guest frames
   const char *r = lua_pushvfstring(L, fmt, ap);
   OV_PROTECT_END(c);
@@ -80,7 +80,7 @@ void RC_FN(luaL_error)(rc_ctx *c) {
   uint64_t slots[rc_va_max(fmt)];
   void *vl = rc_va_from_regs(&a, fmt, RC_VA_PRINTF, slots);
   va_list ap;
-  memcpy(&ap, &vl, sizeof ap);
+  OV_VA_LIST(ap, vl);
   luaL_where(L, 1);
   lua_pushvfstring(L, fmt, ap);
   lua_concat(L, 2);

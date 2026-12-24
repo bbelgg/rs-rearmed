@@ -132,7 +132,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   `install/lp_driver.py` holds what the two agree on.
 - `mac/`: the Mac game's program on arm64 (new in 1.24.0). It is built without the game, as one object (`mac-host.o`).
   `install/mac_build_linux.py` links that with the game, translated on the PC that has it (`mac-link.sh`).
-  - `mac.mk`: `make mac`, `mac-check`, `mac-library-check`, `mac-init-check` and `mac-video-check`
+  - `mac.mk`: `make mac`, `mac-check`, `mac-library-check`, `mac-init-check`, `mac-video-check` and
+    `mac-libraries-check`
   - `test/`: the stand-in for the game, and the expected import reports
 - `test/`:
   - `layer_test.c`: the Darwin layer

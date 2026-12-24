@@ -399,8 +399,16 @@ int rsl_run_initializers(int argc, char **argv, char **envp) {
 
 // --- what the start puts in: all of it is in the translation already --------------------------------------------
 // The game functions the program's override modules stand in for (their skip lists, which the game's translation
-// left those functions out by)
-int rsl_install_overrides(void) { return RSL_MAC_OVERRIDES; }
+// left those functions out by). x86-64's switches for the game's own copies of the libraries (libraries.c) have nothing
+// to put back here
+int rsl_install_overrides(void) {
+  static const char *const k_switch[] = {"RS_NATIVE_PNG", "RS_NATIVE_JPEG", "RS_NATIVE_LUA"};
+  for (size_t i = 0; i < sizeof k_switch / sizeof *k_switch; i++) {
+    const char *off = getenv(k_switch[i]);
+    if (off && !strcmp(off, "0")) printf("%s=0: this program has the native one alone (the game's own is not in its translation)\n", k_switch[i]);
+  }
+  return RSL_MAC_OVERRIDES;
+}
 
 // The hook points the translation wraps (gen_image.py: its rc_hook_points)
 int rsl_install_hooks(void) { return rc_hook_npoints; }

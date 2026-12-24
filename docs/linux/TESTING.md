@@ -102,6 +102,8 @@ What each test checks:
     mod looks up. Given the image, `--bind-only`'s import report must be exactly x86-64's (`mac/test/imports.expected`).
   - `mac-init-check MAC_BUILD=WORK` checks the program `mac_build_linux.py` made in WORK: its names, and `--init-only`
     on the image, with the same report and every initializer run.
+  - `mac-libraries-check MAC_BUILD=WORK ANSWERS=FILE` (not released): its libpng, libjpeg-turbo and Lua against the
+    game's own, below.
 - **The videos' library** (arm64, new in 1.24.0): `make -C linux check` on arm64.
   - `mac-library-check` (`tools/ws7/recomp/library/test_library.py`, also on x86-64 by itself): a made-up library
     translated beside a made-up image and run ([the recompiler's tests](../recompiler/README.md#tests)).
@@ -189,11 +191,13 @@ What each test checks:
   - 3,321 Lua scripts: what they return, their error or their compiled form has to be the same.
   - Any `.lua` file named after the image, as it is and driven (`shims/game/test/lua_drive.h`): each function it leaves
     behind is called, with stand-ins that answer for the engine, and what it did has to be the same to the last letter.
-    All 473 scripts of the game were tried so, 4,131 functions. They are the
-    `.lua` files in the `.7z` entries of the archives in `base/`, `guitarcade/`, `Update/` and beside them.
+    All 473 scripts of the game were tried so, 4,131 functions, on x86-64 and on arm64 under qemu-user. They are the
+    `.lua` files among the entries of the game's archives, most of them in entries that are `.7z` archives themselves.
   - Each of Lua's 106 interface functions, called from C, with everything it answers.
 
-  On the Bazzite PC: 14,675 checks.
+  On the Bazzite PC: 14,675 checks. arm64's program has no copy of the game's own to ask. So x86-64's test keeps the
+  answers in a file (`--write FILE`), and arm64's is held to them (`make -C linux mac-libraries-check
+  MAC_BUILD=WORK ANSWERS=FILE`, with the build of the game): 14,674 checks, under qemu-user.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen

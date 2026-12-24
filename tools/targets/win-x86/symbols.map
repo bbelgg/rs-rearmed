@@ -1767,6 +1767,7 @@ said_no_streams            0x01d9d0d8  data      char[]  # 0x176b088
 renderer                   0x01ee1af0  data      void **  # 0x17641ab
 texture_ready              0x0175a0b0  thiscall  void *(void *keeper, void *texture, uint8_t *made, uint8_t *sizes, uint8_t *odd)  # ret 0x10
 stage_texture_odd          0x01770970  custom    void(void *stage [eax])
+stream_buffer_made         0x01763d70  custom    void(void *stream [edi])
 stage_transform_set        0x01770c10  custom    void(void *stage [eax])
 fixed_stages               0x01e65968  data      uint32_t  # 0x1757498
 samplers                   0x01e65970  data      uint32_t  # 0x17574dd

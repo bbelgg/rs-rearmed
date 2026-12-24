@@ -2083,6 +2083,9 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - Most vertices that the game sends are of no use: 23.9 GB from the start through those 45 s of the song, of which the
     draws read 1.5. Of the 3.7 points, 2.6 are for the streams that are written for every draw, and 1.1 for six large
     static buffers.
+  - The longest frame of the 45 s: 20.1 to 22.9 ms before (six runs), 25.0 to 30.3 with the drawing native (ten), and
+    19.9 to 20.3 as in the last row (four). In between, a mesh with a stream that had no buffer yet had what its other
+    streams were filled with read back from the GPU.
   - The layer alone, with the recorded calls of that song, four runs each, in turn: 3.30 ms a frame of the thread before
     and 2.24 ms after. The search for the vertices is 0.6 ms of that, the largest step.
   - The pictures of the recorded start, menus and song are the same to the byte before and after, on that PC and on the

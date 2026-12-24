@@ -1724,6 +1724,7 @@ said_no_streams            unsupported  not looked for: the native drawing is Le
 renderer                   unsupported  not looked for: the native drawing is Learn & Play's
 texture_ready              unsupported  not looked for: the native drawing is Learn & Play's
 stage_texture_odd          unsupported  not looked for: the native drawing is Learn & Play's
+stream_buffer_made         unsupported  not looked for: the native drawing is Learn & Play's
 stage_transform_set        unsupported  not looked for: the native drawing is Learn & Play's
 fixed_stages               unsupported  not looked for: the native drawing is Learn & Play's
 samplers                   unsupported  not looked for: the native drawing is Learn & Play's

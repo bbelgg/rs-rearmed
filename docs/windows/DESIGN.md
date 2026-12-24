@@ -407,9 +407,10 @@ thread's time. These are native now, and call the layer's functions where the en
     yet, from the stream's own memory. That stays as it is until then: whoever writes into a stream marks it, and it is
     sent again before the next draw. The engine frees a stream's memory early only when it is written once, and those
     are copied whole.
-- A `Lock` of a buffer that was filled this way brings its bytes back first, from the stream or from OpenGL. That happens
-  where a mesh has a stream without a buffer: the original takes the mesh, and locks the buffer that its other streams
-  share.
+- A stream that has no buffer yet gets one from the engine's own function, at its place in the order. To leave the whole
+  mesh to the original for one new stream would have it lock the buffer that the mesh's other streams share.
+- A `Lock` of a buffer that was filled this way brings its bytes back first, from the stream or from OpenGL, which can
+  wait for the GPU. The log says so the first time.
 - `LP_NATIVE_DRAW=0` runs the game's own functions. `LP_NATIVE_DRAW=check` runs both: the native one only says what it
   would write and ask for, the original does it, and the two are compared.
 - On the Mac the game's own functions run, until somebody has run the native ones there

@@ -69,6 +69,7 @@ The rows marked "below" check this:
   - What each asked of Direct3D (every call, with its data), what it wrote anywhere, its answer, the stack and the
     registers have to be the same. The device is the test's own, so no picture is drawn and no graphics card is needed.
   - No draw may read a vertex that the native one left out. The test works out itself what each draw reads.
+  - Some streams have no buffer yet. The engine makes it, with the test's allocator and device.
   - The made-up values have NaNs, infinities and denormals. Streams and buffers are shared, meshes come twice in a
     batch, stores are too small, and some shaders have methods of their own.
   - It needs a translation that has these functions both ways

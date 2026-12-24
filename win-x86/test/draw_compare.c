@@ -26,7 +26,7 @@
 typedef struct {
   uint32_t what, a[4], data, words;
 } said;  // (data: where in the words beside)
-enum { MOST_SAID = 60000, MOST_WORDS = 4 << 20, T_STEP = 100, T_TRANSFORM, STREAM_SLOTS = 16 };
+enum { MOST_SAID = 60000, MOST_WORDS = 4 << 20, T_STEP = 100, T_TRANSFORM, T_MADE, STREAM_SLOTS = 16 };
 static said (*book)[MOST_SAID];
 static uint32_t (*beside)[MOST_WORDS];
 static int lines[3], side, depth;
@@ -62,8 +62,8 @@ static void t_stream_g(uint32_t k, uint32_t g, uint32_t off, uint32_t stride) {
   say(D3D9W_STREAM, k, g, off, stride, 0, 0);
 }
 // What a fill leaves out of a stream, the draws may not read of it: each stream as it is set, with the fill it got just
-// before, and each draw's reads worked out from what Direct3D is asked. (The stream is written whole all the same, to be
-// compared with the engine's.)
+// before, and each draw's reads worked out from what Direct3D is asked. (The stream is written whole all the same, to
+// be compared with the engine's.)
 typedef struct {
   d3d9_buffer *b;
   uint32_t off, n, lo, hi;
@@ -194,7 +194,12 @@ M(indices, say(D3D9W_INDICES, a[1], 0, 0, 0, 0, 0))
 M(lock, d3d9_obj *b = d3d9_obj_get(a[0], D3D9K_VB); if (!b) b = d3d9_obj_get(a[0], D3D9K_IB);
   say(D3D9W_LOCK, a[0], a[4], 0, 0, 0, 0); w32_wr32(a[3], ((d3d9_buffer *)b)->mem + a[1]))
 M(unlock, say(D3D9W_UNLOCK, a[0], 0, 0, 0, 0, 0))
-static w32_slot device_slots[119] = {[44] = {"SetTransform", 3, 0, m_transform, 0},
+static void t_made(int indices, uint32_t bytes, uint32_t usage, uint32_t form, uint32_t pool, uint32_t out);
+M(make_vertices, t_made(0, a[1], a[2], a[3], a[4], a[5]))
+M(make_indices, t_made(1, a[1], a[2], a[3], a[4], a[5]))
+static w32_slot device_slots[119] = {[26] = {"CreateVertexBuffer", 7, 0, m_make_vertices, 0},
+                                     [27] = {"CreateIndexBuffer", 7, 0, m_make_indices, 0},
+                                     [44] = {"SetTransform", 3, 0, m_transform, 0},
                                      [49] = {"SetMaterial", 2, 0, m_material, 0},
                                      [57] = {"SetRenderState", 3, 0, m_rs, 0},
                                      [65] = {"SetTexture", 3, 0, m_texture, 0},
@@ -263,7 +268,8 @@ static uint32_t number(
 }
 
 enum {
-  ROOM = 3 << 20, DATA_FROM = 0x01dd0000, DATA_TO = 0x01f06000, BUFFERS = 12, BUFFER_ROOM = 8192, STAGES_MOST = 8,
+  ROOM = 3 << 20, DATA_FROM = 0x01dd0000, DATA_TO = 0x01f06000, BUFFERS = 12, SPARE = 12, HEAP = 4096,
+  BUFFER_ROOM = 8192, STAGES_MOST = 8,
   SAMPLERS_MOST = 16
 };
 static uint32_t arena, used;
@@ -285,6 +291,44 @@ static void at_image(uint64_t g, uint32_t v) { w32_wr32((uint32_t)g, v); }
 static uint32_t dev_guest, own_table, texture_table, modifier_table, renderer_table, keeper_table, controller_table,
     shader_table[2], camera[3][32];
 static d3d9_buffer *buffers[BUFFERS];
+// What the engine makes while it draws: buffers for streams that have none (in one case of three), out of these, and
+// its own records of them, out of a piece of the arena
+static d3d9_buffer *spare[2][SPARE];
+static int bare_ones, spares_used[2];
+static uint64_t made_;
+static uint32_t heap, heap_used, heap_object, map_table;
+static uint32_t from_heap(uint32_t n) {
+  uint32_t g = heap + heap_used;
+  heap_used += (n + 15) & ~15u;
+  if (heap_used > HEAP) fprintf(stderr, "the engine makes too much in one case\n"), exit(2);
+  return g;
+}
+static uint64_t heap_alloc(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self;
+  return from_heap(rd(a[0]));
+}
+static uint64_t map_node(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self, (void)a;
+  return from_heap(12);
+}
+static uint64_t map_node_set(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self;
+  w32_wr32(a[0] + 4, a[1]), w32_wr32(a[0] + 8, a[2]);
+  return 0;
+}
+static uint64_t map_node_gone(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self, (void)a;
+  return 0;
+}
+static void t_made(int indices, uint32_t bytes, uint32_t usage, uint32_t form, uint32_t pool, uint32_t out) {
+  say(T_MADE, bytes, usage, form, pool, 0, 0);
+  made_ += side == 1;
+  if (spares_used[indices] == SPARE) fprintf(stderr, "too many buffers are made in one case\n"), exit(2);
+  w32_wr32(out, spare[indices][spares_used[indices]++]->o.guest);
+  // (one that streams share has a megabyte, and here less: the engine has just written its size into the record)
+  uint32_t room = out - RC_OFF(stream_buffer_d3d) + RC_OFF(stream_buffer_room);
+  if (rd(room) > BUFFER_ROOM) w32_wr32(room, BUFFER_ROOM);
+}
 // Whether a constant has rows of its own and a stream a buffer of its own, as in the game. (The check can't tell a
 // value it planned from one written over it afterwards, so it has those cases alone.)
 static int apart;
@@ -504,6 +548,11 @@ static uint32_t made_stream(int indices) {
   W(rec, stream_buffer_frame, 100 + pick(2));
   W(rec, stream_buffer_d3d, buffers[b]->o.guest);
   W8(rec, stream_buffer_shared, pick(2));
+  w32_wr32(s + 0x24, al(8));  // what an index is: of type 0
+  if (bare_ones && pick(3) == 0) {
+    W(s, stream_buffer, 0), W(s, stream_place, 0);
+    if (often()) W8(s, stream_changed, 1);
+  }
   return s;
 }
 static uint32_t made_extra(uint32_t k) {
@@ -593,6 +642,11 @@ static void world(void) {
   for (int k = 0; k < BUFFERS; k++) buffers[k]->mem = al(BUFFER_ROOM + 1024), buffers[k]->size = BUFFER_ROOM + 1024;
   for (int k = 8; k < BUFFERS; k++)
     for (uint32_t j = 0; j < 1024; j += 4) w32_wr32(buffers[k]->mem + j, pick(60) << 16 | pick(60));
+  bare_ones = pick(3) == 0;
+  heap = al(HEAP);
+  for (int k = 0; k < 2 * SPARE; k++)
+    spare[k & 1][k / 2]->mem = bare_ones ? al(BUFFER_ROOM + 1024) : 0,
+                       spare[k & 1][k / 2]->size = bare_ones ? BUFFER_ROOM + 1024 : 0;
   for (int k = 0; k < 24; k++) names[k] = al(16);
   for (uint32_t k = 24; k--;) extras[k] = made_extra(k);
   stages = pick(2) ? 8 : 1 + pick(8), samplers = pick(2) ? 16 : 1 + pick(16);
@@ -605,6 +659,9 @@ static void world(void) {
   memcpy(RC32_H(R + RC_OFF(renderer_texture_lock)), section, sizeof section);
   W(R, renderer_states, S), W(R, renderer_textures, keeper), W(R, renderer_frame, 100 + pick(2));
   w32_wr32(R + 0x15c, dev_guest);
+  for (uint32_t k = 0x128; k <= 0x138; k += 0x10)  // the buffers that streams share, by the vertex's or index's size
+    w32_wr32(R + k, map_table), w32_wr32(R + k + 4, 3), w32_wr32(R + k + 8, al(12));
+  memcpy(RC32_H(R + 0x108), section, sizeof section);
   if (often()) W(R, renderer_lights, lights), w32_wr32(lights + 0x24, S);
   for (uint32_t k = 0x500; k < 0x510; k += 4) w32_wr32(R + k, number());
   for (uint32_t k = 0; k < 16; k++) w32_wr32(R + RC_OFF(renderer_place) + 4 * k, number());
@@ -635,6 +692,8 @@ static void world(void) {
         w32_wr32(at + RC_OFF(store_most) + 4 * ps, most);
   }
   // the engine's globals
+  *(uint8_t *)RC32_H(0x1ee1927) = 1, at_image(0x1ee196c, heap_object);              // its allocator
+  at_image(0x1f050f8, 0), at_image(0x1f050fc, 0), at_image(0x1f05100, 2);  // the type 0 of an index: two bytes
   at_image(RC_ADDR(renderer), R), at_image(0x1ee1e64, R), at_image(0x1ee1e60, dev_guest);
   at_image(0x1ee1e10, S), at_image(0x1ee1e24, S), at_image(0x1ee1e30, S), at_image(0x1ee1e68, S);
   at_image(RC_ADDR(fixed_stages), stages), at_image(RC_ADDR(samplers), samplers);
@@ -744,6 +803,7 @@ static void one(void) {
     if (side) bring(0);
     lines[side] = 0, words[side] = 0;
     memset(set_now, 0, sizeof set_now), last_fill.b = 0, indices_now = 0;
+    heap_used = 0, spares_used[0] = spares_used[1] = 0;
     native_draw.mode = side == 2 ? W32_BOTH : W32_NATIVE;
     answer[side] = call_one(side ? what[f].native : what[f].own, regs, a, n, what[f].name);
     d3d9_watch = 0;
@@ -859,6 +919,16 @@ static void *guest(void *arg) {
     buffers[k]->o.kind = k < 8 ? D3D9K_VB : D3D9K_IB;
     d3d9_obj_publish(&buffers[k]->o, w32_vtable(buffer_slots, 14, W32_STDCALL, 0));
   }
+  for (int k = 0; k < 2 * SPARE; k++) {
+    d3d9_buffer *b = spare[k & 1][k / 2] = calloc(1, sizeof *b);
+    b->o.kind = k & 1 ? D3D9K_IB : D3D9K_VB;
+    d3d9_obj_publish(&b->o, w32_vtable(buffer_slots, 14, W32_STDCALL, 0));
+  }
+  heap_object = w32_galloc(16), w32_wr32(heap_object, heap_object + 4), w32_wr32(heap_object + 4, table_of(0, 8));
+  slot(rd(heap_object + 4), 1, "heap alloc", 7, heap_alloc);
+  map_table = table_of(0, 5), slot(map_table, 3, "map node", 0, map_node);
+  slot(map_table, 1, "map set", 3, map_node_set), slot(map_table, 2, "map unset", 1, map_node_gone);
+  slot(map_table, 4, "map node freed", 1, map_node_gone);
   renderer_table = table_of(0, 80), slot(renderer_table, 20, "renderer kind", 0, is_d3d9),
   slot(renderer_table, 19, "renderer can", 0, can);
   keeper_table = table_of(0, 8), w32_wr32(keeper_table + 4 * RC_SLOT(texture_ready), RC_ADDR(texture_ready));
@@ -882,10 +952,10 @@ static void *guest(void *arg) {
       (unsigned long long)cases, (unsigned long long)first, (unsigned long long)asked_, (unsigned long long)fails,
       (unsigned long long)native_draw.calls, (unsigned long long)check.left);
   for (int k = 0; k < FUNCTIONS; k++) printf(" %s %llu", what[k].name, (unsigned long long)counts[k]);
-  printf("\n  %llu streams read by draws after a fill, %llu of them where it had left bytes out; %llu KB left out; %llu "
-         "fills owed; %llu draws of too little\n",
+  printf("\n  %llu streams read by draws after a fill, %llu of them where it had left bytes out; %llu KB left out; "
+         "%llu fills owed; %llu draws of too little; %llu buffers made\n",
          (unsigned long long)reads_, (unsigned long long)missed_, (unsigned long long)left_ / 1024,
-         (unsigned long long)owed_, (unsigned long long)wrapped_);
+         (unsigned long long)owed_, (unsigned long long)wrapped_, (unsigned long long)made_);
   exit(fails != 0);
 }
 

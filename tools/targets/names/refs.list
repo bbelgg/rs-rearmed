@@ -697,6 +697,7 @@ said_no_streams           # data: what it says of a mesh without streams
 renderer                  # data: the engine's renderer
 texture_ready             # (keeper, texture, made now, sizes, odd): Direct3D's texture for the engine's
 stage_texture_odd         # (stage): the states for a texture whose size is no power of two
+stream_buffer_made        # (stream): Direct3D's buffer for a stream that has none, or a place in one it shares
 stage_transform_set       # (stage): how its coordinates are changed on the way
 fixed_stages              # data: how many fixed stages Direct3D has
 samplers                  # data: how many samplers

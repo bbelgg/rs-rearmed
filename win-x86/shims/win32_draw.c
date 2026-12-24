@@ -739,6 +739,7 @@ typedef struct {
   d3d9_buffer *d3d;
   int always;  // rewritten for every draw
   int again;   // written now and then, and its memory stays the stream's
+  int bare;    // it has no buffer yet
 } stream;
 
 enum { USAGE_INDICES, USAGE_VERTICES, USAGE_NONE = 3 };
@@ -749,8 +750,8 @@ enum { USAGE_INDICES, USAGE_VERTICES, USAGE_NONE = 3 };
 #define ACCESS_REWRITTEN 8u
 #define ACCESS_DRAWN 16u
 
-// What a stream's record says; 0 when it is for the engine's own function: no buffer yet, one that is locked by
-// another, or a kind of stream this one doesn't know
+// What a stream's record says; 0 when it is for the engine's own function: a buffer that is locked by another, or a
+// kind of stream this one doesn't know
 static inline int stream_read(stream *s, int kind) {
   uint32_t access = rd8(s->g + RC_OFF(stream_access));
   s->usage = access & ACCESS_DRAWN ? rd(s->g + RC_OFF(stream_usage)) : USAGE_NONE;
@@ -760,19 +761,40 @@ static inline int stream_read(stream *s, int kind) {
   int send = s->always || rd8(s->g + RC_OFF(stream_changed));
   s->d3d = 0;
   s->size = 0;
-  if (!s->buf || s->usage != (uint32_t)kind) return !send;  // (bound as none)
+  s->bare = 0;
+  if (!send && !s->buf) return 1;                 // (bound as none)
+  if (s->usage != (uint32_t)kind) return !send;  // (so is this)
+  if (send) {
+    s->data = rd(s->g + RC_OFF(stream_data));
+    s->size = rd(s->g + RC_OFF(stream_size));
+    if (!s->data) return 0;
+    if (!s->buf) return s->bare = 1;
+  }
   s->d3d = (d3d9_buffer *)d3d9_obj_get(rd(s->buf + RC_OFF(stream_buffer_d3d)),
                                        kind == USAGE_INDICES ? D3D9K_IB : D3D9K_VB);
-  if (!s->d3d) return 0;
-  if (!send) return 1;
-  s->data = rd(s->g + RC_OFF(stream_data));
-  s->size = rd(s->g + RC_OFF(stream_size));
-  return s->data && !rd(s->buf + RC_OFF(stream_buffer_locks));
+  return s->d3d && (!send || !rd(s->buf + RC_OFF(stream_buffer_locks)));
+}
+
+// A buffer for a stream that has none, by the engine's own function (in the engine's order: when the stream is about to
+// go to it). To give the whole call back for one would have the engine lock the buffer that this mesh's other streams
+// share, and what they were filled with read back from the GPU first. 0: it could make none.
+static int stream_buffer_got(run *r, stream *s) {
+  if (!s->bare) return 1;
+  uint64_t edi = r->c->r[7];
+  if (!r->p) r->c->r[7] = s->g;
+  engine(r, RC_ADDR(stream_buffer_made), 0, 0, 0);
+  r->c->r[7] = edi;
+  s->bare = 0;
+  s->buf = r->p ? 0 : rd(s->g + RC_OFF(stream_buffer));
+  s->d3d = !s->buf ? 0
+                   : (d3d9_buffer *)d3d9_obj_get(rd(s->buf + RC_OFF(stream_buffer_d3d)),
+                                                 s->usage == USAGE_INDICES ? D3D9K_IB : D3D9K_VB);
+  return s->d3d && !rd(s->buf + RC_OFF(stream_buffer_locks));
 }
 
 // A stream to its place, if it has to go. The engine locks the whole buffer, copies the stream into it and unlocks it.
-// Here only what the coming draw reads of it is copied ([LO, HI) in bytes), if it is written again for the next one, and
-// what any draw reads of a large one that is static and written now and then (d3d9_buffer_from).
+// Here only what the coming draw reads of it is copied ([LO, HI) in bytes), if it is written again for the next one,
+// and what any draw reads of a large one that is static and written now and then (d3d9_buffer_from).
 static void stream_send(run *r, const stream *s, uint32_t frame, uint32_t lo, uint32_t hi) {
   if (!s->always && !rd8_own(r, s->g + RC_OFF(stream_changed)))
     return;  // (asked again: a mesh may have a stream twice)
@@ -858,6 +880,7 @@ static int streams_set(run *r, uint32_t call) {
   plan *p = r->p;
   uint32_t frame = rd(rd(RC_ADDR(renderer)) + RC_OFF(renderer_frame));
   if (iref) {
+    if (!stream_buffer_got(r, ix)) return 0;
     stream_send(r, ix, frame, 0, ix->size);
     if (p) note(p, D3D9W_INDICES, D3D9_GUEST(ix->d3d), 0, 0, 0, 0, 0);
     else d3d9_dev_set_indices(r->d, ix->d3d);
@@ -886,6 +909,7 @@ static int streams_set(run *r, uint32_t call) {
     }
     if (hi > s[k].size) hi = s[k].size;
     if (lo > hi) lo = hi;
+    if (!stream_buffer_got(r, &s[k])) return 0;  // (what has been sent so far isn't marked any more, or goes again)
     stream_send(r, &s[k], frame, (uint32_t)lo, (uint32_t)hi);
     uint32_t off = rd_own(r, s[k].g + RC_OFF(stream_place)) + rd(region) * s[k].stride;
     if (p) {

@@ -111,6 +111,7 @@ int rsl_live_switch(const char *name, const char *value);
 void rsl_set_sharpen(const char *value);            // Adv Display Settings' SHARPENING, as the game runs
 void rsl_before_swap(int vsync);
 void rsl_after_swap(int vsync);
+int rsl_low_latency(void);         // RS_METAL_DRAWABLES=2, or as Adv Display Settings has set it since
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
 // Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)
 int rsl_audio_exclusive_wanted(void);

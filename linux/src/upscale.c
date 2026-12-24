@@ -142,7 +142,7 @@ void rsl_upscale_run(int width, int height) {
 // --- low-latency presentation ---
 static int g_low_latency = -1;  // -1: as the process started (RS_METAL_DRAWABLES); Adv Display Settings sets it
 
-static int low_latency(void) {
+int rsl_low_latency(void) {
   if (g_low_latency < 0) {
     const char *e = getenv("RS_METAL_DRAWABLES");
     g_low_latency = e && atoi(e) == 2;
@@ -343,7 +343,7 @@ void rsl_before_swap(int vsync) {
 }
 
 void rsl_after_swap(int vsync) {
-  if (!vsync || !low_latency() || !rsl_gl_calls("low-latency presentation")) return;
+  if (!vsync || !rsl_low_latency() || !rsl_gl_calls("low-latency presentation")) return;
   GLsync fence = p_glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!fence) return;
   p_glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 100000000ull);  // at most 100 ms: a stall never blocks for long

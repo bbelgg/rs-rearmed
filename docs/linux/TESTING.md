@@ -162,9 +162,13 @@ What each test checks:
   The program goes on. Without the warning, the kernel would end it with SIGKILL at 200 ms. Where no thread can be
   made real-time, the test says so and passes. That is the case in a container, or in a program started over SSH,
   which RTKit turns away. Through the user's service manager (`systemd-run --user --wait`), it gets one.
-- **Exclusive mode's device list** (not released): `make -C linux check` (`linux/test/listing_test.c`). Four threads
-  ask for the inputs at once, over a sound server made up in the test, which must never be asked by two of them at the
-  same time. It needs no sound server and no sound card.
+- **The wait for the display** (not released): `make -C linux check` (`linux/test/wait_test.c`), against a desktop and a
+  graphics card made up in the test, with no window.
+  - The rule that lets one more picture wait where frames come late (`rsl_more_waits`). The games are light ones, a busy
+    processor, a busy graphics card, heavy and light parts in turn, hitches and loads, with low latency and without, at
+    60 to 240 Hz.
+  - The wait itself (`rsl_show_frame`), in real time, with SDL's calls and the driver's made up. The next frame begins
+    soon after the driver knows of the picture it waits for, also where that is 4 ms after the refresh.
 - **The game's initializers**: `make -C linux check`, with the image. It runs `rs-rearmed --init-only` in a home of its
   own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`). The image is mapped and bound, the game's functions
   replaced, and every initializer run. Without the image, its line says they weren't run.

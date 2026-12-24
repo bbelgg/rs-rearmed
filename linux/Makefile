@@ -340,7 +340,7 @@ SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-
     -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP)
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
     $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/rsp_overlay_text.o $(OUT)/shell/overlay_text.o $(OUT)/shell/picture_grade.o \
-    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o
+    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library,
 # libGL.so.1, which every desktop with OpenGL has, and not libOpenGL.so.0, which Ubuntu 26.04's desktop has not.)
 SDL_LIBS += -lGL
@@ -393,8 +393,8 @@ TEXT_CFLAGS := $(if $(shell pkg-config --exists freetype2 fontconfig 2>/dev/null
 $(OUT)/shell/overlay_text.o: src/overlay_text.c
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) $(TEXT_CFLAGS) -c -o $@ $<
-# (the keys and the window's screen, which Learn & Play's window shares: linux/lp/lp.mk)
-$(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h
+# (the keys, the window's screen and a frame's wait for it, which Learn & Play's window shares: linux/lp/lp.mk)
+$(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 $(OUT)/shell/seam_platform.o: $(APP)/seam_platform.c $(OUT)/target/rc_target_names.h
@@ -735,6 +735,16 @@ $(OUT)/test/netguard_test.so: $(NETGUARD)/netguard_test.c
 $(OUT)/netguard_test: test/netguard_host.c $(OUT)/native/netguard.o
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -rdynamic -o $@ $^ -ldl -pthread
 
+# The wait for the screen (src/frame_wait.c), against a desktop made up in the test, SDL's calls too: its headers alone.
+# Where the shell is built (SDL 3).
+ifneq ($(SDL_LIBS),)
+$(OUT)/wait_test: test/wait_test.c src/frame_wait.c src/rsl_sdl.h src/rsl.h
+	@mkdir -p $(OUT)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g $(shell pkg-config --cflags sdl3) -Isrc \
+	    -o $@ test/wait_test.c src/frame_wait.c -ldl
+WAIT_TEST = $(OUT)/wait_test
+endif
+
 # The real-time threads' run-time limit (src/audio_common.c): a real-time thread that runs past it goes on. Skipped
 # where no thread can be made real-time (a container, a program started over SSH).
 $(OUT)/rt_test: test/rt_test.c src/audio_common.c src/rsl_audio.h src/rsl.h darwin/dw.h
@@ -805,7 +815,8 @@ NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
     $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/json_test \
-    $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) $(OUT)/folder_test $(OUT)/text_test check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) $(OUT)/folder_test $(OUT)/text_test $(WAIT_TEST) check-steam \
+    $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/folder_test
@@ -818,6 +829,7 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	$(OUT)/aes_test
 	$(LZMA_TEST)
 	$(OUT)/rt_test
+	$(WAIT_TEST)
 	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
 	 for n in $$(grep -v '^#' test/mod_names.list); do \
@@ -842,7 +854,7 @@ else
 # Python tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
 # mac-init-check)
 check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/layer_test $(OUT)/vector_test \
-    $(OUT)/folder_test $(OUT)/text_test $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/folder_test $(OUT)/text_test $(OUT)/rt64_test $(LISTING_TEST) $(WAIT_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
 	$(OUT)/aes_test
 	$(LZMA_TEST)
@@ -853,6 +865,7 @@ check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/a
 	$(OUT)/text_test
 	$(OUT)/vector_test
 	$(OUT)/rt_test
+	$(WAIT_TEST)
 	@if [ -f "$(IMAGE)" ]; then echo $(OUT)/rt64_test "$(IMAGE)"; $(OUT)/rt64_test "$(IMAGE)"; \
 	 else echo $(OUT)/rt64_test; $(OUT)/rt64_test && echo "no image at $(IMAGE): not bound"; fi
 	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'

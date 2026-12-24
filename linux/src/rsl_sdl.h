@@ -1,10 +1,12 @@
 // What the Linux programs' SDL 3 windows share: the Mac game's shell (shell.c) and Learn & Play's window
-// (linux/lp/lp_window.c). The keys as a Mac has them (sdl_keys.c), and the window's screen, its OpenGL context's
-// attributes, the display's refresh and a frame saved as a picture (sdl_screen.c).
+// (linux/lp/lp_window.c). The keys as a Mac has them (sdl_keys.c), the window's screen, its OpenGL context's
+// attributes, the display's refresh and a frame saved as a picture (sdl_screen.c), and a frame shown, with the wait for
+// the screen (frame_wait.c).
 #ifndef RSL_SDL_H
 #define RSL_SDL_H
 
 #include <SDL3/SDL.h>
+#include <stdint.h>
 
 // The prefix of these files' log lines: "[rs-rearmed]" in the Mac game's program, "lp:" in Learn & Play's.
 extern const char *rsl_sdl_tag;
@@ -41,5 +43,20 @@ void rsl_gl_attributes(void);
 void rsl_log_graphics(void);
 // The window's framebuffer 0 as it is, saved to PATH as a PPM picture.
 void rsl_save_picture(SDL_Window *window, const char *path);
+
+// --- a frame shown, and the wait for the screen (frame_wait.c) ---
+// The window's frame shown (the swap, and low-latency presentation), and with VSYNC the wait for the screen, PERIOD_NS a
+// refresh: before the game begins its next frame, so that it reads its keys and its clock after the wait, and until one
+// finished picture at most waits for the screen; with low-latency presentation none; and one more where frames come
+// late. RS_WAIT_FIRST=0: the wait and the queue as the driver and SDL have them.
+void rsl_show_frame(SDL_Window *window, int vsync, uint64_t period_ns);
+// The rule for that: how many pictures more than ASKED wait, where MOST can. A call a frame with the times it began, was
+// drawn and was over with its wait, and a refresh's, all in ns. A rule begins as {0}.
+typedef struct {
+  int more, late, bad;           // the answer; the frames late in this second; whether the second before had too many
+  int64_t last, left, longest;   // the last frame's end, what is left of the second, the game's part of its longest frame
+  int64_t since, until, hold;    // the last change, no change back before, the next one's length
+} rsl_queue_rule;
+int rsl_more_waits(rsl_queue_rule *rule, int asked, int most, int64_t begun, int64_t drawn, int64_t now, int64_t period);
 
 #endif

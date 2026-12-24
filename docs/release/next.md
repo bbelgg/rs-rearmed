@@ -166,3 +166,13 @@ empties this file. -->
 - **The menus open faster with a large song library (Linux, the Mac game).** With about 2,000 songs on one PC, Learn a
   Song stands still for 127 ms as it opens, not 262, and for 54 ms as it closes, not 182. Lessons opens at once: 28 ms,
   not 253.
+
+- **Both games on Linux: a newer picture on the screen**, with AMD or Intel graphics and Mesa 25 or older, as Ubuntu
+  24.04 and Linux Mint 22 have it. Where the game runs through X11, a frame is there one refresh sooner in a song of the
+  Mac game's, and two in Learn & Play (17 and 33 ms at 60 Hz). Learn & Play's menus answer your keys 30 ms sooner. With
+  Mesa 26 it was so already.
+- **Linux: look at the game's Display Lag Correction again**, if you have set it by eye (OPTIONS, VISUAL SETTINGS). With
+  Mesa 25 or older the notes come sooner than before, by about 17 ms in the Mac game and 33 ms in Learn & Play: lower it
+  by as much. A new profile has 50, which is more than most computer monitors need. Begin there with 10.
+- **Low-latency presentation on Linux does more on a Wayland desktop.** With it on, a frame is on the screen up to a
+  refresh sooner, if your PC has time to spare. Where it can't keep up, it is as without the setting for a while.

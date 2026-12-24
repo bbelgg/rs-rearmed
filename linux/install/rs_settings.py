@@ -300,9 +300,9 @@ LINUX_DETAIL = {
                       "and four times as much at 200%.",
     "RS_METAL_UPSCALE": "Used when the render scale is below 100%. On: a sharper (bicubic) scale. Off: a plain "
                         "bilinear scale, which is softer.",
-    "RS_METAL_DRAWABLES": "On: each frame is finished before the next one starts, so no frame waits in a queue. The "
-                          "picture is slightly more up to date, with a little less room for a slow frame. Works with "
-                          "vertical sync.",
+    "RS_METAL_DRAWABLES": "On: each frame is finished before the next one starts, and none waits for the screen, so the "
+                          "picture is up to one refresh newer (16 ms at 60 Hz). There is less room for a slow frame: "
+                          "where frames come late, one waits again for a while. Works with vertical sync.",
     "RS_METAL_MSAA": "Smooths the edges of the game's 3D scene. Higher settings take more graphics work, which "
                      "matters most with graphics built into the processor: lower it if the frame rate drops.",
     "RS_METAL_ANISO": "The least anisotropic filtering of textures, from 1x to 16x. Higher keeps them sharp when seen "

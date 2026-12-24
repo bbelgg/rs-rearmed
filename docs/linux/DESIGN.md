@@ -622,12 +622,28 @@ picture hitch once a second.
   as a window.
 - **The window's shape.** The window can take any shape, and the game follows it, as on the Mac. `RS_WINDOW_ANY_SHAPE=0`
   keeps it at 16:9.
-- **The frame rate.** The swap waits for the display (interval 1). It doesn't when the game's vertical sync is off, or
-  when `RS_FPS` fixes a rate on a clock of the shell's own (`rsp_fps_wait`, the shared `rsp_fps.h`). Where a swap
-  doesn't wait, the loop keeps to the display's refresh rate itself, or 60 where the display doesn't say. That is the
-  case with no display, with a compositor that doesn't hold the swap, or with the game's vertical sync off. The
-  display's rate is read again as the window goes to another screen, and as its screen gets another rate (not released;
-  not on an X server without a Wayland desktop, [open](details/PLAN.md#open-issues)).
+- **The frame rate.** A frame ends with the wait for the display (below). There is none when the game's vertical sync
+  is off, or when `RS_FPS` fixes a rate on a clock of the shell's own (`rsp_fps_wait`, the shared `rsp_fps.h`). Where
+  nothing waits, the loop keeps to the display's refresh rate itself, or 60 where the display doesn't say. That is the
+  case with no display, with a compositor that doesn't hold a frame, or with the game's vertical sync off. A few quick
+  frames in a row aren't held: they follow a late one, and then the loop is with the display again.
+- **The wait for the display** (`linux/src/frame_wait.c`, both games'; not released) comes right after the swap. So the
+  next frame reads its keys and its song's clock after the wait, not before it. While the game makes a frame, one
+  finished picture waits for the screen and no more. That is what the Mac app's three drawables come to. So every frame
+  has the same way to the screen, two refreshes and the desktop's own time, and the notes keep their place against the
+  music.
+  - **On X11**, Mesa up to 25 waits for a free picture, where the next frame first draws into the window. By then two
+    finished pictures wait, or one, or none, as earlier frames have left it. The program waits until the picture
+    before the one just handed over is on the screen (`EGL_CHROMIUM_sync_control`, Mesa's count of them). Mesa from 26 on
+    lets one picture wait itself, so there it changes nothing. A driver without that count keeps its own queue.
+  - **On Wayland**, SDL has it so already. It waits for the desktop's answer to the last frame (`wl_surface.frame`),
+    then hands over this one.
+  - **Where frames come late**, two finished pictures may wait on X11, as in the driver's own queue. The game then
+    begins a frame while the graphics card is still at the one before the last, and the card has no gap in its work. The
+    rule (`rsl_more_waits`; its test is `linux/test/wait_test.c`): more than three frames late in each of two seconds,
+    for ten seconds and then longer each time. A frame that takes 60 ms and three refreshes too many is a load, not a
+    late one. The log says when.
+  - `RS_WAIT_FIRST=0` leaves the wait and the queue to the driver and SDL.
 - **Full resolution.** `RS_METAL_RETINA=1` asks SDL for every pixel of a scaled desktop's screen
   (`SDL_WINDOW_HIGH_PIXEL_DENSITY`). The engine is told the window's size in pixels, and the pointer's points are
   turned into them. Off, the desktop enlarges the game's points.
@@ -640,7 +656,15 @@ picture hitch once a second.
     time at 100%, 72% at 150%, and 99% at 200% ([LOG.md](LOG.md), 2026-11-29).
 - **Sharpening** (`RS_METAL_SHARPEN`, 0 to 100), after any scaling, with the Mac's filter (`rsm_sharpen_fs`).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`, with vertical sync). After each swap, the shell waits for the
-  GPU to finish that frame, so none is queued behind the one on its way to the screen.
+  GPU to finish that frame. And no finished picture waits for the screen (not released), as with the Mac app's two
+  drawables: a frame is there a refresh sooner, if its work leaves time. On Wayland the program then waits for the
+  answer to the frame it has just handed over, on a queue of its own, and SDL for none.
+  - The processor's and the graphics card's work on a frame have one refresh together then. Where more than three frames
+    in a second come late, one picture waits again, by the same rule: for ten seconds first, for up to ten minutes later
+    on. Until then the program doesn't wait for the GPU.
+  - Through Xwayland it always comes to that, and the setting gains nothing. A picture goes to the desktop at one
+    refresh there, and is on the screen at the next.
+  - A window that no one sees gets no answers on Wayland. The program then waits 50 ms a frame, as SDL does.
 - **Multithreaded GL Engine** (`RS_GL_MTENGINE=1`): Mesa's own thread for the OpenGL calls (`mesa_glthread`).
 - **A frame**, in order:
   1. a black clear of colour, depth and stencil, through the game's OpenGL, as the Mac's `drawView` starts each frame
@@ -649,7 +673,7 @@ picture hitch once a second.
   4. the mods' overlay, and a mod's colour grade
   5. a test's picture (`--picture`)
   6. on Wayland with vertical sync, the frame handed to the GPU (`glFlush`, `rsl_before_swap` in `upscale.c`)
-  7. the swap, and the low-latency wait
+  7. the swap, the low-latency wait for the GPU, and the wait for the display
 
   Step 6 is there because SDL's swap on Wayland waits for the desktop's frame callback before it calls
   `eglSwapBuffers`, and until then Mesa can hold the frame's commands back. The GPU then started each frame a refresh
@@ -668,6 +692,9 @@ picture hitch once a second.
 - **Drawing.** The game's own thread draws and presents. The Direct3D 9 layer draws into a framebuffer whose colour is a
   texture (`rs_gfx_create_current`, over the window's context). Present fits it to the window, letterboxed
   (`lp_letterbox`), through this program's passes: the render scale's filters, sharpening and a mod's colour grade.
+- **The wait for the display** is the shell's own (above), at the end of Present (not released). Before, the wait came
+  in the next Present. So the game had read its keys and its clock before it, and the finished frame lay while it
+  lasted.
 - **One context, several threads.** EGL lets a context be current on one thread at a time, so the layer hands the
   window's one context over (`linux/lp/d3d9_ctx_egl.c`). The presenting thread keeps it. Another thread that calls the
   device takes it for the call. A thread lets it go before a Win32 wait, when it ends, and at the end of a call once

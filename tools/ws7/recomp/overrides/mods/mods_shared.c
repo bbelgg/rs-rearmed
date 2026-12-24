@@ -1651,7 +1651,7 @@ void rs_mods_start(void) {
   else if (asked)
     rs_mods_logf("players: 2 (%s is off)", rs_mods_cfg.overlay ? "RS_MODS_MULTIPLAYER" : "RS_MODS_OVERLAY");
   // What a mod calls and nothing here does, linked in for them: game_state.c with feed.c, mod_keys.c, mod_settings.c
-  static const void *volatile for_mods[4];
+  static const void *volatile for_mods[4] __attribute__((unused));  // (written alone: gcc would warn)
   for_mods[0] = (const void *)rc_game_on, for_mods[1] = (const void *)rs_feed_start;
   for_mods[2] = (const void *)rc_key_on, for_mods[3] = (const void *)rc_setting_add;
   rs_players_start();  // players.c: the inputs of a third and a fourth player

@@ -23,6 +23,9 @@
 // RS_METAL_DRAWABLES=2, with vertical sync: after each swap the shell waits for the GPU to finish that frame before it
 // starts the next, so no frame is queued behind the one on its way to the screen and the next one is made from
 // input that much newer (the Mac: two drawables in place of three). Without it, or 3, the driver's own queue.
+//
+// With vertical sync on Wayland, the frame goes to the GPU before the swap (rsl_before_swap), whatever the switches.
+#include <SDL3/SDL.h>
 #include <dlfcn.h>
 #include <math.h>
 #include <stdio.h>
@@ -323,6 +326,20 @@ void rsl_sharpen_run(int width, int height) {
 void rsl_set_low_latency(int on) {  // (the game's thread, as the frames are)
   g_low_latency = on != 0;
   fprintf(stderr, "[rs-rearmed] low-latency presentation %s, from the next frame on\n", on ? "on" : "off");
+}
+
+// SDL's swap on Wayland waits for the desktop's frame callback, and only then calls eglSwapBuffers. Until that call Mesa
+// keeps the end of the frame's commands, or all of them, to itself: the GPU would idle through the wait and start the
+// frame at its end, too late for the next refresh. GNOME 48 then showed each frame for two refreshes, and the half idle
+// GPU kept its lowest clock, so it stayed there (30 frames a second at 60 Hz). So the frame is handed over first.
+// Elsewhere the swap itself does that before it waits.
+void rsl_before_swap(int vsync) {
+  static int wayland = -1;
+  if (wayland < 0) {
+    const char *driver = SDL_GetCurrentVideoDriver();
+    wayland = driver && !strcmp(driver, "wayland");
+  }
+  if (vsync && wayland && rsl_gl_calls("frame hand-over")) p_glFlush();
 }
 
 void rsl_after_swap(int vsync) {

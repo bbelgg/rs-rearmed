@@ -93,7 +93,7 @@ void rsl_picture_grade_run(int width, int height);
 // (the window stays where it is).
 int rs_window_screen(int x, int y);
 // The render scale (RS_METAL_SCALE, 1 without it), its frame scaled up to the window's W x H after the game's frame,
-// and low-latency presentation after the swap (upscale.c)
+// the frame handed to the GPU before the swap, and low-latency presentation after it (upscale.c)
 double rsl_render_scale(void);
 void rsl_upscale_run(int width, int height);
 void rsl_supersample_begin(int width, int height);  // before the game's frame: its 0 at the render size (above 100%)
@@ -106,6 +106,7 @@ void rsl_fit_run(unsigned tex, int bw, int bh, const int r[4], int width, int he
 // once (RS_METAL_DRAWABLES, RS_METAL_SHARPEN, RS_METAL_MSAA, RS_METAL_ANISO): 1 when taken
 int rsl_live_switch(const char *name, const char *value);
 void rsl_set_sharpen(const char *value);            // Adv Display Settings' SHARPENING, as the game runs
+void rsl_before_swap(int vsync);
 void rsl_after_swap(int vsync);
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
 // Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)

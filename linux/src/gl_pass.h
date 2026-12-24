@@ -85,7 +85,8 @@ enum {
   X(GLenum, glClientWaitSync, (GLsync, GLenum, GLuint64))                                                         \
   X(void, glDeleteSync, (GLsync))                                                                                \
   X(void, glClearColor, (GLfloat, GLfloat, GLfloat, GLfloat))                                                     \
-  X(void, glClear, (GLenum))
+  X(void, glClear, (GLenum))                                                                                      \
+  X(void, glFlush, (void))
 
 #define RSL_GL_DECLARE(ret, name, args) extern ret(*p_##name) args;
 RSL_GL_CALLS(RSL_GL_DECLARE)

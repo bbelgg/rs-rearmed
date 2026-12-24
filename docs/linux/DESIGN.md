@@ -610,7 +610,13 @@ picture hitch once a second.
   3. the render scale's pass, and sharpening
   4. the mods' overlay, and a mod's colour grade
   5. a test's picture (`--picture`)
-  6. the swap, and the low-latency wait
+  6. on Wayland with vertical sync, the frame handed to the GPU (`glFlush`, `rsl_before_swap` in `upscale.c`)
+  7. the swap, and the low-latency wait
+
+  Step 6 is there because SDL's swap on Wayland waits for the desktop's frame callback before it calls
+  `eglSwapBuffers`, and until then Mesa can hold the frame's commands back. The GPU then started each frame a refresh
+  late, and stayed half idle at its lowest clock. On GNOME 48 (Debian 13) both games ran at 30 frames a second at
+  60 Hz, and at 60 with the step (an Intel HD 630, 2026-12-24).
 
   Sharpening, low latency, MSAA and texture filtering change at once from Adv Display Settings (`rsp_live_switch` in
   `direct.c`). The others are read as the program starts.

@@ -36,3 +36,5 @@ empties this file. -->
   `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.
 - **Both games on Linux: no more crash now and then at the start in exclusive mode.** With the sound card opened for the
   game alone, a start could, rarely, end after a few seconds.
+- **Linux: both games run at full speed on GNOME 48 (Debian 13).** With vertical sync on, they ran at half the
+  display's rate there on some graphics, about 30 frames a second at 60 Hz.

@@ -550,6 +550,7 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   static int interval = -1;
   int want = rsp_fps() ? 0 : 1;
   if (want != interval) SDL_GL_SetSwapInterval(interval = want);
+  rsl_before_swap(interval == 1);
   SDL_GL_SwapWindow(g_win);
   rsl_after_swap(interval == 1);
   rsl_gl_restore(&s);

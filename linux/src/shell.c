@@ -306,6 +306,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     } else if (opt->picture && !opt->picture_every && frame == opt->picture_frame) {
       rsl_save_picture(window, opt->picture);
     }
+    rsl_before_swap(swap == 1);
     SDL_GL_SwapWindow(window);
     rsl_after_swap(swap == 1);  // low-latency presentation (upscale.c: RS_METAL_DRAWABLES=2)
     // One frame a refresh. Where the swap does not wait for one (no display, a compositor that does not hold

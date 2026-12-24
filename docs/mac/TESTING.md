@@ -557,7 +557,8 @@ recording or a tone. What a run has:
   - They are listed after the test input and before the real devices, and can be used with or without it.
   - The log has `[audio] fake input: 2 cables, "Rocksmith USB Guitar Adapter": 1: tone:40 (...), 2: tone:52 (...)`. With
     `RS_AUDIO_LOG=1`, `[rs-audio] test cable N:` lines say what the game does with each.
-- **`tools/ws8/keyfifo`** sends keys to a running game from a FIFO, in either edition.
+- **`tools/ws8/keyfifo`** sends keys to a running game from a FIFO, in either edition. On Linux it is a mod
+  ([Linux testing](../linux/TESTING.md#unattended-runs)).
   1. Build it with `tools/ws8/keyfifo/build.sh OUTDIR`.
   2. Start the game's executable with `RS_KEY_FIFO=FILE` and
      `DYLD_INSERT_LIBRARIES=<home>/libnetguard.dylib:OUTDIR/libkeyfifo.dylib`.

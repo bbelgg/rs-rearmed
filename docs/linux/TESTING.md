@@ -801,7 +801,7 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
 
 ### Unattended runs
 
-The program plays its own script, with no keyfifo and no input device. What a run has:
+The program plays its own script, with no input device, or takes its keys one at a time. What a run has:
 
 - **No display**: `SDL_VIDEODRIVER=offscreen`, SDL's driver without a screen. The OpenGL context still comes through
   EGL. Nothing is shown, so pictures are the way to see the run.
@@ -827,6 +827,13 @@ The program plays its own script, with no keyfifo and no input device. What a ru
     the list. The list holds 256 at most.
   - The other keys carry no modifier. There is no `/` or `0`, so the song search (`/`) can't be reached from a script
     yet.
+- **Keys one at a time** (not released), in either game, with a display or without: `tools/ws8/keyfifo` is the way to
+  find a route, looking at the pictures in between. `tools/ws8/keyfifo/build.sh OUTDIR` builds `keyfifo.so` here, a mod.
+  - Start the game with `RS_KEY_FIFO=FILE` and `RS_MODS_PATH=OUTDIR/keyfifo.so`. Then `echo "key return" > FILE`. The
+    commands and the keys' names are [the Mac's](../mac/TESTING.md#unattended-runs): `fwddelete` is Skip Tuner, `esc`
+    Escape, and `text` types a search. Shift and Control are `shift` and `ctrl` in both games, and `down` and `up`
+    hold a key over others.
+  - Keys sent while a screen moves in are lost, as with a keyboard. Send them a second apart.
 - **`--picture FILE`**: with `--picture-every N`, every Nth frame is saved as `FILE.NNNNNN.ppm`, with the frame number
   in six digits. With `--picture-frame N`, frame N is saved as `FILE`; without either, frame 1. A picture is the window
   as shown, as a PPM: after the render scale's scaling, the sharpening, and the mods' overlay and colour grade. Each

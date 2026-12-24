@@ -94,6 +94,22 @@ char *w32_wstr(uint32_t g, char *out, size_t n);
 // the code units written, not counting the NUL.
 uint32_t w32_put_wstr(uint32_t g, uint32_t cap, const char *s);
 
+// --- the guest's heap (win32_heap.c)
+// One for kernel32's Heap*, Global* and Local*, ole32's and oleaut32's, and msvcr100's malloc and operator new: a block
+// from any of them is any other's too.
+uint32_t w32_heap_get(uint32_t size, int zero);  // 16-aligned; 0 when there is no more. zero: it is promised to be zeros
+uint32_t w32_heap_alloc(uint32_t size);          // zeros
+// p with size bytes, moved if it must be (not when in_place; 0 then): what it had, and after that as w32_heap_get gives it
+uint32_t w32_heap_realloc(uint32_t p, uint32_t size, int in_place, int zero);
+int w32_heap_free(uint32_t p);       // 0 when p is no block of the heap
+uint32_t w32_heap_size(uint32_t p);  // as asked for; 0xffffffff when p is no block of the heap
+uint64_t w32_heap_taken(void);       // the bytes of the arena it has taken
+// the one before it (win32_heap_old.c), which the functions above hand everything to with LP_HEAP=old
+uint32_t w32_heap_old_alloc(uint32_t size);
+uint32_t w32_heap_old_realloc(uint32_t p, uint32_t size, int in_place);
+int w32_heap_old_free(uint32_t p);
+uint32_t w32_heap_old_size(uint32_t p);
+
 // --- argument helpers
 static inline uint32_t w32_arg(rc_ctx *c, int k) { return w32_rd32((uint32_t)(c->r[4] + 4 * (uint32_t)k)); }
 // eax = v; a stdcall shim removes its n argument words

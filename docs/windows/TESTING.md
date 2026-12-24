@@ -74,6 +74,8 @@ The rows marked "below" check this:
   - The digits of `%f` made two ways (`test_digits`).
   - The native strings, numbers and calendar on made-up calls whose answers are msvcr100's (`test_crt`, not released). It
     needs no DLL.
+  - The heap (`test_heap`, not released): the edges of each call, every block's contents and bounds against a record, eight
+    threads that free each other's blocks, and that freed memory is used again. It runs once more with `LP_HEAP=old`.
 - **Audio layer.**
   - The faces: endpoints and names, formats, rings, exclusive event mode and trimming.
   - A shared stream filled from a thread that sleeps and looks for room, as PortAudio fills the game's, with
@@ -1048,7 +1050,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_LOG_TO=FILE` | Appends the log there. |
 | `LP_FRAME_LOG=MS` | Every frame longer than MS ms, with the time it ended, the game thread's CPU, its context switches, and what ran in it: links, file reads, first import calls and exceptions. The time is in seconds of the monotonic clock, as `perf record -k CLOCK_MONOTONIC` stamps its samples on Linux. Also the frame rate every 10 s. |
 | `LP_FRAME_CALLS=1` | With `LP_FRAME_LOG`, the slowest COM methods and imports of each frame too. Each call is timed, which slows the frames: a menu's busiest make millions of calls, and the pause into Learn a Song showed about 40% longer than it was. Where a clock read is slow, the calls are not timed, and the log says so. That is a PC whose clock source is HPET: about a microsecond a read, against tens of nanoseconds with the TSC. |
-| `LP_THREAD_CPU=S` | Each thread's CPU over the last S seconds, by name (`w32 game`, `w32 thread <start address>`). Also a line of what has gone of the guest's memory: the arena, `VirtualAlloc` and `VirtualFree`, threads made, handles open, and GL programs. |
+| `LP_THREAD_CPU=S` | Each thread's CPU over the last S seconds, by name (`w32 game`, `w32 thread <start address>`). Also a line of what has gone of the guest's memory: the arena, what the heap has of it, `VirtualAlloc` and `VirtualFree`, threads made, handles open, and GL programs. |
 | `LP_PROF_IMPORTS=S` | Import calls and indirect-call targets per interval. |
 | `LP_PROF_NEW=N` | Indirect-call targets seen for the first time, from profile round N on. |
 | `LP_DUMP_WAITS=S` | Each guest thread's pending wait, its handles and their state, every S seconds. |
@@ -1069,6 +1071,8 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`). `1` turns them on where they are off, on Apple's systems. |
+| `LP_HEAP=old`, `=new` | 1.24.0's heap under all of the guest's allocations, or the new one (not released). On the Mac, iPhone and iPad `old` is the default. |
+| `LP_HEAP_FILL=N` | The heap's blocks that aren't promised to be zeros filled with bytes of N, to find code that counts on zeros (not released). |
 | `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone, whose build has the game's own Crypto++ with `RS_BUILD_ONLINE=1` only: without it, the log says that the native one is alone. |
 | `LP_NATIVE_VORBIS=0`, `check` | The sound engine's Vorbis decoder, translated, instead of the one both games share (not released, Linux only). `check`: both, each call compared, and the game's own heard. |
 | `LP_NATIVE_KISSFFT=0`, `check` | The sound engine's Kiss FFT, translated, instead of the one both games share (not released, Linux only). `check`: the game's own, each transform compared. |

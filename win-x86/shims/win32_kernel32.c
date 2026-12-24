@@ -18,99 +18,21 @@
 
 int w32_host_dll(const char *dll);  // win32_dispatch.c
 
-// --- heaps -------------------------------------------------------------------------------------
-// Every heap is one guest allocator: a block has a 16-byte header (requested size, the class
-// capacity, a magic) before the address the guest gets. Up to 1 MB the blocks come from
-// w32_galloc's power-of-two classes; larger ones are 64 KB-rounded runs kept on a free list.
-#define HMAGIC 0x48454150u  // "HEAP"
-#define BIG (1u << 20)
-typedef struct big { uint32_t g, cap; struct big *next; } big;
-static big *big_free;
-static pthread_mutex_t big_mu = PTHREAD_MUTEX_INITIALIZER;
-
-static uint32_t cap_for(uint32_t n) {
-  if (n <= BIG) {
-    uint32_t c = 16;
-    while (c < n) c <<= 1;
-    return c;
-  }
-  return (n + 0xffff) & ~0xffffu;
-}
-
-uint32_t w32_heap_alloc(uint32_t size) {
-  if (size > 0x7fff0000u) return 0;
-  uint32_t cap = cap_for(size + 16), g = 0;
-  // Only what was asked for is cleared in a block that is used again, not its whole class or
-  // capacity: heap_realloc clears what a block grows into.
-  if (cap <= BIG) {
-    g = w32_galloc_part(cap, size + 16);
-  } else {
-    pthread_mutex_lock(&big_mu);
-    for (big **p = &big_free; *p; p = &(*p)->next)
-      if ((*p)->cap >= cap && (*p)->cap <= 2 * cap) {
-        big *b = *p;
-        *p = b->next;
-        g = b->g;
-        cap = b->cap;
-        free(b);
-        break;
-      }
-    pthread_mutex_unlock(&big_mu);
-    if (g) memset(RC32_H(g), 0, size + 16);
-    else g = rc32_alloc(cap);
-  }
-  if (!g) return 0;
-  w32_wr32(g, size);
-  w32_wr32(g + 4, cap);
-  w32_wr32(g + 8, HMAGIC);
-  return g + 16;
-}
-static int is_block(uint32_t p) { return p >= 0x10010 && w32_rd32(p - 8) == HMAGIC; }
-uint32_t w32_heap_size(uint32_t p) { return is_block(p) ? w32_rd32(p - 16) : 0xffffffffu; }
-void w32_heap_free(uint32_t p) {
-  if (!is_block(p)) return;
-  uint32_t g = p - 16, cap = w32_rd32(g + 4);
-  w32_wr32(g + 8, 0);
-  if (cap <= BIG) {
-    w32_gfree(g, cap);
-  } else {
-    big *b = malloc(sizeof *b);
-    *b = (big){g, cap, 0};
-    pthread_mutex_lock(&big_mu);
-    b->next = big_free;
-    big_free = b;
-    pthread_mutex_unlock(&big_mu);
-  }
-}
-static uint32_t heap_realloc(uint32_t p, uint32_t n, int in_place) {
-  if (!is_block(p) || n > 0x7fff0000u) return 0;  // (n + 16 must not wrap)
-  uint32_t old = w32_rd32(p - 16), cap = w32_rd32(p - 12);
-  if (n + 16 <= cap) {
-    if (n > old) memset(RC32_H(p + old), 0, n - old);
-    w32_wr32(p - 16, n);
-    return p;
-  }
-  if (in_place) return 0;
-  uint32_t q = w32_heap_alloc(n);
-  if (!q) return 0;
-  memcpy(RC32_H(q), RC32_H(p), old < n ? old : n);
-  w32_heap_free(p);
-  return q;
-}
-
+// --- heaps: every one is the guest's one heap (win32_heap.c) ---------------------------------------
 #define PROCESS_HEAP 0x00ee0000u
 static void k_HeapCreate(rc_ctx *c) { w32_ret(c, PROCESS_HEAP + 0x10000, 3); }
 static void k_HeapDestroy(rc_ctx *c) { w32_ret(c, 1, 1); }
 static void k_GetProcessHeap(rc_ctx *c) { w32_ret(c, PROCESS_HEAP, 0); }
 static void k_HeapAlloc(rc_ctx *c) {
-  uint32_t p = w32_heap_alloc(w32_arg(c, 2));
+  uint32_t p = w32_heap_get(w32_arg(c, 2), (w32_arg(c, 1) & 8) != 0);  // HEAP_ZERO_MEMORY
   if (!p) w32_set_error(c, W32_ERROR_NOT_ENOUGH_MEMORY);
   w32_ret(c, p, 3);
 }
 static void k_HeapFree(rc_ctx *c) { w32_heap_free(w32_arg(c, 2)); w32_ret(c, 1, 3); }
 static void k_HeapSize(rc_ctx *c) { w32_ret(c, w32_heap_size(w32_arg(c, 2)), 3); }
 static void k_HeapReAlloc(rc_ctx *c) {
-  uint32_t p = heap_realloc(w32_arg(c, 2), w32_arg(c, 3), (w32_arg(c, 1) & 0x10) != 0);  // HEAP_REALLOC_IN_PLACE_ONLY
+  uint32_t flags = w32_arg(c, 1);  // HEAP_REALLOC_IN_PLACE_ONLY, HEAP_ZERO_MEMORY
+  uint32_t p = w32_heap_realloc(w32_arg(c, 2), w32_arg(c, 3), (flags & 0x10) != 0, (flags & 8) != 0);
   if (!p) w32_set_error(c, W32_ERROR_NOT_ENOUGH_MEMORY);
   w32_ret(c, p, 4);
 }

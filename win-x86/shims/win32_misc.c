@@ -13,9 +13,6 @@
 #include "audio/audio.h"
 #include "win32_shims.h"
 
-uint32_t w32_heap_alloc(uint32_t size);  // win32_kernel32.c
-void w32_heap_free(uint32_t p);
-
 #define E(p, n) {#n, p##_##n}
 
 // --- advapi32 ------------------------------------------------------------------------------------

@@ -350,6 +350,9 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **The DLC of an account with only Learn & Play** (new in 1.24.0): with no ownership ticket, the list comes from
   Steam's caches ([Mac design](../../mac/DESIGN.md#installer-and-build)). Checked against the caches of a Steam whose
   ticket names the same 73. The fetch itself has not yet run with an account that has no ticket.
+- **The new heap on Apple's systems** (not released). It is on by default on Linux, and off on the Mac, iPhone and
+  iPad, where nobody has run it yet ([DESIGN.md](../DESIGN.md#platform)). What is owed there: the seam's tests
+  (`test_heap`), and a run through the menus and a song with `LP_HEAP=new`. Then the default in `win32_heap.c` can change. 1.24.0's heap (`win32_heap_old.c`) goes a release after that.
 - **Game Mode**: that macOS leaves it off for this app.
 - **Present but not tested**: the Workshop's other screens, the DLC preview, and the prebuilt harvester
   (`win-x86/harvest/rsharvest2.exe`).

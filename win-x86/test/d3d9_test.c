@@ -38,9 +38,10 @@ extern int d3d9_program_failures;
 // no rc32_icall here: the test calls w32_hostfn_call itself
 void rc32_hostfn_hook_add(rc32_hostfn_hook h) { (void)h; }
 int w32_log;  // win32_guestobj.c's log level (win32_ksync.c has it in the game)
-// win32_frame.c's LP_THREAD_CPU memory line (win32_kernel32.c and win32_ksync.c have them in the game)
+// win32_frame.c's LP_THREAD_CPU memory line (win32_kernel32.c, win32_ksync.c and win32_heap.c have them in the game)
 unsigned long w32_valloc_calls, w32_valloc_bytes, w32_vfree_calls, w32_threads_made;
 unsigned w32_handles_open(void) { return 0; }
+uint64_t w32_heap_taken(void) { return 0; }
 // the layer never calls into the guest here (w32_guest_call)
 uint32_t rc32_call(rc_ctx *c, uint32_t fn, const uint32_t *args, int nargs, uint32_t ecx, uint32_t edx,
                    uint32_t *hi) {

@@ -196,7 +196,12 @@ The 32-bit runtime is `tools/ws7/recomp/runtime/rc32_*`
     inside the game folder, the user folder, or a folder the seam handed out.
   - Threads, events, mutexes and semaphores.
   - Waits. Each wait sleeps on its own condition, and only its objects wake it. `LP_WAKE_ALL=1` broadcasts instead.
-  - TLS and FLS, time and heaps.
+  - TLS and FLS, and time.
+  - The heap (`win32_heap.c`, not released). One heap stands behind `HeapAlloc`, `GlobalAlloc`, `LocalAlloc`,
+    `CoTaskMemAlloc` and `SysAllocString`, so a block from any of them can be freed by any other. A thread keeps the
+    blocks it frees and takes from them again without a lock. Blocks over 32 KB are joined with their free neighbours.
+    1.24.0's heap had one lock for every thread, the sound's too. It is still there for one release (`LP_HEAP=old`), and
+    is what runs on the Mac, iPhone and iPad until somebody has played with the new one there.
   - `GetVersion` answers 6.x, so the game takes its Vista paths.
 - **user32** (`win32_user32.c`): window classes, the message queue, `SetWindowLong`, `MoveWindow`, and system metrics
   from the real screen. The host window is `win-x86/app/lp_window.m`.

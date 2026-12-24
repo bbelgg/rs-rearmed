@@ -77,3 +77,8 @@ empties this file. -->
 - **The main menu no longer stays an empty room after Multiplayer**, now and then: a fault the original game has too.
 - **No crash any more in a very long sitting.** The original game crashes after about 110 songs without a restart, or
   after a second player has signed in about 35 times. In a party with Multiplayer that could come sooner.
+
+- **Learn & Play on an x86-64 Linux PC needs a quarter to a third less of the processor.**
+  Its sound and its note detection use the processor's vector instructions, as on arm64. The game has to be built again
+  for this: open the installer, choose Learn & Play and click **Install Again**. Until then the version you had still
+  starts.

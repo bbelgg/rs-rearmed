@@ -449,6 +449,33 @@ A listed function stays fenced if the check refuses it or it has a mid point. It
 code. Indirect calls and calls of imports stay refused. Either front end reads the `+calls` mark, but only
 this target has one.
 
+### SSE
+
+`xlat/emit_sse.py` turns an SSE instruction into a call of its helper, `rc_<mnemonic>` in `runtime/rc_sse.h`, for both
+front ends. `rc32_sse.h` has what the 32-bit one needs beyond it. A helper has three forms:
+
+- **On x86-64, the instruction itself.** What computes with floats is `asm`. In C the compiler may turn the operands
+  round, and of two NaNs the first one's is the answer; or fold them, rounded to nearest. What only moves, compares or
+  counts bits is an intrinsic. A build with AVX flags gets the `asm` in its VEX form, with the operands held in their
+  places: clang's assembler turns those of four instructions round where that saves a byte.
+- **On arm64, NEON**, with x86's answers put in for a NaN, for min and max, and for a conversion out of range.
+- **Per lane, in C** (`-DRC_SSE_GENERIC`), which a test holds the other two to.
+
+Rounding, flush to zero and denormals as zero are the host's own, set as the guest sets its MXCSR (`rc_ldmxcsr`).
+Learn & Play's sound thread sets flush to zero. Nothing in that game sets denormals as zero. The compiler isn't told
+that an instruction reads MXCSR, so it may move one past a guest's `ldmxcsr`. The game's one function with an `ldmxcsr`,
+the sound thread's, computes nothing itself. Of the DLLs only the C library has any, for the exception flags.
+
+Left in C on x86-64:
+
+- `rcpps`, `rsqrtps` and their scalars are the exact 1/x and 1/sqrt(x). The processor's are estimates, and Intel's and
+  AMD's differ.
+- AES, byte by byte: the CPUID the runtime reports has none, so nothing runs it.
+- `comiss`, `ucomiss` and their doubles are compares in the generated C. clang makes one compare of them, gcc two or
+  three.
+- `cvttsd2si` is two compares and a conversion. The C runtime's `_ftol2_sse` has it in some 90 files with no other SSE,
+  which a player's update would have to compile again for little.
+
 ### x87 and MMX
 
 `xlat/emit_x87.py` decodes x87 from the escape opcode and ModRM. The register stack is doubles in `rc_ctx.fpu`
@@ -551,6 +578,11 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
 
   Unicorn is also told that `in` and `out` fault at user level, and that a compare clears C1. Its processor starts each
   case afresh, segment registers too, as data that reads as code can load them (an `iretd` in `d3dx9_42.dll` does).
+- **The SSE helpers** (`test/x86/ssecases.py`, release suite `sse`, and `make -C linux check`). It compiles this
+  machine's forms and the per-lane ones, and on x86-64 the forms with AVX flags and the instructions themselves. All
+  have to give the same bits: for every pair of a list of special values in every lane, for random operands, and in
+  every state of MXCSR a guest can set. The estimates (`rcpps` and the rest) are held to their error. A helper added
+  without its instruction here fails. It needs a C compiler and no Python package.
 - **What `rc_ctx` holds** (`test/x86/spillcases.py`). It checks the analysis on small functions with the answers beside
   them. Then it translates snippets, and the DLLs given, twice: as usual, and with every register stored and loaded at
   every call and no function in place (`RC_SPILLS=whole`). The two run the same cases, and every register in `rc_ctx` is

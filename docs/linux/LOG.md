@@ -1781,6 +1781,35 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **So the DLC go 20 to a line** (`gamefiles.DlcFetch`, `rs_install.steam_commands`). The installer's own code asked
     that Steam for eight depots: two lines, six downloaded and two without a depot, in four seconds. The account had no
     DLC of the game there, so those were free ones (Steam's own runtimes). A whole setup with an account's DLC is owed.
+- **2026-12-24, Learn & Play's SSE on x86-64 is the processor's own** (not released). The recompiler's vector code was
+  for arm64 alone. On x86-64 each SSE instruction of the game's ran as four operations in C, with a NaN check each. Its
+  helpers are now the instructions they are named for ([the recompiler's SSE](../recompiler/README.md#sse)).
+  - **Each helper against the instruction**: every pair of special values in every lane, 100 million random operands and
+    every state of MXCSR, with gcc and clang, on an AMD processor and an Intel one. gcc 11 to 16, and clang 14 to 21 and
+    23, passed a shorter run, with and without AVX. arm64's forms give what the C gives, under qemu-user, and its
+    compilers see no change in the headers.
+  - **Where the C had not been the processor's**, and now is. None of it showed in the song:
+    - the sign of a NaN from `hsubps`, `addsubps` and their doubles;
+    - min and max of a denormal with denormals as zero, which nothing in the game sets;
+    - with clang and flush to zero on, `a - 0` and `a * 1` kept a denormal, as clang dropped the operation.
+  - **The recompiler's differential test.** The change gives 700 of the 19,418 functions of the game's seven DLLs other
+    machine code. The test judges each of them as it did before, in 24 cases, with gcc and with clang.
+  - **On made-up data**, 855 of the 875 functions of the game and its DLLs that have such an instruction, with
+    stand-ins for what they call: the same as before in all but 2 of 36,783 cases, which have the NaN of an `addsubps`.
+  - **In the game**, on an i7-7700 with Ubuntu 26.04: one of its own songs with a made-up guitar, its frames in step
+    with its sound, by test code that isn't in this repository.
+    - Each function with SSE in it ran twice on the same data, with the helpers as they were and as they are: 28.6
+      million calls of 117 functions in the song. Every register and all they wrote were the same. 94 functions can't
+      run twice, as they call the system or through a pointer. Those have about a tenth of the song's SSE.
+    - The game's sound is never the same twice. Where the guitar came in at the same sample, two runs of the old build
+      differed by -31 to -118 dB in pieces of five seconds, beside a sound of -18 dB. An old run and a new one differed
+      by the same in the same pieces, within 3 dB. Elsewhere any two runs differ by as much as the sound, of one build
+      too.
+    - Of the song's 27 notes, 19 had the same answer in nine runs: four of each build, and the one that ran each
+      function twice. The other 8 were close calls, which two runs of one build answer differently as well. With the
+      guitar a tenth of a second earlier, all but the first note had the same answer in four runs, two of each build.
+  - **What it saves**: the whole game took 65% of a core in the song, and 100% before
+    ([Performance](details/PERFORMANCE.md#learn--plays-route)).
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

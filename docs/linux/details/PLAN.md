@@ -134,6 +134,8 @@ What the edition does today. What has not been tested or done is under [Open iss
     the program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
   - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows
     ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
+  - **Its SSE** on x86-64 is the processor's own (not released), which takes a quarter to a third off its use of the
+    processor in a song ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)).
 - **arm64, Learn & Play**, a beta (new in 1.24.0): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on
   the player's PC as on x86-64.
   - Tested on a Raspberry Pi 5, with Steam as the snap (its x86-64 client run by FEX), and on an M1 MacBook Air with

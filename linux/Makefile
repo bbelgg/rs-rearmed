@@ -642,6 +642,14 @@ check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/l
 	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 endif
 
+# The SSE of the translated games (tools/ws7/recomp/runtime/rc_sse.h, rc32_sse.h): this processor's forms of its helpers
+# against the per-lane ones, and on x86-64 against the instructions themselves
+.PHONY: check-sse
+check-sse:
+	@mkdir -p $(OUT)/test/sse
+	cd ../tools/ws7/recomp && CC="$(CC)" $(PYTHON) -m test.x86.ssecases --out $(abspath $(OUT))/test/sse
+check: check-sse
+
 # Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk
 include lp/lp.mk
 # The Mac game's on arm64, translated (its host part, without the game) and its check: mac/mac.mk

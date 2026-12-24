@@ -104,6 +104,10 @@ What each test checks:
   - `mac-library-check` (`tools/ws7/recomp/library/test_library.py`, also on x86-64 by itself): a made-up library
     translated beside a made-up image and run ([the recompiler's tests](../recompiler/README.md#tests)).
   - `mac-video-check` (`linux/video_test.py`): [the game's videos](#the-games-videos-on-arm64).
+- **The translated games' SSE**: `make -C linux check` (`make -C linux check-sse` alone;
+  `tools/ws7/recomp/test/x86/ssecases.py`). Each SSE helper of the recompiler's runtime has to give what the per-lane C
+  gives, and on x86-64 what the processor's instruction gives
+  ([the recompiler's tests](../recompiler/README.md#tests)).
 - **Calls into the game**: `make -C linux check` (`linux/test/call_test.c`). It checks the calls native code makes
   into the game's code (`linux/src/direct.c`), on functions of the test's own: integer arguments in the six registers
   and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, and a virtual call.
@@ -477,6 +481,7 @@ cd tools/ws7/recomp
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.spillcases --out DIR
+CC=gcc python3 -m test.x86.ssecases --out DIR              # the SSE helpers against the processor's instructions
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 4
 ```
 

@@ -123,6 +123,7 @@ cd tools/ws7/recomp
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR                    # no DLL needed (release suite hand32)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR                   # edits and mid points, no DLL (inner32)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.spillcases [IMAGE.dll] --out DIR      # what rc_ctx holds at calls (spill32)
+python3 -m test.x86.ssecases --out DIR                                        # the SSE helpers, any Python (sse)
 "$PY" -m test.x64.innercases --out DIR                                        # the same for the Mac's front end (ctest recomp.inner64)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 8
 ```
@@ -150,8 +151,9 @@ The app build's checks, the seam unit test and the translation's determinism are
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request, on
 GitHub's Mac. It runs `tools/release/check.py --all`, which has this page's suites (`lp.*`, `hand32`, `inner32`,
-`spill32`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so none of the suites skips
-for want of them. [Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its checks are made required.
+`spill32`, `sse`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so none of the suites
+skips for want of them. [Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its checks are made
+required.
 
 It leaves out whatever needs the game or Microsoft's DLLs:
 
@@ -345,6 +347,8 @@ A Return has been lost as late as 35 s after the title came up. So longer script
 | Path/Input, INPUT to its last value | `@callback 1101,40:24,46:24,@DLC:,10:3b,15:7d,19:7c,23:7c,27:7c` |
 | Enumerate, then search `amor` and play | `@callback 1101,40:24,46:24,@DLC:,10:7d,14:24,22:24,27:7e,31:24,41:38,45:00,47:2e,49:1f,51:0f,55:24,67:24,85:75,91:24` |
 | A game folder with no `dlc` songs (a clean depot), the first song | `@callback 1101,40:24,46:24,75:24,90:24,102:24,122:75,128:24` |
+| Path/Input, INPUT from DISCONNECTED to REAL TONE CABLE, and Not now to its calibration | `@callback 1101,40:24,46:24,58:3b,64:7d,68:7b,72:7b,80:35,86:7d,90:24,98:35` |
+| That profile, two NEW MISSION! notices, then a clean depot's song on the cable | `@callback 1101,40:24,46:24,58:24,68:24,78:24,92:24,104:24,124:75,130:24` |
 | No profile: New profile, a letter, Return | `@callback 1101,25:24,32:24,38:00,41:24,@DLC:` |
 | The menus' pauses: into Learn a Song and back (a profile save) twice, then into Lessons' technique list and back | `@callback 1101,40:24,46:24,@archives mounted in,10:24,25:35,40:24,55:35,65:7d,66:7d,67:7d,68:7d,70:24,85:35` |
 | Leaving the stage over and over (rounds of 74 s) | `...,@DLC:,10:24,22:24,34:24,52:75,58:24,86:35,89:7d,90:7d,91:7d,92:7d,94:24,108:24,126:75,132:24,160:35,...` |

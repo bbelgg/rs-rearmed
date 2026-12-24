@@ -169,8 +169,21 @@ static inline int32_t rc_cvtt_f64_i32(double d) {
 static inline int64_t rc_cvtt_f64_i64(double d) {
   return (d >= -9223372036854775808.0 && d < 9223372036854775808.0) ? (int64_t)d : INT64_MIN;
 }
+#if defined(__x86_64__)
+// x86-64: the host's cvttss2si, whose integer indefinite is the guest's (its VEX form where the compiler writes AVX:
+// rc_sse.h says why). cvttsd2si stays as above: the C runtime's _ftol2_sse is translated in place all over the
+// game, in files with no other SSE, and two compares are little there.
+#ifdef __AVX__
+#define RC_XCVT(OP, r, v) __asm__("v" OP " %1, %0" : "=r"(r) : "x"(v))
+#else
+#define RC_XCVT(OP, r, v) __asm__(OP " %1, %0" : "=r"(r) : "x"(v))
+#endif
+static inline int32_t rc_cvtt_f32_i32(float f) { int32_t r; RC_XCVT("cvttss2si", r, f); return r; }
+static inline int64_t rc_cvtt_f32_i64(float f) { int64_t r; RC_XCVT("cvttss2si", r, f); return r; }
+#else
 static inline int32_t rc_cvtt_f32_i32(float f) { return rc_cvtt_f64_i32((double)f); }
 static inline int64_t rc_cvtt_f32_i64(float f) { return rc_cvtt_f64_i64((double)f); }
+#endif
 // x86 minss/maxss: return the second operand unless the comparison is true
 // (so NaN in either operand, or +-0 pairs, give the second operand).
 static inline float rc_minf(float a, float b) { return a < b ? a : b; }

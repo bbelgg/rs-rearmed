@@ -11,6 +11,8 @@ Measurements of the Linux build, where the Mac game's own x86-64 code runs untra
 - **An Arch desktop** with a PulseAudio daemon (an Intel Core i7-6850K), in exclusive mode through the same mixer.
 - **The Linux Mint PC**, for PulseAudio itself: an Intel Core i7-4790S with its HD Graphics 4600, the Real Tone cable
   ([PulseAudio itself](#pulseaudio-itself)).
+- **An Intel Core i7-7700** with its HD Graphics 630 and Ubuntu 26.04, for Learn & Play's processor time
+  ([Learn & Play's route](#learn--plays-route)).
 
 The measured figures are the log's ([LOG.md](../LOG.md): the steps X0 to X5, and the Log), each with the conditions
 it gives there. Figures from outside the project are marked as such. The other editions:
@@ -19,7 +21,8 @@ it gives there. Figures from outside the project are marked as such. The other e
 ## Summary
 
 The Mac edition's [measured runs](../../mac/details/PERFORMANCE.md#measured-runs) give CPU by thread, frame times and
-memory. None of these has been measured on Linux yet. What has been measured:
+memory. Of these, only Learn & Play's CPU has been measured on Linux yet ([its route](#learn--plays-route)). What else
+has been measured:
 
 - the guitar's delay through the game: through PipeWire, PipeWire's PulseAudio service and exclusive mode, on two
   machines;
@@ -30,7 +33,7 @@ memory. None of these has been measured on Linux yet. What has been measured:
 | Interface input to output | 22.7 ms | From the interface's input to its output through the game: its Pro Audio profile, the lean input queue, PipeWire at 128 frames ([Audio latency](#audio-latency)). |
 | The game alone | 15.6 ms | Between made-up PipeWire devices, at 128 frames and at 64. |
 | Frame rate | not measured | One frame per refresh of the display. `RS_FPS=N` fixes a rate. |
-| CPU | not measured yet | |
+| CPU | Learn & Play 65% of a core | In a song on an Intel Core i7-7700, 100% in 1.24.0 ([Learn & Play's route](#learn--plays-route)). The Mac game: not measured yet. |
 | Memory | not measured yet | |
 | GPU | 36% busy | The Tone Designer at 1920x1080 and 60 fps. 72% at a 150% render scale, 99% at 200% ([Renderer](#renderer)). |
 
@@ -68,8 +71,9 @@ memory. None of these has been measured on Linux yet. What has been measured:
   processor's and the GPU's load. With NVIDIA's driver it leaves the GPU's load out
   (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`). There, MangoHud's reading of it held a frame up about once a second, which
   its own frame-time graph showed as a spike.
-- **Noise**: not established for CPU. In the latency figures, starts of the game on the interface's default profile
-  spread over 3 ms (27.1 to 30.2). On its Pro Audio profile they agree. Measure several starts.
+- **Noise**: two runs of a build of Learn & Play agreed on its CPU within 0.4 points. In the latency figures, starts of
+  the game on the interface's default profile spread over 3 ms (27.1 to 30.2). On its Pro Audio profile they agree.
+  Measure several starts.
 
 ## Measured runs
 
@@ -879,7 +883,25 @@ Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
 
 - Its first build took about 40 minutes with gcc on the Bazzite PC.
-- Its frame times, CPU, memory and guitar delay in a game are not measured.
+- Its frame times, memory and guitar delay in a game are not measured.
+- **Its processor time in a song** (2026-12-24, not released). On x86-64 each of the game's SSE instructions ran as
+  four operations in C. Now each is the processor's own
+  ([the recompiler's SSE](../../recompiler/README.md#sse)). In percent of one core, at 60 frames a second:
+
+  | | 1.24.0 | Now |
+  |---|---|---|
+  | The whole game | 100.1, 99.7 | 64.7, 64.5 |
+  | Its own thread | 42.2, 41.8 | 40.9, 41.0 |
+  | The sound engine (Wwise) | 30.9, 30.8 | 10.8, 10.8 |
+  | The note detection | 19.1, 19.1 | 5.0, 5.0 |
+
+  - An Intel Core i7-7700 held at 3.6 GHz, with its own graphics and Ubuntu 26.04; gcc 15. One of the game's own songs
+    with a made-up guitar, 640x360 with no window, the sound to a file. Two runs of each, taking turns: 70 s of the
+    song.
+  - A second PC, an Intel Core i7-4790S held at 3.2 GHz: 162.0 and 160.8% before, 121.5 and 118.8% with an earlier form
+    of the change, at 800x600.
+  - What the instructions compute is the same, but for three corner cases that none of the song's calls met
+    ([the Log](../LOG.md#log), 2026-12-24).
 - Its audio layer's own delay, between made-up PipeWire devices, is in
   [TESTING.md](../TESTING.md#tests-in-the-repository).
 

@@ -258,10 +258,12 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   ([Linux design](../../linux/DESIGN.md#screen-and-window); not released). To be measured on a Mac first.
 - **The notes against the music**, on the Mac, iPhone and iPad (not released). The Linux edition has it. What
   changes here stays off until someone has tried it:
-  - `RS_AUDIO_WAKE=1`, with `ExclusiveMode=0`. The highway should then move as evenly as with `ExclusiveMode=1`, with
-    no dropouts ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the default (`wa_host_wakes_polls` in
-    `wa_coreaudio.c`).
+  - `RS_AUDIO_WAKE=1`, with `ExclusiveMode=0`. The highway should then move as evenly as with `ExclusiveMode=1`, and
+    `RS_AUDIO_LOG=1` says every five seconds how far ahead of the device the game writes, with no underruns
+    ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
   - `RS_NOTE_TIMING`: [the Mac plan](../../mac/details/PLAN.md#open-issues).
+  - The notes drawn as the Mac game's lie against the music. The stream's part of the figure is shared
+    (`wa_render_ahead`). Core Audio's part has to be written, as `lp_audio_notes_early` is for Linux.
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
   install scripts and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition

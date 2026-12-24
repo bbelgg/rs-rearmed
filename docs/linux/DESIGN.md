@@ -1141,6 +1141,20 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
   that sleeps a millisecond and looks for room. Its sleeps end in step with the output here
   ([Learn & Play's design](../windows/DESIGN.md#audio)). It looks once a piece, every 2.7 ms. `RS_AUDIO_WAKE=0` is the
   original.
+- **The notes against the music** (`lp_audio_notes_early`; not released). The highway goes by the piece the engine is
+  mixing ([Mac design](../mac/DESIGN.md#the-notes-against-the-music)). In Learn & Play a piece leaves sooner after that
+  than in the Mac game, so its notes come later against the music. At the settings the games come with, 640 frames are
+  before a piece here as it is mixed, and 1,024 there (13.3 and 21.3 ms). The original on Windows has a difference of
+  the kind too, from the same buffers.
+  - Once a frame, the difference is worked out from the stream's own numbers: how far ahead of the output the game
+    writes (`wa_render_ahead`, measured at each write), the pieces its engine keeps ready, what the sound system asks
+    for at a time, and what it keeps queued itself as far as that goes with the game's buffer (`buffer_delay`). That is
+    a cycle on PipeWire, two or three buffers through ALSA, and nothing on PulseAudio and JACK. A guitar's input on the
+    output's clock sets PipeWire's cycle for both games alike.
+  - The other side is the Mac game's on the same sound system and settings: a ring of the same setting's pieces of 256,
+    and the output's buffer it asks for.
+  - The notes and the lyrics are drawn as much sooner (`note_timing.c`). When a note counts as hit stays as it is.
+    `RS_MODS_NOTE_SYNC=0` is the original, and `RS_MODS_LOG=1` logs the difference.
 - **Inputs**: each capture stream hangs off its entry's I/O procedure. The entry's channel, the settings' gain and the
   level are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
   backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs

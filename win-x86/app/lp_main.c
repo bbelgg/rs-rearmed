@@ -105,6 +105,7 @@
 #ifdef __linux__
 #include "lp_audio.h"
 #include "lp_host.h"
+#include "note_timing.h"
 #define TARGET_OS_IPHONE 0
 #endif
 
@@ -743,6 +744,9 @@ int main(int argc, char **argv) {
   if (installed) lp_steam_env_log(stderr);
   title_logo(getenv("LP_GAME_DIR"));
   if (installed) players_overlay(getenv("LP_GAME_DIR"));
+#ifdef __linux__
+  rs_notes_sound_early = lp_audio_notes_early;  // (overrides/mods/note_timing.h)
+#endif
   lp_mods_init();
   lp_display_init();  // a saved Exclusive Fullscreen resolution that isn't a display mode here
   w32_loops_init();   // the game's long loops with nothing to do in them

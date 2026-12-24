@@ -167,13 +167,16 @@ empties this file. -->
   Song stands still for 127 ms as it opens, not 262, and for 54 ms as it closes, not 182. Lessons opens at once: 28 ms,
   not 253.
 
+- **Learn & Play on Linux: the notes lie against the music as in the Mac game.** They reached the strike line later than
+  there, by up to 30 ms. When a note counts as hit stays as it was.
 - **Both games on Linux: a newer picture on the screen**, with AMD or Intel graphics and Mesa 25 or older, as Ubuntu
   24.04 and Linux Mint 22 have it. Where the game runs through X11, a frame is there one refresh sooner in a song of the
   Mac game's, and two in Learn & Play (17 and 33 ms at 60 Hz). Learn & Play's menus answer your keys 30 ms sooner. With
   Mesa 26 it was so already.
-- **Linux: look at the game's Display Lag Correction again**, if you have set it by eye (OPTIONS, VISUAL SETTINGS). With
-  Mesa 25 or older the notes come sooner than before, by about 17 ms in the Mac game and 33 ms in Learn & Play: lower it
-  by as much. A new profile has 50, which is more than most computer monitors need. Begin there with 10.
+- **Linux: look at the game's Display Lag Correction again**, if you have set it by eye (OPTIONS, VISUAL SETTINGS). The
+  notes come sooner than before: with Mesa 25 or older by about 17 ms in the Mac game and 40 to 50 ms in Learn & Play,
+  with Mesa 26 by up to 16 ms in Learn & Play alone. Lower the setting by as much. A new profile has 50, which is more
+  than most computer monitors need. Begin there with 10.
 - **Both games on Linux: Note timing.** A new setting in **Settings and switches** moves the notes and the lyrics
   against the music, in milliseconds, for a screen that shows the picture late or speakers that are a few milliseconds
   late. Set the game's own **Display Lag Correction** first (OPTIONS, VISUAL SETTINGS). Note timing adds to it, and can

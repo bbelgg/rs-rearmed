@@ -1103,6 +1103,9 @@ So a mod's answer at `rr_speed_ratio` doesn't change the speed there, and isn't 
   translated again.
 - The lyrics' time is moved at the hook point `lyrics_update`, after the mods' own hooks there. A mod still has the
   song's own time.
+- An edition can also draw the notes as much sooner as its sound leaves sooner after its mixing than the Mac game's
+  (`rs_notes_sound_early`; `RS_MODS_NOTE_SYNC=0` is the original). Learn & Play on Linux does
+  ([Linux design](../linux/DESIGN.md#audio)). A change of that goes in at 2 ms a second while a highway is there.
 
 ### Skip Tuner in the Guitarcade
 

@@ -1072,7 +1072,9 @@ What differs, fix by fix:
   reads the count and picks which branch the function takes, without changing the count.
 - **The notes against the music** (`RS_NOTE_TIMING`): the shared source. The method in front of the game's is one of
   this layer's host functions (`rs_note_timing_method`). This game keeps the same times in the same places, and has the
-  same Display Lag Correction.
+  same Display Lag Correction. On Linux its notes are also drawn as the Mac game's lie against the music
+  (`RS_MODS_NOTE_SYNC`, [Linux design](../linux/DESIGN.md#audio)). On the Mac they aren't yet
+  ([PLAN.md](details/PLAN.md#open-issues)).
 - **Skip Tuner in the Guitarcade**: the shared hook, with this game's mid point. The game makes the same test, and
   keeps its answer in a local, where the Mac's is in a register.
 - **Loading-screen fix**: the shared fix, with this game's points.

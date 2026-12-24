@@ -7,8 +7,10 @@
 // first part of the class is seen (its camera's hook point, song_camera_range, has it each frame): it runs the game's
 // and adds the shift. A native function in a vtable is called with the Mac's arguments on the Mac game (menu_options.c
 // has more of the kind); on a 32-bit guest it is one of the Win32 layer's cells (win32_guestobj.h).
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "rc_mod.h"
 
@@ -16,11 +18,15 @@
 #include "note_timing.h"
 #include "players_game.h"
 
+double (*rs_notes_sound_early)(unsigned refills);
 uint32_t (*rs_note_timing_method)(uint32_t own, void (*after)(uint64_t object));
 
-static float g_shift;     // what the highway is drawn ahead by, in the clock's seconds
+static double g_set;      // RS_NOTE_TIMING, in seconds
+static int g_sync;        // the sound's difference is taken
+static double g_shift;    // what the highway is drawn ahead by in this frame, in the clock's seconds
 static float g_speed = 1; // the song's speed, as the last part updated had it
 static _Atomic float g_stretch = 100;  // what the sound was last told of it (Time_Stretch)
+static int g_drawn;       // a part was updated since the last frame
 static uint64_t g_tick;   // the game's method, the same in every class
 
 int rs_note_timing_value(const char *text) {
@@ -29,6 +35,12 @@ int rs_note_timing_value(const char *text) {
   long n = strtol(text, &end, 10);
   if (end == text || *end) return 0;
   return n > RS_NOTE_TIMING_MOST ? RS_NOTE_TIMING_MOST : n < -RS_NOTE_TIMING_MOST ? -RS_NOTE_TIMING_MOST : (int)n;
+}
+
+double rs_note_timing_step(double shift, double want, double dt, int drawn) {
+  double most = 0.002 * (dt > 0.1 ? 0.1 : dt < 0 ? 0 : dt), d = want - shift;
+  if (!drawn || fabs(d) <= most) return want;
+  return shift + (d > 0 ? most : -most);
 }
 
 // The song's speed, by which a second of the clock's is less of the song: from what the sound was told (Time_Stretch:
@@ -52,8 +64,9 @@ static int before_rtpc(rc_ctx *c, void *user) {  // (const char *name, float val
 
 static void part_ticked(uint64_t part) {
   float *ahead = (float *)((char *)RC_HOST(part) + RC_OFF(song_part_ahead));
+  g_drawn = 1;
   g_speed = song_speed(*ahead);
-  *ahead += g_shift * g_speed;
+  *ahead += (float)g_shift * g_speed;
 }
 static uint64_t part_tick(uint64_t part) {
   uint64_t r = rc_call_guest(g_tick, &part, 1, NULL, 0, NULL);
@@ -85,23 +98,43 @@ static int before_range(rc_ctx *c, void *user) {
 
 static int before_lyrics(rc_ctx *c, void *user) {  // (lyrics, float time): the time they are at in this frame
   (void)user;
-  c->x[0][0] = rc_u32f(rc_f32((uint32_t)c->x[0][0]) + g_shift * g_speed);
+  c->x[0][0] = rc_u32f(rc_f32((uint32_t)c->x[0][0]) + (float)g_shift * g_speed);
   return 0;
 }
 
-// The first frame: the mods have loaded by then. So the lyrics' hook comes after theirs, and a mod's still has the song's
-// own time there.
+// Before each frame: its shift. What the sound says goes in slowly while a highway is there (rs_note_timing_step).
 static int before_frame(rc_ctx *c, void *user) {
   (void)c, (void)user;
-  static int lyrics;
+  static int idle, lyrics;
+  static double last, told, early;
+  // The mods have loaded by the first frame. So the lyrics' hook comes after theirs, and a mod's still has the song's
+  // own time there.
   if (!lyrics++) rc_hook_add_name("lyrics_update", before_lyrics, NULL, NULL);
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  double now = (double)t.tv_sec + (double)t.tv_nsec / 1e9, dt = last > 0 ? now - last : 0;
+  last = now;
+  idle = g_drawn ? 0 : idle + 1;
+  g_drawn = 0;
+  if (g_sync) {
+    double e = rs_notes_sound_early(RC_LD(uint16_t, RC_GA(ak_platform_settings) + RC_OFF(ak_ps_refills)));
+    if (e > -0.1 && e < 0.1) early = e;  // (not NAN; a tenth of a second is no sound of this game's)
+    if (fabs(early - told) >= 0.001) {
+      told = early;
+      rs_mods_logf("note timing: the notes %.1f ms %s, as the sound leaves that much %s after its mixing than the Mac game's",
+                   fabs(early) * 1000, early > 0 ? "sooner" : "later", early > 0 ? "sooner" : "later");
+    }
+  }
+  g_shift = rs_note_timing_step(g_shift, g_set + early, dt, idle < 30);
   return 0;
 }
 
 int rs_note_timing_start(void) {
   int ms = rs_note_timing_value(getenv("RS_NOTE_TIMING"));
-  if (!ms) return 0;
-  g_shift = (float)ms / 1000;
+  g_set = ms / 1000.0;
+  g_sync = rs_notes_sound_early && rs_mods_env_on("RS_MODS_NOTE_SYNC", 1) && RC_ADDR(ak_platform_settings) &&
+           RC_HAS_OFF(ak_ps_refills);
+  if (!ms && !g_sync) return 0;
   if (!RC_HAS_OFF(song_part_ahead) || !RC_HAS_OFF(song_part_tick_slot) || !RC_HAS_OFF(camera_range_part) ||
       rc_hook_add_name("ak_set_rtpc_name", before_rtpc, NULL, NULL) ||
       rc_hook_add_name("song_camera_range", before_range, NULL, NULL) ||
@@ -109,6 +142,6 @@ int rs_note_timing_start(void) {
     rs_mods_logf("note timing: off (a name is missing)");
     return 0;
   }
-  rs_mods_logf("note timing: %+d ms (RS_NOTE_TIMING)", ms);
+  rs_mods_logf("note timing: %+d ms (RS_NOTE_TIMING)%s", ms, g_sync ? ", and as the Mac game's sound has it" : "");
   return 1;
 }

@@ -57,11 +57,14 @@ struct wa_stream {
   rs_audio_input_stats in_stats;
   char in_name[128];
   float *conv;  // guest-format conversions on the guest side (ring_frames x channels)
-  // a render stream: where the device is in it (wa_render_look). The moment it begins the stream's frame 0, on a
-  // straight line through its calls (CLOCK_MONOTONIC, ns; 0: not called yet), and the frames of the guest's last write
-  _Atomic int64_t line;
+  // a render stream: where the device is in it (wa_render_ahead). The moment it begins the stream's frame 0, on a
+  // straight line through its calls (CLOCK_MONOTONIC, ns; 0: not called yet), and how long after a write the frame
+  // that comes next in the stream is begun, with the frames of that write
+  _Atomic int64_t line, ahead;
   _Atomic uint32_t piece;
   int64_t line_held, line_latest;  // (the I/O thread's: device_line)
+  int64_t ahead_sum, ahead_least, ahead_most;  // for the log, the guest's thread's (RS_AUDIO_LOG=1)
+  uint32_t ahead_n, ahead_frames;
   // a capture's frames waiting that the stale-input trim leaves (the host's largest pieces); 0: two periods
   _Atomic uint32_t trim_floor;
   void (*written)(wa_stream *s);  // the host told of each of the guest's writes to a render stream (NULL: not)

@@ -110,6 +110,10 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames);
 // Render: frames played so far (device position).
 uint64_t wa_render_played(wa_stream *s);
 uint32_t wa_render_underruns(wa_stream *s);
+// Render: the time from the guest's last write to the moment the device begins the frame that comes next in the stream,
+// in ns: how far ahead of the device the guest is, whatever the device's pieces, and *PIECE the frames of that write.
+// INT64_MIN until both have been seen.
+int64_t wa_render_ahead(wa_stream *s, uint32_t *piece);
 // Render, a guest that sleeps between its looks at the room (shared mode, without an event): the end for a sleep that
 // begins at NOW and would end at END (CLOCK_MONOTONIC, ns). It is when the device's playing makes room for the guest's
 // next piece, so that the guest looks once a piece and its pieces are as even as the device; END where the guest is

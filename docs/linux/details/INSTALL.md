@@ -644,6 +644,10 @@ Both move the notes on the screen, and Note timing moves the lyrics with them. N
 hit. So Note timing doesn't help with speakers that are far too late, such as most Bluetooth ones. You would play as
 late as you hear, and the game would count your notes as late. Use a cable.
 
+Learn & Play's notes lie against its music as the Mac game's do (not released). In the original they come later, by up
+to 16 ms at the settings the game comes with, depending on the sound system. `RS_MODS_NOTE_SYNC=0` brings that back.
+How it is done: [DESIGN.md](../DESIGN.md#audio).
+
 ### Guitar input
 
 This works as in the Mac edition ([Guitar input](../../mac/details/INSTALL.md#guitar-input)), from the same code
@@ -835,6 +839,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_REARMED=0` | on | The game's own title logo ([The title logo](#the-title-logo)). Set during a setup or refresh, no logo is made. |
 | `RS_MODS_FRAME_RATE=0` | on | Calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz. |
 | `RS_NOTE_TIMING=N` | 0 | Note timing (not released): the notes and the lyrics come N ms sooner against the music, -300 to 300, or later below 0 ([The notes and the music](#the-notes-and-the-music)). |
+| `RS_MODS_NOTE_SYNC=0` | on | Learn & Play's notes lie against its music as in the original, later than the Mac game's (not released; [The notes and the music](#the-notes-and-the-music)). |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | A Guitarcade game's tuner has no Skip Tuner, as in the original. |
 | `RS_MODS_MENU_RETRY=0` | on | If the game asks for a menu before its file index has that menu's file, it doesn't ask again, as in the original. The screen can stay white for good. |
 | `RS_MODS_ARRANGEMENTS=0` | on | Learn a Song's page fills a slot for every arrangement of a song, as in the original. A song with more than five crashes it. |

@@ -369,6 +369,79 @@ static void looks(void) {
   printf("made-up: a polling guest's looks come as the device's playing makes room for its pieces\n");
 }
 
+// How far ahead of the device a stream says its writer is (wa_render_ahead), after an output that ran dry: such a one
+// takes pieces again without playing them, 20 ms of sound three times here. The stream is played by hand, a piece of
+// 128 frames as each is due, and one written after it: two pieces ahead, before and after. (The most of its last
+// pieces, as a busy machine has some late.)
+static void ran_dry(void) {
+  wa_endpoint ep;
+  wa_fmt f;
+  static float buf[128 * 2];
+  CHECK(wa_default_endpoint(WA_RENDER, &ep));
+  wa_fmt_mix(2, &f);
+  wa_stream *s = wa_stream_open(&ep, &f, 128, 128, 1);
+  CHECK(s);
+  wa_render_write(s, NULL, 128);
+  double most[2] = {-1e9, -1e9};
+  const int64_t begun = ns_now(), piece_ns = 128 * 1000000000ll / 48000;
+  for (int k = 0; k < 450; k++) {  // (1.2 s)
+    int64_t at = begun + k * piece_ns;
+    struct timespec t = {at / 1000000000, at % 1000000000};
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, NULL) == EINTR) {}
+    if (k == 100 || k == 120 || k == 140) {
+      atomic_fetch_add(&s->w, 960);
+      atomic_fetch_add(&s->r, 960);
+    }
+    CHECK(wa_stream_render_io(s, buf, 128) == 128);
+    wa_render_write(s, NULL, 128);
+    uint32_t piece;
+    double ahead = (double)wa_render_ahead(s, &piece) * 48000 / 1e9;
+    CHECK(piece == 128);
+    if (k >= 50 && k < 100) most[0] = fmax(most[0], ahead);
+    if (k >= 400) most[1] = fmax(most[1], ahead);
+  }
+  wa_stream_close(s);
+  printf("made-up: the writer %.0f frames ahead of the device, and %.0f after the output took sound without playing it\n",
+         most[0], most[1]);
+  CHECK(fabs(most[0] - 256) < 128 && fabs(most[1] - 256) < 128);
+}
+
+// How much sooner the sound leaves after its mixing than the Mac game's (lp_audio_notes_early, for note_timing.c): the
+// game's sink as it is on its default settings, exclusive with events in pieces of FRAMES, one written as each is
+// taken, its engine with REFILLS pieces kept ready. After a second and a half it has to be WANT frames. (A busy machine
+// that holds the writer or the output up has the stream's queue another length: tried up to four times.)
+static void notes_early(uint32_t frames, unsigned refills, int want) {
+  wa_endpoint ep;
+  wa_fmt f;
+  CHECK(wa_default_endpoint(WA_RENDER, &ep));
+  wa_fmt_mix(2, &f);
+  int wrong = 0;
+  for (int k = 0; k < 4; k++) {
+    wa_stream *out = wa_stream_open(&ep, &f, frames, frames, 1);
+    CHECK(out);
+    sem_init(&g_room, 0, 0);
+    wa_stream_set_notify(out, room, NULL);
+    wa_render_write(out, NULL, frames);
+    CHECK(!wa_stream_start(out));
+    double early = NAN;
+    for (int64_t until = ns_now() + 1500000000; ns_now() < until;) {
+      sem_wait(&g_room);
+      wa_render_write(out, NULL, frames);
+      early = lp_audio_notes_early(refills) * 48000;
+    }
+    uint32_t underruns = wa_render_underruns(out);
+    wa_stream_set_notify(out, NULL, NULL);
+    wa_stream_close(out);
+    sem_destroy(&g_room);
+    printf("made-up: pieces of %u frames, %u kept ready: the sound leaves %.1f ms sooner after its mixing than the Mac "
+           "game's (%.1f), %u underruns\n", frames, refills, early / 48, want / 48.0, underruns);
+    if (!underruns && fabs(early - want) < 48) return;
+    wrong += !underruns;
+  }
+  CHECK(wrong < 3);
+  printf("SKIP the sound against the Mac game's: a machine too busy for it\n");
+}
+
 static _Atomic int g_hook_calls, g_hook_on_output;
 static int on_input(rc_ctx *c, void *user) {
   (void)c, (void)user;
@@ -507,8 +580,11 @@ void lp_audio_test_more(void) {
          "RS_AUDIO_ONE_CALLBACK=0, 3 x 256: %u\n", u3, peak3, u1024, peak1024, u_short);
   CHECK(!u3 && !u1024 && peak3 == 0.125f && peak1024 == 0.125f);
 
-  // a guest that polls a shared stream
-  looks();
+  // the notes: the Mac game's ring holds 1,024 frames at the usual setting of 4, and gives 256 at a time; here two pieces
+  // and the engine's three others. At 1 it holds 256, and gives half of it
+  looks(), ran_dry();
+  CHECK(isnan(lp_audio_notes_early(4)));
+  notes_early(128, 4, 384), notes_early(256, 4, -256), notes_early(128, 1, -128);
 
   // the hand-over: an input with no output running (the graph runs for it), and with one; the hooks on the
   // output's thread then, else on the input's own

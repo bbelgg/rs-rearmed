@@ -1565,6 +1565,9 @@ static void *graph_thread(void *arg) {
 void dw_audio_set_backend(const dw_audio_backend *backend) { g_backend = backend; }
 int dw_audio_thread_realtime(void) { return g_backend && g_backend->realtime ? g_backend->realtime() : -1; }
 int dw_audio_render_when_asked(void) { return g_backend && g_backend->render_when_asked; }
+uint32_t dw_audio_buffer_delay(uint32_t frames) {
+  return g_backend && g_backend->buffer_delay ? g_backend->buffer_delay(frames) : 0;
+}
 int dw_audio_hands_input(void) { return g_backend && g_backend->hand_input && rs_audio_env_on("RS_AUDIO_INPUT_HAND_OVER", 1); }
 
 int dw_NewAUGraph(graph **out) {

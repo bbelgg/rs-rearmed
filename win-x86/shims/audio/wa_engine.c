@@ -679,6 +679,20 @@ uint32_t wa_render_padding(wa_stream *s) {
   return q > s->buffer_frames ? s->buffer_frames : q;
 }
 
+// RS_AUDIO_LOG=1: how far ahead of the device the guest writes, each five seconds, on the guest's thread
+static void ahead_report(wa_stream *s, int64_t ahead, uint32_t frames) {
+  if (!rs_audio_log_on()) return;
+  if (!s->ahead_n || ahead < s->ahead_least) s->ahead_least = ahead;
+  if (!s->ahead_n || ahead > s->ahead_most) s->ahead_most = ahead;
+  s->ahead_sum += ahead;
+  s->ahead_n++;
+  if ((s->ahead_frames += frames) < 5 * s->fmt.rate) return;
+  rs_audio_log("WASAPI render: the game writes %u frames at a time, %.2f ms ahead of the device (%.2f to %.2f), %u underruns",
+               frames, (double)s->ahead_sum / s->ahead_n / 1e6, (double)s->ahead_least / 1e6, (double)s->ahead_most / 1e6,
+               atomic_load(&s->underruns));
+  s->ahead_frames = s->ahead_n = 0, s->ahead_sum = 0;
+}
+
 void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
   if (frames > s->ring_frames) frames = s->ring_frames;
   uint64_t w = atomic_load_explicit(&s->w, memory_order_relaxed);
@@ -700,8 +714,19 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
   }
   atomic_store_explicit(&s->w, w + frames, memory_order_release);
   atomic_store_explicit(&s->fed, 1, memory_order_relaxed);
-  atomic_store_explicit(&s->piece, frames, memory_order_relaxed);
+  int64_t line = atomic_load_explicit(&s->line, memory_order_relaxed);
+  if (line) {
+    int64_t ahead = line + frames_ns(s, w + frames) - now_ns();
+    atomic_store_explicit(&s->ahead, ahead, memory_order_relaxed);
+    atomic_store_explicit(&s->piece, frames, memory_order_relaxed);
+    ahead_report(s, ahead, frames);
+  }
   if (s->written) s->written(s);
+}
+
+int64_t wa_render_ahead(wa_stream *s, uint32_t *piece) {
+  *piece = atomic_load(&s->piece);
+  return *piece && atomic_load(&s->line) && atomic_load(&s->fed) ? atomic_load(&s->ahead) : INT64_MIN;
 }
 
 // In step with the device's playing, whatever the pieces it takes at a time: a guest that keeps the buffer full has room

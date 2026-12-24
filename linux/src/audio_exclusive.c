@@ -1007,13 +1007,20 @@ static int capture_ended(void *handle) {
 static int realtime(void) { return rsl_audio_realtime(); }
 static dw_audio_backend g_backend;
 
+// The game's piece is written when one is left in the card's buffer, a period after it was made: two periods from then to
+// its playing, three since a dropout (play)
+static uint32_t buffer_delay(uint32_t frames) {
+  if (g_out.on_pw) return g_pw->buffer_delay ? g_pw->buffer_delay(frames) : 0;
+  return (uint32_t)(2 + g_out.more) * frames;
+}
+
 const dw_audio_backend *rsl_audio_alsa(const dw_audio_backend *server, int exclusive) {
   g_pw = exclusive ? server : NULL;
   g_what = exclusive ? "exclusive mode" : "ALSA";
   g_backend = (dw_audio_backend){exclusive ? "ALSA (exclusive mode)" : "ALSA", start, stop, inputs, capture_start,
                                  capture_stop, level_get, level_set, changes, realtime, 0,
                                  1,  // the inputs handed over as the output asks: a card is read on a thread of its own
-                                 capture_ended};
+                                 capture_ended, buffer_delay};
   if (exclusive)
     fprintf(stderr, "[audio] exclusive mode: the sound cards are opened for the game alone, through ALSA%s%s\n",
             server ? "; the device list is " : "", server ? server->name : "");

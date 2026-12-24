@@ -281,6 +281,9 @@ What each test checks:
     call, and starts and stops.
   - A shared stream is filled as PortAudio fills the game's, from a thread that sleeps and looks for room. With
     `RS_AUDIO_WAKE` its pieces come evenly, one look a piece (not released).
+  - How much sooner the sound leaves after its mixing than the Mac game's (`lp_audio_notes_early`; not released): for
+    pieces of 128 and 256 frames, and with the audio engine setting at 1. And how far ahead of the output a stream says
+    it is, once the output has taken sound without playing it, as one does that ran dry.
   - 3 x 256 and 1024 frames are asked at once with no underrun (and many with `RS_AUDIO_ONE_CALLBACK=0`). The graph runs
     for an input alone. The cable is pulled out and put back while its stream runs.
 

@@ -39,6 +39,33 @@ static struct {
   int told;
 } g;
 
+// PipeWire's time of a stream, as its callback runs: the moment its cycle began, and how far off the device is
+static struct pw_time time_of(struct pw_stream *stream) {
+  struct pw_time t;
+  memset(&t, 0, sizeof t);
+#if PW_CHECK_VERSION(0, 3, 50)  // the call with the size is 0.3.50's (Ubuntu 22.04, the AppImage's, has 0.3.48)
+  pw_stream_get_time_n(stream, &t, sizeof t);
+#else
+  pw_stream_get_time(stream, &t);
+#endif
+  return t;
+}
+
+// The output's cycles (buffer_delay): the frames of one, when the last began, and its delay to the device in frames; when
+// the inputs' last began, and the buffer of an input; and the last cycle both had. Streams on one clock have their cycles'
+// beginnings alike to the nanosecond, and either's callback may come first in one.
+static struct {
+  _Atomic uint32_t frames, input_frames;
+  _Atomic int64_t began, delay, input_began, shared;
+} g_cycle;
+
+static struct pw_time cycle_of(struct pw_stream *stream, _Atomic int64_t *began, _Atomic int64_t *other) {
+  struct pw_time t = time_of(stream);
+  atomic_store(began, t.now);
+  if (t.now && atomic_load(other) == t.now) atomic_store(&g_cycle.shared, t.now);
+  return t;
+}
+
 // The frames PipeWire asks for in this call: pw_buffer's `requested`, which PipeWire has from 0.3.50. The packaged
 // build is made with the headers of an older one (install/Containerfile), so the field is read by its place, after
 // `size`, and only where the library that runs is new enough to have it: 0 otherwise, a buffer's whole room.
@@ -74,14 +101,10 @@ static void trace_output(void) {
   if (t - last < 1000000000) return;
   last = t;
   int64_t in = atomic_load_explicit(&rs_audio_input_arrived_ns, memory_order_relaxed);
-  struct pw_time pt;
-  memset(&pt, 0, sizeof pt);
+  struct pw_time pt = time_of(g.stream);
   unsigned long long buffered = 0;
-#if PW_CHECK_VERSION(0, 3, 50)  // the call with the size, and buffered, are 0.3.50's (Ubuntu 22.04, the AppImage's, has 0.3.48)
-  pw_stream_get_time_n(g.stream, &pt, sizeof pt);
+#if PW_CHECK_VERSION(0, 3, 50)
   buffered = pt.buffered;
-#else
-  pw_stream_get_time(g.stream, &pt);
 #endif
   double delay_ms = pt.rate.denom ? 1000.0 * (double)pt.delay * pt.rate.num / pt.rate.denom : -1;
   fprintf(stderr, "[audio] cycle: the output's callback %.2f ms after the input's; PipeWire's delay to the device %.2f ms "
@@ -104,6 +127,9 @@ static void on_process(void *data) {
   uint64_t requested = requested_of(b);
   if (requested && requested < want) want = (uint32_t)requested;
   if (want > 4096) want = 4096;
+  struct pw_time t = cycle_of(g.stream, &g_cycle.began, &g_cycle.input_began);
+  atomic_store_explicit(&g_cycle.frames, want, memory_order_relaxed);
+  atomic_store_explicit(&g_cycle.delay, t.rate.denom ? t.delay * t.rate.num * 48000 / t.rate.denom : 0, memory_order_relaxed);
   if (!g.told) {
     g.told = 1;
     fprintf(stderr, "[audio] PipeWire asks for %u frames at a time (%.1f ms); the game is asked for %u\n", want,
@@ -355,6 +381,8 @@ static void on_capture(void *data) {
   if (d->data && d->chunk->size) {
     const float *in = (const float *)((const uint8_t *)d->data + d->chunk->offset);
     uint32_t n = d->chunk->size / (c->channels * sizeof(float));
+    atomic_store_explicit(&g_cycle.input_frames, c->frames, memory_order_relaxed);
+    cycle_of(c->stream, &g_cycle.input_began, &g_cycle.began);
     // A quantum above the game's buffer (a Steam Deck's 256, the least it allows) comes as two slots or more at once,
     // as PulseAudio's fragments do, but in step with the engine's reads, as PipeWire's graph runs both: the input queue
     // then keeps room for such a piece, and none for one of two slots with the lean queue, whose wait takes it
@@ -508,10 +536,25 @@ static unsigned changes(void) {
 static int realtime(void) { return rsl_audio_realtime(); }  // (the program's: audio_common.c)
 static int capture_ended(void *handle) { return atomic_load(&((struct capture *)handle)->ended); }
 
+// A device plays a piece a cycle after it was asked for; an output made of software may keep none, which its delay says. A
+// cycle is as long as the smallest buffer asked for by those on one clock, the game's input too when it runs on the
+// output's; or what another program or PipeWire itself keeps it at.
+static uint32_t buffer_delay(uint32_t frames) {
+  const uint32_t cycle = atomic_load(&g_cycle.frames);
+  if (atomic_load(&g_cycle.delay) < cycle / 2) return 0;
+  const int shared = atomic_load(&g_cycle.began) - atomic_load(&g_cycle.shared) < 1000000000;
+  const uint32_t input = shared ? atomic_load(&g_cycle.input_frames) : 0;
+  uint32_t ours = g.frames;
+  if (input && ours > input) ours = input;
+  if (input && frames > input) frames = input;
+  if (!cycle || cycle == ours) return frames;
+  return (cycle > ours) == (cycle > frames) ? cycle : frames;
+}
+
 static const dw_audio_backend k_backend = {"PipeWire", start,     stop,    inputs,   capture_start, capture_stop,
                                            level_get,  level_set, changes, realtime, 0,
                                            0,  // its graph runs the input and the output: handed as captured
-                                           capture_ended};
+                                           capture_ended, buffer_delay};
 
 // --- the module ---
 // PipeWire answers, and has sound: a node of audio (a desktop on PulseAudio may run PipeWire for its screen alone).

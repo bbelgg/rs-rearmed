@@ -22,6 +22,7 @@
 // output's thread (PulseAudio, ALSA, exclusive mode), so that the guitar is heard before the game's sound starts.
 #include <CoreAudio/AudioHardware.h>
 #include <linux/futex.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -40,6 +41,8 @@
 #include "rsl.h"
 #include "rsl_audio.h"
 #include "wa_host.h"
+
+extern void (*dw_audio_before_render)(uint32_t frames);  // (dw_audio.c)
 
 // What the sound servers' modules report to (audio_pipewire.c, audio_jack.c): in the Mac game's program, its input
 // queue's reader (overrides/src/audio_in.c), which this program has not. Kept, for the modules to find (-rdynamic).
@@ -145,6 +148,69 @@ static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32
   }
   atomic_store(&p->busy, 0);
   return 0;
+}
+
+// --- what the notes need to know of it (overrides/mods/note_timing.h) ---
+// The game's highway goes by the piece its sound engine is mixing, so its notes lie against what is heard by how long a
+// piece waits to be played. lp_audio_notes_early: how much shorter that is here than in the Mac game on this sound
+// system, with the same settings. In frames, from a piece's mixing to its first frame being asked for by the sound
+// system, and on to its playing as far as that goes with the size of what is asked:
+//
+//   here   what the guest is ahead of the device after a write (wa_render_ahead, measured: the stream's ring, the
+//          device's calls), and the pieces its engine keeps ready in its own sink behind that: REFILLS with the one being
+//          mixed, each of what it writes at a time.
+//   there  its engine keeps a ring of REFILLS pieces of 256 full (linux/src/audio_glue.c, audio_ring.c), of which the
+//          output takes its buffer at a time: 256, or half the ring. A call that takes some has the next piece mixed, which
+//          then has the ring before it and this call. Rendering when it is asked (RS_AUDIO_ONE_CALLBACK), it is mixed before
+//          the call takes its share.
+#define THEIR_PIECE 256u  // the Mac game's (AK_REFILL_FRAMES, overrides/src/audio.h)
+
+// What the sound system asks for at a time, all the calls of one go together: smoothed, for the log and the reckoning
+static _Atomic uint32_t g_request;
+static void requested(uint32_t frames) {  // the output's thread, before each call of the graph
+  static int64_t last;
+  static uint32_t sum;
+  static double mean;
+  int64_t t = now_ns();
+  if (t - last > (int64_t)frames * 1000000000 / 48000 / 2) {  // (a new one: this call is not on the heels of the last)
+    if (sum) mean += (sum - mean) / (mean > 0 ? 64 : 1);
+    atomic_store_explicit(&g_request, (uint32_t)(mean + 0.5), memory_order_relaxed);
+    sum = 0;
+  }
+  sum += frames, last = t;
+}
+
+static uint32_t g_out_frames;  // the output's buffer, as it started (g_mu)
+static void output_started(uint32_t frames) { g_out_frames = frames; }
+
+double lp_audio_notes_early(unsigned refills) {
+  static double mean;
+  static int known;
+  if (pthread_mutex_trylock(&g_mu)) return known ? mean : NAN;  // (a stream comes or goes: as it was)
+  int64_t ahead = INT64_MIN;
+  uint32_t piece = 0, held = 0, ours = g_out_frames, asked = atomic_load_explicit(&g_request, memory_order_relaxed);
+  for (int b = 0; b < BUSES && ahead == INT64_MIN; b++) {  // (the first that plays: the engine has one)
+    wa_stream *s = atomic_load(&g_bus[b].s);
+    if (s) ahead = wa_render_ahead(s, &piece), held = s->ring_frames;
+  }
+  pthread_mutex_unlock(&g_mu);
+  if (ahead == INT64_MIN || !piece || !asked || !ours) return known ? mean : NAN;
+  if (!refills || refills > 16) refills = 4;  // (what the engine takes for 0)
+  uint32_t ring = refills * THEIR_PIECE, theirs = rs_audio_frames_wanted(THEIR_PIECE);
+  if (!theirs) theirs = THEIR_PIECE;
+  if (theirs > ring / 2) theirs = ring / 2;
+  // More than was asked for is the sound system's own size, and the Mac game's too
+  uint32_t their_asked = asked > ours + ours / 4 && asked > theirs ? asked : theirs;
+  int when_asked = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked());
+  double there = (double)their_asked + ring - THEIR_PIECE - (when_asked ? theirs : 0);
+  double before = (double)ahead * 48000 / 1e9;  // (no more than the stream holds, and what is being played)
+  if (before < 0) before = 0;
+  if (before > held + asked) before = held + asked;
+  double here = before + (double)(refills - 1) * piece;
+  double early = (there - here + (double)dw_audio_buffer_delay(theirs) - (double)dw_audio_buffer_delay(ours)) / 48000;
+  mean = known ? mean + (early - mean) / 64 : early;  // (asked once a frame of the game's: about a second)
+  known = 1;
+  return mean;
 }
 
 // The graph, made once: an output unit, its four inputs at 48 kHz, two channels of interleaved float (g_mu)
@@ -400,6 +466,8 @@ static OSStatus devices_changed(AudioObjectID obj, UInt32 n, const AudioObjectPr
 void lp_audio_use(void) {
   static int listening;
   dw_audio_output_cap = output_cap;
+  dw_audio_output_started = output_started;
+  dw_audio_before_render = requested;
   if (!listening++) {
     AudioObjectPropertyAddress a = {kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
                                     kAudioObjectPropertyElementMain};

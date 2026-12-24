@@ -907,6 +907,9 @@ static void create_backbuffer(d3d9_device *d) {
     d->height = (int)pp[PP_HEIGHT];
     uint32_t fmt = pp[PP_FORMAT] == FMT_UNKNOWN ? FMT_X8R8G8B8 : pp[PP_FORMAT];
     d->backbuffer = d3d9_surface_new(d, (uint32_t)d->width, (uint32_t)d->height, fmt, USAGE_RENDERTARGET, POOL_DEFAULT, 0);
+#ifdef __linux__
+    if (d->backbuffer) rs_gfx_back_texture(d->ctx, d->backbuffer->tex, d->width, d->height);  // (RS_HDR)
+#endif
     d->auto_ds = 0;
     if (pp[PP_AUTODS])
         d->auto_ds = d3d9_surface_new(d, (uint32_t)d->width, (uint32_t)d->height, pp[PP_DSFORMAT], USAGE_DEPTHSTENCIL, POOL_DEFAULT, 0);

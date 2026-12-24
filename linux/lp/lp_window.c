@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "gl_pass.h"
+#include "hdr.h"
 #include "lp_host.h"
 #include "lp_screen.h"
 #include "rs_gfx.h"
@@ -172,6 +173,7 @@ static void follow_window(const char *why) {
 static void go_full(void) {
   if (g_full || g_native) return;  // the desktop's full screen is full screen already
   g_full = 1;
+  rsl_hdr_fullscreen(1);
   rsl_place_full(g_win);  // (on Wayland, the first time: on the screen a mod asked for)
   SDL_SetWindowFullscreen(g_win, true);  // the desktop's size, no mode change
 }
@@ -409,18 +411,20 @@ typedef struct {
 
 static void make_main(void *p) {
   make_ask *a = p;
-  if (!g_win) {
+  int first = !g_win;
+  if (first) {
     const char *title = branded() ? "Rocksmith 2014 Learn & Play Re-ARMed " LP_VERSION : "Rocksmith 2014 Learn & Play";
     rsl_gl_attributes();
     SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
     if (retina()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    g_win = SDL_CreateWindow(title, 640, 360, flags);
+    // (RS_HDR: a window an HDR picture fits in, where there can be one: hdr_window.c)
+    g_win = rsl_hdr_asked() ? rsl_hdr_create_window(title, 640, 360, flags, &g_glctx) : SDL_CreateWindow(title, 640, 360, flags);
     if (!g_win) {
       fprintf(stderr, "lp: no window: %s\n", SDL_GetError());
       return;
     }
     SDL_SetWindowMinimumSize(g_win, 320, 180);
-    g_glctx = SDL_GL_CreateContext(g_win);
+    if (!g_glctx) g_glctx = SDL_GL_CreateContext(g_win);
     if (!g_glctx) {
       fprintf(stderr, "lp: no OpenGL context: %s\n", SDL_GetError());
       SDL_DestroyWindow(g_win);
@@ -441,6 +445,7 @@ static void make_main(void *p) {
   if (a->full) go_full();
   else go_window(1);
   bring_front();
+  if (first) rsl_hdr_start(g_win);
   int pw = 0, ph = 0;
   SDL_GetWindowSizeInPixels(g_win, &pw, &ph);
   atomic_store(&g_pw, pw);
@@ -484,6 +489,7 @@ rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h) {
   rs_gfx_context *ctx = NULL;
   if (g_win && take_context()) {
     w32_input_script();
+    if (rsl_hdr_on()) rsl_hdr_gl_start();  // (before the game's first texture)
     ctx = rs_gfx_create_current(w, h, lp_show, NULL);
     if (ctx && !g_wcgl) g_wcgl = rs_gfx_cgl(ctx);
   } else if (g_win) {
@@ -546,9 +552,13 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   p_glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
   p_glClearColor(0, 0, 0, 1);
   p_glClear(GL_COLOR_BUFFER_BIT);  // the bars
-  rsl_fit_run(tex, w, h, r, ww, wh);
-  rsl_sharpen_run(ww, wh);
-  rsl_picture_grade_run(ww, wh);  // a mod's colour grade (rs_picture_grade), last
+  if (rsl_hdr_on()) {  // the same, in half floats, and then encoded for the screen
+    rsl_hdr_show(tex, w, h, r, ww, wh);
+  } else {
+    rsl_fit_run(tex, w, h, r, ww, wh);
+    rsl_sharpen_run(ww, wh);
+    rsl_picture_grade_run(ww, wh);  // a mod's colour grade (rs_picture_grade), last
+  }
   snapshot();
   // The swap with the window's framebuffer bound and its whole viewport, the game's state given back after it: an
   // overlay that draws in the swap (MangoHud) may draw into whatever is bound, and with the game's back buffer bound
@@ -557,10 +567,12 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   static int interval = -1;
   int want = rsp_fps() ? 0 : 1;
   if (want != interval) SDL_GL_SetSwapInterval(interval = want);
+  rsl_hdr_before_swap();
   // The swap, and then the wait for the screen, still in this Present: the game reads its keys and its song's clock
   // after it, as the Mac game does (frame_wait.c). A window no one can see has Present's own pacing alone.
   rsl_show_frame(g_win, interval == 1 && !atomic_load(&g_hidden), atomic_load(&g_period));
   rsl_gl_restore(&s);
+  if (rsl_hdr_on()) rsl_hdr_after_show();
   // Pacing is Present's, after the unlock (d3d9_present_wait); here it is only measured: swaps that come faster than
   // the display (a compositor that does not hold them, a hidden Wayland window) for 30 frames in a row get its rate.
   static double last;
@@ -645,6 +657,7 @@ static void event(const SDL_Event *e) {
       }
       break;
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+      rsl_hdr_fullscreen(1);
       if (g_full) {
         rsl_screen_placed();
         break;  // ours
@@ -655,6 +668,7 @@ static void event(const SDL_Event *e) {
       g_settle_why = "desktop full screen";
       break;
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+      rsl_hdr_fullscreen(0);
       if (g_native) {
         g_native = 0;
         g_settle_at = now_s() + 0.3;
@@ -699,6 +713,7 @@ void lp_window_init(void) {
   // EGL on X11 and Wayland alike, which libRSSystemGL asks for the current context (linux/gl/system_gl.c)
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");  // (stage 3's launcher names Learn & Play's own)
+  rsl_hdr_prefer_wayland();
   if (SDL_Init(SDL_INIT_VIDEO)) return;
   if (offscreen_asked()) {
     fprintf(stderr, "lp: no display (%s): LP_OFFSCREEN=1, so on without a window\n", SDL_GetError());

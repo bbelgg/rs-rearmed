@@ -352,7 +352,8 @@ SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-
     -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP)
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
     $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/rsp_overlay_text.o $(OUT)/shell/overlay_text.o $(OUT)/shell/picture_grade.o \
-    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o
+    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/hdr.o $(OUT)/shell/hdr_window.o \
+    $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library,
 # libGL.so.1, which every desktop with OpenGL has, and not libOpenGL.so.0, which Ubuntu 26.04's desktop has not.)
 SDL_LIBS += -lGL
@@ -393,10 +394,11 @@ $(OUT)/libRSAudioJack.so: src/audio_jack.c src/rsl_audio.h darwin/dw.h
 	$(AUDIO_MODULE) $(shell pkg-config --cflags jack) -o $@ $< $(JACK_LIBS)
 endif
 endif
-$(OUT)/shell/shell.o: src/shell.c src/rsl.h src/rsl_sdl.h $(OUT)/target/rc_target_names.h
+$(OUT)/shell/shell.o: src/shell.c src/rsl.h src/rsl_sdl.h src/hdr.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
-$(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/gl_pass.h
+$(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/hdr.o $(OUT)/shell/hdr_window.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h src/gl_pass.h src/hdr.h \
+    $(PLATFORM)/include/rsp_hdr.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 # (the mods' text: FreeType and fontconfig are found as the game runs, and their headers alone are needed here)
@@ -469,10 +471,11 @@ $(GLDIR)/system_gl_table.c: $(GLDIR)/gl_api.inc gl/gen_system_gl.py
 
 # (render_gl.c, the render API for mods: the shared texture hash, rs_hash.h, and the API's header, rs_render.h; -lm for
 # picture_gl.c's lround, which gcc on x86-64 and clang on arm64 both call: not every system's libGL brings libm in)
-$(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/tile_gl.h $(GLDIR)/system_gl_table.c $(COMPAT_H) \
-    $(PLATFORM)/include/rsp_scale.h $(OGL)/src/rs_hash.h ../shims/include/rs_render.h
+$(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/tile_gl.h gl/hdr_gl.c gl/hdr_gl.h \
+    $(GLDIR)/system_gl_table.c $(COMPAT_H) $(PLATFORM)/include/rsp_scale.h $(PLATFORM)/include/rsp_hdr.h $(OGL)/src/rs_hash.h \
+    ../shims/include/rs_render.h
 	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Icompat -I$(PLATFORM)/include -I$(OGL)/src -I../shims/include -shared -o $@ \
-	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c $(GLDIR)/system_gl_table.c -lGL -lEGL -lm -ldl -pthread
+	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/hdr_gl.c $(GLDIR)/system_gl_table.c -lGL -lEGL -lm -ldl -pthread
 
 # The wrapper table and the enum names, by the Mac build's own generators, from Khronos's headers.
 $(GLDIR)/headers/gl.h: gl/khronos_headers.py $(wildcard compat/OpenGL/*.h)
@@ -610,15 +613,27 @@ check-gl: gl
 	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(GLDIR)/gfx_current_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=arb $(GLDIR)/cg_render_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
-
-# The mathematics of an HDR picture, on the CPU, as the Mac's ctest runs them.
-$(OUT)/rsp_hdr_test: $(PLATFORM)/test/rsp_hdr_test.c $(PLATFORM)/include/rsp_hdr.h
-	@mkdir -p $(OUT)
-	$(CC) -std=gnu11 -Wall -Wextra -O2 -I$(PLATFORM)/include -o $@ $< -lm
-check-hdr: $(OUT)/rsp_hdr_test
-	$(OUT)/rsp_hdr_test
-.PHONY: check-hdr
 check-gl: check-hdr
+
+# HDR (src/hdr.h): its mathematics on the CPU, as the Mac's ctest runs them; and in OpenGL, with no HDR screen, the
+# formulas in their shaders and a frame made as the games make theirs, through both programs' ways into the window,
+# its values read back as nits: with and without multisampling, a render scale, and a window of 8 bits.
+HDR_TEST_SRC = test/hdr_gl_test.c src/hdr.c src/hdr_window.c src/gl_pass.c src/upscale.c src/picture_grade.c src/sdl_screen.c \
+    $(PLATFORM)/src/rsp_overlay.c
+$(OUT)/hdr_gl_test: $(HDR_TEST_SRC) src/hdr.h src/gl_pass.h $(PLATFORM)/include/rsp_hdr.h $(OUT)/shims/compat.o | gl
+	$(CC) $(GL_TEST_FLAGS) -Wall -Wno-comment -Isrc -I$(PLATFORM)/include -I../shims/include $(HDR_TEST_SRC) $(OUT)/shims/compat.o -o $@ \
+	    $(shell pkg-config --cflags --libs sdl3) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN' -ldl -lm -pthread
+$(OUT)/rsp_hdr_test: $(PLATFORM)/test/rsp_hdr_test.c $(PLATFORM)/include/rsp_hdr.h
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -I$(PLATFORM)/include -o $@ $< -lm
+HDR_TEST = env -u RS_METAL_SCALE -u RS_METAL_MSAA -u RS_HDR_WHITE -u RS_HDR_PEAK -u RS_HDR_BITS -u RS_METAL_SHARPEN SDL_VIDEODRIVER=offscreen
+check-hdr: $(OUT)/hdr_gl_test $(OUT)/rsp_hdr_test
+	$(OUT)/rsp_hdr_test
+	@for t in "formulas" "off" "auto" "auto lp"; do $(HDR_TEST) $(OUT)/hdr_gl_test $$t 2>$(OUT)/hdr_gl_test.log \
+	   || { cat $(OUT)/hdr_gl_test.log; exit 1; }; done
+	@for e in "RS_METAL_MSAA=4 auto" "RS_METAL_MSAA=4 auto lp" "RS_METAL_SCALE=150 auto" "RS_METAL_SCALE=50 auto" \
+	   "RS_HDR_BITS=8 auto" "RS_HDR_BITS=8 auto lp"; do set -- $$e; v=$$1; shift; printf "$$v "; \
+	   $(HDR_TEST) $$v $(OUT)/hdr_gl_test $$* 2>$(OUT)/hdr_gl_test.log || { cat $(OUT)/hdr_gl_test.log; exit 1; }; done
+.PHONY: check-hdr
 
 # Learn & Play's D3D9 layer (win-x86/shims/d3d9, with the pieces of its Win32 layer and runtime it is linked with)
 # and its host test, as win-x86/test/d3d9_test.sh runs them on the Mac: no game and no guest code, the layer's draws

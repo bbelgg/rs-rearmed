@@ -118,6 +118,7 @@ int rsl_audio_exclusive_wanted(void);
 // The Rocksmith.ini it reads ExclusiveMode from, from now on: PATH (NULL or empty: the home's game/Rocksmith.ini, the
 // Mac game's). Learn & Play's program names its own, as its settings are its own.
 void rsl_audio_exclusive_ini(const char *path);
+void *rsl_gl_lib_fn(const char *name);  // a function of libRSSystemGL's, once the renderer's library is loaded, or NULL
 int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);

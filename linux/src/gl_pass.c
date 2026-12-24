@@ -3,6 +3,8 @@
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define RSL_GL_DEFINE(ret, name, args) ret(*p_##name) args;
 RSL_GL_CALLS(RSL_GL_DEFINE)
@@ -20,6 +22,10 @@ int rsl_gl_calls(const char *who) {
   RSL_GL_CALLS(CHECK)
   return ready = 1;
 }
+
+static GLuint g_target;  // the framebuffer the passes draw into: 0 the window's
+
+void rsl_gl_target(GLuint fbo) { g_target = fbo; }
 
 void rsl_gl_save(rsl_gl_saved *s) {
   p_glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &s->draw_fb);
@@ -47,7 +53,7 @@ void rsl_gl_save(rsl_gl_saved *s) {
   p_glGetBooleanv(GL_FRAMEBUFFER_SRGB, &s->srgb);
   p_glGetBooleanv(GL_COLOR_WRITEMASK, s->mask);
   // the window's own read and draw buffers, which belong to framebuffer 0
-  p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  p_glBindFramebuffer(GL_FRAMEBUFFER, g_target);
   p_glGetIntegerv(GL_READ_BUFFER, &s->read_buf);
   p_glGetIntegerv(GL_DRAW_BUFFER, &s->draw_buf);
   p_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
@@ -59,7 +65,7 @@ void rsl_gl_save(rsl_gl_saved *s) {
 static void enable(GLenum cap, GLboolean on) { (on ? p_glEnable : p_glDisable)(cap); }
 
 void rsl_gl_restore(const rsl_gl_saved *s) {
-  p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  p_glBindFramebuffer(GL_FRAMEBUFFER, g_target);
   p_glReadBuffer((GLenum)s->read_buf);
   p_glDrawBuffer((GLenum)s->draw_buf);
   p_glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)s->read_fb);
@@ -131,6 +137,18 @@ GLuint rsl_gl_program(const char *who, const char *fragment) {
   return p;
 }
 
+GLuint rsl_gl_program_kept(const char *who, const char *fragment, const char *cut, const char *kept) {
+  const char *at = g_target ? strstr(fragment, cut) : NULL;
+  if (!at) return rsl_gl_program(who, fragment);
+  size_t n = strlen(fragment) + strlen(kept) + 1;
+  char *text = malloc(n);
+  if (!text) return 0;
+  snprintf(text, n, "%.*s%s%s", (int)(at - fragment), fragment, kept, at + strlen(cut));
+  GLuint p = rsl_gl_program(who, text);
+  free(text);
+  return p;
+}
+
 // The triangle over the frame: its corners at (-1, -1), (3, -1), (-1, 3)
 static GLuint triangle(void) {
   static GLuint vao;
@@ -151,8 +169,10 @@ void rsl_gl_draw_over(int w, int h) { rsl_gl_draw_into(0, 0, w, h); }
 
 void rsl_gl_draw_into(int x, int y, int w, int h) {
   p_glBindVertexArray(triangle());
-  p_glReadBuffer(GL_BACK);
-  p_glDrawBuffer(GL_BACK);
+  if (!g_target) {
+    p_glReadBuffer(GL_BACK);
+    p_glDrawBuffer(GL_BACK);
+  }
   p_glViewport(x, y, w, h);
   p_glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
   p_glDisable(GL_BLEND);
@@ -170,20 +190,22 @@ void rsl_gl_copy_frame(int w, int h, GLint filter) {
   static GLuint tex;
   static int tw, th;
   static GLint tf = -1;
+  static GLint format;
+  GLint want = g_target ? GL_RGBA16F : GL_RGBA8;
   if (!tex) p_glGenTextures(1, &tex);
   p_glActiveTexture(GL_TEXTURE0 + RSL_UNIT_FRAME);
   p_glBindTexture(GL_TEXTURE_2D, tex);
-  if (w != tw || h != th) {
+  if (w != tw || h != th || want != format) {
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-    tw = w, th = h;
+    p_glTexImage2D(GL_TEXTURE_2D, 0, want, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    tw = w, th = h, format = want;
   }
   if (filter != tf) {
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
     tf = filter;
   }
-  p_glReadBuffer(GL_BACK);
+  if (!g_target) p_glReadBuffer(GL_BACK);
   p_glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
 }

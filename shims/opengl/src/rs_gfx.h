@@ -29,6 +29,10 @@ rs_gfx_context *rs_gfx_create_layer(void *layer, int w, int h);
 // for the caller to draw it into the window and swap. Current on return. Destroying it leaves the caller's context as
 // it is, current. NULL on Metal, or with no context current.
 rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void *user, unsigned tex, int w, int h), void *user);
+// Such a context's caller draws its frame into a texture of its own (Learn & Play's Direct3D 9 back buffer), TEX of w x h
+// with nothing in it yet, and that into the default framebuffer at present: with HDR on (RS_HDR; libRSSystemGL's
+// rs_system_gl_hdr) TEX and the default framebuffer hold half floats, values above 1 among them. Else nothing.
+void rs_gfx_back_texture(rs_gfx_context *ctx, unsigned tex, int w, int h);
 #endif
 void rs_gfx_destroy(rs_gfx_context *ctx);
 

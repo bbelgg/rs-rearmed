@@ -40,6 +40,7 @@
 #include <GL/gl.h>
 #include <GL/glext.h>
 
+#include "hdr_gl.h"
 #include "rsp_scale.h"
 #include "tile_gl.h"
 
@@ -345,8 +346,9 @@ static fbo_rec *fbo_of(GLuint f, int make) {
 
 // Learn & Play's back buffer, told as it is made (rs_gfx.c), and the framebuffer that shows it, which is never twinned
 static GLint g_back_w, g_back_h;
+static GLuint g_back_fbo;
 EXPORT void rs_system_gl_back_buffer(unsigned fbo, int w, int h) {
-  g_back_w = w, g_back_h = h;
+  g_back_w = w, g_back_h = h, g_back_fbo = fbo;
   fbo_rec *r = fbo_of(fbo, 1);
   if (r) r->other |= OTHER_SHOWN;
 }
@@ -563,6 +565,7 @@ static GLuint g_narb;
 static GLuint g_arb_bound;      // the ARB fragment program bound
 static int g_arb_on;            // GL_FRAGMENT_PROGRAM_ARB enabled
 static uint32_t g_fixed_units;  // the units with GL_TEXTURE_2D enabled
+static int g_blend;             // GL_BLEND enabled (HDR's below)
 
 static glsl_rec *glsl_of(GLuint p, int make) {
   if (!p) return NULL;
@@ -953,6 +956,7 @@ EXPORT void glBindFramebuffer(GLenum target, GLuint framebuffer) {
   leave_twin();
   g_bound = framebuffer;
   own_units();
+  if (rs_hdr_gl) rs_picture_gl_hdr_cut();
   real(GL_FRAMEBUFFER, target_of(framebuffer));
   if (RS_TILES) rs_tiles_fresh = 1;
   fbo_rec *r = fbo_of(framebuffer, 0);
@@ -1171,6 +1175,7 @@ static void sampling_on(GLenum cap, int on) {
   if (cap == GL_TEXTURE_2D && unit < 32)
     g_fixed_units = on ? g_fixed_units | 1u << unit : g_fixed_units & ~(1u << unit);
   else if (cap == GL_FRAGMENT_PROGRAM_ARB) g_arb_on = on;
+  else if (cap == GL_BLEND) g_blend = on;
 }
 
 // The state a clear depends on, kept as the game sets it, and what a draw samples
@@ -1253,7 +1258,7 @@ EXPORT GLuint rs_system_gl_screen(int w, int h) {
   get_integerv(GL_DRAW_FRAMEBUFFER_BINDING, &fb_was);
   gen_tex(1, &g_screen_tex);
   bind_tex(GL_TEXTURE_2D, g_screen_tex);
-  tex_image(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+  tex_image(GL_TEXTURE_2D, 0, rs_hdr_gl ? GL_RGBA16F : GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
   tex_param(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);  // (the shell's downscale samples it bilinearly)
   tex_param(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   tex_param(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -1277,7 +1282,7 @@ EXPORT GLuint rs_system_gl_screen(int w, int h) {
     return 0;
   }
   g_screen_w = w, g_screen_h = h;
-  fprintf(stderr, "[rs-gl] supersampling: the game draws at %dx%d\n", w, h);
+  fprintf(stderr, "[rs-gl] %s: the game draws at %dx%d\n", rs_hdr_gl ? "HDR, half floats" : "supersampling", w, h);
   if (!g_on_twin && !g_bound && !g_held) bind_fb(GL_FRAMEBUFFER, g_screen);
   return g_screen_tex;
 }
@@ -1290,9 +1295,115 @@ EXPORT void rs_system_gl_screen_hold(int held) {
   if (held == g_held) return;
   int was_ours = target_of(g_bound) != g_bound && !g_on_twin;
   g_held = held;
+  if (rs_hdr_gl) rs_picture_gl_hdr_cut();
   if (!g_screen || g_bound || g_on_twin) return;
   if (held && was_ours) bind_fb(GL_FRAMEBUFFER, 0);
   else if (!held) bind_fb(GL_FRAMEBUFFER, g_screen);
+}
+
+// --- HDR (RS_HDR=auto; hdr_gl.c) ---
+// The size of the game's frame: of its framebuffer 0 where that is ours, or of its back buffer, or its window's
+static void frame_size(GLint *w, GLint *h) {
+  if (g_screen) *w = g_screen_w, *h = g_screen_h;
+  else render_size(w, h);
+}
+
+// A texture of 8 bits, W x H, given again with half floats, and what is in it kept
+static void make_float(GLuint texture, GLint w, GLint h) {
+  MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
+  MESA_FN(bind, void (*)(GLenum, GLuint), "glBindTexture");
+  MESA_FN(image, void (*)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *), "glTexImage2D");
+  MESA_FN(get_image, void (*)(GLenum, GLint, GLenum, GLenum, void *), "glGetTexImage");
+  MESA_FN(push, void (*)(GLbitfield), "glPushClientAttrib");
+  MESA_FN(pop, void (*)(void), "glPopClientAttrib");
+  MESA_FN(bind_buffer, void (*)(GLenum, GLuint), "glBindBuffer");
+  MESA_FN(store, void (*)(GLenum, GLint), "glPixelStorei");
+  GLint was = 0, pack = 0, unpack = 0;
+  void *px = calloc((size_t)w * (size_t)h, 4);
+  get_integerv(GL_TEXTURE_BINDING_2D, &was);
+  get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+  get_integerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+  push(GL_CLIENT_PIXEL_STORE_BIT);
+  if (pack) bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
+  if (unpack) bind_buffer(GL_PIXEL_UNPACK_BUFFER, 0);
+  static const GLenum plain[] = {GL_PACK_ROW_LENGTH, GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS, GL_UNPACK_ROW_LENGTH,
+                                 GL_UNPACK_SKIP_ROWS, GL_UNPACK_SKIP_PIXELS};
+  for (size_t k = 0; k < sizeof plain / sizeof *plain; k++) store(plain[k], 0);
+  bind(GL_TEXTURE_2D, texture);
+  if (px) get_image(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  image(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  bind(GL_TEXTURE_2D, (GLuint)was);
+  pop();
+  if (pack) bind_buffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack);
+  if (unpack) bind_buffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
+  free(px);
+  tex_rec *t = tex_of(texture, 1);
+  if (t) t->w = w, t->h = h, t->format = 0, t->valid = 0;
+}
+
+// Learn & Play's back buffer, the texture its Direct3D 9 layer's Present shows (rs_gfx.c): it holds a lifted stage, so
+// its values are half floats
+static GLuint g_back_tex;
+EXPORT int rs_system_gl_back_format(void) { return rs_hdr_gl ? GL_RGBA16F : GL_RGBA8; }  // (what it is shown through)
+EXPORT void rs_system_gl_back_texture(unsigned texture, int w, int h) {
+  g_back_tex = texture;
+  if (!rs_hdr_gl || !texture) return;
+  make_float(texture, w, h);
+}
+
+// Whether the back buffer is what the game draws into: Learn & Play's texture, or the Mac game's framebuffer 0
+static int back_bound(void) {
+  fbo_rec *r = fbo_of(g_bound, 0);
+  return g_bound ? r && r->color && r->color == g_back_tex : g_screen != 0;
+}
+
+// All of the game's own drawing is cut off at white, as its targets have 8 bits but for the back buffer
+void rs_picture_gl_hdr_cut(void) { rs_hdr_gl_cut(rs_hdr_gl && !g_held && (!g_back_fbo || g_bound != g_back_fbo)); }
+
+// Before a draw while there is a video (render_gl.c). One that samples more than one texture of it makes its planes into
+// one picture, which what it draws into holds from now on: the Mac game's, drawn when there is a new picture and not in
+// every frame. One that samples its picture puts it on the stage, which isn't lifted then (hdr_gl.c).
+static void video_drawn(void) {
+  int n = 0;
+  for (uint32_t m = sampled_units(); m; m &= m - 1) n += rs_render_gl_video(g_bound_2d[__builtin_ctz(m)]);
+  fbo_rec *r = n > 1 ? fbo_of(g_bound, 0) : NULL;
+  if (r && r->color) rs_render_gl_made_video(r->color);
+  else if (n && !rs_hdr_gl_over()) rs_hdr_gl_video();
+}
+
+// Before a draw, HDR on: whether it is the one that puts the finished stage into the back buffer, the first there that is
+// opaque, of the few vertices of a rectangle over all of it, and samples a texture of the frame's size. What it draws is
+// lifted after it.
+int rs_picture_gl_hdr_draw(GLsizei count) {
+  if (g_held) return 0;
+  if (rs_render_gl_videos) video_drawn();
+  if (count > 6 || g_blend || rs_hdr_gl_over() || !back_bound()) return 0;
+  GLint fw = 0, fh = 0, v[4] = {0, 0, 0, 0};
+  GLsizei w = 0, h = 0;
+  frame_size(&fw, &fh);
+  int stage = 0;
+  for (uint32_t m = sampled_units(); m && !stage; m &= m - 1) {
+    unsigned u = (unsigned)__builtin_ctz(m);
+    stage = g_bound_2d[u] && rs_render_gl_size(g_bound_2d[u], &w, &h) && w == fw && h == fh;
+  }
+  if (!stage) return 0;
+  MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
+  get_integerv(GL_VIEWPORT, v);
+  if (v[0] || v[1] || v[2] != fw || v[3] != fh) return 0;  // (a part of it: not the stage of the whole frame)
+  MESA_FN(is_enabled, GLboolean (*)(GLenum), "glIsEnabled");
+  int alone = !g_scissor && !is_enabled(GL_DEPTH_TEST) && !is_enabled(GL_STENCIL_TEST) && !(g_own_units & sampled_units());
+  rs_hdr_gl_lift_begin(g_on_twin ? fbo_of(g_bound, 0)->twin : target_of(g_bound), fw, fh, alone);
+  return 1;
+}
+
+void rs_picture_gl_hdr_drawn(void) {
+  MESA_FN(active, void (*)(GLenum), "glActiveTexture");
+  MESA_FN(bind, void (*)(GLenum, GLuint), "glBindTexture");
+  MESA_FN(use, void (*)(GLuint), "glUseProgram");
+  rs_hdr_gl_lift_end();
+  for (unsigned u = 0; u < 2; u++) active(GL_TEXTURE0 + u), bind(GL_TEXTURE_2D, g_bound_2d[u]);
+  active(g_active);
+  use(g_program);
 }
 
 // A switch changed as the game runs (Adv Display Settings, through the shell's rsp_live_switch): RS_METAL_MSAA and

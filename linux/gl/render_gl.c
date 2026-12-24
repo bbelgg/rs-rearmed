@@ -44,6 +44,7 @@
 #include <GL/gl.h>
 #include <GL/glext.h>
 
+#include "hdr_gl.h"
 #include "rs_hash.h"
 #include "rs_render.h"
 #include "tile_gl.h"
@@ -100,6 +101,7 @@ typedef struct {
   GLint w, h, internal;
   GLint min, mag, wrap_s, wrap_t;
   uint64_t log_id;
+  int video;  // holds a video's picture (HDR's, below)
 } game_tex;
 static game_tex *g_tex;
 static GLuint g_ntex;
@@ -426,12 +428,30 @@ static void uploaded(game_tex *t, GLint internal, GLenum format, GLenum type, in
   if (t->rule != was) units_again();
 }
 
+// HDR (picture_gl.c): the textures that hold a video's picture. Both games' videos are 1024 x 576. Learn & Play gives
+// each picture whole, in BGRA, by a glTexSubImage2D. The Mac game gives its three planes, of one channel each (the two of
+// colour are half as wide and high), by a glTexImage2D, and draws them into one picture. Nothing else that is given so
+// has 512 pixels or more in a row and a height that is no power of two: not the games' fonts and pictures of 512 to 2048,
+// some of which are given again in the middle of a song.
+int rs_render_gl_videos;
+static void is_video(game_tex *t, int video) {
+  if (t && t->video != video) t->video = video, rs_render_gl_videos += video ? 1 : -1;
+}
+static int video_size(GLsizei w, GLsizei h) { return w >= 512 && h & (h - 1); }
+int rs_render_gl_video(GLuint texture) {
+  game_tex *t = tex_of(texture, 0);
+  return t && t->video;
+}
+void rs_render_gl_made_video(GLuint texture) { is_video(tex_of(texture, 1), 1); }
+
 // picture_gl.c's glTexImage2D: level 0 of TEXTURE, a 2D texture, given
 void rs_render_gl_image(GLuint texture, GLint internal, GLsizei w, GLsizei h, GLenum format, GLenum type,
                         const void *data) {
   game_tex *t = tex_of(texture, 1);
   if (!t) return;
   t->w = w, t->h = h, t->internal = internal;
+  is_video(t, rs_hdr_gl && data && type == GL_UNSIGNED_BYTE && video_size(w, h) &&
+                  (format == GL_RED || format == GL_LUMINANCE || format == GL_ALPHA));
   if (g_texlog || atomic_load(&g_nrules)) uploaded(t, internal, format, type, w, h, data, OF_UNPACK);
 }
 
@@ -459,9 +479,17 @@ void rs_render_gl_param(GLuint texture, GLenum pname, GLint param) {
 void rs_render_gl_deleted(GLsizei n, const GLuint *list) {
   for (GLsizei i = 0; i < n; i++) {
     game_tex *t = tex_of(list[i], 0);
+    is_video(t, 0);
     if (t) memset(t, 0, sizeof *t);
   }
   if (g_rule_units) units_again();
+}
+
+int rs_render_gl_size(GLuint texture, GLsizei *w, GLsizei *h) {
+  game_tex *t = tex_of(texture, 0);
+  if (!t || !t->w) return 0;
+  *w = t->w, *h = t->h;
+  return 1;
 }
 
 // A compressed level 0: the DXT blocks, the bytes the Metal core hashes
@@ -474,6 +502,7 @@ EXPORT void glCompressedTexImage2D(GLenum target, GLint level, GLenum internal, 
   game_tex *t = tex_of(bound_2d(), 1);
   if (!t) return;
   t->w = w, t->h = h, t->internal = (GLint)internal;
+  is_video(t, 0);
   if (!g_texlog && !atomic_load(&g_nrules)) return;
   size_t block = dxt_block(internal);
   size_t need = block && w > 0 && h > 0 ? ((size_t)w + 3) / 4 * block * (((size_t)h + 3) / 4) : 0;
@@ -487,6 +516,10 @@ EXPORT void glTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsize
   MESA_FN(real, void (*)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *), "glTexSubImage2D");
   if (!rs_halves_sub_image(target, level, x, y, w, h, format, type, data))
     real(target, level, x, y, w, h, format, type, data);
+  if (rs_hdr_gl && target == GL_TEXTURE_2D && !level && !x && !y && video_size(w, h)) {
+    game_tex *t = tex_of(bound_2d(), 0);
+    if (t && w == t->w && h == t->h) is_video(t, 1);
+  }
   if (target != GL_TEXTURE_2D || (!g_texlog && !atomic_load(&g_nrules))) return;
   game_tex *t = tex_of(bound_2d(), 0);
   if (!t) return;
@@ -609,43 +642,47 @@ static void draw_end(void) {
 // A draw: as it is with no rule's texture bound (one test); else skipped when hidden, or drawn with ours in place.
 // One that samples the target it draws into has a texture barrier first (picture_gl.c), and the first drawn into a
 // target may have it cleared (tile_gl.c, which is told of it by what follows CALL).
-#define DRAW(call, ...)                                 \
-  do {                                                  \
-    if (rs_halves_on) rs_halves_draw();                 \
-    if (g_own_units) rs_picture_gl_own_target();        \
-    if (!g_rule_units) {                                \
-      if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);   \
-      call;                                             \
-      return;                                           \
-    }                                                   \
-    if (!draw_begin()) {                                \
-      if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);   \
-      call;                                             \
-    }                                                   \
-    draw_end();                                         \
+// With HDR on, the draws picture_gl.c looks for have its work around them: first of all, as it may put a texture of
+// its own in the target's place, which tile_gl.c then leaves alone (rs_picture_gl_target).
+#define DRAW(count, call, ...)                                 \
+  do {                                                         \
+    if (rs_halves_on) rs_halves_draw();                        \
+    if (g_own_units) rs_picture_gl_own_target();               \
+    int hdr = rs_hdr_gl ? rs_picture_gl_hdr_draw(count) : 0;   \
+    if (!g_rule_units) {                                       \
+      if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);          \
+      call;                                                    \
+    } else {                                                   \
+      if (!draw_begin()) {                                     \
+        if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);        \
+        call;                                                  \
+      }                                                        \
+      draw_end();                                              \
+    }                                                          \
+    if (hdr) rs_picture_gl_hdr_drawn();                        \
   } while (0)
 
 EXPORT void glDrawArrays(GLenum mode, GLint first, GLsizei count) {
   MESA_FN(real, void (*)(GLenum, GLint, GLsizei), "glDrawArrays");
-  DRAW(real(mode, first, count), 1, mode, first, count, 0, NULL);
+  DRAW(count, real(mode, first, count), 1, mode, first, count, 0, NULL);
 }
 
 EXPORT void glDrawArraysInstancedARB(GLenum mode, GLint first, GLsizei count, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLint, GLsizei, GLsizei), "glDrawArraysInstancedARB");
-  DRAW(real(mode, first, count, instances), 0, mode, first, instances > 0 ? count : 0, 0, NULL);
+  DRAW(count, real(mode, first, count, instances), 0, mode, first, instances > 0 ? count : 0, 0, NULL);
 }
 
 EXPORT void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *), "glDrawElements");
-  DRAW(real(mode, count, type, indices), 1, mode, 0, count, type, indices);
+  DRAW(count, real(mode, count, type, indices), 1, mode, 0, count, type, indices);
 }
 
 EXPORT void glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *, GLsizei), "glDrawElementsInstanced");
-  DRAW(real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
+  DRAW(count, real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
 }
 
 EXPORT void glDrawElementsInstancedARB(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *, GLsizei), "glDrawElementsInstancedARB");
-  DRAW(real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
+  DRAW(count, real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
 }

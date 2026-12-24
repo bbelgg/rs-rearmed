@@ -162,6 +162,8 @@ static struct {
     void (*ActiveTexture)(GLenum);
     void (*back_buffer)(unsigned fbo, int w, int h);  // libRSSystemGL's own (NULL without it)
     int (*switch_default)(const char *name);           // the same
+    int (*back_format)(void);                           // and its two for HDR: what the default framebuffer holds
+    void (*back_texture)(unsigned tex, int w, int h);
 #endif
 } sys;
 static int sys_ok;
@@ -202,6 +204,8 @@ static void sys_load(void) {
     S(ActiveTexture, "glActiveTexture");
     *(void **)&sys.back_buffer = dlsym(h, "rs_system_gl_back_buffer");
     *(void **)&sys.switch_default = dlsym(h, "rs_system_gl_default");
+    *(void **)&sys.back_format = dlsym(h, "rs_system_gl_back_format");
+    *(void **)&sys.back_texture = dlsym(h, "rs_system_gl_back_texture");
 #endif
 #undef S
     sys_ok = ok;
@@ -240,7 +244,8 @@ static int gl_storage_tex(rs_gfx_context *c) {
     sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    sys.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, c->w, c->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    sys.TexImage2D(GL_TEXTURE_2D, 0, sys.back_format ? sys.back_format() : GL_RGBA8, c->w, c->h, 0, GL_RGBA,
+                   GL_UNSIGNED_BYTE, NULL);
     sys.BindTexture(GL_TEXTURE_2D, (GLuint)tex);
     sys.ActiveTexture((GLenum)unit);
     sys.BindRenderbuffer(GL_RENDERBUFFER, c->depth_stencil);
@@ -482,6 +487,11 @@ RS_EXPORT rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void 
     }
     rs_gfx_make_current(c);
     return created(c);
+}
+
+RS_EXPORT void rs_gfx_back_texture(rs_gfx_context *c, unsigned tex, int w, int h) {
+    if (!METAL && c && c->show && sys.back_texture)
+        sys.back_texture(tex, w, h);
 }
 #endif
 

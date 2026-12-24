@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "dw.h"
+#include "hdr.h"
 #include "rsl.h"
 #include "rsp_fps.h"
 #include "rsl_sdl.h"
@@ -123,6 +124,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   // current context (linux/gl/system_gl.c).
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");
+  rsl_hdr_prefer_wayland();
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     fprintf(stderr, "[rs-rearmed] no display: %s\n", SDL_GetError());
     return 1;
@@ -139,14 +141,18 @@ int rsl_shell_run(const rsl_shell_options *opt) {
             MIN_WINDOW_W, MIN_WINDOW_H, w, h);
   }
   // The title says which Rocksmith this is, beside the game's own title logo.
-  SDL_Window *window = SDL_CreateWindow("Rocksmith 2014 (RS Re-ARMed)", w, h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
-                                        (rsl_full_resolution() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
-  SDL_GLContext context = window ? SDL_GL_CreateContext(window) : NULL;
+  const char *title = "Rocksmith 2014 (RS Re-ARMed)";
+  SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (rsl_full_resolution() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0);
+  SDL_GLContext context = NULL;
+  // (RS_HDR: a window an HDR picture fits in, where there can be one: hdr_window.c)
+  SDL_Window *window = rsl_hdr_asked() ? rsl_hdr_create_window(title, w, h, flags, &context) : SDL_CreateWindow(title, w, h, flags);
+  if (window && !context) context = SDL_GL_CreateContext(window);
   if (!context || !SDL_GL_MakeCurrent(window, context)) {
     fprintf(stderr, "[rs-rearmed] no window with an OpenGL compatibility context: %s\n", SDL_GetError());
     return 1;
   }
   rsl_log_graphics();
+  rsl_hdr_start(window);
   rsl_place_window(window);
   SDL_SetWindowMinimumSize(window, MIN_WINDOW_W, MIN_WINDOW_H);
   // (the size the game is told is the surface's pixels: the window's points times its pixel density)
@@ -168,6 +174,8 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   void (*clear_color)(float, float, float, float) =
       (void (*)(float, float, float, float))rsl_shim_function("OpenGL", "glClearColor");
   void (*clear)(unsigned) = (void (*)(unsigned))rsl_shim_function("OpenGL", "glClear");
+  int hdr = rsl_hdr_on();  // the frames go through hdr.c, in the place of the render scale's passes and what follows them
+  if (hdr) rsl_hdr_gl_start();
 
   read_script(opt->keys);
   rsl_survey(opt->survey);
@@ -197,6 +205,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     int engine_fullscreen = rsp_is_fullscreen();
     if (engine_fullscreen != in_fullscreen) {
       in_fullscreen = engine_fullscreen;
+      rsl_hdr_fullscreen(in_fullscreen);
       if (in_fullscreen) rsl_place_full(window);  // the first time, on Wayland: on the screen a mod asked for
       SDL_SetWindowFullscreen(window, in_fullscreen != 0);
     }
@@ -225,6 +234,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
         case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
           in_fullscreen = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
+          rsl_hdr_fullscreen(in_fullscreen);
           if (in_fullscreen) rsl_screen_placed();  // (full screen the desktop chose is the first too)
           if (rsp_is_fullscreen() != in_fullscreen) rsp_set_display_mode(in_fullscreen, w, h);
           break;
@@ -270,7 +280,11 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     if (act < 0) SDL_HideCursor();
     else if (act > 0) SDL_ShowCursor();
     play_script(frame + 1);
-    if (rsl_render_scale() > 1.0) {  // supersampling: the game's frame drawn at the render size, off the window
+    if (hdr) {
+      int w = 0, h = 0;
+      SDL_GetWindowSizeInPixels(window, &w, &h);
+      rsl_hdr_begin(w, h);
+    } else if (rsl_render_scale() > 1.0) {  // supersampling: the game's frame drawn at the render size, off the window
       int w = 0, h = 0;
       SDL_GetWindowSizeInPixels(window, &w, &h);
       rsl_supersample_begin(w, h);
@@ -283,7 +297,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     frame++;
     // The render scale's frame to the window's size (upscale.c), before the overlay, so the mods' text stays sharp;
     // then sharpened (RS_METAL_SHARPEN), after any scaling
-    if (!done) {
+    if (!done && !hdr) {
       int w = 0, h = 0;
       SDL_GetWindowSizeInPixels(window, &w, &h);
       if (rsl_render_scale() < 1.0) rsl_upscale_run(w, h);
@@ -292,7 +306,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     }
     // The mods' drawing over the frame (shims/include/rs_overlay.h, the Mac shell's own rsp_overlay.c), before it
     // is shown or saved.
-    if (!done && rsp_overlay_active()) {
+    if (!done && !hdr && rsp_overlay_active()) {
       int w = 0, h = 0;
       SDL_GetWindowSizeInPixels(window, &w, &h);
       rsp_overlay_run(w, h);
@@ -301,7 +315,8 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     if (!done) {
       int w = 0, h = 0;
       SDL_GetWindowSizeInPixels(window, &w, &h);
-      rsl_picture_grade_run(w, h);
+      if (hdr) rsl_hdr_end(w, h);  // (all of these, and the frame encoded for the screen)
+      else rsl_picture_grade_run(w, h);
     }
     if (opt->picture && opt->picture_every > 0 && frame % opt->picture_every == 0) {
       char path[1024];
@@ -310,6 +325,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     } else if (opt->picture && !opt->picture_every && frame == opt->picture_frame) {
       rsl_save_picture(window, opt->picture);
     }
+    rsl_hdr_before_swap();
     rsl_show_frame(window, swap == 1, (uint64_t)(1e9 / refresh));  // the swap, and the wait for the screen after it
     // One frame a refresh. Where the swap does not wait for one (no display, a compositor that does not hold
     // it, vertical sync off in the game), the loop keeps to the display's rate itself: the game's clock is the

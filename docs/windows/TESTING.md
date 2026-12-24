@@ -115,6 +115,8 @@ The rows marked "below" check this:
     100,000 made-up calls of each, the edges first, or N times as many with `-times N`. It compares the result, `errno`
     and every byte of memory. `-v` shows how many calls each one left to the CRT. The present time is compared within a
     second.
+  - `heap_probe` (linked in, not released) checks the native heap functions with the translated exports: the edges, and
+    blocks that one side makes and the other changes and frees, on seven threads at once.
   - `-bench` times them. The probe builds on the Mac, and on x86-64 Linux with clang.
   - `-eh` checks C++ throw and catch, unwinding through inner frames, `__except`, and `setjmp` and `longjmp` on that
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
@@ -1071,6 +1073,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`). `1` turns them on where they are off, on Apple's systems. |
+| `LP_NATIVE_HEAP=0` | The CRT's `malloc`, `new`, `_aligned_malloc` and their like translated (not released). `=1` turns the native ones on on the Mac, iPhone and iPad. |
 | `LP_HEAP=old`, `=new` | 1.24.0's heap under all of the guest's allocations, or the new one (not released). On the Mac, iPhone and iPad `old` is the default. |
 | `LP_HEAP_FILL=N` | The heap's blocks that aren't promised to be zeros filled with bytes of N, to find code that counts on zeros (not released). |
 | `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone, whose build has the game's own Crypto++ with `RS_BUILD_ONLINE=1` only: without it, the log says that the native one is alone. |

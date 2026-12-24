@@ -143,6 +143,7 @@ static inline const char *w32_cstr(uint32_t g) { return g ? (const char *)RC32_H
 // them by export name, 0 when it has none (tests).
 int w32_crtmath_register(void);
 int w32_crtmem_register(void);   // memcpy, memmove, memset, memcpy_s; LP_NATIVE_MEM=0 leaves them out
+int w32_crtheap_register(void);  // malloc, new, _aligned_malloc and their like (win32_crtheap.c); LP_NATIVE_HEAP=0 leaves them out
 // _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf, _scprintf (win32_crtfmt.c), with msvcr100's translated tree for
 // what they leave to the CRT; LP_NATIVE_FMT=0 leaves them out
 int w32_crtfmt_register(const rc32_module *msvcr100);

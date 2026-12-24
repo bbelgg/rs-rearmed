@@ -6,9 +6,10 @@
 //   win32_crttime.c  the clock and the calendar
 //   win32_crtmisc.c  sorting and searching, rand, paths, the floating point control word
 //   win32_crtmath.c, win32_crtfmt.c  (before these) the math, memcpy and its like, printf into a string
+//   win32_crtheap.c  malloc, new and their like, over the seam's heap, which the CRT's own code asks too
 //
-// What shares state with the CRT stays the CRT's, translated: the heap, FILEs, the locale, the exit lists, exceptions,
-// the start-up. So msvcr100.dll is still translated, and its own code still calls its own functions.
+// What shares state with the CRT stays the CRT's, translated: FILEs, the locale, the exit lists, exceptions, the
+// start-up. So msvcr100.dll is still translated, and its own code still calls its own functions.
 //
 // The rules are msvcr100's, not C's: each function answers what the export answers, to the bit, and writes the same
 // memory and the same errno (msvcr100's own, per thread, which both sides read). crt_probe checks that over made-up

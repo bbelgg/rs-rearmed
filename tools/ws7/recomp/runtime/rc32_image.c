@@ -425,6 +425,15 @@ static rc_fn table_lookup(const rc32_module *m, uint32_t g) {
   return 0;
 }
 
+// The function translated from an export, past what overrides it (rc32_override_add): what an override that leaves a call
+// to the original runs. 0 when there is none. Not declared in rc32.h, as rc32_import_direct above.
+rc_fn rc32_image_translated(const char *dll, const char *name);
+rc_fn rc32_image_translated(const char *dll, const char *name) {
+  rc32_image *im = image_named(dll);
+  uint32_t g = im ? export_of(im, name, 0) : 0;
+  return g ? table_lookup(im->mod, g) : 0;
+}
+
 static rc_fn lookup_slow(uint32_t g);
 void (*rc32_note)(int what, uint64_t ticks);
 void (*rc32_icall_trace)(rc_ctx *c, uint32_t g);

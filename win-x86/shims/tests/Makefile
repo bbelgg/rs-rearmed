@@ -47,7 +47,7 @@ $(OUT)/test_input: test_input.c ../win32_input.c ../win32_shims.h $(RT:%=$(OUT)/
 	$(CC) $(CFLAGS) -w test_input.c ../win32_input.c $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -o $@
 $(OUT)/test_nofile: test_nofile.c $(runtime)/rc_nofile.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) $< $(COMPAT) -o $@
-CRT      := $(filter-out ../win32_crtfmt.c ../win32_crtmath.c,$(wildcard ../win32_crt*.c))
+CRT      := $(filter-out ../win32_crtfmt.c ../win32_crtmath.c ../win32_crtheap.c,$(wildcard ../win32_crt*.c))
 $(OUT)/test_digits: test_digits.c ../win32_crtfmt.c $(CRT) ../win32_crt.h ../win32_shims.h $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
 	$(CC) $(CFLAGS) $< $(CRT) $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -lm -o $@
 $(OUT)/test_crt: test_crt.c $(CRT) ../win32_crt.h ../win32_shims.h $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)

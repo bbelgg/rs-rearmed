@@ -70,6 +70,7 @@ in).
   - `win32_crtfmt.c`: its `sprintf` and the like.
   - `win32_crt.c`, `win32_crtstr.c`, `win32_crtnum.c`, `win32_crttime.c`, `win32_crtmisc.c`: its strings, numbers from
     text, calendar, sorting and paths, and the check beside the translated ones.
+  - `win32_crtheap.c`: its `malloc`, `new` and their like, native.
   - `win32_frame.c`: the frame log.
   - `steam/`: the offline steam_api.
   - `audio/`: WASAPI and winmm on CoreAudio.

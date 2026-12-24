@@ -461,10 +461,9 @@ libraries:` says which run natively, and `[rs-mods] the 7-Zip archives:` that pa
 The game needs msvcr100 and msvcp100 (VC++ 2010 SP1 x86). Where D3DX isn't native it needs d3dx9_42 and D3DCompiler_42
 too (DirectX June 2010) ([D3DX](#d3dx)).
 
-They are translated, not rewritten. The guest runs Microsoft's own heap, stdio, locale, C++ exceptions, RTTI,
-iostreams and `std::string`, with exactly the layouts the game's code expects. The seam is the kernel32 the game
-needs anyway. So the Mac edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) isn't needed here, on the Mac or
-on iOS.
+They are translated, not rewritten. The guest runs Microsoft's own stdio, locale, C++ exceptions, RTTI, iostreams and
+`std::string`, with exactly the layouts the game's code expects. The seam is the kernel32 the game needs anyway. So the
+Mac edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) isn't needed here, on the Mac or on iOS.
 
 None of these DLLs, nor anything generated from them, is shipped. The installer takes the user's copies
 ([INSTALL.md](details/INSTALL.md#install-from-a-clone)).
@@ -493,8 +492,8 @@ the one into Learn a Song.
   released; where the functions below are).
 
 **Native strings, numbers and calendar** (`win-x86/shims/win32_crt*.c`, not released; on by default on Linux). The game
-imports 220 names from msvcr100. 117 of them now run this project's code: the 33 above, five more of the formatting's,
-and these 79, which work on their arguments alone.
+imports 220 names from msvcr100. 129 of them now run this project's code: the 33 above, five more of the formatting's,
+the heap's 12 (below), and these 79, which work on their arguments alone.
 
 | File | Functions |
 |---|---|
@@ -514,16 +513,26 @@ and these 79, which work on their arguments alone.
   the result, `errno` or the memory written.
 - **On the Mac, iPhone and iPad they are off** until somebody has run them there. `LP_NATIVE_CRT=1` turns them on.
 
-msvcr100 is still translated: of the 220 names, 103 are its own. They share state with the rest of it:
+msvcr100 is still translated: of the 220 names, 91 are its own. They share state with the rest of it:
 
 | Left to msvcr100 | Names | What native ones would take |
 |---|---|---|
-| the heap (`malloc`, `new`, `_aligned_malloc`, `_strdup`) | 12 | all of them at once, with msvcp100's and D3DX's, as each frees what another made |
 | files by handle (`FILE`: `fopen` to `printf`) | 27 | the whole of stdio at once, as msvcp100's file streams use it too |
 | files by name (`_stat64`, `_mkdir`, `rename`) | 8 | Windows' error codes made into `errno` and `_doserrno` |
 | exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
 | the start, the exit lists, threads, locks | 23 | the CRT's start-up and its data for each thread |
 | the locale, `errno`, the environment, `strerror`, the rest | 12 | little each, and nothing gained while the rest stays |
+
+**Native heap functions** (`win-x86/shims/win32_crtheap.c`, not released). The game asks for memory all the time, about
+1.2 million times in three minutes. `malloc`, `calloc`, `realloc`, `free`, `_strdup`, `new`, `delete`, `_aligned_malloc`,
+`_aligned_realloc` and `_aligned_free` go straight to the seam's heap ([Platform](#platform)).
+
+- msvcr100 has no heap of its own: its `malloc` asks `HeapAlloc`, which is that same heap. So a block made by either side
+  can be freed by the other.
+- A call with no answer (no memory left, an alignment that is no power of two) goes to the translated export, which sets
+  `errno` or throws.
+- `heap_probe` checks them against the translated exports, block by block and on several threads.
+- `LP_NATIVE_HEAP=0` turns them off. On the Mac, iPhone and iPad they are off until somebody has played with them there.
 
 **Native encryption** (`win-x86/shims/win32_crypto.c`, on Linux, not released). The game asks three things of its
 Crypto++, and nothing else of the game reaches that library: a song's file decrypted (AES-CTR), an archive's table

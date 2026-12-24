@@ -570,7 +570,8 @@ check-gl: gl
 # (lp/d3d9_ctx_egl.c), which the test runs on two.
 LP = ../win-x86
 D3D9_TEST_SRC = $(LP)/test/d3d9_test.c $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/shims/win32_d3d9.c \
-    $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c lp/d3d9_ctx_egl.c
+    $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c $(RUNTIME)/rc32_image.c \
+    $(RUNTIME)/rc32_teb.c $(RUNTIME)/rc32_seh.c lp/d3d9_ctx_egl.c
 check-d3d9: gl
 	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
 	    -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OGL)/src \
@@ -595,7 +596,7 @@ LPA_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-
     -fno-strict-aliasing -pthread $(CFLAGS) -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims \
     -I$(LPA) -I$(POLICY) -Isrc -Idarwin -Ilp
 LP_AUDIO_OBJ = $(LPA_OUT)/wa_engine.o $(LPA_OUT)/wa_com.o $(LPA_OUT)/wa_winmm.o
-$(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(COMPAT_H)
+$(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(LP)/shims/win32_guestobj.h $(LP)/shims/win32_shims.h $(COMPAT_H)
 	@mkdir -p $(LPA_OUT)
 	$(CC) $(LPA_CFLAGS) -c -o $@ $<
 $(LPA_OUT)/libwinaudio.a: $(LP_AUDIO_OBJ)

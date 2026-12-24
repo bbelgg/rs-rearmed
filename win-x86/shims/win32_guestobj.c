@@ -19,12 +19,27 @@ typedef struct {
   int warned;
   w32_hostfn fn;
   uint64_t dflt;
+  rc_fn direct;
 } cell;
 static cell cells[CELLS];
 static uint32_t cell_area, ncells;
 static pthread_mutex_t cell_mu = PTHREAD_MUTEX_INITIALIZER;
 
-static uint32_t cell_new(const char *name, int conv, int words, int sret, w32_hostfn fn, uint64_t dflt) {
+// The function a call through a cell's address can go to at once, for rc32_lookup (rc32_host_fn): the slot's direct
+// one, unless every call is to come through w32_hostfn_call
+extern rc_fn (*rc32_host_fn)(uint32_t g) __attribute__((weak));  // rc32_image.c; absent in tests without it
+static rc_fn cell_direct(uint32_t g) {
+  static int off = -1;
+  uint32_t n = __atomic_load_n(&ncells, __ATOMIC_ACQUIRE), k = (g - cell_area) / 4;
+  if (g < cell_area || k >= n || (g & 3)) return 0;
+  if (off < 0) {
+    const char *d = getenv("LP_HOST_DIRECT"), *t = getenv("LP_FRAME_CALLS"), *l = getenv("LP_LOG");
+    off = (d && *d == '0') || (t && atoi(t) > 0) || (l && atoi(l) > 2);
+  }
+  return off ? 0 : cells[k].direct;
+}
+
+static uint32_t cell_new(const char *name, int conv, int words, int sret, w32_hostfn fn, uint64_t dflt, rc_fn direct) {
   if (words > MAXWORDS) return 0;
   pthread_mutex_lock(&cell_mu);
   uint32_t g = 0;
@@ -32,9 +47,10 @@ static uint32_t cell_new(const char *name, int conv, int words, int sret, w32_ho
     cell_area = rc32_alloc(4 * CELLS);
     if (cell_area) memset(RC32_H(cell_area), 0xcc, 4 * CELLS);  // int3: never run
     rc32_hostfn_hook_add(w32_hostfn_call);  // rc32_icall offers the cells' addresses here
+    if (&rc32_host_fn) rc32_host_fn = cell_direct;
   }
   if (cell_area && ncells < CELLS) {
-    cells[ncells] = (cell){name, (uint8_t)conv, (uint8_t)words, (uint8_t)sret, 0, fn, dflt};
+    cells[ncells] = (cell){name, (uint8_t)conv, (uint8_t)words, (uint8_t)sret, 0, fn, dflt, direct};
     g = cell_area + 4 * ncells;
     __atomic_store_n(&ncells, ncells + 1, __ATOMIC_RELEASE);
   }
@@ -44,7 +60,7 @@ static uint32_t cell_new(const char *name, int conv, int words, int sret, w32_ho
 }
 
 uint32_t w32_hostfn_new(const char *name, int conv, int words, w32_hostfn fn, uint64_t dflt) {
-  return cell_new(name, conv, words, 0, fn, dflt);
+  return cell_new(name, conv, words, 0, fn, dflt, 0);
 }
 
 int w32_hostfn_call(rc_ctx *c, uint32_t g) {
@@ -99,7 +115,8 @@ uint32_t w32_vtable(const w32_slot *slots, int n, int conv, uint64_t dflt) {
   uint32_t g = v ? v->g : rc32_alloc(4 * (uint32_t)n);
   if (!v && g && (v = malloc(sizeof *v))) {
     for (int k = 0; k < n; k++)
-      w32_wr32(g + 4 * k, cell_new(slots[k].name, conv, slots[k].words, slots[k].sret, slots[k].fn, dflt));
+      w32_wr32(g + 4 * k, cell_new(slots[k].name, conv, slots[k].words, slots[k].sret, slots[k].fn, dflt,
+                                   conv == W32_STDCALL ? slots[k].direct : 0));
     *v = (vt_cache){slots, g, vts};
     vts = v;
   } else if (!v) {

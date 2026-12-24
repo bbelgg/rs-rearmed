@@ -341,6 +341,13 @@ The D3D9 tests use it, on both backends.
   core gives each a copy of its target ([Mac renderer](../mac/METAL.md#metal-core-shimsopenglsrcmetal)). Without
   the copy, the glow is missing, and with a back buffer of 1102x717 or 1104x718 the tuner turns purple from its right
   edge.
+- **The way in.** The game calls the device's methods through their tables, about 5,300 times a frame in a song, for
+  310 draws. The look-up that each such call makes answers with the method itself (`W32_IN`,
+  `win-x86/shims/win32_guestobj.h`), as it does for a translated function, so the call goes straight there. Every
+  other host function is reached through a cell of its own. `LP_HOST_DIRECT=0` sends all of them that way. So do
+  `LP_FRAME_CALLS=1` and `LP_LOG=3`, which time and log each call.
+- **Objects.** What the game has of the layer's objects lies in one array of its memory. An address is an index into
+  the layer's own table, so nothing of the game's memory is read to find an object.
 - **Dynamic buffers.** An `Unlock` of a dynamic buffer only marks the range. A draw uploads the part it reads
   (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about 2,900 times a
   second.

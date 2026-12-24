@@ -1,7 +1,8 @@
 // Host test of the Direct3D 9 layer (win-x86/shims/d3d9): no game and no translated code. Every
 // call goes the way a guest COM call does: arguments pushed on a guest stack in the 4 GB
-// window, `this` last, a return address, then w32_hostfn_call on the vtable slot's address
-// (what rc32_icall does for `call [vtbl + 4 * slot]`); each call checks the callee removed
+// window, `this` last, a return address, then the vtable slot's address called, one time as
+// translated code calls it (RC32_ICALL, which for the methods called in every frame is one of
+// their own), the next through its cell (w32_hostfn_call); each call checks the callee removed
 // exactly its stdcall arguments.
 //
 //   d3d9_test                 device, textured quad, readback (exact pixels), Present flip,
@@ -35,25 +36,11 @@
 
 void shim_Direct3DCreate9(rc_ctx *c);
 extern int d3d9_program_failures;
-// no rc32_icall here: the test calls w32_hostfn_call itself
-void rc32_hostfn_hook_add(rc32_hostfn_hook h) { (void)h; }
 int w32_log;  // win32_guestobj.c's log level (win32_ksync.c has it in the game)
 // win32_frame.c's LP_THREAD_CPU memory line (win32_kernel32.c, win32_ksync.c and win32_heap.c have them in the game)
 unsigned long w32_valloc_calls, w32_valloc_bytes, w32_vfree_calls, w32_threads_made;
 unsigned w32_handles_open(void) { return 0; }
 uint64_t w32_heap_taken(void) { return 0; }
-// the layer never calls into the guest here (w32_guest_call)
-uint32_t rc32_call(rc_ctx *c, uint32_t fn, const uint32_t *args, int nargs, uint32_t ecx, uint32_t edx,
-                   uint32_t *hi) {
-    (void)c; (void)args; (void)nargs; (void)ecx; (void)edx; (void)hi;
-    fprintf(stderr, "rc32_call(0x%x) in the D3D9 test\n", fn);
-    abort();
-}
-
-_Noreturn void rc_fail(const char *what, uint64_t addr) {
-    fprintf(stderr, "rc_fail: %s at 0x%llx\n", what, (unsigned long long)addr);
-    abort();
-}
 
 static atomic_int passed, failed;  // (two threads check, on Linux)
 static void check(int ok, const char *fmt, ...) {
@@ -103,8 +90,13 @@ static uint32_t com(uint32_t obj, int slot, int n, ...) {
     push(obj);
     push(0x0badc0deu);  // return address
     uint32_t fn = d3d9_rd32(d3d9_rd32(obj) + 4 * (uint32_t)slot);
-    int took = w32_hostfn_call(c, fn);
-    check(took, "slot %d of 0x%x is a thunk", slot, obj);
+    static atomic_uint turn;
+    if (atomic_fetch_add(&turn, 1) & 1) {
+        RC32_ICALL(c, fn);
+    } else {
+        int took = w32_hostfn_call(c, fn);
+        check(took, "slot %d of 0x%x is a thunk", slot, obj);
+    }
     check((uint32_t)c->r[4] == esp0, "slot %d removed its %d arguments (esp off by %d)", slot, n + 1,
           (int)((uint32_t)c->r[4] - esp0));
     check(c->ret_to == 0x0badc0deu, "slot %d return address", slot);

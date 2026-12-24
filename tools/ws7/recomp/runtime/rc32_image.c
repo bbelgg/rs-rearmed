@@ -442,13 +442,17 @@ rc_fn rc32_image_translated(const char *dll, const char *name) {
 }
 
 static rc_fn lookup_slow(uint32_t g);
+// The seam's answer for the address of a host function it can have called as a translated one is (win-x86/shims/
+// win32_guestobj.c sets it); 0: rc32_icall offers the address to the hooks. Not declared in rc32.h, as
+// rc32_import_direct isn't.
+rc_fn (*rc32_host_fn)(uint32_t g);
 void (*rc32_note)(int what, uint64_t ticks);
 void (*rc32_icall_trace)(rc_ctx *c, uint32_t g);
 
 // Indirect calls (vtables, callbacks) look the same few thousand addresses up all the time: a direct-mapped
 // cache in front of the binary search, shared by all threads, an entry one 64-bit word: the guest address, and
-// the function as an offset from this code (0x7fffffff: no translated function there, a host function's cell
-// or an import cell: the COM objects of the seams are called through such cells many times a frame).
+// the function as an offset from this code (0x7fffffff: no function there, a host function's cell or an import cell;
+// the COM methods called many times a frame are found here all the same, by rc32_host_fn).
 // Entries only ever hold what the search answered, and the answer for an address does not change once the
 // images are bound, so a race costs nothing: a thread reads one whole word or another.
 // The generated code reads it itself (RC32_ICALL, rc32.h). While rc32_icall_trace is set nothing is added, so every
@@ -482,7 +486,7 @@ static rc_fn lookup_slow(uint32_t g) {
     rc_fn f = table_lookup(images[k].mod, g);
     if (f) return f;
   }
-  return 0;
+  return rc32_host_fn ? rc32_host_fn(g) : 0;
 }
 
 static rc32_hostfn_hook hooks[8];

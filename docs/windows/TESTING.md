@@ -1108,6 +1108,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
+| `LP_HOST_DIRECT=0` | Every call of a host method through its cell, instead of straight to the method. |
 | `LP_D3D9_EAGER=1` | Dynamic buffers uploaded at `Unlock`, instead of at the draw. |
 | `LP_D3D9_UNSYNC=0\|1` | On Linux (new in 1.24.0), how those uploads at the draw are made. 0: always with `glBufferSubData`, which can wait for the GPU. 1: written without waiting where Mesa runs its own thread too ([DESIGN.md](DESIGN.md#direct3d-9)). The device's release logs how many went each way, and how many event queries waited for the GPU. |
 | `LP_INPUT_SCRIPT`, `LP_INPUT_WAIT`, `LP_WINDOW_SCRIPT`, `LP_OFFSCREEN=1` | [Unattended runs](#unattended-runs). |

@@ -104,7 +104,8 @@ $(LPO)/rt_rc_target.o: $(LP_TGT)/rc_target.c
 	$(CC) -std=gnu11 -O2 -g -fPIE -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 # the 32-bit Steam face (win-x86/shims/steam: its own Makefile, with the host's compilers; one run of it makes all three)
 $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o &: \
-    $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h)
+    $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h) \
+    $(LP)/shims/win32_guestobj.h
 	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC) -fPIE" CXX="$(CXX) -fPIE" $(abspath $(LPO))/steam/libsteam32.a
 
 $(LPO)/win32_crypto.o: LP_CFLAGS += -I$(GAME)/include

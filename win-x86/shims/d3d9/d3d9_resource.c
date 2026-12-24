@@ -884,16 +884,18 @@ static uint64_t b_desc(rc_ctx *c, uint32_t self, const uint32_t *a) {
     return D3D_OK;
 }
 
+W32_IN(b_lock, 5) W32_IN(b_unlock, 1)  // (in every frame, as the device's: d3d9_device.c)
+
 static const d3d9_slot vb_slots[] = {
     RESOURCE_SLOTS("IDirect3DVertexBuffer9"),
-    {"IDirect3DVertexBuffer9::Lock", 5, 0, b_lock},
-    {"IDirect3DVertexBuffer9::Unlock", 1, 0, b_unlock},
+    W32_SLOT("IDirect3DVertexBuffer9::Lock", 5, b_lock),
+    W32_SLOT("IDirect3DVertexBuffer9::Unlock", 1, b_unlock),
     {"IDirect3DVertexBuffer9::GetDesc", 2, 0, b_desc},
 };
 static const d3d9_slot ib_slots[] = {
     RESOURCE_SLOTS("IDirect3DIndexBuffer9"),
-    {"IDirect3DIndexBuffer9::Lock", 5, 0, b_lock},
-    {"IDirect3DIndexBuffer9::Unlock", 1, 0, b_unlock},
+    W32_SLOT("IDirect3DIndexBuffer9::Lock", 5, b_lock),
+    W32_SLOT("IDirect3DIndexBuffer9::Unlock", 1, b_unlock),
     {"IDirect3DIndexBuffer9::GetDesc", 2, 0, b_desc},
 };
 

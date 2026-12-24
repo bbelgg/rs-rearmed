@@ -43,13 +43,34 @@ int w32_hostfn_call(rc_ctx *c, uint32_t g);
 extern void (*w32_call_timed)(const char *name, uint64_t ns);
 
 // One vtable slot. sret: the method returns a class through a hidden pointer (a[0]); a slot with
-// no fn then zero-fills the 8-byte result and returns the pointer.
+// no fn then zero-fills the 8-byte result and returns the pointer. direct: the method as translated
+// code calls a translated function (W32_IN), or 0.
 typedef struct {
   const char *name;
   uint8_t words;  // stack words, not counting a thiscall `this`
   uint8_t sret;
   w32_hostfn fn;
+  rc_fn direct;
 } w32_slot;
+
+// The way in for methods called often. rc32_lookup answers a cell's address with the slot's direct
+// function, so the look-up at the call's place (RC32_ICALL) finds it as it finds a translated function
+// and the call goes there at once, past rc32_icall, the cell and w32_hostfn_call. Every other cell is
+// reached that way still, and all of them with LP_FRAME_CALLS=1 and LP_LOG=3, which time and log each
+// call, and with LP_HOST_DIRECT=0.
+//   W32_IN(fn, n)            defines it for fn, a method of n words in a W32_STDCALL vtable
+//   W32_SLOT(name, n, fn)    its slot; without a W32_IN of the same n it doesn't compile
+#define W32_IN(fn, n)                                       \
+  static void fn##_in##n(rc_ctx *c) {                       \
+    uint32_t w[1 + (n)], esp = (uint32_t)c->r[4];           \
+    memcpy(w, RC32_H(esp), sizeof w);                       \
+    uint64_t r = fn(c, 0, w + 1);                           \
+    c->r[0] = (uint32_t)r;                                  \
+    c->r[2] = r >> 32;                                      \
+    c->r[4] = (uint32_t)(esp + sizeof w);                   \
+    c->ret_to = w[0];                                       \
+  }
+#define W32_SLOT(name, n, fn) {name, n, 0, fn, fn##_in##n}
 
 // Guest address of a vtable of these slots (cells made once per table: cached by its address).
 uint32_t w32_vtable(const w32_slot *slots, int n, int conv, uint64_t dflt);

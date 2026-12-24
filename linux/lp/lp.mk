@@ -77,7 +77,7 @@ $(LP_TGT)/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/win-x86/*
 $(LP_TGT)/rc_target.c: $(LP_TGT)/rc_target_names.h
 $(LPO)/overlay_text.o: LP_CFLAGS += $(TEXT_CFLAGS)
 LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/gl_pass.h \
-    $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h) $(BINK)/bink2_abi.h
+    $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h $(OVERRIDES)/mods/json_values.h) $(BINK)/bink2_abi.h
 # (rsp_overlay.c keeps Apple's form of two calls, which libRSOpenGL has, as on the Mac: the overlay draws into the back
 # buffer at Present with the game's own OpenGL, and the program has no system library of OpenGL's)
 $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h

@@ -84,13 +84,15 @@ online_code  empty 0x1c2dfc0                             # called all the same: 
 - **An override module's name** is for what that module makes dead. It is in the module's skip file, so each build with
   the module leaves it out.
 - **A name no list has** is a group of its own, with its own skip file. `online_code` is the old online services' code,
-  and `crypto_code` the Mac game's Crypto++. Each is dead once the module it is named after is in.
-  [Which builds leave them out](../../docs/recompiler/README.md#functions-left-out).
+  and `crypto_code` Crypto++. In the Mac game each is dead once the module it is named after is in, in Learn & Play once
+  the native code for it is. [Which builds leave them out](../../docs/recompiler/README.md#functions-left-out).
+- **A function its list marks `wrap`** may be in such a group (Crypto++'s three in `win32.list`): then it has no original
+  beside the native one.
 - **`empty`** is for a function that something still calls, and that has nothing left to do. These are the start-up
   functions of the libraries left out, which the game calls from its list of initializers.
 
 An address belongs on the list when nothing the build keeps can reach it: no call, no jump, no pointer in the data,
-and no name of these tables. `check.py` fails on one with a name. The proof is a run of the game without them
+and no name of these tables. `check.py` fails on one with a name, but for the marked ones above. The proof is a run of the game without them
 ([Windows testing](../../docs/windows/TESTING.md#a-build-without-the-dead-code)). If the game reaches one all the same,
 the run ends with its address in the log.
 
@@ -261,6 +263,6 @@ Comments may cite addresses of a game binary as evidence; code may not use them.
 - an address or an offset is not a number, or an `offsets.map` line has more than a name and an offset before its
   comment;
 - `drops.map` has an address twice, or one that has a name: any name in a group of its own, an overridden or hooked one
-  in a module's;
+  in a module's (one marked `wrap` may be there);
 - Learn & Play's own sources, built for that game alone, use a name that `win-x86` marks `unsupported`. It would not
   compile there.

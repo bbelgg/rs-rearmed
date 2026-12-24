@@ -195,7 +195,7 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
 4. **The build.** The code is translated to C, compiled with the PC's clang, else its gcc, and linked with the
    AppImage's part of the program.
    - The first build takes the longest: about 30 minutes with gcc on a 6-core PC.
-   - It needs about 2 GB. About 600 MB of that stays: the program, and what later builds and relinks use.
+   - It needs about 2 GB. About 500 MB of that stays: the program, and what later builds and relinks use.
    - **Close**, then **Stop and Close**, ends it. The next Install goes on from there.
 5. **The install.** The program goes in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu,
    when **Add the game to the applications menu** is on.

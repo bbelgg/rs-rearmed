@@ -12,9 +12,11 @@ Usage: venv/bin/python -I gen_image_pe.py IMAGE OUTDIR [options]
                     drop`: dead code, left out: not translated, and not in rc32_table. A call of it
                     through a pointer ends the run with a line that names it (runtime/rc32_image.c).
                     One that translated code calls or jumps to directly isn't dead: it is translated
-                    after all, and what it calls. A line `ADDR empty`: a function that only returns
-                    stands in its place, for a start-up function of code that is left out. `wrap`,
-                    `drop` and `empty` are for the main image
+                    after all, and what it calls. One that another line marks `wrap` loses its
+                    original alone: no W_<addr>, and the override module's F_<addr> is all there is.
+                    A line `ADDR empty`: a function that only returns stands in its place, for a
+                    start-up function of code that is left out. `wrap`, `drop` and `empty` are for
+                    the main image
   --no-gaps         code that nothing refers to is not translated: xlat/x86_32.py's find_functions
                     without its last pass. What the target's tables name is looked at all the same,
                     and the words of the image's relocation table that they know for no addresses
@@ -307,6 +309,8 @@ def main():
     skip -= wrap
     if (wrap or drop or empty) and P:
         ap.error("--skip: `wrap`, `drop` and `empty` lines are for the main image only (not with --module)")
+    alone = drop & wrap     # an override module's, its original left out with the rest of a library
+    skip, wrap, drop = skip | alone, wrap - alone, drop - alone
     for h in sorted((drop | empty) & (skip | wrap)):
         ap.error("--skip: 0x%x is left out and overridden" % h)
     hooks = hook_points(args.target) if args.target else []

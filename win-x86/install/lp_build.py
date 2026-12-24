@@ -533,9 +533,9 @@ def default_jobs(cores=None, memory=None, compiler=None):
 
 class Unit:
     """One image to translate: the game (module None) or a DLL. lean: without what nothing reaches (leaves_out), drop
-    the game's list of it."""
+    the game's lists of it."""
 
-    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None, lean=False, drop=None):
+    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None, lean=False, drop=()):
         self.name, self.src, self.module, self.gen, self.obj = name, src, module, gen, obj
         self.wrappers, self.skip, self.lean, self.drop = wrappers, skip, lean, drop
         self.lib = os.path.join(obj, "libgame_rc.a")
@@ -548,7 +548,7 @@ class Unit:
              "skip": sha256_file(self.skip) if self.skip else None, "obj": self.obj,
              "hooks": hook_tables_hash() if self.module is None else None}
         if self.lean:
-            k["lean"] = [sha256_file(f) for f in (self.drop, FALSE_RELOCS)] if self.drop else True
+            k["lean"] = [sha256_file(f) for f in (*self.drop, FALSE_RELOCS)] if self.drop else True
         if sys.platform != "darwin":
             k["cc"] = host_cc()  # build.ninja names it: another $CC is another translation (on the Mac, always clang)
         return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
@@ -593,19 +593,21 @@ class Builder:
         skip, drop = self.skip_lists()
         out.append(Unit("game", self.image, None, os.path.join(self.work, "game", "gen"),
                         os.path.join(self.work, "game", "obj"),
-                        wrappers if os.path.isfile(wrappers) else None, skip, lean, drop if lean else None))
+                        wrappers if os.path.isfile(wrappers) else None, skip, lean, drop if lean else ()))
         return out
 
     def skip_lists(self):
         """The functions the built-in fixes replace (win-x86/shims/win32_overrides.c), which the translation leaves
         out or keeps as W_<addr>: tools/targets/names/overrides/win32.list with this game's addresses, written to
-        WORK/game/target/skip/win32.skip, as win-x86/build/translate.sh does; and beside it online_code.skip, what a lean
-        translation leaves out."""
+        WORK/game/target/skip/win32.skip, as win-x86/build/translate.sh does; and beside it the lists a lean translation
+        leaves out: online_code.skip, and on Linux crypto_code.skip. (Crypto++'s calls are native there, and the program
+        links without the originals, W32_OWN in win32_native.h. On the Mac they still run.)"""
         sys.path.insert(0, os.path.join(ROOT, "tools", "targets"))
         import targets
         tgt = os.path.join(self.work, "game", "target")
         targets.gen(TARGET, tgt)
-        return os.path.join(tgt, "skip", "win32.skip"), os.path.join(tgt, "skip", "online_code.skip")
+        drop = ["online_code"] + (["crypto_code"] if sys.platform == "linux" else [])
+        return os.path.join(tgt, "skip", "win32.skip"), [os.path.join(tgt, "skip", n + ".skip") for n in drop]
 
     def check_inputs(self):
         if not os.path.isfile(self.image):
@@ -650,8 +652,8 @@ class Builder:
             cmd += ["--wrappers", u.wrappers]
         if u.skip:
             cmd += ["--skip", u.skip]
-        if u.drop:
-            cmd += ["--skip", u.drop]
+        for f in u.drop:
+            cmd += ["--skip", f]
         if u.lean:
             cmd += ["--no-gaps"]
         if not u.module:

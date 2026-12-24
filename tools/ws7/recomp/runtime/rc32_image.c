@@ -504,7 +504,7 @@ _Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g) {
     memcpy(&from, rc_mem + (uint32_t)c->r[4], 4);
     fprintf(stderr, "rc32: the game went to 0x%x (its caller returns to 0x%x), which this build leaves out: %s. The game "
             "ends here. Please report this line. RS_BUILD_ONLINE=1 at the setup builds all of the game's code.\n", g, from,
-            left == 1 ? "a function of the old online services (tools/targets: drops.map)"
+            left == 1 ? "a function of a library that is replaced or never used (tools/targets: drops.map)"
                       : "nothing in the game was found to refer to it");
     if (rc32_end_run) rc32_end_run(1);
   }

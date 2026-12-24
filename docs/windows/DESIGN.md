@@ -100,10 +100,10 @@ The front end, its memory-order fences, the relaxed functions and the stack chec
 
 ### What the build leaves out
 
-On Linux the build leaves out what the game can't reach (not released): 12,100 of the 61,800 functions it translated
+On Linux the build leaves out what the game can't reach (not released): 14,200 of the 61,800 functions it translated
 before, a quarter of the code. The setup takes less time for it, and the program is smaller
 ([figures](../linux/details/PERFORMANCE.md#the-build-memory-and-time)). The Mac's build still translates everything, until
-this has been built and played there ([PLAN.md](details/PLAN.md#open-issues)). There are two parts.
+this has been built and played there ([PLAN.md](details/PLAN.md#open-issues)). There are three parts.
 
 **The old online services**: 6,565 functions, 1.1 MB of the game's code. These are Quazal Rendez-Vous and UbiServices,
 the OpenSSL, cURL, zlib and cJSON they bring, and the connection layer's side of them. The online stub answers the
@@ -117,6 +117,16 @@ game's calls before they get there ([Online services](#online-services)).
   exports, and every function the tables name, for the native code or a mod. From there, by each call, jump and address
   in the code reached, and each pointer in the data reached. The slots that the online stub fills were left out of it.
   What only those slots lead to is on the list, with what nothing leads to in the same libraries.
+
+**Crypto++**: 2,036 functions, about 240 KB. Three of them are the calls the game makes of that library, which are
+[native](#libraries) on Linux. The others are what only those led to: the list is in the same file (`crypto_code`), made
+the same way.
+
+- `win32.list` marks the three `wrap`, to have the originals beside the native ones for `LP_NATIVE_CRYPTO`. A build that
+  leaves the library out has no originals. With the switch at `0` or `check`, the log then says so, and the native ones
+  run.
+- The profile's Rijndael code isn't Crypto++'s, and keeps its originals.
+- The Mac's builds, whose game still runs its own encryption, keep all of it, with `RS_BUILD_ONLINE=0` too.
 
 **What nothing refers to**: 5,570 pieces that the translator took for functions.
 
@@ -518,7 +528,9 @@ instructions.
 - A song file cut off inside its first 16 bytes is refused. The original read on past its end.
 - `LP_NATIVE_CRYPTO=0` runs the game's own code, translated. `check` runs both and logs any difference. The Mac and iOS
   run the game's own until the native one has been tried there ([PLAN.md](details/PLAN.md#next-work)).
-- With the three native, 2,120 functions of Crypto++ (243 KB) are dead, and a build can leave them out.
+- With the three native, the rest of Crypto++ is dead, and Linux's build leaves it out
+  ([what the build leaves out](#what-the-build-leaves-out)). `RS_BUILD_ONLINE=1` builds it in, for `LP_NATIVE_CRYPTO=0`
+  and `check`.
 
 **Native zlib** (`win-x86/shims/win32_zlib.c`, new in 1.24.0). The profile save compresses the JSON with the game's own
 `compress2`, at level 9. Translated, deflate's match search was about 40% of that pause. A built-in fix gives it to the

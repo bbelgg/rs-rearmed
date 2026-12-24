@@ -51,7 +51,7 @@ HOST_PART = "lp-host.o"  # the program's part the AppImage carries, which the tr
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD_DIR put it elsewhere (build_dir)
 LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
-KEEPS = 600 << 20  # what stays after a build, measured with gcc on x86-64: image/ 160 MB, build/ 412 MB
+KEEPS = 500 << 20  # what stays after a build, measured with gcc on x86-64: image/ 147 MB, build/ 364 MB
 
 # The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, or arm64 Linux on
 # an arm64 PC, each checked by its SHA-256 and unpacked into a Python environment of the build's own: no pip, which a

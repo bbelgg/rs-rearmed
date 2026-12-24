@@ -53,7 +53,10 @@ skip="--skip $tgt/skip/win32.skip"
 case ${RS_BUILD_ONLINE:-$([ "$(uname -s)" = Darwin ] && echo 1)} in
   1) ;;
   # what nothing in the game reaches: the old online services' code (drops.map), and the code nothing refers to
-  *) skip="$skip --skip $tgt/skip/online_code.skip --no-gaps" ;;
+  *) skip="$skip --skip $tgt/skip/online_code.skip"
+     # and Crypto++, whose calls are native on Linux (win-x86/shims/win32_crypto.c); on the Mac they still run
+     [ "$(uname -s)" = Darwin ] || skip="$skip --skip $tgt/skip/crypto_code.skip"
+     skip="$skip --no-gaps" ;;
 esac
 
 # VMProtect import-call sites at the image's base: lp_image.py writes IMAGE.wrappers.tsv

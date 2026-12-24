@@ -13,6 +13,7 @@ dead left out. Checked, by the manifests and by test/x86/droprun.c running the s
     function that is the rest of the one around it) and a function nobody calls. A call that lands there says so too.
     A function only a pointer table leads to stays, also where that table lies right behind a jump table;
   * what is left is translated to the same C as when nothing is left out;
+  * one that an override module has beside its original (`wrap`) loses the original alone;
   * a list that leaves out a function an override module defines, and one given for a DLL, are refused.
 
 Usage (from tools/ws7/recomp): python3 -m test.x86.dropcases --out DIR [--jobs N]
@@ -276,6 +277,19 @@ def main():
         code, out, err = run(exe, name)     # no exit of the program's own: as any failure
         check("lean, %s run without the program's exit" % name, (code < 0, "rc_fail" in err, "0x%x " % at[where] in err),
               (True, True, True))
+
+    # an override module's function with no original beside it: its own F_, which this image hasn't (so it isn't linked)
+    for lines, w in (("%x wrap\n", True), ("%x wrap\n%x drop\n", False), ("%x drop\n%x wrap\n", False)):
+        with open(skip + ".alone", "w") as f:
+            f.write(lines.replace("%x", "%x" % at["add_one"]))
+        out = os.path.join(args.out, "alone")
+        r = generate(dll, out, args.jobs, ["--skip", skip + ".alone"], ok=False)
+        text = "".join(open(os.path.join(out, f)).read() for f in sorted(os.listdir(out)) if f.endswith((".c", ".h")))
+        st = json.load(open(os.path.join(out, "manifest.json")))["per_function"][named["add_one"]][0]
+        what = "an override module's function, " + lines.split()[1] + (" and " + lines.split()[3] if not w else "")
+        check(what, (r.returncode, st, "W_" + named["add_one"] in text, "F_%s(rc_ctx *c) {" % named["add_one"] in text,
+                     "0x%su, F_%s}" % (named["add_one"], named["add_one"]) in text),
+              (0, "wrapped" if w else "skipped", w, False, True))
 
     # lists that can't be
     with open(skip + ".bad", "w") as f:

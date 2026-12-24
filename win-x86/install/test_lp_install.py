@@ -1250,9 +1250,9 @@ class TranslateKey(unittest.TestCase):
 
         def key(**kw):
             return lp_build.Unit("a", src, None, os.path.join(d, "gen"), os.path.join(d, "obj"), **kw).translate_key()
-        whole, lean, listed = key(), key(lean=True), key(lean=True, drop=drop)
+        whole, lean, listed = key(), key(lean=True), key(lean=True, drop=[drop])
         write(drop, b"1000 drop\n1010 drop\n")
-        self.assertEqual(len({whole, lean, listed, key(lean=True, drop=drop)}), 4)
+        self.assertEqual(len({whole, lean, listed, key(lean=True, drop=[drop])}), 4)
         self.assertEqual(key(), whole)
 
     def test_who_leaves_it_out(self):
@@ -1391,13 +1391,16 @@ class TestBuild(BuildBase):
     def test_the_old_online_code_is_left_out_or_built_in(self):
         """RS_BUILD_ONLINE: the game's list of it (drops.map) and, for every image, what nothing refers to."""
         skip = os.path.join(self.work, "game", "target", "skip")
-        dead = os.path.join(skip, "online_code.skip")
+        # (and on Linux Crypto++'s: its calls are native there, on the Mac they are not)
+        dead = " ".join("--skip " + os.path.join(skip, n + ".skip")
+                        for n in ("online_code", "crypto_code")[:2 if sys.platform == "linux" else 1])
         for said, lean in (("0", True), ("1", False)):
             with mock.patch.dict(os.environ, {"RS_BUILD_ONLINE": said}):
                 self.builder().run()
             game, dll = (self.lines(os.path.join(self.work, "logs", "translate-%s.log" % n))[0]
                          for n in ("game", "msvcr100"))
-            self.assertEqual("--skip %s --no-gaps" % dead in game, lean)
+            self.assertEqual("%s --no-gaps" % dead in game, lean)
+            self.assertEqual("_code.skip" in game, lean)
             self.assertEqual("--no-gaps" in game, lean)
             self.assertEqual("--no-gaps" in dll, lean)
             self.assertNotIn("--skip", dll)
@@ -1408,8 +1411,11 @@ class TestBuild(BuildBase):
         with mock.patch.dict(os.environ, {"RS_BUILD_ONLINE": "1"}):
             self.builder().run()
         self.assertEqual(len(self.lines(self.tlog)), n)
-        made = [x.split() for x in self.lines(dead) if not x.startswith("#")]
+        made = [x.split() for f in ("online_code", "crypto_code") for x in self.lines(os.path.join(skip, f + ".skip"))
+                if not x.startswith("#")]
         self.assertEqual({x[1] for x in made}, {"drop", "empty"})
+        self.assertIn(["19bd950", "drop"], made)    # Crypto++'s CTR, whose original win32.skip would keep beside the native
+        self.assertIn("19bd950 wrap", self.lines(os.path.join(skip, "win32.skip")))
         hooks = {x.split()[0] for x in self.lines(os.path.join(skip, "hooks.skip")) if " wrap" in x}
         self.assertFalse(hooks & {x[0] for x in made})
 

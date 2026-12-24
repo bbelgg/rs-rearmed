@@ -119,7 +119,8 @@ The rows marked "below" check this:
 - **Native libraries** (`natives_compare`, not released). It has the program's own host part and the player's translated
   game, without the game's start. Each native function and the game's own get the same call on the same memory: the
   answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads or fills lies
-  against a page nothing may touch. It needs a translation made with the functions' `wrap` marks (`win32.list`).
+  against a page nothing may touch. It needs a translation made with the functions' `wrap` marks (`win32.list`), and with
+  Crypto++ in it: a setup with `RS_BUILD_ONLINE=1`.
   - **Encryption**: the Mac's cases (`shims/game/test/crypto_cases.h`), and with the game's folder its archives' tables
     and its songs, one in four with a flipped bit. On the Bazzite PC 4,789 checks over the tables of 2,242 archives.
   - **zlib**: made-up streams, whole and damaged, with every header, into room of every size, in pieces of every size, and
@@ -723,9 +724,9 @@ function left out is a trap: when the game gets to one, the log has the line, an
 
 - **The line to look for**, in `last-run.log` or the program's output:
   `rc32: the game went to 0x… (its caller returns to 0x…), which this build leaves out: …`. An address on the list
-  (`tools/targets/win-x86/drops.map`) says `a function of the old online services`. Any other says that nothing was found
-  to refer to it. The first has to come off the list, with what it calls. The second is a gap in the discovery
-  (`xlat/x86_32.py`, `find_functions`).
+  (`tools/targets/win-x86/drops.map`) says `a function of a library that is replaced or never used`. Any other says that
+  nothing was found to refer to it. The first has to come off the list, with what it calls. The second is a gap in the
+  discovery (`xlat/x86_32.py`, `find_functions`).
 - **To see it on purpose**, a mod that calls such an address from a hook on `game_frame` (`rc_call_guest`) ends the run
   with the line and exit status 1. Done with 0x1b252f0.
 - **Before a run**, the generator's own line is worth reading (`logs/translate-game.log`): how many functions are left
@@ -1068,7 +1069,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`). `1` turns them on where they are off, on Apple's systems. |
-| `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone. |
+| `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone, whose build has the game's own Crypto++ with `RS_BUILD_ONLINE=1` only: without it, the log says that the native one is alone. |
 | `LP_NATIVE_ZLIB=0`, `=1`, `=check` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. Its inflate the same way (not released), which is native by default on Linux alone. `check` compares the inflate side. |
 | `RS_NATIVE_7Z=0`, `=check` | On Linux (not released), the 7-Zip archives of a start by the game's own decoder. `check`: by both, with counts in the log. |
 | `LP_NATIVE_PNG=0`, `LP_NATIVE_JPEG=0` | On Linux (not released), the pictures Scaleform reads and writes by the game's own libpng and libjpeg, translated. |

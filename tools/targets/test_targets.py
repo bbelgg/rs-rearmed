@@ -661,6 +661,21 @@ class BadNumbers(Tree, unittest.TestCase):
                            ("online_code empty 0x500000\n", "drops.map leaves out glob")):
             self.write("win-x86/drops.map", text)
             self.assertIn(want, "\n".join(self.errs()))
+        # one its list marks `wrap` loses its original, under any name of its address; a hook point can't
+        listed = open(os.path.join(self.base, "names", "overrides", "m.list")).read()
+        self.write("win-x86/drops.map", "online_code 0x401010\n")
+        self.write("names/overrides/m.list", "f_one\nf_two wrap\n")
+        self.assertEqual(self.errs(), [])
+        wraps = {}
+        lists = targets.name_lists(self.base, wraps)
+        t = targets.Target("win-x86", self.base)
+        t.info["abi"] = "win32"     # (the one that has marked names in a skip file)
+        skip = targets.gen_skip(t, lists, wraps)
+        self.assertEqual((skip["m"].split("\n")[1:], skip["online_code"].split("\n")[1:]),
+                         (["401000", "401010 wrap", ""], ["401010 drop", ""]))
+        self.write("win-x86/drops.map", "online_code empty 0x401010\n")
+        self.assertIn("drops.map leaves out f_two", "\n".join(self.errs()))
+        self.write("names/overrides/m.list", listed)
         self.write("win-x86/drops.map", "m 0x500000\n")   # a module's own dead code can have a name (the tests' use)
         self.assertEqual(self.errs(), [])
 

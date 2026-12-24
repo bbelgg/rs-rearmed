@@ -321,7 +321,8 @@ online services: Quazal Rendez-Vous, UbiServices, and the OpenSSL, cURL, zlib an
 layer answers the game's calls before they get there. Both generators can leave such functions out, by a list of
 addresses (`tools/targets/<target>/drops.map`, [its form](../../tools/targets/README.md#functions-left-out)).
 
-- **`ADDR drop`** in a skip file: no C for the function, and no place in the table of addresses.
+- **`ADDR drop`** in a skip file: no C for the function, and no place in the table of addresses. For one that another line
+  marks `wrap`, only the original goes: the native function stands alone (32-bit).
 - **`ADDR empty`**: a function that only returns. It is for a start-up function, without arguments, of a library left
   out: the game's list of initializers still calls it, and it has nothing left to do.
 - **A dropped function that is reached all the same** ends the run, not by jumping into nothing. The log has its address

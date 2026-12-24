@@ -760,6 +760,7 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   `libBink2Macx64.dylib` from the Mac game's `Rocksmith2014.app/Contents/MacOS/` into the image's folder.
 - **One game at a time.** `run` holds `logs/running.lock` of its home (Learn & Play's: of `learn-play/`) from its first
   step until the game ends. A second start in that home is refused ("… is already running, or still starting.").
+  A setup and a refresh hold `logs/setup.lock` there, so a second one is refused too (not released).
 
 ### Unattended runs
 

@@ -1459,6 +1459,20 @@ class Start(Base):
                     step(argparse.Namespace(home=self.home, steam=self.steam, progress_lines=False))
         prepare.assert_not_called()
 
+    def test_a_second_setup_does_nothing(self):
+        """Two write the same files: the second ends with a line, and leaves the first's log alone."""
+        import rs_lp
+        for argv, home in (([], self.home), (["--learn-play"], rs_lp.home_of(self.home))):
+            for cmd in ("setup", "refresh"):
+                for lines in ([], ["--progress-lines"]):
+                    said = io.StringIO()
+                    with rs_install.one_setup(home), contextlib.redirect_stderr(said), \
+                            mock.patch.object(rs_install, cmd) as mac, mock.patch.object(rs_lp, cmd) as lp:
+                        self.assertEqual(rs_install.main([cmd, "--home", self.home] + argv + lines), 1)
+                    self.assertIn("Another setup or refresh is running in %s." % home, said.getvalue())
+                    mac.assert_not_called(), lp.assert_not_called()
+                    self.assertFalse(os.path.exists(os.path.join(home, "logs", "installer.log")))
+
     def test_the_first_start_after_an_update_says_it_takes_longer(self):
         """... once, in a notification, where there is no terminal: nothing is seen while it works."""
         gamefiles, told = self.tools(), []

@@ -1649,15 +1649,16 @@ def run_log(logs, name="RS Re-ARMed"):
 
 
 RUNNING_LOCK = "running.lock"  # in logs/: the start's, then the game's (one_game)
+SETUP_LOCK = "setup.lock"  # in logs/: a setup's or a refresh's (one_setup)
 
 
-def running_lock(home):
-    """HOME's logs/running.lock, taken: its file descriptor; None where nothing can be (a file system without locks, a
-    folder that can't be written). BlockingIOError when a start or a game has it."""
+def running_lock(home, name=RUNNING_LOCK):
+    """HOME's logs/running.lock (NAME), taken: its file descriptor; None where nothing can be (a file system without
+    locks, a folder that can't be written). BlockingIOError when a start or a game has it."""
     logs = os.path.join(home, "logs")
     try:
         os.makedirs(logs, exist_ok=True)
-        lock = os.open(os.path.join(logs, RUNNING_LOCK), os.O_RDWR | os.O_CREAT, 0o644)
+        lock = os.open(os.path.join(logs, name), os.O_RDWR | os.O_CREAT, 0o644)
     except OSError:
         return None
     try:
@@ -1699,6 +1700,21 @@ def no_game(home, edition=None):
     """A Failure for a setup or a refresh while a start or a game is there (one_game)."""
     with one_game(home, edition, by_name=True, setup=True):
         pass
+
+
+@contextlib.contextmanager
+def one_setup(home):
+    """One setup or refresh at a time in HOME (Learn & Play's: its learn-play/), as two would write the same files: a
+    Failure when another has it."""
+    try:
+        lock = running_lock(home, SETUP_LOCK)
+    except BlockingIOError:
+        raise Failure("Another setup or refresh is running in %s. Wait until it has ended, or stop it." % home)
+    try:
+        yield
+    finally:
+        if lock is not None:
+            os.close(lock)
 
 
 def run(args):
@@ -2324,19 +2340,23 @@ def main(argv=None):
         if a.cmd in ("setup", "refresh") and a.learn_play:
             import rs_lp
             step = rs_lp.setup if a.cmd == "setup" else rs_lp.refresh
+            home = rs_lp.home_of(home_folder(a.home))
             if a.progress_lines:
-                return step(a)
-            with Logged(rs_lp.home_of(home_folder(a.home)), a.cmd):
+                with one_setup(home):
+                    return step(a)
+            with one_setup(home), Logged(home, a.cmd):
                 with home_variable():
                     code = step(a)
                 if a.cmd == "setup":  # (the window writes it itself, where its box for the menu is on)
                     add_entry(rs_lp.menu_entry, home_folder(a.home))
                 return code
         if a.cmd in ("setup", "refresh"):
+            step, home = setup if a.cmd == "setup" else refresh, home_folder(a.home)
             if a.progress_lines:  # a window's run: the window keeps the log
-                return (setup if a.cmd == "setup" else refresh)(a)
-            with Logged(home_folder(a.home), a.cmd):
-                return (setup if a.cmd == "setup" else refresh)(a)
+                with one_setup(home):
+                    return step(a)
+            with one_setup(home), Logged(home, a.cmd):
+                return step(a)
         if a.cmd == "status":
             return status(a)
         if a.cmd == "machine":

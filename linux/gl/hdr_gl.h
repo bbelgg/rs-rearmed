@@ -1,12 +1,12 @@
 // What of HDR happens inside the game's frame (hdr_gl.c), between libRSSystemGL's own files. Nothing here is called
-// with rs_hdr_gl at 0, as it is without RS_HDR=auto.
+// with rs_hdr_gl at 0, as it is without RS_HDR=auto or glow.
 #ifndef RS_HDR_GL_H
 #define RS_HDR_GL_H
 
 #include <GL/gl.h>
 #include <GL/glext.h>
 
-extern int rs_hdr_gl;  // 0 none, 1 Auto HDR
+extern int rs_hdr_gl;  // 0 none, 1 Auto HDR, 2 Real glow
 
 // --- hdr_gl.c ---
 // Whether this frame's stage is finished, and what is drawn now goes over it
@@ -19,8 +19,14 @@ void rs_hdr_gl_video(void);
 // takes is put back, but the caller binds its own program, textures and active unit again.
 void rs_hdr_gl_lift_begin(GLuint fbo, int w, int h, int alone);
 void rs_hdr_gl_lift_end(void);
+// A copy of TEXTURE (W x H) cut off at white, as 8 bits hold it: its name
+GLuint rs_hdr_gl_cut_copy(GLuint texture, int w, int h);
 // The fragment shaders' colours cut off at white, as a target of 8 bits cuts them, or not
 void rs_hdr_gl_cut(int on);
+// A program's text with an end of ours, which keeps what it writes to a float target to what can be drawn over
+// (Real glow): the colour not below 0, the alpha 0 to 1. Allocated, NULL where the text is left as it is.
+char *rs_hdr_gl_arb(const char *text, int n, int *out);
+char *rs_hdr_gl_glsl(int count, const char *const *text, const GLint *length);
 
 // --- picture_gl.c ---
 // Before a draw of COUNT vertices: 1 when hdr_drawn is to be called after it

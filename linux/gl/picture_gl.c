@@ -277,6 +277,7 @@ typedef struct {
   GLuint twin;         // renderbuffer, 0 none
   GLint twin_w, twin_h, twin_format, twin_samples;
   int valid;           // the twin holds what the texture last had drawn to it
+  int hdr;             // HDR_... (Real glow: rs_picture_gl_hdr_draw)
 } tex_rec;
 
 // A framebuffer of the game's: its attachments (textures, level 0; its depth and stencil can be a renderbuffer), and its
@@ -297,6 +298,8 @@ typedef struct {
 // (a level, a cube's face, a second colour; and nothing else, but that it shows Learn & Play's back buffer)
 enum { OTHER_COLOR = 1, OTHER_DEPTH = 2, OTHER_STENCIL = 4, OTHER_MORE = 8, OTHER_SHOWN = 16 };
 static unsigned g_twin_gen;  // changes as a renderbuffer of ours is deleted, whose name the next may take
+
+enum { HDR_PLAIN = 1, HDR_FLOAT };  // looked at: 8 bits as the game has it, or half floats
 
 typedef struct {
   tex_rec *r;
@@ -880,6 +883,23 @@ void rs_picture_gl_own_target(void) {
 EXPORT unsigned long rs_system_gl_own_target_draws(void) { return g_own_draws; }
 
 // --- what a draw samples, kept as it is set (above) ---
+EXPORT void glShaderSource(GLuint shader, GLsizei count, const GLchar *const *string, const GLint *length) {
+  MESA_FN(real, void (*)(GLuint, GLsizei, const GLchar *const *, const GLint *), "glShaderSource");
+  if (rs_hdr_gl > 1 && count > 0 && string) {  // Real glow: a fragment shader with an end of ours (hdr_gl.c)
+    MESA_FN(get_shader, void (*)(GLuint, GLenum, GLint *), "glGetShaderiv");
+    GLint type = 0;
+    get_shader(shader, GL_SHADER_TYPE, &type);
+    char *ended = type == GL_FRAGMENT_SHADER ? rs_hdr_gl_glsl(count, string, length) : NULL;
+    if (ended) {
+      const GLchar *one = ended;
+      real(shader, 1, &one, NULL);
+      free(ended);
+      return;
+    }
+  }
+  real(shader, count, string, length);
+}
+
 EXPORT void glUseProgram(GLuint program) {
   MESA_FN(real, void (*)(GLuint), "glUseProgram");
   real(program);
@@ -928,7 +948,10 @@ EXPORT void glBindProgramARB(GLenum target, GLuint program) {
 
 EXPORT void glProgramStringARB(GLenum target, GLenum format, GLsizei len, const void *string) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLsizei, const void *), "glProgramStringARB");
-  real(target, format, len, string);
+  int n = 0;  // (Real glow: with an end of ours, hdr_gl.c)
+  char *ended = rs_hdr_gl > 1 && target == GL_FRAGMENT_PROGRAM_ARB && string && len > 0 ? rs_hdr_gl_arb(string, len, &n) : NULL;
+  if (ended) real(target, format, n, ended), free(ended);
+  else real(target, format, len, string);
   arb_rec *r = target == GL_FRAGMENT_PROGRAM_ARB ? arb_of(g_arb_bound, 1) : NULL;
   if (r) r->known = string && len >= 0 && arb_units(string, len, &r->units);
   if (RS_TILES) rs_tiles_arb(target, string, len);
@@ -1037,15 +1060,19 @@ static int as_attached(GLenum attachment, GLuint object, int rb) {
   return attachment == GL_STENCIL_ATTACHMENT && r->stencil == object && r->stencil_rb == rb;
 }
 
+static void float_target(GLuint texture);
+
 EXPORT void glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLenum, GLuint, GLint), "glFramebufferTexture2D");
   if (textarget == GL_TEXTURE_2D && !level && as_attached(attachment, texture, 0)) return;
   leave_twin();
+  if (rs_hdr_gl > 1 && attachment == GL_COLOR_ATTACHMENT0 && textarget == GL_TEXTURE_2D && !level) float_target(texture);
   real(target, attachment, textarget, texture, level);
   if (fbo_log()) fbo_say(level ? "texture level" : "texture", bound_fbo(), attachment, texture, 1);
   fbo_rec *r = fbo_of(g_bound, 1);
   if (!r) return;
   attached(r, attachment, texture, 0, textarget == GL_TEXTURE_2D && level == 0);
+  if (rs_hdr_gl) rs_picture_gl_hdr_cut();
   own_units();
   if (RS_TILES) rs_tiles_fresh = 1;
   if (texture) {
@@ -1143,7 +1170,7 @@ EXPORT void glTexImage2D(GLenum target, GLint level, GLint internal, GLsizei w, 
   GLuint unit = g_active - GL_TEXTURE0;
   if (unit >= 32) return;
   tex_rec *t = tex_of(g_bound_2d[unit], 0);
-  if (t) t->w = w, t->h = h, t->format = 0, t->valid = 0;
+  if (t) t->w = w, t->h = h, t->format = 0, t->valid = 0, t->hdr = 0;
   rs_render_gl_image(g_bound_2d[unit], internal, w, h, format, type, data);
 }
 
@@ -1301,7 +1328,7 @@ EXPORT void rs_system_gl_screen_hold(int held) {
   else if (!held) bind_fb(GL_FRAMEBUFFER, g_screen);
 }
 
-// --- HDR (RS_HDR=auto; hdr_gl.c) ---
+// --- HDR (RS_HDR=auto and glow; hdr_gl.c) ---
 // The size of the game's frame: of its framebuffer 0 where that is ours, or of its back buffer, or its window's
 static void frame_size(GLint *w, GLint *h) {
   if (g_screen) *w = g_screen_w, *h = g_screen_h;
@@ -1338,7 +1365,7 @@ static void make_float(GLuint texture, GLint w, GLint h) {
   if (unpack) bind_buffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
   free(px);
   tex_rec *t = tex_of(texture, 1);
-  if (t) t->w = w, t->h = h, t->format = 0, t->valid = 0;
+  if (t) t->w = w, t->h = h, t->format = 0, t->valid = 0, t->hdr = HDR_FLOAT;
 }
 
 // Learn & Play's back buffer, the texture its Direct3D 9 layer's Present shows (rs_gfx.c): it holds a lifted stage, so
@@ -1357,8 +1384,36 @@ static int back_bound(void) {
   return g_bound ? r && r->color && r->color == g_back_tex : g_screen != 0;
 }
 
-// All of the game's own drawing is cut off at white, as its targets have 8 bits but for the back buffer
-void rs_picture_gl_hdr_cut(void) { rs_hdr_gl_cut(rs_hdr_gl && !g_held && (!g_back_fbo || g_bound != g_back_fbo)); }
+// Auto HDR: all of the game's own drawing is cut off at white, as its targets have 8 bits but for the back buffer. Real
+// glow: what is drawn over the finished stage is, each light of the highway for itself, and what they add up to is not.
+// (The glow of the tuner's lit peg is made twice as bright as white, then multiplied: uncut, a yellow peg was orange, the
+// colour of another string, and five times as bright.)
+void rs_picture_gl_hdr_cut(void) {
+  rs_hdr_gl_cut(!g_held && (rs_hdr_gl == 1 ? !g_back_fbo || g_bound != g_back_fbo
+                                           : rs_hdr_gl > 1 && rs_hdr_gl_over() && back_bound()));
+}
+
+// Real glow: a colour texture drawn into for the first time, of the frame's shape and at least an eighth of its size, is
+// one the stage and its lights are added up in: its values are half floats from now on. Not one of another shape (the
+// lyrics, the tuner's scope, shadows), which hold no light, nor one of half its size, in which the glow of the tuner's lit
+// peg is made, over the stage.
+static void float_target(GLuint texture) {
+  tex_rec *t = tex_of(texture, 1);
+  if (!t || t->hdr) return;
+  MESA_FN(get_level, void (*)(GLuint, GLint, GLenum, GLint *), "glGetTextureLevelParameteriv");
+  GLint w = 0, h = 0, format = 0, fw = 0, fh = 0;
+  get_level(texture, 0, GL_TEXTURE_WIDTH, &w);
+  get_level(texture, 0, GL_TEXTURE_HEIGHT, &h);
+  get_level(texture, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+  frame_size(&fw, &fh);
+  t->hdr = HDR_PLAIN;
+  long off = (long)w * fh - (long)h * fw, most = fw > fh ? fw : fh;  // (a side rounded to a whole pixel)
+  if ((format != GL_RGBA8 && format != GL_RGBA) || w <= 0 || w * 8 < fw || off > most || off < -most) return;
+  if (labs((long)w * 2 - fw) <= 1) return;
+  make_float(texture, w, h);
+  static int told;
+  if (told++ < 12) fprintf(stderr, "[rs-gl] HDR: a %dx%d target keeps what is above white\n", w, h);
+}
 
 // Before a draw while there is a video (render_gl.c). One that samples more than one texture of it makes its planes into
 // one picture, which what it draws into holds from now on: the Mac game's, drawn when there is a new picture and not in
@@ -1371,34 +1426,71 @@ static void video_drawn(void) {
   else if (n && !rs_hdr_gl_over()) rs_hdr_gl_video();
 }
 
-// Before a draw, HDR on: whether it is the one that puts the finished stage into the back buffer, the first there that is
-// opaque, of the few vertices of a rectangle over all of it, and samples a texture of the frame's size. What it draws is
-// lifted after it.
+// Before a draw, HDR on. Two of the game's draws are looked for, both of the few vertices of a rectangle over all of
+// their target, and opaque; without depth of field one draw is both:
+//   - the one that puts the finished stage into the back buffer, the first there that samples a texture of the frame's
+//     size: it is lifted after it;
+//   - Real glow's: the menus' colour correction, which samples the scene and curves of N x 1. Its overlay blend adds
+//     both of its halves for a value of exactly 0.5, which a scene of 8 bits never has and one of half floats does, in
+//     coloured specks: it gets the scene as 8 bits hold it, cut off at white, as the original's does.
+static int g_hdr_unit = -1;  // the unit whose scene is a copy, till the draw is done
+static int g_hdr_end;        // the draw ends the stage
 int rs_picture_gl_hdr_draw(GLsizei count) {
   if (g_held) return 0;
   if (rs_render_gl_videos) video_drawn();
-  if (count > 6 || g_blend || rs_hdr_gl_over() || !back_bound()) return 0;
-  GLint fw = 0, fh = 0, v[4] = {0, 0, 0, 0};
+  if (count > 6 || g_blend) return 0;
+  fbo_rec *r = fbo_of(g_bound, 0);
+  int back = back_bound();
+  if (back ? rs_hdr_gl_over() : rs_hdr_gl < 2 || !r || !r->color) return 0;
+  GLint fw = 0, fh = 0;
   GLsizei w = 0, h = 0;
   frame_size(&fw, &fh);
-  int stage = 0;
-  for (uint32_t m = sampled_units(); m && !stage; m &= m - 1) {
+  if (!back && (!rs_render_gl_size(r->color, &w, &h) || w != fw || h != fh)) return 0;
+  int scene = -1, curve = 0;
+  for (uint32_t m = sampled_units(); m; m &= m - 1) {
     unsigned u = (unsigned)__builtin_ctz(m);
-    stage = g_bound_2d[u] && rs_render_gl_size(g_bound_2d[u], &w, &h) && w == fw && h == fh;
+    if (!g_bound_2d[u] || !rs_render_gl_size(g_bound_2d[u], &w, &h)) continue;
+    if (w == fw && h == fh && scene < 0) scene = (int)u;
+    curve |= h == 1 && w >= 64;
   }
-  if (!stage) return 0;
-  MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
-  get_integerv(GL_VIEWPORT, v);
-  if (v[0] || v[1] || v[2] != fw || v[3] != fh) return 0;  // (a part of it: not the stage of the whole frame)
-  MESA_FN(is_enabled, GLboolean (*)(GLenum), "glIsEnabled");
-  int alone = !g_scissor && !is_enabled(GL_DEPTH_TEST) && !is_enabled(GL_STENCIL_TEST) && !(g_own_units & sampled_units());
-  rs_hdr_gl_lift_begin(g_on_twin ? fbo_of(g_bound, 0)->twin : target_of(g_bound), fw, fh, alone);
+  if (scene < 0) return 0;
+  if (back) {
+    MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
+    GLint v[4] = {0, 0, 0, 0};
+    get_integerv(GL_VIEWPORT, v);
+    if (v[0] || v[1] || v[2] != fw || v[3] != fh) return 0;  // (a part of it: not the stage of the whole frame)
+  }
+  tex_rec *t = tex_of(g_bound_2d[scene], 0);
+  int correction = rs_hdr_gl > 1 && curve && t && t->hdr == HDR_FLOAT;
+  if (!back && !correction) return 0;
+  if (correction) {
+    MESA_FN(active, void (*)(GLenum), "glActiveTexture");
+    MESA_FN(bind, void (*)(GLenum, GLuint), "glBindTexture");
+    GLuint copy = rs_hdr_gl_cut_copy(g_bound_2d[scene], fw, fh);
+    active(GL_TEXTURE0 + (GLenum)scene);
+    bind(GL_TEXTURE_2D, copy);
+    active(g_active);
+    g_hdr_unit = scene;
+  }
+  if (back) {
+    MESA_FN(is_enabled, GLboolean (*)(GLenum), "glIsEnabled");
+    int alone = !g_scissor && !is_enabled(GL_DEPTH_TEST) && !is_enabled(GL_STENCIL_TEST) && !(g_own_units & sampled_units());
+    rs_hdr_gl_lift_begin(g_on_twin ? r->twin : target_of(g_bound), fw, fh, alone);
+  }
+  g_hdr_end = back;
   return 1;
 }
 
 void rs_picture_gl_hdr_drawn(void) {
   MESA_FN(active, void (*)(GLenum), "glActiveTexture");
   MESA_FN(bind, void (*)(GLenum, GLuint), "glBindTexture");
+  if (g_hdr_unit >= 0) {
+    active(GL_TEXTURE0 + (GLenum)g_hdr_unit);
+    bind(GL_TEXTURE_2D, g_bound_2d[g_hdr_unit]);
+    active(g_active);
+    g_hdr_unit = -1;
+  }
+  if (!g_hdr_end) return;
   MESA_FN(use, void (*)(GLuint), "glUseProgram");
   rs_hdr_gl_lift_end();
   for (unsigned u = 0; u < 2; u++) active(GL_TEXTURE0 + u), bind(GL_TEXTURE_2D, g_bound_2d[u]);

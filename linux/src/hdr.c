@@ -2,7 +2,7 @@
 // sharpened, with the mods' overlay and colour grade over it, then encoded for the screen as the window is described
 // (hdr_window.c). The passes are the ordinary frame's own (upscale.c, picture_grade.c), drawn into a frame of ours in
 // place of the window (gl_pass.c's target), and the last one is rsp_hdr.h's end. What happens in the game's frame, the
-// lift of its stage, is libRSSystemGL's (linux/gl/hdr_gl.c).
+// lift of its stage and the values kept above white, is libRSSystemGL's (linux/gl/hdr_gl.c).
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +22,7 @@ void rsl_hdr_gl_start(void) {
   g_gl_frame = (void (*)(float))rsl_gl_lib_fn("rs_system_gl_hdr_frame");
   g_gl_screen = (GLuint(*)(int, int))rsl_gl_lib_fn("rs_system_gl_screen");
   g_gl_hold = (void (*)(int))rsl_gl_lib_fn("rs_system_gl_screen_hold");
-  if (level) level(1);
+  if (level) level(rsl_hdr_level() == RSL_HDR_GLOW ? 2 : 1);
   else fprintf(stderr, "%s HDR: not to be had with this OpenGL library\n", rsl_sdl_tag);
 }
 

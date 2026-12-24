@@ -2,7 +2,7 @@
 // offscreen driver, and the window's values are read back and turned into nits.
 //
 //   hdr_gl_test formulas      rsp_hdr.h's formulas in its shaders, drawn into floats, against the same in C
-//   hdr_gl_test auto [lp]
+//   hdr_gl_test auto | glow [lp]
 //       a frame made as the games make theirs (a stage in a texture of the render size, one draw of it into the back
 //       buffer, the highway's lights added over it, text), through the Mac game's way into the window, or Learn &
 //       Play's (lp): what is above white and what isn't, in nits, with a mod's overlay and colour grade over it; the
@@ -647,7 +647,7 @@ static int window_frames(SDL_Window *window) {
 
 int main(int argc, char **argv) {
   const char *mode = argc > 1 ? argv[1] : "formulas";
-  int lp = argc > 2 && !strcmp(argv[2], "lp"), hdr = !strcmp(mode, "auto");
+  int lp = argc > 2 && !strcmp(argv[2], "lp"), hdr = !strcmp(mode, "auto") || !strcmp(mode, "glow");
   setenv("SDL_VIDEODRIVER", "offscreen", 0);
   setenv("RS_GL_BACKEND", "gl", 1);
   int only_window = !strcmp(mode, "window");

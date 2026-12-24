@@ -629,10 +629,10 @@ $(OUT)/rsp_hdr_test: $(PLATFORM)/test/rsp_hdr_test.c $(PLATFORM)/include/rsp_hdr
 HDR_TEST = env -u RS_METAL_SCALE -u RS_METAL_MSAA -u RS_HDR_WHITE -u RS_HDR_PEAK -u RS_HDR_BITS -u RS_METAL_SHARPEN SDL_VIDEODRIVER=offscreen
 check-hdr: $(OUT)/hdr_gl_test $(OUT)/rsp_hdr_test
 	$(OUT)/rsp_hdr_test
-	@for t in "formulas" "off" "auto" "auto lp"; do $(HDR_TEST) $(OUT)/hdr_gl_test $$t 2>$(OUT)/hdr_gl_test.log \
+	@for t in "formulas" "off" "auto" "auto lp" "glow" "glow lp"; do $(HDR_TEST) $(OUT)/hdr_gl_test $$t 2>$(OUT)/hdr_gl_test.log \
 	   || { cat $(OUT)/hdr_gl_test.log; exit 1; }; done
-	@for e in "RS_METAL_MSAA=4 auto" "RS_METAL_MSAA=4 auto lp" "RS_METAL_SCALE=150 auto" "RS_METAL_SCALE=50 auto" \
-	   "RS_HDR_BITS=8 auto" "RS_HDR_BITS=8 auto lp"; do set -- $$e; v=$$1; shift; printf "$$v "; \
+	@for e in "RS_METAL_MSAA=4 glow" "RS_METAL_MSAA=4 glow lp" "RS_METAL_MSAA=4 auto lp" "RS_METAL_SCALE=150 glow" \
+	   "RS_METAL_SCALE=50 auto" "RS_HDR_BITS=8 auto" "RS_HDR_BITS=8 glow lp"; do set -- $$e; v=$$1; shift; printf "$$v "; \
 	   $(HDR_TEST) $$v $(OUT)/hdr_gl_test $$* 2>$(OUT)/hdr_gl_test.log || { cat $(OUT)/hdr_gl_test.log; exit 1; }; done
 .PHONY: check-hdr
 

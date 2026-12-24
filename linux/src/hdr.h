@@ -6,6 +6,7 @@
 //                 wide-colour screen, no brighter (the Mac's RS_METAL_COLORS=vivid, which counts for it here where
 //                 RS_HDR isn't set)
 //   RS_HDR=auto   the game's picture as made for an ordinary screen, its brightest parts spread into the HDR range
+//   RS_HDR=glow   and the values its lights and glows add up to kept above white, where an ordinary picture is cut off
 //   RS_HDR_WHITE  ordinary white in nits (50 to 1000), else the desktop's
 //   RS_HDR_PEAK   the brightest in nits (100 to 10000), else the screen's as the desktop says, else 1000
 // and for tests: RS_HDR_TEST=WHITE,PEAK a screen as the desktop would tell of it, in place of the desktop's own;
@@ -20,7 +21,7 @@
 
 #include "rsp_hdr.h"
 
-enum { RSL_HDR_OFF, RSL_HDR_VIVID, RSL_HDR_AUTO };
+enum { RSL_HDR_OFF, RSL_HDR_VIVID, RSL_HDR_AUTO, RSL_HDR_GLOW };
 
 // The level asked for (RS_HDR), read once
 int rsl_hdr_asked(void);
@@ -34,9 +35,9 @@ SDL_Window *rsl_hdr_create_window(const char *title, int w, int h, SDL_WindowFla
 // Once its context is made and the window is shown (KWin tells one that isn't of an ordinary screen): what the desktop
 // says of the screen, the window's description, and the log's line
 void rsl_hdr_start(SDL_Window *window);
-// The frame's own thread: whether the game's frames go through hdr.c's passes (Auto HDR, in force)
+// The frame's own thread: whether the game's frames go through hdr.c's passes (Auto HDR and Real glow, in force)
 int rsl_hdr_on(void);
-// The level in force: RSL_HDR_AUTO, or RSL_HDR_OFF (vivid too: its frames are the ordinary ones)
+// The level in force: RSL_HDR_AUTO, RSL_HDR_GLOW, or RSL_HDR_OFF (vivid too: its frames are the ordinary ones)
 int rsl_hdr_level(void);
 // The window's going full screen and back (any thread)
 void rsl_hdr_fullscreen(int on);

@@ -112,7 +112,7 @@ enum { FEATURE_PARAMETRIC = 1, FEATURE_SET_PRIMARIES = 2, FEATURE_SET_LUMINANCES
 enum { TF_GAMMA22 = 2, TF_PQ = 11, PRIMARIES_SRGB = 1, PRIMARIES_BT2020 = 6, INTENT_PERCEPTUAL = 0, DESTROY = 1 };
 
 // --- what is known ---
-static const char *const k_level[] = {"off", "Vivid colours", "Auto HDR"};
+static const char *const k_level[] = {"off", "Vivid colours", "Auto HDR", "Real glow"};
 static struct {
   int level;           // in force
   int bits;            // the window's: 10, 16 (half floats) or 8
@@ -160,8 +160,9 @@ int rsl_hdr_asked(void) {
   if (!e) level = colours && !strcmp(colours, "vivid") ? RSL_HDR_VIVID : RSL_HDR_OFF;
   else if (!strcmp(e, "vivid")) level = RSL_HDR_VIVID;
   else if (!strcmp(e, "auto")) level = RSL_HDR_AUTO;
+  else if (!strcmp(e, "glow")) level = RSL_HDR_GLOW;
   else if (strcmp(e, "0") && strcmp(e, "off"))
-    fprintf(stderr, "%s HDR: RS_HDR=%s is neither vivid nor auto: off\n", rsl_sdl_tag, e);
+    fprintf(stderr, "%s HDR: RS_HDR=%s is none of vivid, auto and glow: off\n", rsl_sdl_tag, e);
   return level;
 }
 
@@ -578,8 +579,8 @@ void rsl_hdr_start(SDL_Window *window) {
     if (primaries_told() && !srgb) fprintf(stderr, "%s HDR: the screen's colours: %s\n", rsl_sdl_tag, text);
     return;
   }
-  fprintf(stderr, "%s HDR (%s, RS_HDR=auto): the window has %s, %s. The desktop: %s; its white at %.0f nits, its brightest ",
-          rsl_sdl_tag, k_level[h.level],
+  fprintf(stderr, "%s HDR (%s, RS_HDR=%s): the window has %s, %s. The desktop: %s; its white at %.0f nits, its brightest ",
+          rsl_sdl_tag, k_level[h.level], h.level == RSL_HDR_AUTO ? "auto" : "glow",
           format_name(h.bits), h.kind == RSP_HDR_PQ ? "BT.2020 PQ" : "gamma 2.2 up to the brightest", offer, h.desk.white);
   if (rsp_hdr_peak_known(&h.desk)) fprintf(stderr, "%.0f\n", h.desk.peak);
   else fprintf(stderr, "not told\n");

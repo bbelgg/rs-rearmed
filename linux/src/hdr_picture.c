@@ -201,7 +201,7 @@ static SDL_Scancode scripted(const char *script, long frame) {
 
 int rsl_hdr_test_picture(const char *save, const rsl_shell_options *opt) {
   const char *level = getenv("RS_HDR");
-  if (!level || strcmp(level, "auto")) setenv("RS_HDR", "auto", 1);
+  if (!level || (strcmp(level, "auto") && strcmp(level, "glow"))) setenv("RS_HDR", "auto", 1);
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");
   rsl_hdr_prefer_wayland();

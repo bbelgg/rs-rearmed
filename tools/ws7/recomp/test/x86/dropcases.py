@@ -14,12 +14,15 @@ dead left out. Checked, by the manifests and by test/x86/droprun.c running the s
     A function only a pointer table leads to stays, also where that table lies right behind a jump table;
   * what is left is translated to the same C as when nothing is left out;
   * one that an override module has beside its original (`wrap`) loses the original alone;
+  * --hot's list of functions puts the others into files of their own, which are compiled with --cold-opt,
+    and changes none of them; a list of another image changes nothing;
   * a list that leaves out a function an override module defines, and one given for a DLL, are refused.
 
 Usage (from tools/ws7/recomp): python3 -m test.x86.dropcases --out DIR [--jobs N]
 Skips (exit 0) when clang cannot target i386 PE.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -290,6 +293,28 @@ def main():
         check(what, (r.returncode, st, "W_" + named["add_one"] in text, "F_%s(rc_ctx *c) {" % named["add_one"] in text,
                      "0x%su, F_%s}" % (named["add_one"], named["add_one"]) in text),
               (0, "wrapped" if w else "skipped", w, False, True))
+
+    # the functions of a hot.map, and the others in files of their own
+    sys.path.insert(0, os.path.join(RECOMP, "..", "..", "targets"))
+    import hot
+    listed = {at[n] for n in ("add_one", "calls_listed", "loop", "starts_up")}
+    lists = os.path.join(args.out, "hot.map")
+    cold_opt = "-O1 -foptimize-sibling-calls"
+    for what, of in (("hot", dll), ("another's list", skip)):
+        with open(of, "rb") as f, open(lists, "w") as g:
+            g.write(hot.text([("game", hashlib.sha256(f.read()).hexdigest(), listed)]))
+        gen = os.path.join(args.out, "split" if of == dll else "one")
+        split_exe, m, said = generate(dll, gen, args.jobs, ["--hot", lists, "--cold-opt", cold_opt])
+        opts = dict(re.findall(r"^build \S*/(part_[0-9a-f]+)\.o: cc .*\n(?:  extra.*\n)?  opt = (.*)$",
+                               open(os.path.join(gen, "build.ninja")).read(), re.M))
+        files = {int(f, 16): v[3] for f, v in m["per_function"].items()}
+        light = {f for f, name in files.items() if opts.get(name)}
+        check("%s: compiled at %s" % (what, cold_opt), (light, set(opts.values())),
+              (set(files) - listed, {cold_opt}) if of == dll else (set(), set()))
+        check("%s: the same C" % what, bodies(gen), a)
+        check("%s: said" % what, "4 of %d functions are hot" % len(files) in said, of == dll)
+        for name, want in (("calls_listed", 0x215), ("loop", 0x14), ("calls_method", 0x88)):
+            check("%s: %s run" % (what, name), run(split_exe, name)[:2], (0, "0x%x" % want))
 
     # lists that can't be
     with open(skip + ".bad", "w") as f:

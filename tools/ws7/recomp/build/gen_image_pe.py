@@ -23,6 +23,12 @@ Usage: venv/bin/python -I gen_image_pe.py IMAGE OUTDIR [options]
                     (false_relocs.map) are not taken for any
   --ask             once the functions are found, and before the workers start, wait until the standard
                     input is closed: for a build that has other commands running
+  --hot MAP, --cold-opt "-O1 ..."
+                    the functions that take the time while a target's game runs
+                    (tools/targets/ID/hot.map). The others go into C files of their own, which
+                    build.ninja compiles with --cold-opt in --opt's place: a lighter compile where the
+                    program's speed isn't made. The code is the same. Without a list for this very image
+                    (by its SHA-256) nothing is cold
   --target ID       the hook points of tools/targets/ID (names/hooks.list; main image only): each
                     is translated as W_<addr>, and table.c defines F_<addr>, which runs the hooks
                     registered at run time around it (runtime/rc_hook.h). On a function --skip
@@ -239,6 +245,15 @@ def check_hook_prototypes(target, conv):
                   % (n, abi["pops"], code), file=sys.stderr)
 
 
+def hot_functions(path, image):
+    """The functions hot.map (PATH) has for the image in the file IMAGE, or None when it has no list for it."""
+    sys.path.insert(0, os.path.join(RECOMP, "..", "..", "targets"))
+    import hashlib
+    import hot
+    with open(image, "rb") as f:
+        return hot.read(path).get(hashlib.sha256(f.read()).hexdigest())
+
+
 def empty_text(a):
     """An empty function in the place of the one at a (cdecl, no arguments: a start-up function): it returns."""
     return ("// 0x%x: nothing stands in its place (--skip: empty)\n"
@@ -302,6 +317,8 @@ def main():
     ap.add_argument("--no-gaps", dest="gaps", action="store_false")
     ap.add_argument("--likely", default=None)
     ap.add_argument("--ask", action="store_true")
+    ap.add_argument("--hot", default=None)
+    ap.add_argument("--cold-opt", default=None)
     args = ap.parse_args()
     if args.module is not None and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", args.module):
         ap.error("--module: a C identifier")
@@ -355,6 +372,8 @@ def main():
     wrap |= set(hooks) - skip
     todo = [f for f in starts if f not in skip and f not in drop and f not in empty]
     ch = G.Chunker(args.outdir, args.chunk_insns, [(0, 1 << 32)], set(), wrap)   # every function: RC_MO_TSO
+    hot = hot_functions(args.hot, args.image) if args.hot and args.cold_opt else None
+    cold = ch if hot is None else G.Chunker(args.outdir, args.chunk_insns, [(0, 1 << 32)], set(), wrap)
     status, callees, used = {}, set(), set()
     conv = {}
 
@@ -364,7 +383,7 @@ def main():
         if a in wrap:   # the original under another name; the override module's F_<a> calls it
             text = text.replace("void F_%x(rc_ctx *c) {" % a, "void W_%x(rc_ctx *c) {" % a, 1)
             st = "wrapped" if st == "ok" else st
-        ch.add(a, n, text, [])
+        (ch if hot is None or a in hot else cold).add(a, n, text, [])
         status[a] = [st, reason, n, None]
 
     print("  0/%d functions, %.0fs" % (len(todo), time.time() - t0), file=sys.stderr, flush=True)
@@ -411,6 +430,13 @@ def main():
     for t in sorted(callees - known):
         place(t, "stub", "callee 0x%x is not a function start" % t, 1, None)
     ch.flush()
+    if cold is not ch:
+        cold.flush()
+        ch.chunks += [(name, tso, args.cold_opt, ni, nf) for name, tso, _, ni, nf in cold.chunks]
+        ch.files |= cold.files
+        ch.where.update(cold.where)
+        print("  %d of %d functions are hot; the others in files of their own, compiled at %s"
+              % (len(hot & set(status)), len(status), args.cold_opt))
     for s in skip:
         status[s] = ["skipped", "override", 0, None]
     allf = sorted(set(status))

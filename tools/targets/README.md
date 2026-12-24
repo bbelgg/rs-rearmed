@@ -20,6 +20,7 @@ tools/targets/
     false_relocs.map ADDRESS...                             words its rebuilt relocation table has that are no
                                                             addresses (docs/recompiler, PE images)
     likely.map       RETURN-ADDRESS  FUNCTION... [...]      what calls through a pointer mostly reach (below)
+    hot.map          PAGE  DIGITS...                        the functions that take the time in the game (below)
   names/             shared by every target
     overrides/*.list the functions each override module replaces: the Mac game's modules (json.list's on Linux alone),
                      and win32.list, Learn & Play's built-in fixes (`NAME wrap`: kept beside the native one)
@@ -31,8 +32,7 @@ tools/targets/
     edits.list       edit groups (rc_edit_enable), mids.list mid points (rc_mid_add_name)
   targets.py         reads the tables; `gen` writes what one build needs, `addr NAME...` prints addresses
   check.py           the lists, the maps and the code agree (below)
-  mod_use.py         what the released mods of other projects use is still there: mods/*.use, one file a mod,
-                     made from its library with --read
+  hot.py             makes hot.map from recordings of the game, and reads it
   test_targets.py    check.py on the committed tables, and that it catches what it should (ctest: targets.check)
 ```
 
@@ -97,6 +97,24 @@ An address belongs on the list when nothing the build keeps can reach it: no cal
 and no name of these tables. `check.py` fails on one with a name, but for the marked ones above. The proof is a run of the game without them
 ([Windows testing](../../docs/windows/TESTING.md#a-build-without-the-dead-code)). If the game reaches one all the same,
 the run ends with its address in the log.
+
+## The functions that take the time
+
+`win-x86/hot.map` has the functions of the game and its DLLs that `perf` found running while the game was played: from
+the start through the sign-in and the song list into a song. Learn & Play's setup on Linux compiles the others at `-O1`,
+which saves it time ([design](../../docs/linux/DESIGN.md#installer-and-build)). Nothing else reads it.
+
+```
+image game 6483fc89...          the image the lines below are of, by its SHA-256
+1559 d10 e20 f00                its functions at 0x1559d10, 0x1559e20 and 0x1559f00
+```
+
+- **A function that isn't listed** is compiled at `-O1`: a new one the translator finds, or one that never took
+  time in our recordings. It runs the same, and hardly slower ([how much](../../docs/linux/details/PERFORMANCE.md#learn--plays-build)).
+- **An image with another SHA-256** has no list. All of it is compiled at `-O2`.
+- **To make it again**: [Linux testing](../../docs/linux/TESTING.md#where-the-time-goes). It isn't needed for a release. A
+  part of the game that turns out slow is a reason, or a translator that finds many functions at other addresses. A
+  new list is a new translation for every player, so change it with something else that needs one.
 
 ## Hook points on a target with another ABI
 

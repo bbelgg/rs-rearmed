@@ -50,6 +50,7 @@ ORIGINAL_SHORT_NAME = "Rocksmith 2014 LP"  # RS_REARMED=0: the game's own short 
 BUNDLE_ID = "io.github.bbelgg.rs-rearmed.learn-play"
 EXE = "rs2014_lp"
 TARGET = "win-x86"  # tools/targets
+HOT = os.path.join(ROOT, "tools", "targets", TARGET, "hot.map")  # the functions that take the time while the game runs
 FALSE_RELOCS = os.path.join(ROOT, "tools", "targets", TARGET, "false_relocs.map")  # (gen_image_pe.py --no-gaps reads it)
 
 
@@ -627,11 +628,11 @@ def default_jobs(cores=None, memory=None, compiler=None):
 
 class Unit:
     """One image to translate: the game (module None) or a DLL. lean: without what nothing reaches (leaves_out), drop
-    the game's lists of it."""
+    the game's lists of it. cold_opt: the compiler's flags for the functions HOT hasn't, None: every one at -O2."""
 
-    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None, lean=False, drop=()):
+    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None, lean=False, drop=(), cold_opt=None):
         self.name, self.src, self.module, self.gen, self.obj = name, src, module, gen, obj
-        self.wrappers, self.skip, self.lean, self.drop = wrappers, skip, lean, drop
+        self.wrappers, self.skip, self.lean, self.drop, self.cold_opt = wrappers, skip, lean, drop, cold_opt
         self.lib = os.path.join(obj, "libgame_rc.a")
         self.record = self.lib + ".made"  # what the library was made from (Builder.made)
 
@@ -643,6 +644,8 @@ class Unit:
              "hooks": hook_tables_hash() if self.module is None else None}
         if self.lean:
             k["lean"] = [sha256_file(f) for f in (*self.drop, FALSE_RELOCS)] if self.drop else True
+        if self.cold_opt:
+            k["cold"] = [sha256_file(HOT), self.cold_opt]
         if sys.platform != "darwin":
             k["cc"] = host_cc()  # build.ninja names it: another $CC is another translation (on the Mac, always clang)
         k.update({v: os.environ[v] for v in ("RC_FORMS", "RC_LIKELY") if os.environ.get(v)})  # (docs/recompiler/README.md)
@@ -663,6 +666,7 @@ class Builder:
     TRANSLATOR_MEMORY, WORKER_MEMORY = (800 << 20, 250 << 20), 300 << 20
     ALIVE_SECS = 60.0
     compile_retry = None  # Ninja.run's retry (Linux's build has one: lp_build_linux.py)
+    cold_opt = None  # Unit's (Linux's: lp_build_linux.py)
     crew = None  # the Crew that builds the images side by side (Linux's: lp_build_linux.py), or None: one after another
 
     def __init__(self, work, image, dlls, game, py, jobs=None, progress=None, say=None, run=subprocess.run,
@@ -699,12 +703,14 @@ class Builder:
         out = []
         for name, file, base in modules():
             src = os.path.join(mods, "in", name + ".dll")
-            out.append(Unit(name, src, name, os.path.join(mods, name, "gen"), os.path.join(mods, name, "obj"), lean=lean))
+            out.append(Unit(name, src, name, os.path.join(mods, name, "gen"), os.path.join(mods, name, "obj"), lean=lean,
+                            cold_opt=self.cold_opt))
         wrappers = os.path.splitext(self.image)[0] + ".wrappers.tsv"
         skip, drop = self.skip_lists()
         out.append(Unit("game", self.image, None, os.path.join(self.work, "game", "gen"),
                         os.path.join(self.work, "game", "obj"),
-                        wrappers if os.path.isfile(wrappers) else None, skip, lean, drop if lean else ()))
+                        wrappers if os.path.isfile(wrappers) else None, skip, lean, drop if lean else (),
+                        self.cold_opt))
         return out
 
     def skip_lists(self):
@@ -776,6 +782,8 @@ class Builder:
             cmd += ["--skip", f]
         if u.lean:
             cmd += ["--no-gaps"]
+        if u.cold_opt:
+            cmd += ["--hot", HOT, "--cold-opt=" + u.cold_opt]
         if not u.module:
             cmd += ["--target", TARGET]
         logp = os.path.join(self.logs, "translate-%s.log" % u.name)

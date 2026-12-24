@@ -232,8 +232,8 @@ def write_ninja(args, outdir, chunks):
         objs.append(o)
         extra = (" -DRC_MO_TSO" if tso else "")
         L.append("build %s: cc %s/%s.c%s" % (o, os.path.abspath(outdir), name, dep))
-        if o1:
-            L.append("  opt = -O1")
+        if o1:    # (True, or the flags in place of -O1)
+            L.append("  opt = " + ("-O1" if o1 is True else o1))
             L.append("  lto =")
         if extra:
             L.append("  extra =" + extra)

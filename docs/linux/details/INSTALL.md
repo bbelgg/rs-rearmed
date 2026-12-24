@@ -887,7 +887,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_HUGE_PAGES=0` | on | The game's memory stays on ordinary pages ([DESIGN.md](../DESIGN.md#huge-pages)). In the environment only, for both games. |
 | `RS_AUDIO_LOG=1` | off | Log the audio setup to `logs/last-run.log`. |
 | `RS_BUILD_ONLINE=1` | off | For developers, on arm64 and for Learn & Play: the setup also builds the code the game can't reach, the old online services above all ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). It takes effect at the next Install Again. The build then takes longer, and the game plays the same, offline (not released). |
-| `RS_BUILD_FAST=0` | on | Learn & Play's build takes none of its short ways: one part after another ([DESIGN.md](../DESIGN.md#installer-and-build)). For whoever wants to rule them out (in the environment only; not released). |
+| `RS_BUILD_FAST=0` | on | Learn & Play's build takes none of its short ways: one part after another, all of the game at `-O2` ([DESIGN.md](../DESIGN.md#installer-and-build)). For whoever wants to rule them out (in the environment only; not released). |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | Log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log`. |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.so` in `mods/` | No mods; or another folder of mods, or one library (in the environment only). |
 | `RS_MODS_OFF=NAME,NAME` | none | These mods in `mods/` aren't loaded. |

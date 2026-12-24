@@ -6,6 +6,7 @@ usage: python3 tools/targets/test_targets.py   (also run by ctest: targets.check
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check  # noqa: E402
 import mod_use  # noqa: E402
+import hot  # noqa: E402
 import targets  # noqa: E402
 
 
@@ -733,6 +735,59 @@ class BadNumbers(Tree, unittest.TestCase):
         targets.gen("win-x86", out, self.base)
         self.assertFalse(os.path.exists(os.path.join(out, "skip", "m.skip")))
         self.assertTrue(os.path.isfile(os.path.join(out, "skip", "hooks.skip")))
+
+
+class Hot(unittest.TestCase):
+    """hot.map, the functions that take the time while a game runs."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.path = os.path.join(self.d, "hot.map")
+
+    def read(self, text):
+        with open(self.path, "w") as f:
+            f.write(text)
+        return hot.read(self.path)
+
+    def test_written_and_read(self):
+        a, b = {0x1559d10, 0x1559e20, 0x155a000, 0xf81070} | set(range(0x1001000, 0x1001000 + 16 * 100, 16)), {0x10001234}
+        got = self.read(hot.text([("game", "a" * 64, a), ("msvcr100", "b" * 64, b), ("none", "c" * 64, set())]))
+        self.assertEqual(got, {"a" * 64: a, "b" * 64: b, "c" * 64: set()})
+        self.assertLess(max(len(line) for line in open(self.path)), 122)
+        self.assertEqual(hot.names(self.path), [("game", "a" * 64), ("msvcr100", "b" * 64), ("none", "c" * 64)])
+
+    def test_what_is_no_list(self):
+        for text in ("1559 d10\n", "image game abc\n", "image game %s\n1559 d1\n" % ("a" * 64),
+                     "image game %s\n1559\n" % ("a" * 64), "image a %s\nimage b %s\n" % ("a" * 64, "a" * 64)):
+            with self.assertRaises(ValueError):
+                self.read(text)
+
+    def test_perfs_samples(self):
+        log = os.path.join(self.d, "samples")
+        with open(log, "w") as f:
+            f.write("    55d1a0 F_f81070\n  ffffffffb2988cba [unknown]\n 55d1b0 W_f810d0 (/x/rs2014_lp)\n"
+                    " 7f00 mem_copy\n 55d1a4 F_f81070\n 55e000 F_10001000\n 55e004 msvcr100_I_78aa1000\n")
+        self.assertEqual(hot.sampled([log]), {0xf81070, 0xf810d0, 0x10001000})
+
+    def test_an_images_addresses(self):
+        pe = bytearray(0x200)
+        struct.pack_into("<I", pe, 0x3c, 0x80)
+        struct.pack_into("<I", pe, 0x80 + 24 + 28, 0x78aa0000)
+        struct.pack_into("<I", pe, 0x80 + 24 + 56, 0xbf000)
+        self.assertEqual(hot.span(pe), (0x78aa0000, 0x78b5f000))
+
+    def test_the_committed_list_is_of_the_target(self):
+        t = targets.Target("win-x86")
+        path = os.path.join(t.dir, "hot.map")
+        lists, of = hot.read(path), dict(hot.names(path))
+        self.assertEqual(of["game"], t.info["image_sha256"])
+        for n in ("msvcr100", "msvcp100", "d3dx9_42"):
+            self.assertEqual(of[n], t.info[n + "_sha256"])
+        self.assertEqual(of["d3dcompiler_42"], t.info["d3dcompiler_42_rebased_sha256"])
+        lo, hi = t.info["text"]
+        self.assertGreater(len(lists[of["game"]]), 3000)
+        self.assertFalse([hex(a) for a in lists[of["game"]] if not lo <= a < hi and a < 0x1c37000])
 
 
 class TargetSources(Tree, unittest.TestCase):

@@ -479,7 +479,7 @@ class TheBuild(WithKit):
         self.assertTrue(os.path.isfile(os.path.join(gen, "a.o")))
 
     def test_the_short_ways_and_their_switch(self):
-        """RS_BUILD_FAST=0: one image after another."""
+        """RS_BUILD_FAST=0: one image after another, everything at -O2."""
         run = types.SimpleNamespace(lp_build=self.lpb, say=lbl.say_nothing, work=self.top, progress=None, runner=None,
                                     host=self.top)
         with mock.patch.object(self.lpb, "compiler_version", lambda: "gcc (GCC) 16.2.1"), \
@@ -487,7 +487,8 @@ class TheBuild(WithKit):
             for said in None, "1", "0":
                 with mock.patch.dict(os.environ, {"RS_BUILD_FAST": said} if said else {}):
                     b = lbl.Run.builder(run, "I", "D", "G", "P")
-                    self.assertEqual(bool(b.crew), said != "0")
+                    self.assertEqual((bool(b.crew), b.cold_opt), (False, None) if said == "0" else (True, lbl.COLD_OPT))
+        self.assertIn("-foptimize-sibling-calls", lbl.COLD_OPT)
 
     def test_the_crew_has_a_place_for_each_processor_in_three_quarters_of_the_free_memory(self):
         with mock.patch.object(self.lpb, "compiler_version", lambda: "gcc (GCC) 16.2.1"):

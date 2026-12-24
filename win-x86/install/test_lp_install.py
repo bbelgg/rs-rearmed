@@ -1363,6 +1363,21 @@ class TranslateKey(unittest.TestCase):
         self.assertEqual(key("linux", "gcc"), key("linux", "gcc"))
         self.assertEqual(key("darwin", "gcc"), key("darwin", "clang"))
 
+    def test_the_cold_functions_flags_are_another_translation(self):
+        d = tempfile.mkdtemp(prefix="lp-key-test-")
+        self.addCleanup(shutil.rmtree, d)
+        src, hot = os.path.join(d, "a.exe"), os.path.join(d, "hot.map")
+        write(src, b"MZ")
+        write(hot, b"# none\n")
+
+        def key(**kw):
+            with mock.patch.object(lp_build, "HOT", hot):
+                return lp_build.Unit("a", src, None, os.path.join(d, "gen"), os.path.join(d, "obj"), **kw).translate_key()
+        plain, cold, other = key(), key(cold_opt="-O1"), key(cold_opt="-O1 -g")
+        write(hot, b"# another\n")
+        self.assertEqual(len({plain, cold, other, key(cold_opt="-O1")}), 4)
+        self.assertEqual(key(), plain)
+
     def test_what_is_left_out_is_another_translation(self):
         d = tempfile.mkdtemp(prefix="lp-key-test-")
         self.addCleanup(shutil.rmtree, d)
@@ -1535,6 +1550,15 @@ class TestBuild(BuildBase):
             del os.environ[how]
         self.side_by_side().run()
         self.assertTrue(os.path.isfile(os.path.join(self.work, "out", "rs2014_lp")))
+
+    def test_the_cold_functions(self):
+        """Linux with gcc: the translator gets the list and the lighter flags; else neither."""
+        for opt in (None, "-O1 -foptimize-sibling-calls"):
+            b = self.builder()
+            b.cold_opt = opt
+            b.run()
+            line = self.lines(os.path.join(self.work, "logs", "translate-game.log"))[0]
+            self.assertEqual("--hot %s '--cold-opt=%s'" % (lp_build.HOT, opt) in line, bool(opt))
 
     def test_the_skip_list_is_made_from_the_tables(self):
         # the functions the built-in fixes replace: tools/targets/names/overrides/win32.list at win-x86's addresses

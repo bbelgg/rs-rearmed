@@ -1153,6 +1153,23 @@ game's own SHOP ("You must enable Steam Community In-Game to access the Shop.") 
 available."). Then Gone Wailin' to its end, its leaderboards ("Sign in to access online features of this title."), a
 mission completed, and out by Escape, "Yes, quit", the title, Escape and EXIT GAME.
 
+#### Where the time goes
+
+`tools/targets/win-x86/hot.map` lists the functions of Learn & Play that take the time while it runs. The setup
+compiles by it ([the tables](../../tools/targets/README.md#the-functions-that-take-the-time)). To make it, record a run
+with `perf` and give `hot.py` the samples:
+
+```sh
+perf record -e cycles -F 1999 -m 512 -o whole.perf -- ~/.local/share/rs-rearmed/learn-play/image/rs2014_lp
+perf script -i whole.perf -F ip,sym -G > whole.txt
+B=~/.local/share/rs-rearmed/learn-play/build
+python3 tools/targets/hot.py make --target win-x86 --image game=$B/image/Rocksmith2014.exe \
+  $(for m in msvcr100 msvcp100 d3dx9_42 d3dcompiler_42 bink2w32; do echo --image $m=$B/lp/modules/in/$m.dll; done) *.txt
+```
+
+Several recordings go together. The committed list (2026-12-24) is of one run from the start into a song, with 1,949
+songs to sign in with, and of two in the song alone.
+
 **The song list against the Mac's.** With the same game files, the Mac and Linux list the same songs. The exception is
 custom songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)).
 

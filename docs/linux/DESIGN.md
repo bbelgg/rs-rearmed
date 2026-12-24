@@ -1765,13 +1765,18 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     - Else the game is translated again, as its C isn't kept. Of Learn & Play, only the files that name something that
       changed are compiled. The others' objects are taken out of the last build's library.
   - **What keeps the build short** (not released; [figures](details/PERFORMANCE.md#learn--plays-build)).
-    `RS_BUILD_FAST=0` builds as before: as many jobs as fit in half the free memory at a flat figure each.
+    `RS_BUILD_FAST=0` builds as before: everything at `-O2`, as many jobs as fit in half the free memory at a
+    flat figure each.
     - *A command for each processor thread* (`lp_build.Crew`), the largest file first. Where some of the DLLs are built
       too, they are translated and compiled beside the game, most of them while the translator finds the game's
       functions, which one processor does.
     - *By memory.* Each compile counts what its file's size says it takes. All together stay within three quarters of
       the memory that was free at the start, and the next one waits when the PC has less free than it needs. The
       build runs at a lower priority than the desktop (`nice`).
+    - *Less care for code that takes no time.* `tools/targets/win-x86/hot.map` lists the 4,200 functions that take the
+      time while the game runs, an eighth of the C. The translator puts the others into C files of their own, and those
+      are compiled at `-O1`. A function that isn't listed runs the same. The list goes by the image's SHA-256: another
+      image has all of it at `-O2`.
   - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs
     if there are any, and the AppImage's libraries and sound modules beside them.
   - **The start.** `run --learn-play` takes `learn-play/logs/running.lock`, as the Mac game's start takes its own. Then

@@ -42,8 +42,8 @@ for arm64 elsewhere says so itself. Each is tried first: a file with the transla
 build.ninja compiles them, put in an archive, linked as lp-link.sh links and run.
 
 A command runs on each processor thread, or --jobs of them, as far as they fit in the free memory (crew): the game and
-the DLLs are translated and compiled side by side. RS_BUILD_FAST=0: one image after another, as many jobs as
-lp_build.default_jobs says.
+the DLLs are translated and compiled side by side, and the functions that take no time in the game are compiled at
+COLD_OPT. RS_BUILD_FAST=0: one image after another, everything at -O2, as many jobs as lp_build.default_jobs says.
 
 The build runs from a copy of its tools (WORK/kit): the AppImage is mounted at another path each time it runs, and
 the build's keys and commands name the tools' paths.
@@ -86,7 +86,7 @@ EXE = "rs2014_lp"
 # the AppImage carries them (kit), and the build runs from a copy of them in WORK/kit.
 KIT = ["VERSION", "win-x86/install/lp_build.py", "win-x86/d3dx/rebase_pe.py", "tools/ws7/recomp/xlat/*.py",
        "tools/ws7/recomp/build/gen_image.py", "tools/ws7/recomp/build/gen_image_pe.py",
-       "tools/ws7/recomp/runtime/*.h", "tools/ws7/vtables/macho.py", "tools/targets/targets.py",
+       "tools/ws7/recomp/runtime/*.h", "tools/ws7/vtables/macho.py", "tools/targets/targets.py", "tools/targets/hot.py",
        "tools/targets/names/*.list", "tools/targets/names/*/*.list", "tools/targets/win-x86/*",
        "tools/targets/mac-x64/*"]
 HEADERS = "tools/ws7/recomp/runtime"  # in the kit: the headers the translated C includes
@@ -543,9 +543,9 @@ def linux_builder(lp_build):
         WEIGHTS = {"translate:game": 0.23, "compile:game": 0.60, "modules": 0.15, "app": 0.02}
         DISCOVERY, DISCOVERY_SECS = 0.65, 100.0
 
-        def __init__(self, *a, host, crew=None, **kw):
+        def __init__(self, *a, host, crew=None, cold_opt=None, **kw):
             super().__init__(*a, **kw)
-            self.host, self.crew = host, crew
+            self.host, self.crew, self.cold_opt = host, crew, cold_opt
 
         def stage_dlls(self):
             """What an earlier build left of a DLL that this one does without goes: the link takes every library that is
@@ -650,7 +650,7 @@ class Run:
         self.say("  %d jobs at a time%s" % (jobs, ", as far as they fit in %.1f GB of memory" % (team.memory / 1e9)
                                             if team else ""))
         return linux_builder(lpb)(self.work, image, dlls, game, py, jobs, self.progress, self.say, self.runner,
-                                  host=self.host, crew=team)
+                                  host=self.host, crew=team, cold_opt=COLD_OPT if fast() else None)
 
     def build(self, image, dlls, game, py, jobs=None):
         lpb = self.lp_build
@@ -687,9 +687,15 @@ class Run:
 
 
 def fast(env=None):
-    """Whether the build takes its short ways (docs/linux/DESIGN.md): the images side by side.
-    RS_BUILD_FAST=0: one image after another."""
+    """Whether the build takes its short ways (docs/linux/DESIGN.md): the images side by side, and the lighter -O1 for
+    the functions that take no time in the game. RS_BUILD_FAST=0: one image after another, everything at -O2."""
     return (os.environ if env is None else env).get("RS_BUILD_FAST") != "0"
+
+
+# The flags for the functions that aren't in hot.map: gcc takes 0.6 of -O2's time with them, clang 0.9. The second is one
+# of -O2's: a jump from one of the game's functions to another stays a jump, so that a loop of them doesn't fill the
+# thread's stack.
+COLD_OPT = "-O1 -foptimize-sibling-calls"
 
 
 # What a compile takes at its peak: so many bytes, and so many more for each byte of its C (docs/linux/details/PERFORMANCE.md)

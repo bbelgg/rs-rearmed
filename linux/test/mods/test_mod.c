@@ -8,6 +8,7 @@
 // that changes nothing. With RS_TEST_MOD_OVERLAY=1 it draws over the game's frame through the overlay API
 // (rs_overlay.h), found by name as a mod for every edition finds it: a magenta square and an image, and it reads the
 // frame back to say what it finds where it drew.
+#define _GNU_SOURCE  // (RTLD_DEFAULT, in an older glibc's dlfcn.h)
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>

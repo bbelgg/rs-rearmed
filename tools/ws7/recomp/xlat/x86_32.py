@@ -51,7 +51,9 @@ import capstone
 from capstone import x86
 
 from . import core, spills
+from .core import DCACHE, RUN, RUN_BYTES
 from .common import COND, CTYPE, MASK, NOPS, REGS, STYPE, Unsupported  # noqa: F401
+from .decode import Decoder
 from .emit_x87 import X87Mixin
 from .pe import SCN_WRITE, Image
 from .x87_locals import x87_locals
@@ -77,7 +79,6 @@ PADDING = {0xcc, 0x90}
 # menu makes. In place, its registers are the caller's locals: no trip through rc_ctx and back.
 INLINE_INSNS = int(os.environ.get("RC_INLINE_INSNS", "16"))
 INLINE = re.compile(r"^  (.*?)RC32_INLINE\(0x([0-9a-f]+), 0x([0-9a-f]+)\);")
-DCACHE = 50000   # decoded instructions a translator keeps: 2-3 KB each with Capstone's detail
 # instructions compiled 32-bit code does not contain: a gap piece that decodes to one is data
 JUNK = {"daa", "das", "aaa", "aas", "aam", "aad", "lds", "les", "lfs", "lgs", "lss", "lgdt", "lidt",
         "sgdt", "sidt", "lldt", "sldt", "ltr", "str", "lmsw", "smsw", "arpl", "bound", "into", "in",
@@ -226,8 +227,7 @@ class Translator32(X87Mixin, core.Translator):
     def __init__(self, image_path, functions=None, wrappers=None, gaps=True, seeds=(), not_relocs=()):
         self.img = Image(image_path)
         self.img.relocs.difference_update(not_relocs)   # words its relocation table has that are no addresses
-        self.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        self.md.detail = True
+        self.md = Decoder(capstone.CS_MODE_32)
         self.code = sorted(self.img.code_ranges())
         self.text_lo = self.code[0][0]
         self.text_hi = self.code[-1][1]
@@ -244,6 +244,7 @@ class Translator32(X87Mixin, core.Translator):
         self.has_resume = False
         self.resume_ips = []
         self._dcache = {}
+        self.dead_ends = {}      # address -> why no function goes through it (dead_end)
         self.data_code, self._dc_lo = [], []   # (lo, hi): code in non-executable sections (find_functions)
         self._dc_insns = set()
         self._trial = False
@@ -355,20 +356,23 @@ class Translator32(X87Mixin, core.Translator):
             return self.wrappers[a]
         if not self.decodable(a):
             raise Unsupported("not code at 0x%x" % a)
-        cache = not self._trial or self.img.is_code(a)   # a rejected trial leaves nothing behind
         o = self.img.foff(a)
         if o is None:
             raise Unsupported("no file data at 0x%x" % a)
-        for i in self.md.disasm(self.img.data[o:o + 16], a, 1):
-            m = i.mnemonic
-            if m.startswith(("bnd ", "repz ret", "rep ret", "notrack ")):
-                i = _Insn(i, m.split()[-1])
-            if len(self._dcache) > DCACHE:
-                self._dcache.clear()
-            if cache:
-                self._dcache[a] = i
-            return i
-        raise Unsupported("undecodable at 0x%x" % a)
+        # The ones after it are decoded with it, as they are mostly asked for next and a call into Capstone costs as
+        # much as an instruction does; not out of a code section, where whether there is code isn't settled yet
+        s = self.img.section_of(a) if self.img.is_code(a) else None
+        end = s[1] + min(s[2], s[4]) if s else a + 1
+        run = self.decode_at(bytes(self.img.data[o:o + (RUN_BYTES if s else 16)]), a, RUN if s else 1)
+        if not run:
+            raise Unsupported("undecodable at 0x%x" % a)
+        if len(self._dcache) > (DCACHE if self.md.plain else DCACHE // 4):
+            self._dcache.clear()
+        if s or not self._trial:     # a rejected trial leaves nothing behind
+            for i in run:
+                if i.address < end and i.address not in self.wrappers:
+                    self._dcache.setdefault(i.address, i)
+        return run[0]
 
     def stack_check(self, t):
         """The address of the cookie if the function at t is MSVC's __security_check_cookie as /GS code calls it
@@ -402,9 +406,9 @@ class Translator32(X87Mixin, core.Translator):
             raise core.TableError("0x%x: not code of the image" % a)
         return bytes(self.img.data[o:o + n])
 
-    def decode_at(self, code, a):
+    def decode_at(self, code, a, count=0):
         out = []
-        for i in self.md.disasm(code, a):
+        for i in self.md.insns(code, a, count):
             m = i.mnemonic
             out.append(_Insn(i, m.split()[-1]) if m.startswith(("bnd ", "repz ret", "rep ret", "notrack ")) else i)
         return out
@@ -683,6 +687,18 @@ class Translator32(X87Mixin, core.Translator):
         return self.call_slot(i, SETJMP)
 
     # --- discovery: the base rules, plus no-return imports -------------------
+    def dead_end(self, a, path, why):
+        """What discover came along, PATH, ends at a, where there is no instruction: data that a pointer led to.
+        Whoever comes to one of the last instructions, up to a call (which may not return), ends there too, whatever
+        the functions known by then. A thousand pointers into one block of data were each followed to its end, three
+        quarters of the time for D3DCompiler_42."""
+        if self._trial or not self.img.is_code(a):   # (whether data is decoded changes with what is found)
+            return
+        for i in reversed(path):
+            if x86.X86_GRP_CALL in i.groups or i.address in self.mids or i.address in self.edits:
+                break
+            self.dead_ends[i.address] = why
+
     def discover(self, entry):
         # the __except blocks of the SEH frames the function sets up and its catch continuations:
         # part of its body (no flow reaches them, the CRT's handler jumps there)

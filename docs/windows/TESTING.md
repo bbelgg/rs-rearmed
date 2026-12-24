@@ -266,6 +266,7 @@ python3 -m test.x86.ssecases --out DIR                                        # 
 "$PY" -m test.x64.innercases --out DIR                                        # the same for the Mac's front end (ctest recomp.inner64)
 "$PY" -m test.x86.dropcases --out DIR                                         # what the translation leaves out (drop32)
 "$PY" -m test.x64.dropcases --out DIR                                         # the same for the Mac's front end (ctest recomp.drop64)
+"$PY" -m test.decodecases                                                     # the decoder against Capstone's own (decode)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 8
 ```
 

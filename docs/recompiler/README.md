@@ -25,6 +25,9 @@ How each port uses it: [Mac design](../mac/DESIGN.md), [Windows design](../windo
 - Calls between translated functions are C calls. Indirect calls and jumps look up the target address
   (`rc_lookup`, `rc32_icall`).
 - Jump tables are resolved at translation time (`xlat/jumptab.py`).
+- Capstone decodes. Its Python module makes an instruction a view of the library's structures and copies some of them at
+  each look, which was more than half of a translation. `xlat/decode.py` reads an instruction once, into a plain object
+  with the module's names and values, up to eight at a time. `RC_CAPSTONE_INSNS=1` takes the module's own again.
 - Calls to imports go to thunks generated from prototypes (`thunks/`).
 - A guest function handed to native code as a callback, such as a thread's start routine or a `qsort` comparator,
   becomes a trampoline from a fixed pool (`runtime/rc_tramp.c`).
@@ -595,6 +598,9 @@ the entry, the exports, the TLS callbacks and the SafeSEH handlers. It then foll
 pointers, and the gaps between functions. Relocated code pointers are relocated words in code sections, except the
 entries of indexed tables. Pieces that decode to instructions MSVC never emits are rejected.
 
+A pointer can lead to data that decodes for a while. Where it ends in bytes that are no instruction, what led there
+isn't followed again (`dead_end`): `D3DCompiler_42.dll` has 5,200 such pointers into a few blocks.
+
 The gaps are a guess about code that nothing refers to. `--no-gaps` leaves them out, for an image whose relocation table
 has every address. What the target's tables name is then translated too, as native code or a mod may call it.
 
@@ -724,6 +730,9 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   - 32-bit only: a listed function that translated code calls directly is translated after all. `--no-gaps` drops what
     nothing refers to and keeps what a table names, and a listed address that is no function, or is overridden, is
     refused or left alone.
+- **The decoder**: `test/decodecases.py` (release suite `decode`) holds `xlat/decode.py`'s instructions to Capstone's
+  own, in both modes: random bytes, and every opcode with ModRM bytes of every kind. All that the translator can ask of
+  one has to be the same. It needs Capstone.
 - **A library beside the image, 64-bit**: `library/test_library.py` (ctest `recomp.library`, release suite `library`).
   It builds a small Mach-O library, translates it, and checks what is written and what is refused. On Linux, on either
   CPU, it also compiles the result with `rc_image.c` and `$CC`, and runs it (`library/library_run.c`). The run covers

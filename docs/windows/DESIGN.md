@@ -589,6 +589,10 @@ differ). It is for the fixes since 2012: the game has no such picture among its 
   function the translator couldn't read ([PLAN.md](details/PLAN.md#open-issues)). On Linux a JPEG can be read now, by
   either library.
 
+**The game's Lua stays its own**, translated, where the Mac game's is native. It is the same version. Its compiler has
+put pieces of the library's interface into 915 of the game's functions, so those work on Lua's state themselves
+([PLAN.md](details/PLAN.md#next-work) has what a native one would take). In a song it takes no time worth saving.
+
 ## Audio
 
 The game reaches its audio devices through PortAudio (linked into the exe) on WASAPI, and through winmm.

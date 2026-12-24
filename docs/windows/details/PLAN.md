@@ -385,6 +385,17 @@ Being looked into, with no promise of if or when:
   - To have them on the Mac, iPhone and iPad: libpng 1.6 and libjpeg-turbo built for them
     (`linux/pictures/build-pictures.sh` has no Linux in it but its name) with `-DLP_PICTURES`. Owed then: `pictures_compare`
     and a start on each.
+  - **Lua** is left as it is. In the Mac game the whole library is behind 106 functions with C's own calling convention.
+    Here the compiler has worked across the library's edge. 72 functions of it are called from outside: 33 of the
+    interface, 32 of them with their arguments in registers of the compiler's choice, and 39 that are internal. 915 of the
+    1,030 functions that call it hold a piece of the interface themselves, and read and write Lua's 32-bit structs in
+    place.
+    - So a native Lua would have to work on those very structs: its whole source built with 32-bit guest addresses for
+      its pointers, an adapter for each of the 72 with its own registers, its memory from the game's allocator, and its
+      errors going back through the game's frames.
+    - All of that would be new code in every script's way, for a version that stays 5.1.4. The Mac game's Lua
+      is the same source as the library here, so nothing newer is missed. In a song Lua isn't in the profile. Not
+      measured: Guitarcade and the lessons, whose games are Lua scripts (473, all but 7 the Mac game's to the byte).
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how

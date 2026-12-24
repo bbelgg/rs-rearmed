@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>182 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>185 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
     end
     bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
@@ -217,7 +217,7 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 185 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
@@ -815,6 +815,12 @@ both games have one version of each open library, from one source, on x86-64 and
   - It never reads or writes outside a buffer, whatever a custom song's file says. A setup it can't read is refused, and
     that sound doesn't play. The game's own decoder doesn't check.
   - `RS_NATIVE_VORBIS=0` plays with the game's own on x86-64. On arm64 that isn't built.
+- **Kiss FFT** (not released). Wwise's convolution reverb and phase vocoder have a renamed copy of it. Both games now
+  have Kiss FFT 131.2.0, as its project released it (`shims/game/third_party/kissfft-131.2.0`), behind the three
+  functions they call: the `kissfft` override module, and `win-x86/shims/win32_kissfft.c`.
+  - The transform there is the game's to the bit. The one back is too, except at sizes of 4 to a power, where the game
+    adds in another order: at most 3e-7 of the largest number apart.
+  - `RS_NATIVE_KISSFFT=0` leaves the game's own, as for Vorbis.
 
 On x86-64 the two sides have one calling convention, so each of the game's functions becomes a jump to the library's
 (`linux/src/libraries.c`). `RS_NATIVE_PNG=0`, `RS_NATIVE_JPEG=0` and `RS_NATIVE_LUA=0` each leave the game's own copy

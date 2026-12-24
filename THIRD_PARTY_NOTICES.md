@@ -14,6 +14,7 @@ included.
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
 | AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains musl libc (MIT), libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2 (BSD-2-Clause), zstd 1.5.6 (BSD-3-Clause), zlib 1.3.1 (zlib licence) and mimalloc (MIT), each under its own licence | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
 | Tremor, the low-memory branch (altered) | commit `89a7534` (2019-08-09) | https://gitlab.xiph.org/xiph/tremor | BSD-3-Clause | `shims/game/src/ak_vorbis.c`, made from its `codebook.c`, `floor1.c`, `res012.c`, `mapping0.c`, `mdct.c` and `dsp.c`; in the Linux builds only |
+| Kiss FFT (the Linux builds only) | 131.2.0 | https://github.com/mborgerding/kissfft, tag 131.2.0 | BSD-3-Clause | `shims/game/third_party/kissfft-131.2.0`: the library's own files, unchanged |
 | PFFFT (the Linux build only) | commit `67a4a6a` (2026-10-16) | https://bitbucket.org/jpommier/pffft | FFTPACK licence (BSD-style) | `linux/third_party/pffft`, unchanged |
 | libpng (the Linux build only) | 1.6.59 | https://www.libpng.org, `libpng-1.6.59.tar.gz` (downloaded at build time) | PNG Reference Library License version 2 | not in this repo: `linux/pictures/build-pictures.sh` downloads it (checked against the SHA-256 its project publishes) and builds it unchanged into the Linux programs |
 | libjpeg-turbo (the Linux build only) | 3.2.2 | https://github.com/libjpeg-turbo/libjpeg-turbo, release 3.2.2 (downloaded at build time) | IJG licence | not in this repo: the same script, against the SHA-256 of the file its project signed, unchanged |
@@ -219,6 +220,13 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Kiss FFT 131.2.0
+
+Copyright (c) 2003-2010 Mark Borgerding. All rights reserved. BSD 3-clause licence; full text in
+`shims/game/third_party/kissfft-131.2.0/LICENSES/BSD-3-Clause`. Unchanged: the complex and the real transform
+(`kiss_fft.c`, `kiss_fftr.c` and their headers), without its other files. It is the sound engine's FFT in both games on
+Linux.
 
 ## zlib-ng (the Linux build)
 

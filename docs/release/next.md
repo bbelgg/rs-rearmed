@@ -112,7 +112,7 @@ empties this file. -->
 
 - **Both games on Linux decode their songs with the same open decoder**, made from the source the games' own was made
   from. The sound is the same, sample for sample. Learn & Play needs less of the processor for it, as its own was
-  translated.
+  translated. The sound engine's FFT, Kiss FFT, is one for both games now too.
 - **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
 
 - **The Mac game's videos on the Mac look as the game's own library shows them.** The picture drifted as a video went on,

@@ -13,14 +13,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
-#include <time.h>
 
+#include "game_image.h"
 #include "rc_target_names.h"
 #include "rs_vorbis.h"
-
-#define U16(p) ((uint32_t)((const uint8_t *)(p))[0] | (uint32_t)((const uint8_t *)(p))[1] << 8)
-#define U32(p) (U16(p) | U16((const uint8_t *)(p) + 2) << 16)
 
 static uint64_t sum(uint64_t h, const void *p, size_t n) {
   for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t *)p)[i]) * 0x100000001b3ull;
@@ -257,34 +253,6 @@ static int wem_open(wem *w, const char *path) {
   w->memory = U32(fmt + 56), w->key = U32(fmt + 60), w->short_bits = fmt[64], w->long_bits = fmt[65];
   return w->start < w->size && w->seek + 2 < w->size && w->seek + 2 + U16(w->data + w->seek) <= w->size;
 }
-// The Mac image's segments at their own addresses
-static void image(const char *path) {
-  FILE *f = fopen(path, "rb");
-  if (!f) perror(path), exit(2);
-  fseek(f, 0, SEEK_END);
-  size_t size = (size_t)ftell(f), at;
-  uint8_t *d = malloc(size);
-  rewind(f);
-  if (fread(d, 1, size, f) != size) exit(2);
-  fclose(f);
-  uint64_t lo = ~0ull, hi = 0;
-  for (int pass = 0; pass < 2; pass++) {  // how far it goes, then what is where
-    at = 32;
-    for (uint32_t i = 0; i < U32(d + 16); i++, at += U32(d + at + 4)) {
-      uint64_t q[4];
-      if (U32(d + at) != 0x19) continue;
-      memcpy(q, d + at + 24, sizeof q);  // address, size, place in the file, size there
-      if (!q[0] || !q[3] || !memcmp(d + at + 8, "__LINKEDIT", 10)) continue;
-      if (pass) memcpy((void *)q[0], d + q[2], q[3]);
-      if (q[0] < lo) lo = q[0];
-      if (q[0] + q[1] > hi) hi = q[0] + q[1];
-    }
-    if (!pass && mmap((void *)lo, hi - lo, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE,
-                      -1, 0) != (void *)lo)
-      perror("the image's place"), exit(2);
-  }
-  free(d);
-}
 static const uint8_t *image_book(unsigned id, size_t *size) {
   if (id >= RC_OFF_ak_vorbis_codebook_count) return NULL;
   *size = 874;
@@ -326,20 +294,10 @@ static void *own_malloc(int pool, size_t n) { return (void)pool, aligned_alloc(1
 static int own_free(int pool, void *p) { return (void)pool, free(p), 1; }
 static void own_bzero(void *p, size_t n) { memset(p, 0, n); }
 static void own_fail(void) { fprintf(stderr, "the game's stack check\n"), abort(); }
-static void lead(uint64_t from, const void *to) {
-  uint8_t code[12] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0};  // mov rax, to; jmp rax
-  memcpy(code + 2, &to, 8);
-  memcpy((void *)from, code, sizeof code);
-}
 #define RSV_PTR uint64_t
 #define RSV_AT(p) ((void *)(uintptr_t)(p))
 #include "rs_vorbis_game.h"  // (rsv_game_find: vorbis_release's, which this has the game's own do)
 static void rsv_game_tables(rsv_tables *t) { *t = image_tables(); }
-static double cpu(void) {
-  struct timespec t;
-  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
-  return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
-}
 static int compare(int n, char **file) {
   static uint64_t guard = 0x5ca1ab1e, *to_guard = &guard;
   static rsv_game_codebooks books;
@@ -347,9 +305,9 @@ static int compare(int n, char **file) {
   uint64_t frames = 0, samples = 0;
   int files = 0, bad = 0;
   double own = 0, native = 0;
-  lead(0x100a7f3e0, own_malloc), lead(RC_ADDR_ak_free, own_free), lead(0x1013e5cd6, own_bzero);
-  lead(0x1013e5f70, memcpy), lead(0x1013e5d1e, own_fail);
-  *(uint64_t **)0x1017e7fa0 = to_guard;  // ___stack_chk_guard's place
+  lead(0x100a7f3e0, own_malloc), lead(RC_ADDR_ak_free, own_free), lead(RSG_BZERO, own_bzero);
+  lead(RSG_MEMCPY, memcpy), lead(RSG_STACK_FAIL, own_fail);
+  *(uint64_t **)RSG_STACK_GUARD = to_guard;
   for (int i = 0; i < n; i++) {
     wem w;
     rsv_game_state g = {0}, h = {0};  // the game's own, the native one's

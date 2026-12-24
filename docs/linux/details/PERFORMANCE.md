@@ -111,8 +111,8 @@ edition, and a profile would show it:
   8% longer (the best of seven runs). The others are not used on x86-64: `efd`, `dsp`, the DSA check
   ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What the Linux build replaces
   (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the `audio` module's three,
-  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, the Vorbis decoder's three
-  (not released), and the built-in fixes'.
+  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, the Vorbis decoder's three and
+  Kiss FFT's three (not released), and the built-in fixes'.
 - **An import is a call**, with no thunk between. It goes to the host's own function for the C library, libm, libgcc
   and GNU libstdc++ (the `same` rows of `linux/darwin-imports.tsv`). Else it goes to the Darwin layer or one of the
   project's libraries (the renderer's, Cg's, Steam's).
@@ -326,6 +326,10 @@ of a song's sound (48,000 frames, stereo), measured on the Bazzite PC on 2026-12
 
 A song plays one such stream, and a menu a few. So Learn & Play has about 1% of a core more to itself. On arm64 it isn't
 measured: there the Mac game's own decoder was translated too.
+
+Kiss FFT, the sound engine's FFT (not released), took 0.2% of a core in Learn & Play when it was translated, and is 8
+times as fast now. In the Mac game on x86-64 the game's own copy, built with its own shortcuts, is twice as fast as the
+release both games have now. Both are too little to notice.
 
 ### Shader preparation
 

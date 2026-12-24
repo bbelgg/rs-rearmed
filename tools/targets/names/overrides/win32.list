@@ -155,3 +155,8 @@ jpeg_std_error wrap
 vorbis_setup wrap
 vorbis_release wrap
 vorbis_decode wrap
+# Wwise's Kiss FFT (win32_kissfft.c), its convolution reverb's and its phase vocoder's, by the release the Mac game has on
+# Linux too (kissfft.list there). The original for LP_NATIVE_KISSFFT=0, and on the Mac and iOS.
+ak_fftr_alloc wrap
+ak_fftr wrap
+ak_fftri wrap

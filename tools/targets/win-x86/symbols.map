@@ -1734,3 +1734,8 @@ vorbis_sincos1             0x1dd9b20  data      float[1024]
 vorbis_windows             0x1dd4d08  data      float[3968]
 vorbis_floor_steps         0x1ddb528  data      float[256]
 # --- Wwise's Vorbis decoder, natively: end
+# --- Wwise's Kiss FFT, natively, one for both games (shims/game/third_party/kissfft-131.2.0): begin
+ak_fftr_alloc              0x1a056c0  cdecl     void *(int points, int inverse, void *memory, size_t *size)  # the Mac's 0x100a66254; called by 0x1a03a80 and 0x1a11c80
+ak_fftr                    0x1a057e0  cdecl     void(void *plan, const float *time, void *spectrum)
+ak_fftri                   0x1a058f0  cdecl     void(void *plan, const void *spectrum, float *time)
+# --- Wwise's Kiss FFT, natively: end

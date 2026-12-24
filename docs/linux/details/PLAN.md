@@ -75,9 +75,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   its own library's, bit for bit. The AppImage carries the library (`libRSBink.so`), and a release FFmpeg's source
   beside it. In 1.24.0 the Mac game plays them with its own Bink library, RAD's, loaded beside the image; with
   `RS_NATIVE_BINK=0` it still does.
-- **Vorbis**. Both games decode their sounds with one decoder (not released), on x86-64 and arm64, made from the source
-  the games' own was made from ([DESIGN.md](../DESIGN.md#libraries)). Every sample compared is each game's own
-  ([TESTING.md](../TESTING.md#vorbis)). Not heard yet on an arm64 PC.
+- **Vorbis and Kiss FFT**. Both games decode their sounds with one decoder (not released), on x86-64 and arm64, made
+  from the source the games' own was made from ([DESIGN.md](../DESIGN.md#libraries)). Every sample compared is each
+  game's own ([TESTING.md](../TESTING.md#vorbis)). The sound engine's Kiss FFT is one for both too. Neither has been
+  heard yet on an arm64 PC.
 - **Fixes and mods** (new in 1.23.0).
   - The built-in fixes run whole: hook points, mid points, edit groups.
   - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,

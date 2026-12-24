@@ -500,11 +500,12 @@ Being looked into, with no promise of if or when:
     functions that draw over the stage (`glClampColor` does it on Linux). For Real glow, the float targets and those
     functions' ends. The same for Learn & Play and the iPhone and iPad app.
   - The switch would be Linux's `RS_HDR`. **Colour**'s Vivid (`RS_METAL_COLORS`) is one of its levels there.
-- **The Vorbis decoder both games share on Linux** (`shims/game/src/ak_vorbis.c`, the override module `vorbis`, not
-  released) would do here too: portable C, the game's own samples to the bit, and nothing of it fenced. Learn & Play on
-  the Mac has it in its build with its switch off (`win32_vorbis.c` wants `-DLP_VORBIS`). Owed, on a Mac: the module in
-  `overrides/build.sh` and the app's builds, `linux/test/vorbis_test.c` built and run (`made-up`, and `compare` under
-  Rosetta), and a song in each game.
+- **The Vorbis decoder and the Kiss FFT both games share on Linux** (`shims/game/src/ak_vorbis.c` and
+  `third_party/kissfft-131.2.0`, the override modules `vorbis` and `kissfft`, not released) would do here too. They are
+  portable C, and nothing of them is fenced. Learn & Play on the Mac has both files in its build, switched off
+  (`win32_vorbis.c` and `win32_kissfft.c` want `-DLP_VORBIS` and `-DLP_KISSFFT`). Owed, on a Mac: the modules in
+  `overrides/build.sh` and the app's builds, `linux/test/vorbis_test.c` and `kissfft_test.c` built and run (against the
+  game's own under Rosetta), and a song in each game.
 - **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference
   algorithm here. On x86-64 Linux the same file uses AES-NI. There it decrypts the songs' files 5 times, and the
   archives' tables 7 times, as fast as the game's own Crypto++

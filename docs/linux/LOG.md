@@ -1965,6 +1965,9 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - It was held to the Mac game's own code, called where it is in the image, and to Learn & Play's, translated: no
     sample differs ([TESTING.md](TESTING.md#vorbis)).
   - Learn & Play's translated decoder took five times as long. The Mac game's own is x86-64 code, and took a third more.
+  - Wwise's Kiss FFT went the same way, by its project's release 131.2.0 (`kissfft.list`). PortAudio, TLSF and TinyXML
+    were looked at and left: PortAudio is Learn & Play's alone; TLSF shares out memory in place, with 32-bit words
+    there; the engine uses TinyXML's objects directly, by 64 and 109 functions.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

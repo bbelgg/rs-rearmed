@@ -1691,3 +1691,8 @@ vorbis_sincos1             0x101401da0  data      float[1024]
 vorbis_windows             0x1018a95c0  data      float[3968]
 vorbis_floor_steps         0x1018a91c0  data      float[256]
 # --- Wwise's Vorbis decoder, natively: end
+# --- Wwise's Kiss FFT, natively, one for both games (shims/game/third_party/kissfft-131.2.0): begin
+ak_fftr_alloc              0x100a66254  sysv      void *(int points, int inverse, void *memory, size_t *size)  # DSP::AkFFTAllButterflies::ak_fftr_alloc: Kiss FFT's kiss_fftr_alloc; called by the convolution reverb's Init 0x100a68922 and the phase vocoder's 0x100a709e6
+ak_fftr                    0x100a66410  sysv      void(void *plan, const float *time, void *spectrum)  # kiss_fftr
+ak_fftri                   0x100a66512  sysv      void(void *plan, const void *spectrum, float *time)  # kiss_fftri
+# --- Wwise's Kiss FFT, natively: end

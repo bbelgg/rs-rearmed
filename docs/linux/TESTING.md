@@ -228,6 +228,8 @@ What each test checks:
 - **Vorbis** (not released): `make -C linux check-vorbis`, also in `check`. It decodes sounds made up on the spot, whose
   sum is the same on both processors. With the image and `RS_GAME_DIR=` the game's folder, it also compares some of the
   game's own sounds with its own decoder ([Vorbis](#vorbis)).
+- **Kiss FFT** (not released): `make -C linux check-kissfft`, also in `check`: there and back, and with the image
+  against the Mac game's own copy, at each size from 64 to 16,384.
 - **The videos' library** (not released): `make -C linux check-bink check-lp-bink`, also in `check`. They decode videos
   made up on the spot, one of them cut short, and compare every picture's hash with the one RAD's library gave: 14 by
   the Mac game's functions, with vectors that point outside the picture, alpha and the newer form KB2j among them, and
@@ -1494,6 +1496,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NATIVE_BINK=0` | the videos by the game's own Bink library, RAD's, not `libRSBink.so` (not released; [The game's videos](#the-games-videos)) |
 | `RS_BINK_DEBUG=1` | `libRSBink.so`'s own log |
 | `RS_NATIVE_VORBIS=0` | the songs' and sounds' Vorbis by the game's own decoder, not the one both games share (x86-64, not released; [Vorbis](#vorbis)) |
+| `RS_NATIVE_KISSFFT=0` | the sound engine's Kiss FFT by the game's own copy (x86-64, not released) |
 | `--video FILE` | one of the game's videos (a `.bk2` file) decoded, with a hash of each frame and its sound; `--video-preload` reads it whole first, `--video-sound FILE` writes the sound's samples ([The game's videos](#the-games-videos)) |
 | `--bind-only`, `--init-only`, `--boot DIR` | who answers each of the image's imports, then stop; that and the initializers run; that and the game's `GameBootstrap`, with `--frames N` calls of its frame |
 | `--no-overrides` | every game function left as it is, the online services too, and no hook point, mid point or mod. Enter on the title then opens the Uplay sign-in dialog. The network imports are refused all the same. |

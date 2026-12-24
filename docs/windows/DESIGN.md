@@ -561,6 +561,10 @@ sound engine. On Linux the decoder is the one the Mac game has there too (`shims
 design](../linux/DESIGN.md#libraries)), and it gives the game's own samples, bit for bit. Translated, the game's took
 five times as long. `LP_NATIVE_VORBIS=0` turns it off; `check` runs both and compares them.
 
+**Native Kiss FFT** (`win-x86/shims/win32_kissfft.c`, not released, Linux only). The sound engine's convolution reverb
+and phase vocoder run on Kiss FFT. On Linux that is the release the Mac game has there too. A transform of 4,096 numbers
+takes 50 us in the place of 390. `LP_NATIVE_KISSFFT=0` turns it off; `check` compares the two.
+
 **Native JSON** (`win-x86/shims/win32_json.c`, new in 1.24.0). The songs' manifests, the profile and the menus' data are
 JSON values in the game's memory. Most of what was left of the menus' pauses was the translated code that reads them.
 These of the game's functions now read the same values in place:

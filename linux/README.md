@@ -143,7 +143,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `netguard_host.c`: the network guard, with the Mac's self-test loaded as a mod is
   - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own
   - `libraries_test.c`: the libpng, libjpeg-turbo and Lua that do, the same way
-  - `vorbis_test.c`: the Vorbis decoder both games share, by itself and against the game's own
+  - `vorbis_test.c`, `kissfft_test.c`: the Vorbis decoder and the Kiss FFT both games share, by themselves and against
+    the Mac game's own (`game_image.h`: its image in a test's memory)
   - `rt64_test.c`: the recompiler's 64-bit runtime on arm64, with no game
   - `mods/test_mod.c`: a small mod, with its build line
   - `mods/trap_mod.c`: a mod that traps a list of the game's functions, to see which a run reaches (x86-64)
@@ -165,8 +166,8 @@ The build compiles these from the shared tree, unchanged:
 - the runtime's `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`, `rc_asset.c`, `rc_7z.c` and `rc_psarc.c`, and the
   Mac target's tables (`tools/targets/mac-x64`)
 - the built-in fixes (`tools/ws7/recomp/overrides/mods`)
-- the `online` override module, the `zlib` and `vorbis` modules, and the AES of `crypto`, with `shims/game`'s crypto and
-  Vorbis decoder
+- the `online` override module, the `zlib`, `vorbis` and `kissfft` modules, and the AES of `crypto`, with `shims/game`'s
+  crypto, Vorbis decoder and Kiss FFT
 - the LZMA SDK's decoder (`shims/game/third_party/lzma-26.06`), for one of the built-in fixes' files, `sevenzip.c`
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)

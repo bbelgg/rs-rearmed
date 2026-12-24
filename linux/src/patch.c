@@ -6,6 +6,9 @@
 // registers and writing the result to them. Its stub puts the CPU's registers into an rc_ctx, calls it, takes rax,
 // rdx, xmm0 and xmm1 back out, and returns to the game's caller. None of the function's own instructions run.
 //
+// A native function of the game function's own C type takes its place with no more than the jump (rsl_replace: the
+// libraries of libraries.c), as both sides have one calling convention.
+//
 // A hook point (rc_hook.h) runs hooks before and after the function. Its stub makes the same context and calls
 // rc_hook_call, whose `orig` runs the function from the context: the instructions the jump covered, moved, then
 // the rest where it is.
@@ -363,6 +366,16 @@ static int write_trap(uint64_t address, const uint8_t *stub, const char *name) {
 int rsl_override(uint64_t address, void (*native)(rc_ctx *), const char *name) {
   uint8_t *stub = far_jump_with(0x49ba, (uint64_t)(uintptr_t)native, rsl_override_entry);
   return stub ? write_jump(address, stub, name) : -1;
+}
+
+// The function at ADDRESS becomes NATIVE, a function of the same C type: jmp [rip], the address after it.
+int rsl_replace(uint64_t address, const void *native, const char *name) {
+  uint8_t *stub = near_take(14);
+  if (!stub) return -1;
+  stub[0] = 0xff, stub[1] = 0x25;
+  put32(stub + 2, 0);
+  put64(stub + 6, (uint64_t)(uintptr_t)native);
+  return write_jump(address, stub, name);
 }
 
 // --- moving instructions ---
@@ -946,7 +959,8 @@ int rsl_install_overrides(void) {
     if (rsl_override(e->vmaddr, e->fn, e->name)) return -1;
     n++;
   }
-  return n;
+  int libraries = rsl_install_libraries();
+  return libraries < 0 ? -1 : n + libraries;
 }
 
 // How many hook points were put in; one whose first instructions this build does not move is left out, with a line.

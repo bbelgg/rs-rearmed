@@ -340,7 +340,9 @@ class Docs(unittest.TestCase):
         cls.edits = len(edits)
         cls.edits_by_jump = sum(e[5] == "yes" for e in edits)
         cls.overrides = [len(makefile_picks("overrides_%s.inc" % m)) for m in ("online", "audio", "zlib", "crypto")]
-        cls.overrides.append(len(targets.read_list(os.path.join(NAMES, "overrides", "mods.list"))))
+        # (whole lists: the libraries src/libraries.c puts in, and the built-in fixes)
+        cls.overrides += [len(targets.read_list(os.path.join(NAMES, "overrides", m + ".list")))
+                          for m in ("png", "jpeg", "lua", "mods")]
         with open(DESIGN, encoding="utf-8") as f:
             cls.design = f.read()
         cls.overview = section(cls.design, "Overview")
@@ -395,7 +397,8 @@ class Docs(unittest.TestCase):
         self.says(o, "The overrides and the %d hook points are written" % self.hook_points, where)
         self.says(o, "the built-in fixes' (%d points are theirs" % self.fixes_mids, where)
         self.says(o, "At the %s where a branch" % spelled(len(self.trapped)), where)
-        self.says(o, "| Override | online %d, audio %d, zlib %d, AES %d, the built-in fixes %d |"
+        self.says(o, "| Override | online %d, audio %d, zlib %d, AES %d, libpng %d, libjpeg %d, Lua %d, "
+                     "the built-in fixes %d |"
                   % tuple(self.overrides), "the Overview's table")
         self.says(o, "| Hook point | %d |" % self.hook_points, "the Overview's table")
         self.says(o, "| Mid point | %d, written where hooked, %d of them the built-in fixes'; %d need a breakpoint |"

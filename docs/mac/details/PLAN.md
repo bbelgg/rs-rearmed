@@ -445,6 +445,12 @@ Being looked into, with no promise of if or when:
   to run it: [TESTING.md](../TESTING.md#three-and-four-players-the-options). What is
   [built](#three-and-four-players-built) and what is [left](#three-and-four-players-left) is at the end of this
   section.
+- **The open libraries of today** (not released). On Linux the Mac game's libpng is 1.6.59 and its libjpeg is
+  libjpeg-turbo 3.2.2, on arm64 through this app's own adapters ([Linux design](../../linux/DESIGN.md#libraries)). Here
+  they are the versions the game has, 1.5.13 and 8d, with their known faults. Neither game has such a picture, so nothing
+  is urgent. To move: `linux/pictures/build-pictures.sh`'s two in the place of `shims/game/third_party`'s in
+  `shims/game/CMakeLists.txt` (the adapters take either libpng). Owed then: `game.difftest.x86_64` with the differences
+  the Linux page names, and a run.
 - **iPhone and iPad** (the work is in [ios/README.md](../../../ios/README.md), none of it released): the Mac game runs
   on an iPad Air. Whether the project takes iOS into `main` and its releases is the maintainer's call.
   - How it got there, for whoever changes it:

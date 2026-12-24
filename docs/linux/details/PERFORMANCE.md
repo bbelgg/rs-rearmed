@@ -103,10 +103,14 @@ edition, and a profile would show it:
   ([Mac](../../mac/details/PERFORMANCE.md#build-options)). In Learn & Play the fences cost about 1 ms a frame
   ([Windows](../../windows/details/PERFORMANCE.md#memory-order)).
 - **Two of the Mac edition's native builds of the game's libraries are used**, for speed: its `zlib` override module,
-  over zlib-ng, and the AES of `crypto`, on AES-NI ([below](#zlib-aes-and-7-zip)). The others are not: `png`, `jpeg`,
-  `lua`, `efd`, `dsp`, the DSA check ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What
-  the Linux build replaces (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the
-  `audio` module's three, zlib's eight, four of AES, and the built-in fixes'.
+  over zlib-ng, and the AES of `crypto`, on AES-NI ([below](#zlib-aes-and-7-zip)). `png`, `jpeg` and `lua` are used
+  too (not released), and gain no time. A PNG or a JPEG never comes by. Lua's own work isn't in the profiles
+  of a song. The game's 473 scripts are Guitarcade's, the lessons' and the menus'. Over all of them, each driven by
+  `libraries_test`, the native one takes what the game's own does, 1.4 to 1.9 s either way. Over a made-up loop it takes
+  8% longer (the best of seven runs). The others are not used on x86-64: `efd`, `dsp`, the DSA check
+  ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What the Linux build replaces
+  (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the `audio` module's three,
+  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, and the built-in fixes'.
 - **An import is a call**, with no thunk between. It goes to the host's own function for the C library, libm, libgcc
   and GNU libstdc++ (the `same` rows of `linux/darwin-imports.tsv`). Else it goes to the Darwin layer or one of the
   project's libraries (the renderer's, Cg's, Steam's).

@@ -293,8 +293,8 @@ RULES = {
                  "runtime/rc_psarc.h", "runtime/rc_rt.h", "runtime/rc_settings.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
-                 "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
-                 "overrides/src/zlib_glue.h")},
+                 "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/lua_glue.c",
+                 "overrides/src/lua_glue.h", "overrides/src/online_glue.c", "overrides/src/zlib_glue.h")},
     # (the mods the loader leaves out, made of tools/installer/mods.json by mods_known.py)
     "tools/ws7/recomp/runtime/rc_mods_known.inc": rule(ALL, build=ALL, run=ALL, suites=("mods", "hooks")),
     # (the Mac apps' word to the player about one of those; Linux's is linux/install/rs_mods.py's)
@@ -422,13 +422,16 @@ RULES = {
     **{"shims/game/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.game", "hooks"])
        for f in ("include/rs_crypto.h", "src/crypto_aes.c", "src/crypto_internal.h")},
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
-       for f in ("crypto_cases.h", "efd_fakes.h")},
+       for f in ("crypto_cases.h", "efd_fakes.h", "jpeg_cases.h", "lua_api_cases.h", "lua_cases.h", "lua_drive.h",
+                 "picture_loaders.h", "png_cases.h", "vectors.h")},
     "shims/game/test/aes_test.c": rule(build=[LINUX], suites=["ct.game"]),
     # (the LZMA SDK's decoder, which Linux alone builds: overrides/mods/sevenzip.c; its make check runs the test)
     "shims/game/third_party/lzma-26.06/": rule([LINUX], build=[LINUX], run=[LINUX]),
     "shims/game/third_party/lzma-26.06/x86_64.py": NOTHING,
     "shims/game/third_party/lzma-26.06/Asm/x86/": NOTHING,  # (what x86_64.py makes LzmaDecOpt-x86_64.S from, by hand)
     "shims/game/test/lzma_test.c": rule(build=[LINUX]), "shims/game/test/lzma_test.py": rule(build=[LINUX]),
+    # (Lua, which Linux's program has too; the Mac app's libpng and libjpeg are its own: linux/pictures has Linux's)
+    "shims/game/third_party/lua-5.1.4-lnum/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game"]),
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
     # (the GNU runtime the game imports, natively: iOS's, and a Mac app's only when built with RC_GNU_STDCXX)
     "shims/libstdcxx/gnu/": rule(suites=["ct.shims", "ios.compile"]),
@@ -518,8 +521,8 @@ for _prefix, _rule in RULES.items():
 # What the x86-64 AppImage's build compiles or carries, the arm64 one's does too, and a run there shows it on a CPU and
 # a page size of its own. So wherever a rule names Linux's build, arm64's is asked for with it, and with Linux's run
 # arm64's; but for what only the x86-64 program has: the Mac game's code run as it is.
-X86_64_ALONE = ("linux/src/loader.c", "linux/src/patch.c", "linux/src/direct.c", "linux/gen_mids.py",
-                "linux/gen_edits.py", "linux/patch-sites.tsv", "linux/patch-edits.tsv", "linux/test/call_test.c",
+X86_64_ALONE = ("linux/src/loader.c", "linux/src/patch.c", "linux/src/direct.c", "linux/src/libraries.c",
+                "linux/gen_mids.py", "linux/gen_edits.py", "linux/patch-sites.tsv", "linux/patch-edits.tsv", "linux/test/call_test.c",
                 "linux/test/patch_test.c", "linux/test/crypto_test.c")
 for _prefix, _rule in RULES.items():
     if LINUX in _rule["build"] and _prefix not in X86_64_ALONE:

@@ -55,7 +55,8 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
-    $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o $(LUA_OBJ) \
+    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -162,6 +163,35 @@ $(OUT)/native/LzmaDecOpt.o: $(LZMA_LOOP) $(wildcard $(LZMA)/Asm/arm64/*.S)
 SEVENZIP_CFLAGS = -I$(LZMA)/C -I$(ZLIBNG)/include
 $(OUT)/native/mods_sevenzip.o: NATIVE_CFLAGS := $(SEVENZIP_CFLAGS) $(NATIVE_CFLAGS)
 $(OUT)/native/mods_sevenzip.o: $(wildcard $(LZMA)/C/*.h) $(ZLIBNG)/lib/libz.a
+# The games' libpng, libjpeg and Lua, the Mac's modules `png`, `jpeg` and `lua` (overrides/gen, src), each one source for
+# both games on either CPU: libpng 1.6 and libjpeg-turbo with libjpeg 8's interface (pictures/build-pictures.sh: static,
+# their names hidden), and Lua 5.1.4 with LNUM (shims/game/third_party, as the Mac's CMake builds it: the scripts are
+# compiled for it; its core and lauxlib.c, as the standard libraries are the game's own, over the same functions). On
+# x86-64 src/libraries.c puts them in the game's place; on arm64 the modules' adapters do, as on the Mac (mac/mac.mk).
+PICTURES = $(OUT)/pictures
+PICTURES_CFLAGS = -I$(PICTURES)/include
+$(PICTURES)/lib/libpictures.a: pictures/build-pictures.sh $(ZLIBNG)/lib/libz.a
+	CC="$(CC)" pictures/build-pictures.sh $(PICTURES) $(ZLIBNG)
+LUA = $(GAME)/third_party/lua-5.1.4-lnum/src
+LUA_CFLAGS = -DLNUM_DOUBLE -DLNUM_INT64 -I$(LUA)
+LUA_CORE = lapi lcode ldebug ldo ldump lfunc lgc llex lmem lnum lobject lopcodes lparser lstate lstring ltable ltm lundump \
+    lvm lzio lauxlib
+LUA_LIBS = lbaselib ldblib lmathlib loadlib loslib lstrlib ltablib
+LUA_OBJ = $(LUA_CORE:%=$(OUT)/lua/%.o)
+$(LUA_OBJ) $(LUA_LIBS:%=$(OUT)/lua/%.o): $(OUT)/lua/%.o: $(LUA)/%.c $(wildcard $(LUA)/*.h)
+	@mkdir -p $(OUT)/lua
+	$(CC) -std=gnu89 -w $(CFLAGS) -O2 -fwrapv -ffp-contract=off -fvisibility=hidden $(LUA_CFLAGS) -c -o $@ $<
+$(OUT)/native/lua_glue.o: $(OVERRIDES)/src/lua_glue.c $(OVERRIDES)/src/lua_glue.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) $(LUA_CFLAGS) -c -o $@ $<
+$(OUT)/target/overrides_png.inc $(OUT)/target/overrides_jpeg.inc $(OUT)/target/overrides_lua.inc: \
+    $(OUT)/target/overrides_%.inc: $(TARGET)/names/overrides/%.list
+	@mkdir -p $(OUT)/target
+	sed -n 's/^\([a-z][a-zA-Z0-9_]*\).*/OV(\1)/p' $< > $@
+$(OUT)/native/libraries.o: src/libraries.c src/rsl.h $(OVERRIDES)/src/lua_glue.h $(PICTURES)/lib/libpictures.a $(OUT)/target/rc_target_names.h \
+    $(OUT)/target/overrides_png.inc $(OUT)/target/overrides_jpeg.inc $(OUT)/target/overrides_lua.inc
+	@mkdir -p $(OUT)/native
+	$(CC) $(PICTURES_CFLAGS) $(LUA_CFLAGS) $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
 $(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I../shims/coreaudio -c -o $@ $<
@@ -333,9 +363,9 @@ gl: $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so
 # (The run path: a packaged build has its own SDL 3 beside the program, for a system without one. -rdynamic: the
 # mods the program loads call its functions: the hook points, the game's names, calls into the game.)
 # (--exclude-libs: zlib-ng's names stay the program's own, not offered to the libraries loaded into it.)
-$(OUT)/rs-rearmed: $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) $(ZLIBNG)/lib/libz.a
-	$(CC) $(LDFLAGS) -rdynamic -o $@ $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
-	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
+$(OUT)/rs-rearmed: $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
+	$(CC) $(LDFLAGS) -rdynamic -o $@ $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) $(PICTURES)/lib/libpictures.a \
+	    -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
 # A mod, as the mods folder holds them: a shared library that names the game's points (runtime/rc_mod.h) and finds
 # the program's functions when it is loaded (the program is linked to offer them: -rdynamic). The test's own.
@@ -567,7 +597,20 @@ CRYPTO_TEST_CFLAGS = -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(GAME)/test -Wno-si
 $(OUT)/test/crypto_test.o: test/crypto_test.c $(GAME)/test/crypto_cases.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CRYPTO_TEST_CFLAGS) -O2 -c -o $@ $<
-$(OUT)/crypto_test: $(OUT)/test/crypto_test.o $(filter-out $(OUT)/src/main.o,$(OBJ)) $(NATIVE_OBJ) $(SHELL_OBJ) $(ZLIBNG)/lib/libz.a
+$(OUT)/crypto_test: $(OUT)/test/crypto_test.o $(filter-out $(OUT)/src/main.o,$(OBJ)) $(NATIVE_OBJ) $(SHELL_OBJ) \
+    $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
+	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
+	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
+
+# The game's libpng, libjpeg and Lua and the libraries put in their place (src/libraries.c), on the same inputs.
+LIBRARIES_CASES = vectors png_cases jpeg_cases picture_loaders lua_cases lua_api_cases lua_drive
+$(OUT)/test/libraries_test.o: test/libraries_test.c $(LIBRARIES_CASES:%=$(GAME)/test/%.h) $(PICTURES)/lib/libpictures.a \
+    $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_lua.inc
+	@mkdir -p $(dir $@)
+	$(CC) $(PICTURES_CFLAGS) $(LUA_CFLAGS) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(GAME)/test -Wno-sign-compare -Wno-unused-variable \
+	    -Wno-cast-function-type -O2 -c -o $@ $<
+$(OUT)/libraries_test: $(OUT)/test/libraries_test.o $(filter-out $(OUT)/src/main.o,$(OBJ)) $(NATIVE_OBJ) $(SHELL_OBJ) \
+    $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
 	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
 	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
@@ -652,7 +695,7 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/vector_test
@@ -671,8 +714,8 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	 [ $$bad = 0 ] && echo "the names a mod looks up: $$(grep -vc '^#' test/mod_names.list) exported, SDL 3 among the program's libraries"
 	@if [ -f "$(IMAGE)" ]; then rm -rf $(OUT)/check-home && mkdir -p $(OUT)/check-home && \
 	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only && \
-	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR); \
-	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib, AES and 7-Zip against the game's"; fi
+	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR) && $(OUT)/libraries_test "$(IMAGE)"; \
+	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib, AES, 7-Zip, libpng, libjpeg and Lua against the game's"; fi
 	@# (the setup's Python the AppImage carries, under the build system's Python: Ubuntu 22.04's 3.10 in the container;
 	@# test_loader.py is not here: it builds and runs the tests above itself)
 	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
@@ -810,8 +853,8 @@ appimage: appdir
 	$(EMULATED_ENV)sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-$(ARCH).AppImage $(OUT)/appimagetool $(ARCH)
 
 clean:
-	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
+	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/lua $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
 .PHONY: all gl bink check-bink check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean

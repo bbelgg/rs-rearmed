@@ -14,6 +14,8 @@ included.
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
 | AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains musl libc (MIT), libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2 (BSD-2-Clause), zstd 1.5.6 (BSD-3-Clause), zlib 1.3.1 (zlib licence) and mimalloc (MIT), each under its own licence | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
 | PFFFT (the Linux build only) | commit `67a4a6a` (2026-10-16) | https://bitbucket.org/jpommier/pffft | FFTPACK licence (BSD-style) | `linux/third_party/pffft`, unchanged |
+| libpng (the Linux build only) | 1.6.59 | https://www.libpng.org, `libpng-1.6.59.tar.gz` (downloaded at build time) | PNG Reference Library License version 2 | not in this repo: `linux/pictures/build-pictures.sh` downloads it (checked against the SHA-256 its project publishes) and builds it unchanged into the Linux programs |
+| libjpeg-turbo (the Linux build only) | 3.2.2 | https://github.com/libjpeg-turbo/libjpeg-turbo, release 3.2.2 (downloaded at build time) | IJG licence | not in this repo: the same script, against the SHA-256 of the file its project signed, unchanged |
 | zlib-ng (the Linux build only) | 2.3.3 | https://github.com/zlib-ng/zlib-ng, tag 2.3.3 (downloaded at build time) | zlib licence | not in this repo: `linux/zlib/build-zlib-ng.sh` downloads it (checked against its SHA-256) and builds it unchanged into the Linux program |
 | rs-mac-fixes (behaviour only) | commit `2a05c31` | https://github.com/glebb/rs-mac-fixes | MIT; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `mods_shared.c` beside it, `win-x86/shims/win32_overrides.c` |
 | RSMods (behaviour only: the Direct Connect, Enumerate and Exit Game menu entries) | — | https://github.com/Lovrom8/RSMods | upstream has no licence file; no upstream code or resources are included | `tools/play-native/cache_overlay.py`, `shims/steam/src/enumerate.h` |
@@ -132,6 +134,52 @@ ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
 SOFTWARE.
 ```
+
+## libpng 1.6.59 and libjpeg-turbo 3.2.2 (the Linux build)
+
+Neither is stored in this repo, and neither is altered. `linux/pictures/build-pictures.sh` downloads their releases,
+checks them, and builds them into one static library, which both games' Linux programs link in the place of the games'
+own copies. The AppImage carries this file. The builds for the Mac, iPhone and iPad use the older ones above.
+
+libpng, under the PNG Reference Library License version 2:
+
+```
+ * Copyright (c) 1995-2026 The PNG Reference Library Authors.
+ * Copyright (c) 2018-2026 Cosmin Truta.
+ * Copyright (c) 2000-2002, 2004, 2006-2018 Glenn Randers-Pehrson.
+ * Copyright (c) 1996-1997 Andreas Dilger.
+ * Copyright (c) 1995-1996 Guy Eric Schalnat, Group 42, Inc.
+
+The software is supplied "as is", without warranty of any kind,
+express or implied, including, without limitation, the warranties
+of merchantability, fitness for a particular purpose, title, and
+non-infringement.  In no event shall the Copyright owners, or
+anyone distributing the software, be liable for any damages or
+other liability, whether in contract, tort or otherwise, arising
+from, out of, or in connection with the software, or the use or
+other dealings in the software, even if advised of the possibility
+of such damage.
+
+Permission is hereby granted to use, copy, modify, and distribute
+this software, or portions hereof, for any purpose, without fee,
+subject to the following restrictions:
+
+ 1. The origin of this software must not be misrepresented; you
+    must not claim that you wrote the original software.  If you
+    use this software in a product, an acknowledgment in the product
+    documentation would be appreciated, but is not required.
+
+ 2. Altered source versions must be plainly marked as such, and must
+    not be misrepresented as being the original software.
+
+ 3. This Copyright notice may not be removed or altered from any
+    source or altered source distribution.
+```
+
+libjpeg-turbo: this software is based in part on the work of the Independent JPEG Group. Its library with libjpeg's
+interface is under the IJG licence ("LEGAL ISSUES" in its `README.ijg`): copyright (C) 1991-2020, Thomas G. Lane, Guido
+Vollbeding, with the changes of the libjpeg-turbo project, copyright (C) 2009-2026 D. R. Commander and others. Its
+TurboJPEG interface, its programs and its vector code are not built.
 
 ## zlib-ng (the Linux build)
 

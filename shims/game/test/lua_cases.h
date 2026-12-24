@@ -386,6 +386,8 @@ static const char *const lua_fixed_cases[] = {
     "local co = coroutine.create(function() pcall(coroutine.yield, 1) return 2 end) return coroutine.resume(co), coroutine.resume(co)",
     "return pcall(coroutine.resume, 1), pcall(coroutine.create, 1), pcall(coroutine.status, nil)",
     "local function p(n) if n == 0 then coroutine.yield('deep') return 'back' end return p(n - 1) end local co = coroutine.wrap(p) return co(150), co()",
+    // (a thread resumed in a thread, and so on, until the depth its resumer hands it, lua_setlevel, is too much)
+    "local depth = 0 local function f() depth = depth + 1 return coroutine.wrap(f)() end return pcall(f), depth",
     // --- os and package (no files) -----------------------------------------
     "return os.date('!%Y-%m-%d %H:%M:%S', 0), os.date('!%Y-%m-%d %H:%M:%S', 1234567890), os.date('!%j %a %A %b %B %p %y', 1e9)",
     "local t = os.date('!*t', 1234567890) return t",

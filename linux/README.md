@@ -66,6 +66,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `loader.c`: maps and binds the image, and runs its initializers
   - `imports.c`: who answers each import
   - `patch.c`: native code written at game functions
+  - `libraries.c`: the game's libpng, libjpeg and Lua, which become jumps to the native ones
   - `direct.c`: the recompiler runtime's functions, where nothing is translated, and calls into the game
   - `shell.c`: the window, its OpenGL context, the frame loop and input
   - `upscale.c`: the render scale, sharpening and low-latency presentation. `gl_pass.c` holds what those passes share.
@@ -103,6 +104,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   `darwin/dw_accelerate.c`'s vDSP.
 - `zlib/build-zlib-ng.sh`: builds the zlib-ng that takes the place of the game's zlib (the `zlib` override module).
   It holds the release's checksum.
+- `pictures/build-pictures.sh`: builds the libpng and the libjpeg-turbo that take the place of the game's (the `png`
+  and `jpeg` override modules). It holds the releases' checksums.
 - `install/`:
   - `rs_install.py`: the setup and the start. It uses the Mac's tools, `tools/play-native/gamefiles.py` and
     `tools/steamless/decrypt.py`.
@@ -137,6 +140,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `patch_test.c`: edits and mid points
   - `netguard_host.c`: the network guard, with the Mac's self-test loaded as a mod is
   - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own
+  - `libraries_test.c`: the libpng, libjpeg-turbo and Lua that do, the same way
   - `rt64_test.c`: the recompiler's 64-bit runtime on arm64, with no game
   - `mods/test_mod.c`: a small mod, with its build line
   - `mods/trap_mod.c`: a mod that traps a list of the game's functions, to see which a run reaches (x86-64)

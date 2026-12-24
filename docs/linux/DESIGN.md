@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 181 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>179 overrides, 181 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>241 imports"]
@@ -218,7 +218,7 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Override | online 9, audio 3, zlib 8, AES 4, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 181 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
@@ -748,8 +748,9 @@ the driver compiles the game's programs as it loads them.
 
 ## Libraries
 
-The game's statically linked libraries run as the original's, as nothing is translated: zlib, libpng, libjpeg, Lua,
-its crypto, `efd`, and the DSP code. Three are replaced, for speed:
+The game has its libraries inside it, and as nothing is translated they could run as they are: zlib, libpng, libjpeg,
+Lua, its crypto, `efd`, and the DSP code. The first three here are replaced for speed. The others are replaced so that
+both games have one version of each open library, from one source, on x86-64 and on arm64:
 
 - **zlib.** The Mac app's `zlib` override module answers all eight functions, over zlib-ng
   (`linux/zlib/build-zlib-ng.sh`). zlib-ng is 2.3.3, downloaded and checked, static, with its SIMD chosen as it runs.
@@ -768,11 +769,34 @@ its crypto, `efd`, and the DSP code. Three are replaced, for speed:
   - What makes the difference is the SDK's own loop in assembly. The SDK has arm64's in GNU syntax, and x86-64's for
     MASM alone: `x86_64.py` beside it made the GNU form once, and held the two to be the same instructions.
   - `RS_NATIVE_7Z=0` is the game's own decoder. `check` runs both, and logs any difference.
+- **PNG and JPEG** (not released). libpng 1.6.59 and libjpeg-turbo 3.2.2 (`linux/pictures/build-pictures.sh`: downloaded,
+  checked, static, their names hidden) take the place of the game's libpng 1.5.13 and libjpeg 8d. They answer every
+  function the game calls of either, as the Mac app's `png` and `jpeg` modules do.
+  - The gain is the fixes since 2012, not speed. Neither game has a PNG or a JPEG among its files, and none of 2,242
+    custom songs has one. Only Scaleform's loaders would read one. So neither library is built with its vector code:
+    one plain C gives the same pixels on every processor.
+  - libpng 1.6 gives the pixels 1.5 gives, in all of the 25,271 PNGs found on a PC. Where a made-up picture of 16 bits a
+    colour is cut to 8 with a gamma, a value may be 1 apart. A damaged file is refused in 1.6's words.
+  - libjpeg-turbo is built for libjpeg 8's interface, as the game has the library's structs in its own memory. Every
+    field of them has libjpeg 8's place, and the sizes are checked as it is compiled. The numbers in a picture and its
+    brightness come out the same. Its colours do too where they are stored in full. Where they are stored at half the
+    size, as in most photographs, libjpeg-turbo draws them out as libjpeg 6 did, and libjpeg 8 in a way of its own. Of
+    2,036 JPEGs found on a PC 1,606 came out the same. The other 430 are 39 dB apart in the median, 27 at worst. A picture
+    made with libjpeg 8's own extension of JPEG (blocks of another size) isn't read, as in most programs.
+  - IJG's own libjpeg 10 would be closer in those colours. It has no published checksum or signature, and its structs
+    are not the game's.
+- **Lua** (not released). The Mac app's Lua: 5.1.4 with the LNUM patch, which the game's scripts are compiled for
+  (`shims/game/third_party/lua-5.1.4-lnum`). It is the language and its interface, the 106 functions the game calls.
+  `string`, `table` and the other standard libraries stay the game's own, on top of it.
 
-The game's own zlib 1.2 and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites
-(`png`, `jpeg`, `lua`, `efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in the
-place of native code, so they aren't applied. `linux/test/crypto_test.c` holds the three against the game's own
-([TESTING.md](TESTING.md)).
+On x86-64 the two sides have one calling convention, so each of the game's functions becomes a jump to the library's
+(`linux/src/libraries.c`). `RS_NATIVE_PNG=0`, `RS_NATIVE_JPEG=0` and `RS_NATIVE_LUA=0` each leave the game's own copy
+running. On arm64 the Mac app's adapters stand between them, and the game's own copies aren't in the translation, so the
+switches do nothing there but say so ([ARM64.md](ARM64.md#libraries)). `linux/test/crypto_test.c` and
+`linux/test/libraries_test.c` hold them all against the game's own ([TESTING.md](TESTING.md)).
+
+The Mac app's other rewrites (`efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in
+the place of native code on x86-64, so they aren't applied there. On arm64 they are, in the place of translated code.
 
 The game's C++ library is the system's GNU libstdc++: 91 of the 93 imports of `libstdc++.6.dylib` are `same` rows. The
 Mac app takes Apple's copy of it in the same way. Two shims aren't used here: `shims/libstdcxx`, the Mac's link stub,

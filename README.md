@@ -299,7 +299,8 @@ More:
 - The Rocksmith modding community.
 - [FFmpeg](https://ffmpeg.org/), for Bink 2 decoding.
 - [Lua](https://www.lua.org/), [libpng](http://www.libpng.org/pub/png/libpng.html) and
-  [libjpeg](https://www.ijg.org/).
+  [libjpeg](https://www.ijg.org/). On Linux also [libjpeg-turbo](https://libjpeg-turbo.org/),
+  [zlib-ng](https://github.com/zlib-ng/zlib-ng) and [PFFFT](https://bitbucket.org/jpommier/pffft).
 - [Capstone](https://www.capstone-engine.org/), the disassembler used by the recompiler.
 
 RS Re-ARMed's own code is MIT-licensed: see [LICENSE](LICENSE). Third-party components keep their own licences: see

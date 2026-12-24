@@ -179,6 +179,21 @@ What each test checks:
 
   On the Bazzite PC: 148,989 checks, 1,980 archives, 349 songs' files, 1,396 files in 7-Zip archives and 65 damaged
   archives.
+- **libpng, libjpeg and Lua** (not released): `make -C linux check`, with the image. `linux/test/libraries_test.c` asks
+  the game's own code first, then puts the libraries in its place as the program does, and asks the same at the same
+  addresses. It ends with what differed and by how much.
+  - 1,500 made-up PNGs and 600 JPEGs, one in five damaged, through the library's functions and through the game's own
+    Scaleform loaders. [The design](DESIGN.md#libraries) says where the two may differ.
+  - Any `.png` or `.jpg` file named after the image, in the game's own loaders. 25,271 PNGs and 2,036 JPEGs found on a PC
+    were tried so.
+  - 3,321 Lua scripts: what they return, their error or their compiled form has to be the same.
+  - Any `.lua` file named after the image, as it is and driven (`shims/game/test/lua_drive.h`): each function it leaves
+    behind is called, with stand-ins that answer for the engine, and what it did has to be the same to the last letter.
+    All 473 scripts of the game were tried so, 4,131 functions. They are the
+    `.lua` files in the `.7z` entries of the archives in `base/`, `guitarcade/`, `Update/` and beside them.
+  - Each of Lua's 106 interface functions, called from C, with everything it answers.
+
+  On the Bazzite PC: 14,675 checks.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -410,6 +425,11 @@ with the same saves.
 With those saves the tuner says the cable is unplugged, there and on x86-64. It does so with the made-up cable below and
 a tone played into it too. So `4500:delete,4800:delete` don't pass it. The profile's input is DIRECT CONNECT, with no
 input (Path/Input's "CURRENT INPUT: None"). [Into a song](#into-a-song-on-the-m1) sets it to the cable.
+
+**A song without any input** (2026-12-24, x86-64, the same saves): at the main menu Ctrl, Up four times, Down (INPUT),
+Left to DISCONNECTED, Esc. Return on the notice "Disconnected Mode". Then Learn a Song, its first song and Play Song,
+Return each, and Return at "Tune up!". The song plays, with no notes judged. The pause menu's Exit is five Downs away,
+the greyed rows included. Lessons and Guitarcade aren't offered in that mode.
 
 **With rearmed-mods** in the home's `mods/` (`RS_LOAD_MODS=1`, `RS_MODS_LOG=1` for its lines) and the saves'
 `RSMods.ini`. Its Autoload Last Used Profile presses Enter through the profiles itself. The keys

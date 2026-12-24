@@ -49,6 +49,8 @@ static void jpeg_enc_error(j_common_ptr c) {
   longjmp(jpeg_enc_jb, 1);
 }
 
+static int jpeg_gen_damaged;  // whether the last file written was damaged
+
 // Write file i into *out (malloc'd). Drives the shared RNG, so both tests must
 // call it in the same order. Returns the size (0 if the encoder refused).
 static inline size_t jpeg_gen_case(int i, uint8_t **out) {
@@ -105,6 +107,7 @@ static inline size_t jpeg_gen_case(int i, uint8_t **out) {
   free(pix);
   // Damage some: flip a byte, truncate, or drop a marker byte.
   uint32_t dmg = vec_next() % 10, pos = vec_next();
+  jpeg_gen_damaged = dmg <= 2;
   if (size > 4) {
     if (dmg == 0) mem[2 + pos % (size - 2)] ^= (uint8_t)(1 + vec_next() % 255);
     else if (dmg == 1) size = 2 + pos % (size - 2);

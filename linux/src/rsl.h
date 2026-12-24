@@ -125,8 +125,13 @@ void *rsl_shim_function(const char *library, const char *name);
 struct rc_ctx;
 // The game function at ADDRESS becomes a jump to NATIVE, an override as rc_ov.h has them. 0, or -1.
 int rsl_override(uint64_t address, void (*native)(struct rc_ctx *), const char *name);
+// The game function at ADDRESS becomes a jump to NATIVE, a function of the same C type (x86-64's alone). 0, or -1.
+int rsl_replace(uint64_t address, const void *native, const char *name);
+// The game's libpng, libjpeg and Lua (libraries.c; x86-64's alone), each but the ones a switch leaves the game's own:
+// a part of rsl_install_overrides. How many functions, or -1.
+int rsl_install_libraries(void);
 // The override modules this build has (`online`: the game stays offline; the built-in fixes' replaced
-// functions). How many functions, or -1.
+// functions; the libraries). How many functions, or -1.
 int rsl_install_overrides(void);
 // A hook point (rc_hook.h) at the function at ADDRESS, with the index rc_hook.c knows it by. 0, or -1.
 int rsl_hook_point(uint64_t address, int index, const char *name);

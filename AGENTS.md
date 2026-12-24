@@ -39,10 +39,11 @@ Shared: the recompiler (`tools/ws7/recomp`, 64-bit and 32-bit PE front ends,
 [docs/recompiler](docs/recompiler/README.md)), whose runtime Linux compiles too; the renderer (`shims/opengl`,
 libRSOpenGL with its Metal backend; Learn & Play's D3D9 layer draws through it, and Linux has its OpenGL path); the
 shader corpus tools (`tools/metal`, the Mac and Learn & Play's); CoreAudio (`shims/coreaudio`; Linux takes its guitar
-input, `rs_audio_input.c`); the offline Steam behaviour (`shims/steam/src`, which Learn & Play's Steam face and Linux
-compile); the mod loader and its ABI (`tools/ws7/recomp/runtime/rc_mods.c`, `rc_mod.h`); the built-in fixes the games
-do the same way (`tools/ws7/recomp/overrides/mods/mods_shared.c`, `framerate.c`; Linux compiles every built-in fix of
-the Mac's); the installer app (`tools/installer`, the Mac and Learn & Play's; Linux has `linux/install`); the
+input, `rs_audio_input.c`); the videos' library over FFmpeg (`shims/bink`: the Mac game's on the Mac, and Learn &
+Play's on Linux); the offline Steam behaviour (`shims/steam/src`, which Learn & Play's Steam face and Linux compile);
+the mod loader and its ABI (`tools/ws7/recomp/runtime/rc_mods.c`, `rc_mod.h`); the built-in fixes the games do the same
+way (`tools/ws7/recomp/overrides/mods/mods_shared.c`, `framerate.c`; Linux compiles every built-in fix of the Mac's);
+the installer app (`tools/installer`, the Mac and Learn & Play's; Linux has `linux/install`); the
 iPhone and iPad app (`ios/`: one app shell and one build and deploy for either game, the Mac and Learn & Play's); the
 game-file copy (`tools/play-native/gamefiles.py`, all three) and the per-game tables (`tools/targets`, all
 three).
@@ -338,9 +339,10 @@ Code's `/release` follows them.
 - Learn & Play: `tools/play-native/learn-play.sh`, or by hand per [win-x86/README.md](win-x86/README.md).
   Translating the game takes 15-25 minutes; run long builds in the background.
 - Linux, on Linux alone (x86-64 or arm64): [docs/linux/INSTALL.md](docs/linux/details/INSTALL.md#build-by-hand).
-  `make -C linux all` builds the program into `build/linux`, `make -C linux gl` the renderer's and Cg's libraries (the
-  videos' is the game's own); `linux/install/container-build.sh` (`container-build.sh aarch64` for arm64) builds the
-  AppImage in a container of Ubuntu 22.04, and `linux/install/build-from-git.sh` does the whole of it from git. None of
+  `make -C linux all` builds the program into `build/linux`, with the library of Learn & Play's videos (the Mac game's
+  is the game's own), and `make -C linux gl` the renderer's and Cg's libraries;
+  `linux/install/container-build.sh` (`container-build.sh aarch64` for arm64) builds the AppImage in a container of
+  Ubuntu 22.04, and `linux/install/build-from-git.sh` does the whole of it from git. None of
   these builds has anything of a game in it. On x86-64 the Mac game is not translated: its code runs as it is. Learn &
   Play, and the Mac game on arm64, are translated and compiled on the player's PC by the installer's setup
   (`linux/install/rs_lp.py`, `rs_mac.py`).

@@ -1829,6 +1829,18 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     ([Windows design](../windows/DESIGN.md#d3dx)), and by the pictures of the same routes with each, a Guitarcade game
     among them ([Windows testing](../windows/TESTING.md#d3dx)).
   - A multiplication of two matrices takes 24 ns instead of 200. A song makes about 20,000 a second.
+- **2026-12-24, Learn & Play's videos are native** (new, not released). The build no longer translates `bink2w32.dll`:
+  the Mac edition's library plays the videos, over FFmpeg's decoder ([design](../windows/DESIGN.md#video-bink)).
+  - **FFmpeg's Bink 2 patch was not close enough.** Its pictures were about 41 dB from the DLL's, and drifted as a video
+    went on. A second patch, ours, has what was missing, found by comparing what the two decoders make. Now each of the
+    301,688 frames of the game's 394 videos is the DLL's, bit for bit.
+  - **Found on the way**: two videos, the credits among them, end the game where the DLL is translated, in 1.24.0 too.
+    The translation of a jump table lacks three of its cases
+    ([the Windows plan](../windows/details/PLAN.md#open-issues)).
+  - **Played**: the credits, and two lessons' videos: one to its end, one paused, resumed and left.
+  - **With all three DLLs out**, D3DX's two and this one, the whole setup ran from the AppImage in a copy of a home
+    ([how long](details/PERFORMANCE.md#learn--plays-route)). On an install of 1.24.0 the new AppImage started, then with
+    the DLLs switched on again, then 1.24.0 once more: each linked its own program in 2 seconds.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

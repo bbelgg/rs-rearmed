@@ -331,6 +331,8 @@ worked out from the numbers above, not run on one.
 - **`LP_NATIVE_MEM=0`** (at run time): the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` run translated.
 - **`LP_NATIVE_FMT=0`** (at run time): the CRT's string formatting (`_vsnprintf`, `sprintf` and the like) runs
   translated. Native formatting takes about a third off the pause of a profile save.
+- **`LP_NATIVE_BINK=0`** (at run time, on Linux, in a program that has the DLL): the videos by the translated
+  `bink2w32.dll` ([DESIGN.md](../DESIGN.md#video-bink)).
 - **`LP_NATIVE_ZLIB=0`** (at run time): the game's `compress2` runs translated.
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the first runs the game's JSON translated, the second
   its allocator and small string. The menus' pauses are then three to five times as long

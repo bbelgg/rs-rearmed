@@ -136,6 +136,10 @@ int w32_crt_plain(void);  // 1: the formatting is native, in the "C" locale
 int w32_crt_format(char *t, size_t n, uint32_t fmt, uint32_t ap);  // no terminating 0; its length, up to n
 int w32_crt_fixed6(double x, char *t);                             // "%f", up to 1001 characters
 
+// 1 when the videos can be played natively (win32_bink.c): libRSBink is beside the program. The game's bink2w32 imports are
+// this seam's where the DLL isn't mapped (native_bink in lp_main.c)
+int w32_bink_native(void);
+
 // Debug output (LP_LOG): 0 quiet, 1 first call of each import, 2 every call
 extern int w32_log;
 

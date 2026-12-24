@@ -434,7 +434,7 @@ MODULES = [
 # The DLLs that native code of the program stands in for (win-x86/shims), each with the switch that has it translated and
 # linked in all the same, to compare the two. On Linux alone so far: the Mac's build has every DLL until the native code
 # has been run there (docs/windows/details/PLAN.md).
-NATIVE = {"d3dx9_42": "LP_BUILD_D3DX", "d3dcompiler_42": "LP_BUILD_D3DX"}
+NATIVE = {"d3dx9_42": "LP_BUILD_D3DX", "d3dcompiler_42": "LP_BUILD_D3DX", "bink2w32": "LP_BUILD_BINK"}
 
 
 def translated(name):
@@ -597,8 +597,8 @@ class Builder:
         for name, file, base in modules():
             if file and not find_case(self.dlls, file):
                 raise BuildError("no %s in %s (lp_install.py redist)" % (file, self.dlls))
-        if not find_case(self.game, "bink2w32.dll"):
-            raise BuildError("no bink2w32.dll in the game folder %s" % self.game)
+            if not file and not find_case(self.game, "bink2w32.dll"):
+                raise BuildError("no bink2w32.dll in the game folder %s" % self.game)
 
     def stage_dlls(self):
         """WORK/modules/in/<name>.dll: the DLL images the translation reads and the game maps at run time."""

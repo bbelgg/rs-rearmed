@@ -195,7 +195,7 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
 4. **The build.** The code is translated to C, compiled with the PC's clang, else its gcc, and linked with the
    AppImage's part of the program.
    - The first build takes the longest: about 30 minutes with gcc on a 6-core PC.
-   - It needs about 2 GB. About 900 MB of that stays: the program, and what later builds and relinks use.
+   - It needs about 2 GB. About 600 MB of that stays: the program, and what later builds and relinks use.
    - **Close**, then **Stop and Close**, ends it. The next Install goes on from there.
 5. **The install.** The program goes in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu,
    when **Add the game to the applications menu** is on.
@@ -294,9 +294,10 @@ out is built on an old system: a container of Ubuntu 22.04 (podman, else docker)
 - The container is `linux/install/Containerfile`: glibc 2.35, with SDL 3.4.20 built from its source.
 - The script runs the build and its tests there (`make … all gl check appimage`). It says which C library the result
   asks for.
-- The first run needs the network. It downloads the base image, its packages, SDL 3's source, zlib-ng's source, and
-  appimagetool with its runtime. The last four are fixed releases, each checked against its SHA-256.
-- The AppImage is about 3 MB.
+- The first run needs the network. It downloads the base image, its packages, SDL 3's, zlib-ng's and FFmpeg's sources,
+  and appimagetool with its runtime. The last five are fixed releases, each checked against its SHA-256.
+- The AppImage is about 5 MB. FFmpeg's source and its two patches are left beside it, to be handed out with it
+  ([why](../../../THIRD_PARTY_NOTICES.md#ffmpeg-712--bink-2-decoder)).
 
 ### 3. The build on the system at hand
 
@@ -311,7 +312,7 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 
 | Target | Needs |
 |---|---|
-| `all` | A C and C++ compiler, `make`, Python 3 and `curl`. zlib-ng's source is downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
+| `all` | A C and C++ compiler, `make`, Python 3, `curl`, `patch` and `xz`. zlib-ng's and FFmpeg's sources are downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
 | `gl` | OpenGL's and EGL's headers |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
 

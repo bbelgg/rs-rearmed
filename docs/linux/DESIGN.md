@@ -955,8 +955,14 @@ game's side would be as on the Mac: the hook point `ak_set_rtpc_name` is written
 
 The game plays its videos with Bink 2: the lessons' videos, the calibration's, and the menus' help. The intro's logos
 aren't Bink. On Linux it plays them with its own library, RAD's `libBink2Macx64.dylib` from its folder. That is x86-64
-code like the game's, as Learn & Play plays them with its own `bink2w32.dll`. The Mac edition, on arm64, has
-`shims/bink` over FFmpeg instead.
+code like the game's. The Mac edition, on arm64, has `shims/bink` over FFmpeg instead.
+
+**Learn & Play's videos** (not released) are played by that Mac library, built for Linux as `libRSBink.so`, in the place
+of the game's `bink2w32.dll` ([Windows design](../windows/DESIGN.md#video-bink)). The AppImage carries it, for x86-64
+and arm64, and the setup puts it beside the program in `learn-play/image`. It is a library of its own because
+FFmpeg is LGPL: a player can replace it ([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)).
+
+**The Mac game's**:
 
 The setup copies the library beside the image (`<home>/image/`). A start copies it there from the Mac game's folder
 when an older setup left none. The loader loads it before the image's binds ([Runtime](#runtime)). Its exported
@@ -1334,7 +1340,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     Each sound server's module goes in where its headers are.
   - `gl` builds `libRSSystemGL.so`, `libRSOpenGL.so` and `libCg.so`.
   - `check`, `check-steam` and `check-gl` run the tests ([TESTING.md](TESTING.md)).
-  - Nothing is built for the videos.
+  - `bink`, a part of the first, builds `libRSBink.so`, for Learn & Play's videos ([Video](#video-bink)): FFmpeg's
+    source, downloaded once and checked against its SHA-256, with two patches. It takes under a minute.
   - The program is linked with `-rdynamic`, and finds its libraries beside it (`$ORIGIN`).
 - **The AppImage.** `make -C linux appdir` lays it out:
   - the program and its libraries in `usr/lib/rs-rearmed`, with the build system's SDL 3, the one library a system may
@@ -1347,29 +1354,9 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     so in a window when there is none.
 
   `make -C linux appimage` packs it with appimagetool 1.9.1 and the type 2 runtime of 2025-11-08. Each is downloaded
-  once, and checked against its SHA-256. The AppImage carries no FFmpeg and nothing of the game's: the videos' library
-  comes from the player's copy. The system's C library, libstdc++, OpenGL and sound servers are used, not carried.
-- **Third-party mods…** (`install/rs_mods.py`, and `ModsPage` in `install/rs_gui.py`): the Mac installer's page, with
-  its rules and its list ([Mac design](../mac/DESIGN.md#installer-and-build)). What differs here:
-  - The signature is checked with the `openssl` program. That needs OpenSSL 3; an older one gets a message, and no
-    install.
-  - The mod's app is an AppImage, for the PC's processor. Once its size and SHA-256 are right, it is run from a
-    temporary folder with `--install --home <home>`, then `--menu`. That keeps a copy of it in the data folder
-    (`app_linux` in the list) and puts it in the applications menu. When the first fails, the menu's copy is as it was.
-  - The kept copy's version is the `X-AppImage-Version` of its desktop entry. The AppImage's own runtime takes that out
-    (`--appimage-extract`), and nothing of the app starts.
-  - For those two, the app unpacks itself instead of being mounted, so they need no FUSE. It does so in the download's
-    own folder (`TMPDIR`), never in `/tmp`: the folder it would make there has a name anyone can work out, and it runs
-    the files it finds in it. So another user of the PC could have put theirs there first.
-  - **Open** mounts it where there is FUSE (`/dev/fuse` and `fusermount`), else unpacks it in a folder of its own. It is
-    told this home (`RS_NATIVE_HOME`). The mod's own menu entry opens the usual home.
-  - The mod's app may be open during an update: its file is replaced by a rename, and the open one goes on.
-  - `needs` is compared with this AppImage's version: both games start with it.
-  - An update is offered in the window's box, not in a dialog, once the box says nothing else.
-  - A mod the game starts without is asked about in a dialog, at the window's start and after an install.
-  - **Remove** puts the library in the desktop's trash (`gio trash`). Where there is none, it stays beside itself as
-    `NAME.so.removed`, which the game doesn't load.
-  - `rs_install.py mods`, `mods --install NAME` and `mods --remove NAME` do the same from a terminal.
+  once, and checked against its SHA-256. The AppImage carries nothing of the game's: the library of the Mac game's
+  videos comes from the player's copy. It carries FFmpeg in `libRSBink.so`, whose source and patches are left beside it
+  for a release to offer. The system's C library, libstdc++, OpenGL and sound servers are used, not carried.
 - **The container build** (`install/container-build.sh`, podman or docker). It uses Ubuntu 22.04, with SDL 3 built
   from its source (checked against its SHA-256), and the headers of ALSA, PipeWire, PulseAudio, JACK, OpenGL and EGL.
   So the AppImage runs on glibc 2.35 and newer. It writes `build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage`,
@@ -1531,10 +1518,10 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     6. the code image, unpacked with the seed (`RS_LP_SEED` at the AppImage's build, never in git)
     7. the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`)
   - **The DLLs with native code in their place** (`NATIVE` in `win-x86/install/lp_build.py`; new, not released) are not
-    downloaded, translated or linked: D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)). `LP_BUILD_D3DX=1`, set for
-    the setup, puts them in, to compare the two.
-    - A program that an earlier version built keeps its DLLs when it is linked again. So `LP_NATIVE_D3DX=0` works there,
-      and so does going back to that version.
+    downloaded, translated or linked: D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)) and `bink2w32.dll`
+    ([Video](#video-bink)). `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1`, set for the setup, put them in, to compare the two.
+    - A program that an earlier version built keeps its DLLs when it is linked again. So `LP_NATIVE_D3DX=0` and
+      `LP_NATIVE_BINK=0` work there, and so does going back to that version.
     - **Install Again** deletes them. An earlier version then asks for a build of its own (the build's key says so:
       `abi_key`).
   - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc, with its jobs by the free memory. Else it

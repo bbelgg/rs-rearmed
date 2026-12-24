@@ -5,6 +5,7 @@
 #   make -C linux check-lp-d3dx     the native D3DX (win32_d3dx*.c) on a made-up effect. make check runs it too
 #   make -C linux check-lp-program  the program linked with no game (lp/test/lp_nogame.c): its start, the network guard
 #                           and its filter first; and the names a mod looks up in it. make check runs it
+#   make -C linux check-lp-bink  the videos, played through the game's bink2w32 imports. make check runs it
 #   make -C linux check-lp-menu     Adv Display Settings' rows, the native half's against the overlay's. make check runs
 #                           it too
 #   make -C linux lp-check  those two and the window's test, which needs a graphics driver
@@ -18,6 +19,7 @@
 # would never be pulled in from one. Its sound is LP_SOUND_OBJ (linux/Makefile): the audio layer, its host on this
 # edition's sound and what that takes of the Darwin layer; where there is no ALSA to build with, lp_nosound.c.
 ifneq ($(SDL_LIBS),)
+OBJCOPY ?= objcopy
 LPO = $(OUT)/lp
 LPDIR = $(OUT)/learn-play
 LP_TGT = $(LPO)/target
@@ -54,7 +56,7 @@ $(LP_TGT)/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/win-x86/*
 $(LP_TGT)/rc_target.c: $(LP_TGT)/rc_target_names.h
 $(LPO)/overlay_text.o: LP_CFLAGS += $(TEXT_CFLAGS)
 LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/gl_pass.h \
-    $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h)
+    $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h) $(BINK)/bink2_abi.h
 # (rsp_overlay.c keeps Apple's form of two calls, which libRSOpenGL has, as on the Mac: the overlay draws into the back
 # buffer at Present with the game's own OpenGL, and the program has no system library of OpenGL's)
 $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h
@@ -231,5 +233,17 @@ check-lp-d3dx:
 	ASAN_OPTIONS=detect_leaks=0 $(LPO)/shims/test_d3dx
 check: check-lp-d3dx
 
-.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize check-lp-d3dx
+# The videos, as the game plays them through its bink2w32 imports (win-x86/shims/win32_bink.c), without the game: the
+# made-up ones (shims/bink/test/made_up.py), read by a reader of the test's own. The probe is the program's objects with
+# its own main; with the DLL's translation too it compares the two players (win-x86/bink/tests/build.sh)
+$(LPO)/lp-host-nomain.o: $(LPDIR)/lp-host.o
+	$(OBJCOPY) --redefine-sym main=lp_program_main $< $@
+$(LPO)/bink_probe $(LPO)/bink_probe_dll: $(LP)/bink/tests/bink_probe.c $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(OUT)/libRSBink.so | gl
+	$(CC) $(LP_CFLAGS) -pie -rdynamic -o $@ $< $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(BINK_PROBE_DLL) -L$(OUT) -lRSOpenGL \
+	    -l:libSDL3.so.0 $(if $(LP_SOUND_OBJ),-l:libasound.so.2) -l:libstdc++.so.6 -lz -ldl -lm -pthread -Wl,-rpath,'$$ORIGIN/..'
+check-lp-bink: $(LPO)/bink_probe
+	$(PYTHON) -I $(BINK)/test/made_up.py $(LPO)/bink_probe -hash -
+check: check-lp-bink
+
+.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize check-lp-d3dx check-lp-bink
 endif

@@ -90,3 +90,8 @@ empties this file. -->
 - **Learn & Play on Linux sets up a quarter faster**: in about 30 minutes instead of 40 on a 6-core PC. Microsoft's D3DX
   is no longer downloaded, translated and compiled: this project's own code does its work. A game that is set up already
   takes it at its next start.
+  and the game's video library are no longer translated and compiled on your PC: open code does their work, this
+  project's own and FFmpeg's. A game that is set up already takes it at its next start.
+- **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
+- **The Mac game's videos on the Mac look as they were made.** The picture drifted as a video went on, and half a second
+  of the sound near its start was missing.

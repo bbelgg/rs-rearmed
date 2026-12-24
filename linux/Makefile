@@ -306,9 +306,9 @@ $(OUT)/shell/rsp_%.o: $(PLATFORM)/src/rsp_%.c $(wildcard $(PLATFORM)/include/*.h
 endif
 
 ifeq ($(ARCH),x86_64)
-all: $(OUT)/rs-rearmed $(OUT)/libsteam_api.so $(AUDIO_MODULES)
+all: $(OUT)/rs-rearmed $(OUT)/libsteam_api.so $(OUT)/libRSBink.so $(AUDIO_MODULES)
 else
-all: lp $(AUDIO_MODULES)
+all: lp $(OUT)/libRSBink.so $(AUDIO_MODULES)
 endif
 
 # The renderer's libraries need OpenGL's and EGL's headers (on Bazzite: in a distrobox): `make -C linux gl`.
@@ -376,8 +376,34 @@ OGL_SRC = $(OGL)/src/rsgl.c $(OGL)/src/gltrace.c $(OGL)/src/rs_gfx.c $(OGL)/src/
 $(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(GLDIR)/gl_api.inc $(GLDIR)/gl_enums.inc $(OUT)/shims/compat.o
 	$(CC) -std=gnu11 $(GL_CFLAGS) -shared -o $@ $(OGL_SRC) $(GLDIR)/rsmtl_stubs.c $(OUT)/shims/compat.o -ldl -lm -pthread
 
-# --- videos: none of ours. The game's own Bink library, RAD's libBink2Macx64.dylib, is loaded beside the image
-# (src/loader.c), and the setup copies it there from the game's folder: nothing of it is built or packaged here.
+# --- videos: Learn & Play's Bink library, libRSBink.so (win-x86/shims/win32_bink.c opens it): the Mac edition's
+# (shims/bink), over the same FFmpeg with the same patches, a library of its own as FFmpeg's licence asks. Its build
+# downloads FFmpeg's source, checked against its SHA-256: under a minute the first time.
+# The Mac game's videos need nothing of it: its own Bink library, RAD's libBink2Macx64.dylib, is loaded beside the image
+# (src/loader.c), and the setup copies it there from the game's folder.
+BINK = ../shims/bink
+FFMPEG = $(OUT)/ffmpeg/linux-$(ARCH)
+FFMPEG_VERSION := $(shell sed -n 's/^version=//p' $(BINK)/build-ffmpeg.sh)
+$(FFMPEG)/lib/libavcodec.a: $(BINK)/build-ffmpeg.sh $(wildcard $(BINK)/third_party/*.patch)
+	CC="$(CC)" $(BINK)/build-ffmpeg.sh $(OUT)/ffmpeg linux-$(ARCH)
+# (only Bink's functions are exported, as from the Mac's library: exports.txt has the same names with an underscore)
+$(OUT)/ffmpeg/bink.map: $(BINK)/exports.txt
+	@mkdir -p $(OUT)/ffmpeg
+	sed -n 's/^_\(.*\)/\1;/p' $< | { echo '{ global:'; cat; echo 'local: *; };'; } > $@
+BINK_LINK = $(FFMPEG)/lib/libavformat.a $(FFMPEG)/lib/libavcodec.a $(FFMPEG)/lib/libavutil.a $(OUT)/shims/compat.o -lm -pthread
+$(OUT)/libRSBink.so: $(BINK)/bink_shim.c $(BINK)/bink2_abi.h $(FFMPEG)/lib/libavcodec.a $(OUT)/ffmpeg/bink.map $(OUT)/shims/compat.o
+	$(CC) -std=gnu11 -O3 -g -fPIC -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
+	    -I$(FFMPEG)/include -shared -o $@ $< -Wl,--version-script=$(OUT)/ffmpeg/bink.map -Wl,-Bsymbolic -Wl,--exclude-libs,ALL \
+	    $(BINK_LINK)
+bink: $(OUT)/libRSBink.so
+# The library as the Mac game's face of it is used (shims/bink/test/bink_play.c), over videos made of nothing whose
+# pictures RAD's own decoder is known to make (made_up.py). check-lp-bink (lp/lp.mk) is Learn & Play's face
+$(OUT)/bink_play: $(BINK)/test/bink_play.c $(BINK)/bink2_abi.h $(OUT)/libRSBink.so
+	$(CC) -std=gnu11 -O2 -g -Wall -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(BINK) -o $@ $< $(OUT)/shims/compat.o \
+	    -L$(OUT) -lRSBink -Wl,-rpath,'$$ORIGIN'
+check-bink: $(OUT)/bink_play
+	$(PYTHON) -I $(BINK)/test/made_up.py $(OUT)/bink_play --io --hash
+check: check-bink
 
 # Only the Cg API is exported, as the Mac's library exports it (cg.exports: the same names with an underscore).
 $(GLDIR)/cg.map: $(CGS)/cg.exports
@@ -671,7 +697,7 @@ APP_VERSION := $(shell cat ../VERSION)
 # The commit built, in the package's BUILD (the installer and the logs say it after the version): container-build.sh
 # passes it, as the build container has no git; a build from a checkout finds it itself.
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
-APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
+APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so libRSBink.so $(notdir $(AUDIO_MODULES))
 # On arm64 the AppImage carries, in the program's place, the Mac game's part (mac.mk's mac-game/: mac-host.o,
 # mac-link.sh, libz.a, modules.txt, protos.json) and its build (install/mac_build_linux.py, install/rs_mac.py): its setup
 # builds the Mac game's program on the PC, as Learn & Play's is built. MAC_GAME=0 (or empty) leaves them out, and the
@@ -727,6 +753,7 @@ endif
 	    install/rs_mods.py install/lp_driver.py \
 	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
+	install -m 644 $(OUT)/ffmpeg/src/ffmpeg-$(FFMPEG_VERSION)-linux-$(ARCH)/COPYING.LGPLv2.1 $(APPSHARE)/  # (FFmpeg's, in libRSBink.so)
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py \
 	    ../tools/play-native/bank_players.py ../tools/play-native/psarc_key.py $(APPSHARE)/tools/play-native/
@@ -745,13 +772,17 @@ endif
 	ln -s rs-rearmed.svg $(APPDIR)/.DirIcon
 	ln -s usr/bin/rs-rearmed $(APPDIR)/AppRun
 
+# Beside the AppImage, the source of the FFmpeg in its libRSBink.so, as the LGPL asks: FFmpeg's release and the two
+# patches, to publish with it (THIRD_PARTY_NOTICES.md); the build and the library's own source are this repository's.
 appimage: appdir
+	cp $(OUT)/ffmpeg/src/ffmpeg-$(FFMPEG_VERSION).tar.xz $(BINK)/third_party/ffmpeg-bink2.patch \
+	    $(BINK)/third_party/ffmpeg-bink2-exact.patch $(OUT)/
 	$(EMULATED_ENV)sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-$(ARCH).AppImage $(OUT)/appimagetool $(ARCH)
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
-.PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
+.PHONY: all gl bink check-bink check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

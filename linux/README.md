@@ -55,9 +55,9 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `all`: `rs-rearmed`, `libsteam_api.so` and the audio modules
   - `gl`: `libRSSystemGL.so`, `libRSOpenGL.so` and `libCg.so`
   - `check`, `check-steam`, `check-gl`: the tests
+  - `bink`, a part of `all`: `libRSBink.so`, which plays Learn & Play's videos (`shims/bink`, over an FFmpeg it
+    downloads and builds once). The Mac game's own Bink library plays that game's.
   - `appdir`, `appimage`, `clean`
-
-  Nothing is built for the videos: the game's own Bink library plays them.
 
   For arm64 it builds Learn & Play's part and the Mac game's program without the game (`mac`). `check` then runs what of
   the tests is arm64's. The compiler's architecture decides, a cross compiler's too.
@@ -160,9 +160,10 @@ The build compiles these from the shared tree, unchanged:
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)
 - `shims/steam`, `shims/opengl` and `shims/cg`
+- `shims/bink`, over FFmpeg, for Learn & Play's videos (`libRSBink.so`)
 
-It doesn't compile `shims/bink`, the Mac edition's FFmpeg in place of RAD's library. x86-64 Linux runs RAD's library
-as it runs the game's own code, and arm64 Linux translates it with the game.
+The Mac game's videos are RAD's library's, from the player's copy of the game. x86-64 Linux runs it as it runs the
+game's own code, and arm64 Linux translates it with the game.
 
 ## Build and run
 

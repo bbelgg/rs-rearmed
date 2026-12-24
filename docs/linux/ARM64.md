@@ -773,8 +773,8 @@ Choices inside the layer, to settle with a guitar in hand:
 
 The game's own Bink library plays the videos, as on x86-64 ([DESIGN.md](DESIGN.md#video-bink)). It is x86-64 code,
 `libBink2Macx64.dylib` in the player's Mac game. So the build translates it beside the game, as Learn & Play translates
-`bink2w32.dll`. Nothing new is shipped or downloaded. (The Mac edition has FFmpeg with a Bink 2 patch instead,
-`shims/bink`. The Linux edition had it too, and dropped it.)
+`bink2w32.dll` on the Mac. Nothing new is shipped or downloaded. (The Mac edition has FFmpeg with a Bink 2 patch instead,
+`shims/bink`. The Linux edition's Learn & Play has it too, not released: [DESIGN.md](DESIGN.md#video-bink).)
 
 **How it works**
 
@@ -812,6 +812,11 @@ the M1; [how](TESTING.md#the-games-videos-on-arm64)):
 | The game's own translation | not touched: the same C, the same keys |
 
 Not done yet: a video's sound heard on arm64, and one played with mods loaded.
+
+**The other way**: the AppImage has a video library of its own by now, `libRSBink.so`, for Learn & Play
+([DESIGN.md](DESIGN.md#video-bink)). It has the Mac game's 16 functions too, so this game could use it, with nothing of
+RAD's to translate. Its pictures are those of Learn & Play's DLL, which RAD's Mac library doesn't quite make
+([Mac design](../mac/DESIGN.md#video-bink)). Not started, and its speed on arm64 is not measured.
 
 **What it costs**
 

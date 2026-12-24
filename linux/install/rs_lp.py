@@ -20,7 +20,7 @@ What it makes in learn-play/ of the home, as the Mac's ~/Library/Application Sup
 
     game/        the copy of the game files (game-dir names it), custom songs in game/dlc
     image/       rs2014_lp, the program, with what it runs beside it: lp_game.exe (the code image), dlls/, and the
-                 AppImage's libraries (libRSOpenGL.so, SDL 3, the sound servers' modules)
+                 AppImage's libraries (libRSOpenGL.so, libRSBink.so, SDL 3, the sound servers' modules)
     userdata/    Rocksmith.ini and the game's other writes; steam/ the saves, started from Steam's
     logs/        last-run.log and previous-run.log, kept by the start (run_log), on a terminal as well
     build/       the build's files (win-x86/: lp/, dlls/, image/, venv/), the translation kept for a relink and a rerun
@@ -50,8 +50,8 @@ APP_ID = "rs-rearmed-learn-play"  # the window's (SDL_APP_ID), the menu entry's 
 HOST_PART = "lp-host.o"  # the program's part the AppImage carries, which the translated game is linked with
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD_DIR put it elsewhere (build_dir)
-LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libSDL3.so.0")  # and libRSAudio*.so
-KEEPS = 900 << 20  # what stays after a build, measured with gcc on x86-64: image/ 253 MB, build/ 608 MB
+LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
+KEEPS = 600 << 20  # what stays after a build, measured with gcc on x86-64: image/ 160 MB, build/ 412 MB
 
 # The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, or arm64 Linux on
 # an arm64 PC, each checked by its SHA-256 and unpacked into a Python environment of the build's own: no pip, which a

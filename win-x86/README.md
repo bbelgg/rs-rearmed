@@ -12,7 +12,7 @@ uses the 32-bit front end of the ws7 recompiler (`tools/ws7/recomp`, PE mode). T
 ## Architecture
 
 ```
-game image (image/lp_image.py, unpack/ or a harvest)    msvcr100 / msvcp100 / d3dx9_42 / D3DCompiler_42 / bink2w32
+game image (image/lp_image.py, unpack/ or a harvest)    msvcr100 / msvcp100; on the Mac d3dx9_42 / D3DCompiler_42 / bink2w32
         |  gen_image_pe.py (--wrappers, --target, --skip)    |  gen_image_pe.py --module NAME
         v                                                    v
    game/obj/libgame_rc.a                           modules/NAME/obj/libgame_rc.a
@@ -30,8 +30,9 @@ At run time `rs2014_lp`:
 3. starts the DLLs (DllMain);
 4. calls the game's entry point on a thread with a large host stack.
 
-An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`). On Linux that is d3dx9_42
-too: neither it nor D3DCompiler_42 is in the build (`LP_BUILD_D3DX=1` puts them in).
+An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`). On Linux those are D3DX's and
+Bink's too: d3dx9_42, D3DCompiler_42 and bink2w32 are not in the build (`LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` put them
+in).
 
 ## Components
 
@@ -56,7 +57,9 @@ too: neither it nor D3DCompiler_42 is in the build (`LP_BUILD_D3DX=1` puts them 
   - `win32_user32.c`: user32.
   - `win32_input.c`: keyboard and mouse from the host window.
   - `win32_net.c`: ws2_32, iphlpapi and wininet, all offline.
-  - `win32_misc.c`: advapi32, ole32, shell32, winmm, setupapi, rpcrt4, dinput8, xinput1_3, gdi32 and bink2w32.
+  - `win32_misc.c`: advapi32, ole32, shell32, winmm, setupapi, rpcrt4, dinput8, xinput1_3 and gdi32.
+  - `win32_bink.c`: bink2w32, the videos, over the Mac edition's Bink library (`shims/bink`). Linux's, where the DLL is
+    not translated.
   - `win32_d3d9.c` and `d3d9/`: Direct3D 9 on libRSOpenGL.
   - `win32_d3dx.c` and `win32_d3dx_effect.c`: D3DX, native.
   - `win32_overrides.c`: native replacements of game functions. These are the built-in fixes only this edition

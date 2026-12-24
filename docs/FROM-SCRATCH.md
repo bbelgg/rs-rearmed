@@ -135,7 +135,8 @@ as `base + (uint32_t)addr`. Everything the guest points at lives inside it. Then
   reimplementing them: the game relies on their exact data layouts. Take Microsoft's from the user's own Steam
   redistributables or from Microsoft's installers, and `bink2w32.dll` from the game folder. Load each at a fixed base,
   rebase any that collide, and run `DllMain` in dependency order. The game uses so little of D3DX that its two DLLs can
-  be written instead ([what it uses](windows/DESIGN.md#d3dx)).
+  be written instead ([what it uses](windows/DESIGN.md#d3dx)), and FFmpeg's decoder can take the place of `bink2w32.dll`
+  ([the videos](windows/DESIGN.md#video-bink)).
 - Implement the part of Win32 that the game and those DLLs call: kernel32, user32, gdi32, ole32, dinput8, avrt and a
   handful more, on POSIX and Cocoa. Route unknown imports to a by-name dispatcher that logs and fails. Report Windows
   6.x. COM objects are guest vtables of host function cells. The game quits without a DirectInput keyboard, so wire

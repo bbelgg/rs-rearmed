@@ -394,12 +394,16 @@ RULES = {
     "shims/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
     "shims/steam/": rule([MAC], build=[MAC], run=[MAC], suites=["steam"]),
     "shims/cg/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.cg"]),
-    "shims/bink/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink"]),
+    # (Learn & Play's videos on Linux are this library's too, libRSBink.so: linux/Makefile, whose make check decodes the
+    # made-up videos with it)
+    "shims/bink/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.bink"]),
+    "shims/bink/CMakeLists.txt": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink"]),
     # (its download of FFmpeg's source: linux/test_downloads.py)
-    "shims/bink/build-ffmpeg.sh": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink", "linux"]),
+    "shims/bink/build-ffmpeg.sh": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.bink", "linux"]),
+    "shims/bink/test/": rule([MAC], build=MAC_GAME, suites=["ct.bink"]),
     "shims/game/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.game"]),
     # (and the Mac game's two: what Linux's program builds of them, linux/Makefile: Cg whole, the AES and the online
-    # stub of the game libraries, and the tests its make check runs; not Bink, which is the game's own library there)
+    # stub of the game libraries, and the tests its make check runs)
     "shims/cg/src/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.cg"]),
     "shims/cg/tests/render_test.c": rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.cg"]),
     **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game"])
@@ -467,6 +471,8 @@ RULES = {
     # installer's Learn & Play page is held to: linux/install/rs_settings.py)
     "win-x86/app/lp_settings.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.screen", "settings", "linux"]),
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
+    # (make -C linux check-lp-bink plays the made-up videos with it)
+    "win-x86/bink/tests/bink_probe.c": rule(build=[LINUX], suites=["lp.shims"]),
     # (make -C linux check-d3d9 and lp-check)
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/test/lp_screen_test.c": rule(build=[LINUX], suites=["lp.screen"]),

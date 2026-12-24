@@ -45,6 +45,7 @@ make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's Ope
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
 make -C linux check-lp-d3dx    # Learn & Play's native D3DX on a made-up effect (not released; also in check)
+make -C linux check-bink check-lp-bink   # the videos' library, as each game uses it (not released; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 make -C linux check-lp-resize  # Learn & Play's window size as its resolution, at the start (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
@@ -187,6 +188,9 @@ What each test checks:
   runtime it links. It runs on the renderer's OpenGL backend with every call checked for an OpenGL error, and again with
   anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It draws as
   `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display.
+- **The videos' library** (not released): `make -C linux check-bink check-lp-bink`, also in `check`. They decode nine
+  videos made up on the spot, by the Mac game's functions and by Learn & Play's, and compare every picture's hash with
+  the one RAD's DLL gave ([Windows testing](../windows/TESTING.md#tests-in-the-repository)).
 - **Learn & Play's audio layer** (new in 1.24.0): `make -C linux check-lp-audio`, also in `check`. It is the layer's test
   (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`).
   - It runs first with no sound system: the output on the layer's clock, and a 44.1 kHz render refused.
@@ -774,8 +778,8 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   `build/linux/rs-rearmed`, and a packaged one takes its own. So the switch is for a build in another folder
   (`OUT=DIR`, `build/linux-release`), or for the AppImage's setup starting a build of the tree.
 
-  The program finds its libraries beside it: `make -C linux all gl` builds what a run needs. The videos' library is
-  the game's own, beside the image. The setup or a start copies it there. For the program alone, copy
+  The program finds its libraries beside it: `make -C linux all gl` builds what a run needs. The Mac game's videos'
+  library is the game's own, beside the image. The setup or a start copies it there. For the program alone, copy
   `libBink2Macx64.dylib` from the Mac game's `Rocksmith2014.app/Contents/MacOS/` into the image's folder.
 - **One game at a time.** `run` holds `logs/running.lock` of its home (Learn & Play's: of `learn-play/`) from its first
   step until the game ends. A second start in that home is refused ("… is already running, or still starting.").
@@ -1512,8 +1516,9 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
   - `BUILD`: the commit, from `git describe --always --dirty`. One that ends in `-dirty` was built from uncommitted
     changes.
   - `LICENSE`, `THIRD_PARTY_NOTICES.md` and `VERSION`
+  - `COPYING.LGPLv2.1`: FFmpeg's licence, for the FFmpeg in `usr/lib/rs-rearmed/libRSBink.so`
 
-  It carries nothing of the game, and no FFmpeg: the videos are the game's own library's.
+  It carries nothing of the game. FFmpeg's source and its two patches are beside the AppImage, not in it.
 - **It starts**: on a host with FUSE, run `./RS_Re-ARMed-<version>-x86_64.AppImage status`. Without FUSE, as in a
   container, `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract` unpacks it into `squashfs-root/`. Then
   `squashfs-root/AppRun status` must run, and `ls squashfs-root/usr/share/rs-rearmed` shows the files above.

@@ -356,7 +356,7 @@ class TestNativeDlls(Base):
 
     def test_linux_leaves_them_out(self):
         with self.on("linux"):
-            self.assertEqual([m[0] for m in lp_build.modules()], ["msvcr100", "msvcp100", "bink2w32"])
+            self.assertEqual([m[0] for m in lp_build.modules()], ["msvcr100", "msvcp100"])
             log = self.redist()
         self.assertEqual(sorted(os.listdir(self.out)), ["msvcp100.dll", "msvcr100.dll"])
         self.assertNotIn("directx", log)  # (Microsoft's largest download)

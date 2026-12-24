@@ -2,7 +2,7 @@
 // shell32 (folders; nothing is launched), winmm (time; waveIn and the mixers are the audio
 // layer's, win-x86/shims/audio, and these only answer what it lacks),
 // setupapi (no devices), rpcrt4, dinput8 (the system keyboard and mouse), xinput1_3 (no controller), gdi32 (the
-// few calls D3DX's font makes), bink2w32 (stubs for a build without the translated DLL).
+// few calls D3DX's font makes).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -466,29 +466,3 @@ static void g_GetDeviceCaps(rc_ctx *c) {
 }
 static const w32_export gdi[] = {E(g, CreateCompatibleDC), E(g, DeleteDC), E(g, DeleteObject), E(g, SelectObject), E(g, GetDeviceCaps)};
 W32_DLL(w32_dll_gdi32, "gdi32.dll", gdi, 0);
-
-// --- bink2w32 stubs, for a build without the translated DLL: no video opens ----------------------
-static void b_BinkOpen(rc_ctx *c) {
-  fprintf(stderr, "w32: BinkOpen(\"%s\", 0x%x): no video player\n", w32_cstr(w32_arg(c, 0)) ? w32_cstr(w32_arg(c, 0)) : "", w32_arg(c, 1));
-  w32_ret(c, 0, 2);
-}
-static void b_BinkSetIO(rc_ctx *c) { w32_ret(c, 0, 1); }
-static void b_BinkSetIOSize(rc_ctx *c) { w32_ret(c, 0, 1); }
-static void b_BinkSetSoundTrack(rc_ctx *c) { w32_ret(c, 0, 2); }
-static void b_BinkClose(rc_ctx *c) { w32_ret(c, 0, 1); }
-static void b_BinkCloseTrack(rc_ctx *c) { w32_ret(c, 0, 1); }
-static void b_BinkCopyToBuffer(rc_ctx *c) { w32_ret(c, 1, 7); }
-static void b_BinkDoFrame(rc_ctx *c) { w32_ret(c, 0, 1); }
-static void b_BinkGetSummary(rc_ctx *c) { w32_ret(c, 0, 2); }
-static void b_BinkGetTrackData(rc_ctx *c) { w32_ret(c, 0, 2); }
-static void b_BinkGetTrackID(rc_ctx *c) { w32_ret(c, 0, 2); }
-static void b_BinkNextFrame(rc_ctx *c) { w32_ret(c, 0, 1); }
-static void b_BinkOpenTrack(rc_ctx *c) { w32_ret(c, 0, 2); }
-static void b_BinkWait(rc_ctx *c) { w32_ret(c, 0, 1); }
-#define B(n, w) {"_" #n "@" #w, b_##n}
-static const w32_export bink[] = {
-    B(BinkOpen, 8), B(BinkSetIO, 4), B(BinkSetIOSize, 4), B(BinkSetSoundTrack, 8), B(BinkClose, 4),
-    B(BinkCloseTrack, 4), B(BinkCopyToBuffer, 28), B(BinkDoFrame, 4), B(BinkGetSummary, 8), B(BinkGetTrackData, 8),
-    B(BinkGetTrackID, 8), B(BinkNextFrame, 4), B(BinkOpenTrack, 8), B(BinkWait, 4),
-};
-W32_DLL(w32_dll_bink2w32, "bink2w32.dll", bink, 0);

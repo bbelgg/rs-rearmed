@@ -164,16 +164,27 @@ minimal static FFmpeg: the Bink demuxer and the Bink and Bink 2 decoders only, w
 - `ffmpeg-bink2-exact.patch` is this project's, under FFmpeg's licence too.
 
 Licence: GNU Lesser General Public License, version 2.1 or later,
-https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. The AppImage carries its text, FFmpeg's own `COPYING.LGPLv2.1`,
+in `usr/share/rs-rearmed/`.
 
-FFmpeg is linked only into the Bink shim, `libBink2Macx64.dylib`, a separate dynamic library. Nothing else links
-FFmpeg. You can rebuild the shim against a modified FFmpeg and replace the dylib: edit `build-ffmpeg.sh` or the patch,
-then rebuild the `bink2` target.
+FFmpeg is linked only into the Bink shim, a separate dynamic library: `libBink2Macx64.dylib` in the Mac edition, and
+`libRSBink.so` in the Linux AppImage, which plays Learn & Play's videos with it. Nothing else links FFmpeg.
 
-Learn & Play doesn't use FFmpeg: that edition translates the game's own `bink2w32.dll`. The Linux edition doesn't use
-it either. It loads the game's own Bink library, RAD Game Tools' `libBink2Macx64.dylib`, from the player's copy of the
-game. On arm64 (new in 1.24.0) the build on the player's PC translates that library, as it translates the game. Neither
-the AppImage nor this repository has FFmpeg or RAD's library in it.
+**You can replace it.** Edit `build-ffmpeg.sh` or a patch, or point the script at an FFmpeg of your own.
+
+- On the Mac, rebuild the `bink2` target, and replace the dylib.
+- On Linux, `make -C linux bink` makes `build/linux/libRSBink.so`. Put it in the place of the one in
+  `~/.local/share/rs-rearmed/learn-play/image/`. To have it in the AppImage too, unpack that with `--appimage-extract`,
+  replace `squashfs-root/usr/lib/rs-rearmed/libRSBink.so`, and start `squashfs-root/AppRun`.
+
+**Its source** is offered where the AppImage is. A release has FFmpeg's `ffmpeg-7.1.2.tar.xz` and the two patches beside
+the AppImages (`tools/release/linux.sh`); the script and the shim's own source are this repository's. A Mac app is built
+from source on the player's Mac, which downloads FFmpeg's itself.
+
+Learn & Play on the Mac doesn't use FFmpeg: that build translates the game's own `bink2w32.dll`. Nor do the Mac game's
+videos on Linux. There the game's own Bink library plays them, RAD Game Tools' `libBink2Macx64.dylib`, from the player's
+copy of the game. On arm64 (new in 1.24.0) the build on the player's PC translates that library, as it translates the
+game. Neither the AppImage nor this repository has RAD's library in it.
 
 ## rs-mac-fixes
 
@@ -199,11 +210,10 @@ Installed from PyPI into the build's own virtualenv, and not part of what is bui
 - Unicorn and pefile (Learn & Play's offline unpacker).
 
 Read from the user's own files at build time, and never stored here: Microsoft's DLLs (Learn & Play), the game's
-`bink2w32.dll`, and on arm64 Linux the Mac game's `libBink2Macx64.dylib`.
+`bink2w32.dll` (on the Mac), and on arm64 Linux the Mac game's `libBink2Macx64.dylib`.
 
 Read at run time from the player's own copy of the game, and never stored here or in the AppImage: the game's
-`libBink2Macx64.dylib` (RAD Game Tools' Bink 2). The Linux edition plays the videos with it, as Learn & Play uses the
-game's `bink2w32.dll`.
+`libBink2Macx64.dylib` (RAD Game Tools' Bink 2). The Linux edition plays the Mac game's videos with it.
 
 The system's own, which the Linux edition uses and does not carry:
 

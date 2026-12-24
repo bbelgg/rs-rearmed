@@ -190,6 +190,7 @@ On the Mac (both editions):
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal. Use one that draws through the overlay API, or the Mac
   game's OpenGL renderer.
+- In Learn & Play, the credits can close the game.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 
 On Linux:

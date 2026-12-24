@@ -548,7 +548,7 @@ def linux_builder(lp_build):
             libs = {n: os.path.join(self.work, "modules", n, "obj", "libgame_rc.a") for n, _, _ in lp_build.MODULES}
             there = [n for n in libs if os.path.isfile(libs[n])]
             args = [os.path.join(self.work, "game", "obj", "libgame_rc.a")] + [libs[n] for n in there] + \
-                ["-Wl,-u,%s_rc32_mod" % n for n in there if n in lp_build.NATIVE or n == "bink2w32"]
+                ["-Wl,-u,%s_rc32_mod" % n for n in there if n in lp_build.NATIVE]
             exe = os.path.join(out, EXE)
             env = dict(os.environ, LP_LIBS=os.path.dirname(os.path.abspath(self.host)))
             os.makedirs(self.logs, exist_ok=True)

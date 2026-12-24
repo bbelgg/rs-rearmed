@@ -71,9 +71,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   - Adv Display Settings lists eleven of the picture switches: the Mac's thirteen without RENDERER and COLOR
     (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
 - **Videos** (new in 1.23.0), since 2026-12-10. The game's own Bink library, RAD's `libBink2Macx64.dylib`, plays
-  them. It is loaded beside the image as the image is, as Learn & Play's own `bink2w32.dll` is there. The setup copies
-  it beside the image. A start copies it when an older setup left none. The AppImage carries no FFmpeg, and a release
-  no FFmpeg source ([DESIGN.md](../DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
+  them. It is loaded beside the image as the image is. The setup copies it beside the image. A start copies it when an
+  older setup left none ([DESIGN.md](../DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite
+  PC.
+- **Learn & Play's videos** (not released) are native: the Mac edition's Bink library, over FFmpeg, in the place of the
+  game's `bink2w32.dll`. Every frame of the game's 394 videos is the DLL's, bit for bit. The AppImage carries the
+  library (`libRSBink.so`), and a release FFmpeg's source beside it ([design](../../windows/DESIGN.md#video-bink)).
 - **Fixes and mods** (new in 1.23.0).
   - The built-in fixes run whole: hook points, mid points, edit groups.
   - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,
@@ -252,8 +255,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **arm64**: Learn & Play is a beta (new in 1.24.0) on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix,
   not tried on other arm64 PCs. Steam under muvm on Fedora Asahi Remix is not checked ([step 6](#6-learn--play)). The
   Mac game is a beta there too, set up and run on the M1 alone ([the steps](#arm64-the-steps)).
-- **Learn & Play's native D3DX on arm64** (new, not released). It is on there as on x86-64, and no game has been run with
-  it: a song, and a Guitarcade game.
+- **Learn & Play's native D3DX and videos on arm64** (new, not released). They are on there as on x86-64, and no game has
+  been run with them: a song, a Guitarcade game, a lesson's video and the credits.
 - **A JACK server of its own** (jackd). PipeWire's JACK library ran the game with sound and inputs. A jackd server has
   not been run, and JACK's latency has not been measured.
 - **A cable plugged in and pulled out by hand** while the game runs. On the Linux Mint PC the cable put back never came

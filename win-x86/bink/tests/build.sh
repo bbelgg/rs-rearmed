@@ -5,8 +5,11 @@
 # layer it pulls in) and the rc32 runtime.
 #
 #   build.sh <bink2w32.dll> <out dir> <cmake build dir with libRSOpenGL>
-#   then: <out dir>/bink_probe <out dir>/in/bink2w32.dll <file.bk2> [-png frame.png] [-v]
+#   then: <out dir>/bink_probe <out dir>/in/bink2w32.dll <file.bk2>... [-png frame.png] [-v]
 #         (LP_LOG=1: each Win32 import's first call)
+#
+# On Linux, without the third argument: the seam and the rest are the objects of `make -C linux lp`, in build/linux (or
+# LINUX_OUT). The probe then has the native player too (libRSBink.so), and compares the two.
 #
 # env: PY    a Python with capstone (default: python3)
 #      JOBS  parallelism (default: 2)
@@ -21,8 +24,6 @@ recomp=$root/tools/ws7/recomp
 rt=$recomp/runtime
 dll=$1
 out=$2
-cm=$3
-gl=$cm/shims/opengl
 py=${PY:-python3}
 jobs=${JOBS:-2}
 mkdir -p "$out/in" "$out/obj"
@@ -32,6 +33,18 @@ mkdir -p "$out/bink2w32"
 "$py" -I "$recomp/build/gen_image_pe.py" "$out/in/bink2w32.dll" "$out/bink2w32" --module bink2w32 \
   --jobs "$jobs" --cflags=-w --opt=-O2
 ninja -C "$out/bink2w32" -j "$jobs"
+
+if [ "$(uname -s)" = Linux ]; then
+  lib=$(cd "$out" && pwd)/bink2w32/obj/libgame_rc.a
+  linux=$(mkdir -p "${LINUX_OUT:-$root/build/linux}" && cd "${LINUX_OUT:-$root/build/linux}" && pwd)
+  rm -f "$linux/lp/bink_probe_dll"
+  make -C "$root/linux" -j "$jobs" OUT="$linux" BINK_PROBE_DLL="-Wl,-u,bink2w32_rc32_mod $lib" "$linux/lp/bink_probe_dll"
+  ln -sf "$linux/lp/bink_probe_dll" "$out/bink_probe"
+  echo "built $out/bink_probe"
+  exit
+fi
+cm=$3
+gl=$cm/shims/opengl
 
 OBJ_DIR=$out/obj/seam "$root/win-x86/build/build_shims.sh"
 

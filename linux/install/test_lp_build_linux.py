@@ -62,7 +62,7 @@ class Tmp(unittest.TestCase):
         env = mock.patch.dict(os.environ, {})
         env.start()
         self.addCleanup(env.stop)
-        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD", "LP_BUILD_D3DX"):
+        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD", "LP_BUILD_D3DX", "LP_BUILD_BINK"):
             os.environ.pop(k, None)
 
 
@@ -406,7 +406,7 @@ class TheBuild(WithKit):
         dlls, game = os.path.join(self.top, "dlls"), os.path.join(self.top, "game")
         for n in ("msvcr100.dll", "msvcp100.dll"):
             write(os.path.join(dlls, n))
-        write(os.path.join(game, "bink2w32.dll"), pe_at(0x12000000))
+        os.makedirs(game)
         image = write(os.path.join(self.top, "img", "Rocksmith2014.exe"), b"MZ")
         native = sorted(self.lpb.NATIVE)
         asked = {switch: "1" for switch in self.lpb.NATIVE.values()}
@@ -425,6 +425,8 @@ class TheBuild(WithKit):
                 self.assertRaisesRegex(self.lpb.BuildError, "no d3dx9_42.dll", b.check_inputs)
                 write(os.path.join(dlls, "d3dx9_42.dll"))
                 write(os.path.join(dlls, "D3DCompiler_42.dll"), pe_at(0x11000000))
+                self.assertRaisesRegex(self.lpb.BuildError, "no bink2w32.dll in the game folder", b.check_inputs)
+                write(os.path.join(game, "bink2w32.dll"), pe_at(0x12000000))
                 b.check_inputs()
                 b.stage_dlls()
             for n in native:

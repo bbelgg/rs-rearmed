@@ -88,7 +88,8 @@ their machines.
   - D3DCompiler_42, rebased to `0x11000000`;
   - bink2w32, rebased to `0x12000000`.
 
-On Linux it leaves out d3dx9_42 and D3DCompiler_42, which the program has natively ([D3DX](#d3dx)).
+On Linux it leaves out the last three, as the program has native code in their place ([D3DX](#d3dx),
+[Video](#video-bink)).
 
 It compiles each tree with a small ninja-subset runner of its own, and links with `win-x86/build/build.sh`. So CMake
 and Ninja aren't needed. `win-x86/build/` also has the scripts to do each step by hand
@@ -561,13 +562,34 @@ its own beside the game ([Mac design](../mac/DESIGN.md#your-own-plug-in)). Its m
 ## Video (Bink)
 
 The game plays Bink 2 videos: `video.psarc` has the first-run tutorials and the credits, and `etudes.psarc` the
-lesson videos. The Mac edition replaces Bink with FFmpeg. Here, `bink2w32.dll` from the game folder is rebased to
-`0x12000000` and translated as a fifth module.
+lesson videos. It has one player class for them, with 14 imports of `bink2w32.dll`. It reads the files through its own
+file system (`BINKIOPROCESSOR`), and copies each frame into a D3D9 texture it locks. `BinkGetTrackData` decodes the
+sound track into the player's buffer. The game feeds it to Wwise as an audio-input source, so it reaches the speakers
+through the game's own output. Nothing in the audio layer is Bink-specific.
 
-The game reads the files through its own file system (`BINKIOPROCESSOR`), and copies each frame into a D3D9 texture
-it locks. `BinkGetTrackData` decodes the sound track into the player's buffer. The game feeds it to Wwise as an
-audio-input source, so it reaches the speakers through the game's own output. Nothing in the audio layer is
-Bink-specific.
+**On Linux the videos are native** (not released). `win-x86/shims/win32_bink.c` answers the 14 imports. It has the
+32-bit structures and the calls of the game's reader, and hands the rest to `libRSBink.so`, beside the program. That is
+the Mac edition's Bink library ([Mac design](../mac/DESIGN.md#video-bink)), built for Linux: FFmpeg's Bink 2 decoder
+with two patches. The DLL is neither translated nor loaded.
+
+- **The pictures are the DLL's, bit for bit**: every frame of the 394 videos of the game that the DLL opens, compared
+  as the game gets them. The sound is the same too, but for one sample in 2,700, which is one off (of 32,768).
+- FFmpeg's patch was not that close. Blocks of a moving picture lost their smoothing, and the difference grew from
+  frame to frame. `ffmpeg-bink2-exact.patch` has what was missing, found by comparing what the two decoders make.
+- **The file** is read about a megabyte ahead, 64 KB at a time, while the player waits for a frame's time. That is on the
+  game's own thread, where the DLL has one for it. So a disk that takes longer than a frame for a piece can hold a frame
+  up. The system reads ahead of the player too, and no run has shown it.
+- **A file cut short** plays as far as it goes, and the rest is passed over, as with the DLL.
+- **Timing** is the DLL's: a video more than four frames late goes on from there, and doesn't race.
+- `LP_NATIVE_BINK=0` plays the videos with the translated DLL, in a program that has it: one set up with
+  `LP_BUILD_BINK=1`, or by an earlier version. The log's `lp: videos:` line says which player runs.
+
+**On the Mac, iPhone and iPad** the DLL from the game folder is rebased to `0x12000000` and translated as a fifth
+module. The native player is the same source, and hasn't been run there.
+
+**The translated DLL ends the game on two videos**: lesson 8's `ge_video_8i.bk2` and the credits. They are in an older
+form of Bink 2 (`KB2f`), and the translation of one of its jump tables lacks three of eleven cases
+([PLAN.md](PLAN.md#open-issues)).
 
 ## Steam
 

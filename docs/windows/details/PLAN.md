@@ -167,6 +167,10 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   player's PC, with this installer's steps and tools. It has the same Win32 layer. The D3D9 layer draws through the
   renderer's OpenGL path, and this audio layer runs on the Linux edition's sound. Where it stands:
   [the Linux plan](../../linux/details/PLAN.md#status).
+- **The videos on Linux** (not released) are native: FFmpeg's decoder, in a library of its own, in the place of the
+  translated `bink2w32.dll`. Its pictures are the DLL's, bit for bit, in every video of the game
+  ([design](../DESIGN.md#video-bink)). Played on the Bazzite PC (2026-12-24): the credits, and two lessons' videos, one
+  to its end, paused, resumed and left. The Mac, iPhone and iPad still translate the DLL.
 - **arm64 Linux**, a beta (new in 1.24.0): the Linux edition's arm64 AppImage sets up this game or the Mac one. This one
   is tested on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix
   ([the Linux plan](../../linux/details/PLAN.md#status)).
@@ -175,6 +179,14 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 **Faults and limits**
 
+- **Two videos end the game** where the DLL is translated: lesson 8's `ge_video_8i.bk2` and the credits
+  (`rc_fail: jump table at 0x12028b3e`). Return on OPTIONS' CREDITS did it in the game on Linux with
+  `LP_NATIVE_BINK=0`; lesson 8's was seen in the probe alone, and the Mac has not been tried. Not on Linux as it is,
+  where the videos are native.
+  - The DLL has a table of eleven cases, and the translator (`xlat/jumptab.py`) finds eight, as it doesn't follow an
+    index that is masked and then added to.
+  - The fix is one line, and with it both videos decode to their ends. It isn't on `main`, as a change in `xlat/` has
+    every player's game translated again: it can go in with the next change there.
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
 - **A JPEG picture ended the program**, on every edition of 1.24.0. The translator read one word too many of a jump table
   in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and left the function out. The table
@@ -332,6 +344,11 @@ Being looked into, with no promise of if or when:
   2. Make it the default (`native_d3dx` in `win-x86/app/lp_main.c`).
   3. Leave the two DLLs out of the build and the download (`NATIVE` in `win-x86/install/lp_build.py`, `build.sh`,
      `build_modules.sh`, `ios/build_lp.sh`).
+- **The native videos on the Mac and iOS** (new, not released). `win32_bink.c` is in the program there too, and finds no
+  library: nobody has built one yet. To do:
+  1. Build the Mac edition's `bink2` target as `libRSBink.dylib`, and put it beside the program.
+  2. Compare it with the DLL (`bink_probe`, [testing](../TESTING.md)), and play the credits and a lesson's video.
+  3. Have the build make the library, and leave the DLL out, as for D3DX.
 - **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
   already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
   inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not

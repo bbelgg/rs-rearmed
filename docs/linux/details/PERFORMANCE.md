@@ -112,7 +112,8 @@ edition, and a profile would show it:
   project's libraries (the renderer's, Cg's, Steam's).
 - **The videos** are decoded by the game's own Bink library: RAD's x86-64 code with its own vector instructions,
   loaded beside the image. The Mac edition decodes them with FFmpeg's Bink 2 decoder, in C. The Linux speed is not
-  measured. A lesson's video played whole in a run at 60 frames a second (2026-12-10).
+  measured. A lesson's video played whole in a run at 60 frames a second (2026-12-10). Learn & Play's are decoded by
+  FFmpeg's here too (not released): [its cost](#learn--plays-route).
 - **vDSP's FFT** (`vDSP_fft_zop`), which the game calls, is PFFFT's here (`linux/darwin/dw_accelerate.c` over
   `linux/third_party/pffft`). The Mac edition's calls go to Apple's Accelerate. PFFFT replaced a plain radix-2
   transform in C on 2026-12-08. A call with its copies in and out, measured alone (a benchmark outside the tree, the
@@ -882,9 +883,11 @@ Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 
 Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
 
-- Its first build took about 40 minutes with gcc on the Bazzite PC. 9 of them were Microsoft's D3DX (D3DCompiler_42 6,
-  d3dx9_42 3), which the program has natively now (new, not released): about 30 are left. The whole setup wasn't timed
-  again.
+- Its first build takes about 30 minutes with gcc on the Bazzite PC (not released), and 1.24.0's took 40. What is gone
+  is the three DLLs with native code in their place: D3DCompiler_42 took 6 minutes, d3dx9_42 3 and bink2w32 1.
+  - Timed again on 2026-12-24, with four jobs at a time and the PC busy with other work: 67 minutes, 63 of them the
+    game. The three DLLs, built after it to compare, took 23 more. By processor time they are 23% of it all (53 minutes
+    of 234).
 - Its frame times, memory and guitar delay in a game are not measured.
 - **Its processor time in a song** (2026-12-24, not released). On x86-64 each of the game's SSE instructions ran as
   four operations in C. Now each is the processor's own
@@ -904,6 +907,9 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
     of the change, at 800x600.
   - What the instructions compute is the same, but for three corner cases that none of the song's calls met
     ([the Log](../LOG.md#log), 2026-12-24).
+- **Its videos** (not released), decoded natively: 4.9 ms a frame with its copy, over the 394 videos of the game, on
+  the Bazzite PC while it was busy with other work. The translated DLL takes 5.8. A video wants a frame each 40 or
+  42 ms.
 - Its audio layer's own delay, between made-up PipeWire devices, is in
   [TESTING.md](../TESTING.md#tests-in-the-repository).
 
@@ -940,7 +946,8 @@ counterpart.
 - `make -C linux all` compiles the program (the loader, the Darwin layer, the program's native code, and the shell
   where SDL 3's headers are), the Steam library and the sound modules.
 - `make -C linux gl` compiles the renderer's and Cg's libraries.
-- Nothing is built for the videos: their library is the game's own.
+- Nothing is built for the Mac game's videos: their library is the game's own. Learn & Play's (`libRSBink.so`, not
+  released) is part of `make -C linux all`: FFmpeg's few files for Bink, under a minute.
 - The AppImage to hand out is built in a container of Ubuntu 22.04 (`linux/install/container-build.sh`). The first
   AppImage was 3.2 MB (LOG.md's X4).
 - The build's time and memory: not measured.

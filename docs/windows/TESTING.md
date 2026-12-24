@@ -37,7 +37,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Native D3DX | `test_d3dx`, in the suite of `win-x86/shims/tests` above | Matrices, constant tables, and a compiled effect made by the test: its descriptions, what a pass sets, a preshader, and the file damaged 62,000 ways, under the address sanitizer. |
 | Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | The translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, and an effect against the D3D9 layer. |
-| Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2> [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM (below). |
+| Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2>... [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM. On Linux, where the videos are native, the two players side by side (below). |
 
 The rows marked "below" check this:
 
@@ -100,6 +100,13 @@ The rows marked "below" check this:
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
   - The audio check wants a peak over 64 in the frames it decodes. So a video that opens quietly fails it with
     `-n 60`: use another video, or more frames.
+  - On Linux `build.sh` takes no third argument, and the probe compares the native player with the DLL: every frame's
+    pixels, every sample, and the time a frame takes. A frame that differs fails it. The DLL's translation stops at the
+    two `KB2f` videos ([Windows design](DESIGN.md#video-bink)).
+  - `make -C linux check-lp-bink` plays videos made up on the spot (`shims/bink/test/make_bk2.py`) through the native
+    player alone, and needs no game file. It compares their pictures with the hashes the DLL gave
+    (`shims/bink/test/made_up.py`). `make -C linux check-bink`, and `bink.made_up` in the Mac's CTest, do the same with
+    the Mac game's side of the library. `make -C linux check` runs both.
 
 **On x86-64 Linux**, for Learn & Play on Linux (new in 1.24.0):
 
@@ -114,7 +121,8 @@ The rows marked "below" check this:
 - The installer's tests pass there too, with `cab.py` reading the cabinets (`test_cab.py`). The Linux setup and its
   build driver have their own ([Linux testing](../linux/TESTING.md#installer-tests)).
 - `make -C linux check-lp-d3dx` runs the native D3DX's test (new, not released). `make -C linux check` runs it too.
-- The iOS build, and the CRT, D3DX (`d3dx_probe`) and Bink probes have not been tried on Linux.
+- The Bink probe builds there, and compares the native videos with the DLL's (above).
+- The iOS build and `d3dx_probe` have not been tried on Linux.
 
 ### D3DX
 
@@ -513,6 +521,9 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - A build started without the app writes `options.env` to `LP_HOME` only when `LP_HOME` is set.
   - With the mouse, as in the Mac edition ([its page](../mac/TESTING.md)): the scroll bar is at x 686, and a row at
     x 250 (a press opens it). Esc while the button is held leaves no drag behind.
+- **The videos**: the credits are on the main menu's Tools (Space), OPTIONS (Down 3), CREDITS (Down 6), Return. A
+  lesson's: LESSONS, Down to Attaching Your Strap, Return twice. With `RS_BINK_DEBUG=1` the log has a line for each video
+  opened and closed, and the frames played.
 - **Tools** (Space on the main menu): OPTIONS (Down 3), VISUAL SETTINGS (Down 2), VENUE MODE (Down 7), Return, then
   Return on On. From then on a song opens a portal to a venue about 30 s in, with or without a guitar. Esc four
   times goes back to the menu. The rooms of Session Mode are reverbs, not venues.
@@ -970,7 +981,8 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_RS_NAMES=0` | Keeps CoreAudio's device names. |
 | `RS_AUDIO_FRAMES`, `RS_AUDIO_RT`, `RS_AUDIO_INPUT_TRIM`, `RS_AUDIO_SET_RATE` | The audio policy ([INSTALL.md](details/INSTALL.md#settings-and-switches)). |
 | `RS_REARMED=0` | The game's own title logo ([INSTALL.md](details/INSTALL.md#the-title-logo)). |
-| `LP_NATIVE_D3DX=0\|1` | In a build that has Microsoft's D3DX (the Mac's; Linux's set up with `LP_BUILD_D3DX=1`), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
+| `LP_NATIVE_D3DX=0\|1` | In a program that has Microsoft's D3DX (the Mac's; Linux's, set up with `LP_BUILD_D3DX=1` or by an earlier version), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
+| `LP_NATIVE_BINK=0` | In a program that has both (Linux's, set up with `LP_BUILD_BINK=1` or by an earlier version): the videos by the translated `bink2w32.dll`, instead of `libRSBink` ([DESIGN.md](DESIGN.md#video-bink)). New, not released. |
 | `LP_NATIVE_MATH=0` | The CRT's math translated, instead of libm, and its `div` and `ldiv`. |
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. |

@@ -168,7 +168,7 @@ class Scope(unittest.TestCase):
         # (and what it doesn't: Metal, the recompiler, the Mac app's own)
         for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc_objc.c",
                      "tools/ws7/recomp/app/rc_main.c", "shims/game/src/efd_util.c", "tools/ws8/netguard/netguard.c",
-                     "shims/bink/bink_shim.c", "shims/bink/test/bink_play.c", "win-x86/app/lp_window.m",
+                     "shims/bink/CMakeLists.txt", "win-x86/app/lp_window.m",
                      "win-x86/shims/audio/wa_coreaudio.c", "win-x86/build/build.sh", "win-x86/shaders/corpus.py"):
             self.assertNotIn("linux", scope.scope([path])["build"], path)
         self.assertEqual(scope.scope(["tools/play-native/gamefiles.py"])["editions"], ["mac", "lp", "linux"])

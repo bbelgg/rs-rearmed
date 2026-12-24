@@ -7,7 +7,8 @@
 //   d3dx9_42        in a build that has it (the Mac's; Linux's set up with LP_BUILD_D3DX=1), and not mapped where the
 //                   seam's native one serves instead (native_d3dx below)
 //   d3dcompiler_42  with it; rebased to 0x11000000; deferred: d3dx loads it with LoadLibraryA
-//   bink2w32        rebased to 0x12000000; the game imports it (else the stubs in win32_misc.c)
+//   bink2w32        rebased to 0x12000000; in a build that has it (the Mac's; Linux's set up with LP_BUILD_BINK=1), and
+//                   not mapped where the videos are native (native_bink below)
 //   the game        no --module: the plain rc32_mod
 // Everything else the images import is the host's (win-x86/shims: w32_import by name).
 //
@@ -25,6 +26,7 @@
 //   LP_LOG_FILES 1: every file the game opens
 //   LP_LOG_TO    append the log (stderr) to this file (an app started with `open` has no terminal)
 //   LP_FRAME_LOG frames longer than this many ms are logged with what happened in them
+//   LP_NATIVE_BINK 0: the videos by the translated bink2w32.dll, in a build that has it, not by libRSBink
 //   LP_QOS       0: the default QoS for the game's threads (not user-interactive / -initiated)
 //   RS_LOAD_MODS 0: no mods
 //   RS_MODS_PATH the mods: a folder or one library     default LP_HOME/mods (an installed app)
@@ -110,9 +112,8 @@ rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
 void rs_feed_start(const char *home);  // overrides/mods/feed.c
 void rs_mods_rest(void);  // overrides/mods/mods_shared.c
-// optional: without them the game's D3DX imports go to the seam's native ones (win32_d3dx.c)
+// optional: without them the game's D3DX and Bink imports go to the seam's native ones (win32_d3dx.c, win32_bink.c)
 extern rc32_module d3dx9_42_rc32_mod __attribute__((weak)), d3dcompiler_42_rc32_mod __attribute__((weak));
-// optional: without it the game's Bink imports go to the seam's stubs (no videos)
 extern rc32_module bink2w32_rc32_mod __attribute__((weak));
 
 static char exe_dir[PATH_MAX];
@@ -609,6 +610,16 @@ static int native_d3dx(void) {
 #endif
 }
 
+// The videos: the seam's player over libRSBink (win-x86/shims/win32_bink.c), where that library is beside the program, as
+// on Linux; else the game's bink2w32.dll, translated, where the build has it, as on Apple's systems. LP_NATIVE_BINK=0
+// takes the DLL where there are both.
+static int native_bink(void) {
+  const rc32_module *dll = &bink2w32_rc32_mod;
+  int native = !translated_asked("LP_NATIVE_BINK", dll, "bink2w32.dll", "LP_BUILD_BINK") && w32_bink_native();
+  fprintf(stderr, "lp: videos: %s\n", native ? "native" : dll ? "bink2w32.dll, translated" : "none: no libRSBink and no bink2w32.dll");
+  return native || !dll;
+}
+
 typedef struct { uint32_t entry; int rc; } run_arg;
 static void *run_game(void *p) {
   run_arg *r = p;
@@ -729,10 +740,11 @@ int main(int argc, char **argv) {
       {&d3dcompiler_42_rc32_mod, "d3dcompiler_42.dll", 1},
       {&bink2w32_rc32_mod, "bink2w32.dll", 0},
   };
-  int d3dx = native_d3dx();
+  int d3dx = native_d3dx(), bink = native_bink();
   fprintf(stderr, "lp: D3DX: %s\n", d3dx ? "native" : "Microsoft's, translated");
   for (size_t k = 0; k < sizeof dll / sizeof dll[0]; k++) {
     if (d3dx && !strncmp(dll[k].file, "d3d", 3)) continue;
+    if (bink && !strcmp(dll[k].file, "bink2w32.dll")) continue;
     if (!dll[k].m) {
       fprintf(stderr, "lp: %s not built in: LoadLibrary of it fails\n", dll[k].file);
       continue;

@@ -1,7 +1,8 @@
 #!/bin/bash
 # The Linux edition's files of a release: an AppImage for each architecture, built in a container of Ubuntu 22.04
-# (linux/install/container-build.sh) so that it runs there and on every newer system. (It plays the videos with the
-# game's own Bink library, from the player's copy of the game: no FFmpeg in it, and no source to go beside it.)
+# (linux/install/container-build.sh) so that it runs there and on every newer system; and the source of the FFmpeg in
+# them (libRSBink.so, which plays Learn & Play's videos), which the LGPL asks to be offered where they are
+# (THIRD_PARTY_NOTICES.md). It is the same for both, and goes with the x86-64 one.
 #   tools/release/linux.sh        on an x86-64 Linux PC with podman or docker; the Release workflow's Linux job runs it
 #   tools/release/linux.sh aarch64    the arm64 AppImage (a beta): on arm64 Linux, or on x86-64 Linux with qemu-user
 #                                 registered for arm64 (emulated, which takes much longer); the Release workflow's
@@ -12,7 +13,8 @@
 #                                 architectures take the same seed.
 # Output, in OUT ($RS_RELEASE_OUT, else build/release under $RS_BUILD_DIR or the repository):
 #   RS_Re-ARMed-<version>-x86_64.AppImage, or -aarch64.AppImage
-#   linux.txt, or linux-aarch64.txt    the version, the commit, and the file's name, size and SHA-256, which
+#   ffmpeg-<its version>.tar.xz, ffmpeg-bink2.patch, ffmpeg-bink2-exact.patch    (x86_64)
+#   linux.txt, or linux-aarch64.txt    the version, the commit, and each file's name, size and SHA-256, which
 #                                 publish.sh checks it against
 # Run it at the release commit: the AppImage has VERSION and the commit built in.
 set -euo pipefail
@@ -48,6 +50,10 @@ else
     "$rel_root/linux/install/container-build.sh" "$arch"
 fi
 files=("$built/RS_Re-ARMed-$version-$arch.AppImage")
+if [[ $arch == x86_64 ]]; then
+    ffmpeg=$(sed -n 's/^version=//p' "$rel_root/shims/bink/build-ffmpeg.sh")
+    files+=("$built/ffmpeg-$ffmpeg.tar.xz" "$built/ffmpeg-bink2.patch" "$built/ffmpeg-bink2-exact.patch")
+fi
 for f in "${files[@]}"; do [[ -s $f ]] || rel_die "the build made no $f"; done
 seed=$built/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin
 cmp -s "$RS_LP_SEED" "$seed" || rel_die "the AppImage's seed.bin is not $RS_LP_SEED"
@@ -65,8 +71,7 @@ fi
 mkdir -p "$rel_out"
 list=$(rel_linux_list_of "$arch")
 rm -f "$rel_out"/RS_Re-ARMed-*-"$arch".AppImage{,.sig} "$rel_out/$list"
-# (and the FFmpeg source an older build left there, from before the videos were the game's own Bink library's)
-[[ $arch != x86_64 ]] || rm -f "$rel_out"/ffmpeg-*.tar.xz "$rel_out/ffmpeg-bink2.patch"
+[[ $arch != x86_64 ]] || rm -f "$rel_out"/ffmpeg-*
 commit=$(git -C "$rel_root" rev-parse HEAD)
 [[ -z $(git -C "$rel_root" status --porcelain) ]] || commit="$commit+uncommitted"
 copied=()

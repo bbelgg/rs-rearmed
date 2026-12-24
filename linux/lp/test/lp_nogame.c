@@ -16,7 +16,6 @@ rc32_module rc32_mod = {"", rc32_table, &rc32_table_len, rc32_imports, &rc32_imp
 #define NO_DLL(m) rc32_module m##_rc32_mod = {#m, rc32_table, &rc32_table_len, rc32_imports, &rc32_imports_len, 0, NULL};
 NO_DLL(msvcr100)
 NO_DLL(msvcp100)
-NO_DLL(d3dx9_42)
 
 void lp_nogame_call(const char *name) {
   fprintf(stderr, "lp: no game linked in: %s called\n", name);

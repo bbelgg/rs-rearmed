@@ -2,6 +2,7 @@
 # built here without the game, as one relocatable object the setup links with the translated game (stage 3).
 #
 #   make -C linux lp        build/linux/learn-play/lp-host.o and lp-link.sh beside it
+#   make -C linux check-lp-d3dx     the native D3DX (win32_d3dx*.c) on a made-up effect. make check runs it too
 #   make -C linux check-lp-program  the program linked with no game (lp/test/lp_nogame.c): its start, the network guard
 #                           and its filter first; and the names a mod looks up in it. make check runs it
 #   make -C linux check-lp-menu     Adv Display Settings' rows, the native half's against the overlay's. make check runs
@@ -223,5 +224,12 @@ check-lp-program: $(LPO)/rs2014_lp lp/test/lp_mod_names.list
 
 check: check-lp-program
 
-.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize
+# The native D3DX, by its own test of the seam's suite (win-x86/shims/tests)
+check-lp-d3dx:
+	$(MAKE) -s -C $(LP)/shims/tests CC="$(CC)" OUT=$(abspath $(LPO))/shims $(abspath $(LPO))/shims/test_d3dx
+	@# (without its leak check, which needs ptrace: a build container may not have it, and qemu-user hasn't)
+	ASAN_OPTIONS=detect_leaks=0 $(LPO)/shims/test_d3dx
+check: check-lp-d3dx
+
+.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize check-lp-d3dx
 endif

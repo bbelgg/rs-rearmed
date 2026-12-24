@@ -15,12 +15,12 @@
 extern const w32_dll w32_dll_kernel32, w32_dll_ntdll, w32_dll_user32, w32_dll_gdi32, w32_dll_advapi32,
     w32_dll_ole32, w32_dll_oleaut32, w32_dll_shell32, w32_dll_winmm, w32_dll_ws2_32, w32_dll_iphlpapi,
     w32_dll_wininet, w32_dll_setupapi, w32_dll_rpcrt4, w32_dll_dinput8, w32_dll_xinput1_3, w32_dll_d3d9,
-    w32_dll_bink2w32, w32_dll_avrt;
+    w32_dll_bink2w32, w32_dll_avrt, w32_dll_d3dx9_42;
 static const w32_dll *const dlls[] = {
     &w32_dll_kernel32, &w32_dll_ntdll, &w32_dll_user32, &w32_dll_gdi32, &w32_dll_advapi32, &w32_dll_ole32,
     &w32_dll_oleaut32, &w32_dll_shell32, &w32_dll_winmm, &w32_dll_ws2_32, &w32_dll_iphlpapi,
     &w32_dll_wininet, &w32_dll_setupapi, &w32_dll_rpcrt4, &w32_dll_dinput8, &w32_dll_xinput1_3,
-    &w32_dll_d3d9, &w32_dll_bink2w32, &w32_dll_avrt,
+    &w32_dll_d3d9, &w32_dll_bink2w32, &w32_dll_avrt, &w32_dll_d3dx9_42,
 };
 #define NDLLS (int)(sizeof dlls / sizeof dlls[0])
 

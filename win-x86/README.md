@@ -30,7 +30,8 @@ At run time `rs2014_lp`:
 3. starts the DLLs (DllMain);
 4. calls the game's entry point on a thread with a large host stack.
 
-An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`).
+An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`). On Linux that is d3dx9_42
+too: neither it nor D3DCompiler_42 is in the build (`LP_BUILD_D3DX=1` puts them in).
 
 ## Components
 
@@ -57,6 +58,7 @@ An import that no image exports goes to the Win32 seam by name (`shims/win32_dis
   - `win32_net.c`: ws2_32, iphlpapi and wininet, all offline.
   - `win32_misc.c`: advapi32, ole32, shell32, winmm, setupapi, rpcrt4, dinput8, xinput1_3, gdi32 and bink2w32.
   - `win32_d3d9.c` and `d3d9/`: Direct3D 9 on libRSOpenGL.
+  - `win32_d3dx.c` and `win32_d3dx_effect.c`: D3DX, native.
   - `win32_overrides.c`: native replacements of game functions. These are the built-in fixes only this edition
     has. The fixes both editions share are in `tools/ws7/recomp/overrides/mods/`: `mods_shared.c`, `framerate.c`, and
     the `players*.c` files of a third and a fourth player.

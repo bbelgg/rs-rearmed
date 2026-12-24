@@ -4,8 +4,9 @@
 // The images (gen_image_pe.py trees linked into this binary):
 //   msvcr100        also answers the msvcrt.dll imports of d3dx9_42 and D3DCompiler_42
 //   msvcp100
-//   d3dx9_42
-//   d3dcompiler_42  rebased to 0x11000000; deferred: d3dx loads it with LoadLibraryA
+//   d3dx9_42        in a build that has it (the Mac's; Linux's set up with LP_BUILD_D3DX=1), and not mapped where the
+//                   seam's native one serves instead (native_d3dx below)
+//   d3dcompiler_42  with it; rebased to 0x11000000; deferred: d3dx loads it with LoadLibraryA
 //   bink2w32        rebased to 0x12000000; the game imports it (else the stubs in win32_misc.c)
 //   the game        no --module: the plain rc32_mod
 // Everything else the images import is the host's (win-x86/shims: w32_import by name).
@@ -19,6 +20,7 @@
 //   LP_HOME      the installed app's folder (below)
 //   LP_ARGS      appended to the game's command line
 //   RS_REARMED   0: the game's own title logo (see title_logo)
+//   LP_NATIVE_D3DX 0 or 1: D3DX by the translated DLLs or by the seam, in a build that has both (native_d3dx below)
 //   LP_LOG       1: first call of each import, 2: every import call
 //   LP_LOG_FILES 1: every file the game opens
 //   LP_LOG_TO    append the log (stderr) to this file (an app started with `open` has no terminal)
@@ -105,11 +107,11 @@
 // address; for this process that is the 32-bit table.
 rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 
-extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod, d3dx9_42_rc32_mod;
-// optional: without it LoadLibrary("d3dcompiler_42.dll") fails and D3DX cannot compile HLSL
+extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
 void rs_feed_start(const char *home);  // overrides/mods/feed.c
 void rs_mods_rest(void);  // overrides/mods/mods_shared.c
-extern rc32_module d3dcompiler_42_rc32_mod __attribute__((weak));
+// optional: without them the game's D3DX imports go to the seam's native ones (win32_d3dx.c)
+extern rc32_module d3dx9_42_rc32_mod __attribute__((weak)), d3dcompiler_42_rc32_mod __attribute__((weak));
 // optional: without it the game's Bink imports go to the seam's stubs (no videos)
 extern rc32_module bink2w32_rc32_mod __attribute__((weak));
 
@@ -584,6 +586,29 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
 #endif
 }
 
+// LP_NATIVE_...=0 asks for a translated DLL in the place of the seam's own code: 1 when it does and the program has the DLL
+static int translated_asked(const char *native, const rc32_module *dll, const char *file, const char *build) {
+  const char *e = getenv(native);
+  if (!e || *e != '0') return 0;
+  if (!dll) fprintf(stderr, "lp: %s=0: there is no translated %s in this program (a setup with %s=1 puts it in)\n", native, file, build);
+  return dll != 0;
+}
+
+// D3DX: the seam's native one (win-x86/shims/win32_d3dx.c), or Microsoft's translated where the build has it.
+// LP_NATIVE_D3DX=1 or 0 picks in such a build. Without it, Linux takes the native one; Apple's systems keep the
+// translated one until the native one has been run there (docs/windows/details/PLAN.md).
+static int native_d3dx(void) {
+  const rc32_module *dll = &d3dx9_42_rc32_mod;
+  const char *e = getenv("LP_NATIVE_D3DX");
+  if (translated_asked("LP_NATIVE_D3DX", dll, "d3dx9_42.dll", "LP_BUILD_D3DX")) return 0;
+  if (!dll || (e && *e)) return 1;
+#ifdef __linux__
+  return 1;
+#else
+  return 0;
+#endif
+}
+
 typedef struct { uint32_t entry; int rc; } run_arg;
 static void *run_game(void *p) {
   run_arg *r = p;
@@ -704,7 +729,10 @@ int main(int argc, char **argv) {
       {&d3dcompiler_42_rc32_mod, "d3dcompiler_42.dll", 1},
       {&bink2w32_rc32_mod, "bink2w32.dll", 0},
   };
+  int d3dx = native_d3dx();
+  fprintf(stderr, "lp: D3DX: %s\n", d3dx ? "native" : "Microsoft's, translated");
   for (size_t k = 0; k < sizeof dll / sizeof dll[0]; k++) {
+    if (d3dx && !strncmp(dll[k].file, "d3d", 3)) continue;
     if (!dll[k].m) {
       fprintf(stderr, "lp: %s not built in: LoadLibrary of it fails\n", dll[k].file);
       continue;

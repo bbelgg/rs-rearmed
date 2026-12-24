@@ -88,6 +88,8 @@ their machines.
   - D3DCompiler_42, rebased to `0x11000000`;
   - bink2w32, rebased to `0x12000000`.
 
+On Linux it leaves out d3dx9_42 and D3DCompiler_42, which the program has natively ([D3DX](#d3dx)).
+
 It compiles each tree with a small ninja-subset runner of its own, and links with `win-x86/build/build.sh`. So CMake
 and Ninja aren't needed. `win-x86/build/` also has the scripts to do each step by hand
 ([win-x86/README.md](../../win-x86/README.md)).
@@ -321,7 +323,7 @@ install's warm-up compiles it. What differs is where the shaders come from, and 
 - in the Gamebryo caches `shaders/generated/*.cache` (the standard material's);
 - in `shaders/dx9/*.vso` and `*.pso`, and in the effects `*.fxo`, of `static.psarc`.
 
-The game can use `D3DXCompileShader`, but no shader has come from it in the modes we could reach.
+The game links `D3DXCompileShader` but never calls it ([D3DX](#d3dx)).
 
 **Pairs.** A vertex shader's GLSL depends on the pixel shader it is linked with, so a program is a pair.
 
@@ -352,19 +354,54 @@ warmed from the manifest at the next start.
 
 ### D3DX
 
-The game imports 22 functions of `d3dx9_42.dll`: matrices, the HLSL compiler and assembler, constant tables, the
-effect framework, and texture and image loading. They run as Microsoft wrote them:
+The game imports 22 functions of Microsoft's `d3dx9_42.dll`. The Win32 seam has its own in their place
+(`win-x86/shims/win32_d3dx.c`, `win32_d3dx_effect.c`; new, not released). They are the default on Linux, whose setup
+neither downloads nor translates d3dx9_42 and D3DCompiler_42. The Mac and iOS builds still run the translated DLLs,
+until the native ones have been run there.
 
-- d3dx9_42 and D3DCompiler_42 are translated. d3dx9 loads D3DCompiler_42 at run time, for compiling.
-- Their `msvcrt.dll` imports are served by the translated msvcr100.
-- Device calls go through the vtable to the D3D9 layer.
-- d3dx9's SSE2 math table is what runs. Its 3DNow! paths stay unused: the reported CPU is GenuineIntel without
-  3DNow!, and `IsProcessorFeaturePresent` says no to it.
+What the game calls, and what is native:
+
+| Functions | What the game does with them |
+|---|---|
+| The matrices and `D3DXVec4Transform` | Millions of calls in a song. |
+| `D3DXCreateBuffer`, the constant table, a shader's version and inputs, the two profiles | Gamebryo loads its compiled shaders with them (`.vso`, `.pso`, the `.cache` files). Scaleform asks for the constants of its own shaders, which are in the image. |
+| `D3DXCreateEffect` | The 23 compiled effects (`.fxo`) of `static.psarc`, all at the start: the picture's effects after the 3D, the glass, the strings' glow. |
+| `D3DXGetImageInfoFromFileInMemory` | 13 textures, whose models ask for them to be read straight into the renderer: a bass amp's and an unused light's. The native one says it doesn't know the file, and the game reads it itself, as it does its other 5,430. |
+
+**Effects.** An effect has parameters, techniques, and for each technique a pass: two shaders and a few render states.
+For each draw, Gamebryo sets the parameters and begins the pass. The native `ID3DXEffect` then gives the game's state
+manager the pass's states and shaders, its samplers' states and textures, and the constants. Nine of the effects have
+a preshader: arithmetic on parameters, which runs before the draw and whose results are constants of the shader.
+
+**What the game never calls**: the HLSL compiler and assembler, the effect compiler, the loaders of textures an effect
+names, and Gamebryo's screenshot. A native function for each logs a line and fails, with no object in any of the places
+the caller gave. The game looks at the errors' text after a failure, and never clears that place itself.
+
+- Every shader and effect in the game's files is compiled, and no file names a shader's source.
+- Gamebryo can write a material's HLSL and compile it when the `.cache` files don't have the shader. In the shipped game
+  that step is gone: it notes the shader's key and draws the mesh plain. Seen with the caches left out: 658 shaders
+  missing, no call of the compiler, grey meshes. The original does the same.
+
+**Held to the DLL.** `d3dx_compare` gives the native functions and the translated DLL the same calls
+([TESTING.md](TESTING.md#d3dx)).
+
+- The same bits: every product and transposed matrix; the constants of all 1,555 shaders of `static.psarc` and the
+  image; and for every effect, all it says of itself, everything a pass sets over 9,200 passes with random values, and
+  what a call does that doesn't fit its parameter.
+- An inverse matrix differs in its last bits: at most 2 units in the last place for a game's matrices. The native one is
+  the nearer to the exact inverse.
+
+**The switches.** `LP_BUILD_D3DX=1` at a Linux setup puts Microsoft's two DLLs in the program. In a program that has
+them, `LP_NATIVE_D3DX=0` or `1` picks. The log's `lp: D3DX:` line says which runs.
+
+**The translated DLLs**: d3dx9 loads D3DCompiler_42 at run time, for compiling. Their `msvcrt.dll` imports are served by
+the translated msvcr100. Device calls go through the vtable to the D3D9 layer. d3dx9's SSE2 math table is what runs: the
+reported CPU is GenuineIntel without 3DNow!.
 
 ## Libraries
 
-The game and D3DX need msvcr100 and msvcp100 (VC++ 2010 SP1 x86), and d3dx9_42 and D3DCompiler_42 (DirectX June
-2010).
+The game needs msvcr100 and msvcp100 (VC++ 2010 SP1 x86). Where D3DX isn't native it needs d3dx9_42 and D3DCompiler_42
+too (DirectX June 2010) ([D3DX](#d3dx)).
 
 They are translated, not rewritten. The guest runs Microsoft's own heap, stdio, locale, C++ exceptions, RTTI,
 iostreams and `std::string`, with exactly the layouts the game's code expects. The seam is the kernel32 the game
@@ -988,6 +1025,7 @@ editions and the parts both share. Neither touches the Mac game install or its s
      pinned. This is the only network access besides Steam.
 
    `/usr/bin/tar` unpacks the cabinets. Every DLL's SHA-256 is checked. D3DCompiler_42 is written rebased.
+   Linux's setup takes msvcr100 and msvcp100 alone, so it has no use for the DirectX redistributable (96 MB).
 5. **The code image**, from the first of:
    - a capture folder, when one is given (`lp_image.py`);
    - the pinned image an earlier run made;

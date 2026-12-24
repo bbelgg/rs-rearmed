@@ -34,6 +34,8 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | The window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE`, and the resolution a resized window asks for. |
 | iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | The part of the iPhone and iPad build that needs no game, for the device and the simulator (below). |
 | CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-eh OUT/eh.dll]` | The translated CRT without the game, and the native math overrides (below). |
+| Native D3DX | `test_d3dx`, in the suite of `win-x86/shims/tests` above | Matrices, constant tables, and a compiled effect made by the test: its descriptions, what a pass sets, a preshader, and the file damaged 62,000 ways, under the address sanitizer. |
+| Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | The translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, and an effect against the D3D9 layer. |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2> [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM (below). |
 
@@ -111,7 +113,45 @@ The rows marked "below" check this:
   ([Linux testing](../linux/TESTING.md#tests-in-the-repository)).
 - The installer's tests pass there too, with `cab.py` reading the cabinets (`test_cab.py`). The Linux setup and its
   build driver have their own ([Linux testing](../linux/TESTING.md#installer-tests)).
-- The iOS build and the CRT, D3DX and Bink probes have not been tried on Linux.
+- `make -C linux check-lp-d3dx` runs the native D3DX's test (new, not released). `make -C linux check` runs it too.
+- The iOS build, and the CRT, D3DX (`d3dx_probe`) and Bink probes have not been tried on Linux.
+
+### D3DX
+
+`d3dx_compare` holds the native D3DX to the translated DLL (new, not released). It needs a build with Microsoft's D3DX
+in it (`LP_BUILD_D3DX=1`) and the player's own files. FILE is any file with shaders in it: the `.fxo`, `.vso`, `.pso` and
+`.cache` files of `static.psarc`, extracted with `tools/psarc_extract.py`, and the code image, which has Scaleform's.
+
+```sh
+make -C linux gl
+win-x86/d3dx/tests/compare.sh ~/build/lp/modules build/linux OUT static/shaders/dx9/*.?[sx]o \
+  static/shaders/generated/*.cache image/lp_game.exe
+```
+
+- **Matrices**: 800,000 calls with made-up numbers. `-m` adds a record of a game's.
+- **Shaders**: the version, the inputs, and each constant's description by name.
+- **Effects**: every description, annotation and value. Then `-r` rounds (400) of random values, set through the calls
+  the game makes. After each, the state manager's states, textures, shaders and constants are compared bit by bit. Last,
+  calls that don't fit a parameter: another count, another kind of value.
+- On 2026-12-24 it compared 23 effects, 1,555 shaders with 18,881 constants, and 23,000 matrices of a game. Nothing
+  differed but the last bits of the inverse matrices ([DESIGN.md](DESIGN.md#d3dx)).
+
+**In the game**, on x86-64 Linux the same day, the same scripted routes ran with each: a song, a lesson with its video,
+the Guitarcade's menus, the Tone Designer, and a Guitarcade game to its end.
+
+- Where the camera stands still, the two pictures are the same: on the main menu they differ by 0.01 of 255 levels on
+  average, and no pixel by more than 8.
+- **The 13 images** the game reads by itself now: a copy of `gears.psarc` whose every model asks for the direct read
+  (one byte of each `NiSourceTexture`) took 9 textures through the DLL in the Tone Designer. With the native D3DX the
+  game read them, and the pictures were the same but for a caption still fading (0.03 of 255 on average).
+- **The Guitarcade game** (String Skip Saloon) wants to hear a guitar first. A private PipeWire had a mono source named
+  "Rocksmith USB Guitar Adapter" that played a plucked note over and over. The keys:
+  `LP_INPUT_SCRIPT='@archives mounted in,8:7d,9:7d,10:7d,11:7d,12:7d,14:24,24:24,34:7d,36:24,60:75,66:24'`.
+  - The profile's input has to be the cable. From DIRECT CONNECT that is Ctrl on the main menu, Down, Left three times
+    and Esc: `7:3b,10:7d,11:7b,12.5:7b,14:7b,16.5:35`.
+  - On a profile that isn't calibrated, the tuner soon shows "Volume Too High. Please Calibrate." over a loud signal, and
+    `fwddelete` does nothing behind it. So press it as soon as the tuner is up, or have silences in the signal.
+- Not run: the bass amp with the direct textures itself.
 
 ### The recompiler
 
@@ -930,6 +970,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_RS_NAMES=0` | Keeps CoreAudio's device names. |
 | `RS_AUDIO_FRAMES`, `RS_AUDIO_RT`, `RS_AUDIO_INPUT_TRIM`, `RS_AUDIO_SET_RATE` | The audio policy ([INSTALL.md](details/INSTALL.md#settings-and-switches)). |
 | `RS_REARMED=0` | The game's own title logo ([INSTALL.md](details/INSTALL.md#the-title-logo)). |
+| `LP_NATIVE_D3DX=0\|1` | In a build that has Microsoft's D3DX (the Mac's; Linux's set up with `LP_BUILD_D3DX=1`), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
 | `LP_NATIVE_MATH=0` | The CRT's math translated, instead of libm, and its `div` and `ldiv`. |
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. |

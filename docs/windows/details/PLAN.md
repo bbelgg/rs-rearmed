@@ -321,18 +321,24 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **Game Mode**: that macOS leaves it off for this app.
 - **Present but not tested**: the Workshop's other screens, the DLC preview, and the prebuilt harvester
   (`win-x86/harvest/rsharvest2.exe`).
-- D3DX paths not exercised yet: `D3DXCreateEffectCompiler`, `D3DXCreateTextureFromFileExA`, the cube and volume
-  loaders, `D3DXSaveSurfaceToFileInMemory`, effects with textures.
 
 ## Next work
 
 Being looked into, with no promise of if or when:
 
-- **No Real Tone Cable in the device list of Microphone and Direct Connect** (not released), as in the Mac game since
-  1.24.0. This game's list is 0x1344300, found by the ten inputs it goes through (0x1f0c2d8) and the two questions it
-  asks each. The built-in fix is the Mac's, now for either width of a pointer. Seen on Linux on 2026-12-28 with two
-  made-up cables and two microphones: the lists of both modes had the microphones alone, and the one chosen was the one
-  used, with `[rs-mods] input list: 2 Real Tone Cables left out` in the log.
+- **The native D3DX on the Mac and iOS** (new, not released). It is in the program there, and the translated DLLs still
+  run, as nobody has run it on a Mac yet. To do:
+  1. Play with `LP_NATIVE_D3DX=1`, a song and a Guitarcade game, and compare the picture with `LP_NATIVE_D3DX=0`.
+  2. Make it the default (`native_d3dx` in `win-x86/app/lp_main.c`).
+  3. Leave the two DLLs out of the build and the download (`NATIVE` in `win-x86/install/lp_build.py`, `build.sh`,
+     `build_modules.sh`, `ios/build_lp.sh`).
+- **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
+  already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
+  inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not
+  found yet; it is likely near `input_bind`, 0x1344640. The same fix takes the cables out here too, once these are
+  known:
+  - the function's address;
+  - its entry's layout: `input_list_entry`, `_index`, `_cable`, and the 32-bit string's.
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how
@@ -518,8 +524,11 @@ Being looked into, with no promise of if or when:
   linked in. The Win32 seam refuses the game's own network calls (`win-x86/shims/win32_net.c`), and mods load only with
   the network guard in the process.
 - **A 32-bit guest in a reserved 4 GB window.**
-- **Microsoft's DLLs translated, not rewritten.** Native overrides only for functions with plain contracts: the
-  CRT's math, its memory functions and `strchr`, and its string formatting ([DESIGN.md](../DESIGN.md#libraries)).
+- **Microsoft's DLLs translated, or replaced by the little the game uses of them.** The C and C++ libraries are
+  translated, as the game relies on their data's layout. There, native overrides are only for functions with plain
+  contracts: the CRT's math, its memory functions and `strchr`, and its string formatting
+  ([DESIGN.md](../DESIGN.md#libraries)). D3DX has a plain contract throughout, and the game uses 12 of its functions. So
+  it is native on Linux (new, not released) ([DESIGN.md](../DESIGN.md#d3dx)).
 - **Direct3D 9 implemented on `libRSOpenGL`**, so the Metal core and its caches are shared.
 - **Metal only**: every Mac this edition runs on has Metal, so no OpenGL renderer or fallback is planned here.
 - **One pinned Windows build** (depot 221683, manifest 8918188356915973501), downloaded by the Mac Steam client. No

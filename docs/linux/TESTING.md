@@ -44,6 +44,7 @@ make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's h
 make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (new in 1.24.0)
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
+make -C linux check-lp-d3dx    # Learn & Play's native D3DX on a made-up effect (not released; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 make -C linux check-lp-resize  # Learn & Play's window size as its resolution, at the start (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
@@ -1082,7 +1083,8 @@ the game's rows to RS Re-ARMed's. The menu's first opening logs how many those a
 
 1. **The program** links as the setup links it, into an `image/` of a home of its own: `lp-link.sh` with this tree's
    `lp-host.o` and the home's `build/lp` archives. Those are `game/obj/libgame_rc.a` and each DLL's in `modules/`, with
-   `-Wl,-u,d3dcompiler_42_rc32_mod -Wl,-u,bink2w32_rc32_mod`. `LP_LIBS` is the folder with this tree's libraries.
+   `-Wl,-u,NAME_rc32_mod` for each of d3dx9_42, d3dcompiler_42 and bink2w32 that is there. `LP_LIBS` is the folder with
+   this tree's libraries.
 2. **The input.** The saves were a copy of a Mac game profile, whose input is the cable. The run then stayed at the
    tuner, as Skip Tuner and Return didn't pass it. On the main menu, Control is Path/Input. Down goes to the Input row,
    and Left from DIRECT CONNECT to DISCONNECTED. Esc leaves it, and the saves keep it:

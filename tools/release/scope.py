@@ -441,6 +441,11 @@ RULES = {
     # the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend)
     "win-x86/shims/d3d9/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.d3d9"]),
     "win-x86/shims/win32_d3d9.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.d3d9"]),
+    # (its COM objects are the native D3DX's too: win32_d3dx.c, tested by lp.shims and, on Linux, make -C linux check)
+    **{"win-x86/shims/d3d9/d3d9_thunk" + e: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.d3d9", "lp.shims", "linux"])
+       for e in (".c", ".h")},
+    **{"win-x86/shims/win32_d3dx" + e: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.shims", "linux"])
+       for e in (".c", ".h", "_effect.c")},
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
     "win-x86/shims/win32_overrides.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims"]),
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "linux"])

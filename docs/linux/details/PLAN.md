@@ -252,6 +252,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **arm64**: Learn & Play is a beta (new in 1.24.0) on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix,
   not tried on other arm64 PCs. Steam under muvm on Fedora Asahi Remix is not checked ([step 6](#6-learn--play)). The
   Mac game is a beta there too, set up and run on the M1 alone ([the steps](#arm64-the-steps)).
+- **Learn & Play's native D3DX on arm64** (new, not released). It is on there as on x86-64, and no game has been run with
+  it: a song, and a Guitarcade game.
 - **A JACK server of its own** (jackd). PipeWire's JACK library ran the game with sound and inputs. A jackd server has
   not been run, and JACK's latency has not been measured.
 - **A cable plugged in and pulled out by hand** while the game runs. On the Linux Mint PC the cable put back never came

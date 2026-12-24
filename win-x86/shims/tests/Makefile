@@ -3,7 +3,9 @@
 #                tests/test_nofile (the open-file limit) and tests/test_close (CloseHandle against the
 #                other handle calls, under the address sanitizer), tests/test_kfile (paths and finds),
 #                tests/test_input (input_sink and set_app_focus, the hook points of the input layer, and
-#                si_io handed on to the audio layer), tests/test_digits ("%f"'s digits, win32_crtfmt.c)
+#                si_io handed on to the audio layer), tests/test_digits ("%f"'s digits, win32_crtfmt.c),
+#                tests/test_d3dx (the native D3DX on a made-up compiled effect, whole and damaged, under the
+#                address sanitizer)
 #
 # On the Mac with clang for arm64; on x86-64 Linux with the host's compiler (CC=gcc or CC=clang) and the Linux
 # edition's Darwin names (linux/compat: rs_linux.h first in every file, compat.c linked in).
@@ -45,6 +47,13 @@ $(OUT)/test_nofile: test_nofile.c $(runtime)/rc_nofile.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) $< $(COMPAT) -o $@
 $(OUT)/test_digits: test_digits.c ../win32_crtfmt.c ../win32_shims.h $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
 	$(CC) $(CFLAGS) $< $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -lm -o $@
+# (the D3DX files with the test's guest memory in the seam's place: its blocks end at a page nobody may read)
+D3DX := ../d3d9/d3d9_thunk.c ../win32_guestobj.c $(runtime)/rc32_mem.c
+D3DX_O := $(OUT)/asan_win32_d3dx.o $(OUT)/asan_win32_d3dx_effect.o
+$(D3DX_O): $(OUT)/asan_%.o: ../%.c ../win32_d3dx.h ../win32_shims.h ../win32_guestobj.h ../d3d9/d3d9_thunk.h | $(OUT)
+	$(CC) $(CFLAGS) -I../d3d9 -fsanitize=address -g -Dw32_galloc=test_galloc -Dw32_gfree=test_gfree -c $< -o $@
+$(OUT)/test_d3dx: test_d3dx.c $(D3DX) $(D3DX_O) $(COMPAT)
+	$(CC) $(CFLAGS) -I../d3d9 -fsanitize=address -g -w $^ -lm -o $@
 ifneq ($(COMPAT),)
 $(OUT)/compat.o: $(compat)/compat.c $(wildcard $(compat)/*.h $(compat)/*/*.h) | $(OUT)
 	$(CC) -O2 -Wall -Wextra -I$(compat) -c $< -o $@
@@ -52,7 +61,7 @@ endif
 $(OUT):
 	mkdir -p $@
 
-test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits
+test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits $(OUT)/test_d3dx
 	$(OUT)/test_ksync
 	$(OUT)/test_ksync herd
 	$(OUT)/test_nofile
@@ -60,6 +69,7 @@ test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $
 	$(OUT)/test_kfile
 	$(OUT)/test_input
 	$(OUT)/test_digits
+	$(OUT)/test_d3dx
 
 clean:
 	rm -rf $(OUT)

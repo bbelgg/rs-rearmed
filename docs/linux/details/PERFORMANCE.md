@@ -111,8 +111,9 @@ edition, and a profile would show it:
   8% longer (the best of seven runs). The others are not used on x86-64: `efd`, `dsp`, the DSA check
   ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What the Linux build replaces
   (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the `audio` module's three,
-  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, the Vorbis decoder's three and
-  Kiss FFT's three (not released), and the built-in fixes'.
+  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, the Vorbis decoder's three,
+  Kiss FFT's three, twelve of the game's JSON ([below](#the-menus-pauses)), two that count its strings and three that look
+  for a file (not released), and the built-in fixes'.
 - **An import is a call**, with no thunk between. It goes to the host's own function for the C library, libm, libgcc
   and GNU libstdc++ (the `same` rows of `linux/darwin-imports.tsv`). Else it goes to the Darwin layer or one of the
   project's libraries (the renderer's, Cg's, Steam's).
@@ -344,6 +345,31 @@ isn't measured: there the Mac game's own decoder was translated too.
 Kiss FFT, the sound engine's FFT (not released), gains no time. A transform of 4,096 numbers takes 37 us in the release
 both games have now. Learn & Play's own, translated, took 27 to 30. In the Mac game on x86-64 the game's own copy, built
 with its own shortcuts, is twice as fast. All of them are too little to notice: 0.2% of a core at most.
+
+### The menus' pauses
+
+How long the game stands still as a page of the menus opens. Most of it was the game reading its JSON, which the app
+now does itself ([Design](../DESIGN.md#libraries)). Measured on 2026-12-24 on an i7-4790S with HD Graphics 4600 and
+Ubuntu 24.04, at 800x600 and 60 frames a second, with a player's profile of 1.6 MB of text. The page was opened and
+left four to six times a run, by scripted keys. The figure is the longest frame after the key, the middle one of a run.
+Two runs or more each way agree within 7 ms:
+
+| | Before | Now |
+|---|---|---|
+| Learn a Song opens, 1,949 song archives | 262 ms | 127 ms |
+| Learn a Song closes, which saves the profile | 182 ms | 54 ms |
+| Learn a Song opens, 185 archives | 55 ms | 36 ms |
+| It closes | 178 ms | 52 ms |
+| Lessons opens, 1,949 archives | 253 ms | 28 ms |
+| The archives mounted, 1,949 | 6.5 s | 5.9 s |
+
+- Not all of it is JSON. The save is compressed at zlib's level 5, not 9, and is as small. The time zone's file is read
+  once, not for every song. With these alone (`RS_NATIVE_JSON=0`) Learn a Song closes in 150 ms.
+- The archives took 5.8 to 6.0 s in six runs now, and 7.3 s in one; 6.4 to 6.7 s in six before.
+- What is left as Learn a Song opens has no one cause: a row is made for every song.
+- With Seven-String Guitar on, a tuning's name is the game's own code: about 35 ms more with 1,949 archives, by a
+  profile.
+- On arm64 the same functions are native, and were not measured in the game.
 
 ### Shader preparation
 

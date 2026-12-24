@@ -2119,6 +2119,22 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **What it saves**: 6 points of a core on the game's thread, and 3.6 on the note detection's. Two of the sound
     engine's effects save 0.7 points on its thread. The second the game stood still after the sign-in is gone, and a
     large library is ready in half of the time ([Performance](details/PERFORMANCE.md#learn--plays-route)).
+- **2026-12-24, the Mac game reads its JSON natively** (not released). Learn a Song stood still for 262 ms as it opened
+  with 1,949 songs, and for 182 ms as it closed; Lessons for 253 ms as it opened. Now it is 127, 54 and 28
+  ([the figures](details/PERFORMANCE.md#the-menus-pauses)).
+  - It is what Learn & Play has since 1.24.0, by the same rules, in one source for both games (`json_values.h`).
+  - A new member of an object goes to its place in one move, where the game moved the others one by one with their
+    counts. Mounting 1,949 archives takes 5.9 s, 6.5 before.
+  - Lessons looks through the songs once, not once for each of its 51 lessons. Learn & Play does so too.
+  - The profile's save is compressed at zlib's level 5, as Learn & Play's is.
+  - The song list asked for the local time several times for each song, and glibc looked at `/etc/localtime` each time.
+    The program names that file in `TZ`, and it is read once.
+  - A letter past ASCII in a profile was left out of the save, and of what was read: glibc's C locale has none. The
+    Darwin layer's `mbtowc` and `wctomb` now answer as the Mac's do.
+  - Checked: `json_test` on x86-64 and, under emulation, arm64. In the game on x86-64 with `RS_NATIVE_JSON=check`, with
+    185 and with 1,988 archives, through Learn a Song, a save, Lessons and a song's page, and with Seven-String Guitar:
+    29 million answers compared, none different.
+  - Not run in the game on arm64 hardware, nor by a player.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

@@ -572,9 +572,13 @@ Being looked into, with no promise of if or when:
 - **The menus' pauses with a large library**: Learn & Play's opened Learn a Song and Lessons in 0.5 s with about 2,000
   songs on a Linux PC. Most of that was the game's own JSON code, which it now reads natively
   ([Windows design](../../windows/DESIGN.md#libraries)).
-  - This game has the same JSON classes. Its menus' pauses are not measured, here or on Linux.
-  - If they are long too, the same fix would need its own offsets and names (`tools/targets/mac-x64`, `unsupported`
-    today).
+  - This game has the same JSON classes. On Linux it reads them natively too (not released): the override module `json`
+    (`tools/ws7/recomp/overrides/src/json_glue.c`), by the rules both games share (`mods/json_values.h`). A save of the
+    profile holds the menus up for 54 ms there, 182 before ([Linux](../../linux/details/PERFORMANCE.md#the-menus-pauses)).
+  - The Mac's, iPhone's and iPad's builds don't have the module yet, and nothing of theirs has changed. To take it in:
+    add it to the modules `tools/ws7/recomp/overrides/build.sh` and `app/build-m4.sh` build and skip, its two memory
+    barriers and `%f` (which it writes itself) included, translate the game again, and run it with `RS_NATIVE_JSON=check`
+    through the menus. Its pauses are not measured there, and are longer, as its game is translated.
 - **One code base for both games**:
   - Shared today:
     - the recompiler with its two front ends, the renderer, CoreAudio and the offline Steam behaviour;

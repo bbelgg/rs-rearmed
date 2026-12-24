@@ -349,10 +349,29 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
-- **Third-party mods in the installer** (not released): the page is there, as on the Mac
-  ([design](../DESIGN.md#installer-and-build)). Both mods' published releases were installed with it on arm64 Ubuntu
-  22.04 in a container, with FUSE and without. Still to do: the same on an x86-64 PC, a game run with mods installed
-  this way, and one with a mod that is left out as too old.
+- **HDR** (not released): `RS_HDR`, off by default ([how it works](../DESIGN.md#hdr)). Made on 2026-12-24 on the
+  Bazzite PC, which has no HDR screen. What was seen is the window's own values, read back as nits, and KWin's ordinary
+  picture of them.
+  - **Left: to look at it.** What only an HDR screen shows: whether the lift is too much or too little, whether the two
+    brightnesses are easy to set, whether a projector's own tone mapping spoils either, and flicker of the lift as lamps
+    move.
+  - **NVIDIA's driver** wasn't run. Reports say that it has no Wayland window of 10 bits, and half floats from version
+    610. Before that the window should have 8 bits.
+  - **GNOME, Hyprland and sway** weren't run. Each has a stand-in in `linux/test/test_hdr.py`, made from its source.
+  - **What the picture was looked at in**: recordings of the OpenGL calls of Learn & Play (menus, songs, the tuner,
+    lessons, the Guitarcade, the Tone Designer, two and four players) and of the Mac game (menus, a song), played back
+    at each level, and runs of both games into a song. Not in: Session Mode, the Mac game's Guitarcade and Multiplayer,
+    and most venues.
+  - Vulkan's window would give NVIDIA 10 bits before 610. It would have to be fed from OpenGL. Only if 8 bits look poor.
+  - The Mac and Learn & Play on a Mac have none of it. The curves are ready for them in `rsp_hdr.h`
+    ([Mac plan](../../mac/details/PLAN.md#next-work)).
+- **The Mac game's JSON read natively** (not released): members, tunings, song records, lessons' songs, the profile's
+  text and the keys ([DESIGN.md](../DESIGN.md#libraries)). Measured on x86-64
+  ([PERFORMANCE.md](PERFORMANCE.md#the-menus-pauses)).
+  - **On arm64** its functions gave the game's answers in `json_test`, on the translation, under emulation. Not run in
+    the game there, and not measured.
+  - **Owed**: a player's session with `RS_NATIVE_JSON=check`, with Seven-String Guitar on.
+  - **The Mac, iPhone and iPad** don't have it ([the Mac's plan](../../mac/details/PLAN.md#next-work)).
 - **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21.
   [The Mac's plan](../../mac/details/PLAN.md#next-work) says what there is.
   - **All of it is the Mac's**: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points,

@@ -159,3 +159,10 @@ empties this file. -->
 
 - **A large song library is ready sooner on Linux.** With 1,949 songs on a PC from 2014, the Mac game had them in 2.3
   seconds instead of 6.3, and Learn & Play in 6.1 instead of 9.
+
+- **An accented letter in a profile stays (Linux, the Mac game).** A letter past plain English in a player's profile, as in a
+  name or a tone's title, was left out of the save, and out of what was read back from a Mac's save.
+
+- **The menus open faster with a large song library (Linux, the Mac game).** With about 2,000 songs on one PC, Learn a
+  Song stands still for 127 ms as it opens, not 262, and for 54 ms as it closes, not 182. Lessons opens at once: 28 ms,
+  not 253.

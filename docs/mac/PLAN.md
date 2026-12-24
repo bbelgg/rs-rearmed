@@ -75,7 +75,8 @@ Being looked into, with no promise of when:
   default, the row is there (new in 1.24.0).
 - **Playing the videos with the game's own video code**, as the arm64 Linux edition does, so the install has no FFmpeg
   to build.
-- **Faster menus with a large song library**, as in Learn & Play. The Mac game's pauses aren't measured yet.
+- **Faster menus with a large song library**, as in Learn & Play. On Linux this game has the same fix (not released). The
+  Mac's pauses aren't measured yet.
 - **Less CPU** while playing.
 - **Less audio delay** between the guitar and the sound.
 - **Note and highway colours with the OpenGL renderer**: today a mod can change them with Metal only.

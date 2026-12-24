@@ -206,6 +206,20 @@ class HDR(unittest.TestCase):
         self.assertEqual(r.status, 1)
         self.assertIn("not to be had: the desktop doesn't offer Wayland's colour management", r.said)
 
+    def test_vivid(self):
+        """The ordinary window, in the screen's own colours."""
+        r = Run(self.folder, [WINDOW, "window"], (), {"RS_HDR": "vivid"}.items())
+        self.assertNotIn("PROTOCOL ERROR", r.seen)
+        self.assertIn("window: 8 bits", r.said)
+        self.assertEqual(r.kept["format"], "ARGB8888")
+        self.assertEqual(r.kept["description"], {"tf": GAMMA22, "primaries": [680000, 320000, 265000, 690000, 150000, 60000,
+                                                                               312700, 329000]})
+        r = Run(self.folder, [WINDOW, "window"], (), {"RS_METAL_COLORS": "vivid"}.items())  # (the Mac's switch)
+        self.assertIsNotNone(r.kept["description"])
+        r = Run(self.folder, [WINDOW, "window"], ["--features", "1,5"], {"RS_HDR": "vivid"}.items())
+        self.assertIsNone(r.kept["description"])
+        self.assertIn("not to be had: the desktop's colour management takes no screen's own colours", r.said)
+
     def test_mangohuds_colours(self):
         """Given to it as the window's values: its white at ordinary white, not at PQ's 10,000 nits."""
         def config(**env):

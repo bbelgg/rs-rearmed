@@ -2,6 +2,9 @@
 // (hdr.c), for both Linux programs. The mathematics are shims/platform/include/rsp_hdr.h's; what of it happens inside
 // the game's frame is libRSSystemGL's (linux/gl/hdr_gl.c). docs/linux/DESIGN.md, "HDR".
 //
+//   RS_HDR=vivid  the window as it is without HDR, described as being in the screen's own colours: more saturated on a
+//                 wide-colour screen, no brighter (the Mac's RS_METAL_COLORS=vivid, which counts for it here where
+//                 RS_HDR isn't set)
 //   RS_HDR=auto   the game's picture as made for an ordinary screen, its brightest parts spread into the HDR range
 //   RS_HDR_WHITE  ordinary white in nits (50 to 1000), else the desktop's
 //   RS_HDR_PEAK   the brightest in nits (100 to 10000), else the screen's as the desktop says, else 1000
@@ -17,7 +20,7 @@
 
 #include "rsp_hdr.h"
 
-enum { RSL_HDR_OFF, RSL_HDR_AUTO };
+enum { RSL_HDR_OFF, RSL_HDR_VIVID, RSL_HDR_AUTO };
 
 // The level asked for (RS_HDR), read once
 int rsl_hdr_asked(void);
@@ -33,7 +36,7 @@ SDL_Window *rsl_hdr_create_window(const char *title, int w, int h, SDL_WindowFla
 void rsl_hdr_start(SDL_Window *window);
 // The frame's own thread: whether the game's frames go through hdr.c's passes (Auto HDR, in force)
 int rsl_hdr_on(void);
-// The level in force: RSL_HDR_AUTO, or RSL_HDR_OFF
+// The level in force: RSL_HDR_AUTO, or RSL_HDR_OFF (vivid too: its frames are the ordinary ones)
 int rsl_hdr_level(void);
 // The window's going full screen and back (any thread)
 void rsl_hdr_fullscreen(int on);

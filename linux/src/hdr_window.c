@@ -93,7 +93,7 @@ static const struct wl_message params_requests[] = {
     M("set_mastering_luminance", "uu"), M("set_max_cll", "u"), M("set_max_fall", "u")};
 static const struct wl_interface params_interface = {"wp_image_description_creator_params_v1", 1, COUNT(params_requests),
                                                      params_requests, 0, NULL};
-enum { PARAMS_CREATE, PARAMS_TF = 1, PARAMS_PRIMARIES_NAMED = 3, PARAMS_LUMINANCES = 5,
+enum { PARAMS_CREATE, PARAMS_TF = 1, PARAMS_PRIMARIES_NAMED = 3, PARAMS_PRIMARIES = 4, PARAMS_LUMINANCES = 5,
        PARAMS_MASTERING_LUMINANCE = 7, PARAMS_MAX_CLL = 8 };
 
 static const struct wl_message description_requests[] = {M("destroy", ""), M("get_information", "n")};
@@ -108,11 +108,11 @@ static const struct wl_message info_events[] = {
 static const struct wl_interface info_interface = {"wp_image_description_info_v1", 1, 0, NULL, COUNT(info_events),
                                                    info_events};
 
-enum { FEATURE_PARAMETRIC = 1, FEATURE_SET_LUMINANCES = 4, FEATURE_MASTERING = 5 };
+enum { FEATURE_PARAMETRIC = 1, FEATURE_SET_PRIMARIES = 2, FEATURE_SET_LUMINANCES = 4, FEATURE_MASTERING = 5 };
 enum { TF_GAMMA22 = 2, TF_PQ = 11, PRIMARIES_SRGB = 1, PRIMARIES_BT2020 = 6, INTENT_PERCEPTUAL = 0, DESTROY = 1 };
 
 // --- what is known ---
-static const char *const k_level[] = {"off", "Auto HDR"};
+static const char *const k_level[] = {"off", "Vivid colours", "Auto HDR"};
 static struct {
   int level;           // in force
   int bits;            // the window's: 10, 16 (half floats) or 8
@@ -120,6 +120,7 @@ static struct {
   int test;            // RS_HDR_TEST: the screen is not the desktop's word
   char why_not[160];   // why there is no HDR
   rsp_hdr_screen desk, set;
+  int32_t primaries[8];  // the screen's own, 0 not told
   rsl_hdr_out out;     // where the frame being made goes
   _Atomic int fullscreen;
   int hyprland;
@@ -131,10 +132,11 @@ static struct {
   int manager_done;
 
   struct wl_proxy *asked;         // the screen's description asked for, till its information has come
-  int asked_ready, told;          // told: the information of it has come (in desk)
+  int asked_ready, told;          // told: the information of it has come (in desk, primaries)
   struct {                        // and as it comes
     rsp_hdr_screen desk;
     float cll;
+    int32_t primaries[8];
   } coming;
 
   struct wl_proxy *making;        // a description of ours, till the desktop says it is ready
@@ -153,17 +155,18 @@ static const char *hdr_env(const char *name) {
 int rsl_hdr_asked(void) {
   static int level = -1;
   if (level >= 0) return level;
-  const char *e = hdr_env("RS_HDR");
+  const char *e = hdr_env("RS_HDR"), *colours = hdr_env("RS_METAL_COLORS");
   level = RSL_HDR_OFF;
-  if (!e) return level;
-  if (!strcmp(e, "auto")) level = RSL_HDR_AUTO;
+  if (!e) level = colours && !strcmp(colours, "vivid") ? RSL_HDR_VIVID : RSL_HDR_OFF;
+  else if (!strcmp(e, "vivid")) level = RSL_HDR_VIVID;
+  else if (!strcmp(e, "auto")) level = RSL_HDR_AUTO;
   else if (strcmp(e, "0") && strcmp(e, "off"))
-    fprintf(stderr, "%s HDR: RS_HDR=%s is not auto: off\n", rsl_sdl_tag, e);
+    fprintf(stderr, "%s HDR: RS_HDR=%s is neither vivid nor auto: off\n", rsl_sdl_tag, e);
   return level;
 }
 
-int rsl_hdr_level(void) { return h.level; }
-int rsl_hdr_on(void) { return h.level != RSL_HDR_OFF; }
+int rsl_hdr_level(void) { return h.level == RSL_HDR_VIVID ? RSL_HDR_OFF : h.level; }
+int rsl_hdr_on(void) { return h.level > RSL_HDR_VIVID; }
 int rsl_hdr_bits(void) { return h.bits; }
 rsp_hdr_screen rsl_hdr_desk(void) { return h.desk; }
 void rsl_hdr_set(float white, float peak) { h.set.white = white, h.set.peak = peak; }
@@ -211,8 +214,8 @@ static void on_global_remove(void *d, struct wl_proxy *registry, uint32_t name) 
 static void (*registry_listener[])(void) = {(void (*)(void))on_global, (void (*)(void))on_global_remove};
 
 // The screen's description, what it says of it: its white (the luminances' third) and its peak (the brightest single
-// thing it shows, else its range's end), and whether it is in HDR: described with PQ, or in BT.2020 (KWin's has a gamma, and
-// is in BT.2020 with HDR on alone)
+// thing it shows, else its range's end), its own colours, and whether it is in HDR: described with PQ, or in BT.2020
+// (KWin's has a gamma, and is in BT.2020 with HDR on alone)
 static void on_info_done(void *d, struct wl_proxy *info) {
   (void)d;
   p_wl_proxy_destroy(info);  // (the desktop has ended it)
@@ -222,6 +225,7 @@ static void on_info_done(void *d, struct wl_proxy *info) {
     h.desk = h.coming.desk;
     if (h.coming.cll > 0 && (h.desk.peak <= 0 || h.coming.cll < h.desk.peak)) h.desk.peak = h.coming.cll;
   }
+  memcpy(h.primaries, h.coming.primaries, sizeof h.primaries);
   h.told = 1;
 }
 static void on_info_fd(void *d, void *i, int32_t fd, uint32_t size) {
@@ -243,6 +247,12 @@ static void on_info_luminances(void *d, void *i, uint32_t least, uint32_t most, 
   h.coming.desk.white = (float)white;
   if (h.coming.desk.peak <= 0) h.coming.desk.peak = (float)most;
 }
+static void on_info_target_primaries(void *d, void *i, int32_t a, int32_t b, int32_t c, int32_t e, int32_t f, int32_t g,
+                                     int32_t j, int32_t k) {
+  (void)d, (void)i;
+  const int32_t p[8] = {a, b, c, e, f, g, j, k};
+  memcpy(h.coming.primaries, p, sizeof p);
+}
 static void on_info_target(void *d, void *i, uint32_t least, uint32_t most) {
   (void)d, (void)i, (void)least;
   h.coming.desk.peak = (float)most;
@@ -251,7 +261,7 @@ static void on_info_cll(void *d, void *i, uint32_t v) { (void)d, (void)i, h.comi
 static void (*info_listener[])(void) = {
     (void (*)(void))on_info_done, (void (*)(void))on_info_fd, (void (*)(void))on_info_eight,
     (void (*)(void))on_info_primaries_named, (void (*)(void))on_info_one, (void (*)(void))on_info_tf_named,
-    (void (*)(void))on_info_luminances, (void (*)(void))on_info_eight, (void (*)(void))on_info_target,
+    (void (*)(void))on_info_luminances, (void (*)(void))on_info_target_primaries, (void (*)(void))on_info_target,
     (void (*)(void))on_info_cll, (void (*)(void))on_info_one};
 
 static void on_asked_failed(void *d, struct wl_proxy *desc, uint32_t cause, const char *text) {
@@ -293,7 +303,7 @@ static void on_made_ready(void *d, struct wl_proxy *desc, uint32_t id) {
 static void (*made_listener[])(void) = {(void (*)(void))on_made_failed, (void (*)(void))on_made_ready};
 
 // --- the desktop's colour management, if it has any that will do ---
-static int connect_desktop(void) {
+static int connect_desktop(int level) {
   const char *driver = SDL_GetCurrentVideoDriver();
   if (!driver || strcmp(driver, "wayland")) {
     snprintf(h.why_not, sizeof h.why_not, "the window goes through %s, which has no HDR: it needs a desktop on Wayland",
@@ -321,9 +331,12 @@ static int connect_desktop(void) {
     return 0;
   }
   int pq = has(h.tfs, TF_PQ) && has(h.named, PRIMARIES_BT2020);
-  int gamma = has(h.tfs, TF_GAMMA22) && has(h.named, PRIMARIES_SRGB) && has(h.features, FEATURE_SET_LUMINANCES);
-  if (!has(h.features, FEATURE_PARAMETRIC) || (!pq && !gamma)) {
-    snprintf(h.why_not, sizeof h.why_not, "the desktop's colour management takes no HDR picture");
+  int gamma = has(h.tfs, TF_GAMMA22) && (level == RSL_HDR_VIVID ? has(h.features, FEATURE_SET_PRIMARIES)
+                                                                 : has(h.named, PRIMARIES_SRGB) &&
+                                                                       has(h.features, FEATURE_SET_LUMINANCES));
+  if (!has(h.features, FEATURE_PARAMETRIC) || (level == RSL_HDR_VIVID ? !gamma : !pq && !gamma)) {
+    snprintf(h.why_not, sizeof h.why_not, "the desktop's colour management takes no %s",
+             level == RSL_HDR_VIVID ? "screen's own colours" : "HDR picture");
     return 0;
   }
   return 1;
@@ -355,10 +368,10 @@ SDL_Window *rsl_hdr_create_window(const char *title, int w, int hh, SDL_WindowFl
     h.test = h.desk.hdr = sscanf(test, "%f,%f", &h.desk.white, &h.desk.peak) == 2;
     if (!h.test) fprintf(stderr, "%s HDR: RS_HDR_TEST=%s is not WHITE,PEAK: not used\n", rsl_sdl_tag, test);
   }
-  if (level && !connect_desktop() && !h.test) level = RSL_HDR_OFF;
+  if (level && !connect_desktop(level) && (!h.test || level == RSL_HDR_VIVID)) level = RSL_HDR_OFF;
   h.level = level;
   SDL_Window *window = NULL;
-  if (level) {
+  if (level > RSL_HDR_VIVID) {
     static const int formats[] = {10, 16, 8};
     // (EGL held loaded: SDL ends it with the last window, a format not to be had included, and MangoHud 0.8.4 crashes in
     // that end on Wayland)
@@ -411,6 +424,7 @@ static rsl_hdr_out wanted(void) {
   o.plan.peak = roundf(o.plan.peak);  // (the protocol's whole numbers)
   o.end = roundf(fmaxf(o.plan.peak, h.desk.white));  // (not below the desktop's white: make_description)
   o.scale = o.kind == RSP_HDR_PQ ? o.plan.pq_white : o.plan.white / o.end;
+  if (h.level == RSL_HDR_VIVID) o.kind = RSP_HDR_ORDINARY;
   return o;
 }
 
@@ -421,7 +435,11 @@ static void u32(struct wl_proxy *p, uint32_t request, uint32_t v) { p_wl_proxy_m
 static void make_description(const rsl_hdr_out *o) {
   struct wl_proxy *p = p_wl_proxy_marshal_flags(h.manager, MANAGER_CREATE_PARAMS, &params_interface, 1, 0, NULL);
   if (!p) return;
-  if (o->kind == RSP_HDR_PQ) {
+  if (h.level == RSL_HDR_VIVID) {
+    const int32_t *c = h.primaries;
+    u32(p, PARAMS_TF, TF_GAMMA22);
+    p_wl_proxy_marshal_flags(p, PARAMS_PRIMARIES, NULL, 1, 0, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+  } else if (o->kind == RSP_HDR_PQ) {
     // The brightest there is in it, where the desktop takes that: without it a desktop takes PQ's 10,000 nits for the
     // picture's, and darkens all of it to make room for them. Hyprland alone reads it from the luminances, where the
     // protocol has the others take PQ's whatever is said.
@@ -449,6 +467,8 @@ static void drop(struct wl_proxy **desc) {
   *desc = NULL;
 }
 
+static int primaries_told(void) { return h.primaries[0] || h.primaries[1]; }
+
 static void say_plan(const char *before) {
   const rsp_hdr_plan *p = &h.out.plan;
   if (h.refused)
@@ -465,6 +485,19 @@ static void say_plan(const char *before) {
 // The next step towards where the frames should go: 1 once OUT is it
 static int settle(void) {
   if (g_ask_again && !h.asked && h.feedback) g_ask_again = 0, ask_screen();
+  if (h.level == RSL_HDR_VIVID) {
+    static int32_t described[8];
+    if (h.making && h.made) {
+      drop(&h.made_desc);
+      h.made_desc = h.making, h.making = NULL;
+    }
+    if (!h.making && !h.refused && primaries_told() && memcmp(described, h.primaries, sizeof described)) {
+      rsl_hdr_out o = wanted();
+      memcpy(described, h.primaries, sizeof described);
+      make_description(&o);
+    }
+    return !h.making;
+  }
   rsl_hdr_out o = wanted();
   if (h.refused) o.kind = RSP_HDR_ORDINARY;
   if (h.making && h.made) {
@@ -490,11 +523,11 @@ static void offered(char *text, size_t n) {
     snprintf(text, n, "RS_HDR_TEST, in place of the desktop's word");
     return;
   }
-  snprintf(text, n, "color-management-v1 with%s%s%s%s%s%s", has(h.tfs, TF_PQ) ? " PQ" : "",
+  snprintf(text, n, "color-management-v1 with%s%s%s%s%s%s%s", has(h.tfs, TF_PQ) ? " PQ" : "",
            has(h.named, PRIMARIES_BT2020) ? " BT.2020" : "", has(h.tfs, TF_GAMMA22) ? " gamma-2.2" : "",
            has(h.features, FEATURE_SET_LUMINANCES) ? " luminances" : "",
            has(h.features, FEATURE_MASTERING) ? " mastering-luminance" : "",
-           h.test ? " (its word on the screen: RS_HDR_TEST's)" : "");
+           has(h.features, FEATURE_SET_PRIMARIES) ? " primaries" : "", h.test ? " (its word on the screen: RS_HDR_TEST's)" : "");
 }
 
 static void hud_colours(void);
@@ -531,8 +564,20 @@ void rsl_hdr_start(SDL_Window *window) {
   for (int k = 0; k < 10 && !settle(); k++)
     if (!h.display || p_wl_display_roundtrip_queue(h.display, h.queue) < 0) break;
 
-  char offer[256];
+  char offer[256], text[64];
   offered(offer, sizeof offer);
+  if (h.level == RSL_HDR_VIVID) {
+    const int32_t *c = h.primaries;
+    int srgb = abs(c[0] - 640000) < 15000 && abs(c[3] - 600000) < 15000 && abs(c[5] - 60000) < 15000;
+    if (primaries_told()) snprintf(text, sizeof text, "red %.3f, green %.3f", c[0] / 1e6, c[3] / 1e6);
+    fprintf(stderr, "%s HDR (Vivid colours, RS_HDR=vivid): %s. The desktop: %s\n", rsl_sdl_tag,
+            !primaries_told() ? "the desktop doesn't say what the screen's own colours are: the picture is the ordinary one"
+            : srgb ? "the screen's own colours are the ordinary ones as the desktop has it, so the picture looks as without it"
+                   : "the picture in the screen's own colours",
+            offer);
+    if (primaries_told() && !srgb) fprintf(stderr, "%s HDR: the screen's colours: %s\n", rsl_sdl_tag, text);
+    return;
+  }
   fprintf(stderr, "%s HDR (%s, RS_HDR=auto): the window has %s, %s. The desktop: %s; its white at %.0f nits, its brightest ",
           rsl_sdl_tag, k_level[h.level],
           format_name(h.bits), h.kind == RSP_HDR_PQ ? "BT.2020 PQ" : "gamma 2.2 up to the brightest", offer, h.desk.white);
@@ -546,7 +591,7 @@ const rsl_hdr_out *rsl_hdr_next(void) {
   if (h.queue) p_wl_display_dispatch_queue_pending(h.display, h.queue);
   rsl_hdr_out was = h.out;
   settle();
-  if (!same_plan(&was, &h.out)) say_plan(h.refused ? "" : "from now on ");
+  if (h.level > RSL_HDR_VIVID && !same_plan(&was, &h.out)) say_plan(h.refused ? "" : "from now on ");
   return &h.out;
 }
 
@@ -560,6 +605,7 @@ const char *rsl_hdr_values(char *text, size_t n) {
 
 void rsl_hdr_before_swap(void) {
   if (!h.surface) return;
+  if (h.level == RSL_HDR_VIVID) rsl_hdr_next();  // (its frames have no pass of HDR's)
   if (h.made_desc) {
     p_wl_proxy_marshal_flags(h.surface, SURFACE_SET, NULL, 1, 0, h.made_desc, (uint32_t)INTENT_PERCEPTUAL);
     drop(&h.made_desc);

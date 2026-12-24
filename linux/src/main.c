@@ -165,6 +165,10 @@ int main(int argc, char **argv, char **envp) {
   // pairs out of the Mac's ~/Library.
   setenv("RS_GL_BACKEND", "gl", 1);
   setenv_default("RS_CG_PAIR_CACHE", "0");
+  // The time zone by its file's name, where the environment has none: glibc then keeps what it read, where it would look
+  // at the file again (a system call, through the filter) at each localtime and mktime. The song list makes several for
+  // each song.
+  setenv("TZ", ":/etc/localtime", 0);
   if (boot || run) {
     char exe[4096];
     if (snprintf(exe, sizeof exe, "%s/Rocksmith2014.app/Contents/MacOS/Rocksmith2014", boot ? boot : run) < (int)sizeof exe)

@@ -75,7 +75,7 @@ static void push_ev(di_event *r, uint32_t *t, uint32_t h, uint32_t ofs, uint32_t
 void w32_post_input(uint32_t msg, uint32_t wp, uint32_t lp);  // win32_user32.c
 
 // --- input_sink and set_app_focus ----------------------------------------------------------------
-#define SEAM_HOOKS 8
+#define SEAM_HOOKS 32  // before, and as many after, as on the game's own points (rc_hook.c)
 typedef struct {
   const char *name;
   rc_hook_pre_fn pre[SEAM_HOOKS];
@@ -100,7 +100,8 @@ int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int orde
 int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
   if (!strcmp(name, "si_io")) return wa_si_io_hook(pre, post, user, order);  // the capture stream's, on its I/O thread
   seam_point *p = !strcmp(name, p_input.name) ? &p_input : !strcmp(name, p_focus.name) ? &p_focus : NULL;
-  if (!p || (pre && p->npre == SEAM_HOOKS) || (post && p->npost == SEAM_HOOKS)) return -1;
+  if (!p) return -1;
+  if ((pre && p->npre == SEAM_HOOKS) || (post && p->npost == SEAM_HOOKS)) return RC_SEAM_FULL;
   if (pre) {  // from the lowest order to the highest, those of one order as they were added (rc_hook.c)
     int k = p->npre++;
     for (; k > 0 && p->pre_order[k - 1] > order; k--)

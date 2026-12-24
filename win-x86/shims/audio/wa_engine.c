@@ -338,7 +338,7 @@ uint32_t wa_stream_render_io(wa_stream *s, float *out, uint32_t frames) {
 // ------------------------------------------------------------------------------------------------
 // The hook point si_io (wa_engine.h)
 // ------------------------------------------------------------------------------------------------
-#define SI_HOOKS 8
+#define SI_HOOKS 32  // before, and as many after, as on the game's own points (rc_hook.c)
 static struct {
   rc_hook_pre_fn pre[SI_HOOKS];
   rc_hook_post_fn post[SI_HOOKS];
@@ -351,7 +351,7 @@ static struct {
 // threads of their own: a hook that goes before another is one added at the start, before there are any.
 int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
   int npre = atomic_load(&g_si.npre), npost = atomic_load(&g_si.npost);
-  if ((pre && npre == SI_HOOKS) || (post && npost == SI_HOOKS)) return -1;
+  if ((pre && npre == SI_HOOKS) || (post && npost == SI_HOOKS)) return RC_SEAM_FULL;
   if (pre) {
     int k = npre;
     for (; k > 0 && g_si.pre_order[k - 1] > order; k--)

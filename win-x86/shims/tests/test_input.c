@@ -109,6 +109,11 @@ int main(void) {
   w32_input_frame();
   CHECK(nseen == 1 && a == 0x7b && nposted == 1);
 
+  // as many hooks as the game's own points take, and then a full point says that it is one
+  for (int i = 0; i < 31; i++) CHECK(!rc_hook_add_seam("set_app_focus", pre_focus, NULL, NULL, 0));
+  CHECK(rc_hook_add_seam("set_app_focus", pre_focus, NULL, NULL, 0) == RC_SEAM_FULL);
+  CHECK(rc_hook_add_seam("no_such_point", pre, NULL, NULL, 0) == -1);
+
   // a mod's call to input_sink goes the way of a key from the host: through the hooks, then to the game
   uint64_t args[3] = {1, 0x24, 13};
   nposted = nseen = 0;

@@ -63,6 +63,17 @@ __attribute__((weak)) int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre,
   return -1;
 }
 
+// Hooks for a point that isn't a function of this game (h): 0, or -1 with a log line
+static int add_seam(const rc_hook_name *h, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order, const char *who) {
+  int r = rc_hook_add_seam(h->name, pre, post, user, order);
+  if (!r) return 0;
+  if (r == RC_SEAM_FULL)
+    fprintf(stderr, "[rc] hook %s: its %d hooks are taken, none left for %s\n", h->name, MAX_HOOKS, who);
+  else
+    fprintf(stderr, "[rc] hook %s: not on this game (%s), asked for by %s: %s\n", h->name, rc_target(), who, h->why);
+  return -1;
+}
+
 // Where a hook of this order goes among the n there: after those of its order, so equal ones run as they were added
 static int place(const int16_t *order, int n, int want) {
   while (n > 0 && order[n - 1] > want) n--;
@@ -82,13 +93,9 @@ static int add(uint64_t vmaddr, rc_hook_pre_fn pre, rc_hook_post_fn post, void *
     if (h->vmaddr == vmaddr || h->mac_vmaddr == vmaddr) found = h;
   if (i < 0 && found) i = index_of(found->vmaddr);
   if (i < 0) {
-    if (found && !found->vmaddr && !rc_hook_add_seam(found->name, pre, post, user, order)) return 0;
-    if (found && !found->vmaddr)
-      fprintf(stderr, "[rc] hook %s: not on this game (%s), asked for by %s: %s\n", found->name, rc_target(), who,
-              found->why);
-    else
-      fprintf(stderr, "[rc] hook: no hook point %s at 0x%llx in this build (%s), asked for by %s\n",
-              found ? found->name : "of that name", (unsigned long long)vmaddr, rc_target(), who);
+    if (found && !found->vmaddr) return add_seam(found, pre, post, user, order, who);
+    fprintf(stderr, "[rc] hook: no hook point %s at 0x%llx in this build (%s), asked for by %s\n",
+            found ? found->name : "of that name", (unsigned long long)vmaddr, rc_target(), who);
     return -1;
   }
   slot *s = &g_slots[i];
@@ -134,9 +141,7 @@ static int add_name(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, 
   for (const rc_hook_name *h = rc_target_hooks; name && h->name; h++)
     if (!strcmp(h->name, name)) {
       if (h->vmaddr) return add(h->vmaddr, pre, post, user, order, who);
-      if (!rc_hook_add_seam(name, pre, post, user, order)) return 0;
-      fprintf(stderr, "[rc] hook %s: not on this game (%s), asked for by %s: %s\n", name, rc_target(), who, h->why);
-      return -1;
+      return add_seam(h, pre, post, user, order, who);
     }
   fprintf(stderr, "[rc] hook %s: no hook point of that name (%s), asked for by %s\n", name ? name : "(null)",
           rc_target(), who);

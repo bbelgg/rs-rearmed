@@ -580,6 +580,13 @@ static uint8_t *moved_start(uint64_t address, const char *name) {
   return to && move_code(address, to, 96, name, 5) > 0 ? to : NULL;
 }
 
+// The function at ADDRESS as one that runs from a context, for a native function in its place or in front of it: its
+// first instructions, moved, then the rest where it is. NULL with a line where they can't be moved.
+static void (*own_function(uint64_t address, const char *name))(rc_ctx *) {
+  uint8_t *go_on = moved_start(address, name);
+  return (void (*)(rc_ctx *))(uintptr_t)(go_on ? far_jump_with(0x48be, (uint64_t)(uintptr_t)go_on, rsl_call_original) : NULL);
+}
+
 // A hook point: the function at ADDRESS enters rc_hook_call(INDEX), with the function itself as its `orig`.
 static void (*g_original[256])(rc_ctx *);
 
@@ -587,12 +594,10 @@ void (*rsl_hook_original(int index))(rc_ctx *) { return index >= 0 && index < 25
 
 int rsl_hook_point(uint64_t address, int index, const char *name) {
   if (index < 0 || index >= 256) return -1;
-  uint8_t *go_on = moved_start(address, name);
-  if (!go_on) return -1;
-  uint8_t *original = far_jump_with(0x48be, (uint64_t)(uintptr_t)go_on, rsl_call_original);  // orig(c): rsi = where it goes on
-  uint8_t *stub = far_jump_with(0x49ba, (uint64_t)index, rsl_hook_entry);                      // r10d = the index
-  if (!original || !stub) return -1;
-  g_original[index] = (void (*)(rc_ctx *))(uintptr_t)original;
+  void (*original)(rc_ctx *) = own_function(address, name);
+  uint8_t *stub = original ? far_jump_with(0x49ba, (uint64_t)index, rsl_hook_entry) : NULL;  // r10d = the index
+  if (!stub) return -1;
+  g_original[index] = original;
   return write_jump(address, stub, name);
 }
 
@@ -937,6 +942,24 @@ static const char *const k_hook_names[] = {
 
 void rsl_hook_dispatch(rc_ctx *c, int index) { rc_hook_call(index, c, g_original[index]); }
 
+// The game's JSON (overrides/src/json_glue.c): each native function is in front of the game's own, which it calls for
+// what it doesn't know. With RS_NATIVE_JSON=0 none is put in.
+extern const ov_entry rs_json_entries[];
+extern const int rs_json_count;
+extern rc_fn rs_json_own[];
+int rs_json_mode(void);
+int rsl_install_json(void) {
+  if (!rs_json_mode()) return 0;
+  int n = 0;
+  for (int i = 0; i < rs_json_count; i++) {
+    const ov_entry *e = &rs_json_entries[i];
+    if (!(rs_json_own[i] = own_function(e->vmaddr, e->name))) continue;  // left as it is, with a line
+    if (rsl_override(e->vmaddr, e->fn, e->name)) return -1;
+    n++;
+  }
+  return n;
+}
+
 int rsl_install_overrides(void) {
 #define OV(name) {RC_ADDR_##name, RC_FN_##name, #name},
   static const struct {
@@ -986,16 +1009,15 @@ int rsl_install_overrides(void) {
   for (int i = 0; i < OV_MODS_COUNT; i++) {
     const ov_entry *e = &ov_mods_entries[i];
     if (!strcmp(e->name, "sng_verify")) {  // its override runs the function itself for most callers (direct.c)
-      uint8_t *go_on = moved_start(e->vmaddr, e->name);
-      uint8_t *original = go_on ? far_jump_with(0x48be, (uint64_t)(uintptr_t)go_on, rsl_call_original) : NULL;
+      void (*original)(rc_ctx *) = own_function(e->vmaddr, e->name);
       if (!original) continue;  // not replaced: the game checks every signature, as without the fixes
-      rsl_sng_verify_original = (void (*)(rc_ctx *))(uintptr_t)original;
+      rsl_sng_verify_original = original;
     }
     if (rsl_override(e->vmaddr, e->fn, e->name)) return -1;
     n++;
   }
-  int libraries = rsl_install_libraries();
-  return libraries < 0 ? -1 : n + libraries;
+  int libraries = rsl_install_libraries(), json = libraries < 0 ? -1 : rsl_install_json();
+  return json < 0 ? -1 : n + libraries + json;
 }
 
 // How many hook points were put in; one whose first instructions this build does not move is left out, with a line.

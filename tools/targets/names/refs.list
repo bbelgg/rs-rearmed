@@ -647,7 +647,7 @@ profile_set_float         # (int player, const char *key, float value): sets a n
 two_cables_dialog_ret    # return address of too_many_inputs's call before the dialog "TooManyGuitarInputs" of the two cables' screen
 two_cables_notice_ret    # return address of too_many_inputs's call before that screen's notice 34872 ("Two Rocksmith Real Tone Cables have been detected")
 # --- A third and a fourth player in a song: end
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): begin
 json_answer_none          # what a value's vtable has in the slot of a kind it is not: 0
 json_answer_self          # and in the slot of the kind it is: the value itself
 json_object_list          # (object, list): its values, what a reference is for in its place, each counted
@@ -657,13 +657,17 @@ json_array_vtable
 json_string_vtable
 json_bool_vtable
 json_null_vtable
+json_reference_vtable     # a reference's, which stands for another value
 manifest_songs            # (manifests, &out, bool headers): the songs of the manifests, their "Headers" (or "Entries"), counted
 manifest_document         # (&out, manifests): the manifests' document, counted
 text_custom_tuning        # "$[36576]CUSTOM TUNING"
 json_keys                 # data: the table of the interned keys and texts
 json_key_lock             # data: the place of its lock, a critical section with cs_lock_owner and cs_lock_depth
 json_keys_shared          # data: a byte, set once the counts and the table are more threads' than one
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+json_key_release          # (key): a reference less, its new count; the last takes the key out of the table
+json_parse                # (&out, 0, const char **text): a value of its text (linux/test/json_test.c)
+json_tables_make          # (): the tables of interned keys and numbers, at the start (the same)
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
 object_update             # (object, process): the same of an object that is no node and no mesh
 mesh_update               # (mesh, process): and of a mesh

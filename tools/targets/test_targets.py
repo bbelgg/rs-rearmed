@@ -34,6 +34,7 @@ class Repo(unittest.TestCase):
             self.assertIn("#define RC_WFN_game_frame W_10017a020", h)   # a hook point's translated function
             self.assertFalse(os.path.exists(os.path.join(d, "skip", "win32.skip")))   # Learn & Play's module
             self.assertNotIn(" wrap", open(os.path.join(d, "skip", "mods.skip")).read())
+            self.assertIn("1000fa950 own", open(os.path.join(d, "skip", "json.skip")).read().split("\n"))  # json_object_member
             self.assertNotIn("RC_NFN_", h)                              # gen_image_pe.py's alone
             hooks = open(os.path.join(d, "skip", "hooks.skip")).read().split("\n")
             self.assertIn("10017a020 wrap", hooks)

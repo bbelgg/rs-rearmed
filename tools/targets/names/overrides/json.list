@@ -1,0 +1,13 @@
+# Override module `json`: the Mac game's JSON, read in place (overrides/src/json_glue.c), the counterpart of the JSON
+# lines of win32.list. Linux's so far. `wrap`: the native function is in front of the game's own, which it calls for
+# what it doesn't know (win32.list says how the word is read).
+json_object_find wrap
+json_object_member wrap
+profile_text wrap
+tuning_name wrap
+song_stats_of wrap
+record_by_etude wrap
+string_format wrap
+json_key_make wrap
+json_key_of wrap
+json_key_release wrap

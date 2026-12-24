@@ -173,8 +173,9 @@ def modules(host):
 
 
 def skip_lines(target_dir, names):
-    """The lines of the modules' skip files (tools/targets: ADDRESS, ADDRESS drop, ADDRESS wrap), in the modules'
-    order, comments left out. A module without one would be linked beside the translation of what it stands in for."""
+    """The lines of the modules' skip files (tools/targets: ADDRESS, ADDRESS own, ADDRESS drop, ADDRESS wrap), in the
+    modules' order, comments left out. A module without one would be linked beside the translation of what it stands in
+    for."""
     out = []
     for m in names:
         path = os.path.join(target_dir, "skip", m + ".skip")

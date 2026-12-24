@@ -340,7 +340,7 @@ class Docs(unittest.TestCase):
         cls.edits = len(edits)
         cls.edits_by_jump = sum(e[5] == "yes" for e in edits)
         cls.overrides = [len(makefile_picks("overrides_%s.inc" % m))
-                         for m in ("online", "audio", "zlib", "crypto", "vorbis", "kissfft")]
+                         for m in ("online", "audio", "zlib", "crypto", "vorbis", "kissfft", "json")]
         # (whole lists: the libraries src/libraries.c puts in, and the built-in fixes)
         cls.overrides += [len(targets.read_list(os.path.join(NAMES, "overrides", m + ".list")))
                           for m in ("text", "archive", "png", "jpeg", "lua", "mods")]
@@ -398,7 +398,7 @@ class Docs(unittest.TestCase):
         self.says(o, "The overrides and the %d hook points are written" % self.hook_points, where)
         self.says(o, "the built-in fixes' (%d points are theirs" % self.fixes_mids, where)
         self.says(o, "At the %s where a branch" % spelled(len(self.trapped)), where)
-        self.says(o, "| Override | online %d, audio %d, zlib %d, AES %d, Vorbis %d, Kiss FFT %d, the strings %d, the archives %d, libpng %d, libjpeg %d, Lua %d, "
+        self.says(o, "| Override | online %d, audio %d, zlib %d, AES %d, Vorbis %d, Kiss FFT %d, JSON %d, the strings %d, the archives %d, libpng %d, libjpeg %d, Lua %d, "
                      "the built-in fixes %d |"
                   % tuple(self.overrides), "the Overview's table")
         self.says(o, "| Hook point | %d |" % self.hook_points, "the Overview's table")
@@ -416,7 +416,7 @@ class Docs(unittest.TestCase):
                   % (self.imports, self.calls, self.imports - self.calls), where)
         self.says(t, "the %d imports of RAD's Bink library" % self.bink_own, where)
         self.says(t, "(AudioQueue, %d," % self.bink_queue, where)
-        self.says(t, "(%d: %d hook points, %d moved start, %d mid points)"
+        self.says(t, "(%d: %d hook points, %d moved starts, %d mid points)"
                   % (len(self.sites), self.hook_points, self.moved_starts, self.mid_points), where)
         self.says(t, "longer than its range (%d)" % self.edits, where)
         self.says(t, "the %s file functions go to `rc_file_*`" % spelled(self.file_calls), where)

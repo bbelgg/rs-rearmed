@@ -56,7 +56,7 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
     $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(VORBIS_OBJ) $(KISSFFT_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o \
-    $(LUA_OBJ) $(TEXT_OBJ) $(ARCHIVE_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(LUA_OBJ) $(TEXT_OBJ) $(ARCHIVE_OBJ) $(JSON_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -125,6 +125,16 @@ $(ASSET_OBJ): $(OUT)/native/%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/rc_*.h) $(
 	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -c -o $@ $<
 CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/crypto_aes.o $(OUT)/native/crypto_bn.o \
     $(OUT)/native/crypto_dsa.o $(OUT)/native/crypto_game.o
+# Override module `json`: the game's JSON read in place, by the rules Learn & Play's has (mods/json_values.h), each
+# function in front of the game's own (RS_NATIVE_JSON).
+JSON_OBJ = $(OUT)/native/json_glue.o
+$(OUT)/target/overrides_json.inc: $(TARGET)/names/overrides/json.list
+	@mkdir -p $(OUT)/target
+	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
+$(OUT)/native/json_glue.o: $(OVERRIDES)/src/json_glue.c $(OVERRIDES)/mods/json_values.h $(OUT)/target/overrides_json.inc \
+    $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -I$(OVERRIDES)/mods -c -o $@ $<
 $(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\([a-z][a-zA-Z0-9_]*\).*/OV(\1)/p' $< > $@
@@ -703,6 +713,15 @@ $(OUT)/aes_test: $(GAME)/test/aes_test.c $(GAME)/src/crypto_aes.c $(GAME)/src/cr
 $(OUT)/lzma_test: $(GAME)/test/lzma_test.c $(LZMA_OBJ) $(LZMA)/C/LzmaDec.c $(wildcard $(LZMA)/C/*.h)
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $< $(LZMA_OBJ)
 LZMA_TEST = $(PYTHON) $(GAME)/test/lzma_test.py $(OUT)/lzma_test
+# The game's JSON run natively (overrides/src/json_glue.c) against the game's own functions, on values the game's parser
+# makes of made-up texts (and of a profile, JSON_PROFILE), in this process: the image loaded as the program loads it.
+$(OUT)/test/json_test.o: test/json_test.c $(OUT)/target/rc_target_names.h
+	@mkdir -p $(dir $@)
+	$(CC) $(NATIVE_CFLAGS) -O2 -c -o $@ $<
+$(OUT)/json_test: $(OUT)/test/json_test.o $(filter-out $(OUT)/src/main.o,$(OBJ)) $(NATIVE_OBJ) $(SHELL_OBJ) \
+    $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
+	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
+	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
 # The calls native code makes into the game's code (src/direct.c), on functions of the test's own.
 $(OUT)/call_test: test/call_test.c $(OUT)/native/direct.o
@@ -785,8 +804,8 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) $(OUT)/folder_test $(OUT)/text_test check-steam \
-    $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/json_test \
+    $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/rt_test $(LISTING_TEST) $(OUT)/folder_test $(OUT)/text_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/folder_test
@@ -808,8 +827,9 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	 [ $$bad = 0 ] && echo "the names a mod looks up: $$(grep -vc '^#' test/mod_names.list) exported, SDL 3 among the program's libraries"
 	@if [ -f "$(IMAGE)" ]; then rm -rf $(OUT)/check-home && mkdir -p $(OUT)/check-home && \
 	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only && \
-	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR) && $(OUT)/libraries_test "$(IMAGE)"; \
-	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib, AES, 7-Zip, libpng, libjpeg and Lua against the game's"; fi
+	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR) && $(OUT)/libraries_test "$(IMAGE)" && $(OUT)/json_test "$(IMAGE)" $(JSON_PROFILE) && \
+	 RS_NATIVE_JSON=check $(OUT)/json_test "$(IMAGE)" $(JSON_PROFILE); \
+	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib, AES, 7-Zip, libpng, libjpeg, Lua and JSON against the game's"; fi
 	@# (the setup's Python the AppImage carries, under the build system's Python: Ubuntu 22.04's 3.10 in the container;
 	@# test_loader.py is not here: it builds and runs the tests above itself)
 	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'

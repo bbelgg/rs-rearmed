@@ -216,6 +216,11 @@ What each test checks:
   On the Bazzite PC: 14,675 checks. arm64's program has no copy of the game's own to ask. So x86-64's test keeps the
   answers in a file (`--write FILE`), and arm64's is held to them (`make -C linux mac-libraries-check
   MAC_BUILD=WORK ANSWERS=FILE`, with the build of the game): 14,674 checks, under qemu-user.
+- **The game's JSON**: `make -C linux check`, with the image. `linux/test/json_test.c` has the game's own parser make
+  values of made-up texts: every kind, numbers of every size, names twice. The game's functions answer first, then the
+  native ones: a save's text, members by name, printed texts, and keys taken and let go by four threads. The answers
+  and the counts have to be the same. It runs again with `RS_NATIVE_JSON=check`. `JSON_PROFILE=` a profile's file (a copy
+  of a save, `<id>_PRFLDB`) adds that. It prints the time of each side.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -1510,6 +1515,9 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NATIVE_TEXT=0` | the Mac game's strings counted by its own functions ([Design](DESIGN.md#libraries)), or on arm64 a character at a time as they do. Learn & Play's switch is `LP_NATIVE_TEXT` |
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
+| `RS_NATIVE_JSON=0`, `=check` | the game's JSON read by its own code, or by both and compared: what differs is logged and counted (`native JSON: ... different`), with counts after each save of the profile. In `check` the pauses are longer than either way's. Learn & Play's is `LP_NATIVE_JSON` |
+| `RS_HDR_TEST=WHITE,PEAK` | with `RS_HDR=auto` or `glow`, a screen of that white and peak in nits, in place of the desktop's word. HDR then runs with no HDR screen, and offscreen too. |
+| `RS_HDR_BITS=10`, `16` or `8` | with HDR, a window of that format alone, 16 being half floats |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |
 | `RS_GL_TILES=1`, `0` or `poison` | what a tile-based graphics chip need not load or store, given up on any chip, or on none (`linux/gl/tile_gl.c`, not released; by default on a Raspberry Pi's alone). `poison` fills it with magenta, and a depth with 0.5, first: magenta in the picture, or anything drawn otherwise than with `0`, is a mistake |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format. The lines have the seconds since the start where the Mac's have the frame, and there is no `FILE.draws`. Each content is saved to DIR. Textures of those hashes are drawn solid magenta. |

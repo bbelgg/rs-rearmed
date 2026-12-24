@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,439 of the 1,717 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,439 of the 1,721 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -655,6 +655,7 @@ in both games: the game's own, translated, is as fast. `LP_NATIVE_KISSFFT=0` tur
 
 **Native JSON** (`win-x86/shims/win32_json.c`, new in 1.24.0). The songs' manifests, the profile and the menus' data are
 JSON values in the game's memory. Most of what was left of the menus' pauses was the translated code that reads them.
+How a value is read is one source with the Mac game's on Linux (`overrides/mods/json_values.h`).
 These of the game's functions now read the same values in place:
 
 | Function | What it did for each call |

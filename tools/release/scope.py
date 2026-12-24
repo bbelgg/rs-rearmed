@@ -351,6 +351,11 @@ RULES = {
     # (and the override modules' own runtime, the Mac's `rt` module, which it links too: linux/mac/mac.mk)
     "tools/ws7/recomp/overrides/src/rc_ov.c": rule(ALL, build=BOTH + (LINUX_ARM64,), run=BOTH + (LINUX_ARM64,),
                                                   suites=RECOMP + ("targets",)),
+    # (the Mac game's JSON read natively: Linux's so far, on x86-64 and arm64)
+    "tools/ws7/recomp/overrides/src/json_glue.c": rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64],
+                                                       suites=["targets", "linux"]),
+    "tools/targets/names/overrides/json.list": rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64],
+                                                    suites=["targets", "linux"]),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     # (the Mac game's import thunks: the Mac's build and iOS's, ios/build_mac.sh; their prototypes from clang's AST)
     # (and arm64 Linux's, gen_thunks.py --host linux)

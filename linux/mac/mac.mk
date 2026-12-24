@@ -41,12 +41,13 @@ MACDIR = $(OUT)/mac-game
 # adapter under the name the fixes' sng_verify calls, rs_crypto_dsa_verify, with shims/game's crypto); `vorbis` and
 # `kissfft`, the sound engine's Vorbis decoder and FFT, the ones Learn & Play has too; `online`, the game never calls
 # home; `audio`, the queue's reader and the sink's ring, the Mac's own, and the sound engine's thread, Linux's
-# (src/audio_glue.c); `text`, the game's strings counted; `archive`, a file looked for in all archives; `mods`, the
+# (src/audio_glue.c); `text`, the game's strings counted; `archive`, a file looked for in all archives; `json`, the
+# game's JSON read in place, with the translation of each function beside it (its W_, json.list's `wrap`); `mods`, the
 # built-in fixes, with the LZMA SDK's decoder for one of them; and `hooks`, the hook points, which the translation wraps
-# (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. What a module stands in for is not in the translation, so
-# there is no switch as the game runs: `make -C linux mac MAC_MODULES="zlib crypto online audio text mods hooks"` leaves
-# the others to the translation, whose build reads modules.txt.
-MAC_MODULES = zlib lua png jpeg efd efd_qi crypto vorbis kissfft online dsp audio text archive mods hooks
+# (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. What the others stand in for is not in the translation, so
+# there is no switch for it as the game runs: `make -C linux mac MAC_MODULES="zlib crypto online audio mods hooks"`
+# leaves the others to the translation, whose build reads modules.txt.
+MAC_MODULES = zlib lua png jpeg efd efd_qi crypto vorbis kissfft online dsp audio text archive json mods hooks
 EFD_OBJ = $(EFD_SRC:%=$(OUT)/native/game_%.o)
 MAC_OV_zlib = $(ZLIB_OBJ)
 MAC_OV_lua = $(OUT)/native/ov_lua.o $(OUT)/native/lua_glue.o $(LUA_OBJ)
@@ -62,6 +63,7 @@ MAC_OV_dsp = $(OUT)/native/dsp_glue.o
 MAC_OV_audio = $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o
 MAC_OV_text = $(TEXT_OBJ)
 MAC_OV_archive = $(ARCHIVE_OBJ)
+MAC_OV_json = $(JSON_OBJ)
 MAC_OV_mods = $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o) $(LZMA_OBJ)
 MAC_OV_ALL = $(sort $(foreach m,$(MAC_MODULES),$(MAC_OV_$(m))))
 # (the archive after the objects that call it)
@@ -90,12 +92,12 @@ MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OU
     $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_mods.o $(OUT)/native/rc_file.o \
     $(ASSET_OBJ) $(OUT)/native/rc_target.o $(OUT)/native/rc_ov.o $(MAC_OV_OBJ)
 
-# How many game functions the modules stand in for: their skip lists' plain addresses (a `drop` is left out of the
-# translation as no one's, a `wrap` is a hook point), each once
+# How many game functions the modules stand in for: their skip lists' plain addresses and the ones they keep the game's
+# own beside (`own`), each once (a `drop` is left out of the translation as no one's, a `wrap` is a hook point)
 $(MACO)/mac_overrides.h: $(OUT)/target/rc_target_names.h mac/mac.mk
 	@mkdir -p $(MACO)
 	@for m in $(MAC_MODULES); do [ -f $(OUT)/target/skip/$$m.skip ] || { echo "no skip file for the override module $$m" >&2; exit 1; }; done
-	n=$$(for m in $(MAC_MODULES); do grep -v '^#' $(OUT)/target/skip/$$m.skip; done | awk 'NF == 1' | sort -u | wc -l) && \
+	n=$$(for m in $(MAC_MODULES); do grep -v '^#' $(OUT)/target/skip/$$m.skip; done | awk 'NF == 1 || $$2 == "own" { print $$1 }' | sort -u | wc -l) && \
 	  echo "#define RSL_MAC_OVERRIDES $$n  // $(MAC_MODULES)" > $@
 $(OUT)/native/translated.o: src/translated.c src/rsl.h $(MACO)/mac_overrides.h $(RT64_H) $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
@@ -133,7 +135,7 @@ mac: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(MACDIR)/modul
 
 # --- mac-check ----------------------------------------------------------------------------------------------------
 # The program linked by mac-link.sh as it is beside mac-host.o, with no game: nogame.py's stand-ins for the game's
-# functions mac-host.o calls by name (its F_ and I_ names, which stop) and an empty table of translated functions.
+# functions mac-host.o calls by name (its F_, W_ and I_ names, which stop) and an empty table of translated functions.
 # Beside it the project's libraries, as the program is in the AppImage's folder.
 $(MACO)/nogame.c: $(MACDIR)/mac-host.o mac/test/nogame.py
 	nm -u $< | $(PYTHON) -I mac/test/nogame.py > $@
@@ -157,12 +159,12 @@ mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o $(MACDIR)/protos.json mac/t
 	 echo "mac-host.o: $$f of the game's functions, the modules' ($(MAC_MODULES))"
 	@game=$$(nm -g --defined-only $(MACO)/nogame.o | awk '{print $$NF}' | sort); \
 	 asked=$$(nm -u $(MACDIR)/mac-host.o | awk '$$1 == "U" {print $$2}' | sort); \
-	 other=$$(echo "$$game" | grep -vE '^(F|I)_[0-9a-f]+$$' | grep -vx 'rc_table\|rc_table_len'); \
+	 other=$$(echo "$$game" | grep -vE '^(F|W|I)_[0-9a-f]+$$' | grep -vx 'rc_table\|rc_table_len'); \
 	 own=$$(echo "$$asked" | grep '^rsl_'); \
 	 [ -z "$$other" ] || { echo "the stand-in for the game defines more than its table and functions:" $$other; exit 1; }; \
 	 [ -z "$$own" ] || { echo "mac-host.o lacks the program's own" $$own; exit 1; }; \
-	 echo "mac-host.o: $$(echo "$$game" | grep -cE '^(F|I)_') of the game's functions and its table asked of the translation; \
-	the other $$(echo "$$asked" | grep -cvE '^(F|I)_[0-9a-f]+$$|^rc_table') names it asks for, of the libraries"
+	 echo "mac-host.o: $$(echo "$$game" | grep -cE '^(F|W|I)_') of the game's functions and its table asked of the translation; \
+	the other $$(echo "$$asked" | grep -cvE '^(F|W|I)_[0-9a-f]+$$|^rc_table') names it asks for, of the libraries"
 	@$(call mac_mod_names,$(MACO)/check/rs-rearmed)
 	@# The thunks' prototypes, as the game's build on a player's PC reads them
 	@$(PYTHON) -I mac/test/protos.py $(MACDIR)/protos.json darwin-imports.tsv

@@ -1,8 +1,8 @@
 # Where the x86-64 Linux build writes a 5-byte jump into the Mac game's code (linux/src/patch.c): each hook point,
-# sng_verify's start (moved so that its override can call it) and each mid point of the Mac target's tables, the
-# bytes the jump covers (whole instructions), and whether it can be written: `no` when something in the function
-# goes to an address inside those bytes or they pass the function's end (a mid point then has a breakpoint; for
-# the others the build stops, linux/gen_mids.py).
+# the starts of sng_verify and the JSON's functions (moved so that their overrides can call them) and each mid
+# point of the Mac target's tables, the bytes the jump covers (whole instructions), and whether it can be written:
+# `no` when something in the function goes to an address inside those bytes or they pass the function's end (a mid
+# point then has a breakpoint; for the others the build stops, linux/gen_mids.py).
 # Made and checked by linux/check_patch_sites.py from the pinned image. name, address, bytes, yes|no, why.
 game_frame	0x10017a020	9	yes	
 input_sink	0x100ba1190	6	yes	
@@ -225,6 +225,16 @@ lane_light	0x1001b3000	8	yes
 sz_folder_decode	0x10018a8d0	6	yes	
 sz_crc_update	0x10018a7e0	5	yes	
 sng_verify	0x10137683d	6	yes	
+json_object_find	0x1000faaf0	6	yes	
+json_object_member	0x1000fa950	6	yes	
+profile_text	0x1000a0bb0	6	yes	
+tuning_name	0x10020e540	6	yes	
+song_stats_of	0x100577630	6	yes	
+record_by_etude	0x100457030	6	yes	
+string_format	0x101303c20	6	yes	
+json_key_make	0x1000f5950	5	yes	
+json_key_of	0x1000f52e0	6	yes	
+json_key_release	0x1000f56f0	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	
 seven_cbget	0x1006eac80	6	yes	

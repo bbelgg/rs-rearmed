@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Where the x86-64 Linux build can write into the Mac game's code: linux/patch-sites.tsv (a jump at each hook point,
-sng_verify's start and mid point) and linux/patch-edits.tsv (a jump for each edit longer than its range), made and
+moved start and mid point) and linux/patch-edits.tsv (a jump for each edit longer than its range), made and
 checked from the image.
 
     python3 linux/check_patch_sites.py            check the tables against the image
     python3 linux/check_patch_sites.py --write    write the tables
 
-The build runs the game's own code and puts a 5-byte jump at each hook point, sng_verify's start (moved so that its
-override can call the game's) and mid point, and at each edit whose new instructions do not fit its range
-(linux/src/patch.c), moving the instructions the jump covers. That is safe when nothing in the function goes to an
-address inside the covered bytes after the first, and the covered bytes do not run past the function's end. Neither
-can be told from the bytes at the site, so this reads the whole function as the recompiler does
-(tools/ws7/recomp/xlat: its discovery, which follows a switch's table too, with the target's edits and mid points in,
-so that an edit's own branches and a mid point's continuations count) and writes down, for each site, how many bytes
-a jump covers and yes or no. Where the answer is no, a mid point gets a one-byte breakpoint instead, which covers
-nothing but the instruction itself; a hook point or a moved start has no such form, and the build stops
+The build runs the game's own code and puts a 5-byte jump at each hook point, at the starts of sng_verify and of the
+JSON's functions (json.list; moved so that their overrides can call the game's), at each mid point, and at each edit
+whose new instructions do not fit its range (linux/src/patch.c), moving the instructions the jump covers. That is safe
+when nothing in the function goes to an address inside the covered bytes after the first, and the covered bytes do not
+run past the function's end. Neither can be told from the bytes at the site, so this reads the whole function as the
+recompiler does (tools/ws7/recomp/xlat: its discovery, which follows a switch's table too, with the target's edits and
+mid points in, so that an edit's own branches and a mid point's continuations count) and writes down, for each site,
+how many bytes a jump covers and yes or no. Where the answer is no, a mid point gets a one-byte breakpoint instead,
+which covers nothing but the instruction itself; a hook point or a moved start has no such form, and the build stops
 (linux/gen_mids.py).
 
 An edit's row also counts the instructions the build has to correct as it moves them (a distance from the
@@ -35,10 +35,10 @@ EDITS = os.path.join(HERE, "patch-edits.tsv")
 TARGET = "mac-x64"
 IMAGE = os.environ.get("RC_IMAGE") or os.path.join(ROOT, "build", "steamless", "Rocksmith2014_x64_decrypted")
 HEAD = ("# Where the x86-64 Linux build writes a 5-byte jump into the Mac game's code (linux/src/patch.c): each hook point,\n"
-        "# sng_verify's start (moved so that its override can call it) and each mid point of the Mac target's tables, the\n"
-        "# bytes the jump covers (whole instructions), and whether it can be written: `no` when something in the function\n"
-        "# goes to an address inside those bytes or they pass the function's end (a mid point then has a breakpoint; for\n"
-        "# the others the build stops, linux/gen_mids.py).\n"
+        "# the starts of sng_verify and the JSON's functions (moved so that their overrides can call them) and each mid\n"
+        "# point of the Mac target's tables, the bytes the jump covers (whole instructions), and whether it can be written:\n"
+        "# `no` when something in the function goes to an address inside those bytes or they pass the function's end (a mid\n"
+        "# point then has a breakpoint; for the others the build stops, linux/gen_mids.py).\n"
         "# Made and checked by linux/check_patch_sites.py from the pinned image. name, address, bytes, yes|no, why.\n")
 EDITS_HEAD = ("# The edits of the Mac target's edits.map whose new instructions are longer than their range: the x86-64 Linux\n"
               "# build writes a jump at the range to the new instructions (linux/src/patch.c), which covers the range and,\n"
@@ -101,9 +101,15 @@ class Game:
             or any(op.type == X.X86_OP_MEM and op.mem.base == X.X86_REG_RIP for op in ins.operands)
 
 
-# The overrides whose start is moved, so that the native one can still call the game's (patch.c's moved_start): a jump
+def json_functions():
+    """The JSON's functions (json.list; patch.c's rsl_install_json)."""
+    with open(os.path.join(ROOT, "tools", "targets", "names", "overrides", "json.list"), encoding="utf-8") as f:
+        return [ln.split()[0] for ln in f if ln.strip() and not ln.startswith("#")]
+
+
+# The overrides whose start is moved, so that the native one can still call the game's (patch.c's own_function): a jump
 # is written there as at a hook point.
-MOVED_STARTS = ("sng_verify",)
+MOVED_STARTS = ("sng_verify", *json_functions())
 
 
 def sites(game):

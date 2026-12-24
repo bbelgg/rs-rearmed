@@ -228,7 +228,7 @@ def target_ids(base=HERE):
 def read_list(path, wraps=None):
     """Names, one per line; what follows # is a comment. With `wraps` (a set: an override module's list), a line
     `NAME wrap` puts the name there too: the function stays translated, as W_<addr>, beside the module's native one
-    (the 32-bit generator's: gen_skip)."""
+    (gen_skip)."""
     out = []
     with open(path) as f:
         lines = f.readlines()
@@ -658,8 +658,9 @@ def gen_runtime_c(t, lists):
     return "\n".join(L)
 
 
-# The override modules of one game alone, by the target's ABI: Learn & Play's built-in fixes
-MODULE_ABI = {"win32": "win32"}
+# The override modules of one game alone, by the target's ABI: Learn & Play's built-in fixes, and the Mac game's JSON,
+# whose counterpart is in them
+MODULE_ABI = {"win32": "win32", "json": "sysv64"}
 
 
 def gen_skip(t, lists, wraps=None):

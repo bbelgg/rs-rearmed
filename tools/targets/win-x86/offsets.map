@@ -684,13 +684,13 @@ signin_cloud_slot                  0x3c        # +0xf0 (0x134ec42, save_file_wri
 two_cables_notice_due              0x14a       # read at 0x1341aa3 and cleared at 0x1341b1a once shown (0x1341670, two_cables_notice_ret), the screen in ebx
 player_tuner_delete_slot           0x0         # the tuner's scalar deleting destructor, with 1: tuner_stage_leave, 0x1137020 (0x1137037), tuners_update (0x1136f90)
 # --- A third and a fourth player in a song: end
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): begin
 json_node_members_slot           0x1d    # +0x74: json_object_list in 0x1d5a1c0, json_array_list in 0x1d59b80 (0x1406723)
 json_object_members              0x10    # 0x1402676: a std::deque: its proxy, map, map size, first and count
 json_bool_value                  0x8     # 0x13fbac3
 profile_members                  0x38    # 0x1416bd7: std::vector of 0x18-byte strings
 json_list_array                  0xc     # 0xfb0f2a
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
 object_flags                   0x20    # 0x155ee37: bit 9, nothing below it is updated
 object_parent                  0x24    # 0x1583c19

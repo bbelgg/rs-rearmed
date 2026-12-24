@@ -677,13 +677,13 @@ signin_save_name_slot              0x29        # +0x148 (0x10023babe): 0x100a02c
 signin_cloud_slot                  0x3d        # +0x1e8 (0x100168a09, save_file_write): 0x100a055b0, the storage wrapper's (+0x190) +0x80
 two_cables_notice_due              0x1f3       # read and cleared at 0x1000e11a0 (two_cables_notice_ret), the screen in r13
 # --- A third and a fourth player in a song: end
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
-json_node_members_slot           unsupported  not looked for: the native JSON is Learn & Play's
-json_object_members              unsupported  not looked for: the native JSON is Learn & Play's
-json_bool_value                  unsupported  not looked for: the native JSON is Learn & Play's
-profile_members                  unsupported  not looked for: the native JSON is Learn & Play's
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): begin
+json_node_members_slot           0x1e    # +0xf0: 0x1000fc800 in the object's vtable, 0x1000ee800 in the array's
+json_object_members              0x20    # 0x1000f9b5b: a std::deque: map, map size, first and end {pair, its block, the block's end, its place in the map}; 32 pairs a block
+json_bool_value                  0xc     # 0x1000f3677
+profile_members                  0x70    # 0x1000a0c1e: std::vector of 0x20-byte strings
 json_list_array                  unsupported  not looked for: the native JSON is Learn & Play's
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
 object_flags                   unsupported  not looked for: the native scene is Learn & Play's
 object_parent                  unsupported  not looked for: the native scene is Learn & Play's

@@ -1864,6 +1864,21 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     ([PERFORMANCE.md](details/PERFORMANCE.md#zlib-aes-and-7-zip)).
   - Not measured on a real arm64 PC. The Mac, iPhone and iPad keep the game's own until somebody has run the native ones
     there ([Mac plan](../mac/details/PLAN.md#next-work), [Windows plan](../windows/details/PLAN.md#next-work)).
+- **2026-12-24, the code the games can't reach is left out** (not released). Learn & Play and, on arm64, the Mac game are
+  translated on the player's PC, and with them went whole libraries that nothing calls any more: the old online
+  services. Learn & Play's translation also had the rest of thousands of functions twice
+  ([Windows design](../windows/DESIGN.md#what-the-build-leaves-out),
+  [Mac design](../mac/DESIGN.md#what-the-build-leaves-out)).
+  - Learn & Play: 49,642 functions in place of 61,770, and its build a fifth shorter
+    ([figures](details/PERFORMANCE.md#learn--plays-build)). The Mac game on arm64: 56,518 in place of 63,110.
+  - Both were played through, screen by screen, with a trap in each function left out: the Mac game on x86-64 for 38
+    minutes ([the route](TESTING.md#every-screen-with-traps-in-the-dead-code)), and Learn & Play for 33 on the build
+    itself ([its route](TESTING.md#every-screen-of-learn--play-with-a-made-up-cable)). Neither reached one.
+  - The first run of Learn & Play's did, in the DLLs: Direct3D's helper library keeps tables of functions right behind
+    its jump tables, and leaving out what nothing refers to lost 77 of its functions. The run ended with the line that
+    names the address, as it should. The translator now follows those tables.
+  - The arm64 build of the Mac game has run under emulation alone, to a lesson's video. Neither game's has run on an
+    arm64 PC or a Mac.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

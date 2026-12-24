@@ -960,8 +960,9 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 
 ## The build: memory and time
 
-Nothing of the game is compiled or translated. So the Mac's build of the game and its shader warm-up have no
-counterpart.
+Nothing of the Mac game is compiled or translated on x86-64. So the Mac's build of the game and its shader warm-up have
+no counterpart there. [Learn & Play](#learn--plays-build) is built on the player's PC, and so is the Mac game on arm64
+([its figures](../ARM64.md#the-setup-on-arm64)).
 
 - `make -C linux all` compiles the program (the loader, the Darwin layer, the program's native code, and the shell
   where SDL 3's headers are), the Steam library and the sound modules.
@@ -984,6 +985,30 @@ On a player's machine the setup takes the place of the Mac's build. Its steps on
 | Preparing shaders | none |
 
 On a file system without clones the copy is a real one of 7.7 GB. Its time is not measured. Memory: not measured.
+
+### Learn & Play's build
+
+The setup's own driver, from nothing, on an i7-7700 with Ubuntu 26.04, 16 GB of memory and gcc 15.2 (2026-12-24). It
+chose four to five jobs, by the free memory. Before and after the build leaves out
+[what the game can't reach](../../windows/DESIGN.md#what-the-build-leaves-out) (not released):
+
+| | Before | After |
+|---|---|---|
+| Functions translated: the game | 61,770 | 49,642 |
+| Functions translated: the five DLLs | 16,040 | 14,865 |
+| The generated C | 1,131 MB | 863 MB |
+| Translating | 12 min 1 s, 13 min 14 s | 10 min 5 s, 10 min 6 s |
+| Compiling | 19 min 42 s, 20 min 6 s | 15 min 12 s |
+| **The whole build** | **31 min 43 s, 33 min 21 s** | **25 min 18 s** |
+| CPU time | 1 h 46 min, 1 h 49 min | 1 h 21 min |
+| The program | 128.8 MB | 102.7 MB |
+| The build folder at the end | 1.4 GB | 1.1 GB |
+
+- Each was done twice, but for the compile after, done once. `RS_BUILD_ONLINE=1` gives the first column.
+- The largest process finds the game's functions, with 1.6 GB before and after.
+- **The memory of the running game**, at Learn a Song's list, on the Bazzite PC, two runs of each: 600 and 605 MB before,
+  551 and 573 MB after. The program's own pages are 4 to 10 MB of that. The rest is the game's data, where two runs of
+  the same program also differed by 24 MB, so not all of it need come from this.
 
 ## Build options
 

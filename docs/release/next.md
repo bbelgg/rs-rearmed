@@ -95,3 +95,9 @@ empties this file. -->
 - **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
 - **The Mac game's videos on the Mac look as they were made.** The picture drifted as a video went on, and half a second
   of the sound near its start was missing.
+
+- **Learn & Play on Linux, and the Mac game on arm64 Linux, are set up sooner.** The setup no longer builds the game's
+  old online code, which nothing in the game reaches any more. That is a quarter of Learn & Play's code and a tenth of
+  the Mac game's. On an i7-7700, Learn & Play's build took 25 minutes in place of 32. Both have to be built again
+  once: a window says so at the first start, and **Install Again** does it. For developers, **Build the old online
+  code too** under Advanced builds all of it.

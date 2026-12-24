@@ -1337,11 +1337,58 @@ On a file system without clones the copy is a real one of 7.7 GB. Its time is no
 
 ### Learn & Play's build
 
-The setup's own driver, from nothing, on an i7-7700 with Ubuntu 26.04, 16 GB of memory and gcc 15.2 (2026-12-24 and 25).
-It chose four to five jobs, by the free memory. The columns: 1.24.0's code; without
-[what the game can't reach](../../windows/DESIGN.md#what-the-build-leaves-out); and with all that isn't released yet,
-which leaves out Crypto++ too and has no DLL to translate. Three of the five have native code in their place, and the
-AppImage brings the C runtime's two, from Wine, translated and compiled:
+The setup's own driver, from nothing, on an i7-7700 (4 cores, 8 threads) with Ubuntu 26.04, 16 GB of memory, gcc 15.2
+and clang 21.1 (2026-12-24). *Before* and *after* [what keeps the build short](../DESIGN.md#installer-and-build) (not
+released), both without [what the game can't reach](../../windows/DESIGN.md#what-the-build-leaves-out):
+
+| | gcc, before | gcc, after | clang, before | clang, after |
+|---|---|---|---|---|
+| **The whole build** | **25 min 18 s, 25 min 16 s** | **10 min 43 s, 10 min 46 s** | **18 min 6 s, 18 min 9 s** | **9 min 42 s, 9 min 46 s** |
+| Of it the translation of the game | 6 min 13 s | 3 min 29 s | 5 min 48 s | 3 min 28 s |
+| CPU time | 1 h 21 min | 1 h 10 min | 1 h 8 min | 1 h 2 min |
+| Memory taken at the most | 2.9 GB | 3.9 GB | 3.8 GB | 2.7 GB |
+| The largest process | 1.6 GB | 1.5 GB | 1.6 GB | 0.7 GB |
+| The program | 102.7 MB | 99.4 MB | 97.2 MB | 96.7 MB |
+
+- **On an older PC**, the Ubuntu 24.04 one (i7-4790S, 4 cores, held at 3.2 GHz) with gcc 13.3: 30 min 16 s before, 12
+  min 2 s after.
+- **Which compiler**: where a PC has both, the setup takes clang, as before. It is a minute sooner and takes a third less
+  memory, and the game runs as fast.
+- **A PC with 8 GB**: 10 min 59 s with gcc, on the same PC, the build being told that 5 GB of memory are free, as on
+  such a PC with its desktop. It took 2.7 GB at the most. The build as it was would run two compiles at a time there;
+  its time isn't measured.
+- **A PC with 4 GB**: 20 min 42 s with gcc 14, in a virtual PC on the same machine with four of its eight threads, no
+  swap, 2.6 GB of memory free and other work beside it. 0.9 GB stayed free at the least, and the system ended nothing.
+- **Before the build** the setup copies the game, 25 s (5.6 GB, an SSD), and makes the code image, 1 min 40 s on the
+  Bazzite PC.
+- **Memory for a compile**: about 100 MB, and 120 bytes for each byte of C with gcc, 80 with clang. Most files have 3 to
+  4 MB of C. gcc took 1.5 GB for the largest, of 8.6 MB.
+- **The translator** reads each instruction once ([recompiler](../../recompiler/README.md)). With four workers on this
+  PC, other work beside them: the game 508 s before and 189 s after, `D3DCompiler_42.dll` 172 and 43 s.
+- **The code image**: 255 s of processor time before, 21 s after, on the Bazzite PC. The unpacking in front of it takes
+  79 s, as before.
+- **On arm64** the setup takes the same ways. Its compile hasn't been timed there. Three of the game's C files took gcc
+  11.4 for arm64 0.54 of `-O2`'s time at `-O1`.
+
+What `-O1` costs the game, on the Ubuntu 24.04 PC (i7-4790S at a fixed 3.2 GHz, gcc 13.3), with *all* of the game and its
+DLLs at `-O1`, not only what takes no time (two runs each, in turn):
+
+| | All at `-O2` | All at `-O1` |
+|---|---|---|
+| In a song: the game thread, of one core | 71.5, 72.5% | 72.5, 72.4% |
+| In a song: all threads | 114.7, 114.5% | 115.2, 115.1% |
+| CPU time of the sign-in, with 1,949 songs mounted | 40.7, 40.8 s | 40.9, 41.5 s |
+| The songs mounted in | 11.7, 11.9 s | 12.0, 12.2 s |
+| CPU time of the start | 8.1, 8.2 s | 8.3, 8.2 s |
+
+So a function that ought to be on the list and isn't costs next to nothing. The list keeps the busy ones at `-O2`
+anyway: they are an eighth of the C, and nobody has measured `-O1` with clang or on arm64.
+
+**What the build no longer has in it.** The same PC and gcc, the build being as it was before the above, with four to five
+jobs. The columns: 1.24.0's code; without
+[what the game can't reach](../../windows/DESIGN.md#what-the-build-leaves-out); and without Crypto++ too, and with no
+DLL to translate. Three of the five have native code in their place, and the AppImage brings the C runtime's two, from
+Wine, translated and compiled:
 
 | | 1.24.0 | Without the dead code | All of it now |
 |---|---|---|---|

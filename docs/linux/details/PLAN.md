@@ -164,6 +164,9 @@ What the edition does today. What has not been tested or done is under [Open iss
     ([step 6](#6-learn--play)). A frame of a song takes its graphics a quarter less time since (not released): the
     game's own texture filtering by default, and no picture loaded or stored that nobody reads
     ([Performance](PERFORMANCE.md#a-raspberry-pi-5)).
+  - Owed there: a setup with [the shorter build](../DESIGN.md#installer-and-build) (not released), timed, and a song
+    played after it. The Mac game's build on arm64 has the faster translator from the same work, and could take the
+    rest: gcc's `-O1` for what takes no time in it, with a list of its own.
 - **arm64, the Mac game**, a beta (new in 1.24.0): translated, compiled and linked for arm64 Linux on the x86-64 PC, and
   run there under qemu-user. Its imports are bound as on x86-64, and its 3,487 initializers run, translated
   ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run)).

@@ -2135,6 +2135,17 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     185 and with 1,988 archives, through Learn a Song, a save, Lessons and a song's page, and with Seven-String Guitar:
     29 million answers compared, none different.
   - Not run in the game on arm64 hardware, nor by a player.
+- **2026-12-24, Learn & Play's build in 10 to 12 minutes** (not released), from 25 with gcc and 18 with clang on a
+  4-core PC ([figures](details/PERFORMANCE.md#learn--plays-build), [design](DESIGN.md#installer-and-build)).
+  - The translator spent more than half its time in Capstone's Python module, which copies an instruction's parts again
+    at every look. It now reads each instruction once. The C is the same, file by file.
+  - The game and the DLLs are built side by side, by the memory that is free, and the DLLs are begun while the setup
+    still gets the game.
+  - The functions that take no time in the game are compiled at `-O1`. The first list was of all the functions that ran,
+    22,000 of 50,000. Then the whole game was measured at `-O1`, and it was as fast. So the list is now of the 4,200
+    that take the time, and it is there to be safe.
+  - Played after it, unseen: the start, a song, its pause menu and the way out, with gcc's build and clang's. On an
+    arm64 PC nobody has built with it yet.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

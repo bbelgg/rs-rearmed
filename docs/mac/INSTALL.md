@@ -167,7 +167,7 @@ reinstall. The app's name in the Dock and the menu is the exception: it changes 
 
 In the game, **OPTIONS → ADV DISPLAY SETTINGS** has the picture settings too.
 
-What your mods can be set to is in the game too: **MOD SETTINGS** on the same list, or Control+O (new in 1.25.0).
+Change your mods' settings in the game: **MOD SETTINGS** on the same list, or Control+O (new in 1.25.0).
 
 Mods go in `~/Library/Application Support/RS Re-ARMed/mods/`. They load at every start and stay through a reinstall.
 

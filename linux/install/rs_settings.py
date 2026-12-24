@@ -194,14 +194,14 @@ OPTIONS = (
     Option("RS_MODS_LOG", "Log the built-in fixes", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
     Option("RS_LOAD_MODS", "Load mods at startup", "Off: starts without the mods in mods/.", toggle(True), STARTUP, False,
            "yes"),
-    Option("RS_MODS_OFF", "Mods turned off", "File names of mods in mods/ to leave out, with commas between.", text(None, "name.so"),
+    Option("RS_MODS_OFF", "Mods turned off", "Mods not to load: their file names, with commas between.", text(None, "name.so"),
            STARTUP, False, "yes"),
-    Option("RS_FEED", "Companion feed", "For stream overlays and other programs on this computer: the song, and the notes hit.",
+    Option("RS_FEED", "Companion feed", "Lets stream overlays and other programs on this computer follow your song and notes.",
            toggle(False), STARTUP, False, "yes"),
     Option("RS_AUDIO_LOG", "Log the audio setup", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
     Option("RS_STEAM_LOG", "Log the Steam layer", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
     Option("RS_FILE_LOG", "Log files mods serve", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
-    Option("RS_MODS_TIME", "Time the mods", "How long each mod takes in a frame, to last-run.log.", toggle(False), STARTUP, True, "yes"),
+    Option("RS_MODS_TIME", "Log mod speed", "How long each mod takes in a frame, to last-run.log.", toggle(False), STARTUP, True, "yes"),
 )
 
 # The Metal renderer's switches Linux has too, with the same meaning: done by the shell and libRSSystemGL on OpenGL

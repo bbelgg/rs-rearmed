@@ -21,6 +21,7 @@
 #include "rc_keys.h"
 #include "rc_mod.h"
 #include "rc_who.h"
+#include "rs_mod_time.h"
 #include "mod_settings.h"
 
 #define MAX_KEYS 128
@@ -135,7 +136,7 @@ static int on_input(rc_ctx *c, void *user) {
       // a release is the mod's whatever is still held with it, if the press was
       if (g_on[k].code >= 0 && e.down && g_on[k].mods != e.mods) continue;
       if (g_on[k].code >= 0 && !e.down && !taken[key]) continue;
-      take = g_on[k].fn(&e, g_on[k].user) != 0 && e.down;
+      RS_MOD_CALL(g_on[k].fn, take = g_on[k].fn(&e, g_on[k].user) != 0 && e.down);
     }
     if (code == 2) take = taken[key];
     taken[key] = code == 1 && take;

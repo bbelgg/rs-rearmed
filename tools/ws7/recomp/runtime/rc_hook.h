@@ -160,7 +160,7 @@ extern uint8_t rc_hook_on[];
 #endif
 // Diagnostics, in every app's main once the mods have loaded and before the game runs. RC_HOOK_TRACE=name,name logs
 // the raw entry and result of those points, the first RC_HOOK_TRACE_CALLS calls of each, refused ones too: for
-// checking a table. RS_MODS_TIME=1 logs what each library's hooks take of a frame, every 10 seconds.
+// checking a table. RS_MODS_TIME=1 logs what each library's hooks and other calls take of a frame, every 10 seconds.
 #define RC_HOOK_TRACE_CALLS 8
 void rc_hook_trace_init(void);
 

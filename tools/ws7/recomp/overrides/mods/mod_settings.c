@@ -14,6 +14,7 @@
 #include "rc_hook.h"
 #include "rc_settings.h"
 #include "rc_who.h"
+#include "rs_mod_time.h"
 #include "rs_overlay.h"
 
 #define MAX_SETTINGS 256
@@ -164,7 +165,7 @@ void rs_settings_key(const rc_key_event *e) {
     save(s);
   }
   pthread_mutex_unlock(&g_lock);
-  if (by && s->changed) s->changed(s->value, s->user);
+  if (by && s->changed) RS_MOD_CALL(s->changed, s->changed(s->value, s->user));
 }
 
 // --- the calls ---------------------------------------------------------------------------------------------------

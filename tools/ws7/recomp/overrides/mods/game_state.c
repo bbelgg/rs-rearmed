@@ -23,6 +23,7 @@
 
 #include "rc_game.h"
 #include "rc_mod.h"
+#include "rs_mod_time.h"
 #include "song_chart.h"
 
 #define SONG_OBJECT 0x1234u  // the game object the game plays songs on
@@ -251,7 +252,7 @@ static void tell(uint32_t kind, const rc_game_state *s, const char *song) {
   if (kind == RC_GAME_NOTE) e.note = &g_judging, e.player = g_judging.player;
   if (kind == RC_GAME_SONG_END) e.finished = __atomic_exchange_n(&g_finished, 0, __ATOMIC_RELAXED);
   for (int k = 0; k < g_non; k++)
-    if (g_on[k].kinds & kind) g_on[k].fn(&e, g_on[k].user);
+    if (g_on[k].kinds & kind) RS_MOD_CALL(g_on[k].fn, g_on[k].fn(&e, g_on[k].user));
 }
 
 static double now(void) {

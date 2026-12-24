@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../include/rs_mod_time.h"
 #include "../../include/rs_overlay.h"
 #include "rsp_platform.h"
 

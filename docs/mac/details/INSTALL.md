@@ -668,8 +668,8 @@ overrides… unsets them after asking. Learn & Play sees a variable set this way
 ANY WINDOW SHAPE, RENDERER, MULTITHREADED GL ENGINE, LOW LATENCY, METALFX UPSCALING, FULL RETINA RESOLUTION, RENDER
 SCALE, SHARPENING, ANTI-ALIASING, TEXTURE FILTERING, COLOR and PERFORMANCE OVERLAY.
 
-A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O opens it anywhere in the
-game. The arrow keys change a setting, and Escape closes the page.
+A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O
+opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page.
 
 - A change is written to `options.env` (the renderer to the `renderer` file), as the installer writes it.
 - LOW LATENCY, SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR take effect at once. The others take effect the

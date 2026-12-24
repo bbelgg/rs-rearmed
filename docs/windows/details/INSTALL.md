@@ -421,8 +421,8 @@ ANY WINDOW SHAPE, LOW LATENCY, METALFX UPSCALING, FULL RETINA RESOLUTION, RENDER
 TEXTURE FILTERING, COLOR and PERFORMANCE OVERLAY. These are the Mac edition's thirteen without RENDERER and
 MULTITHREADED GL ENGINE.
 
-A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O opens it anywhere in the
-game. The arrow keys change a setting, and Escape closes the page.
+A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O
+opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page.
 
 - A change is written to `options.env`, as the installer writes it.
 - SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR take effect at once, as in the Mac edition. The others take

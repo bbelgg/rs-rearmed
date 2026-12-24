@@ -153,7 +153,7 @@ int rc_hook_add_order(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post
   return add_name(name, pre, post, user, order, RC_CALLER());
 }
 
-// --- RS_MODS_TIME=1: what each library's hooks take of a frame ------------------------------------------------
+// --- RS_MODS_TIME=1: what each library's hooks and other calls take of a frame ------------------------------------------------
 // The time of a hook is its library's, less that of the hooks which ran inside it (a hook that calls the game may run
 // others). A pre hook that makes the call itself has the game's time in its own. Each thread adds to the shared sums;
 // the frames are game_frame's.
@@ -204,6 +204,18 @@ static void timed_post(rc_hook_post_fn fn, rc_ctx *c, void *user) {
   t = now_ns() - t;
   count((const void *)fn, t > t_inner ? t - t_inner : 0);
   t_inner = outer + t;
+}
+// A call of a mod's that isn't a hook (shims/include/rs_mod_time.h)
+typedef struct rc_mod_span { uint64_t at, outer; } rc_mod_span;
+void rc_mod_call_begin(rc_mod_span *s) {
+  if (__builtin_expect(!g_timed, 1)) return;
+  s->outer = t_inner, t_inner = 0;
+  s->at = now_ns();
+}
+void rc_mod_call_end(rc_mod_span *s, const void *fn) {
+  uint64_t t = now_ns() - s->at;
+  count(fn, t > t_inner ? t - t_inner : 0);
+  t_inner = s->outer + t;
 }
 static void frame_done(rc_ctx *c, void *user) {
   (void)c; (void)user;

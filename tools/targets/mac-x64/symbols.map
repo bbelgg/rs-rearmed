@@ -97,6 +97,18 @@ GRVenueMenuPresentation_Flow_QueryInterface_const                0x100154ab0  sy
 path_intern                                                      0x100158030  sysv  void *(const char *s, int len)
 path_release                                                     0x100158840  sysv  int(void *obj)
 path_md5                                                         0x100158b70  sysv  -
+path_fold                                                        0x100167bd0  sysv  void(char *path)  # in place, a byte at a time by tolower; an archive whose paths are in small letters asks it, 0x100162e55
+path_table_make                                                  0x100157f10  sysv  void(void)
+archive_find                                                     0x100162de0  sysv  void *(void *archive, const char *path)  # a file's entry in an archive, 0: none; asked by its exists 0x1001630d0 and its open 0x100162c50
+archive_vtable                                                   0x1017f7328  data  const void *[]  # AddRef +0x10, Release, priority 0x1001628a0, open 0x100162c50, exists 0x1001630d0 (+0x38)
+files_exists                                                     0x10015a2e0  sysv  bool(void *files, const char *path)  # the vtable 0x1017f7110 +0x38; copies each set of what is mounted, sorts the list by priority, and asks in turn
+files_open                                                       0x10015ab60  sysv  bool(void *files, const char *path, void **file)  # +0x28; of the highest priority that has the file the last one of the sorted list
+files_next_part                                                  0x1001679d0  sysv  bool(const char **path, void **part)
+files_child                                                      0x10015aaa0  sysv  void *(void *folder, void *const *part)
+files_sort                                                       0x10015ccd0  sysv  void(void *first, void *last, int64_t depth, void *before)  # places of 16 bytes; the insertion that ends the sort is inlined, 0x10015af01
+files_before                                                     0x10015a2b0  sysv  bool(const void *a, const void *b)
+files_make                                                       0x100159f80  sysv  void(void *files, int priority)
+files_mount                                                      0x10015b3c0  sysv  void(void *files, const char *folder, void *const *fs)  # +0x48
 MainService_MacOS_QueryInterface                                 0x100168600  sysv  -
 MainService_MacOS_QueryInterface_const                           0x100168660  sysv  -
 rsg_profile_encrypt                                              0x100168c90  sysv  void(uint8_t *buf, int *len)
@@ -1650,9 +1662,6 @@ dsp_end_spectrum           unsupported  not looked for: the native spectra are L
 dsp_third                  unsupported  not looked for: the native spectra are Learn & Play's
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
-archive_find               unsupported  not looked for: the native look-ups in archives are Learn & Play's
-path_fold                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
-archive_vtable             unsupported  not looked for: the native look-ups in archives are Learn & Play's
 mounts_list_grow           unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): begin

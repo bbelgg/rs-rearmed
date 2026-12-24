@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,434 of the 1,708 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,439 of the 1,717 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).

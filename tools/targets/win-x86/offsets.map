@@ -21,6 +21,14 @@ mouse_state_size                  unsupported  Mac-only: a Mac mouse state's siz
 thread_priority_index             0x14    # engine thread: int32 priority index (read at the inlined sites, 0x106b4eb, 0x163cc0e)
 thread_pthread                    unsupported  Mac-only (pthread_t); the Windows thread handle is +0x20, read at the inlined sites of thread_set_priority
 path_obj_refs                     0x1c    # interned path object: int refcount
+path_obj_md5                      0xc     # 0x1423d86
+archive_contents                  0x58    # 0x1423d24
+archive_flags                     0x1c    # 0x1423d64
+archive_files                     0x74    # 0x1423da3: a stdext::hash_map
+archive_priority                  0x5c    # 0x19bf420
+files_root                        0x50    # 0x141ca01
+files_lock                        unsupported  not looked for: the game's own functions hold it (win32_archive.c)
+files_here                        0x30    # 0x141ca51: a stdext::hash_set
 rmutex_owner                      unsupported  Mac-only (pthread recursive mutex); the CRITICAL_SECTION-based lock keeps its owner at cs_lock_owner
 rmutex_depth                      unsupported  Mac-only (pthread recursive mutex); the CRITICAL_SECTION-based lock keeps its depth at cs_lock_depth
 dlc_installing                    0x6     # DLC coordinator: the batched mount runs on these (win32_overrides.c, 0x1449310)
@@ -36,6 +44,10 @@ dlc_map_end                       0x3c    # DLC coordinator: map end node
 dlc_map_size                      0x40    # DLC coordinator: map size
 asset_load_name                   0x10    # AssetLoadRequest (ctor 0x1488a30: name +0x10, category +0x28, path +0x30) and AssetLoadResponse (read at 0xfab0d0)
 fs_exists_slot                    0x6     # file system object vtable: thiscall bool(const char *path), the path from where the object is mounted (the whole one's is asked at 0x101bd1e; an archive's is 0x1423900, vtable 0x1d5b22c)
+fs_add_ref_slot                   unsupported  not looked for: the native look-up of a file is the Mac game's
+fs_release_slot                   unsupported  not looked for: the native look-up of a file is the Mac game's
+fs_priority_slot                  0x3     # 0x141c960
+fs_open_slot                      unsupported  not looked for: the native look-up of a file is the Mac game's
 asset_loader_manager              0x4     # asset loader thread's functor (0x14adf20)
 asset_loader_stop                 0x8     # asset loader thread's functor: u8
 asset_loader_pass_slot            0xb     # AssetFactoryManager vtable: 0x14adf36 calls [vtable + 0x2c]
@@ -742,15 +754,7 @@ dsp_re_now                     0xb0    # 0x13f36e7
 dsp_im_now                     0xb4    # 0x13f36f6
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
-path_obj_md5                   0xc     # 0x1423d86
-archive_contents               0x58    # 0x1423d24
-archive_flags                  0x1c    # 0x1423d64
-archive_files                  0x74    # 0x1423da3
-file_system_top                0x50    # 0x141ca01
-place_mounts                   0x30    # 0x141ca51
-mount_priority                 0xc     # 0x141c960
 mounts_listed                  0x3c    # 0x141ca74, 0x141d175
-archive_priority               0x5c    # 0x19bf420
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        0xc     # 0x1309e8d

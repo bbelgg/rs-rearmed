@@ -100,20 +100,20 @@ static void ask(int k, int p, uint64_t no) {
   for (int j = 0; j < 2; j++) {
     const int s = j ^ own_first;
     w32_native_archives.mode = s ? W32_NATIVE : W32_GAMES_OWN;
-    r[s] = run(rc32_lookup(0x1423d10), (uint32_t[8]){[ECX] = text[p][0]}, &archive[k], 1, 1, KEPT, "the registers", no);
+    r[s] = run(rc32_lookup(RC_ADDR(archive_find)), (uint32_t[8]){[ECX] = text[p][0]}, &archive[k], 1, 1, KEPT, "the registers", no);
   }
   if (r[0] != r[1] || r[0] != entry[k][p]) differ("a file", no);
   if (memcmp(was, RC32_H(memory), all)) differ("the archives", no);
   w32_native_archives.mode = W32_BOTH;
-  run(rc32_lookup(0x1423d10), (uint32_t[8]){[ECX] = text[p][0]}, &archive[k], 1, 1, KEPT, "the check's registers", no);
+  run(rc32_lookup(RC_ADDR(archive_find)), (uint32_t[8]){[ECX] = text[p][0]}, &archive[k], 1, 1, KEPT, "the check's registers", no);
   if (w32_native_archives.bad) differ("the game's check finds something", no), w32_native_archives.bad = 0;
   found += r[0] != 0, checks++;
 }
 
 // --- file systems ---
-#define FILE_THERE 0x141c980u
-#define FILE_OPENED 0x141d060u
-#define MOUNT 0x141d7a0u
+#define FILE_THERE ((uint32_t)RC_ADDR(files_exists))
+#define FILE_OPENED ((uint32_t)RC_ADDR(files_open))
+#define MOUNT ((uint32_t)RC_ADDR(files_mount))
 static uint32_t file_system, others;       // others: the vtable of what is no archive
 static uint32_t salt;                      // which files those have
 static struct { uint32_t n, what[4096][2]; uint64_t paths; } told[2], *tell = told;
@@ -136,7 +136,7 @@ static void vtables(void) {
   others = w32_galloc(4 * 16);
   for (uint32_t k = 0; k < 16; k++) wr(others + 4 * k, 0);
   wr(others + 4, 0xf914d0), wr(others + 8, 0x1424d90);  // the game's own counting of references
-  wr(others + RC_OFF(mount_priority), w32_hostfn_new("priority", W32_THISCALL, 0, m_priority, 0));
+  wr(others + 4 * RC_OFF(fs_priority_slot), w32_hostfn_new("priority", W32_THISCALL, 0, m_priority, 0));
   wr(others + 0x10, opened);
   wr(others + 0x18, w32_hostfn_new("there", W32_THISCALL, 1, m_there, 0));
   char *page = (char *)((uintptr_t)RC32_H(RC_ADDR(archive_vtable)) & ~(uintptr_t)0xffff);
@@ -146,7 +146,7 @@ static void vtables(void) {
 static void system_made(void) {
   file_system = block(0xc0);
   const uint32_t priority = 0;
-  run(rc32_lookup(0x141c780), (uint32_t[8]){[ESI] = file_system}, &priority, 1, 1, 1u << EBP | 1u << ESI, "made", 0);
+  run(rc32_lookup(RC_ADDR(files_make)), (uint32_t[8]){[ESI] = file_system}, &priority, 1, 1, 1u << EBP | 1u << ESI, "made", 0);
 }
 static const char *const place[] = {"", "", "", "", "songs", "songs/bin", "x"};
 static void mounted(uint32_t mount, uint32_t at_place, uint32_t priority) {
@@ -241,7 +241,7 @@ static void systems(int rounds) {
 void compare_all(int rounds) {
   memory = rc32_alloc(ROOM + 4096), was = malloc(ROOM);
   if (!memory || !was) fprintf(stderr, "no memory\n"), exit(2);
-  rc32_call(C, 0x141bfb0, 0, 0, 0, 0, 0);  // the game's table of paths, as its start makes it
+  rc32_call(C, RC_ADDR(path_table_make), 0, 0, 0, 0, 0);  // the game's table of paths, as its start makes it
   w32_native_archives.mode = W32_BOTH;
   w32_archives_init(), vtables();
   uint64_t asked = 0;
@@ -260,7 +260,7 @@ void compare_all(int rounds) {
     const double t = now();
     for (int p = 0; p < PATHS; p++)
       for (int k = 0; k < ARCHIVES; k++)
-        run(rc32_lookup(0x1423d10), (uint32_t[8]){[ECX] = text[p][0]}, &archive[k], 1, 1, KEPT, "the registers", 0);
+        run(rc32_lookup(RC_ADDR(archive_find)), (uint32_t[8]){[ECX] = text[p][0]}, &archive[k], 1, 1, KEPT, "the registers", 0);
     spent[s] = now() - t;
   }
   printf("%llu look-ups, %llu found; the game's own %.0f ns, native %.0f ns each\n", (unsigned long long)asked,

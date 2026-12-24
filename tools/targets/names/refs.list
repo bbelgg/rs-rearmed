@@ -10,6 +10,15 @@ path_table_lock          # recursive mutex of the interned path table
 path_table               # the interned path table
 path_intern              # interned refcounted path object (+1 reference); len -1 = strlen
 path_release             # drops a path object reference
+path_fold                # (a path): in small letters, in place (Learn & Play's: its backslashes turned, and small letters if asked)
+path_table_make          # makes the interned path table and its lock, once, as the engine starts (linux/test/crypto_test.c)
+archive_vtable           # data: a mounted archive's vtable
+files_next_part          # (the rest of a path, a path object): the next folder's name out of the path
+files_child              # (a folder of the tree of file systems, a path object): the folder of that name in it, 0: none
+files_sort               # (first, last, depth, before): the first half of std::sort over a list of file systems
+files_before             # (one, another): has the first one the higher priority
+files_make               # the whole file system's constructor (linux/test/crypto_test.c)
+files_mount              # its vtable's: a file system mounted at a folder (linux/test/crypto_test.c)
 dlc_update_head          # first call of the DLC coordinator's update
 dlc_install_step         # mounts one pending archive, or clears the installing flag
 dlc_enum_check           # DLC coordinator check (clears the pending flags when true)
@@ -677,8 +686,6 @@ steam_request_answer      # (connection, number, string): its answer
 dsp_third                 # data: the power a spectrum is raised to
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
-path_fold                 # (a path in place): its backslashes turned, and in small letters where it is asked for
-archive_vtable            # a mounted archive's class
 mounts_list_grow          # (list, where, {mount, path}): the pair put in, in a larger block
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): begin

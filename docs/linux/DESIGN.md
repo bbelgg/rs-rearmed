@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>187 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>190 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
     end
     bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
@@ -217,7 +217,7 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, the strings 2, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, the strings 2, the archives 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 185 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
@@ -889,6 +889,21 @@ game's thread while it was mounted.
   so far.
 - `RS_NATIVE_TEXT=0` runs the game's own functions, or on arm64 counts a character at a time as they do.
   `LP_NATIVE_TEXT=0` runs Learn & Play's own.
+
+**A file looked for in all archives** (not released; the `archive` override module, the Mac game's). The game asks every
+archive in turn for each file it opens, and there is one for each song. While songs are mounted it opens several files
+for each, so this work grows with the square of their number. Three functions of it are native now:
+
+- For each question, an archive copied the path, folded its case, took its MD5 from a table under a lock, and looked for
+  the MD5 in its table of contents. All archives are asked for the same path. So the MD5 is made once, by the game's own
+  functions, and an archive only looks into its table.
+- Before it asked the first archive, the game copied the set of all of them and sorted the copy by priority. Now the set
+  is read in place, under the same lock, and the highest priority is asked first.
+- The answer is the game's. Where two archives of one priority have the file, the game takes the last of its sorted
+  list. Then the game's own sort is run.
+- `RS_NATIVE_ARCHIVES=0` runs the game's own functions. On arm64, where those aren't in the program, it makes the MD5
+  for each archive and sorts each list, as they do.
+- Learn & Play's look-ups gain the same way, in that game's own two functions ([its design](../windows/DESIGN.md#libraries)).
 
 The game's C++ library is the system's GNU libstdc++: 91 of the 93 imports of `libstdc++.6.dylib` are `same` rows. The
 Mac app takes Apple's copy of it in the same way. Two shims aren't used here: `shims/libstdcxx`, the Mac's link stub,

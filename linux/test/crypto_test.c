@@ -16,14 +16,21 @@
 //   compared at each call; from a stream that gives a little at a time, and from damaged copies.
 // - The game's small string, counted (the `text` override module, src/utf8_text.h): made-up texts, how many characters
 //   and each one of them, by the game's functions and by the module's.
+// - A file looked for in all that is mounted (the `archive` override module, src/archive_glue.c): made-up archives and
+//   file systems, asked by the game's functions and by the module's, for paths they have and haven't: which has it, and
+//   of several which one the file is of.
 // - The time each side takes, for the record (PERFORMANCE.md).
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 #include <zlib.h>
 
 #include "crypto_cases.h"
+#include "rc_ov.h"
 #include "rsl.h"
 #include "../../tools/ws7/recomp/overrides/src/utf8_text.h"
 
@@ -387,6 +394,199 @@ static void text_cases(void) {
   }
 }
 
+// --- a file among all that is mounted --------------------------------------------------------------------------------
+// An archive as the game's code reads it: its table's flags; its buckets of {next, the path's MD5, the entry}; its
+// priority; its lock; and its file, of which the game asks whether it is open
+typedef struct node {
+  struct node *next;
+  uint8_t md5[16];
+  uint64_t entry;
+} node;
+typedef struct {
+  uint8_t contents[64], archive[256];
+  node *buckets[37], nodes[40];
+} made_archive;
+// Another file system, with functions of the test's own: it has every path whose length it divides
+typedef struct {
+  const void *const *vtable;
+  int refs, priority;
+  size_t divides;
+  uint64_t asked;
+} made_fs;
+static void ref_add(made_fs *f) { f->refs++; }
+static int ref_drop(made_fs *f) { return --f->refs; }
+static uint32_t fs_priority(const made_fs *f) { return (uint32_t)f->priority; }
+static int fs_exists(made_fs *f, const char *path) { return f->asked++, strlen(path) % f->divides == 0; }
+static int fs_yes(void) { return 1; }
+static struct opened {
+  made_fs *fs;
+  const char *path;
+} fs_opened;
+static int fs_open(made_fs *f, const char *path, void **out) {
+  fs_opened = (struct opened){f, path};
+  *out = &fs_opened;
+  return strlen(path) % 3 != 0;  // (one that fails to open is the game's to say so)
+}
+static const void *const fs_vtable[12] = {0, 0, (void *)ref_add, (void *)ref_drop, (void *)fs_priority, (void *)fs_open,
+                                          0, (void *)fs_exists, 0, 0, (void *)fs_yes};
+
+void RC_FN(archive_find)(rc_ctx *);
+void RC_FN(files_exists)(rc_ctx *);
+void RC_FN(files_open)(rc_ctx *);
+static uint64_t native(void (*fn)(rc_ctx *), const void *self, const char *path, void *out) {
+  uint64_t stack[8] = {0};
+  rc_ctx c;
+  memset(&c, 0, sizeof c);
+  c.r[4] = (uint64_t)(uintptr_t)&stack[4], c.r[7] = (uint64_t)(uintptr_t)self, c.r[6] = (uint64_t)(uintptr_t)path;
+  c.r[2] = (uint64_t)(uintptr_t)out;
+  fn(&c);
+  CHECK(c.r[4] == (uint64_t)(uintptr_t)&stack[5], "a native function's return address");
+  return c.r[0];
+}
+#define PATHS 600
+static const char *made_path(char *s, int k) {  // some very long
+  sprintf(s, "Manifests/songs_dlc_%d%s%d.hsan", k, k & 1 ? "\\" : "/Songs_DLC_", k * 7);
+  if (k % 50 == 9) memset(s + strlen(s), 'l', 700), s[700] = 0;
+  return s;
+}
+
+static made_archive made[300];
+static made_fs others[] = {{fs_vtable, 1, 0, 7, 0}, {fs_vtable, 1, 1, 11, 0}, {fs_vtable, 1, 1, 13, 0},
+                           {fs_vtable, 1, 9, 97, 0}};
+static uint64_t others_asked(void) { return others[0].asked + others[1].asked + others[2].asked + others[3].asked; }
+static void make_archives(void) {
+  static made_fs file = {fs_vtable, 1, 0, 1, 0};
+  static uint8_t lock[0x50] __attribute__((aligned(16)));
+  pthread_mutexattr_t recursive;
+  pthread_mutexattr_init(&recursive), pthread_mutexattr_settype(&recursive, PTHREAD_MUTEX_RECURSIVE);
+  pthread_mutex_init((pthread_mutex_t *)lock, &recursive);
+  char s[1600];
+  for (int k = 0; k < 300; k++) {
+    made_archive *m = &made[k];
+    int small = random() % 3 != 0;
+    m->contents[RC_OFF(archive_flags)] = (uint8_t)small;
+    *(uint64_t *)m->archive = RC_ADDR(archive_vtable);
+    *(int *)(m->archive + 8) = 1;
+    *(void **)(m->archive + 0x20) = &file, *(void **)(m->archive + 0x60) = lock;
+    *(void **)(m->archive + RC_OFF(archive_contents)) = k % 20 == 7 ? NULL : m->contents;
+    int nbuckets = 1 + (int)(random() % 37);
+    *(void **)(m->archive + RC_OFF(archive_files)) = m->buckets;
+    *(void **)(m->archive + RC_OFF(archive_files) + 8) = m->buckets + nbuckets;
+    for (int i = 0; i < 40; i++) {  // (forty of the paths, by the game's own MD5s of them)
+      node *n = &m->nodes[i];
+      made_path(s, (int)(random() % PATHS));
+      if (small) GAME(void (*)(char *), path_fold)(s);
+      for (char *p = s; *p; p++) if (*p == '\\') *p = '/';
+      uint8_t *object = GAME(uint8_t *(*)(const char *, int), path_intern)(s, -1);
+      memcpy(n->md5, object + RC_OFF(path_obj_md5), 16);
+      GAME(int (*)(void *), path_release)(object);
+      uint32_t w[4];
+      memcpy(w, n->md5, 16);
+      node **b = &m->buckets[((uint64_t)w[0] + w[1] + w[2] + w[3]) % (unsigned)nbuckets];
+      n->entry = (uint64_t)(k * 100 + i + 1), n->next = *b, *b = n;
+    }
+  }
+}
+
+static void archive_cases(void) {
+  char s[1600];
+  unsigned found = 0, asked = 0;
+  for (int k = 0; k < PATHS; k++) {
+    made_path(s, k);
+    for (int i = 0; i < 60; i++, asked++) {
+      uint64_t want = GAME(uint64_t (*)(const void *, const char *), archive_find)(made[i].archive, s);
+      CHECK(native(RC_FN(archive_find), made[i].archive, s, NULL) == want, "path %d in archive %d", k, i);
+      found += want != 0;
+    }
+  }
+  CHECK(found > asked / 40 && found < asked / 5, "%u of %u found", found, asked);
+  printf("archives: %u questions, %u of a file that is there\n", asked, found);
+}
+
+// Trees of file systems, made and mounted by the game's own functions: none to 300 archives and the test's own four, of
+// one priority or of several, at the root and at folders
+static void files_cases(void) {
+  char s[1700];
+  unsigned opened = 0, asked = 0;
+  uint64_t by_game = 0, by_native = 0;
+  double times[2] = {0, 0};  // the game's and the native ones', on the trees of 300
+  int *refs = (int *)(GAME(uint8_t *(*)(const char *, int), path_intern)("manifests", -1) + RC_OFF(path_obj_refs));
+  for (int k = 0; k < 24; k++) {
+    uint8_t *files = calloc(1, 0x100);
+    GAME(void (*)(void *, int), files_make)(files, 0);
+    int n = (int[]){0, 1, 2, 16, 17, 40, 120, 300}[k % 8], priorities = 1 + k / 8;
+    for (int i = 0; i < n + 4; i++) {
+      void *fs = i < n ? (void *)made[i].archive : (void *)&others[i - n];
+      if (i >= n && (k + i) % 3 == 0) continue;
+      if (i < n) *(int *)(made[i].archive + RC_OFF(archive_priority)) = (int)(random() % priorities) * 4;
+      const char *folder = i % 5 ? "" : i % 2 ? "Manifests/" : "manifests/deep";
+      GAME(void (*)(void *, const char *, void *const *), files_mount)(files, folder, &fs);
+    }
+    for (int q = 0; q < PATHS; q++) {
+      made_path(s, q);
+      const char *deep = random() % 2 ? "manifests/deep/" : "manifests\\deep/";
+      if (random() % 3 == 0) memmove(s + 15, s, strlen(s) + 1), memcpy(s, deep, 15);
+      if (random() % 50 == 0) *s = 0;
+      uint64_t before = others_asked();
+      double t0 = now();
+      int has = GAME(int (*)(void *, const char *), files_exists)(files, s) & 0xff;
+      void *file[2] = {0, 0};
+      int ok = GAME(int (*)(void *, const char *, void **), files_open)(files, s, &file[0]) & 0xff;
+      times[0] += n == 300 ? now() - t0 : 0;
+      struct opened was = fs_opened;
+      fs_opened = (struct opened){0};
+      uint64_t between = others_asked();
+      int held = *refs;
+      t0 = now();
+      int native_has = (int)native(RC_FN(files_exists), files, s, NULL);
+      int native_ok = (int)native(RC_FN(files_open), files, s, &file[1]);
+      times[1] += n == 300 ? now() - t0 : 0;
+      CHECK(native_has == has, "tree %d: path %d is there: %d", k, q, has);
+      CHECK(native_ok == ok, "tree %d: path %d opens: %d", k, q, ok);
+      CHECK(*refs == held, "tree %d: %d references to a folder's name are left", k, *refs - held);
+      by_game += between - before;
+      by_native += others_asked() - between;
+      if (file[0] == &fs_opened || file[1] == &fs_opened)
+        CHECK(file[0] == file[1] && was.fs == fs_opened.fs && was.path == fs_opened.path, "tree %d: path %d of another",
+              k, q);
+      else if (file[0] || file[1])  // (the archive and the entry)
+        CHECK(file[0] && file[1] && !memcmp((char *)file[0] + 0x10, (char *)file[1] + 0x10, 16),
+              "tree %d: path %d of another archive", k, q);
+      fs_opened = (struct opened){0};
+      asked++, opened += file[0] != 0;
+    }
+    int depth = *(int *)(*(uint8_t **)(files + RC_OFF(files_lock)) + RC_OFF(rmutex_depth));
+    CHECK(!depth, "tree %d: its lock is held %d times", k, depth);
+  }
+  CHECK(opened > asked / 3, "%u of %u opened", opened, asked);
+  // (a priority with two that have the file is asked twice; how often that is, the order of a hash set decides)
+  CHECK(by_native <= by_game + by_game / 10, "the test's file systems are asked %llu times, by the game %llu",
+        (unsigned long long)by_native, (unsigned long long)by_game);
+  printf("files: %u paths asked of 24 trees, %u opened; two questions of 300 archives: the game's %.1f us, the native %.1f us\n",
+         asked, opened, times[0] / (3 * PATHS) * 1e6, times[1] / (3 * PATHS) * 1e6);
+}
+
+// And once more as with RS_NATIVE_ARCHIVES=0, which the native functions read at their first call
+static void mounted_cases(void) {
+  srandom(6);
+  GAME(void (*)(void), path_table_make)();
+  make_archives();
+  fflush(stdout);
+  pid_t off = fork();
+  if (!off) {
+    setenv("RS_NATIVE_ARCHIVES", "0", 1);
+    checks = failures = 0;
+    archive_cases();
+    files_cases();
+    fflush(stdout);
+    _exit(failures != 0);
+  }
+  int status;
+  CHECK(waitpid(off, &status, 0) == off && !status, "the look-ups with RS_NATIVE_ARCHIVES=0");
+  archive_cases();
+  files_cases();
+}
+
 int main(int argc, char **argv, char **envp) {
   if (argc < 2) {
     fprintf(stderr, "usage: crypto_test IMAGE [GAME_DIR]\n");
@@ -407,6 +607,7 @@ int main(int argc, char **argv, char **envp) {
   zlib_cases();
   sevenzip_cases(argc > 2 ? argv[2] : NULL);
   text_cases();
+  mounted_cases();
   if (failures) printf("crypto test: %d of %d checks failed\n", failures, checks);
   else printf("crypto test: all %d checks passed\n", checks);
   return failures != 0;

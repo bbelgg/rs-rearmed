@@ -22,6 +22,14 @@ mouse_state_size          # a per-frame state's size
 thread_priority_index     # engine thread: int32 priority index
 thread_pthread            # engine thread: pthread_t
 path_obj_refs             # interned path object: int refcount
+path_obj_md5              # interned path object: the path's MD5
+archive_contents          # a mounted archive: its table of contents, 0: none
+archive_flags             # an archive's table of contents: its flags, the first: paths in small letters
+archive_files             # a mounted archive: its files by their paths' MD5, a hash table
+archive_priority          # a mounted archive: its priority among what is mounted
+files_root                # the whole file system: the root of its tree of folders
+files_lock                # the whole file system: its recursive mutex
+files_here                # a folder of that tree: what is mounted at it, a hash set (the Mac's: its buckets)
 rmutex_owner              # the game's recursive mutex: pthread_t owner
 rmutex_depth              # the game's recursive mutex: int depth
 dlc_installing            # DLC coordinator: u8 installing flag
@@ -38,6 +46,10 @@ dlc_map_size              # DLC coordinator: map size
 dlc_package               # DLC coordinator: the package its update's head is loading, null: none
 asset_load_name           # AssetLoadRequest and AssetLoadResponse: the asset's name, a string of the game's (empty when asked by path)
 fs_exists_slot            # a file system object's vtable (the whole one's and an archive's): has it this file
+fs_add_ref_slot           # the same vtable: AddRef
+fs_release_slot           # the same vtable: Release
+fs_priority_slot          # the same vtable: its priority among what is mounted
+fs_open_slot              # the same vtable: opens a file of it
 asset_loader_manager      # asset loader thread's functor: the AssetFactoryManager
 asset_loader_stop         # asset loader thread's functor: u8, set to end the thread
 asset_loader_pass_slot    # AssetFactoryManager vtable: one pass of the loader thread
@@ -752,15 +764,7 @@ dsp_re_now                          # the note detection's spectra: where the la
 dsp_im_now                          # the note detection's spectra: and its imaginary part
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
-path_obj_md5                             # interned path object: the path's MD5
-archive_contents                         # a mounted archive: its table of contents, 0: none
-archive_flags                            # an archive's table of contents: its flags, the first: paths in small letters
-archive_files                            # a mounted archive: its files by their paths' MD5, a stdext::hash_map
-file_system_top                          # the game's file system: the place its paths begin at, the top of a tree of them
-place_mounts                             # a place in that tree: what is mounted there, a stdext::hash_set
-mount_priority                           # the vtable of what is mounted: its priority, a method
 mounts_listed                            # the two questions' frames, from the stack's top: the list of what is asked, {mount, path} each
-archive_priority                         # a mounted archive: its priority
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                                # the allocator: its pools, one after another by size

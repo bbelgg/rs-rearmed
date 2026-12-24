@@ -157,5 +157,5 @@ empties this file. -->
   In a song the game's main thread is done in about a quarter less time, measured on a PC with an Intel Core i7-4790S.
   The same **Install Again** brings this.
 
-- **A large song library is ready sooner on Linux.** With 1,949 songs on a PC from 2014, the Mac game had them in 3.2
+- **A large song library is ready sooner on Linux.** With 1,949 songs on a PC from 2014, the Mac game had them in 2.3
   seconds instead of 6.3, and Learn & Play in 6.1 instead of 9.

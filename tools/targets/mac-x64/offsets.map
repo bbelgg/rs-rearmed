@@ -17,6 +17,14 @@ mouse_state_size                  0x60    # a per-frame state's size
 thread_priority_index             0x20    # engine thread: int32 priority index
 thread_pthread                    0x30    # engine thread: pthread_t
 path_obj_refs                     0x28    # interned path object: int refcount
+path_obj_md5                      0x18    # 0x100158cd0 returns it
+archive_contents                  0x38    # 0x100162e08
+archive_flags                     0x1c    # 0x100162e3d
+archive_files                     0x70    # 0x100162f87: its buckets' begin and end; a node: next, MD5, entry (+0x18)
+archive_priority                  0x40    # 0x1001628a4
+files_root                        0x40    # 0x10015abb4
+files_lock                        0xa0    # 0x10015ab88
+files_here                        0x38    # 0x10015abdf, 0x10015c68c: its buckets' begin and end; a node: next, the file system
 rmutex_owner                      0x40    # the game's recursive mutex: pthread_t owner
 rmutex_depth                      0x48    # the game's recursive mutex: int depth
 dlc_installing                    0xa     # DLC coordinator: u8 installing flag
@@ -32,6 +40,10 @@ dlc_map_end                       0x60    # DLC coordinator: map end node
 dlc_map_size                      0x68    # DLC coordinator: map size
 asset_load_name                   0x18    # AssetLoadRequest (ctor 0x101285970: name +0x18, category +0x38, path +0x40) and AssetLoadResponse (read at 0x10055bd1e)
 fs_exists_slot                    0x7     # file system object vtable: bool(fs, const char *path), the path from where the object is mounted (the whole one's 0x10015a2e0 asks each mounted one in turn; an archive's is 0x1001630d0)
+fs_add_ref_slot                   0x2     # the same vtable
+fs_release_slot                   0x3     # the same vtable
+fs_priority_slot                  0x4     # the same vtable: uint32_t(fs)
+fs_open_slot                      0x5     # the same vtable: bool(fs, const char *path, void **file)
 asset_loader_manager              0x8     # asset loader thread's functor (0x1012856c0)
 asset_loader_stop                 0x10    # asset loader thread's functor: u8
 asset_loader_pass_slot            0xc     # AssetFactoryManager vtable (0x101860388): 0x1012822f0
@@ -735,15 +747,7 @@ dsp_re_now                     unsupported  not looked for: the native spectra a
 dsp_im_now                     unsupported  not looked for: the native spectra are Learn & Play's
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
-path_obj_md5                   unsupported  not looked for: the native look-ups in archives are Learn & Play's
-archive_contents               unsupported  not looked for: the native look-ups in archives are Learn & Play's
-archive_flags                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
-archive_files                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
-file_system_top                unsupported  not looked for: the native look-ups in archives are Learn & Play's
-place_mounts                   unsupported  not looked for: the native look-ups in archives are Learn & Play's
-mount_priority                 unsupported  not looked for: the native look-ups in archives are Learn & Play's
 mounts_listed                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
-archive_priority               unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        unsupported  not looked for: the native allocator is Learn & Play's

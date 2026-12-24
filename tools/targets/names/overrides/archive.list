@@ -1,0 +1,6 @@
+# Override module `archive`: a file looked for in all that is mounted (paths under tools/ws7/recomp/overrides). Linux's so
+# far, in the Mac game's builds there (src/archive_glue.c).
+# tools/targets/targets.py makes gen_image.py's skip file of it for the target being built.
+archive_find   # a file's entry in an archive's table of contents, by the MD5 of its path
+files_exists   # the whole file system: has any of the mounted ones this file
+files_open     # the whole file system: the file opened, of the one that has it

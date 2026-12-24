@@ -333,9 +333,10 @@ RULES = {
                                              suites=RECOMP + ("targets",))
        for f in ("rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
                  "rc_tramp_arm64.S", "rc_native_arm64.S")},
-    # (the games' strings counted: the Mac game's module is Linux's alone; Learn & Play's seam compiles the header, and
-    # calls it on Linux alone)
-    "tools/ws7/recomp/overrides/src/text_glue.c": rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64]),
+    # (the games' strings counted, and a file looked up in an archive: the Mac game's modules, Linux's alone. Learn &
+    # Play's seam compiles the header everywhere and calls it on Linux alone)
+    **{"tools/ws7/recomp/overrides/src/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64])
+       for f in ("text_glue.c", "archive_glue.c")},
     "tools/ws7/recomp/overrides/src/utf8_text.h": rule([LP, LINUX], build=LP_GAME, run=[LINUX, LINUX_ARM64]),
     # (names in any letter case, on Linux alone: the Mac game's Darwin layer and Learn & Play's Win32 seam there)
     **{"tools/ws7/recomp/runtime/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64])

@@ -56,7 +56,7 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
     $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(VORBIS_OBJ) $(KISSFFT_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o \
-    $(LUA_OBJ) $(TEXT_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(LUA_OBJ) $(TEXT_OBJ) $(ARCHIVE_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -131,12 +131,14 @@ $(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list
 $(OUT)/target/overrides_crypto.inc: $(TARGET)/names/overrides/crypto.list Makefile
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\(rsg_rijndael_encrypt\|rsg_rijndael_decrypt\|rsg_cryptopp_aes_ctr_decrypt\|rsg_cryptopp_aes_cfb_decrypt\)[ \t]*$$/OV(\1)/p' $< > $@
-# Override module `text`: the game's strings, counted eight characters at a time (RS_NATIVE_TEXT)
+# Override modules `text`, the game's strings counted eight characters at a time (RS_NATIVE_TEXT), and `archive`, a file
+# looked for in all archives (RS_NATIVE_ARCHIVES)
 TEXT_OBJ = $(OUT)/native/text_glue.o
-$(OUT)/target/overrides_text.inc: $(TARGET)/names/overrides/text.list
+ARCHIVE_OBJ = $(OUT)/native/archive_glue.o
+$(OUT)/target/overrides_text.inc $(OUT)/target/overrides_archive.inc: $(OUT)/target/overrides_%.inc: $(TARGET)/names/overrides/%.list
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
-$(TEXT_OBJ): $(OVERRIDES)/src/text_glue.c $(OVERRIDES)/src/utf8_text.h $(OUT)/target/rc_target_names.h
+$(TEXT_OBJ) $(ARCHIVE_OBJ): $(OUT)/native/%.o: $(OVERRIDES)/src/%.c $(OVERRIDES)/src/utf8_text.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h
@@ -264,7 +266,8 @@ $(OUT)/native/mods.o $(OUT)/native/native_common.o: $(OUT)/native/%.o: src/%.c s
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
-    $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc $(OUT)/target/overrides_text.inc \
+    $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc \
+    $(OUT)/target/overrides_text.inc $(OUT)/target/overrides_archive.inc \
     $(OUT)/target/overrides_vorbis.inc $(OUT)/target/overrides_kissfft.inc $(OUT)/target/mids.inc $(OUT)/target/edits.inc
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<

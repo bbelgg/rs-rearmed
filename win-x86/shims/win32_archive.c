@@ -224,7 +224,7 @@ static uint32_t priority_of(rc_ctx *c, uint32_t mount) {
   const uint32_t ret_to = c->ret_to;
   w32_wr32((uint32_t)esp - 4, BACK);
   c->r[4] = (uint32_t)esp - 4, c->r[1] = mount;
-  rc32_icall(c, rd(rd(mount) + RC_OFF(mount_priority)));
+  rc32_icall(c, rd(rd(mount) + 4 * RC_OFF(fs_priority_slot)));
   if (c->ret_to != BACK) rc_fail("the mounts: a method returned to another address", c->ret_to);
   c->r[4] = esp, c->ret_to = ret_to;
   return (uint32_t)c->r[0];
@@ -252,7 +252,7 @@ static void fetch_all(const uint32_t *mount, uint32_t n) {
 // the copy one by one, the game would make it larger if it were too full; then the order would be another one. But the
 // set itself has been through that.)
 static int gathered(rc_ctx *c, uint32_t place, uint32_t path) {
-  const uint32_t set = place + RC_OFF(place_mounts), end = rd(set + 4);
+  const uint32_t set = place + RC_OFF(files_here), end = rd(set + 4);
   if ((float)rd(set + 8) / (float)rd(set + 0x24) > *(const float *)RC32_H(set + 0x28)) return 0;
   for (uint32_t at = rd(end); at != end;) {
     uint32_t mount[TOGETHER], n = 0;
@@ -309,7 +309,7 @@ static void at_place(rc_mid_frame *f, void *user) {
   const question *q = user;
   const int m = w32_native_mode(&w32_native_archives, 1);
   const uint32_t place = guest(f, q->place);
-  if (place == guest(f, q->system) + RC_OFF(file_system_top)) list.ours = m != W32_GAMES_OWN, list.n = 0;
+  if (place == guest(f, q->system) + RC_OFF(files_root)) list.ours = m != W32_GAMES_OWN, list.n = 0;
   if (!list.ours) return;
   w32_fence_read();
   const uint32_t so_far = list.n;

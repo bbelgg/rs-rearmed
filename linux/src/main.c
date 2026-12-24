@@ -184,7 +184,7 @@ int main(int argc, char **argv, char **envp) {
     int n = rsl_install_overrides();
     if (n < 0) return 1;
     printf("replaced: %d game functions with native ones (the online services, offline; the audio's three; zlib's, libpng's, "
-           "libjpeg's and Lua's; AES; Vorbis; Kiss FFT; the strings; the built-in fixes)\n", n);
+           "libjpeg's and Lua's; AES; Vorbis; Kiss FFT; the strings; the archives; the built-in fixes)\n", n);
     int hooks = rsl_install_hooks();
     rsl_install_edits();  // (the built-in fixes' groups: their constructors ran before the image was there)
     // The mods: every .so of <home>/mods in name order, or RS_MODS_PATH (a folder or one library); RS_LOAD_MODS=0

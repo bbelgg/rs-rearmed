@@ -976,6 +976,8 @@ at 3.2 GHz, ext4), the runs in turns:
 | Before | 6.36, 6.30, 6.29 s | 9.13, 8.84, 10.55, 8.84 s |
 | A folder's names kept | 3.68, 3.65, 3.72, 4.92, 3.59 s | 6.89, 6.64, 6.60, 6.60 s |
 | And strings counted natively | 3.30, 3.17 s | 6.08, 6.19, 5.93, 6.30 s |
+| And a file looked for in all archives natively | 2.27, 2.26, 2.62, 2.35 s | not yet |
+| The Mac game with all three switched off | 6.30 s | |
 
 - All of Learn & Play's runs had one more change in them, a trial of a faster sort of its JSON.
 - **A folder's names kept** ([Design](../DESIGN.md#platform)). Both games ask for songs in small letters, and for files
@@ -983,6 +985,10 @@ at 3.2 GHz, ext4), the runs in turns:
   and smaller folders 12,000 times in the Mac game and 41,000 times in Learn & Play.
 - **Strings counted natively** ([Design](../DESIGN.md#libraries)). The hash of a name asked for the name's length and for
   one character at every character, and the game counts from the first one each time.
+- **A file looked for in all archives natively** ([Design](../DESIGN.md#libraries)). For each file the Mac game opened, it
+  copied and sorted the set of all archives, and each archive made the MD5 of the same path.
+- The Mac game now mounts more songs in each frame, 30 to 36 where it was 8. So a frame takes longer meanwhile: 23 to 25
+  frames a second, where it was 38.
 
 ## A long run
 

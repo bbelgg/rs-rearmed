@@ -902,9 +902,9 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 #ifndef RSL_PATCH_TEST  // (test/patch_test.c: the above on code of the test's own)
 // --- what this build puts in ---
 // The override modules, compiled as they are (tools/ws7/recomp/overrides): `online`, the game never calls home;
-// `zlib` (over zlib-ng), the AES of `crypto` (AES-NI) and `text`, the game's strings counted, for speed; `vorbis` and
-// `kissfft`, the sound engine's two that both games have alike; and of `mods`, the built-in fixes, the functions it
-// replaces whole. And every hook point of the tables.
+// `zlib` (over zlib-ng), the AES of `crypto` (AES-NI), `text`, the game's strings counted, and `archive`, a file looked
+// for in all archives, for speed; `vorbis` and `kissfft`, the sound engine's two that both games have alike; and of
+// `mods`, the built-in fixes, the functions it replaces whole. And every hook point of the tables.
 #include "rc_target_names.h"
 #include "rc_ov.h"
 #define OV(name) void RC_FN_##name(rc_ctx *);
@@ -915,6 +915,7 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 #include "overrides_vorbis.inc"
 #include "overrides_kissfft.inc"
 #include "overrides_text.inc"
+#include "overrides_archive.inc"
 #undef OV
 // The fixes module's own table of the functions it replaces (overrides/mods/mods.c).
 extern const ov_entry ov_mods_entries[];
@@ -964,6 +965,9 @@ int rsl_install_overrides(void) {
       }},
       {"RS_NATIVE_TEXT", "the counting of the game's strings", {
 #include "overrides_text.inc"
+      }},
+      {"RS_NATIVE_ARCHIVES", "the look-up of a file in the archives", {
+#include "overrides_archive.inc"
       }},
   };
 #undef OV

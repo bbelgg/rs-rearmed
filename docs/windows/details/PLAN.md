@@ -277,6 +277,12 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   `win-x86/install/lp_build.py`, and the two build scripts, can do it by default, with **Build the old online code too**
   in the installer's Advanced settings. The iPhone and iPad app's build takes the same switch
   (`RS_BUILD_ONLINE=0 ios/build_lp.sh`), and hasn't been tried with it.
+- **The Mac's build side by side** (not released): Linux's builds the game and the DLLs at once, the largest file first
+  and by the free memory ([DESIGN.md](../../linux/DESIGN.md#installer-and-build)). The Mac's goes one image after
+  another, as before. `lp_build.Crew` is the Mac's to take too: `Builder.crew`, with what clang takes there, tried on a
+  Mac of 8 GB and one of more. What the Mac's setup has of the same work, and nobody has run there yet, is a
+  translator and a maker of the code image that take a fraction of the time. The translator writes the same C, and the
+  image is checked by its SHA-256.
 - **Batched DLC mounting**, not run with the new code:
   - a library of thousands of this game's own archives (the large one here is mostly the Mac edition's, through a
     mod);

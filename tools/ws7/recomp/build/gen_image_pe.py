@@ -21,6 +21,8 @@ Usage: venv/bin/python -I gen_image_pe.py IMAGE OUTDIR [options]
                     without its last pass. What the target's tables name is looked at all the same,
                     and the words of the image's relocation table that they know for no addresses
                     (false_relocs.map) are not taken for any
+  --ask             once the functions are found, and before the workers start, wait until the standard
+                    input is closed: for a build that has other commands running
   --target ID       the hook points of tools/targets/ID (names/hooks.list; main image only): each
                     is translated as W_<addr>, and table.c defines F_<addr>, which runs the hooks
                     registered at run time around it (runtime/rc_hook.h). On a function --skip
@@ -299,6 +301,7 @@ def main():
     ap.add_argument("--inner", default=None)
     ap.add_argument("--no-gaps", dest="gaps", action="store_false")
     ap.add_argument("--likely", default=None)
+    ap.add_argument("--ask", action="store_true")
     args = ap.parse_args()
     if args.module is not None and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", args.module):
         ap.error("--module: a C identifier")
@@ -365,6 +368,8 @@ def main():
         status[a] = [st, reason, n, None]
 
     print("  0/%d functions, %.0fs" % (len(todo), time.time() - t0), file=sys.stderr, flush=True)
+    if args.ask:
+        sys.stdin.read()
     inner = inner_tables(args.target) if args.target and not P else ({}, {})
     if args.inner:     # the tests' own (test/x86/innercases.py): JSON {"edits": [[addr, group, "LEN:CHECK", "EDIT"]],
         # "mids": [[addr, point, [continuations], name]]}, in place of a target's

@@ -39,8 +39,11 @@ by its SHA-256; 0.6 GB of it is kept), with a copy of the AppImage's sysroot (li
 library's headers and start files a PC with no compiler lacks). On an arm64 PC each is told that plain char is signed
 (CHAR_FLAG), as it is on x86-64 and the Mac, which the shared sources are written for; an $LP_CC that cross-compiles
 for arm64 elsewhere says so itself. Each is tried first: a file with the translated C's headers compiled as
-build.ninja compiles them, put in an archive, linked as lp-link.sh links and run. The jobs are as many as fit in the
-free memory (lp_build.default_jobs; gcc's count double).
+build.ninja compiles them, put in an archive, linked as lp-link.sh links and run.
+
+A command runs on each processor thread, or --jobs of them, as far as they fit in the free memory (crew): the game and
+the DLLs are translated and compiled side by side. RS_BUILD_FAST=0: one image after another, as many jobs as
+lp_build.default_jobs says.
 
 The build runs from a copy of its tools (WORK/kit): the AppImage is mounted at another path each time it runs, and
 the build's keys and commands name the tools' paths.
@@ -127,6 +130,10 @@ PROBE_C = ('#include <string.h>\n#include <stdint.h>\n#include <math.h>\n'
            '(int)strlen("x"); }\n#endif\n')
 PROBE_MAIN = 'int lp_probe(double);\nint main(void) { return lp_probe(4.0) != 3; }\n'
 PROBE_LIBS = ["-l:libstdc++.so.6", "-l:libasound.so.2", "-ldl", "-lm", "-pthread"]
+
+
+# What gcc and clang say when the system has killed the compiler proper, most likely as the memory ran out
+KILLED = ("Killed signal terminated program", "unable to execute command: Killed", "\nKilled")
 
 
 class BuildError(Exception):
@@ -533,11 +540,12 @@ def module_library(work, name):
 def linux_builder(lp_build):
     class LinuxBuilder(lp_build.Builder):
         """lp_build.Builder with Linux's last step: lp-link.sh, not build.sh, and no Metal shaders."""
-        WEIGHTS = dict(lp_build.Builder.WEIGHTS, app=0.02)
+        WEIGHTS = {"translate:game": 0.23, "compile:game": 0.60, "modules": 0.15, "app": 0.02}
+        DISCOVERY, DISCOVERY_SECS = 0.65, 100.0
 
-        def __init__(self, *a, host, **kw):
+        def __init__(self, *a, host, crew=None, **kw):
             super().__init__(*a, **kw)
-            self.host = host
+            self.host, self.crew = host, crew
 
         def stage_dlls(self):
             """What an earlier build left of a DLL that this one does without goes: the link takes every library that is
@@ -588,9 +596,12 @@ def linux_builder(lp_build):
         @staticmethod
         def compile_retry(cmd, output):
             """A part the compiler failed on with an error of its own (gcc 16 on msvcr100's functions that set a
-            resume point, rc32_gen.h's _setjmp: "SSA corruption") compiled again at -O1."""
+            resume point, rc32_gen.h's _setjmp: "SSA corruption") compiled again at -O1; one the system ended for want
+            of memory once more as it was."""
             if "internal compiler error" in output and " -O2 " in cmd:
                 return cmd.replace(" -O2 ", " -O1 ", 1)
+            if any(s in output for s in KILLED):
+                return cmd
             return None
 
     return LinuxBuilder
@@ -629,6 +640,18 @@ class Run:
             raise
         say("  the compiler: %s" % self.compiler.describe())
 
+    def builder(self, image, dlls, game, py, jobs=None):
+        lpb = self.lp_build
+        team = crew(lpb, jobs) if fast() else None
+        if team:
+            CREWS[:] = [team]
+            os.nice(10)   # (it takes every processor: the desktop goes first)
+        jobs = team.jobs if team else jobs or lpb.default_jobs()
+        self.say("  %d jobs at a time%s" % (jobs, ", as far as they fit in %.1f GB of memory" % (team.memory / 1e9)
+                                            if team else ""))
+        return linux_builder(lpb)(self.work, image, dlls, game, py, jobs, self.progress, self.say, self.runner,
+                                  host=self.host, crew=team)
+
     def build(self, image, dlls, game, py, jobs=None):
         lpb = self.lp_build
         crt = lp_driver.choose_crt(self.host)
@@ -636,10 +659,7 @@ class Run:
         without = lpb.left_out()
         rec = {"image": os.path.abspath(image), "dlls": os.path.abspath(dlls), "game": os.path.abspath(game),
                "py": py, "without": without, "abi": abi_key(lpb, without)}
-        jobs = jobs or lpb.default_jobs()
-        self.say("  %d jobs at a time" % jobs)
-        b = linux_builder(lpb)(self.work, rec["image"], rec["dlls"], rec["game"], py, jobs, self.progress, self.say,
-                                self.runner, host=self.host)
+        b = self.builder(rec["image"], rec["dlls"], rec["game"], py, jobs)
         try:
             secs = b.run()
         except lpb.BuildError as e:
@@ -664,6 +684,24 @@ class Run:
 
     def close(self):
         self.lock.close()
+
+
+def fast(env=None):
+    """Whether the build takes its short ways (docs/linux/DESIGN.md): the images side by side.
+    RS_BUILD_FAST=0: one image after another."""
+    return (os.environ if env is None else env).get("RS_BUILD_FAST") != "0"
+
+
+# What a compile takes at its peak: so many bytes, and so many more for each byte of its C (docs/linux/details/PERFORMANCE.md)
+COMPILE_MEMORY = {"gcc": (100 << 20, 120), "clang": (100 << 20, 80)}
+
+
+def crew(lpb, jobs=None, memory=None):
+    """The places for the build's commands: one for each processor thread (or JOBS), within three quarters of the
+    memory that is free now, the rest being for the desktop and what else is open."""
+    memory = lpb.available_memory() if memory is None else memory
+    return lpb.Crew(jobs or len(os.sched_getaffinity(0)), memory // 4 * 3,
+                    COMPILE_MEMORY["clang" if "clang" in lpb.compiler_version() else "gcc"], lpb.available_memory)
 
 
 def abi_key(lpb, without=()):
@@ -785,10 +823,12 @@ def descendants(pid, proc="/proc"):
         except OSError:
             continue
         try:  # pid (comm) state ppid ...: comm may hold spaces and brackets
-            ppid = int(stat[stat.rindex(")") + 2:].split()[1])
-        except (ValueError, IndexError):
+            state, ppid = stat[stat.rindex(")") + 2:].split()[:2]
+        except ValueError:
             continue
-        kids.setdefault(ppid, []).append(int(d))
+        if state == "Z":   # (it has ended)
+            continue
+        kids.setdefault(int(ppid), []).append(int(d))
     out = []
 
     def walk(p):
@@ -799,21 +839,31 @@ def descendants(pid, proc="/proc"):
     return out
 
 
-def stop_children(proc="/proc", kill=os.kill):
+CREWS = []   # the build's, whose waiting commands on_stop keeps from starting
+
+
+def stop_children(proc="/proc", kill=os.kill, sleep=time.sleep):
     """SIGTERM to everything this process started (the translator and its workers, the compiles' shells and
-    compilers), twice: a compile thread may start one more between the first look and the exit."""
-    for _ in range(2):
-        for pid in descendants(os.getpid(), proc):
+    compilers), until none is left: a compile's thread may start one more between a look and the next. What is still
+    there after a second gets SIGKILL."""
+    for look in range(20):
+        found = descendants(os.getpid(), proc)
+        if not found and look:
+            return
+        for pid in found:
             try:
-                kill(pid, signal.SIGTERM)
+                kill(pid, signal.SIGTERM if look < 10 else signal.SIGKILL)
             except OSError:
                 pass
-        time.sleep(0.1)
+        sleep(0.1)
 
 
 def on_stop(signum, frame):
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    # (not SIG_IGN: a command that starts at this moment would have it too, and go on alone beside the next build)
+    signal.signal(signal.SIGTERM, lambda *a: None)
+    signal.signal(signal.SIGHUP, lambda *a: None)
+    for c in CREWS:
+        c.stop()
     stop_children()
     try:
         # (not print: the signal may have come in the middle of one, and Python refuses a second then)

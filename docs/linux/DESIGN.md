@@ -1756,15 +1756,22 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
       Wine's.
     - The build's key says which are left out (`abi_key`). An earlier version, whose program has no native code for
       them, then asks for a build of its own.
-  - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc, with its jobs by the free memory. Else it
-    downloads clang 23.1.8 into `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with
-    the AppImage's `lp-host.o` and `lp-crt.o`.
+  - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc. Else it downloads clang 23.1.8 into
+    `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with the AppImage's `lp-host.o` and `lp-crt.o`.
   - **A build after an update** keeps what the update doesn't reach, for the Mac game on arm64 too.
     - The runtime's headers are compared as the PC's compiler has them (`kit_headers`, and `headers_changed` in
       `win-x86/install/lp_build.py`). When it has the same of both, the last build stands, and the start links it. A
       change for the other processor alone is one of those.
     - Else the game is translated again, as its C isn't kept. Of Learn & Play, only the files that name something that
       changed are compiled. The others' objects are taken out of the last build's library.
+  - **What keeps the build short** (not released; [figures](details/PERFORMANCE.md#learn--plays-build)).
+    `RS_BUILD_FAST=0` builds as before: as many jobs as fit in half the free memory at a flat figure each.
+    - *A command for each processor thread* (`lp_build.Crew`), the largest file first. Where some of the DLLs are built
+      too, they are translated and compiled beside the game, most of them while the translator finds the game's
+      functions, which one processor does.
+    - *By memory.* Each compile counts what its file's size says it takes. All together stay within three quarters of
+      the memory that was free at the start, and the next one waits when the PC has less free than it needs. The
+      build runs at a lower priority than the desktop (`nice`).
   - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs
     if there are any, and the AppImage's libraries and sound modules beside them.
   - **The start.** `run --learn-play` takes `learn-play/logs/running.lock`, as the Mac game's start takes its own. Then

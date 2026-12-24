@@ -1228,6 +1228,125 @@ class Jobs(unittest.TestCase):
         self.assertEqual(lp_build.default_jobs(8, 1 << 30, "gcc"), 1)
 
 
+class TheCrew(unittest.TestCase):
+    """lp_build.Crew: which of a build's commands runs when."""
+
+    def at_once(self, jobs, memory, sizes, a_job=(0, 1)):
+        """The order in which commands of SIZES start, and how many ran at once at the most, and what they needed."""
+        crew = lp_build.Crew(jobs, memory, a_job)
+        order, now, most, lock = [], [], [0, 0], threading.Lock()
+        crew.held = 1
+
+        def one(size):
+            with crew.place(crew.memory_of(size), size):
+                with lock:
+                    order.append(size)
+                    now.append(size)
+                    most[:] = max(most[0], len(now)), max(most[1], sum(now))
+                time.sleep(0.02)
+                with lock:
+                    now.remove(size)
+        threads = [threading.Thread(target=one, args=(n,)) for n in sizes]
+        for t in threads:
+            t.start()
+        while len(crew.waiting) < len(sizes):
+            time.sleep(0.001)
+        self.assertEqual(order, [])
+        with crew.turn:
+            crew.held = 0
+            crew.turn.notify_all()
+        for t in threads:
+            t.join()
+        self.assertEqual((crew.running, crew.used, crew.waiting), (0, 0, []))
+        return order, most
+
+    def test_the_largest_first(self):
+        order, most = self.at_once(1, 1000, [3, 9, 1, 7, 5])
+        self.assertEqual((order, most[0]), ([9, 7, 5, 3, 1], 1))
+
+    def test_no_more_than_the_places(self):
+        self.assertEqual(self.at_once(3, 1000, [1] * 12)[1], [3, 3])
+
+    def test_no_more_than_fits(self):
+        order, most = self.at_once(8, 10, [6, 5, 5, 4, 4, 2, 1, 1])
+        self.assertLessEqual(most[1], 10)
+        self.assertEqual(order[0], 6)
+
+    def test_one_runs_whatever_it_needs(self):
+        self.assertEqual(self.at_once(4, 10, [500, 300])[1], [1, 500])
+
+    def test_what_a_compile_needs(self):
+        self.assertEqual(lp_build.Crew(1, 1, (100, 2.5)).memory_of(40), 200)
+
+    def test_a_translation_before_the_compiles(self):
+        crew = lp_build.Crew(1, 1000, (0, 1))
+        self.assertGreater(crew.FIRST, crew.SOON)
+        self.assertGreater(crew.SOON, 1 << 40)
+
+    def test_a_translation_goes_on_to_every_processor(self):
+        """alone: nothing new starts, and what runs ends first when both don't fit."""
+        crew = lp_build.Crew(4, 100, (0, 1))
+        seen, going = [], threading.Event()
+
+        def compile(size, secs):
+            with crew.place(size, size):
+                going.set()
+                time.sleep(secs)
+                seen.append(size)
+        first = threading.Thread(target=compile, args=(40, 0.1))
+        with crew.place(10, crew.FIRST):
+            first.start()
+            going.wait()
+            with crew.alone(80):         # (10 + 40 + 80 don't fit)
+                self.assertEqual(seen, [40])
+                second = threading.Thread(target=compile, args=(5, 0))
+                second.start()
+                time.sleep(0.05)
+                self.assertEqual(seen, [40])
+            second.join()
+            self.assertEqual(seen, [40, 5])
+        first.join()
+        self.assertEqual((crew.running, crew.used, crew.held), (0, 0, 0))
+
+    def test_the_pcs_free_memory(self):
+        """What else the PC runs counts too: a command waits while less is free than it needs, but one always runs."""
+        free = [50]
+        crew = lp_build.Crew(2, 1000, (0, 1), lambda: free[0])
+        crew.LOOK_AGAIN = 0.01
+        seen = []
+
+        def one(size):
+            with crew.place(size, size):
+                seen.append(size)
+        with crew.place(100, 100):      # (nothing else runs)
+            t = threading.Thread(target=one, args=(60,))
+            t.start()
+            time.sleep(0.05)
+            self.assertEqual(seen, [])
+            free[0] = 60
+            t.join(5)
+            self.assertEqual(seen, [60])
+
+    def test_nothing_starts_after_a_failure(self):
+        crew = lp_build.Crew(1, 1000, (0, 1))
+        stopped = []
+
+        def one():
+            try:
+                with crew.place(1, 1):
+                    self.fail("it ran")
+            except lp_build.Stopped:
+                stopped.append(1)
+        crew.held = 1
+        threads = [threading.Thread(target=one) for _ in range(3)]
+        for t in threads:
+            t.start()
+        crew.stop()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(stopped), 3)
+
+
 class TranslateKey(unittest.TestCase):
     def test_linux_key_names_the_compiler(self):
         # build.ninja names the compiler: on Linux another $CC is another translation; the Mac's is always clang
@@ -1380,6 +1499,42 @@ class TestBuild(BuildBase):
         self.assertEqual([os.path.basename(c[1]) for c in self.run_.calls], ["build_gl.sh", "build.sh", "make-corpus.sh"])
         self.assertEqual(self.fractions, sorted(self.fractions))
         self.assertEqual(self.fractions[-1], 1.0)
+
+    def side_by_side(self, **kw):
+        b = self.builder(**kw)
+        b.crew = lp_build.Crew(4, 4 << 30, (1 << 20, 1))
+        return b
+
+    def test_side_by_side(self):
+        """With a crew (Linux) every image is translated and compiled at once: the same is built, and nothing twice."""
+        self.side_by_side().run()
+        t = self.lines(self.tlog)
+        self.assertEqual(sorted(x.split()[0] for x in t),
+                         ["Rocksmith2014.exe", "bink2w32.dll", "d3dcompiler_42.dll", "d3dx9_42.dll", "msvcp100.dll",
+                          "msvcr100.dll"])
+        self.assertEqual(self.fractions, sorted(self.fractions))
+        self.assertEqual(self.fractions[-1], 1.0)
+        for d in ("game", "modules/msvcr100", "modules/bink2w32"):
+            self.assertTrue(os.path.isfile(os.path.join(self.work, d, "obj", "libgame_rc.a")), d)
+        jobs = {n: self.lines(os.path.join(self.work, "logs", "translate-%s.log" % n))[0].split("--jobs ")[1].split()[0]
+                for n in ("game", "msvcr100")}
+        self.assertEqual(jobs, {"game": "4", "msvcr100": "2"})
+        self.side_by_side().run()
+        self.assertEqual(len(self.lines(self.tlog)), 6)
+        self.builder().run()   # (one after another: the same build)
+        self.assertEqual(len(self.lines(self.tlog)), 6)
+
+    def test_side_by_side_a_failure_stops_the_rest(self):
+        for how, what in (("FAKE_FAIL", "d3dx9_42.dll"), ("FAKE_CC_FAIL", "modules/msvcp100/gen/part_1")):
+            shutil.rmtree(self.work, True)
+            os.environ[how] = what
+            with self.assertRaises(lp_build.BuildError) as e:
+                self.side_by_side().run()
+            self.assertIn(what.split("/")[1] if "/" in what else "d3dx9_42", str(e.exception))
+            self.assertFalse(os.path.isfile(os.path.join(self.work, "out", "rs2014_lp")))
+            del os.environ[how]
+        self.side_by_side().run()
+        self.assertTrue(os.path.isfile(os.path.join(self.work, "out", "rs2014_lp")))
 
     def test_the_skip_list_is_made_from_the_tables(self):
         # the functions the built-in fixes replace: tools/targets/names/overrides/win32.list at win-x86's addresses

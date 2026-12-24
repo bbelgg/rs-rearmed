@@ -23,6 +23,7 @@ python3): no CMake, no Ninja, no Homebrew, no Rosetta. The translator needs a Py
 Build output is derived from the user's own game and DLLs: it stays on this Mac."""
 import contextlib
 import hashlib
+import heapq
 import json
 import os
 import plistlib
@@ -366,9 +367,15 @@ class Ninja:
                 return True
         return False
 
-    def run(self, jobs, progress=None, log=None, retry=None):
+    @staticmethod
+    def size(e):
+        """The bytes of what a command reads."""
+        return sum(os.path.getsize(p) for p in e["in"])
+
+    def run(self, jobs, progress=None, log=None, retry=None, crew=None):
         """Build every edge (the compiles in parallel, then what depends on them). Returns how many ran. retry: for a
-        command that failed, retry(cmd, output) is another to try once instead, or None (on the Mac, none)."""
+        command that failed, retry(cmd, output) is another to try once instead, or None (on the Mac, none). crew: the
+        Crew whose places the commands take, the largest file's first; None: JOBS at a time, as they come."""
         produced = {e["out"] for e in self.edges}
         first = [e for e in self.edges if not any(i in produced for i in e["in"])]
         later = [e for e in self.edges if e not in first]
@@ -386,24 +393,35 @@ class Ninja:
             done = [0]
             lock = threading.Lock()
             failed = []
+            if crew:
+                todo.sort(key=lambda item: -self.size(item[0]))
 
             def one(item):
+                if crew is None:
+                    return command(item)
+                size = self.size(item[0])
+                archive = group is later   # (takes nothing worth counting)
+                with crew.place(0 if archive else crew.memory_of(size), crew.SOON if archive else size):
+                    t0 = time.time()
+                    command(item, lambda: "%.1f s, %.1f MB: " % (time.time() - t0, size / 1e6))
+
+            def command(item, took=lambda: ""):
                 e, cmd = item
                 if failed:
                     return
                 os.makedirs(os.path.dirname(e["out"]) or ".", exist_ok=True)
                 r = subprocess.run(["/bin/sh", "-c", cmd], cwd=self.dir, capture_output=True, text=True,
                                    errors="replace")
-                again = retry(cmd, r.stdout + r.stderr) if r.returncode and retry else None
+                first = r.stdout + r.stderr + ("\nKilled" if r.returncode in (-9, 128 + 9) else "")
+                again = retry(cmd, first) if r.returncode and retry else None
                 if again:
-                    first = r.stdout + r.stderr
                     r = subprocess.run(["/bin/sh", "-c", again], cwd=self.dir, capture_output=True, text=True,
                                        errors="replace")
                     r.stdout = "%s\n(failed; tried again as: %s)\n%s" % (first, again, r.stdout)
                 with lock:
                     done[0] += 1
                     if log:
-                        log.write("[%d/%d] %s\n%s%s" % (done[0], len(todo), cmd, r.stdout, r.stderr))
+                        log.write("[%d/%d] %s%s\n%s%s" % (done[0], len(todo), took(), cmd, r.stdout, r.stderr))
                         log.flush()
                     if r.returncode:
                         failed.append((e["out"], cmd, (r.stdout + r.stderr)[-4000:]))
@@ -419,6 +437,79 @@ class Ninja:
                 raise BuildError("compiling %s failed:\n%s\n%s" % (out, cmd, text))
             ran += len(todo)
         return ran
+
+
+# --- a whole build's commands, side by side ---------------------------------------------------------------
+
+class Stopped(Exception):
+    """The build has failed elsewhere: nothing new is to start."""
+
+
+class Crew:
+    """The places at which a build's commands run: JOBS of them, taken only while what all are expected to need fits in
+    MEMORY (bytes) and FREE(), what the PC has free at that moment, has room for the next; one always runs. The largest
+    command waiting is the next, so that no long one is left for the end, and a translation goes before any compile.
+    A_JOB: (bytes, bytes for each byte of C) a compile takes at its peak."""
+
+    FIRST, SOON = 1 << 62, 1 << 61   # the ranks of the translations; a compile's is the size of its file
+    LOOK_AGAIN = 1.0                 # seconds, when FREE() is what there is to wait for
+
+    def __init__(self, jobs, memory, a_job, free=None):
+        self.jobs, self.memory, self.a_job = max(1, jobs), memory, a_job
+        self.free = free or (lambda: memory)
+        self.turn = threading.Condition()
+        self.waiting, self.number, self.used, self.running, self.held, self.stopped = [], 0, 0, 0, 0, False
+
+    def memory_of(self, size):
+        return int(self.a_job[0] + self.a_job[1] * size)
+
+    @contextlib.contextmanager
+    def place(self, need, rank):
+        """A place for one command that needs NEED bytes, by its RANK: the highest goes first."""
+        with self.turn:
+            self.number += 1
+            me = (-rank, self.number)
+            heapq.heappush(self.waiting, me)
+            while not self.stopped and not (
+                    self.waiting[0] == me and self.running < self.jobs and not self.held and
+                    (not self.running or self.used + need <= self.memory and self.free() >= need)):
+                self.turn.wait(self.LOOK_AGAIN)
+            self.waiting.remove(me)
+            heapq.heapify(self.waiting)
+            self.turn.notify_all()
+            if self.stopped:
+                raise Stopped()
+            self.running += 1
+            self.used += need
+        try:
+            yield
+        finally:
+            with self.turn:
+                self.running -= 1
+                self.used -= need
+                self.turn.notify_all()
+
+    @contextlib.contextmanager
+    def alone(self, need):
+        """For a command that has a place and goes on to every processor, NEED bytes more: nothing starts beside it, and
+        it waits for what runs until it fits."""
+        with self.turn:
+            self.held += 1
+            while not self.stopped and self.running > 1 and self.used + need > self.memory:
+                self.turn.wait()
+            self.used += need
+        try:
+            yield
+        finally:
+            with self.turn:
+                self.held -= 1
+                self.used -= need
+                self.turn.notify_all()
+
+    def stop(self):
+        with self.turn:
+            self.stopped = True
+            self.turn.notify_all()
 
 
 # --- the build -------------------------------------------------------------------------------------------
@@ -568,8 +659,11 @@ class Builder:
     # are almost all of it)
     WEIGHTS = {"translate:game": 0.50, "compile:game": 0.36, "modules": 0.08, "app": 0.06}
     DISCOVERY, DISCOVERY_SECS = 0.8, 640.0  # the game's translation: share and time of finding its functions
+    # What a translator takes while it finds the functions, the game's and a DLL's, and each of its workers after that
+    TRANSLATOR_MEMORY, WORKER_MEMORY = (800 << 20, 250 << 20), 300 << 20
     ALIVE_SECS = 60.0
     compile_retry = None  # Ninja.run's retry (Linux's build has one: lp_build_linux.py)
+    crew = None  # the Crew that builds the images side by side (Linux's: lp_build_linux.py), or None: one after another
 
     def __init__(self, work, image, dlls, game, py, jobs=None, progress=None, say=None, run=subprocess.run,
                  translator=None):
@@ -582,10 +676,23 @@ class Builder:
         self.translator = translator or os.path.join(RECOMP, "build", "gen_image_pe.py")
         self.logs = os.path.join(work, "logs")
         self.base = 0.0
+        self.done = {}      # with a crew: part -> how much of it is done
+        self.translators = []   # those started
+        self.lock = threading.Lock()
 
     def frac(self, part, f):
         f = min(max(f, 0.0), 1.0)
-        self.progress(self.base + self.WEIGHTS[part] * f, "%s… %d%%" % (self.label, int(f * 100)))
+        if not self.crew:
+            return self.progress(self.base + self.WEIGHTS[part] * f, "%s… %d%%" % (self.label, int(f * 100)))
+        with self.lock:   # the parts go on beside each other; the label is the game's, which takes longest
+            self.done[part] = f
+            label = self.label if part == "modules" else "%s… %d%%" % (self.label, int(f * 100))
+            self.progress(sum(self.WEIGHTS[p] * v for p, v in self.done.items()), label)
+
+    def step(self, u, label):
+        """What the progress says from here on; of images built side by side, what the game's build does."""
+        if not self.crew or u.module is None:
+            self.label = label
 
     def units(self):
         mods, lean = os.path.join(self.work, "modules"), leaves_out()
@@ -647,9 +754,18 @@ class Builder:
 
     def translate(self, u, part):
         """gen_image_pe.py into u.gen, with its "  N/M functions" lines as progress."""
+        if not self.crew:
+            return self.translate_image(u, part, self.jobs)
+        # the game's before any other: it takes the longest, on one processor for most of it
+        game = u.module is None
+        with self.crew.place(self.TRANSLATOR_MEMORY[not game], Crew.FIRST if game else Crew.SOON):
+            self.translate_image(u, part, max(1, min(self.jobs if game else min(self.jobs, 2),
+                                                     self.crew.memory // self.WORKER_MEMORY - 2)))
+
+    def translate_image(self, u, part, jobs):
         os.makedirs(self.logs, exist_ok=True)
         cmd = [self.py, "-I", self.translator, u.src, u.gen,
-               "--jobs", str(self.jobs), "--obj-dir", u.obj] + TRANSLATE_OPTS
+               "--jobs", str(jobs), "--obj-dir", u.obj] + TRANSLATE_OPTS
         if u.module:
             cmd += ["--module", u.module]
         if u.wrappers:
@@ -679,13 +795,20 @@ class Builder:
             ticker = threading.Thread(target=tick, daemon=True) if part else None
             if ticker:
                 ticker.start()
+            alone = contextlib.ExitStack()
+            if self.crew and not u.module:
+                cmd += ["--ask"]
             try:
-                with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                      errors="replace") as p:
+                with alone, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                             stdin=subprocess.PIPE if "--ask" in cmd else None, errors="replace") as p:
+                    self.translators.append(p)
                     for line in p.stdout:
                         log.write(line)
                         log.flush()
                         m = re.match(r"^\s+(\d+)/(\d+) functions", line)
+                        if m and p.stdin and not p.stdin.closed:   # now it goes on to every processor
+                            alone.enter_context(self.crew.alone(jobs * self.WORKER_MEMORY))
+                            p.stdin.close()
                         if m and part:
                             counting.set()
                             self.frac(part, self.DISCOVERY + (1 - self.DISCOVERY) * int(m.group(1)) /
@@ -694,6 +817,8 @@ class Builder:
                 stop.set()
                 if ticker:
                     ticker.join()
+        if self.crew and self.crew.stopped:
+            raise Stopped()
         if p.returncode:
             raise BuildError("translating %s failed (exit %d); the log is %s:\n%s"
                              % (u.name, p.returncode, logp, tail(logp)))
@@ -702,7 +827,8 @@ class Builder:
         os.makedirs(self.logs, exist_ok=True)
         with open(os.path.join(self.logs, "compile-%s.log" % u.name), "w") as log:
             Ninja(os.path.join(u.gen, "build.ninja")).run(
-                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log, self.compile_retry)
+                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log, self.compile_retry,
+                self.crew)
 
     # What each kept library was made from (u.record), so that after a change only the files it reaches are compiled
     # again: the translation's key, the headers, the compiler, and each file's text and command by their SHA-256.
@@ -813,7 +939,7 @@ class Builder:
         if read_key(os.path.join(u.gen, ".lp-key")) != tkey or not os.path.isfile(os.path.join(u.gen, "build.ninja")):
             remove(os.path.join(u.gen, ".lp-key"))
             self.say("  %s: translating%s" % (what, " (the long part)" if u.module is None else ""))
-            self.label = "Translating %s to C" % what
+            self.step(u, "Translating %s to C" % what)
             self.translate(u, part_t)
             write_key(os.path.join(u.gen, ".lp-key"), tkey)
         else:
@@ -823,7 +949,7 @@ class Builder:
         kept, files = self.reuse(u, made, changed) if changed is not None else (0, 0)
         self.say("  %s: compiling%s" % (what, " %d of its %d files (the rest is as it was)" % (files - kept, files)
                                         if kept else ""))
-        self.label = "Compiling %s" % what
+        self.step(u, "Compiling %s" % what)
         self.compile(u, part_c)
         self.note(u, {"translation": tkey, "headers": runtime_headers(), "parts": self.parts(u)})
         write_key(u.lib + ".key", lkey)
@@ -842,18 +968,16 @@ class Builder:
         units = self.units()
         self.say("  the game's old online code, which nothing reaches: %s" % (
             "left out (RS_BUILD_ONLINE=1 builds it in)" if units[-1].lean else "built in"))
+        if len(units) == 1:   # (no DLL to build, as on Linux: the game's parts have the DLLs' share of the progress)
+            rest = 1 - self.WEIGHTS["modules"]
+            self.WEIGHTS = {p: 0.0 if p == "modules" else w / rest for p, w in self.WEIGHTS.items()}
         t0 = time.time()
-        # the DLLs first: a minute or two, and a broken setup shows before the long part
         self.base = 0.0
-        mods = [u for u in units if u.module]
-        for k, u in enumerate(mods):
-            with self.alive(u.name):
-                self.unit(u)
-            self.label = "Translating the Microsoft libraries"
-            self.frac("modules", (k + 1) / len(mods))
-        self.base = self.WEIGHTS["modules"]
-        self.unit(units[-1], "translate:game", "compile:game", "the game")
-        self.base = 1.0 - self.WEIGHTS["app"]
+        if self.crew:
+            self.side_by_side(units)
+        else:
+            self.one_by_one(units)
+        self.crew, self.base = None, 1.0 - self.WEIGHTS["app"]
         self.label = "Building the app"
         self.frac("app", 0.0)
         self.say("  libRSOpenGL, the Win32 seam, the runtime, the link")
@@ -863,6 +987,56 @@ class Builder:
         self.corpus()
         self.progress(1.0, "Built")
         return time.time() - t0
+
+    def one_by_one(self, units):
+        # the DLLs first: a minute or two, and a broken setup shows before the long part
+        mods = [u for u in units if u.module]
+        for k, u in enumerate(mods):
+            with self.alive(u.name):
+                self.unit(u)
+            self.label = "Translating the Microsoft libraries"
+            self.frac("modules", (k + 1) / len(mods))
+        self.base = self.WEIGHTS["modules"]
+        self.unit(units[-1], "translate:game", "compile:game", "the game")
+
+    def side_by_side(self, units):
+        """All images at once, at the crew's places: the DLLs are translated and compiled while the translator finds
+        the game's functions on one processor. The first failure stops the rest."""
+        self.label = "Translating the game to C"
+        mods, failed, finished = [u for u in units if u.module], [], []
+
+        def one(u):
+            try:
+                if u.module is None:
+                    self.unit(u, "translate:game", "compile:game", "the game")
+                else:
+                    self.unit(u)
+                    with self.lock:
+                        finished.append(u)
+                    self.frac("modules", len(finished) / len(mods))
+            except Stopped:
+                pass
+            except BaseException as e:
+                failed.append(e)
+                self.stop()
+        threads = [threading.Thread(target=one, args=(u,)) for u in units]
+        for t in threads:
+            t.start()
+        try:
+            for t in threads:
+                t.join()
+        except BaseException:   # (Ctrl-C)
+            self.stop()
+            raise
+        if failed:
+            raise failed[0]
+
+    def stop(self):
+        """No new command, and the translators ended; a compile at work ends by itself."""
+        self.crew.stop()
+        for p in self.translators:
+            if p.poll() is None:
+                p.terminate()
 
     def app(self):
         env = dict(os.environ, LP_BUILD=self.work, LP_OUT=os.path.join(self.work, "out"), LP_IMAGE=self.image,

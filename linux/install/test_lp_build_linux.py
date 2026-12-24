@@ -464,6 +464,39 @@ class TheBuild(WithKit):
         self.assertTrue(os.path.isfile(os.path.join(gen, "a.o")))
         self.assertIn("tried again as: sh %s -o %s/a.o -w -O1 " % (cc, gen), log.getvalue())
         self.assertIsNone(retry("cc -O1 -c x.c", "internal compiler error"))
+        for said in ("gcc: fatal error: Killed signal terminated program cc1\ncompilation terminated.",
+                     "clang: error: unable to execute command: Killed", "\nKilled"):   # (no memory: once more, as it was)
+            self.assertEqual(retry("cc -O2 -c x.c", said), "cc -O2 -c x.c")
+
+    def test_a_compile_the_system_ended_is_tried_once_more(self):
+        gen = os.path.join(self.top, "gen")
+        cc = write(os.path.join(self.top, "cc.sh"), '[ -f "$2.once" ] || { : > "$2.once"; kill -9 $$; }; : > "$2"\n')
+        write(os.path.join(gen, "a.c"), "")
+        write(os.path.join(gen, "build.ninja"), "cc = sh %s\nrule cc\n  command = $cc -o $out -c $in\n"
+              "build %s/a.o: cc %s/a.c\n" % (cc, gen, gen))
+        self.assertEqual(self.lpb.Ninja(os.path.join(gen, "build.ninja")).run(
+            1, retry=lbl.linux_builder(self.lpb).compile_retry), 1)
+        self.assertTrue(os.path.isfile(os.path.join(gen, "a.o")))
+
+    def test_the_short_ways_and_their_switch(self):
+        """RS_BUILD_FAST=0: one image after another."""
+        run = types.SimpleNamespace(lp_build=self.lpb, say=lbl.say_nothing, work=self.top, progress=None, runner=None,
+                                    host=self.top)
+        with mock.patch.object(self.lpb, "compiler_version", lambda: "gcc (GCC) 16.2.1"), \
+                mock.patch.object(os, "nice", lambda n: n):
+            for said in None, "1", "0":
+                with mock.patch.dict(os.environ, {"RS_BUILD_FAST": said} if said else {}):
+                    b = lbl.Run.builder(run, "I", "D", "G", "P")
+                    self.assertEqual(bool(b.crew), said != "0")
+
+    def test_the_crew_has_a_place_for_each_processor_in_three_quarters_of_the_free_memory(self):
+        with mock.patch.object(self.lpb, "compiler_version", lambda: "gcc (GCC) 16.2.1"):
+            c = lbl.crew(self.lpb, memory=8 << 30)
+            self.assertEqual((c.jobs, c.memory), (len(os.sched_getaffinity(0)), 6 << 30))
+            self.assertEqual(lbl.crew(self.lpb, 3, 8 << 30).jobs, 3)
+            gcc = c.memory_of(3 << 20)
+        with mock.patch.object(self.lpb, "compiler_version", lambda: "clang version 21.1.0"):
+            self.assertLess(lbl.crew(self.lpb, memory=8 << 30).memory_of(3 << 20), gcc)
 
     def test_the_jobs_count_the_free_memory(self):
         mi = write(os.path.join(self.top, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 8388608 kB\n")
@@ -633,12 +666,21 @@ class TheStop(Tmp):
         self.assertLess(found.index(14), found.index(13))
         self.assertEqual(lbl.descendants(99, proc), [])
 
-    def test_stopping_signals_each_of_them(self):
-        proc = self.proc({os.getpid(): ("python3", 1), 50001: ("sh", os.getpid()), 50002: ("cc1", 50001)})
-        sent = []
-        with mock.patch.object(lbl.time, "sleep"):
-            lbl.stop_children(proc, lambda pid, sig: sent.append((pid, sig)))
+    def test_stopping_signals_each_of_them_until_none_is_left(self):
+        there = {os.getpid(): ("python3", 1), 50001: ("sh", os.getpid()), 50002: ("cc1", 50001)}
+        proc, sent, looks = self.proc(there), [], []
+
+        def sleep(secs):
+            looks.append(secs)
+            if len(looks) == 2:   # (what started between the first look and the second is gone too)
+                shutil.rmtree(os.path.join(proc, "50001"))
+                shutil.rmtree(os.path.join(proc, "50002"))
+        lbl.stop_children(proc, lambda pid, sig: sent.append((pid, sig)), sleep)
         self.assertEqual(sent, [(50002, lbl.signal.SIGTERM), (50001, lbl.signal.SIGTERM)] * 2)
+        self.proc(there)
+        del sent[:]
+        lbl.stop_children(proc, lambda pid, sig: sent.append((pid, sig)), lambda secs: None)
+        self.assertEqual(sent[-2:], [(50002, lbl.signal.SIGKILL), (50001, lbl.signal.SIGKILL)])   # (it won't end)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux's /proc and PR_SET_PDEATHSIG")
     @unittest.skipIf(os.environ.get("RS_EMULATED"), "an emulated system (make check EMULATED=1): under qemu-user the "
@@ -663,6 +705,45 @@ class TheStop(Tmp):
         else:
             os.kill(kid, 9)
             self.fail("the compile went on")
+
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux's /proc")
+    @unittest.skipIf(os.environ.get("RS_EMULATED"), "an emulated system (make check EMULATED=1), as above")
+    def test_nothing_new_starts_as_a_build_of_several_images_stops(self):
+        """The commands that end give their places to those of the other images: none of them may go on alone."""
+        code = """import os, signal, subprocess, sys, threading
+sys.path.insert(0, %r); sys.path.insert(0, %r)
+import lp_build, lp_build_linux as l
+signal.signal(signal.SIGTERM, l.on_stop)
+l.CREWS[:] = [lp_build.Crew(2, 1 << 30, (1, 1))]
+def image(top):
+    os.mkdir(top)
+    with open(top + "/build.ninja", "w") as f:
+        f.write("rule cc\\n  command = echo && sleep 60\\n")
+        for n in "abcd":
+            open(top + "/" + n, "w").close()
+            f.write("build %%s/%%s.o: cc %%s/%%s\\n" %% (top, n, top, n))
+    try:
+        lp_build.Ninja(top + "/build.ninja").run(4, crew=l.CREWS[0])
+    except (lp_build.BuildError, lp_build.Stopped):
+        pass
+for k in "123":
+    threading.Thread(target=image, args=(%r + k,), daemon=True).start()
+while len(l.descendants(os.getpid())) < 2:
+    signal.sigtimedwait([], 0.01)
+print("at work", flush=True)
+signal.sigtimedwait([], 60)
+""" % (HERE, os.path.join(HERE, "..", "..", "win-x86", "install"), os.path.join(self.top, "image"))
+        import subprocess
+        d = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, start_new_session=True)
+        self.assertEqual(d.stdout.readline(), "at work\n")
+        d.terminate()
+        self.assertEqual(d.wait(30), 130)
+        try:
+            os.killpg(d.pid, 9)
+        except ProcessLookupError:
+            return
+        self.fail("a command went on")
 
 
 class TheCommand(Tmp):

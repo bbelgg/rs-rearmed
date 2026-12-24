@@ -149,3 +149,9 @@ jpeg_read_scanlines wrap
 jpeg_read_coefficients wrap
 jpeg_resync_to_restart wrap
 jpeg_std_error wrap
+# Wwise's Vorbis decoder (win32_vorbis.c), by the one the Mac game has on Linux too (vorbis.list there): a sound's setup
+# packet, its end, and packets decoded. Translated it took five times as long. The original for LP_NATIVE_VORBIS=0, and on
+# the Mac and iOS.
+vorbis_setup wrap
+vorbis_release wrap
+vorbis_decode wrap

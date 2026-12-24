@@ -1958,6 +1958,13 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - 394 of 394 videos, 301,688 frames, are RAD's to the bit. The library decodes twice as fast as before.
   - On arm64 the setup no longer translates RAD's library. `RS_NATIVE_BINK=0` plays with it, on arm64 in a home set up
     with `RS_BUILD_BINK=1`.
+- **2026-12-24, both games' songs by one Vorbis decoder** (not released). Wwise's decoder is Xiph's Tremor, its
+  low-memory branch, changed by Audiokinetic to floating point and to a packing of its own. `shims/game/src/ak_vorbis.c`
+  is that source changed the same way, behind the three functions the engine calls
+  (`tools/targets/names/overrides/vorbis.list`, `win32.list`).
+  - It was held to the Mac game's own code, called where it is in the image, and to Learn & Play's, translated: no
+    sample differs ([TESTING.md](TESTING.md#vorbis)).
+  - Learn & Play's translated decoder took five times as long. The Mac game's own is x86-64 code, and took a third more.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

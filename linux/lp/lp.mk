@@ -48,7 +48,7 @@ LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook 
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
     $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LZMA_OBJ) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
-    $(OUT)/native/netguard.o $(OUT)/native/crypto_aes.o $(OUT)/shims/compat.o
+    $(OUT)/native/netguard.o $(OUT)/native/ak_vorbis.o $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
 
 vpath %.c $(LP)/app lp src $(PLATFORM)/src $(LP)/shims $(LP)/shims/d3d9 $(LP)/online
@@ -103,6 +103,9 @@ $(LPO)/win32_zlib.o: $(ZLIBNG)/lib/libz.a
 # (its PNG and JPEG pictures are libpng's and libjpeg-turbo's, the Mac game's on Linux: linux/Makefile, PICTURES)
 $(LPO)/win32_png.o $(LPO)/win32_jpeg.o: LP_CFLAGS += -DLP_PICTURES $(PICTURES_CFLAGS)
 $(LPO)/win32_png.o $(LPO)/win32_jpeg.o: $(PICTURES)/lib/libpictures.a
+# (its Vorbis decoder is the one the Mac game has here: linux/Makefile, VORBIS_OBJ)
+$(LPO)/win32_vorbis.o: LP_CFLAGS += -DLP_VORBIS -I$(GAME)/include
+$(LPO)/win32_vorbis.o: $(GAME)/include/rs_vorbis.h $(GAME)/include/rs_vorbis_game.h
 $(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o) $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
 	@mkdir -p $(LPDIR)
 	$(LD) -r -o $@ $^

@@ -669,3 +669,11 @@ sz_crc_table
 sz_open
 sz_extract
 sz_free
+# --- Wwise's Vorbis decoder, natively, one for both games (shims/game/include/rs_vorbis.h): begin
+ak_free                   # (int pool, void *): gives a block back to one of Wwise's pools
+ak_lengine_pool           # data: the number of the sound engine's own pool
+vorbis_sincos0            # data: the transform's table, the sine and cosine of i/1024 of a quarter turn
+vorbis_sincos1            # data: of the places halfway between those
+vorbis_windows            # data: the rising half of each block size's window, 128 to 2,048 numbers, one after another
+vorbis_floor_steps        # data: the floor curve's 256 steps
+# --- Wwise's Vorbis decoder, natively: end

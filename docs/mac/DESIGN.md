@@ -143,9 +143,9 @@ seen in runs.
 
 ## Libraries
 
-Native builds of the same code replace the game's statically linked libraries. They are the override modules
-`zlib`, `png`, `jpeg`, `lua`, `crypto`, `efd` and `dsp`, with sources in `shims/game` and
-`tools/ws7/recomp/overrides/src`.
+Native builds of the same code replace the game's statically linked libraries. They are the override modules `zlib`,
+`png`, `jpeg`, `lua`, `crypto`, `efd` and `dsp`, with sources in `shims/game` and `tools/ws7/recomp/overrides/src`.
+Linux has one more, `vorbis` (not released, [Linux design](../linux/DESIGN.md#libraries)).
 
 - `shims/libstdcxx` provides the link stub for the system's `libstdc++.6.dylib`, which the game links.
 - `shims/libstdcxx/gnu` implements natively the 55 names of it that libc++ and libc++abi don't export. It is written

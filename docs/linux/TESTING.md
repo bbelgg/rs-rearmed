@@ -225,6 +225,9 @@ What each test checks:
   anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It runs twice more
   with the rules for a tile-based chip (`RS_GL_TILES=1` and `poison`, not released). It draws as
   `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display.
+- **Vorbis** (not released): `make -C linux check-vorbis`, also in `check`. It decodes sounds made up on the spot, whose
+  sum is the same on both processors. With the image and `RS_GAME_DIR=` the game's folder, it also compares some of the
+  game's own sounds with its own decoder ([Vorbis](#vorbis)).
 - **The videos' library** (not released): `make -C linux check-bink check-lp-bink`, also in `check`. They decode videos
   made up on the spot, one of them cut short, and compare every picture's hash with the one RAD's library gave: 14 by
   the Mac game's functions, with vectors that point outside the picture, alpha and the newer form KB2j among them, and
@@ -382,6 +385,26 @@ Built on an x86-64 PC, the checks run on an arm64 one when copied there:
 Each runs as the Makefile runs it, the programs in a home of their own (`RS_NATIVE_HOME=DIR RS_LOAD_MODS=0`). The
 report's lines are compared with `linux/mac/test/imports.expected`. So they ran on an Apple M1 with Fedora Asahi Remix,
 with the filter set ([ARM64.md](ARM64.md#where-the-mac-game-stands)).
+
+#### Vorbis
+
+`linux/vorbis_test.py` takes sounds out of the game's archives, its sound banks and, with `--songs FOLDER`, custom
+songs. `linux/test/vorbis_test.c` decodes each with the decoder both games share. On x86-64 it also calls the game's own
+code where it is in the image, with places in the sound moved to at random. Every sample and every answer has to be the
+same:
+
+```sh
+python3 linux/vorbis_test.py --image IMAGE --game GAME --test build/linux/vorbis_test [--songs FOLDER] [--every N]
+```
+
+- On arm64, `--other` names x86-64's `vorbis_test`, and the two programs' sums are compared.
+- `vorbis_test damage N` decodes N damaged sounds, for a build with the sanitizers: `gcc -fsanitize=address,undefined
+  -ffp-contract=off -Ishims/game/include -Ibuild/linux/target linux/test/vorbis_test.c shims/game/src/ak_vorbis.c -lm`.
+
+What it gave on x86-64 (2026-12-24): not a sample differs, in 31,300 of the game's own sounds (3.7 billion frames), and in
+the 4,490 sounds of 2,242 songs' archives (31 billion). On arm64, under qemu-user, 128 of the game's sounds have x86-64's
+sums. Learn & Play's own decoder, translated, was called the same way for 117 sounds of 60 songs: the same samples too.
+28,000 damaged sounds gave the sanitizers nothing.
 
 #### The game's videos
 
@@ -1470,6 +1493,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `--survey` | with `--boot` or `--run`: a function with no answer is noted and returns 0, and the run goes on, to list what a stage asks for. What follows such a call proves nothing. |
 | `RS_NATIVE_BINK=0` | the videos by the game's own Bink library, RAD's, not `libRSBink.so` (not released; [The game's videos](#the-games-videos)) |
 | `RS_BINK_DEBUG=1` | `libRSBink.so`'s own log |
+| `RS_NATIVE_VORBIS=0` | the songs' and sounds' Vorbis by the game's own decoder, not the one both games share (x86-64, not released; [Vorbis](#vorbis)) |
 | `--video FILE` | one of the game's videos (a `.bk2` file) decoded, with a hash of each frame and its sound; `--video-preload` reads it whole first, `--video-sound FILE` writes the sound's samples ([The game's videos](#the-games-videos)) |
 | `--bind-only`, `--init-only`, `--boot DIR` | who answers each of the image's imports, then stop; that and the initializers run; that and the game's `GameBootstrap`, with `--frames N` calls of its frame |
 | `--no-overrides` | every game function left as it is, the online services too, and no hook point, mid point or mod. Enter on the title then opens the Uplay sign-in dialog. The network imports are refused all the same. |

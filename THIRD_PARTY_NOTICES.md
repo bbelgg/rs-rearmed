@@ -13,6 +13,7 @@ included.
 | FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch`, `shims/bink/third_party/ffmpeg-bink2-exact.patch` |
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
 | AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains musl libc (MIT), libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2 (BSD-2-Clause), zstd 1.5.6 (BSD-3-Clause), zlib 1.3.1 (zlib licence) and mimalloc (MIT), each under its own licence | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
+| Tremor, the low-memory branch (altered) | commit `89a7534` (2019-08-09) | https://gitlab.xiph.org/xiph/tremor | BSD-3-Clause | `shims/game/src/ak_vorbis.c`, made from its `codebook.c`, `floor1.c`, `res012.c`, `mapping0.c`, `mdct.c` and `dsp.c`; in the Linux builds only |
 | PFFFT (the Linux build only) | commit `67a4a6a` (2026-10-16) | https://bitbucket.org/jpommier/pffft | FFTPACK licence (BSD-style) | `linux/third_party/pffft`, unchanged |
 | libpng (the Linux build only) | 1.6.59 | https://www.libpng.org, `libpng-1.6.59.tar.gz` (downloaded at build time) | PNG Reference Library License version 2 | not in this repo: `linux/pictures/build-pictures.sh` downloads it (checked against the SHA-256 its project publishes) and builds it unchanged into the Linux programs |
 | libjpeg-turbo (the Linux build only) | 3.2.2 | https://github.com/libjpeg-turbo/libjpeg-turbo, release 3.2.2 (downloaded at build time) | IJG licence | not in this repo: the same script, against the SHA-256 of the file its project signed, unchanged |
@@ -180,6 +181,44 @@ libjpeg-turbo: this software is based in part on the work of the Independent JPE
 interface is under the IJG licence ("LEGAL ISSUES" in its `README.ijg`): copyright (C) 1991-2020, Thomas G. Lane, Guido
 Vollbeding, with the changes of the libjpeg-turbo project, copyright (C) 2009-2026 D. R. Commander and others. Its
 TurboJPEG interface, its programs and its vector code are not built.
+
+## Tremor
+
+`shims/game/src/ak_vorbis.c`, the Vorbis decoder of both games on Linux, is made from Tremor, the Xiph.Org Foundation's
+integer Ogg Vorbis decoder (its low-memory branch). **It is altered**: floating point, Wwise's packing, and checks for
+damaged files. The format of Wwise's codebooks is as ww2ogg documents it; no code of ww2ogg is included. Tremor's
+licence:
+
+```
+Copyright (c) 2002, Xiph.org Foundation
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+- Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+- Neither the name of the Xiph.org Foundation nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION
+OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 ## zlib-ng (the Linux build)
 

@@ -1680,3 +1680,14 @@ png_write_info             unsupported  the Mac game has libpng's reader alone
 png_write_image            unsupported  the Mac game has libpng's reader alone
 png_write_end              unsupported  the Mac game has libpng's reader alone
 # --- The game's PNG writer, natively (win-x86/shims/win32_png.c; Learn & Play's alone): end
+# --- Wwise's Vorbis decoder, natively, one for both games (shims/game/include/rs_vorbis.h): begin
+vorbis_setup               0x100b2f660  sysv      int(codec_setup_info *, int channels, oggpack_buffer *, CAkVorbisAllocator *)  # vorbis_unpack_books: a sound's setup packet, read into the codebook its caller 0x100b2b1a0 has made room for; not 0: no setup
+vorbis_release             0x100b2b3a0  sysv      void(AkVorbisCodebookMgr *, AkVorbisSourceState *)  # AkVorbisCodebookMgr::ReleaseCodebook: one user less, and the memory back after the last
+vorbis_decode              0x100b31010  sysv      void(AkTremorInfo *, uint16_t max_packet, uint8_t *data, int16_t *out)  # DecodeVorbis: called by both Vorbis sources' GetBuffer (0x100b293c0, 0x100b2a0a0)
+ak_free                    0x100a7f570  sysv      int(int pool, void *)  # AK::MemoryMgr::Free
+ak_lengine_pool            0x1018a6ed0  data      int  # g_LEngineDefaultPoolId, the pool the sound engine's own blocks come from
+vorbis_sincos0             0x101400d90  data      float[1026]
+vorbis_sincos1             0x101401da0  data      float[1024]
+vorbis_windows             0x1018a95c0  data      float[3968]
+vorbis_floor_steps         0x1018a91c0  data      float[256]
+# --- Wwise's Vorbis decoder, natively: end

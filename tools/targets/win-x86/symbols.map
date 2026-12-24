@@ -1723,3 +1723,14 @@ png_write_info             0x0198dcf0  cdecl     void(png_structp, png_infop)
 png_write_image            0x0198e680  cdecl     void(png_structp, png_bytepp)
 png_write_end              0x0198e000  cdecl     void(png_structp, png_infop)
 # --- The game's PNG writer, natively (win-x86/shims/win32_png.c; Learn & Play's alone): end
+# --- Wwise's Vorbis decoder, natively, one for both games (shims/game/include/rs_vorbis.h): begin
+vorbis_setup               0x1aac290  cdecl     int(codec_setup_info *, int channels, oggpack_buffer *, CAkVorbisAllocator *)  # the Mac's 0x100b2f660; called by 0x1aaaae0
+vorbis_release             0x1aaaa60  thiscall  void(AkVorbisCodebookMgr *, AkVorbisSourceState *)  # ret 4
+vorbis_decode              0x1aaad00  cdecl     void(AkTremorInfo *, uint16_t max_packet, uint8_t *data, int16_t *out)  # called by both Vorbis sources' GetBuffer (0x1aa9140, 0x1aa9d80)
+ak_free                    0x1a1f150  cdecl     int(int pool, void *)  # AK::MemoryMgr::Free
+ak_lengine_pool            0x1dd2a7c  data      int  # g_LEngineDefaultPoolId
+vorbis_sincos0             0x1dd8b10  data      float[1026]  # the Mac's, byte for byte, as the three below
+vorbis_sincos1             0x1dd9b20  data      float[1024]
+vorbis_windows             0x1dd4d08  data      float[3968]
+vorbis_floor_steps         0x1ddb528  data      float[256]
+# --- Wwise's Vorbis decoder, natively: end

@@ -743,6 +743,31 @@ zlib 0x100e0f3b0
 zlib 0x100e0f4e0
 zlib 0x100e0fad0
 zlib 0x100e0fae0
+vorbis 0x100b2b470
+vorbis 0x100b2ba50
+vorbis 0x100b2bf50
+vorbis 0x100b2c240
+vorbis 0x100b2c3f0
+vorbis 0x100b2c560
+vorbis 0x100b2cfb0
+vorbis 0x100b2d010
+vorbis 0x100b2d500
+vorbis 0x100b2df20
+vorbis 0x100b2e330
+vorbis 0x100b2e350
+vorbis 0x100b2e570
+vorbis 0x100b2e7b0
+vorbis 0x100b2e910
+vorbis 0x100b2e9d0
+vorbis 0x100b2f130
+vorbis 0x100b2f2f0
+vorbis 0x100b2f480
+vorbis 0x100b2f510
+vorbis 0x100b2f530
+vorbis 0x100b2fa70
+vorbis 0x100b2fdd0
+vorbis 0x100b30190
+vorbis 0x100b30420
 # What nothing in the game reaches once the modules above are in, by function: groups of their own, which no list in
 # names/overrides has. Followed from the game's entry, its initializers, its Objective-C classes and every name of the
 # tables, by the calls and addresses in its code and the pointers in its data (the image's own rebase list); then a run

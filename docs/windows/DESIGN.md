@@ -556,6 +556,11 @@ through the LZMA SDK's decoder of today in the place of the game's of 2010, and 
 source on Linux too, on two hook points ([Linux design](../linux/DESIGN.md#libraries)). `RS_NATIVE_7Z=0` is the game's
 own decoder, `check` both. The Mac and iOS apps don't have it yet ([PLAN.md](details/PLAN.md#next-work)).
 
+**Native Vorbis** (`win-x86/shims/win32_vorbis.c`, not released, Linux only). Every song is decoded inside the game's
+sound engine. On Linux the decoder is the one the Mac game has there too (`shims/game/src/ak_vorbis.c`, [Linux
+design](../linux/DESIGN.md#libraries)), and it gives the game's own samples, bit for bit. Translated, the game's took
+five times as long. `LP_NATIVE_VORBIS=0` turns it off; `check` runs both and compares them.
+
 **Native JSON** (`win-x86/shims/win32_json.c`, new in 1.24.0). The songs' manifests, the profile and the menus' data are
 JSON values in the game's memory. Most of what was left of the menus' pauses was the translated code that reads them.
 These of the game's functions now read the same values in place:

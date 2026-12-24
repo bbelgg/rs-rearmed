@@ -111,7 +111,8 @@ edition, and a profile would show it:
   8% longer (the best of seven runs). The others are not used on x86-64: `efd`, `dsp`, the DSA check
   ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What the Linux build replaces
   (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the `audio` module's three,
-  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, and the built-in fixes'.
+  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, the Vorbis decoder's three
+  (not released), and the built-in fixes'.
 - **An import is a call**, with no thunk between. It goes to the host's own function for the C library, libm, libgcc
   and GNU libstdc++ (the `same` rows of `linux/darwin-imports.tsv`). Else it goes to the Darwin layer or one of the
   project's libraries (the renderer's, Cg's, Steam's).
@@ -312,6 +313,19 @@ took 4.6 s of CPU time, and 5.4 s before.
 On arm64 the same AES runs on that processor's instructions, where it has them (a Raspberry Pi 5 does, a Pi 4
 doesn't; not released). `make -C linux check` holds it to the reference code and to the published answers
 (`aes_test`). It was run under qemu-user alone, so its speed on a real arm64 PC isn't measured.
+
+### Vorbis
+
+The sound engine's Vorbis decoder, one for both games (not released), against each game's own. CPU time for one second
+of a song's sound (48,000 frames, stereo), measured on the Bazzite PC on 2026-12-24 while it was busy with other work:
+
+| | The game's own | The one both share |
+|---|---|---|
+| The Mac game, on x86-64 | 2.7 ms | 2.0 ms |
+| Learn & Play, translated | 12.5 ms | 2.5 ms |
+
+A song plays one such stream, and a menu a few. So Learn & Play has about 1% of a core more to itself. On arm64 it isn't
+measured: there the Mac game's own decoder was translated too.
 
 ### Shader preparation
 

@@ -347,6 +347,8 @@ RULES = {
     "tools/ws7/recomp/thunks/test_sigs.py": rule(suites=["thunks"]),
     "tools/ws7/recomp/thunks/test_gen_thunks.py": rule(suites=["thunks"]),
     "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT
+    # (the module `vorbis`, Linux's alone so far)
+    "tools/ws7/recomp/overrides/src/vorbis_glue.c": rule([LINUX], build=[LINUX], run=[LINUX], suites=["targets", "linux"]),
     # (ct.audio: audio.level runs its inputs' levels)
     "tools/ws7/recomp/overrides/src/audio_devs.c": rule(BOTH, build=BOTH, run=BOTH,
                                                         suites=RECOMP + ("targets", "ct.audio")),
@@ -433,6 +435,9 @@ RULES = {
     **{"shims/game/" + f: rule(MAC_GAME, build=(MAC, LINUX_ARM64), run=(MAC, LINUX_ARM64), suites=["ct.game"])
        for f in ("include/rs_efd.h", "include/rs_game.h", "src/efd_internal.h", "src/ak_hash.c", "src/efd_log.c",
                  "src/efd_id.c", "src/efd_util.c", "src/efd_fixedstring.cpp", "src/efd_msghelper.cpp")},
+    # (the Vorbis decoder both games have on Linux: linux/Makefile, whose make check runs its test)
+    **{"shims/game/" + f: rule(build=[LINUX], run=[LINUX], suites=["linux"])
+       for f in ("include/rs_vorbis.h", "include/rs_vorbis_game.h", "src/ak_vorbis.c")},
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h", "jpeg_cases.h", "lua_api_cases.h", "lua_cases.h", "lua_drive.h",
                  "picture_loaders.h", "png_cases.h", "vectors.h")},
@@ -482,7 +487,7 @@ RULES = {
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
     "win-x86/shims/win32_overrides.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims"]),
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "linux"])
-       for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_zlib.c", "win32_crypto.c", "win32_png.c",
+       for f in ("win32_json.c", "win32_efd.c", "win32_efd.h", "win32_vorbis.c", "win32_zlib.c", "win32_crypto.c", "win32_png.c",
                  "win32_jpeg.c", "win32_native.h")},
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but

@@ -55,7 +55,7 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
-    $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o $(LUA_OBJ) \
+    $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(VORBIS_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o $(LUA_OBJ) \
     $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
@@ -192,6 +192,19 @@ $(OUT)/native/libraries.o: src/libraries.c src/rsl.h $(OVERRIDES)/src/lua_glue.h
     $(OUT)/target/overrides_png.inc $(OUT)/target/overrides_jpeg.inc $(OUT)/target/overrides_lua.inc
 	@mkdir -p $(OUT)/native
 	$(CC) $(PICTURES_CFLAGS) $(LUA_CFLAGS) $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
+# Override module `vorbis`: Wwise's Vorbis decoder, one for both games (shims/game/src/ak_vorbis.c, which Learn & Play's
+# has too, lp/lp.mk). (-ffp-contract=off: its samples are the game's to the bit, on either processor.)
+VORBIS_OBJ = $(OUT)/native/vorbis_glue.o $(OUT)/native/ak_vorbis.o
+$(OUT)/target/overrides_vorbis.inc: $(TARGET)/names/overrides/vorbis.list
+	@mkdir -p $(OUT)/target
+	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
+$(OUT)/native/ak_vorbis.o: $(GAME)/src/ak_vorbis.c $(GAME)/include/rs_vorbis.h
+	@mkdir -p $(OUT)/native
+	$(CC) -std=gnu11 -Wall -Wextra -fPIE -O2 -ffp-contract=off $(CFLAGS) -I$(GAME)/include -c -o $@ $<
+$(OUT)/native/vorbis_glue.o: $(OVERRIDES)/src/vorbis_glue.c $(GAME)/include/rs_vorbis.h $(GAME)/include/rs_vorbis_game.h \
+    $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I../shims/coreaudio -c -o $@ $<
@@ -231,7 +244,7 @@ $(OUT)/native/mods.o $(OUT)/native/native_common.o: $(OUT)/native/%.o: src/%.c s
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
     $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc \
-    $(OUT)/target/mids.inc $(OUT)/target/edits.inc
+    $(OUT)/target/overrides_vorbis.inc $(OUT)/target/mids.inc $(OUT)/target/edits.inc
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/online_glue.o: $(OVERRIDES)/src/online_glue.c $(OUT)/target/rc_target_names.h
@@ -451,6 +464,24 @@ $(OUT)/bink_play: $(BINK)/test/bink_play.c $(BINK)/bink2_abi.h $(OUT)/libRSBink.
 check-bink: $(OUT)/bink_play
 	$(PYTHON) -I $(BINK)/test/made_up.py $(OUT)/bink_play --io --hash
 check: check-bink
+
+# The Vorbis decoder both games share, by itself (test/vorbis_test.c): sounds made up on the spot, whose sum is the same
+# on either processor; and given the image and the game (IMAGE, RS_GAME_DIR), some of the game's own by its own code too,
+# on x86-64 (vorbis_test.py; on arm64 against VORBIS_X86, x86-64's vorbis_test).
+VORBIS_SUM = e6b488bbf62e85ea
+$(OUT)/vorbis_test: test/vorbis_test.c $(OUT)/native/ak_vorbis.o $(GAME)/include/rs_vorbis.h $(GAME)/include/rs_vorbis_game.h \
+    $(OUT)/target/rc_target_names.h
+	$(CC) -std=gnu11 -Wall -Wextra -fPIE -O2 -pthread $(CFLAGS) $(LDFLAGS) -I$(GAME)/include -I$(OUT)/target -o $@ \
+	    test/vorbis_test.c $(OUT)/native/ak_vorbis.o -lm
+check-vorbis: $(OUT)/vorbis_test
+	@$(OUT)/vorbis_test made-up > $(OUT)/vorbis.got; cat $(OUT)/vorbis.got; grep -q "sum $(VORBIS_SUM)$$" $(OUT)/vorbis.got || \
+	  { echo "not the sum they have elsewhere, $(VORBIS_SUM)"; exit 1; }
+	@if [ -z "$(RS_GAME_DIR)" ]; then echo "no game (RS_GAME_DIR): none of its own sounds"; \
+	 elif [ $(ARCH) = x86_64 ]; then $(PYTHON) -I vorbis_test.py --image "$(IMAGE)" --game "$(RS_GAME_DIR)" --test $(OUT)/vorbis_test; \
+	 elif [ -n "$(VORBIS_X86)" ]; then \
+	   $(PYTHON) -I vorbis_test.py --image "$(IMAGE)" --game "$(RS_GAME_DIR)" --test $(OUT)/vorbis_test --other "$(VORBIS_X86)"; \
+	 else echo "no x86-64 vorbis_test (VORBIS_X86): none of the game's own sounds"; fi
+check: check-vorbis
 
 # Only the Cg API is exported, as the Mac's library exports it (cg.exports: the same names with an underscore).
 $(GLDIR)/cg.map: $(CGS)/cg.exports
@@ -861,8 +892,8 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/lua $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/vorbis_test $(OUT)/vorbis.got $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
-.PHONY: all gl bink check-bink check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
+.PHONY: all gl bink check-bink check-vorbis check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

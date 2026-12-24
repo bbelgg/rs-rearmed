@@ -195,6 +195,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   microseconds added to each `tolower`, 2 of 2 test starts on Linux never reached the title. The log had no
   `menu load:` line, so the built-in fix for that screen did not come into it. Starts pinned to one core were fine, and
   no normal start has shown it. Seen without the native CRT functions, and not looked into further.
+- **The native Vorbis decoder on the Mac** (not released): `win32_vorbis.c` is in the Mac's build too, and runs the
+  game's own there. What is owed is in [the Mac plan](../../mac/details/PLAN.md).
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
 - **A JPEG picture would end the program**, except on Linux (native there, not released). The translator reads one word
   too many of a jump table in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and leaves the

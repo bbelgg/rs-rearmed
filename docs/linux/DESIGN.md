@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>179 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>182 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
     end
     bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
@@ -217,8 +217,8 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 181 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Hook point | 185 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
@@ -805,12 +805,23 @@ both games have one version of each open library, from one source, on x86-64 and
 - **Lua** (not released). The Mac app's Lua: 5.1.4 with the LNUM patch, which the game's scripts are compiled for
   (`shims/game/third_party/lua-5.1.4-lnum`). It is the language and its interface, the 106 functions the game calls.
   `string`, `table` and the other standard libraries stay the game's own, on top of it.
+- **Vorbis** (not released). Every song and most of the game's sounds are Vorbis, decoded inside Wwise by Audiokinetic's
+  changed copy of Xiph's Tremor. Both games now have one decoder, on x86-64 and arm64: the same Tremor, changed in the
+  same way (`shims/game/src/ak_vorbis.c`).
+  - It stands behind the three functions the sound engine calls: a sound's setup, its end, and packets decoded. The
+    Mac game has them from the `vorbis` override module, Learn & Play from `win-x86/shims/win32_vorbis.c`.
+  - The tables and the codebooks are read from the player's own game.
+  - Its samples are the game's to the bit, in both games and on both processors ([TESTING.md](TESTING.md#vorbis)).
+  - It never reads or writes outside a buffer, whatever a custom song's file says. A setup it can't read is refused, and
+    that sound doesn't play. The game's own decoder doesn't check.
+  - `RS_NATIVE_VORBIS=0` plays with the game's own on x86-64. On arm64 that isn't built.
 
 On x86-64 the two sides have one calling convention, so each of the game's functions becomes a jump to the library's
 (`linux/src/libraries.c`). `RS_NATIVE_PNG=0`, `RS_NATIVE_JPEG=0` and `RS_NATIVE_LUA=0` each leave the game's own copy
 running. On arm64 the Mac app's adapters stand between them, and the game's own copies aren't in the translation, so the
 switches do nothing there but say so ([ARM64.md](ARM64.md#libraries)). `linux/test/crypto_test.c` and
-`linux/test/libraries_test.c` hold them all against the game's own ([TESTING.md](TESTING.md)).
+`linux/test/libraries_test.c` hold them against the game's own, and `linux/test/vorbis_test.c` the Vorbis decoder
+([TESTING.md](TESTING.md)).
 
 Learn & Play has the same zlib, libpng and libjpeg-turbo, but not the same Lua
 ([its design](../windows/DESIGN.md#libraries)).

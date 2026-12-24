@@ -143,6 +143,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `netguard_host.c`: the network guard, with the Mac's self-test loaded as a mod is
   - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own
   - `libraries_test.c`: the libpng, libjpeg-turbo and Lua that do, the same way
+  - `vorbis_test.c`: the Vorbis decoder both games share, by itself and against the game's own
   - `rt64_test.c`: the recompiler's 64-bit runtime on arm64, with no game
   - `mods/test_mod.c`: a small mod, with its build line
   - `mods/trap_mod.c`: a mod that traps a list of the game's functions, to see which a run reaches (x86-64)
@@ -155,6 +156,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   point and long edit. `gen_mids.py` and `gen_edits.py` make the build's tables from them.
 - `latency_test.py`: the delay from the guitar input to the output, through a windowless copy of the game.
   [`tools/latency/loop_test.py`](../tools/latency/loop_test.py) measures a player's delay, through a cable loop.
+- `vorbis_test.py`: the game's own sounds, and songs, through `test/vorbis_test.c`
 - `video_test.py`: the game's videos decoded by `libRSBink.so` and by RAD's own code, frame by frame
 - `test_first_run.py`, `test_import_census.py`, `test_loader.py`: the Python tests
 
@@ -163,7 +165,8 @@ The build compiles these from the shared tree, unchanged:
 - the runtime's `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`, `rc_asset.c`, `rc_7z.c` and `rc_psarc.c`, and the
   Mac target's tables (`tools/targets/mac-x64`)
 - the built-in fixes (`tools/ws7/recomp/overrides/mods`)
-- the `online` override module, the `zlib` module, and the AES of `crypto` with `shims/game`'s crypto
+- the `online` override module, the `zlib` and `vorbis` modules, and the AES of `crypto`, with `shims/game`'s crypto and
+  Vorbis decoder
 - the LZMA SDK's decoder (`shims/game/third_party/lzma-26.06`), for one of the built-in fixes' files, `sevenzip.c`
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)

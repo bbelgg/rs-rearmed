@@ -76,6 +76,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   no FFmpeg source ([DESIGN.md](../DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
 - **Fixes and mods** (new in 1.23.0).
   - The built-in fixes run whole: hook points, mid points, edit groups.
+  - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,
+    in both games. Checked on x86-64 with the list changed all the time ([TESTING.md](../TESTING.md#unattended-runs)).
+    Not run on arm64 hardware: the Mac game under emulation alone, Learn & Play not at all.
   - The overlay API runs, and the render API on OpenGL with the Mac edition's hashes.
   - Mods load as `.so` files, behind the network guard linked into the program (`tools/ws8/netguard/netguard_linux.c`)
     and its system-call filter. The filter holds for a raw system call, and for the programs a mod starts too.

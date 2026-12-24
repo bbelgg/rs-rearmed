@@ -32,6 +32,8 @@
 //   RS_MODS_ARRANGEMENTS=0 Learn a Song's page fills a slot for every arrangement of a song, as in the original: a song
 //                      with more than five arrangements crashes it (default: the page shows four alternates at a time, and the
 //                      arrow keys and the mouse wheel scroll the rest)
+//   RS_MODS_SOUND_LOCK=0 the menus change their list of sound parameters while the sound thread reads it, as in the
+//                      original: a rare crash as a page opens or closes (default: a lock between the two)
 //   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (a beta; 4 by default, and any other value, as 2, is the game
 //                      as it is, with nothing of this read or run; never on iPhone and iPad). Their sound's data: the
 //                      sound banks and the tone manager's settings come from the overlay's players/ folder
@@ -72,6 +74,7 @@ typedef struct {
   int guitarcade_skip;  // Skip Tuner in a Guitarcade game's tuner
   int menu_retry;       // a rejected menu movie request asked again
   int arrangements;     // four alternate arrangements at a time on Learn a Song's page, scrolled by the arrows and the wheel
+  int sound_lock;       // a lock on the list of sound parameters the menus follow
   int players;          // 3 or 4: a third and a fourth player; 0: the game's two
 } rs_mods_config;
 // The switches as they were last read; the defaults until then.
@@ -125,8 +128,9 @@ int rs_mods_open_file(const char *path, int (*open)(void *ctx, const char *name)
 // (framerate.c), and logs what is on. The fixes that are here: no intro screens (RS_MODS_INTRO), an archive
 // of dlc/ owned while it is mounted (RS_MODS_BYPASS), the batched mounting's song manifests and file questions
 // (RS_MODS_FIXES), Player 2's saved input (RS_MODS_MULTIPLAYER), Skip Tuner in a Guitarcade game's tuner
-// (RS_MODS_GUITARCADE_SKIP), the menu movie request asked again (RS_MODS_MENU_RETRY) and Learn a Song's
-// alternate arrangements, four at a time and scrolled (RS_MODS_ARRANGEMENTS).
+// (RS_MODS_GUITARCADE_SKIP), the menu movie request asked again (RS_MODS_MENU_RETRY), the lock on the menus' sound
+// parameters (RS_MODS_SOUND_LOCK) and Learn a Song's alternate arrangements, four at a time and scrolled
+// (RS_MODS_ARRANGEMENTS).
 void rs_mods_start(void);
 // And the features a mod may do in the app's place (runtime/rc_feature.h), once the mods have loaded; each edition's main calls it
 // when it loads none. A second call does nothing.

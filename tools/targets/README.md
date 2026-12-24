@@ -101,6 +101,9 @@ mods: 20 in its table and these four. It lacks:
 - `play_detect_input` and `detect_for_input`, the two lookups of a note detector. Learn & Play has them in place
   wherever a detector is asked for.
 
+Four more are for the lock on the menus' sound parameters (`rtpc_cache_add` to `audio_service_end`, not released). Both
+games have them.
+
 There are 165 more hook points for a third and a fourth player (new in 1.24.0). The Mac game has 151 of them and Learn &
 Play 128.
 
@@ -121,7 +124,8 @@ These prototypes are refused too:
 - a stdcall, thiscall or fastcall function whose stack arguments don't match its own `ret N`.
 
 A cdecl or `custom` function's `ret` says nothing about its arguments, so nothing checks those prototypes. In
-`win-x86`'s table, 10 of the 20 points for mods are like this, and 59 of the 125 for a third and a fourth player.
+`win-x86`'s table, 10 of the 20 points for mods are like this, 3 of the 4 for the lock, and 59 of the 125 for a third
+and a fourth player.
 
 ## Edits and mid points
 

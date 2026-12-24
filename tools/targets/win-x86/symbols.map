@@ -1391,6 +1391,10 @@ menu_slider_yscale                                               0x1da5d88    da
 # Stock-game fixes (built in: tools/ws7/recomp/overrides/mods/mods_shared.c)
 menu_movie_request                                               unsupported  Learn & Play's request takes the movie in eax and the id as two words: menu_movie_request_reg
 menu_movie_request_reg                                           0x017989e0   custom    void(void *movie@eax, uint32_t id_lo, uint32_t id_hi)  # GFxMovieModel's request to the asset locator (the Mac's 0x100b708f0), `ret 8`; called by the model's setup 0x1795f07 and a listener 0x1798cd8
+rtpc_cache_add           0x017cf760  custom    void(void *service, const void *name@eax)  # ret 4; the Mac's 0x101336910: the map at +0x160, a node's id at +0x10 and its value at +0x14; 17 calls
+rtpc_cache_drop          0x017cf7e0  custom    void(void *service, const void *name@eax)  # ret 4; 15 calls: Session Mode's four instruments are a loop (0x126dac6), which the Mac has unrolled
+rtpc_cache_update        0x017cf690  cdecl     void(bool last)  # given to Wwise in the service's start (0x17cb364, 0x1a43e30) and called by 0x1a69e10 once a block, with Wwise's lock (0x1ed2814) held
+audio_service_end        0x017cb520  thiscall  int(void *service)  # plain ret; slot 12 of AudioService's vtable (0x1da3c38): empties the map (0x17cb557), then takes the callback back (0x17cb57c, 0x1a43e60)
 
 # wave3 alts: the scrollable "Other arrangements" list (built in: overrides/mods/mods_shared.c)
 json_find_ecx            0x01409680  thiscall  void *(void *object)  # json_find's body with the name in eax (the caller sets eax in the thread's context before the call); plain ret

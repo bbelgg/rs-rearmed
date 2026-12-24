@@ -4,6 +4,7 @@
 // functions and fields by name when it runs, so the same object is right for either game. Built into both apps
 // (overrides/mods/build.sh, win-x86/build/build_shims.sh).
 #include <ctype.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -39,7 +40,8 @@
 // Configuration
 // ------------------------------------------------------------------------------------------------
 rs_mods_config rs_mods_cfg = {.bypass = 1, .fixes = 1, .autosave = 1, .multiplayer = 1, .budget_s = 0.050,
-                              .intro = 1, .overlay = 1, .guitarcade_skip = 1, .menu_retry = 1, .arrangements = 1};
+                              .intro = 1, .overlay = 1, .guitarcade_skip = 1, .menu_retry = 1, .arrangements = 1,
+                              .sound_lock = 1};
 
 int rs_mods_env_on(const char *name, int dflt) {
   const char *v = getenv(name);
@@ -75,6 +77,7 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.guitarcade_skip = rs_mods_env_on("RS_MODS_GUITARCADE_SKIP", 1);
   rs_mods_cfg.menu_retry = rs_mods_env_on("RS_MODS_MENU_RETRY", 1);
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
+  rs_mods_cfg.sound_lock = rs_mods_env_on("RS_MODS_SOUND_LOCK", 1);
   // (their pages and sound are the menu overlay's, and the original rule for two players' inputs is for two)
   rs_mods_cfg.players = players_here() && rs_mods_cfg.overlay && rs_mods_cfg.multiplayer ? rs_mods_players_asked() : 0;
   rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
@@ -954,6 +957,57 @@ static void menu_points(void) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// The sound parameters the menus follow (RS_MODS_SOUND_LOCK=0 is the original). Some menus show the value of a sound
+// parameter (an RTPC of Wwise's: Session Mode's meters, the main menu's radio). The game's AudioService has a list of
+// these, a std::map from the parameter's id to its value, so that a menu reads one without asking the sound engine:
+// a page puts its own in as it opens (rtpc_cache_add) and takes them out as it closes (rtpc_cache_drop), on the game
+// thread, and a callback of Wwise's walks the list once a block, on the sound thread, and writes the values
+// (rtpc_cache_update). The game has no lock for it. A walk at the list's end as the last entry goes follows a null
+// pointer, and one at an entry that has just gone writes a value into freed memory: a crash now and then as a page
+// opens or closes. The fault is the original's, in both games. The service's end has it too: it empties the list before
+// it has Wwise forget the callback.
+//
+// Here the three that change the list hold a lock, and the walk only tries it: when it is taken, the walk is left out,
+// and the values stay a block older. So the sound thread never waits, not even for a game thread that has lost its
+// processor with the lock in hand, and the lock can be part of no deadlock: the one thread that comes to it with
+// another in hand (Wwise's own, which is held around the callbacks) does not wait for it. The game thread waits for
+// one walk at the most. A change takes under a microsecond, a walk about ten (docs/mac/DESIGN.md); the service's end
+// holds the lock to its own end, when nothing reads the values any more.
+// ------------------------------------------------------------------------------------------------
+static pthread_mutex_t g_cache_lock;  // recursive: should the service's end take a parameter out itself
+
+static int before_cache_change(rc_ctx *c, void *user) {
+  (void)c, (void)user;
+  pthread_mutex_lock(&g_cache_lock);
+  return 0;
+}
+
+static int before_cache_update(rc_ctx *c, void *user) {
+  (void)user;
+  if (!pthread_mutex_trylock(&g_cache_lock)) return 0;
+  ov_ret_void(c);
+  return 1;
+}
+
+static void after_cache(rc_ctx *c, void *user) {
+  (void)c, (void)user;
+  pthread_mutex_unlock(&g_cache_lock);
+}
+
+// 1 with every point there. Without its hook the walk is the game's, whatever the others do.
+static int cache_points(void) {
+  pthread_mutexattr_t recursive;
+  pthread_mutexattr_init(&recursive);
+  pthread_mutexattr_settype(&recursive, PTHREAD_MUTEX_RECURSIVE);
+  pthread_mutex_init(&g_cache_lock, &recursive);
+  pthread_mutexattr_destroy(&recursive);
+  int missing = rc_hook_add_name("rtpc_cache_add", before_cache_change, after_cache, NULL);
+  missing |= rc_hook_add_name("rtpc_cache_drop", before_cache_change, after_cache, NULL);
+  missing |= rc_hook_add_name("audio_service_end", before_cache_change, after_cache, NULL);
+  return !(missing | rc_hook_add_name("rtpc_cache_update", before_cache_update, after_cache, NULL));
+}
+
+// ------------------------------------------------------------------------------------------------
 // Learn a Song with more than five arrangements (RS_MODS_ARRANGEMENTS=0 is the original). The page's builder fills a
 // slot, altArrangementsP1_slot%d, for each arrangement of the song but the selected one, and the movie
 // (las_songoptions.gfx) has four: the selected arrangement and four others. A fifth alternate asks Scaleform for a
@@ -1615,6 +1669,8 @@ void rs_mods_start(void) {
                g_skip_offer < 0 ? "no point for it" : rs_mods_cfg.guitarcade_skip ? "on" : "off");
   menu_points();
   rs_mods_logf("menu movie request again: %s", !g_menu.on ? "no points for it" : rs_mods_cfg.menu_retry ? "on" : "off");
+  rs_mods_logf("lock on the menus' sound parameters: %s",
+               !rs_mods_cfg.sound_lock ? "off" : cache_points() ? "on" : "no points for it");
   int alt = rc_mid_add_name("las_alt_slot", on_alt_slot, NULL);
   if (alt >= 0 && !rc_mid_is_none(alt)) {
     g_alt_filled = rc_mid_value(alt, "filled");

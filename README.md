@@ -117,6 +117,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Calibration and the tuner the same at any frame rate | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz |
 | Skip Tuner in a Guitarcade game's tuner | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ⚠️ not tried on Linux |
 | A fix for the white loading screen; no crash in Learn a Song's long songs (four alternate arrangements) | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet |
+| A fix for the original game's rare crash as a menu opens or closes | ⚠️ run on Linux, not on a Mac yet | ⚠️ run on Linux, not on a Mac yet | ✅ x86-64; ⚠️ not run on arm64 hardware |
 | ENUMERATE: new songs without a restart | ✅ | ✅ | ⚠️ not tried on Linux |
 | EXIT GAME in the main menu | ✅ | ✅ | ✅ Learn & Play; ⚠️ not tried in the Mac game on Linux |
 | Scroll bars you can drag from anywhere on the bar, in Learn a Song, the Tone Designer and the game's other lists, and a bar for lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ | ⚠️ not tried on Linux |

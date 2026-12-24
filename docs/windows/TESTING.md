@@ -23,7 +23,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Third-party mods in the installer | `tools/installer/test_mods.sh` (also ctest `installer.mods`) | Shared with the Mac edition. The Third-party mods page's installs, updates, removals and refusals, on made-up releases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). |
 | Release tools | `python3 tools/release/test_release.py` (also ctest `release.tools`) | Shared with the Mac edition. What a change calls for, and a release's edits and notes. |
 | Per-game tables | `python3 tools/targets/check.py` (ctest `targets.check` runs `test_targets.py`) | Shared with the Mac edition. The names and hook points of both targets (below). |
-| Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | Shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). `test_hooks32`, `test_assets32` and `test_shared32` are this edition's runtime, and `test_hooks64`, `test_assets64` and `test_shared64` the Mac's. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs. |
+| Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | Shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). `test_hooks32`, `test_assets32` and `test_shared32` are this edition's runtime, and `test_hooks64`, `test_assets64` and `test_shared64` the Mac's. It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs. |
 | Guitar input | ctest `audio.input` (`shims/coreaudio/test`) | Shared with the Mac edition. `guitar-input.ini` and the switches, on made-up buffers. |
 | Test input | ctest `audio.fake`, `audio.fake.off`, `audio.fake.live`, `audio.fake.cables`, `audio.level`, `audio.ios.pick` (`shims/coreaudio/test`) | Shared with the Mac edition. `RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES`, the tone, WAV files, a capture's live channels, the device, and when the iOS app asks for a USB input ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). |
 | Kernel32 and input | `make -C win-x86/shims/tests test OUT=DIR` | The seam's waits, handles, files and input (below). |
@@ -492,6 +492,10 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
 - **Skip Tuner in the Guitarcade** (`RS_MODS_GUITARCADE_SKIP`): the Mac edition's check and its keys. The log's
   screens were the same here, to `menu: Guitarcade_Game`. Not run: the switch off, leaving the game, and a game
   played after a skip.
+- **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`): the Mac edition's check, with the same mod
+  ([Mac testing](../mac/TESTING.md#unattended-runs)). The walk is at 0x17cf690 here, and the crash's line is
+  `lp: signal 11: guest address 0xc`. Run on Linux ([Linux testing](../linux/TESTING.md#unattended-runs)), not on a Mac
+  yet.
 - **The white loading screen** (`RS_MODS_MENU_RETRY`) and **Learn a Song with more than five arrangements**
   (`RS_MODS_ARRANGEMENTS`): the Mac edition's checks ([Mac testing](../mac/TESTING.md#unattended-runs)), with this
   game's files.

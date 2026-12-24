@@ -6,7 +6,8 @@
 #                        files_mod.dylib, the mod of its game runs; test_assets64, test_assets32 (the edits
 #                        mods make of the files in the game's archives, runtime/rc_asset.h, on archives made by the
 #                        test) and test_7z (those archives' reader and writer, runtime/rc_7z.c, on vectors_7z.h, which
-#                        make_7z_vectors.py made); test_framerate (the arithmetic of the frame rate
+#                        make_7z_vectors.py made); sound_list_mod.dylib, the mod of the game runs for the lock on the
+#                        menus' sound parameters (RS_MODS_SOUND_LOCK); test_framerate (the arithmetic of the frame rate
 #                        fixes, overrides/mods/framerate.h); test_fftsetup (the Mac game's FFT setups, kept and
 #                        handed out again, overrides/mods/fftsetup.c); test_quit_tables (the quit's teardown of the
 #                        JSON tables: freed when empty, kept when a load left entries, overrides/mods/quit_tables.c);
@@ -73,7 +74,7 @@ $(OUT)/rt32/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc*.h) | $(OUT)
 	mkdir -p $(OUT)/rt32 && $(CC) $(CFLAGS) -O0 -DRC_GUEST32 -c $< -o $@
 endif
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_players_camera $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/test_highway $(OUT)/test_chart $(OUT)/test_scene64 $(OUT)/test_scene32 $(OUT)/test_choice64 $(OUT)/test_choice32 $(OUT)/template/my-mod.$(SO) samples $(OUT)/players/players.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_players_camera $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/test_highway $(OUT)/test_chart $(OUT)/test_scene64 $(OUT)/test_scene32 $(OUT)/test_choice64 $(OUT)/test_choice32 $(OUT)/template/my-mod.$(SO) samples $(OUT)/players/players.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/sound_list_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -91,6 +92,8 @@ $(OUT)/needs/now_mod.$(SO): needs_mod.c plain_mod.c $(wildcard $(runtime)/rc_*.h
 $(OUT)/probe_mod.$(SO): probe_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
 $(OUT)/files_mod.$(SO): files_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	$(MOD) $< -o $@
+$(OUT)/sound_list_mod.$(SO): sound_list_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
 # (the mods it knows are the test's own)
 KNOWN := -DRC_MODS_KNOWN='"$(CURDIR)/mods_known_test.inc"'

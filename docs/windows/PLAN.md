@@ -37,6 +37,7 @@ Each item in full: [Status](details/PLAN.md#status).
 | Issue | State |
 |---|---|
 | Two crashes, each seen once | Neither has come back. |
+| The game could crash now and then as a menu opened or closed | Fixed (not released). It was the original game's fault. The fix has run on Linux, not on a Mac yet. |
 | A large library loads slower than in the Mac edition: 2,250 song archives take 19 to 20 s | Three possible causes, not measured apart. |
 | It uses more CPU and memory than the Mac edition | 7-8% more of one core, and 0.11 GB more memory. Where it goes: [Performance](PERFORMANCE.md#cpu-and-memory). |
 | A song's start stops the picture for 2.2 s, against 0.8 s in the Mac edition | Found in a 30-minute run, with a library a mod mostly serves. Not measured without the mod. |

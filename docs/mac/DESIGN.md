@@ -362,8 +362,8 @@ edition's log. The sources are in `tools/ws7/recomp/overrides/mods`:
   both apps.
   - `mods_shared.c` has the switches, the log and the start (`rs_mods_start`: it reads the switches, raises the
     open-file limit and adds the hooks).
-  - It also has the intro skip, the song ownership during a mount, Player 2's saved input and Skip Tuner in the
-    Guitarcade.
+  - It also has the intro skip, the song ownership during a mount, Player 2's saved input, Skip Tuner in the
+    Guitarcade and the lock on the menus' sound parameters.
   - It also has what the two batched DLC mountings share: the song manifests, the loader thread's pause and a step's
     file questions.
   - `framerate.c` has the frame rate fixes.
@@ -1063,6 +1063,37 @@ Where the tuner menu sets up its buttons, it offers Skip Tuner unless the stage 
   loading, then throttles the compiler ("safe load", [METAL.md](METAL.md#safe-load)). That keeps the CPU free for the
   index.
 
+### A lock on the menus' sound parameters
+
+`RS_MODS_SOUND_LOCK=0` is the original. Shared: hooks on four of the game's functions, `rtpc_cache_add`,
+`rtpc_cache_drop`, `rtpc_cache_update` and `audio_service_end`.
+
+- **The bug.** Some menus show the value of a sound parameter of Wwise's (an RTPC): Session Mode's meters, the main
+  menu's radio. The game keeps a list of the ones its menus follow, a `std::map` in its AudioService.
+  - A page puts its own in as it opens and takes them out as it closes, on the game thread. The game's log calls that
+    `RegisterRTPCForCaching`.
+  - Once a block of sound, a callback of Wwise's walks the list on the sound thread and writes the values.
+  - No lock keeps the two apart. A walk at the list's end as the last entry goes follows a null pointer. One at an
+    entry that has just gone writes a value into freed memory.
+- **When it happens.** Now and then, as a page opens or closes. It was found in a test build under load, which crashed
+  16 seconds after a song's end. The fault is the original's, in both games. On x86-64 Linux the Mac game's own code,
+  not translated, crashes of it too.
+- **The fix.** The functions that change the list hold a lock, and the walk only tries it. When it is taken, the walk is
+  left out, and the values stay a block older.
+  - The sound thread never waits, so the menus can't make it late. The game thread waits for one walk at most.
+  - No deadlock can come of it: the walk has Wwise's own lock around it, but it doesn't wait for this one.
+  - Wwise's lock would keep the two apart too. But the sound thread holds that one while it makes a whole block of
+    sound, and the menus would wait for that.
+  - The end of the game's AudioService empties the list before Wwise forgets the callback. It holds the lock to its
+    own end.
+- **How long it is held.** On an x86-64 PC under load: under a microsecond for a change, and 3 to 16 for a walk with
+  four parameters in the list, in either game. In Session Mode, which has the most, a walk took up to 20 on average.
+- **What it costs the sound thread**, with a busy program for every processor of that PC: one or two microseconds a
+  block. Meanwhile the game thread lost its processor with the lock in hand, for up to 26 ms. A sound thread that waited
+  would have been that late. Nothing of this has been measured on a Mac.
+- **The check** is a mod that changes the list all the time
+  ([TESTING.md](TESTING.md#unattended-runs)).
+
 ### Learn a Song with more than five arrangements
 
 `RS_MODS_ARRANGEMENTS=0` is the original. Shared: the mid point `las_alt_slot`.
@@ -1298,6 +1329,9 @@ What a mod has:
   - 165 are for three and four players, a beta, and free to change. This game has 151 of them. The other 14 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
     which the same `players*.c` hook there. Learn & Play has 128 of the 165.
+  - Four, in both games, are for [the lock on the menus' sound parameters](#a-lock-on-the-menus-sound-parameters) (not
+    released). A mod's hook there may look on, but has to leave the call to the game: the fix holds its lock from its
+    hook before to its hook after, and a call the mod answers itself would leave it taken.
 
   `rc_hook_add` with a game address keeps working. `rc_target()` returns `mac-x64`.
 - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables

@@ -1348,6 +1348,10 @@ menu_slider_yscale                                               0x1013ecf90  da
 # Stock-game fixes (built in: tools/ws7/recomp/overrides/mods/mods_shared.c)
 menu_movie_request                                               0x100b708f0  sysv  void(void *movie, const void *id)  # GFxMovieModel's request to the asset locator (rsi: the id's two words, read at 0x100b70a4e); called by the model's setup 0x100b708a4 and by two listeners (0x100b749e7, 0x100b74a7a)
 menu_movie_request_reg                                           unsupported  the Mac's request takes the movie as its first argument and the id by pointer: menu_movie_request
+rtpc_cache_add           0x101336910  sysv  void(void *service, const void *name)  # AudioService::RegisterRTPCForCaching by its log line (0x1015117dc): the name's id (0x100ab08b0) into the service's std::map at +0x268 (a node's id at +0x20, its value at +0x24), with no lock; 17 calls, all from the menus and the main menu's page
+rtpc_cache_drop          0x101336aa0  sysv  void(void *service, const void *name)  # UnregisterRTPCForCaching (0x10151181f): the node taken out of the map and freed; 21 calls
+rtpc_cache_update        0x1013280b0  sysv  void(bool last)  # given to Wwise in the service's start (0x101326c5d, 0x100ab5f20) and called by ak_render_loop once a block, with Wwise's lock (0x101907c50) held; walks the map and asks for each value (0x100af06e0)
+audio_service_end        0x1013281c0  sysv  int(void *service)  # slot 13 of AudioService's vtable (0x101862ff8): empties the map (0x1013282a9), then takes the callback back (0x1013282f4, 0x100ab5f60)
 
 # wave3 alts: the scrollable "Other arrangements" list (built in: overrides/mods/mods_shared.c)
 json_find_ecx            unsupported  the Mac's json_find takes the name as an argument: json_find

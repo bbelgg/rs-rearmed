@@ -936,6 +936,51 @@ no Bink call. Return on Welcome To Rocksmith! starts the new player's questions 
 before?). Its sound went to a null sink, recorded with `parec -d NAME.monitor --file-format=wav`: about -70 dB in the
 menu, and -35 while the video talks.
 
+**The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released; 2026-12-24, the Bazzite PC, offscreen,
+`RS_AUDIO=silent`). The check is [the Mac's](../mac/TESTING.md#unattended-runs): `sound_list_mod.so` alone in
+`RS_MODS_PATH`, at the title.
+
+| Game, x86-64 | Lock | The list changed | Result |
+|---|---|---|---|
+| the Mac game | off | 3 to 13 million times | crashed in four of four runs, after 14 to 114 s: `Segmentation fault: address 0x18, at 0x101328177 (the game's code)`, on the thread `rs-wwise` |
+| | on | 35 million times in 310 s, and 124 million in 315 s | no fault, a clean quit both times |
+| Learn & Play | off | 1 to 12 million times | crashed in three of three runs, after 43 to 49 s: `lp: signal 11: guest address 0xc`, in `W_17cf690` |
+| | on | 75 million times in 200 s, and 116 million in 320 s | no fault, a clean quit both times |
+
+- One of the Mac game's four crashes was the program as it was before the lock.
+- Three of those four, and the Mac game's first run with the lock, changed the list for 2 ms of a frame
+  (`SOUND_LIST_US=2000`), the others for the mod's 8 ms. An early form of the mod, a tenth as fast, didn't crash the Mac
+  game in two minutes.
+- Under 8 ms of changes a frame, 9% of the walks were left out, in either game.
+- **The list has to become empty for the crash**, as it does when a page closes. A second mod, not in the repository,
+  changed the list in a random order, and looked the whole of it over after every frame.
+  - While it always left some entries in, neither game crashed without the lock, in two minutes and more than 110
+    million changes.
+  - With the list emptied now and then, the program as it was before the lock crashed within 40 s of its start: in four
+    of four runs of the Mac game, three of them on the Ubuntu 26.04 PC, and in two of two of Learn & Play. Learn & Play
+    with `RS_MODS_SOUND_LOCK=0` crashed too, after two minutes.
+  - With the lock, the Mac game ran three times (two on that PC) for two and a half to four minutes, and Learn & Play
+    twice for four. Each run had 110 to 260 million changes. None crashed, and the list was whole every time.
+- **What the lock costs the sound thread**: a build that timed it, with twelve busy loops beside the game, one for each
+  of the PC's processors.
+  - Taking the lock, or being refused it, took the sound thread 1.2 µs on average in the Mac game and 0.3 in Learn &
+    Play. Giving it back took half of one. The longest of these took 53. In longer runs on a busy PC a few took up to
+    6 ms: the sound thread, which had no real-time priority in these runs, lost its own processor there.
+  - Meanwhile the game thread lost its processor with the lock in hand, for up to 26 ms. 15% of the walks were left out.
+- **The game's own changes** (`SOUND_LIST_US=0`):
+  - In both games, seven on a route from the title to the main menu, into a song, out of it and back.
+  - In the Mac game, 109 with Session Mode in and out four times, a song to its end, the song again and out of it. In
+    Learn & Play, 63 with Session Mode in and out three times. Both had a made-up Real Tone Cable, in a PipeWire of its
+    own, and notes played into that moved Session Mode's meters. A change waited a microsecond or so at most for the
+    lock, and no walk was left out.
+  - Every change and every read of the list was on the game's main thread, and the walks alone on the sound engine's, in
+    Session Mode too: in the Mac game by a debugger, in Learn & Play by a build that logged them.
+  - rearmed-mods 0.23.0 was loaded beside both games, with all its hook points. Both quit cleanly.
+- **On arm64** the Mac game's translation was run under qemu-user alone. No mod loads there, as the system-call filter
+  can't be set. So the mod was linked into a test program, which ran with no network. Without the lock it crashed after
+  30 s, in the walk (`W_1013280b0`, address 0x18). With it, it ran six minutes through 4 million changes, and quit
+  cleanly.
+
 **The song list against the Mac's.** With the same game files, the Mac and Linux list the same songs. The exception is
 custom songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)).
 

@@ -3,11 +3,14 @@
 // and a 32-bit one with Learn & Play's. The tables below are what targets.py generates in a real build, with
 // values of the test's own.
 #include <math.h>
+#include <pthread.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -45,8 +48,9 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
        G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
        G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT, CABLE_AT,
-       ACCESS_AT, CHOSEN_AT, G_SBOOL };  // (PRESS_AT + 1, + 2: mid points')
-enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, ACCESS, CHOSEN, NALL };  // (the hook points of the menus, after the others)
+       ACCESS_AT, CHOSEN_AT, G_SBOOL, CACHE_AT };  // (PRESS_AT + 1, + 2: mid points'; CACHE_AT to + 3: the sound parameters')
+enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, ACCESS, CHOSEN, CACHE_ADD, CACHE_DROP, CACHE_UPDATE, SERVICE_END,
+       NALL };  // (the hook points of the menus, after the others, and those of the sound parameters)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -70,10 +74,15 @@ const rc_hook_name rc_target_hooks[] = {
     {"steam_dlc_owned", ADDR(OWNED), 2, 0, RC_CC_THISCALL, 'b', 4, 2, {{'p', ~1}, {'i', 0}}},
     {"input_bind", ADDR(BIND), 3, 0, RC_CC_CUSTOM, 'v', -1, 2, {{'i', ~0}, {'c', 0, 0}}},
     {"game_frame", ADDR(FRAME), 4, 0, RC_CC_CDECL, 'b', 0, 0, {{0}}},  // (the real one hides its manager argument)
+    // custom void(void *service, void *name@eax), cdecl void(bool last), thiscall int(void *service)
+    {"rtpc_cache_add", ADDR(CACHE_AT), 5, 0, RC_CC_CUSTOM, 'v', -1, 2, {{'p', 0}, {'p', ~0}}},
+    {"rtpc_cache_drop", ADDR(CACHE_AT + 1), 6, 0, RC_CC_CUSTOM, 'v', -1, 2, {{'p', 0}, {'p', ~0}}},
+    {"rtpc_cache_update", ADDR(CACHE_AT + 2), 7, 0, RC_CC_CDECL, 'v', 0, 1, {{'b', 0}}},
+    {"audio_service_end", ADDR(CACHE_AT + 3), 8, 0, RC_CC_THISCALL, 'i', 0, 1, {{'p', ~1}}},
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NALL] = {4, 4, 0, 0};  // (the last nine points are the 64-bit game's alone)
+  static const short pops[NALL] = {4, 4, 0, 0, [CACHE_ADD] = 4, [CACHE_DROP] = 4};  // (from DETECT to CHOSEN they are the 64-bit game's alone)
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -121,7 +130,11 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"input_list", ADDR(LIST_AT), ADDR(LIST_AT)},
                                         {"input_mode_is_cable", ADDR(CABLE_AT), ADDR(CABLE_AT)},
                                         {"main_menu_access", ADDR(ACCESS_AT), ADDR(ACCESS_AT)},
-                                        {"main_menu_select", ADDR(CHOSEN_AT), ADDR(CHOSEN_AT)}, {0, 0, 0}};
+                                        {"main_menu_select", ADDR(CHOSEN_AT), ADDR(CHOSEN_AT)},
+                                        {"rtpc_cache_add", ADDR(CACHE_AT), ADDR(CACHE_AT)},
+                                        {"rtpc_cache_drop", ADDR(CACHE_AT + 1), ADDR(CACHE_AT + 1)},
+                                        {"rtpc_cache_update", ADDR(CACHE_AT + 2), ADDR(CACHE_AT + 2)},
+                                        {"audio_service_end", ADDR(CACHE_AT + 3), ADDR(CACHE_AT + 3)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
@@ -184,7 +197,8 @@ const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
     {0, 0, 0}};
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
                                    ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT),
-                                   ADDR(LIST_AT), ADDR(CABLE_AT), ADDR(ACCESS_AT), ADDR(CHOSEN_AT), 0};
+                                   ADDR(LIST_AT), ADDR(CABLE_AT), ADDR(ACCESS_AT), ADDR(CHOSEN_AT), ADDR(CACHE_AT),
+                                   ADDR(CACHE_AT + 1), ADDR(CACHE_AT + 2), ADDR(CACHE_AT + 3), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -1152,7 +1166,8 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
 static const char *const SWITCHES[] = {"RS_MODS_LOG", "RS_MODS_BYPASS", "RS_MODS_FIXES", "RS_MODS_INTRO",
                                        "RS_MODS_OVERLAY", "RS_MODS_AUTOSAVE", "RS_MODS_MULTIPLAYER",
                                        "RS_MODS_BUDGET_MS", "RS_MODS_FRAME_RATE", "RS_MODS_GUITARCADE_SKIP",
-                                       "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_PLAYERS"};
+                                       "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_SOUND_LOCK",
+                                       "RS_MODS_PLAYERS"};
 static void no_switches(void) {
   for (size_t k = 0; k < sizeof SWITCHES / sizeof *SWITCHES; k++) unsetenv(SWITCHES[k]);
   setenv("RS_MODS_PLAYERS", "2", 1);  // (on by default: a test of players 3 and 4 asks for them, players())
@@ -1166,7 +1181,7 @@ static void switches(void) {
   const rs_mods_config *c = rs_mods_config_get();
   CHECK(c == &rs_mods_cfg);
   CHECK(c->bypass && c->fixes && c->intro && c->overlay && c->autosave && c->multiplayer && !c->log);
-  CHECK(c->guitarcade_skip && c->menu_retry && c->arrangements);
+  CHECK(c->guitarcade_skip && c->menu_retry && c->arrangements && c->sound_lock);
   CHECK(c->budget_s == RS_MODS_BUDGET_DEFAULT_S);
 #ifndef __linux__
   CHECK(c->budget_s == 0.050);  // the Mac's and Learn & Play's, as released
@@ -1188,9 +1203,10 @@ static void switches(void) {
   setenv("RS_MODS_GUITARCADE_SKIP", "0", 1);
   setenv("RS_MODS_MENU_RETRY", "0", 1);
   setenv("RS_MODS_ARRANGEMENTS", "no", 1);
+  setenv("RS_MODS_SOUND_LOCK", "0", 1);
   rs_mods_reload_config();
   CHECK(!c->intro && !c->bypass && c->log && c->fixes && c->overlay && c->autosave && c->multiplayer);
-  CHECK(!c->guitarcade_skip && !c->menu_retry && !c->arrangements);
+  CHECK(!c->guitarcade_skip && !c->menu_retry && !c->arrangements && !c->sound_lock);
   CHECK(c->budget_s == 0.008);
   setenv("RS_MODS_BUDGET_MS", "0", 1);  // a step a frame, as the original
   rs_mods_reload_config();
@@ -1236,6 +1252,7 @@ static void start(void) {
   CHECK_EQ(logged_lines("[rs-mods] frame rate: on, 0 of 8 points"), 1);
   CHECK_EQ(logged_lines("[rs-mods] Guitarcade Skip Tuner: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] menu movie request again: on"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] lock on the menus' sound parameters: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] Learn a Song alternate arrangements: on, scrolling"), 1);
   CHECK_EQ(logged_lines("[rs-mods] co-op arrangement list: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] no intro hook point") + logged_lines("[rs-mods] no DLC ownership hook point") +
@@ -5027,6 +5044,155 @@ static void alt_window_edges(void) {
   CHECK_EQ(rs_mods_coop_focus_index("Buttons.arrangementX1.States"), -1);
 }
 
+// The sound parameters the menus follow: the game's functions that change their list and the walk of it, each with a
+// thread's own context and stack, as the game thread and the sound thread have them.
+#ifdef RC_GUEST32
+typedef uint32_t cache_stack;
+#else
+typedef uint64_t cache_stack;
+#endif
+typedef struct {
+  rc_ctx c;         // (first: a function of the game's is given this, and finds the rest)
+  cache_stack *sp;  // the return address's place, of a few words
+  void (*middle)(void);  // what the next function does in its middle, once
+} cache_thread;
+static cache_thread game_thread, sound_thread;
+static atomic_int cache_ran[NALL];
+static uint8_t *cache_name;
+
+static void cache_body(rc_ctx *c, int point) {
+  const int change = point == CACHE_ADD || point == CACHE_DROP;
+  const uint64_t sp = c->r[4];
+  void (*const middle)(void) = ((cache_thread *)c)->middle;
+  // the game gets its own arguments, whatever the hooks saw
+#ifdef RC_GUEST32
+  if (change) CHECK(rd((uint32_t)sp + 4) == obj_guest && (uint32_t)c->r[0] == as_game(cache_name));
+  if (point == SERVICE_END) CHECK_EQ((uint32_t)c->r[1], obj_guest);
+#else
+  if (change) CHECK(as_host(c->r[7]) == obj && as_host(c->r[6]) == cache_name);
+  if (point == SERVICE_END) CHECK(as_host(c->r[7]) == obj);
+#endif
+  atomic_fetch_add(&cache_ran[point], 1);
+  ((cache_thread *)c)->middle = NULL;
+  if (middle) middle();
+  c->r[0] = 2;
+#ifdef RC_GUEST32
+  c->ret_to = rd((uint32_t)sp);
+  c->r[4] = sp + 4 + (change ? 4 : 0);
+#else
+  c->r[4] = sp + 8;
+#endif
+}
+static void o_cache_add(rc_ctx *c) { cache_body(c, CACHE_ADD); }
+static void o_cache_drop(rc_ctx *c) { cache_body(c, CACHE_DROP); }
+static void o_cache_update(rc_ctx *c) { cache_body(c, CACHE_UPDATE); }
+static void o_service_end(rc_ctx *c) { cache_body(c, SERVICE_END); }
+
+// A call of POINT as thread T makes it: how often the game's function ran in it
+static int cache_call(cache_thread *t, int point) {
+  static const rc_fn game[] = {o_cache_add, o_cache_drop, o_cache_update, o_service_end};
+  const int before = atomic_load(&cache_ran[point]);
+  t->sp[0] = (cache_stack)RET;
+#ifdef RC_GUEST32
+  const int change = point == CACHE_ADD || point == CACHE_DROP;  // (theirs has the service on the stack)
+  t->sp[1] = change ? obj_guest : 0;
+  t->c.r[4] = as_game(t->sp);
+  t->c.r[0] = as_game(cache_name), t->c.r[1] = obj_guest, t->c.ret_to = 0;
+#else
+  t->c.r[4] = (uint64_t)(uintptr_t)t->sp;
+  t->c.r[7] = point == CACHE_UPDATE ? 0 : (uint64_t)(uintptr_t)obj, t->c.r[6] = (uint64_t)(uintptr_t)cache_name;
+#endif
+  rc_hook_call(point, &t->c, game[point - CACHE_ADD]);
+#ifdef RC_GUEST32
+  CHECK_EQ(t->c.ret_to, RET);
+  CHECK_EQ((uint32_t)t->c.r[4], as_game(t->sp) + (change ? 8 : 4));  // the function's own `ret`, run or left out
+#else
+  CHECK_EQ(t->c.r[4], (uint64_t)(uintptr_t)(t->sp + 1));
+#endif
+  if (point == SERVICE_END) CHECK_EQ(t->c.r[0], 2);
+  return atomic_load(&cache_ran[point]) - before;
+}
+
+static void *a_walk(void *ran) {  // the sound thread's
+  *(int *)ran = cache_call(&sound_thread, CACHE_UPDATE);
+  return NULL;
+}
+static int walks_now;  // the walks that ran when the sound thread came by in the middle of a change
+static void walk_now(void) {
+  pthread_t t;
+  CHECK(!pthread_create(&t, NULL, a_walk, &walks_now) && !pthread_join(t, NULL));  // (one that waited would never end)
+}
+static void end_drops(void) {  // the service's end takes a parameter out itself
+  CHECK_EQ(cache_call(&game_thread, CACHE_DROP), 1);
+}
+static atomic_int walking, coming, changed_in_walk, came_alone;
+static int changes_ran(void) { return cache_ran[CACHE_ADD] + cache_ran[CACHE_DROP] + cache_ran[SERVICE_END]; }
+static void long_walk(void) {
+  atomic_store(&walking, 1);
+  while (!atomic_load(&coming)) usleep(100);  // (however long the game thread is kept from its processor)
+  usleep(100000);  // it comes with a change, and waits
+  changed_in_walk = changes_ran();
+  atomic_store(&walking, 0);
+}
+static void nobody_walks(void) { came_alone = !atomic_load(&walking); }
+
+static void sound_lock(int on) {
+  alarm(60);  // (two that wait for each other: the test ends there, killed, and does not hang)
+  cache_name = game_alloc(64);
+  game_thread.c = sound_thread.c = *ctx;
+  game_thread.sp = game_alloc(256), sound_thread.sp = game_alloc(256);
+  game_thread.sp += 16, sound_thread.sp += 16;
+  static const int changes[] = {CACHE_ADD, CACHE_DROP, SERVICE_END};
+  for (int k = 0; k < 3; k++) {
+    // a walk while the list changes is left out, at once; the next one runs
+    walks_now = -1, game_thread.middle = walk_now;
+    CHECK_EQ(cache_call(&game_thread, changes[k]), 1);
+    CHECK_EQ(walks_now, !on);  // (the original: it walks a list that is changing)
+    CHECK_EQ(cache_call(&sound_thread, CACHE_UPDATE), 1);
+    if (!on) continue;
+    // a change while the sound thread walks waits for the walk's end
+    const int before = changes_ran();
+    int ran = -1;
+    pthread_t t;
+    sound_thread.middle = long_walk, game_thread.middle = nobody_walks, came_alone = coming = 0;
+    CHECK(!pthread_create(&t, NULL, a_walk, &ran));
+    while (!atomic_load(&walking)) usleep(100);
+    atomic_store(&coming, 1);
+    CHECK_EQ(cache_call(&game_thread, changes[k]), 1);
+    CHECK(!pthread_join(t, NULL));
+    CHECK_EQ(ran, 1);
+    CHECK_EQ(changed_in_walk, before);
+    CHECK_EQ(came_alone, 1);
+  }
+  // the end may take a parameter out itself; and nothing is left taken after it
+  game_thread.middle = end_drops;
+  CHECK_EQ(cache_call(&game_thread, SERVICE_END), 1);
+  walk_now();
+  CHECK_EQ(walks_now, 1);
+  alarm(0);
+}
+
+// With the switch off the points have no hook of the fix's: in a process of its own, as a hook is never taken back
+static void sound_lock_off(void) {
+  fflush(NULL);
+  const pid_t p = fork();
+  CHECK(p >= 0);
+  if (!p) {
+    no_switches();
+    setenv("RS_MODS_LOG", "1", 1);
+    setenv("RS_MODS_SOUND_LOCK", "0", 1);
+    log_start();
+    rs_mods_start();
+    log_stop();
+    CHECK_EQ(logged_lines("[rs-mods] lock on the menus' sound parameters: off"), 1);
+    sound_lock(0);
+    _exit(0);
+  }
+  int status = -1;
+  CHECK_EQ(waitpid(p, &status, 0), p);
+  CHECK_EQ(status, 0);
+}
+
 int main(void) {
 #ifdef RC_GUEST32
   CHECK(!rc32_mem_init());
@@ -5066,7 +5232,9 @@ int main(void) {
   for (int k = 0; k < ARCHIVES; k++) put_ptr(fs_arch[k] = game_alloc(16), vtable);
   switches();
   log_lines();
+  sound_lock_off();
   start();
+  sound_lock(1);
   intro();
   ownership();
   saved_input();

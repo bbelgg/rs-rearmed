@@ -690,6 +690,9 @@ What differs, fix by fix:
   - The Mac's Metal safe load isn't here ([Shader corpus](#shader-corpus)). After the warm-up, nothing keeps the CPU
     busy while the game loads. But the index can be late for other reasons too (a fast-load `cache.psarc`, a busy
     machine), and the fix covers those.
+- **A lock on the menus' sound parameters**: the shared fix. The game has the same list and the same four functions
+  (0x17cf760, 0x17cf7e0, 0x17cf690, 0x17cb520). Two take the parameter's name in `eax`. Wwise makes its sound in the
+  device's callback here ([Audio](#audio)), so the walk that must not wait is on that thread.
 - **Learn a Song with more than five arrangements**: the shared fix, with this game's mid point `las_alt_slot`.
   - The slots filled so far are a local at `[esp+0x6c]` here. The Mac's is `[rbp-0x348]`.
   - The scroll of the other arrangements is shared too ([Mac design](../mac/DESIGN.md)). It uses this game's sites for

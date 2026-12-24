@@ -37,6 +37,7 @@ Songs have been played on each. Details: [Status](details/PLAN.md#status).
 | Issue | State |
 |---|---|
 | The Steam Deck's PipeWire crashed once while the game ran. | Not understood yet. |
+| The game could crash now and then as a menu opened or closed. | Fixed (not released). It was the original game's fault. The fix has run on x86-64, not on an arm64 PC yet. |
 | PulseAudio: in some starts the guitar lags until you restart the game. | Seen on the Linux Mint PC, mostly with the desktop's Sound settings window open. Close it while you play ([Known issues](INSTALL.md#known-issues)). |
 | The sound stops for about 0.4 s, at most once every two minutes, on one PC. | A Wi-Fi card that is on but not connected causes it, not the game. Turning the Wi-Fi off fixes it. |
 | Exclusive mode reads some interfaces wrong (Behringer UMC, MOTU M2 and M4). | Predicted from the code; not seen yet. Use PipeWire or PulseAudio with them. |

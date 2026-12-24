@@ -28,3 +28,9 @@ empties this file. -->
   like, and draw on it. It can also choose arrangements, and change a song's notes, judging, difficulty and speed. Mastery
   and scores of a song altered that way aren't saved.
 - **Learn & Play no longer ends itself at the credits**, or in one lesson's video.
+- **The game no longer crashes now and then as a menu opens or closes**, for example after a song: a fault the original
+  game has too.
+- **Learn & Play has to be built again this time** (Learn & Play). On the Mac, click **Build & Install** as usual and
+  allow about 25 minutes. On Linux, click **Install Again**, for the Mac game on arm64 too. Your saves are kept.
+- **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
+  `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.

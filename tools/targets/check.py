@@ -27,7 +27,7 @@ import targets  # noqa: E402
 
 ROOT = targets.ROOT
 SOURCES = ["tools/ws7/recomp/overrides/**/*.[ch]", "tools/ws7/recomp/app/*.c", "tools/ws7/recomp/app/*.h",
-           "tools/ws7/recomp/test/hooks/probe_mod.c", "shims/game/include/*.h", "shims/game/harness/*.[ch]", "shims/game/test/*.[ch]"]
+           "tools/ws7/recomp/test/hooks/probe_mod.c", "tools/ws7/recomp/test/hooks/sound_list_mod.c", "shims/game/include/*.h", "shims/game/harness/*.[ch]", "shims/game/test/*.[ch]"]
 # Sources built for one target alone. What they name has to be in that target's maps: a name it marks
 # `unsupported` has no value there. (The sources above are written for every target, or are a mod's, which looks
 # a name up when it runs and can ask whether the game has it.)

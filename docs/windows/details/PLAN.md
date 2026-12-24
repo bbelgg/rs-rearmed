@@ -90,6 +90,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **Skip Tuner in the Guitarcade** (new in 1.16.0): as the Mac edition, from the same source, with this game's point.
 - **The white loading screen and Learn a Song's long songs** (new in 1.21.0): as the Mac edition, from the same
   source, with this game's points. Not run in the game yet.
+- **A lock on the menus' sound parameters** (not released): as the Mac edition, from the same source, on this game's four
+  functions. Run on Linux, not on a Mac yet.
 - **Learn a Song's scroll bar** (new in 1.18.0): as the Mac edition, by the same overlay. This game's song list is the
   same file. The other lists, and a bar for those that had none (new in 1.18.0): as the Mac edition, by the same rule.
 - **A fixed frame rate** (new in 1.16.0): `RS_FPS=N`, the installer's Frame rate, with the Mac edition's rule and clock
@@ -188,6 +190,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   movie's request asked for again (`RS_MODS_MENU_RETRY`), and four alternate arrangements on the page
   (`RS_MODS_ARRANGEMENTS`). The page shows four alternates at a time, and the arrow keys and the wheel scroll the rest;
   Page Up and Down don't ([the Mac plan](../../mac/details/PLAN.md#open-issues)).
+- **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released) has run on Linux alone. A build and
+  its check are owed on a Mac ([the Mac plan](../../mac/details/PLAN.md#open-issues)).
 - **Two crashes seen once each**: one on the stage at the tuner skip (`lp: signal 10: guest address 0x0`), and a fault
   at guest address 0x168 before it. Neither has come back.
 - **A song ending a few seconds in**: with the machine heavily loaded by other builds, a song went back to its page

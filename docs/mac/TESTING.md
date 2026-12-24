@@ -130,6 +130,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
       - the check at the mounting's end;
       - a mounting that doesn't go by the book: an enumeration during the hold, a flag cleared elsewhere, a step a
         frame;
+    - the lock on the menus' sound parameters, with a sound thread of its own: a walk in the middle of a change is left
+      out at once, a change waits for a walk's end, the lock is always given back, and none of it with the switch off;
     - the white loading screen's table: a refused request asked again when its file is indexed, by each game's form
       of the request; a movie that is gone; the 5 s fallback; the switch;
     - the arrangement slots' continuation; the scroll of Learn a Song's alternates and the co-op list, against a page
@@ -156,7 +158,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_scene64`, `test_scene32`: a mod's own drawing in the scene, from the game's pipeline to the renderer.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
     needs its spare slot leaves the other's alone.
-  - It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs, and the sample mods.
+  - It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs, and the sample
+    mods.
 - **Edits and mid points**: `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`).
   See [The recompiler](#the-recompiler).
 - **A library beside the image**: `recomp.library` (`tools/ws7/recomp/library/test_library.py`). It is arm64 Linux's
@@ -629,7 +632,8 @@ runs showed. Wait for the `menu:` line, or look at a snapshot, rather than count
     times, then the new letters).
 - **The other modes**:
   - LESSONS: Down to a lesson, Return, and Return to start it. Esc gives RESUME, EXIT LESSON.
-  - SESSION MODE: Space on the band screen starts it, after the tuner.
+  - SESSION MODE: Space on the band screen starts it, after the tuner. Esc, Down, Return (EXIT SESSION) goes back to
+    the main menu. That menu keeps its cursor too, so the next time Esc and Return are enough.
   - NONSTOP PLAY: Return on START NONSTOP PLAY, then the tuner, Delete, Return.
   - GUITARCADE is the sixth entry (Down five times). Return on TECHNIQUE GAMES, Down to the second game, Return. The
     first game, Gone Wailin', has no tuner. That gives the game's tuner (Guitarcade_Tuner). `fwddelete` is Skip
@@ -715,6 +719,18 @@ logged with `RS_MODS_LOG=1`.
     its 5 s timer. That is worth a report.
   - A start with no refused request has none of these lines.
   - Not run in the game: the Mac's sites are matched by their code only.
+- **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`): the log has `[rs-mods] lock on the menus' sound
+  parameters: on` (`--init-only` is enough).
+  - The crash takes luck, so a mod provokes it: `DIR/sound_list_mod.dylib` of `tools/ws7/recomp/test/hooks`, alone in
+    the mods folder. For half of every frame it adds parameters to the game's list and takes them out again. The title
+    screen is enough.
+  - With `RS_MODS_SOUND_LOCK=0` the game crashes within a minute or two, on the sound engine's thread. The fault is in
+    the walk (`rtpc_cache_update`, 0x1013280b0) and reads the address 0x18. With the lock it runs on and quits cleanly:
+    give it five minutes.
+  - The log has a `[sound-list]` line every five seconds: the changes, the walks, and how long one of each took.
+  - `SOUND_LIST_US=0` only watches. The lines then count the game's own changes on a route through the menus, and say
+    so if a thread other than the game's makes one.
+  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)). Not run on a Mac yet.
 - **Learn a Song with more than five arrangements** (`RS_MODS_ARRANGEMENTS`): the log has `[rs-mods] Learn a Song
   alternate arrangements: on`.
   - The crash needs a song with six arrangements or more: a custom song with, say, Lead, Lead 2, Rhythm, Rhythm 2,

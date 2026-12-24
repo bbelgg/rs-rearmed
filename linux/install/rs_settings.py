@@ -48,6 +48,8 @@ MODS = (
         "Off: a menu can stay on the white loading screen for good, as in the original game."),
     Mod("RS_MODS_ARRANGEMENTS", "Songs with more than five arrangements in Learn a Song",
         "Off: the page crashes on such a song, as in the original game."),
+    Mod("RS_MODS_SOUND_LOCK", "No crash as a menu opens or closes",
+        "Off: the game can crash there now and then, as in the original game."),
     Mod("RS_MODS_FRAME_RATE", "Calibration and the tuner the same at any frame rate",
         "Off: they count in frames, as in the original game, which goes wrong above 60 Hz."),
     Mod("RS_REARMED", "RS Re-ARMed branding",

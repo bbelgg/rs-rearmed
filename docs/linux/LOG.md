@@ -1753,6 +1753,16 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   The layer's names are now the process's (`g_shims` in `imports.c`). The run after has the line
   `written (the game saved its players)`, and the copy kept beside the file. Learn & Play had its own way and wrote
   them.
+- **2026-12-24, a crash as a menu opens or closes** (not released). A test build crashed on the sound thread under load,
+  16 seconds after a song's end. The fault is the original game's, in both games: the menus change a list of sound
+  parameters on the game thread while the sound thread reads it, and nothing keeps the two apart.
+  - The crash comes when the list becomes empty in the middle of a read. With a test mod that filled and emptied it all
+    the time, each game crashed within two minutes, the Mac game in its own code, untranslated.
+  - A lock is now between the two, in the fixes every edition shares ([Mac
+    design](../mac/DESIGN.md#a-lock-on-the-menus-sound-parameters)). The sound thread only tries it. With it, neither
+    game crashed ([TESTING.md](TESTING.md#unattended-runs)).
+  - Four new hook points, so Learn & Play, and the Mac game on arm64, have to be built again. Not run on a Mac or on arm64
+    hardware.
 - **2026-12-27, the mod interface of 1.25.0 in the Mac game** (not released). Run on x86-64 (Fedora-based, Mesa, OpenGL),
   offscreen, silent and without a guitar, into Learn a Song.
   - With a build of rearmed-mods that uses the shared file edits, the `note_names` and `trail` samples and a small mod

@@ -115,6 +115,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ | ✅ the Mac's: a chart needs a Mac archive (`_m.psarc`) |
 | Built-in fixes, Re-ARMed title logo, no intro screens or Auto Save warning | ✅ | ✅ | ✅ |
 | Calibration and the tuner the same at any frame rate | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz |
+| **Note timing**: the notes moved against the music, for a slow screen (not released) | ⚠️ a switch, `RS_NOTE_TIMING`, not tried | ⚠️ the same switch, not tried | ✅ in Settings and switches |
 | Skip Tuner in a Guitarcade game's tuner | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ⚠️ not tried on Linux |
 | A fix for the white loading screen; no crash in Learn a Song's long songs (four alternate arrangements) | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet |
 | A fix for the original game's rare crash as a menu opens or closes | ✅ | ⚠️ run on Linux, not on a Mac yet | ✅ x86-64; ⚠️ on arm64 the Mac game played with it, the crash itself not tried |

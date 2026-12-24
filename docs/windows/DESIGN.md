@@ -1021,9 +1021,10 @@ for both editions. This section says what differs here, and why.
 
 How a fix gets into this app:
 
-- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, and the `players*.c` files
-  of a third and a fourth player) are built into it as a mod is built. `lp_mods_init()` starts them from `lp_main.c`,
-  once `settings.env` and `options.env` are in the environment. The Mac edition starts them from a constructor.
+- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, `note_timing.c`, and the
+  `players*.c` files of a third and a fourth player) are built into it as a mod is built. `lp_mods_init()` starts them
+  from `lp_main.c`, once `settings.env` and `options.env` are in the environment. The Mac edition starts them from a
+  constructor.
 - **This edition's own** are in `win-x86/shims/win32_overrides.c`, written against the 32-bit runtime.
   - A function named in `tools/targets/names/overrides/win32.list` is left out of the translation, and defined there.
   - One marked `wrap` stays translated beside the native one, which calls it for the original.
@@ -1069,6 +1070,9 @@ What differs, fix by fix:
   `tools/targets/win-x86/mids.map`. The Windows code has the same counts and the same buffers. Its frame time is whole
   milliseconds too, from `QueryPerformanceCounter`. It keeps the tuner's count of misses in memory. So the hook
   reads the count and picks which branch the function takes, without changing the count.
+- **The notes against the music** (`RS_NOTE_TIMING`): the shared source. The method in front of the game's is one of
+  this layer's host functions (`rs_note_timing_method`). This game keeps the same times in the same places, and has the
+  same Display Lag Correction.
 - **Skip Tuner in the Guitarcade**: the shared hook, with this game's mid point. The game makes the same test, and
   keeps its answer in a local, where the Mac's is in a register.
 - **Loading-screen fix**: the shared fix, with this game's points.

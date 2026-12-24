@@ -336,6 +336,12 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - then made it the default in `build-m4.sh`, with **Build the old online code too** in the installer's Advanced
     settings, as on Linux, and given `rc_end_run` the app's own exit;
   - and the same for the iPhone and iPad app, which takes the Mac's build of the game.
+- **The notes against the music** (`RS_NOTE_TIMING`, not released;
+  [DESIGN.md](../DESIGN.md#the-notes-against-the-music)): built into the game, and never run on a Mac. With nothing set,
+  nothing of it runs. Left:
+  - a run at 100 and at -100, where the highway and the lyrics have to move by that much;
+  - then its row on the installer's page and its key in the launcher (`RSReARMedInstaller.swift`, `launch.sh`), and on
+    iPhone and iPad. The Linux edition's page has it as one of its own (`LINUX_ONLY` in `rs_settings.py`).
 - **The guitar input's queue** (new in 1.23.0): the trim's crossfade and Lower guitar latency.
   - Built for the Mac and played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal. Two
     sessions of songs with a guitar, on 2026-12-09, with a build of the Linux branch.

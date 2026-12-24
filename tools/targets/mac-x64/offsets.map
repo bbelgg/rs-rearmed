@@ -555,6 +555,9 @@ colours_packed                     0x1110      # 0x1006ead17
 song_part_player                   0xc         # 0x100262719
 song_part_time                     0x4dc       # 0x10041d6b8, 0x10041e021
 part_camera_id                     0x8         # 0x10041d1c2 (its maker 0x10041cfe0)
+song_part_ahead                    0x51c       # 0x100433f0f: (1 - speed / 100) * -0.08; added with +0x518 to the highway's time alone (0x10043878e, 0x10043bb7c)
+song_part_lag                      0x518       # 0x1004333e4 (VisualLagCalibration / 1000)
+song_part_tick_slot                0x26        # 0x100433e90 in the vtables 0x101800730 (its own class's), 0x101800980 (Learn a Song's), 0x101808448 (Score Attack's), 0x1017fef30 (a lesson's); it asks the song's player for the time +0x4dc, which has it from GetSourcePlayPosition (0x100246210)
 guitar_entry_state                 0x20        # 0x1001a9d14
 guitar_state_stage                 0x28        # 0x1001a81f9
 guitar_keeper_busy                 0x31        # 0x1001a47b4

@@ -256,6 +256,12 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   frame, and waits there until one is free (`nextDrawable` in `rsmtl_gfx_present`). The finished frame lies while it
   waits, and the game has read its keys and its song's clock before. The Linux edition waits at the end of Present
   ([Linux design](../../linux/DESIGN.md#screen-and-window); not released). To be measured on a Mac first.
+- **The notes against the music**, on the Mac, iPhone and iPad (not released). The Linux edition has it. What
+  changes here stays off until someone has tried it:
+  - `RS_AUDIO_WAKE=1`, with `ExclusiveMode=0`. The highway should then move as evenly as with `ExclusiveMode=1`, with
+    no dropouts ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the default (`wa_host_wakes_polls` in
+    `wa_coreaudio.c`).
+  - `RS_NOTE_TIMING`: [the Mac plan](../../mac/details/PLAN.md#open-issues).
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
   install scripts and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition

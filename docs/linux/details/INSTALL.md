@@ -628,6 +628,22 @@ Systems differ. On a Steam Deck as SteamOS ships, the delay was 34.1 to 38.5 ms 
 21.1 ms through a USB mixer, and 22.2 ms through the Real Tone cable. Every Deck figure:
 [PERFORMANCE.md](PERFORMANCE.md#audio-latency). The settings for a Deck: [On a Steam Deck](#on-a-steam-deck).
 
+### The notes and the music
+
+If the notes reach the strike line before or after you hear them:
+
+1. Set the game's own **Display Lag Correction** (TOOLS, OPTIONS, VISUAL SETTINGS). It is for a screen that shows the
+   picture late, such as a TV without its game mode. It draws the notes sooner, by 0 to 300 ms. A new profile has 50,
+   which is more than most computer monitors need: the notes then come before the music. Begin there with 10, and go on
+   by eye and ear.
+2. If that isn't enough, or the notes should come later, set **Note timing** in Settings and switches
+   (`RS_NOTE_TIMING`, not released). It adds to the game's own, in milliseconds. Above 0 the notes come sooner. Below 0
+   they come later, for speakers that play the sound a few milliseconds late. The next start of the game takes it.
+
+Both move the notes on the screen, and Note timing moves the lyrics with them. Neither changes when a note counts as
+hit. So Note timing doesn't help with speakers that are far too late, such as most Bluetooth ones. You would play as
+late as you hear, and the game would count your notes as late. Use a cable.
+
 ### Guitar input
 
 This works as in the Mac edition ([Guitar input](../../mac/details/INSTALL.md#guitar-input)), from the same code
@@ -730,9 +746,10 @@ The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../../linux/install/rs_settings.py); a test holds it to the Mac installer's
 source).
 
-- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice, CoreAudio's device scan and
-  Learn & Play's desktop size.
-- **Linux's own seven**:
+- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
+  CoreAudio's device scan and Learn & Play's desktop size.
+- **Linux's own eleven**:
+  - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`).
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
@@ -817,6 +834,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller. [The optimized one](../../mac/details/INSTALL.md#three-and-four-players) is closer, fills the player's part of the screen and moves as little as it can. |
 | `RS_REARMED=0` | on | The game's own title logo ([The title logo](#the-title-logo)). Set during a setup or refresh, no logo is made. |
 | `RS_MODS_FRAME_RATE=0` | on | Calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz. |
+| `RS_NOTE_TIMING=N` | 0 | Note timing (not released): the notes and the lyrics come N ms sooner against the music, -300 to 300, or later below 0 ([The notes and the music](#the-notes-and-the-music)). |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | A Guitarcade game's tuner has no Skip Tuner, as in the original. |
 | `RS_MODS_MENU_RETRY=0` | on | If the game asks for a menu before its file index has that menu's file, it doesn't ask again, as in the original. The screen can stay white for good. |
 | `RS_MODS_ARRANGEMENTS=0` | on | Learn a Song's page fills a slot for every arrangement of a song, as in the original. A song with more than five crashes it. |
@@ -923,7 +941,9 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **Latency buffer** (`RS_LATENCY_BUFFER`), as on the Mac game's page. Each start writes it into
   `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty is the game's own setting, which you can
   also change in its Audio settings.
-- **Six of Linux's own**:
+- **Ten of Linux's own**:
+  - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
+  - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio, and
     with ALSA and its exclusive mode, not released).

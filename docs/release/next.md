@@ -174,5 +174,12 @@ empties this file. -->
 - **Linux: look at the game's Display Lag Correction again**, if you have set it by eye (OPTIONS, VISUAL SETTINGS). With
   Mesa 25 or older the notes come sooner than before, by about 17 ms in the Mac game and 33 ms in Learn & Play: lower it
   by as much. A new profile has 50, which is more than most computer monitors need. Begin there with 10.
+- **Both games on Linux: Note timing.** A new setting in **Settings and switches** moves the notes and the lyrics
+  against the music, in milliseconds, for a screen that shows the picture late or speakers that are a few milliseconds
+  late. Set the game's own **Display Lag Correction** first (OPTIONS, VISUAL SETTINGS). Note timing adds to it, and can
+  also bring the notes later. When a note counts as hit doesn't change. On arm64 Linux, the Mac game has to be built
+  again for this version.
+- **Learn & Play on Linux: an even note highway with `ExclusiveMode=0`.** With that line in the game's `Rocksmith.ini`,
+  one frame in six showed the notes a little too far or too short.
 - **Low-latency presentation on Linux does more on a Wayland desktop.** With it on, a frame is on the screen up to a
   refresh sooner, if your PC has time to spare. Where it can't keep up, it is as without the setting for a while.

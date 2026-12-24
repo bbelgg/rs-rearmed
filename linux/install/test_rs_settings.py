@@ -144,6 +144,8 @@ class Page(unittest.TestCase):
         self.assertFalse(v(o["RS_AUDIO_FRAMES"], "9000") or v(o["RS_AUDIO_FRAMES"], "-1") or v(o["RS_AUDIO_FRAMES"], "x"))
         self.assertTrue(v(o["RS_AUDIO_INPUT_GAIN_DB"], "-12.5") and v(o["RS_AUDIO_INPUT_GAIN_DB"], "36"))
         self.assertFalse(v(o["RS_AUDIO_INPUT_GAIN_DB"], "40") or v(o["RS_AUDIO_INPUT_GAIN_DB"], "loud"))
+        self.assertTrue(v(o["RS_NOTE_TIMING"], "-300") and v(o["RS_NOTE_TIMING"], "25") and v(o["RS_NOTE_TIMING"], ""))
+        self.assertFalse(v(o["RS_NOTE_TIMING"], "301") or v(o["RS_NOTE_TIMING"], "2.5") or v(o["RS_NOTE_TIMING"], "+5"))
         self.assertTrue(v(o["RS_FULLSCREEN"], "1") and not v(o["RS_FULLSCREEN"], "2"))
         self.assertTrue(v(o["RS_MODS_LOG"], "1") and not v(o["RS_MODS_LOG"], "yes"))
         self.assertTrue(v(o["RS_STEAM_ID"], "76561197960265729") and not v(o["RS_STEAM_ID"], "me"))

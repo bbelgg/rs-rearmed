@@ -572,6 +572,9 @@ colours_packed                      # and the same as a u32
 song_part_player                    # a Learn a Song game: its player, a u32
 song_part_time                      # the part: where the song is now, in seconds, a float
 part_camera_id                      # what a part of the song has its camera in: the camera's entity id, 64 bits
+song_part_ahead                     # the part: what is added to that for everything its highway draws, made anew each frame (song_part_tick_slot): 0 at the song's speed, to -80 ms slowed down, a float in seconds
+song_part_lag                       # and what is added besides: the profile's Display Lag Correction (VisualLagCalibration), read as the song is loaded, a float in seconds
+song_part_tick_slot                 # (part): the method that makes the part's times for this frame, the same one in the vtables of all its classes
 guitar_entry_state                  # a guitar's entry: how far it has come, a pointer
 guitar_state_stage                  # in that: 0 asked for, 1 loading, 2 being put together, 3 made
 guitar_keeper_busy                  # a guitar is being made, a byte

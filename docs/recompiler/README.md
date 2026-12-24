@@ -700,13 +700,12 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   group, none on this game, too late), the hook's values, flags and continuation, and a point that is `none`. It
   checks that registers the hook changed without setting them are put back.
 
-  `test_files` checks the file provider. `test_assets64` and `test_assets32` check the edits of the game's files, on
-  archives the test makes. They cover two mods' edits of one file, edits that fail, a movie, which archive the file
-  comes from, threads, and archives cut short or with any byte changed. `test_7z` checks the 7z reader and writer.
-  `test_framerate` checks the arithmetic of the built-in frame rate fixes
-  (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_shared64` and `test_shared32`
-  link the built-in fixes both editions share (`overrides/mods/mods_shared.c`, one object built as a mod is) with each
-  runtime, and with tables of that game's kind.
+  `test_files` checks the file provider. `test_framerate` checks the arithmetic of the built-in frame rate fixes
+  (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_note_timing64` and
+  `test_note_timing32` check where a song's notes are drawn against its music (`overrides/mods/note_timing.c`), for
+  each game's pointers. `test_shared64` and `test_shared32` link the built-in fixes both editions share
+  (`overrides/mods/mods_shared.c`, one object built as a mod is) with each runtime, and with tables of that game's
+  kind.
 - **Edits and mid points in translated code, 32-bit.** `test/x86/innercases.py` builds a small PE and translates it
   with edits and mid points of its own (`gen_image_pe.py --inner`). It runs the edited snippets against Unicorn twice:
   switches off against the image, and on against a copy with the new bytes. `test/x86/midrun.c` runs the mid points

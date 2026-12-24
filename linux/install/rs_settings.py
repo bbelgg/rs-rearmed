@@ -85,6 +85,10 @@ def int_range(lo, hi):
     return lambda s: bool(re.fullmatch(r"[0-9]+", s)) and lo <= int(s) <= hi
 
 
+def signed_range(lo, hi):
+    return lambda s: bool(re.fullmatch(r"-?[0-9]+", s)) and lo <= int(s) <= hi
+
+
 def num_range(lo, hi):
     def check(s):
         try:
@@ -271,6 +275,13 @@ LINUX_ONLY = (
            "developer setting Enable Wi-Fi Power Management). Without it, or with power saving already off, nothing "
            "changes. Off: as the system has it.",
            toggle(False), AUDIO, False, "yes"),
+    Option("RS_NOTE_TIMING", "Note timing",
+           "Moves the notes and the lyrics against the music, in milliseconds, from -300 to 300. Above 0 they come "
+           "sooner: for a screen that shows the picture late, such as a TV without its game mode. Below 0 they come "
+           "later: for speakers that play the sound a few milliseconds late. It adds to the game's own Display Lag "
+           "Correction (Options, Visual Settings), which can only bring them sooner. When a note counts as hit "
+           "doesn't move, so it can't make up for speakers that are far later, such as Bluetooth ones. Empty: 0.",
+           text(signed_range(-300, 300), "ms"), PICTURE, False, "yes"),
     Option("RS_BUILD_ONLINE", "Build the old online code too",
            "For developers. The game's program is built on this PC, without the code of its old online services: "
            "nothing in the game reaches it any more. With this on, that code is built in all the same. The game stays "
@@ -351,6 +362,7 @@ LINUX_BRIEF = {
     "RS_WIFI_POWER_SAVE_OFF": "If sound drops out on Wi-Fi: turns power saving off while you play. Needs "
                               "steamos-manager.",
     "RS_FULLSCREEN": "A window or full screen at every start. Default: the game's setting; F11 switches.",
+    "RS_NOTE_TIMING": "If the notes and the music don't match: above 0 the notes come sooner, below 0 later.",
     "RS_METAL_RETINA": "For a desktop scaled above 100%: draws every pixel of the screen, for up to 4x the work.",
     "RS_METAL_SCALE": "Below 100% for speed on slow graphics, above for a cleaner picture on fast ones.",
     "RS_METAL_UPSCALE": "A sharper picture when the render scale is below 100%. Leave it on.",
@@ -377,8 +389,8 @@ LINUX_ORDER = (
     "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
     "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_RT", "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM",
     "RS_WIFI_POWER_SAVE_OFF",
-    # the window and its frame rate, how much is drawn, how it is smoothed, then the rest
-    "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
+    # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
+    "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
@@ -390,7 +402,7 @@ SOON = "Not in the Linux build yet."
 # Learn & Play (the Windows game, rs_lp.py) has the same two files in its own folder,
 # learn-play/, and its program reads them itself at every start (win-x86/app/lp_main.c, lp_settings.c), as the Mac's
 # Learn & Play app does: the same built-in mods, and of the options those the Mac installer's Learn & Play sheet has
-# that its program on Linux reads, with the Linux edition's own sound switches its reader takes there
+# that its program on Linux reads, with the Linux edition's own switches its reader takes there
 # (lp_linux_options_keys). Each with the source that reads it (test_rs_settings.py looks for its name there), in the
 # Mac list's order, then Linux's. Its start (rs_lp.run) does what the Mac game's does for its switches: MangoHud around
 # the program for the performance overlay, the latency buffer in the game's Rocksmith.ini, and PipeWire's minimum buffer
@@ -447,6 +459,7 @@ LP_OFFERED = {
     "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
+    "RS_NOTE_TIMING": "tools/ws7/recomp/overrides/mods/note_timing.c",
     "RS_BUILD_ONLINE": "win-x86/install/lp_build.py",
 }
 # The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and

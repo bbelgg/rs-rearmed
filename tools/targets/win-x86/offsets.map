@@ -562,6 +562,9 @@ colours_packed                     0x890       # 0x100f56a, where the Mac's 0x10
 song_part_player                   0x8         # 0x1374cc6
 song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
 part_camera_id                     0x8         # 0x1371119 (its maker 0x13710d0)
+song_part_ahead                    0x3f4       # 0x135f2e5: (1 - speed / 100) * -0.08; added with +0x3f0 to the highway's time alone (0x1362d3b, 0x13652bd)
+song_part_lag                      0x3f0       # 0x135e9de (VisualLagCalibration / 1000)
+song_part_tick_slot                0x25        # 0x135f250 in the vtables 0x1d52a70 (GamePlaysong), 0x1d52c60 (GamePlaysongLAS), 0x1d21f18 (GamePlaysongSA), 0x1d22388 (GRGame_PlaySong_GE), as the Mac's; the song's player has the time from GetSourcePlayPosition (0xfcc550)
 guitar_entry_state                 0x10        # 0x1117281, 0x1118216
 guitar_state_stage                 0x28        # 0x1118219
 guitar_keeper_busy                 0x19        # 0x11173cd

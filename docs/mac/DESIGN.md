@@ -1072,6 +1072,38 @@ The hooks put each right by the frame's own time (`framerate.h` has the arithmet
 - Above 100 frames a second, calibration's average covers the buffer's 100 samples. That is less than the second it
   covers at 60 Hz.
 
+### The notes against the music
+
+`RS_NOTE_TIMING=N` moves the notes N milliseconds against the music (-300 to 300; 0 unless set). Shared:
+`note_timing.c`. The setting is on the Linux edition's page alone so far ([PLAN.md](details/PLAN.md#open-issues)).
+
+Both games take a song's time from its sound. Each frame, the song's player asks the sound engine where its music is
+(Wwise's `GetSourcePlayPosition`, whole milliseconds; the Mac's 0x100246210, Learn & Play's 0xfcc550). That is the
+place the engine is mixing, not what is heard: a piece waits to be played once it is mixed. From there:
+
+- **The lyrics, the notes counted as missed and the note detection** take that time as it is.
+- **The highway** has two more things added, for what it draws and nothing else:
+  - the profile's own **Display Lag Correction** (OPTIONS, VISUAL SETTINGS): 0 to 300 ms, 50 in a new profile, read as
+    the song is loaded (`song_part_lag`);
+  - up to 80 ms less for a song slowed down (`song_part_ahead`).
+
+So the game has a setting for a slow screen, which moves the notes and not when they count as hit. It can only bring
+them sooner. `RS_NOTE_TIMING` adds to the same sum, and to the lyrics' time: above 0 the notes come sooner, below 0
+later, for speakers that play a little late. A player who follows a sound that is far later plays too late for the game.
+
+For a song slowed down it adds as much less, so that the milliseconds stay the clock's. The speed is what the sound was
+last told (`Time_Stretch`, read at the hook point `ak_set_rtpc_name`), not Riff Repeater's slider: at 88 on it a song
+plays at 0.74 of its speed, by the game's own curve. The Mac game has that curve written out where it tells the sound.
+So a mod's answer at `rr_speed_ratio` doesn't change the speed there, and isn't asked for.
+
+- A song's part makes its times anew each frame, in a method that all of its classes have (`song_part_tick_slot`). A
+  native one is put in front of it in the vtable of a song's class, as for
+  [Adv Display Settings](#rs-re-armeds-options-in-adv-display-settings). It runs the game's and adds the shift. The part
+  comes from the hook point of its camera, `song_camera_range`. So there is no new hook point, and no game has to be
+  translated again.
+- The lyrics' time is moved at the hook point `lyrics_update`, after the mods' own hooks there. A mod still has the
+  song's own time.
+
 ### Skip Tuner in the Guitarcade
 
 `RS_MODS_GUITARCADE_SKIP=0` is the original. Shared: a hook at the mid point `tuner_skip_offer`, with each game's

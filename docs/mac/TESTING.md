@@ -114,6 +114,9 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_7z`: the reader and writer of those archives (`rc_7z.c`), on data made by liblzma.
   - `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's
     whole-millisecond frame times from 30 to 360 Hz.
+  - `test_note_timing64`, `test_note_timing32`: the notes against the music (`overrides/mods/note_timing.c`), for each
+    game's pointers. The setting's values, the method put in the vtable of a song's
+    class, and what it adds to the highway's time and to the lyrics'.
   - `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`). One of each size is made and handed out
     again, also to eight threads at once. A kept one is known as such. The game's own call runs with the fixes off.
   - `test_quit_tables`: the quit's teardown of the game's JSON tables (`overrides/mods/quit_tables.c`), on tables of

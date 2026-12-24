@@ -108,6 +108,10 @@ empties this file. -->
 - **The Mac game needs a little less of the processor on Linux.** Its memory is in larger pieces, which the processor
   finds its way in sooner. It takes effect with the next start.
 
+- **Learn & Play on Linux no longer stands still for a second after the sign-in.**
+  And with a large library its songs are ready sooner: 1,949 of them in 6 seconds instead of 12 on one PC. This too
+  comes with **Install Again**.
+
 - **Learn & Play's setup on Linux works with clang 14 to 16.** On a PC with one of these, such as Ubuntu 22.04 or Debian
   12 with its own clang, it stopped with an error while it compiled the game.
 

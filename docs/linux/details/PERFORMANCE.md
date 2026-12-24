@@ -1057,6 +1057,43 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
   in a song, 61% with the engine's drawing native and a shorter way into the Direct3D layer, and 56% once only the
   vertices that the draws read were copied. The whole game took 117%, 103% and 97%
   ([the Log](../LOG.md#log), 2026-12-24).
+- **Its busiest functions, native** (2026-12-24, not released): the engine's walks through its scene, four long loops
+  and the note detection's spectra ([Learn & Play design](../../windows/DESIGN.md#libraries)). In percent of one core,
+  at 60 frames a second, with the SSE above in both:
+
+  | | Before | With them |
+  |---|---|---|
+  | The whole game | 119 (117 to 122) | 109 (107 to 112) |
+  | Its own thread | 75.9 (73.7 to 78.3) | 69.8 (67.7 to 72.2) |
+  | The note detection | 8.8 (8.7 to 8.9) | 5.2 (5.1 to 5.3) |
+
+  - An Intel Core i7-4790S held at 3.2 GHz, with its own graphics and Ubuntu 24.04; gcc 13. A minute of a song in its
+    venue, at 800x600, with a made-up guitar. Four runs of each, taking turns: the mean, then the least and the most.
+  - About half of what the game's thread saves is what the walks fetch ahead: 3.2, 2.1 and 2.9 points in three runs in
+    which that alone was switched on and off every half second. 8 places ahead do as much as 32.
+  - One of the loops grows with the square of the song packs in the account. With 1,600 packs the game's own takes 2.8
+    ms of every frame on the Bazzite PC, and the native one 0.006.
+  - Fetching ahead was tried at a hundred places of the translated code too, those where a profile had the thread
+    waiting. It cost 10 and 11 points in two such runs, and was left out.
+  - Not timed on arm64.
+- **Two of its sound engine's effects, native** (2026-12-24, not released; [Learn & Play
+  design](../../windows/DESIGN.md#libraries)). The same PC and song, four runs of each, taking turns: the sound engine
+  takes 14.0 (13.3 to 14.3) percent of a core, and 14.7 (14.3 to 15.2) with `LP_NATIVE_EFFECTS=0`. By a profile the two
+  effects take 0.65 in the place of 1.9.
+- **Its start** (2026-12-24, not released). Two more things are native: a JSON object's new member put in its place, and
+  how a file is looked for in the mounted archives ([Learn & Play design](../../windows/DESIGN.md#libraries)). The same
+  PC, with 1,949 songs in the library:
+
+  | | Before | The JSON alone | And the look-ups | And only the archives asked that have the file |
+  |---|---|---|---|---|
+  | The longest frame after the sign-in | 1.06 to 1.07 s | 0.12 to 0.14 s | 0.13 s | 0.12 to 0.14 s |
+  | The next longest | 0.31 to 0.32 s | 0.10 s | 0.09 to 0.10 s | 0.10 s |
+  | The archives mounted | 11.5 to 13.2 s | 9.3 to 9.5 s | 7.8 to 8.1 s | 6.2 to 6.5 s |
+
+  - Three runs of each of the first three, taking turns, then four of the third (7.6 to 8.0 s) and of the last. The 13.2
+    s was the very first run.
+  - The longest frame came with any number of songs, as it was the profile being read. The rest comes with a large
+    library.
 - **Its C runtime makes no difference to its speed** (not released). The same song was measured with Wine's and with
   Microsoft's in turns, three times each: a PC with an Intel Core i7-4790S and its HD Graphics 4600, Ubuntu 24.04,
   800x600, the clock held at 3.2 GHz, 45 seconds in the venue.

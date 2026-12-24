@@ -148,6 +148,11 @@ What the edition does today. What has not been tested or done is under [Open iss
     headers alone compiles only the files it reaches ([DESIGN](../DESIGN.md#installer-and-build)).
   - **Its own thread** takes about a tenth less since (not released): the recompiler writes other C for it
     ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). Not measured on arm64, where the recompiler's suites pass.
+  - **Its busiest functions** are native, on x86-64 and arm64 (not released): the walks through the scene, four long
+    loops, the note detection's spectra, two of the sound engine's effects, and at the start the JSON objects and the
+    look-ups in archives ([Learn & Play design](../../windows/DESIGN.md#libraries)). On x86-64 they take 10 points of a
+    core off ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). On arm64 they pass the same tests under qemu-user.
+    Nobody has timed them or played with them there.
 - **Both games' memory is on huge pages** where the system has them (not released, [DESIGN](../DESIGN.md#huge-pages)). It
   takes 3 points of a core off the Mac game, for about 100 MB. Not measured on arm64.
 - **arm64, Learn & Play**, a beta (new in 1.24.0): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on
@@ -492,6 +497,13 @@ To do before a release, and after it, with no promise of when:
     install clang or gcc. `THIRD_PARTY_NOTICES.md` would name Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
+- **The Mac game's own walk through its scene** waits for memory as Learn & Play's did. One function, which goes over an
+  object's properties and what animates them (`0x100e3b5e0`), takes 6% of its thread in a song on x86-64, nearly all of
+  it at two loads.
+  - A trial put it in C and fetched ahead as Learn & Play's walk does (`win-x86/shims/win32_trail.h`). In one run on an
+    Intel Core i7-4790S that took 1.2 to 1.7 points of a core off, of 48. It isn't in.
+  - On arm64, where that code is translated, nothing has been timed. There the 64-bit translator would first have to
+    keep the original beside a native function, for the switch and the comparison.
 - **arm64**: [the steps](#arm64-the-steps).
   - Step 0 needs a Mac.
   - Step 1 is done, under emulation and on the Asahi machine.

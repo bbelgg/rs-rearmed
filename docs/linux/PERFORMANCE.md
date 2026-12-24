@@ -102,7 +102,9 @@ filtering** in Settings and switches brings the sharper 16x back, for about a fi
 **Learn & Play** on x86-64 takes about a quarter less of the processor than in 1.24.0 (not released). Its sound engine and
 its note detection take about a third of what they took. **The Mac game** takes what it did, and less than Learn & Play.
 Both held 60 frames a second in a song on a PC of 2014, on its own graphics at 800x600.
-[How it was measured](details/PERFORMANCE.md#learn--plays-route).
+On another PC, its busiest functions made native took another 10 points of a core off, of 119. After the sign-in it no
+longer stands still for a second, and 1,949 songs are ready in 6 s instead of 12 (not released). [How it was
+measured](details/PERFORMANCE.md#learn--plays-route).
 
 Not measured yet on Linux: a long run of either game. What is known of where the CPU goes:
 [Where the CPU goes](details/PERFORMANCE.md#where-the-cpu-goes).

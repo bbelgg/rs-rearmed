@@ -2093,6 +2093,32 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     difference, and as many again with rearmed-mods 0.23.0 loaded. Half a million times what a draw reads was held to
     what its buffers had been sent (`LP_D3D9_FILL=check`): nothing was missing.
   - Not run on arm64 hardware. Its tests pass under qemu.
+- **2026-12-24, Learn & Play's busiest functions are native** (not released): the engine's walks through its scene, four
+  long loops, the note detection's spectra, two of the sound engine's effects, and at the start a JSON object's new
+  member put in its place and how a file is looked for in the mounted archives ([Learn & Play
+  design](../windows/DESIGN.md#libraries)).
+  - **Against the game's own code, translated, in one process** (`win-x86/test/engine_compare.sh`), on made-up inputs:
+    16 million checks of the walks and their sums, 376,000 of the loops, 150,000 of the spectra, 52,000 of the effects,
+    240,000 of the JSON objects, 1.4 million of the look-ups and 88,000 questions to file systems on x86-64, and 4
+    million, 95,000, 32,000, 10,000, 20,000, 260,000 and 22,000 on arm64 under qemu-user. No difference, and for the
+    spectra none beyond their margins. 59 wrong forms of the native code were made on purpose, and the comparisons
+    noticed each.
+  - **In the game**, on an Intel Core i7-7700, one of its own songs from the title to the list after it, with every call
+    made both ways: 67 million of the walks' and 16 million of the loops', no difference. On an Intel Core i7-4790S the
+    same of another song with sound: 65,000 of the spectra's, no difference. And a sign-in with 1,949 songs mounted:
+    243,000 of the JSON objects' and 2 million of the look-ups, no difference. In the tuner and a song with a recorded
+    guitar, on the Bazzite PC: 262,000 of the spectra's and 1.3 million of the effects', none. That run was with every
+    other part compared too, in a program made of the whole translation.
+  - **The spectra** aren't the same to the last bit. On 40 blocks recorded in a song, a spectrum is apart by less than
+    3e-7 of its highest place, and the pitches by 1e-6 of theirs. Each block's highest pitch is at the same place.
+    - Two of the game's own detectors, one on each, gave the same note in 73,000 blocks and the same 773,000 answers of
+      the game's judge of a song's notes (`detection_compare`; made-up guitars and four recordings). In the lists of
+      weaker notes 39 places had another one. Samples a float's last digit apart change as many.
+    - With digital silences cut into the recordings, 82 notes of 259,000 blocks and 21 of 2.1 million answers were
+      others. Samples a last digit apart change 48 and 24.
+  - **What it saves**: 6 points of a core on the game's thread, and 3.6 on the note detection's. Two of the sound
+    engine's effects save 0.7 points on its thread. The second the game stood still after the sign-in is gone, and a
+    large library is ready in half of the time ([Performance](details/PERFORMANCE.md#learn--plays-route)).
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

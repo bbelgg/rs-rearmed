@@ -771,6 +771,9 @@ ANY WINDOW SHAPE, MULTITHREADED GL ENGINE, LOW LATENCY, SHARPER UPSCALING, FULL 
 ANTI-ALIASING, TEXTURE FILTERING and PERFORMANCE OVERLAY. These are the Mac edition's thirteen without RENDERER and
 COLOR, two of them under Linux's names.
 
+A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O opens it anywhere in the
+game. The arrow keys change a setting, and Escape closes the page.
+
 - A change is written to `options.env`, as the installer writes it.
 - LOW LATENCY, SHARPENING, ANTI-ALIASING and TEXTURE FILTERING apply at once. The others apply the next time the game
   starts.
@@ -834,6 +837,9 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_LOG=1` | off | Log the audio setup to `logs/last-run.log`. |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | Log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log`. |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.so` in `mods/` | No mods; or another folder of mods, or one library (in the environment only). |
+| `RS_MODS_OFF=NAME,NAME` | none | These mods in `mods/` aren't loaded. |
+| `RS_FEED=1` | off | For a stream overlay or another program on this computer: the song, and the notes hit ([Mods](../../MODS.md#the-companion-feed)). |
+| `RS_MODS_TIME=1` | off | Log how long each mod takes in a frame. |
 | `RS_NATIVE_HOME=DIR` | `~/.local/share/rs-rearmed` | Another folder for the game files, settings, saves, logs and `guitar-input.ini`, as `--home DIR`. |
 
 **Not in the Linux build**:
@@ -856,8 +862,8 @@ network calls refused; the network guard in the program; the Uplay sign-in promp
 - Every `.so` in `~/.local/share/rs-rearmed/mods/` is loaded at startup, in name order. They survive a new version.
   `RS_LOAD_MODS=0` starts without them. `RS_MODS_PATH` loads another folder or one library.
 - A mod is a shared library built against `tools/ws7/recomp/runtime/rc_mod.h`. It has the same names and hook points
-  as on the Mac, but needs a Linux build of its own: a Mac `.dylib` doesn't load here. `linux/test/mods/test_mod.c`
-  is a small one, with its build line.
+  as on the Mac, but needs a Linux build of its own: a Mac `.dylib` doesn't load here. To write one:
+  [Writing a mod](../../MODS.md).
 - Mods load only behind the network guard. The guard is linked into the program and logs its refusals to
   `logs/netguard.log`.
 - Mods also need the guard's system-call filter in force. The filter holds for a program a mod starts too: no socket

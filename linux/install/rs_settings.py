@@ -194,9 +194,14 @@ OPTIONS = (
     Option("RS_MODS_LOG", "Log the built-in fixes", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
     Option("RS_LOAD_MODS", "Load mods at startup", "Off: starts without the mods in mods/.", toggle(True), STARTUP, False,
            "yes"),
+    Option("RS_MODS_OFF", "Mods turned off", "File names of mods in mods/ to leave out, with commas between.", text(None, "name.so"),
+           STARTUP, False, "yes"),
+    Option("RS_FEED", "Companion feed", "For stream overlays and other programs on this computer: the song, and the notes hit.",
+           toggle(False), STARTUP, False, "yes"),
     Option("RS_AUDIO_LOG", "Log the audio setup", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
     Option("RS_STEAM_LOG", "Log the Steam layer", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
     Option("RS_FILE_LOG", "Log files mods serve", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
+    Option("RS_MODS_TIME", "Time the mods", "How long each mod takes in a frame, to last-run.log.", toggle(False), STARTUP, True, "yes"),
 )
 
 # The Metal renderer's switches Linux has too, with the same meaning: done by the shell and libRSSystemGL on OpenGL
@@ -403,9 +408,12 @@ LP_OFFERED = {
     "RS_MODS_BUDGET_MS": "tools/ws7/recomp/overrides/mods/mods_shared.c",
     "RS_MODS_LOG": "tools/ws7/recomp/overrides/mods/mods_shared.c",
     "RS_LOAD_MODS": "tools/ws7/recomp/runtime/rc_mods.c",
+    "RS_MODS_OFF": "tools/ws7/recomp/runtime/rc_mods.c",
+    "RS_FEED": "tools/ws7/recomp/overrides/mods/feed.c",
     "RS_AUDIO_LOG": "linux/src/audio_common.c",
     "RS_STEAM_LOG": "shims/steam/src/shim.cpp",
     "RS_FILE_LOG": "tools/ws7/recomp/runtime/rc_file.c",
+    "RS_MODS_TIME": "tools/ws7/recomp/runtime/rc_hook.c",
     # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; the last two are the start's)
     "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",

@@ -421,6 +421,9 @@ ANY WINDOW SHAPE, LOW LATENCY, METALFX UPSCALING, FULL RETINA RESOLUTION, RENDER
 TEXTURE FILTERING, COLOR and PERFORMANCE OVERLAY. These are the Mac edition's thirteen without RENDERER and
 MULTITHREADED GL ENGINE.
 
+A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O opens it anywhere in the
+game. The arrow keys change a setting, and Escape closes the page.
+
 - A change is written to `options.env`, as the installer writes it.
 - SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR take effect at once, as in the Mac edition. The others take
   effect the next time the game starts. The Mac edition also takes LOW LATENCY at once, and PERFORMANCE OVERLAY in a
@@ -494,6 +497,9 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.dylib` in `mods/` | no mods; another folder of mods, or one library (`launchctl setenv` or `open --env` only) |
+| `RS_MODS_OFF=NAME,NAME` | none | these mods in `mods/` aren't loaded |
+| `RS_FEED=1` | off | for a stream overlay or another program on this computer: the song, and the notes hit ([Mods](../../MODS.md#the-companion-feed)) |
+| `RS_MODS_TIME=1` | off | log how long each mod takes in a frame |
 | `LP_HOME=DIR` | `~/Library/Application Support/RS Re-ARMed/learn-play` | another folder for settings, saves and logs. The installer's Settings and switches… writes to the default folder only |
 | `LP_GAME_DIR=DIR` | the folder in `game-dir` | another game folder (any folder with the game; the copy check is skipped) |
 
@@ -513,7 +519,7 @@ The game's own network calls are refused. Diagnostics switches: [TESTING.md](../
 
 Mods: every `.dylib` in `~/Library/Application Support/RS Re-ARMed/learn-play/mods/` is loaded at startup, and
 survives a reinstall. A mod has to be built with `rc_mod.h`
-([how](../../mac/details/INSTALL.md#settings-and-switches)). The same dylib then runs in the Mac edition. One built
+([how](../../MODS.md)). The same dylib then runs in the Mac edition. One built
 without it is left out, with a line in the log. Mods load only with the network guard in the process, which logs to
 `logs/netguard.log`. How mods hook the game: [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods). What a mod can't do
 here yet: [Known issues](#known-issues).

@@ -5,3 +5,14 @@ change, in the words the release notes will use. Each entry is a list item: a bo
 for the player, then one to three plain sentences. Say which edition when it isn't every one. Causes and how a fix
 works go in the edition's docs, not here. tools/release/bump.py moves these entries into the release notes and
 empties this file. -->
+
+- **Mods have a settings page in the game.** Open MOD SETTINGS from Adv Display Settings, or press Control+O. It shows the
+  settings of mods made for this release.
+- **Two mods can change the same game file.** Before, one undid the other's change.
+- **You can turn off a single mod.** Write its file name in Mods turned off, in the settings. After a crash, the log names
+  the mods that were running.
+- **Companion feed.** Stream overlays and other programs on your computer can follow the song and the notes you hit. It is
+  off until you turn it on in the settings.
+- **For mod authors:** a [guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/MODS.md) and a template. A mod can now
+  follow songs and notes, read a song's chart, take hotkeys, draw text and have settings, with the same code in both
+  games.

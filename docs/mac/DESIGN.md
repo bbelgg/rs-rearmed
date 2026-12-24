@@ -1257,7 +1257,10 @@ from the copy's `static.psarc.original`, with a "Re-ARMed" tag on the title logo
 `tools/ws7/recomp/runtime/rc_mods.c`, shared. Every `.dylib` in `<home>/mods/` is loaded at startup.
 
 - `RS_MODS_PATH` names another folder or one library. `RS_LOAD_MODS=0` loads none.
-- The executable exports the runtime, and a mod includes `tools/ws7/recomp/runtime/rc_mod.h`.
+- `RS_MODS_OFF=NAME,NAME` leaves those files out. A mod that needs a newer RS Re-ARMed (`RC_MOD_NEEDS`) is left out too.
+  Each has a log line.
+- The executable exports the runtime, and a mod includes `tools/ws7/recomp/runtime/rc_mod.h`. The guide for authors is
+  [Writing a mod](../MODS.md).
 - One source and one arm64 dylib serve this edition and Learn & Play
   ([recompiler](../recompiler/README.md#overrides-and-hook-points)).
 
@@ -1266,6 +1269,8 @@ What a mod has:
 - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points are
   listed in `tools/targets/names/hooks.list`:
   - 28 are there for mods. Learn & Play has 23 of them.
+  - 6 are for what a song does and how it is played (`note_judged`, `song_play_*`), in both games. Mods get the same as
+    events ([below](#what-the-game-is-doing)).
   - 164 are for three and four players, a beta, and free to change. This game has 151 of them. The other 13 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
     which the same `players*.c` hook there. Learn & Play has 125 of the 164.
@@ -1304,12 +1309,38 @@ What a mod has:
   `cache.psarc`, or a movie of `static.psarc`. Every mod's edits go into one file, written to `mod-edits/` in the game's
   folder. The pre hook on `frontend_open_file` opens it before the overlay's and the game's own
   ([how it works](../recompiler/README.md#edits-of-the-games-files)).
-- **Drawing.** The overlay API (`shims/include/rs_overlay.h`) works on both renderers. A mod that changes a game texture
+- **The game's state, keys and settings** (`rc_game.h`, `rc_keys.h`, `rc_settings.h`):
+  [below](#what-the-game-is-doing).
+- **Drawing.** The overlay API (`shims/include/rs_overlay.h`) works on both renderers. Its text is drawn by CoreText,
+  into an image kept while it is used. A mod that changes a game texture
   uses the render API (`shims/include/rs_render.h`, Metal only). Both: [METAL.md](METAL.md).
 
 A mod built for 1.4.x, without `rc_mod.h`, keeps working here as it was. Learn & Play doesn't load such a mod. The
 rearmed-mods library (`rearmed-mods.dylib`, from 0.3.0) is built with `rc_mod.h`. Its names are under "the mods
 library" in `tools/targets/names`.
+
+### What the game is doing
+
+New in 1.25.0. The code is one source for every edition, written as a mod is, in `tools/ws7/recomp/overrides/mods`.
+Nothing of it hooks the game until a mod, or the companion feed, asks for something.
+
+- **Events and state** (`game_state.c`, `rc_game.h`).
+  - A song is told by its sound. The game posts `Play_<key>` on one game object, and a song's sound is the only one
+    there with a position that moves.
+  - A pause stops that sound, and going on posts the event again from the same place. A jump inside a song that isn't
+    paused, as Riff Repeater makes, starts no new song.
+  - `song_play_reset` or `song_play_end` makes the next sound a new start. `song_play_end` also says that the song was
+    played to its end.
+  - Events come on the game's thread, after its frame.
+- **Notes** (`note_judged`). The game judges each note or chord once. A hit comes at the note's time, or when a late
+  one is found. A miss comes when it is too late for a hit. A pause makes the game miss the notes it lies over.
+- **The chart** (`song_chart.c`). It is read from the arrangement as the game loads it (`sng_*`), at full difficulty.
+- **Keys** (`mod_keys.c`, `rc_keys.h`). A key a mod takes doesn't reach the game. While the player may be typing, in a
+  text entry or a song search, no mod gets one.
+- **Settings** (`mod_settings.c`, `rc_settings.h`). One page for every mod, drawn with the overlay API. Each mod's
+  choices are in `settings.txt`, in its own folder: `<home>/mods-data/<mod>/` (`rc_mod_dir`).
+- **The companion feed** (`feed.c`, `RS_FEED=1`). The events as lines of JSON on a unix socket in the home
+  ([its format](../MODS.md#the-companion-feed)). It has a thread of its own, so a slow reader never holds the game up.
 
 ## Installer and build
 

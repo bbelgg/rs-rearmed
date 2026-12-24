@@ -668,6 +668,9 @@ overrides… unsets them after asking. Learn & Play sees a variable set this way
 ANY WINDOW SHAPE, RENDERER, MULTITHREADED GL ENGINE, LOW LATENCY, METALFX UPSCALING, FULL RETINA RESOLUTION, RENDER
 SCALE, SHARPENING, ANTI-ALIASING, TEXTURE FILTERING, COLOR and PERFORMANCE OVERLAY.
 
+A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O opens it anywhere in the
+game. The arrow keys change a setting, and Escape closes the page.
+
 - A change is written to `options.env` (the renderer to the `renderer` file), as the installer writes it.
 - LOW LATENCY, SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR take effect at once. The others take effect the
   next time the game starts.
@@ -739,6 +742,9 @@ Each row below is a switch set away from its default, and what that does. Everyt
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.dylib` in `mods/` | no mods; or another folder of mods, or one library (`launchctl setenv` only) |
+| `RS_MODS_OFF=NAME,NAME` | none | these mods in `mods/` aren't loaded |
+| `RS_FEED=1` | off | for a stream overlay or another program on this computer: the song, and the notes hit ([Mods](../../MODS.md#the-companion-feed)) |
+| `RS_MODS_TIME=1` | off | log how long each mod takes in a frame |
 | `RS_NATIVE_HOME=DIR` | `~/Library/Application Support/RS Re-ARMed` | another folder for the game files, settings, saves and logs, as at the install ([6. Install](#6-install)). The installer's Settings and switches… writes to the default folder only, and `guitar-input.ini` stays there |
 
 Without a switch, the game always has:
@@ -752,12 +758,7 @@ Diagnostics switches: [TESTING.md](../TESTING.md#diagnostics).
 
 Mods: every `.dylib` in `~/Library/Application Support/RS Re-ARMed/mods/` is loaded at startup, and survives a
 reinstall. `RS_LOAD_MODS=0` starts without them. `RS_MODS_PATH` loads another folder or one library, and is only
-set with `launchctl setenv`. Include `tools/ws7/recomp/runtime/rc_mod.h`, and one dylib serves both editions:
-
-```bash
-clang -arch arm64 -dynamiclib -undefined dynamic_lookup -Itools/ws7/recomp/runtime -Itools/ws7/recomp/overrides \
-    mod.c -o mod.dylib
-```
+set with `launchctl setenv`. `RS_MODS_OFF` leaves some of them out. To write one: [Writing a mod](../../MODS.md).
 
 `tools/ws7/recomp/test/hooks/probe_mod.c` is a small one. How mods hook the game:
 [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods). A mod can also serve files to the game: the ones the game opens

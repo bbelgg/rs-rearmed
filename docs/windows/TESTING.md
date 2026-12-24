@@ -855,6 +855,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_LOG=1` | Device buffers, stream setups, the real-time threads, dropped input, and each level set. Each input's channel, and its peak and clips every few seconds. |
 | `RS_STEAM_LOG=1` | The Steam face's calls (`[steam-shim]`). |
 | `RS_FILE_LOG=1` | Each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). |
+| `RS_MODS_TIME=1` | How long each mod's hooks took, in lines that start `[rc] mod time:`. |
 | `RC_HOOK_TRACE=NAME,NAME` | The raw calls of those hook points, the first 8 of each, refused ones too: return address, `ecx edx esi edi`, four stack words, then `eax` and `st0`. It is the way to check a table's address and prototype in a run. |
 | `RS_NETGUARD_BT=1` | With mods: the backtrace of each call the network guard refuses, in `netguard.log`. |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | The texture log, as on the Mac. |

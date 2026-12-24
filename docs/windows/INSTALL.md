@@ -161,6 +161,8 @@ the game starts.
 Some picture settings are also in the game, under **OPTIONS → ADV DISPLAY SETTINGS**. Sharpening, anti-aliasing, texture
 filtering and colour change at once there. The rest change at the next start.
 
+What your mods can be set to is in the game too: **MOD SETTINGS** on the same list, or Control+O (new in 1.25.0).
+
 What each switch does: [Settings and switches](details/INSTALL.md#settings-and-switches).
 
 ## Update and uninstall

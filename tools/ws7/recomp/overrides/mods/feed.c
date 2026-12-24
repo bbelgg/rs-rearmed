@@ -6,7 +6,7 @@
 // account can open (0600). A unix socket never leaves the computer, and is the one kind Linux's network guard allows
 // (docs/linux/DESIGN.md, "Online services"). The feed only tells: what a client sends is read and thrown away.
 //
-// Each line is one JSON object (docs/mac/DESIGN.md, "The companion feed"). A client gets "hello" and "state" first, then
+// Each line is one JSON object (docs/MODS.md, "The companion feed"). A client gets "hello" and "state" first, then
 // "menu", "selected", "start", "pause", "resume", "end", "tone", "note" and "notes" as they happen, and "time" ten times a
 // second while a song plays. A client may meet a kind or a field it doesn't know: it has to skip it.
 //

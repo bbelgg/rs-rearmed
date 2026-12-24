@@ -81,8 +81,11 @@ audio engine's CoreAudio side, the online layer, and the built-in fixes.
 `runtime/rc_hook.h` has the calls.
 
 - `rc_hook_add_name(name, pre, post, user)` runs code before and after a named game function. The names are in
-  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 164 more for
+  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 6 for what a
+  song does, in both games (new in 1.25.0). There are 164 more for
   a third and a fourth player (new in 1.24.0), of which the Mac game has 151 and Learn & Play 125.
+- Any number of hooks can share a point. They run as they were added, and mods load in the order of their file names.
+  `rc_hook_add_order(name, pre, post, user, order)` puts one earlier (below 0) or later (new in 1.25.0).
 - `rc_hook_add(addr, ...)` takes a Mac address.
 - `rc_target()` names the target.
 
@@ -116,7 +119,8 @@ warns too). `RC_HOOK_TRACE=name,name` logs a point's raw calls, refused ones inc
 
 ### Mods
 
-`runtime/rc_mod.h` is what a mod includes. One source makes one arm64 dylib for both editions.
+`runtime/rc_mod.h` is what a mod includes. One source makes one arm64 dylib for both editions. The guide for authors is
+[Writing a mod](../MODS.md), with a template.
 
 - `RC_OFF`, `RC_SLOT`, `RC_ADDR` and `RC_GA` look the name up when the mod runs (`rc_off`, `rc_addr`, from the tables
   in `rc_target.c`).
@@ -126,7 +130,10 @@ warns too). `RC_HOOK_TRACE=name,name` logs a point's raw calls, refused ones inc
   `rc_call_name_f` is for a float among the arguments.
 - Memory handed to the game must be guest memory: get it from `rc_guest_alloc` (malloc on the Mac, the guest's arena
   on a 32-bit guest). A pointer outside guest memory reaches the game as null, with a log line.
-- `runtime/rc_mods.c` loads the `mods/` folder for both apps.
+- `runtime/rc_mods.c` loads the `mods/` folder for both apps. It names the mod in each log line about one, and in a
+  crash.
+- `RC_MOD_API` (`rc_hook.h`) is the interface's level. A mod says which it needs with `RC_MOD_NEEDS`. The loader reads
+  that from the file, before any of its code runs. Raise the level in a release that adds to the interface.
 
 Learn & Play loads only a library that has `rc_mod_abi`, which `rc_mod.h` defines. A library built without it has
 the Mac's offsets compiled in and reads a pointer as 8 bytes, so none of its code runs. The Mac loads both kinds.

@@ -72,7 +72,7 @@ $(OUT)/rt32/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc*.h) | $(OUT)
 	mkdir -p $(OUT)/rt32 && $(CC) $(CFLAGS) -O0 -DRC_GUEST32 -c $< -o $@
 endif
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/template/my-mod.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -122,6 +122,9 @@ $(OUT)/test_players_song: test_players_song.c $(builtin)/players_song.c $(OUT)/p
 	$(CC) $(CFLAGS) -I$(builtin) test_players_song.c $(OUT)/players_guitars.o -o $@ $(LDLIBS)
 $(OUT)/test_audio_in: test_audio_in.c $(recomp)/overrides/src/audio_in.c $(recomp)/overrides/src/audio.h $(OUT)/target64/rc_target_names.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) -I$(OUT)/target64 -I$(recomp)/overrides/src -I$(root)/shims/coreaudio test_audio_in.c -o $@ $(LDLIBS)
+# the template authors start from (docs/MODS.md), built by its own script with this tree's headers
+$(OUT)/template/my-mod.$(SO): $(root)/tools/mod-template/mod.c $(root)/tools/mod-template/build.sh $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	CC="$(CC) -Wextra -Wno-unused-parameter -Werror" OUT=$(OUT)/template sh $(root)/tools/mod-template/build.sh
 $(OUT)/test_mod_api: test_mod_api.c $(API) $(COMPAT) $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(CC) $(CFLAGS) -I$(builtin) test_mod_api.c $(API) -o $@ $(LDLIBS)
 # the shared fixes as both apps build them: one object for either runtime (no RC_GUEST32), names at run time

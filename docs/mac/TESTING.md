@@ -1325,6 +1325,7 @@ are off unless set.
 | `RS_AUDIO_LOG=1` | Device buffers, the real-time thread, dropped input, each level set, and each input's channel, with its peak and clips every few seconds |
 | `RS_STEAM_LOG=1` | The offline Steam layer's calls (`[steam-shim]`) |
 | `RS_FILE_LOG=1` | Each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`) |
+| `RS_MODS_TIME=1` | How long each mod's hooks took, in lines that start `[rc] mod time:` |
 | `RC_HOOK_TRACE=NAME,NAME` | The raw calls of those hook points, the first 8 of each, refused ones too |
 | `RS_NETGUARD_BT=1` | The backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_GL_LOG`, `RS_GL_CHECK`, `RS_GL_STATS`, `RS_GL_VERBOSE=1` | GL calls; errors after each call; counts; the load and every first error |

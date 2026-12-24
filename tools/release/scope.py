@@ -145,6 +145,8 @@ RULES = {
     "tools/perf/": rule(suites=["perf"]),
     # (the delay from a string to the game's sound, measured with a cable on either system: in neither app)
     "tools/latency/": rule(suites=["latency"]),
+    # (what an author of a mod starts from: in no app)
+    "tools/mod-template/": rule(suites=["hooks"]),
     "tools/ws8/keyfifo/": NOTHING,
     # The title logo: the Mac's and Learn & Play's build.sh is run by their installs; logo.py, the same with the
     # standard library alone, is the Linux setup's (linux/install/rs_install.py).

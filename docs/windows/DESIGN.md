@@ -750,7 +750,7 @@ What differs, fix by fix:
   - The network guard is in the process whenever mods load ([Online services](#online-services)).
   - With mods, the installed app changes its working directory to `LP_GAME_DIR` before it loads them, as the Mac
     edition runs in its game folder. So a mod finds its settings there.
-  - What a mod has is [below](#what-a-mod-has-in-this-edition).
+  - What a mod has is [below](#what-a-mod-has-in-this-edition). The guide for authors: [Writing a mod](../MODS.md).
 
 ### Batched DLC mounting in this edition
 
@@ -875,7 +875,9 @@ The other five are `unsupported`. A hook on one gives -1 and a log line.
   players. They are in place in this game, or not found.
 
 The list has 164 more, for a third and a fourth player (new in 1.24.0). 125 of them have an address here
-([the others](#a-third-and-a-fourth-player-in-this-edition)).
+([the others](#a-third-and-a-fourth-player-in-this-edition)). The six for what a song does (`note_judged`,
+`song_play_*`, new in 1.25.0) are here as in the Mac game. So are the events, keys, settings and companion feed made
+from them ([Mac design](../mac/DESIGN.md#what-the-game-is-doing)).
 
 **What differs, with the call the same:**
 

@@ -156,6 +156,8 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 23 of the Mac's 28 hook points for mods | ✅ the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
+| Edits of files inside the game's archives, shared by mods (`rc_asset.h`, new in 1.25.0) | ✅ | ✅ | ⚠️ the same code, not yet run |
+| Songs, notes, hotkeys and settings for mods, and the companion feed (`rc_game.h`, `rc_keys.h`, `rc_settings.h`, new in 1.25.0) | ✅ | ✅ | ⚠️ the same code, not yet run |
 
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`). The Mac game reads the Mac ones (`*_m.psarc`), on the Mac and
 on Linux. Official DLC comes in both, and the installer has Steam fetch what your account owns. Custom songs often
@@ -276,6 +278,7 @@ More:
 
 - The recompiler the Mac and Learn & Play editions use: [docs/recompiler](docs/recompiler/README.md).
 - How the two games differ: [EDITIONS.md](docs/EDITIONS.md).
+- Writing a mod: [MODS.md](docs/MODS.md).
 - How such a port is made, step by step: [FROM-SCRATCH.md](docs/FROM-SCRATCH.md).
 - Making a release: [docs/release](docs/release/README.md).
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).

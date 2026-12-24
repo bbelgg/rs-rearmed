@@ -39,6 +39,7 @@
 #include "mods.h"
 #include "rc_hook.h"
 #include "rc_rt.h"
+#include "rc_settings.h"
 
 // --- the game's string (32 bytes) ---------------------------------------------------------------------------
 // Its text is inline when the last word points at the third (the end pointer's own place); otherwise the first word

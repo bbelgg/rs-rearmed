@@ -1193,7 +1193,8 @@ What differs from the Mac:
 
 - Every `.so` in `<home>/mods/` is loaded at startup with `dlopen`, in name order. `RS_MODS_PATH` names another folder
   or one library. `RS_LOAD_MODS=0` loads none.
-- Each is logged as `[rc] mod loaded: NAME`.
+- Each is logged as `[rc] mod loaded: NAME`. `RS_MODS_OFF=NAME,NAME` leaves those files out.
+- The guide for authors: [Writing a mod](../MODS.md).
 - They load only with the network guard's system-call filter in force
   ([No filter, no mods](#online-services)).
 - They load after the hook points are written, and before the image's initializers run. While they load, the game's
@@ -1212,8 +1213,11 @@ What a mod has:
   written to `mod-edits/` in the game's folder. In Learn & Play it is `Update/mod-edits-<name>`, as on the Mac
   ([how it works](../recompiler/README.md#edits-of-the-games-files)). The archives are read with zlib-ng and
   `shims/game/src/crypto_aes.c`, where the Mac uses the system's zlib and AES.
+- **The game's state, keys, settings and the companion feed** (new in 1.25.0), the Mac's code
+  ([Mac design](../mac/DESIGN.md#what-the-game-is-doing)). The feed is a unix socket, which the system-call filter allows.
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`, the Mac shell's `rsp_overlay.c`) draws over each frame
-  with the system's OpenGL, in the window's context. The render API (`rs_render.h`) is libRSSystemGL's
+  with the system's OpenGL, in the window's context. Its text is drawn by FreeType, with a font fontconfig finds
+  (`linux/src/overlay_text.c`). The render API (`rs_render.h`) is libRSSystemGL's
   ([Renderer](#renderer)), offered by the program, with the Mac edition's hashes.
 - **A colour grade** (`linux/src/picture_grade.c`), the Linux program's own export:
   `int rs_picture_grade(const float *cube, int size);`

@@ -2542,11 +2542,17 @@ let optionSpecs: [OptionSpec] = [
                kind: .toggle(defaultOn: false), editions: "both", group: "Startup and logging", advanced: true),
     OptionSpec(key: "RS_LOAD_MODS", title: "Load mods at startup", detail: "Off: starts without the mods in mods/.",
                kind: .toggle(defaultOn: true), editions: "both", group: "Startup and logging", advanced: false),
+    OptionSpec(key: "RS_MODS_OFF", title: "Mods turned off", detail: "File names of mods in mods/ to leave out, with commas between.",
+               kind: .text(check: nil, hint: "name.dylib"), editions: "both", group: "Startup and logging", advanced: false),
+    OptionSpec(key: "RS_FEED", title: "Companion feed", detail: "For stream overlays and other programs on this computer: the song, and the notes hit.",
+               kind: .toggle(defaultOn: false), editions: "both", group: "Startup and logging", advanced: false),
     OptionSpec(key: "RS_AUDIO_LOG", title: "Log the audio setup", detail: "To last-run.log.",
                kind: .toggle(defaultOn: false), editions: "both", group: "Startup and logging", advanced: true),
     OptionSpec(key: "RS_STEAM_LOG", title: "Log the Steam layer", detail: "To last-run.log.",
                kind: .toggle(defaultOn: false), editions: "both", group: "Startup and logging", advanced: true),
     OptionSpec(key: "RS_FILE_LOG", title: "Log files mods serve", detail: "To last-run.log.",
+               kind: .toggle(defaultOn: false), editions: "both", group: "Startup and logging", advanced: true),
+    OptionSpec(key: "RS_MODS_TIME", title: "Time the mods", detail: "How long each mod takes in a frame, to last-run.log.",
                kind: .toggle(defaultOn: false), editions: "both", group: "Startup and logging", advanced: true),
 ]
 

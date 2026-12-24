@@ -213,8 +213,11 @@ The tests by area. "Shared" means Learn & Play uses the same test.
 - **Bink**: `bink.exports`, `bink.made_up`, `bink.decode.*`, `bink.realtime` (`shims/bink/test`). The exports against
   the game's imports; the pictures of 14 videos made up on the spot, one of them cut short, against RAD's decoders'
   (not released); decoding and real-time playback of game videos, which need extracted videos.
-- **Game libraries**: `game.offline.no_network`, `game.difftest.x86_64`, `game.native.arm64` (`shims/game/test`).
+- **Game libraries**: `game.offline.no_network`, `game.aes`, `game.difftest.x86_64`, `game.native.arm64`
+  (`shims/game/test`).
   - The online stub and crypto import nothing that talks to a network.
+  - The AES against its published answers, with no game file, and its form on Apple silicon's own instructions, which
+    the app doesn't use yet, against the reference code (`game.aes`, not released).
   - The rewritten crypto, efd, hash and Lua functions, against the original x86-64 code. This runs under Rosetta,
     which writes a golden file. Then the arm64 build is checked against that file.
 - **libstdc++**: `libstdcxx.*`. The system library provides the GNU ABI the game needs.

@@ -243,6 +243,10 @@ took 3.30 and 3.58 s, against 4.16 and 3.48 s before. That is two runs each, off
 within what runs differ by. A song's start inflates and decrypts more (its sound banks, its arrangements). It hasn't
 been timed.
 
+On arm64 the same AES runs on that processor's instructions, where it has them (a Raspberry Pi 5 does, a Pi 4
+doesn't; not released). `make -C linux check` holds it to the reference code and to the published answers
+(`aes_test`). It was run under qemu-user alone, so its speed on a real arm64 PC isn't measured.
+
 ### Shader preparation
 
 Not applicable: there is no shader corpus and no warm-up at install.

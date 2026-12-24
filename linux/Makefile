@@ -109,8 +109,9 @@ $(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list Makefile
 # crypto), for speed: the game's zlib 1.2 and Crypto++ here are its own x86-64 code, plain C with no SIMD. zlib's
 # functions go to zlib-ng (zlib/build-zlib-ng.sh: its SIMD, chosen as it runs; static, its names rs_z_*), all eight
 # of them, as on the Mac; of the crypto, the AES that the processor's instructions do (shims/game/src/crypto_aes.c:
-# AES-NI), the single blocks and the CTR and CFB decryption of the songs' files and the archives' tables. The DSA
-# check and the key unpacker are the game's own here: native already, with nothing faster to put in their place.
+# AES-NI, and Armv8's on arm64), the single blocks and the CTR and CFB decryption of the songs' files and the archives'
+# tables. The DSA check and the key unpacker are the game's own on x86-64: native already, with nothing faster to put
+# in their place (on arm64 they are the module's too, as on the Mac: mac/mac.mk).
 ZLIBNG = $(OUT)/zlib-ng
 $(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
 	CC="$(CC)" zlib/build-zlib-ng.sh $(ZLIBNG)
@@ -555,6 +556,11 @@ $(OUT)/crypto_test: $(OUT)/test/crypto_test.o $(filter-out $(OUT)/src/main.o,$(O
 	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
 	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
+# The shared AES (shims/game/src/crypto_aes.c) with no game, on either architecture: the published answers, and the
+# processor's instructions held to the reference code.
+$(OUT)/aes_test: $(GAME)/test/aes_test.c $(GAME)/src/crypto_aes.c $(GAME)/src/crypto_internal.h $(GAME)/include/rs_crypto.h
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -pthread -I$(GAME)/include -o $@ $<
+
 # The calls native code makes into the game's code (src/direct.c), on functions of the test's own.
 $(OUT)/call_test: test/call_test.c $(OUT)/native/direct.o
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $^ $(LIBS)
@@ -626,13 +632,14 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/aes_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/vector_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
 	$(NETGUARD_TEST)
+	$(OUT)/aes_test
 	$(OUT)/rt_test
 	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
@@ -652,13 +659,14 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
 else
 # arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
-# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the Darwin layer (its own test and its
-# vector maths) and the recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's Python
-# tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
+# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the shared AES, the Darwin layer (its own
+# test and its vector maths) and the recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's
+# Python tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
 # mac-init-check)
-check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/layer_test $(OUT)/vector_test \
+check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/aes_test $(OUT)/layer_test $(OUT)/vector_test \
     $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
+	$(OUT)/aes_test
 	$(OUT)/layer_test
 	$(LISTING_TEST)
 	$(OUT)/vector_test
@@ -781,7 +789,7 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
 .PHONY: all gl bink check-bink check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean

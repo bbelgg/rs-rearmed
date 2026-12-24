@@ -156,6 +156,9 @@ What each test checks:
 - **The game's initializers**: `make -C linux check`, with the image. It runs `rs-rearmed --init-only` in a home of its
   own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`). The image is mapped and bound, the game's functions
   replaced, and every initializer run. Without the image, its line says they weren't run.
+- **AES with no game**: `make -C linux check`, on either CPU (`shims/game/test/aes_test.c`; not released). The published
+  answers of FIPS-197 and NIST SP 800-38A, and the processor's instructions held to the reference code: 20,000 keys of
+  the three sizes, with odd lengths, counters that carry, and CFB in place.
 - **zlib and AES**: `make -C linux check`, with the image. `RS_GAME_DIR=` the game's folder adds its archives and
   songs. `linux/test/crypto_test.c` loads the image as the program does, with nothing replaced. It runs what the
   program puts in place of the game's zlib (zlib-ng) and AES (AES-NI) against the game's own, on the same inputs:

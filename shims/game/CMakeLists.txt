@@ -72,6 +72,14 @@ target_link_libraries(rs_game_native_test PRIVATE rs_game rs_online rs_lua51 rs_
 target_compile_options(rs_game_native_test PRIVATE -Wno-deprecated-declarations)
 set_target_properties(rs_game_native_test PROPERTIES OSX_ARCHITECTURES "arm64")
 
+# The AES with no game: the published answers, and its form on arm64's own instructions, which the app doesn't take yet
+# (crypto_aes.c: RS_AES_ARMV8), held to the reference code.
+add_executable(rs_game_aes_test test/aes_test.c)
+target_include_directories(rs_game_aes_test PRIVATE include)
+target_compile_definitions(rs_game_aes_test PRIVATE RS_AES_ARMV8)
+set_target_properties(rs_game_aes_test PROPERTIES OSX_ARCHITECTURES "arm64")
+add_test(NAME game.aes COMMAND rs_game_aes_test)
+
 # The installed game (read-only): real archives for the crypto tests.
 get_filename_component(rsg_game_dir_default "${RS_GAME_APP}" DIRECTORY)
 set(RS_GAME_DIR "${rsg_game_dir_default}" CACHE PATH "Rocksmith2014 install (the folder with the .psarc files)")

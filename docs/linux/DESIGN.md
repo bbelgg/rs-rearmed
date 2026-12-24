@@ -744,7 +744,8 @@ its crypto, `efd`, and the DSP code. Two are replaced, for speed:
   load, is never met.
 - **AES.** The AES of the game's crypto is four functions of the `crypto` module: a block either way, and Crypto++'s
   CTR and CFB decryption, which the songs' files and the archives' tables use. They run on the processor's AES
-  instructions (`shims/game/src/crypto_aes.c`), or the reference algorithm where there are none.
+  instructions, x86-64's or arm64's (`shims/game/src/crypto_aes.c`; arm64's are not released), or the reference
+  algorithm where there are none.
 
 The game's own zlib 1.2 and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites
 (`png`, `jpeg`, `lua`, `efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in the

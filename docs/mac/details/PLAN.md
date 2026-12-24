@@ -467,7 +467,9 @@ Being looked into, with no promise of if or when:
 - **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference
   algorithm here. On x86-64 Linux the same file uses AES-NI. There it decrypts the songs' files 5 times, and the
   archives' tables 7 times, as fast as the game's own Crypto++
-  ([Linux](../../linux/details/PERFORMANCE.md#zlib-and-aes)). Apple silicon has AES instructions too (ARMv8's).
+  ([Linux](../../linux/details/PERFORMANCE.md#zlib-and-aes)). On arm64 Linux it uses ARMv8's (not released), which
+  Apple silicon has too. For the Mac, iPhone and iPad that form is written and off: `-DRS_AES_ARMV8` in the build of
+  `shims/game` turns it on. The test `game.aes` runs it on a Mac. Owed: that test's run, and a song played with it on.
   Whether a song's start would notice is not measured.
 - **The engine's render in the output's callback**: on Linux, `RS_AUDIO_ONE_CALLBACK=1` has Wwise render in the
   output's own callback, a block when the output needs it. Without it, Wwise's thread renders a period ahead.

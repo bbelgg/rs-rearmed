@@ -415,6 +415,7 @@ RULES = {
        for f in ("include/rs_crypto.h", "src/crypto_aes.c", "src/crypto_internal.h")},
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h")},
+    "shims/game/test/aes_test.c": rule(build=[LINUX], suites=["ct.game"]),
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
     # (the GNU runtime the game imports, natively: iOS's, and a Mac app's only when built with RC_GNU_STDCXX)
     "shims/libstdcxx/gnu/": rule(suites=["ct.shims", "ios.compile"]),

@@ -732,6 +732,7 @@ int main(int argc, char **argv) {
 
   if (rc32_mem_init()) return 1;
   w32_init();
+  rc32_end_run = w32_host_exit;  // code the build left out, reached after all (rc32.h): the run ends as at an exit
 
   static const struct { rc32_module *m; const char *file; int defer; } dll[] = {
       {&msvcr100_rc32_mod, "msvcr100.dll", 0},

@@ -12,12 +12,13 @@ tools/targets/
                      (the depot, the program); flat `key = value` lines
     symbols.map      NAME  ADDRESS  CONVENTION  PROTOTYPE   functions and globals the build touches
     offsets.map      NAME  VALUE                            struct fields, sizes, vtable slots (NAME_slot)
-    drops.map        MODULE  ADDRESS                        dead code once MODULE replaces a library wholesale
+    drops.map        MODULE  [empty]  ADDRESS...            functions a build leaves out (below)
     edits.map        GROUP  ADDRESS  LEN:CHECK  EDIT        instructions a mod can switch to others (below)
     mids.map         NAME  ADDRESS  (VALUES) [-> CONTS]      mid points: a mod's hook before one instruction (below)
-  win-x86/           Learn & Play (Steam, 32-bit PE): the same files, without drops.map; target.toml also pins
-                     Microsoft's DLLs
+  win-x86/           Learn & Play (Steam, 32-bit PE): the same files; target.toml also pins Microsoft's DLLs
     relaxed.map      ADDRESS [+calls] WHY                   relaxed functions relaxed.list doesn't name (xlat/relaxed.py)
+    false_relocs.map ADDRESS...                             words its rebuilt relocation table has that are no
+                                                            addresses (docs/recompiler, PE images)
   names/             shared by every target
     overrides/*.list the functions each override module replaces: the Mac's modules, and win32.list, Learn &
                      Play's built-in fixes (`NAME wrap`: kept translated beside the native one)
@@ -53,10 +54,10 @@ for that target; code can test `#ifndef RC_UNSUPPORTED_<name>`.
   - `offsets.map` and `symbols.map`, for a mod (`rc_off`, `rc_addr`).
   - The edit groups and mid points (`rc_edit_enable`, `rc_mid_add_name`).
 - `skip/<module>.skip`: the generators' skip lists, one per override module. Each has its names' addresses and its
-  `drops.map` lines as `ADDR drop`. `hooks.skip` has `ADDR wrap` for each hook point. A name marked `wrap` in its list
-  also gets an `ADDR wrap` line. Only the 32-bit generator reads that line as "keep it translated beside the
-  override". `gen_image.py` (64-bit) reads `ADDR wrap` as a hook point. So `win32.list`, the one list with the mark,
-  makes a skip file for a 32-bit target only.
+  `drops.map` lines as `ADDR drop` or `ADDR empty`. A group of `drops.map` that is no override module has a file of its
+  own. `hooks.skip` has `ADDR wrap` for each hook point. A name marked `wrap` in its list also gets an `ADDR wrap` line.
+  Only the 32-bit generator reads that line as "keep it translated beside the override". `gen_image.py` (64-bit) reads
+  `ADDR wrap` as a hook point. So `win32.list`, the one list with the mark, makes a skip file for a 32-bit target only.
 
 Who runs it:
 
@@ -68,6 +69,30 @@ Who runs it:
 - The CMake build, one per target it needs (`cmake/RSTargetNames.cmake`). The differential tests of `shims/game` and
   `shims/platform` map the Mac image, so they use mac-x64's. Their `RS_ORIG_*`, `RS_KEY_*` and `RS_RANGE_*` defines
   are `RC_ADDR(name)` (`shims/game/include/rs_names.h`).
+
+## Functions left out
+
+`drops.map` lists functions of one binary that a build doesn't translate, because nothing reaches them. They go by
+address, as they have no names, and one by one, never by range: other libraries' functions lie among them.
+
+```
+online       0x10096bcd0                                 # goes with the module `online`
+online_code  0x14667f0 0x14668c0 0x1b252f0               # a group of its own: the build decides
+online_code  empty 0x1c2dfc0                             # called all the same: an empty function in its place
+```
+
+- **An override module's name** is for what that module makes dead. It is in the module's skip file, so each build with
+  the module leaves it out.
+- **A name no list has** is a group of its own, with its own skip file. `online_code` is the old online services' code,
+  and `crypto_code` the Mac game's Crypto++. Each is dead once the module it is named after is in.
+  [Which builds leave them out](../../docs/recompiler/README.md#functions-left-out).
+- **`empty`** is for a function that something still calls, and that has nothing left to do. These are the start-up
+  functions of the libraries left out, which the game calls from its list of initializers.
+
+An address belongs on the list when nothing the build keeps can reach it: no call, no jump, no pointer in the data,
+and no name of these tables. `check.py` fails on one with a name. The proof is a run of the game without them
+([Windows testing](../../docs/windows/TESTING.md#a-build-without-the-dead-code)). If the game reaches one all the same,
+the run ends with its address in the log.
 
 ## Hook points on a target with another ABI
 
@@ -235,5 +260,7 @@ Comments may cite addresses of a game binary as evidence; code may not use them.
   runs;
 - an address or an offset is not a number, or an `offsets.map` line has more than a name and an offset before its
   comment;
+- `drops.map` has an address twice, or one that has a name: any name in a group of its own, an overridden or hooked one
+  in a module's;
 - Learn & Play's own sources, built for that game alone, use a name that `win-x86` marks `unsupported`. It would not
   compile there.

@@ -6,7 +6,10 @@ Usage: venv/bin/python -I gen_image.py IMAGE OUTDIR [options]
   --skip FILE       (repeatable) addresses (hex, one per line, # comments) an override
                     module defines F_<addr> for; not generated, but present in rc_table.
                     A line `ADDR drop` is not generated and NOT in rc_table either (dead
-                    code in a replaced range; a remaining direct reference fails to link).
+                    code in a replaced range; a remaining direct reference fails to link, and a
+                    call through a pointer says which function it was: rc_left_out in table.c).
+                    A line `ADDR empty` is a function that only returns, in the place of a
+                    start-up function (an initializer) of code that is dropped.
                     A line `ADDR wrap` is a hook point: generated as W_<addr>, and F_<addr>
                     (rc_table, direct calls) is a generated wrapper that runs the hooks
                     registered for it at run time around W_<addr> (runtime/rc_hook.h)
@@ -82,9 +85,9 @@ def stub_text(a, reason):
             % (a, a, r, a))
 
 
-def read_addrs(path, drop=None, wrap=None):
-    """Hex addresses, one per line. With `drop` / `wrap` (sets), lines `ADDR drop` /
-    `ADDR wrap` go there instead of into the returned set."""
+def read_addrs(path, drop=None, wrap=None, empty=None):
+    """Hex addresses, one per line. With `drop` / `wrap` / `empty` (sets), lines `ADDR drop` /
+    `ADDR wrap` / `ADDR empty` go there instead of into the returned set."""
     s = set()
     for ln in open(path):
         p = ln.split("#")[0].split()
@@ -94,9 +97,32 @@ def read_addrs(path, drop=None, wrap=None):
             drop.add(int(p[0], 16))
         elif len(p) > 1 and p[1] == "wrap" and wrap is not None:
             wrap.add(int(p[0], 16))
+        elif len(p) > 1 and p[1] == "empty" and empty is not None:
+            empty.add(int(p[0], 16))
         else:
             s.add(int(p[0], 16))
     return s
+
+
+def left_out_table(name, ctype, suffix, drop, otherwise="0"):
+    """The lines of table.c with NAME(address): 1 for a function of DROP, else OTHERWISE. The runtime asks it for a call
+    of an address that has no translated function."""
+    L = ["", "// functions left out of the translation (--skip: drop), sorted"]
+    if drop:
+        L += ["static const %s dropped[] = {" % ctype]
+        L += ["  " + " ".join("0x%x%s," % (a, suffix) for a in drop[i:i + 10]) for i in range(0, len(drop), 10)] + ["};"]
+    L += ["int %s(%s a) {" % (name, ctype)]
+    if drop:
+        L += ["  int lo = 0, hi = %d;" % (len(drop) - 1),
+              "  while (lo <= hi) {",
+              "    int mid = (lo + hi) / 2;",
+              "    if (dropped[mid] == a) return 1;",
+              "    if (dropped[mid] < a) lo = mid + 1;",
+              "    else hi = mid - 1;",
+              "  }"]
+    else:
+        L += ["  (void)a;"]
+    return L + ["  return %s;" % otherwise, "}", ""]
 
 
 def read_ranges(path):
@@ -291,15 +317,18 @@ def main():
         lo, hi = (int(x, 16) for x in args.only.split("-"))
         starts = [f for f in starts if lo <= f < hi]
     del tr
-    skip, drop, wrap = set(), set(), set()
+    skip, drop, wrap, empty = set(), set(), set(), set()
     for p in args.skip:
-        skip |= read_addrs(p, drop, wrap)
+        skip |= read_addrs(p, drop, wrap, empty)
     skip -= drop
     wrap -= drop
     skip -= wrap
+    empty -= skip | drop | wrap
+    if args.only:
+        empty = {a for a in empty if lo <= a < hi}
     tso = read_ranges(args.tso_ranges) if args.tso_ranges else []
     o1 = read_addrs(args.o1) if args.o1 else set()
-    todo = [f for f in starts if f not in skip and f not in drop]
+    todo = [f for f in starts if f not in skip and f not in drop and f not in empty]
     batches = [todo[i:i + args.batch] for i in range(0, len(todo), args.batch)]
     ch = Chunker(args.outdir, args.chunk_insns, tso, o1, wrap)
     hook_index = {a: i for i, a in enumerate(sorted(wrap))}
@@ -336,6 +365,9 @@ def main():
             if (done // args.batch) % 100 == 0:
                 print("  %d/%d functions, %.0fs" % (done, len(todo), time.time() - t0), file=sys.stderr)
     check_inner(inner, placed, table_errors, (lo, hi) if args.only else None)
+    for a in sorted(empty):
+        place(a, "empty", "", 1, "// 0x%x: nothing stands in its place (--skip: empty)\n"
+              "void F_%x(rc_ctx *c) { c->r[4] += 8; }\n" % (a, a), [])
     # every F_x referenced must be defined: callees that are not function
     # starts (or are outside the generated set) get a stub
     known = set(status) | skip | drop
@@ -359,7 +391,8 @@ def main():
           ["};", "const int rc_table_len = %d;" % len(allf),
            "// hook points (`wrap`), in rc_hook_call's index order",
            "const uint64_t rc_hook_points[] = {"] + ["  0x%xull," % a for a in sorted(wrap)] + \
-          ["  0", "};", "const int rc_hook_npoints = %d;" % len(wrap), ""]
+          ["  0", "};", "const int rc_hook_npoints = %d;" % len(wrap)] + \
+          left_out_table("rc_left_out", "uint64_t", "ull", sorted(drop))
     ch.changed += write_if_changed(os.path.join(args.outdir, "table.c"), "\n".join(tab))
     # chunk membership for the manifest
     for a, v in status.items():

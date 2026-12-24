@@ -489,6 +489,28 @@ void rc32_hostfn_hook_add(rc32_hostfn_hook h) {
 // rc32_seh.c: a resume point of a live generated frame (does not return when it is one)
 void rc32_resume_try(rc_ctx *c, uint32_t g);
 
+__attribute__((weak)) int rc32_left_out(uint32_t g) {  // the game's table.c has its own (rc32.h)
+  (void)g;
+  return 0;
+}
+void (*rc32_end_run)(int code);
+
+_Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g) {
+  int left = rc32_left_out(g);
+  if (left == 1 || (left == 2 && image_at(g))) {
+    // nothing was found to reach it, and something did: the log says what, for the list to be put right, and the run
+    // ends as at an exit
+    uint32_t from;
+    memcpy(&from, rc_mem + (uint32_t)c->r[4], 4);
+    fprintf(stderr, "rc32: the game went to 0x%x (its caller returns to 0x%x), which this build leaves out: %s. The game "
+            "ends here. Please report this line. RS_BUILD_ONLINE=1 at the setup builds all of the game's code.\n", g, from,
+            left == 1 ? "a function of the old online services (tools/targets: drops.map)"
+                      : "nothing in the game was found to refer to it");
+    if (rc32_end_run) rc32_end_run(1);
+  }
+  rc_fail(what, g);
+}
+
 void rc32_icall(rc_ctx *c, uint32_t g) {
   if (__builtin_expect(rc32_icall_trace != 0, 0)) rc32_icall_trace(c, g);
   rc_fn f = rc32_lookup(g);
@@ -510,7 +532,7 @@ void rc32_icall(rc_ctx *c, uint32_t g) {
   for (int k = 0; k < n; k++)
     if (hooks[k](c, g)) return;
   rc32_resume_try(c, g);
-  rc_fail("call of an address that is no translated function", g);
+  rc32_no_function(c, "call of an address that is no translated function", g);
 }
 
 __attribute__((weak)) uint64_t rc32_rdtsc(void) { return mach_absolute_time(); }

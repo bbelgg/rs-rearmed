@@ -4,7 +4,10 @@
     tools/targets/<id>/target.toml   image identity, front end, ABI, image layout
     tools/targets/<id>/symbols.map   NAME ADDRESS CONVENTION PROTOTYPE   (functions and data the build touches)
     tools/targets/<id>/offsets.map   NAME OFFSET                         (struct fields native code reads)
-    tools/targets/<id>/drops.map     MODULE ADDRESS                      (dead code once MODULE replaces a library)
+    tools/targets/<id>/drops.map     MODULE ADDRESS...                   (dead code once MODULE replaces a library; a
+                                                                          MODULE without a list is a group by itself)
+    tools/targets/<id>/false_relocs.map  ADDRESS...                      (words of the image's relocation table that
+                                                                          are no addresses: a rebuilt one's guesses)
     tools/targets/<id>/edits.map     GROUP ADDRESS LEN:CHECK EDIT        (instructions a mod can switch to others)
     tools/targets/<id>/mids.map      NAME ADDRESS (VALUES) [-> CONT=ADDRESS, ...]   (mid points: hooks before an
                                                                           instruction inside a function)
@@ -76,7 +79,8 @@ class Target:
         self.symbols = {}      # name -> (addr, conv, proto)
         self.offsets = {}      # name -> int
         self.unsupported = {}  # name -> reason (symbols and offsets)
-        self.drops = []        # (module, addr)
+        self.drops = []        # (module, addr, "drop" or "empty": what gen_skip writes)
+        self.false_relocs = []  # words of the image's relocation table that are no addresses
         self.edits = []        # (group, addr, length, check, patches, where): parse_edit
         self.mids = {}         # name -> (addr, [(kind, name, loc, mem, off)], [(cont name, addr)])
         self.inner_unsupported = {}  # edit group or mid point -> reason
@@ -84,6 +88,7 @@ class Target:
         self._read_symbols()
         self._read_offsets()
         self._read_drops()
+        self._read_false_relocs()
         self._read_edits()
         self._read_mids()
 
@@ -138,8 +143,31 @@ class Target:
                 raise TargetError("%s: %s: %r is not an offset" % (where, p[0], p[1]))
 
     def _read_drops(self):
+        """`MODULE ADDRESS...`: functions left out. `MODULE empty ADDRESS...`: an empty function in each one's place."""
+        seen = {}
         for where, p in self._lines("drops.map"):
-            self.drops.append((p[0], int(p[1], 16)))
+            words = " ".join(p[1:]).split()
+            how = "empty" if words[:1] == ["empty"] else "drop"
+            words = words[how == "empty":]
+            if not IDENT.match(p[0]) or not words:
+                raise TargetError("%s: expected MODULE [empty] ADDRESS..." % where)
+            for w in words:
+                try:
+                    a = int(w, 16)
+                except ValueError:
+                    raise TargetError("%s: %r is not an address" % (where, w))
+                if a in seen:
+                    raise TargetError("%s: 0x%x is in the table already (%s)" % (where, a, seen[a]))
+                seen[a] = where
+                self.drops.append((p[0], a, how))
+
+    def _read_false_relocs(self):
+        for where, p in self._lines("false_relocs.map"):
+            for w in " ".join(p).split():
+                try:
+                    self.false_relocs.append(int(w, 16))
+                except ValueError:
+                    raise TargetError("%s: %r is not an address" % (where, w))
 
     def _read_edits(self):
         seen = {}
@@ -631,8 +659,9 @@ def gen_runtime_c(t, lists):
 
 
 def gen_skip(t, lists, wraps=None):
-    """{module: text} of gen_image.py and gen_image_pe.py --skip files: the override modules, `drop` lines, hooks
-    (`wrap`). A name its list marks `wrap` (name_lists' wraps) is an `ADDR wrap` line, which is gen_image_pe.py's:
+    """{module: text} of gen_image.py and gen_image_pe.py --skip files: the override modules, with their `drop` and
+    `empty` lines, a file for each group of drops.map that has no list (dead code no module replaces: `online_code`),
+    hooks (`wrap`). A name its list marks `wrap` (name_lists' wraps) is an `ADDR wrap` line, which is gen_image_pe.py's:
     gen_image.py reads `ADDR wrap` as a hook point and would make an F_ of its own beside the module's. So a module
     with such marks has a skip file on a win32 target only."""
     out = {}
@@ -645,8 +674,12 @@ def gen_skip(t, lists, wraps=None):
                 continue
             lines = ["%x%s" % (a, " wrap" if n in marked else "") for n, a in ((n, t.addr(n)) for n in names)
                      if a is not None]
-            lines += ["%x drop" % a for m, a in t.drops if m == mod]
             out[mod] = lines
+    for m, a, how in t.drops:
+        if "overrides/" + m not in lists:
+            out.setdefault(m, [])
+        if m in out:     # (not a module that has no skip file on this target)
+            out[m].append("%x %s" % (a, how))
     out["hooks"] = ["%x wrap" % a for a in (t.addr(n) for n in lists.get("hooks", [])) if a is not None]
     for mod, names in out.items():
         out[mod] = "# generated by tools/targets/targets.py (target %s): module %s\n" % (t.id, mod) + \

@@ -29,6 +29,14 @@ extern rc_image_stats rc_stats;
 int rc_image_inits(const uint64_t **list);
 int rc_image_terms(const uint64_t **list);
 
+// What the translation leaves out (build/gen_image.py), from its table.c: 1 for a function of the target's list of dead
+// code (--skip's `drop`: tools/targets/<id>/drops.map).
+int rc_left_out(uint64_t a);
+// There is no translated function at a, an image address that was called: one the translation leaves out is named in the
+// log, and the run ended with rc_end_run(1) where the program has set it (its exit); anything else fails (rc_fail).
+_Noreturn void rc_no_function(uint64_t a);
+extern void (*rc_end_run)(int code);
+
 // --- threads (rc_thread.c)
 typedef struct rc_jmp_table rc_jmp_table;
 typedef struct rc_thread {

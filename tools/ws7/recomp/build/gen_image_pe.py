@@ -8,7 +8,17 @@ Usage: venv/bin/python -I gen_image_pe.py IMAGE OUTDIR [options]
   --skip FILE       addresses (hex, one per line) an override module defines F_<addr> for. A
                     line `ADDR wrap`: the function is still translated, as W_<addr>, and the
                     override module's F_<addr> (which every call and rc32_table reach) runs
-                    native code around it and calls W_<addr> for the original
+                    native code around it and calls W_<addr> for the original. A line `ADDR
+                    drop`: dead code, left out: not translated, and not in rc32_table. A call of it
+                    through a pointer ends the run with a line that names it (runtime/rc32_image.c).
+                    One that translated code calls or jumps to directly isn't dead: it is translated
+                    after all, and what it calls. A line `ADDR empty`: a function that only returns
+                    stands in its place, for a start-up function of code that is left out. `wrap`,
+                    `drop` and `empty` are for the main image
+  --no-gaps         code that nothing refers to is not translated: xlat/x86_32.py's find_functions
+                    without its last pass. What the target's tables name is looked at all the same,
+                    and the words of the image's relocation table that they know for no addresses
+                    (false_relocs.map) are not taken for any
   --target ID       the hook points of tools/targets/ID (names/hooks.list; main image only): each
                     is translated as W_<addr>, and table.c defines F_<addr>, which runs the hooks
                     registered at run time around it (runtime/rc_hook.h). On a function --skip
@@ -71,10 +81,10 @@ _tr = None
 
 
 def _init(img, funcs, resume, flag_callees, data_code, wrappers, prefix="", inline_interlocked=False, inner=None,
-          hooks=()):
+          hooks=(), not_relocs=()):
     global _tr
     from xlat.x86_32 import Translator32
-    _tr = Translator32(img, functions=funcs, wrappers=wrappers)
+    _tr = Translator32(img, functions=funcs, wrappers=wrappers, not_relocs=not_relocs)
     _tr.set_inner(*(inner or ({}, {})))
     _tr.thunk_prefix = prefix + "I_"
     _tr.inline_interlocked = inline_interlocked
@@ -165,6 +175,21 @@ def check_inner(inner, placed, tables):
         sys.exit("gen_image_pe.py: the target's edits and mid points:\n  " + "\n  ".join(bad))
 
 
+def known_code(target):
+    """What the target's tables say of its code, for a discovery that does not guess (--no-gaps): every function they
+    name, which native code and mods call, hook or replace; and the words of the image's relocation table that are no
+    addresses."""
+    sys.path.insert(0, os.path.join(RECOMP, "..", "..", "targets"))
+    import targets
+    t = targets.Target(target)
+    return sorted({a for a, conv, _ in t.symbols.values() if conv not in ("data", "code")}), t.false_relocs
+
+
+def some(addrs, n=5):
+    """(0x1, 0x2, ...): the first few of a list of addresses, for a line of the log."""
+    return " (%s%s)" % (", ".join("0x%x" % a for a in addrs[:n]), ", ..." if len(addrs) > n else "") if addrs else ""
+
+
 def hook_points(target):
     """The hook points of a target (tools/targets), sorted: rc_hook_call's index order."""
     sys.path.insert(0, os.path.join(RECOMP, "..", "..", "targets"))
@@ -185,6 +210,13 @@ def check_hook_prototypes(target, conv):
         if abi and abi["pops"] >= 0 and code is not None and abi["pops"] != code:
             print("warning: hook point %s: its prototype has %d bytes of arguments, its code removes %d"
                   % (n, abi["pops"], code), file=sys.stderr)
+
+
+def empty_text(a):
+    """An empty function in the place of the one at a (cdecl, no arguments: a start-up function): it returns."""
+    return ("// 0x%x: nothing stands in its place (--skip: empty)\n"
+            "void F_%x(rc_ctx *c) { c->ret_to = *(uint32_t *)(rc_mem + (uint32_t)c->r[4]); "
+            "c->r[4] = (uint32_t)(c->r[4] + 4); }\n" % (a, a))
 
 
 def hook_table(hooks, native, conv):
@@ -240,6 +272,7 @@ def main():
     ap.add_argument("--module", default=None)
     ap.add_argument("--target", default=None)
     ap.add_argument("--inner", default=None)
+    ap.add_argument("--no-gaps", dest="gaps", action="store_false")
     args = ap.parse_args()
     if args.module is not None and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", args.module):
         ap.error("--module: a C identifier")
@@ -257,7 +290,8 @@ def main():
         os.environ["RC_TARGET"] = args.target    # xlat/relaxed.py reads the target's functions when it is imported
     from xlat.x86_32 import Translator32, read_wrappers
     wrappers = read_wrappers(args.wrappers) if args.wrappers else None
-    tr = Translator32(args.image, wrappers=wrappers)
+    seeds, not_relocs = ((), ()) if args.gaps or not args.target else known_code(args.target)
+    tr = Translator32(args.image, wrappers=wrappers, gaps=args.gaps, seeds=seeds, not_relocs=not_relocs)
     starts = list(tr.fsorted)
     resume = {f: v for f, v in tr.resume.items()}
     flag_callees = set(tr.flag_callees)
@@ -267,22 +301,28 @@ def main():
     slots = tr.import_slots()
     exports = dict(tr.img.exports)
     del tr
-    skip, wrap = set(), set()
+    skip, wrap, drop, empty = set(), set(), set(), set()
     for p in args.skip:
-        skip |= G.read_addrs(p, None, wrap)
+        skip |= G.read_addrs(p, drop, wrap, empty)
     skip -= wrap
-    if wrap and P:
-        ap.error("--skip: `wrap` lines are for the main image only (not with --module)")
+    if (wrap or drop or empty) and P:
+        ap.error("--skip: `wrap`, `drop` and `empty` lines are for the main image only (not with --module)")
+    for h in sorted((drop | empty) & (skip | wrap)):
+        ap.error("--skip: 0x%x is left out and overridden" % h)
     hooks = hook_points(args.target) if args.target else []
     if hooks and P:
         ap.error("--target: hook points are for the main image only (not with --module)")
     for h in hooks:
         if h not in starts:
             ap.error("--target: hook point 0x%x is not a function start of this image" % h)
+        if h in drop or h in empty:
+            ap.error("--skip: hook point 0x%x is left out" % h)
+    strays = sorted((drop | empty) - set(starts))   # (another image than the tables': left alone, and counted below)
+    drop -= set(strays)
+    empty -= set(strays)
     native = (skip | wrap) & set(hooks)     # the override module's N_<addr> is the function
     wrap |= set(hooks) - skip
-    todo = [f for f in starts if f not in skip]
-    batches = [todo[i:i + args.batch] for i in range(0, len(todo), args.batch)]
+    todo = [f for f in starts if f not in skip and f not in drop and f not in empty]
     ch = G.Chunker(args.outdir, args.chunk_insns, [(0, 1 << 32)], set(), wrap)   # every function: RC_MO_TSO
     status, callees, used = {}, set(), set()
     conv = {}
@@ -305,26 +345,34 @@ def main():
         d = json.load(open(args.inner))
         inner = ({e[0]: (e[1],) + targets.parse_edit(e[2], e[3], "edit %x" % e[0]) + ("edit %x" % e[0],)
                   for e in d.get("edits", [])}, {m[0]: (m[1], m[2], m[3]) for m in d.get("mids", [])})
-    placed, table_errors = set(), []
+    placed, table_errors, back = set(), [], []
     with mp.Pool(args.jobs, _init, (args.image, starts, resume, flag_callees, data_code, wrappers, P,
-                                    bool(args.target), inner, set(hooks) | skip | wrap)) as pool:
-        done = 0
-        for res in pool.imap(_work, batches):
-            for a, st, reason, n, text, cs, us, info, ins in res:
-                placed.update(ins)
-                if st == "table":
-                    table_errors.append(reason)
-                    st = "stub"
-                place(a, st, reason, n, text)
-                callees.update(cs)
-                used.update(us)
-                if info:
-                    conv[a] = info
-            done += len(res)
-            # progress as gen_image.py prints it (the installer reads "  N/M functions")
-            if (done // args.batch) % 50 == 0 or done == len(todo):
-                print("  %d/%d functions, %.0fs" % (done, len(todo), time.time() - t0), file=sys.stderr, flush=True)
+                                    bool(args.target), inner, set(hooks) | skip | wrap, not_relocs)) as pool:
+        done, total = 0, len(todo)
+        while todo:
+            for res in pool.imap(_work, [todo[i:i + args.batch] for i in range(0, len(todo), args.batch)]):
+                for a, st, reason, n, text, cs, us, info, ins in res:
+                    placed.update(ins)
+                    if st == "table":
+                        table_errors.append(reason)
+                        st = "stub"
+                    place(a, st, reason, n, text)
+                    callees.update(cs)
+                    used.update(us)
+                    if info:
+                        conv[a] = info
+                done += len(res)
+                # progress as gen_image.py prints it (the installer reads "  N/M functions")
+                if (done // args.batch) % 50 == 0 or done == total:
+                    print("  %d/%d functions, %.0fs" % (done, total, time.time() - t0), file=sys.stderr, flush=True)
+            # what is left out and translated code calls all the same: not dead, and translated now
+            todo = sorted(callees & drop)
+            drop -= set(todo)
+            back += todo
+            total += len(todo)
     check_inner(inner, placed, table_errors)
+    for a in sorted(empty):
+        place(a, "empty", "", 1, empty_text(a))
     known = set(status) | skip
     for t in sorted(callees - known):
         place(t, "stub", "callee 0x%x is not a function start" % t, 1, None)
@@ -347,7 +395,9 @@ def main():
         ["extern const rc32_import %src32_imports[];" % P, "extern const int %src32_imports_len;" % P] +
         (["void rc32_import_call(rc_ctx *c, int k);"] if not P else []) +
         ['rc32_module %src32_mod = {"%s", %src32_table, &%src32_table_len, %src32_imports, &%src32_imports_len, %s, 0};'
-         % (P, args.module or "", P, P, P, P, "0" if P else "rc32_import_call"), ""] + hook_table(hooks, native, conv)))
+         % (P, args.module or "", P, P, P, P, "0" if P else "rc32_import_call"), ""] +
+        ([] if P else G.left_out_table("rc32_left_out", "uint32_t", "u", sorted(drop), "0" if args.gaps else "2")) +
+        hook_table(hooks, native, conv)))
     w(os.path.join(args.outdir, "imports.c"), "\n".join(
         [PRELUDE.rstrip("\n"), "extern rc32_module %src32_mod;" % P] +
         ["void %sI_%x(rc_ctx *c) { rc32_import_thunk(c, &%src32_mod, %d); }  // %s" % (P, s, P, k, imports[s])
@@ -369,11 +419,16 @@ def main():
            "instructions": sum(v[2] for v in status.values() if v[0] == "ok"),
            "discovery": disc, "conventions": dict(convs), "imports": len(slots), "imports_called": len(used),
            "exports": len(exports), "chunks": len(ch.chunks), "gen_seconds": round(time.time() - t0, 1),
+           "dropped": len(drop), "taken_back": ["%x" % a for a in back], "not_starts": ["%x" % a for a in strays],
            "stub_reasons": reasons.most_common(60),
            "per_function": {"%x" % a: v + [conv.get(a)] for a, v in sorted(status.items())}}
     json.dump(man, open(os.path.join(args.outdir, "manifest.json"), "w"), indent=0)
     if hooks:
         check_hook_prototypes(args.target, conv)
+    if drop or empty or back or strays:
+        print("left out: %d functions, and %d with an empty one in their place; %d on the list translated after all, as "
+              "translated code calls them%s; %d are no functions of this image%s"
+              % (len(drop), len(empty), len(back), some(back), len(strays), some(strays)))
     print("generated %d functions (%s) in %d TUs, %.1fs; discovery %s; conventions %s"
           % (len(allf), dict(cnt), len(ch.chunks), time.time() - t0, disc, dict(convs)))
 

@@ -138,6 +138,15 @@ rc_fn rc32_lookup(uint32_t g);
 // translated function, an import's cell (return address popped, then its thunk), a host
 // function a hook claims (rc32_hostfn_hook_add), else rc_fail.
 void rc32_icall(rc_ctx *c, uint32_t g);
+// What the translation leaves out (build/gen_image_pe.py), from the game's table.c: 1 when g is a function on the target's
+// list of dead code (--skip's `drop`: tools/targets/<id>/drops.map), 2 for any other address when code nothing refers to
+// is left out as well (--no-gaps), else 0.
+int rc32_left_out(uint32_t g);
+// There is no translated function at g, which was called or jumped to (the caller's return address is at guest esp):
+// a function the translation leaves out is named in the log, and the run ended with rc32_end_run(1) where the program
+// has set it (its exit); anything else fails with what (rc_fail).
+_Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g);
+extern void (*rc32_end_run)(int code);
 // rc32_lookup's cache (rc32_image.c), and an indirect call through it at the call site: a branch of its own for each
 // site for the predictor, where rc32_icall has one for all of them. Whatever isn't a hit goes to rc32_icall.
 #define RC32_LOOKUP_BITS 16

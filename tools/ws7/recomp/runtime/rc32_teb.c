@@ -141,6 +141,12 @@ void rc32_thread_end(void) {
   free(t);
 }
 
+// rc32_image.c's, which knows the images; without it (a test with a table of its own) there is nothing to say
+__attribute__((weak)) _Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g) {
+  (void)c;
+  rc_fail(what, g);
+}
+
 uint32_t rc32_call(rc_ctx *c, uint32_t g, const uint32_t *args, int nargs, uint32_t ecx,
                    uint32_t edx, uint32_t *hi) {
   uint64_t esp = c->r[4];
@@ -153,7 +159,7 @@ uint32_t rc32_call(rc_ctx *c, uint32_t g, const uint32_t *args, int nargs, uint3
   c->r[1] = ecx;
   c->r[2] = edx;
   rc_fn f = rc32_lookup(g);
-  if (!f) rc_fail("rc32_call: no translated function", g);
+  if (!f) rc32_no_function(c, "rc32_call: no translated function", g);
   uint32_t ret_to = c->ret_to;  // guest code above is waiting for its own (an import called it, RtlUnwind)
   c->ret_to = 0;
   f(c);

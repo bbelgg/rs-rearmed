@@ -152,7 +152,7 @@ void rc_unwind_end(rc_ctx **pc) { rc_unwind_sync(*pc, pc); }
 __attribute__((noinline)) void rc_call_guest_regs(uint64_t fn, const uint64_t gi[6], int ng, const uint64_t dv[8],
                                                   int nd, const uint64_t *stk, int ns, uint64_t out[4]) {
   rc_fn f = rc_lookup(fn);
-  if (!f) rc_fail("native call into untranslated guest code", fn - rc_slide);
+  if (!f) rc_no_function(fn - rc_slide);
   rc_thread *t = rc_thread_self();
   rc_ctx *c = &t->ctx;
   uint64_t fp = (uint64_t)__builtin_frame_address(0);

@@ -636,6 +636,42 @@ class BadNumbers(Tree, unittest.TestCase):
         self.write("win-x86/offsets.map", "fld 0x10 0x14  a comment that lost its mark\n")
         self.assertIn("win-x86/offsets.map:1: fld: expected NAME OFFSET", "\n".join(self.errs()))
 
+    def test_what_is_left_out(self):
+        """drops.map: a module's dead code goes to its skip file, a group without a list has one of its own."""
+        self.write("win-x86/symbols.map", "f_one 0x401000 cdecl -\nf_two 0x401010 cdecl -\n"
+                                          "frame 0x401020 thiscall -\nglob 0x500000 data int\n")
+        self.write("win-x86/drops.map", "# dead code\nm 0x402000\nonline_code 0x403000 0x403010  # two\n"
+                                        "online_code empty 0x404000\nonline_code 0x403020 0x403030 0x403040 0x403050\n")
+        self.assertEqual(self.errs(), [])
+        t = targets.Target("win-x86", self.base)
+        self.assertEqual(t.drops[:4], [("m", 0x402000, "drop"), ("online_code", 0x403000, "drop"),
+                                       ("online_code", 0x403010, "drop"), ("online_code", 0x404000, "empty")])
+        skip = targets.gen_skip(t, targets.name_lists(self.base))
+        self.assertEqual(skip["m"].split("\n")[1:], ["401000", "401010", "402000 drop", ""])
+        self.assertEqual(skip["online_code"].split("\n")[1:],
+                         ["403000 drop", "403010 drop", "404000 empty", "403020 drop", "403030 drop", "403040 drop",
+                          "403050 drop", ""])
+        self.assertNotIn("online_code", targets.gen_skip(targets.Target("mac-x64", self.base), targets.name_lists(self.base)))
+        for text, want in (("online_code\n", "expected MODULE [empty] ADDRESS"), ("online_code empty\n", "expected MODULE"),
+                           ("online_code 0x40300g\n", "'0x40300g' is not an address"),
+                           ("online_code 0x403000\nm 0x403000\n", "0x403000 is in the table already (win-x86/drops.map:1)"),
+                           # what has a name: overridden or hooked in any group, or just named in one nothing replaces
+                           ("m 0x401020\n", "drops.map leaves out frame (m 0x401020)"),
+                           ("online_code 0x401010\n", "drops.map leaves out f_two (online_code 0x401010)"),
+                           ("online_code empty 0x500000\n", "drops.map leaves out glob")):
+            self.write("win-x86/drops.map", text)
+            self.assertIn(want, "\n".join(self.errs()))
+        self.write("win-x86/drops.map", "m 0x500000\n")   # a module's own dead code can have a name (the tests' use)
+        self.assertEqual(self.errs(), [])
+
+    def test_words_that_are_no_addresses(self):
+        """false_relocs.map: several a line, and nothing where a target has none."""
+        self.assertEqual(targets.Target("win-x86", self.base).false_relocs, [])
+        self.write("win-x86/false_relocs.map", "# words of its data\n0x500010 0x500014\n0x500020  # one more\n")
+        self.assertEqual(targets.Target("win-x86", self.base).false_relocs, [0x500010, 0x500014, 0x500020])
+        self.write("win-x86/false_relocs.map", "0x500010 five\n")
+        self.assertIn("win-x86/false_relocs.map:1: 'five' is not an address", "\n".join(self.errs()))
+
     def test_a_skip_file_no_longer_made_goes(self):
         self.write("win-x86/symbols.map", "f_one 0x401000 cdecl -\nf_two 0x401010 cdecl -\n"
                                           "frame 0x401020 thiscall -\nglob 0x500000 data int\n")

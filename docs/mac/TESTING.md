@@ -164,6 +164,7 @@ The tests by area. "Shared" means Learn & Play uses the same test.
     mods.
 - **Edits and mid points**: `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`).
   See [The recompiler](#the-recompiler).
+- **What the translation leaves out**: `recomp.drop64` (`tools/ws7/recomp/test/x64/dropcases.py`), the same way.
 - **A library beside the image**: `recomp.library` (`tools/ws7/recomp/library/test_library.py`). It is arm64 Linux's
   alone ([the recompiler's tests](../recompiler/README.md#tests)). Here it tests the translation, and what it refuses.
 - **Guitar input**: `audio.input` (`shims/coreaudio/test`). Shared. On made-up buffers: `guitar-input.ini` and the
@@ -269,6 +270,9 @@ test is in [Windows testing](../windows/TESTING.md#the-recompiler). For this edi
   They test the 64-bit front end's edits and mid points (`xlat/inner.py`, `rc_mid.h`) on a made-up x86-64 Mach-O.
   Edited code runs against Unicorn with the switches off and on. Mid point hooks are checked against answers. Bad
   tables are refused. It skips without Capstone and Unicorn. Learn & Play's counterpart is `test/x86/innercases.py`.
+- **What the translation leaves out** (`recomp.drop64`, or `python -m test.x64.dropcases --out DIR`): a function that is
+  dropped, one that is empty, and what a call of the dropped one says, on a made-up Mach-O
+  ([the recompiler's tests](../recompiler/README.md#tests)). Learn & Play's counterpart is `test/x86/dropcases.py`.
 - **The Mach-O's tables**: `python3 tools/ws7/vtables/test_macho.py`, with `RC_IMAGE` set to the decrypted image for its
   part on the game. It holds the reader the translator uses off the Mac line for line to Xcode's `objdump --macho` and
   `nm -U` ([the recompiler's tests](../recompiler/README.md#tests)). Until it has passed here with the image, the Mac's

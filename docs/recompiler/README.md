@@ -60,7 +60,8 @@ are in [tools/targets/README.md](../../tools/targets/README.md).
   a `CRITICAL_SECTION`. The Mac's is `path_table_lock`, a pthread mutex.
 - **What each build leaves out of translation is a table too.** An override module's functions are a list of names
   (`names/overrides/<module>.list`). `gen` writes the generator's skip file from it, with the target's addresses.
-  There is one per module of the Mac build, and `win32.list` for Learn & Play's built-in fixes.
+  There is one per module of the Mac build, and `win32.list` for Learn & Play's built-in fixes. The code nothing
+  reaches is in each target's `drops.map` ([Functions left out](#functions-left-out)).
 - **`tools/targets/check.py`** (ctest `targets.check`) keeps the lists, the maps and the code in step, Learn & Play's
   own sources included ([what it fails on](../../tools/targets/README.md#adding-a-game-function-global-or-field)).
 
@@ -313,14 +314,33 @@ The 32-bit runtime overrides an export of a translated DLL by name (`rc32_overri
 used for msvcr100's math. It replaces virtual methods by writing host thunk cells into game vtables, which the
 online layer uses.
 
+### Functions left out
+
+A quarter of Learn & Play's code and a tenth of the Mac game's is code the game can't reach. Most of it is the old
+online services: Quazal Rendez-Vous, UbiServices, and the OpenSSL, cURL, zlib and cJSON they bring. The offline
+layer answers the game's calls before they get there. Both generators can leave such functions out, by a list of
+addresses (`tools/targets/<target>/drops.map`, [its form](../../tools/targets/README.md#functions-left-out)).
+
+- **`ADDR drop`** in a skip file: no C for the function, and no place in the table of addresses.
+- **`ADDR empty`**: a function that only returns. It is for a start-up function, without arguments, of a library left
+  out: the game's list of initializers still calls it, and it has nothing left to do.
+- **A dropped function that is reached all the same** ends the run, not by jumping into nothing. The log has its address
+  (`… which this build leaves out`), and in the 32-bit runtime the caller's. The program then ends as at its own exit,
+  where it has set one (`rc_end_run`, `rc32_end_run`). The generator writes the list into `table.c` for that
+  (`rc_left_out`, `rc32_left_out`).
+- **The list can't break the C.** If translated code calls a listed function directly, the 32-bit generator translates
+  it after all and says so. The 64-bit one leaves an undefined name, which the build's link stops at. A function that
+  has a name in the tables is refused: an override module, a hook point or a mod may need it.
+
 ## The 64-bit front end (Mac)
 
 `gen_image.py IMAGE OUT [--skip FILE]... [--o1 FILE] [--tso-ranges FILE] [--only LO-HI] [--target T]` translates every
 function start in `__text`.
 
 - `--skip FILE` (repeatable) names the functions not to translate. A line `ADDR` means an override module provides
-  `F_ADDR`, which stays in `rc_table`. `ADDR drop` is dead code of a replaced library: not generated and not in the
-  table. `ADDR wrap` makes a hook point: `W_ADDR`, with a generated `F_ADDR` that runs the hooks.
+  `F_ADDR`, which stays in `rc_table`. `ADDR drop` and `ADDR empty` leave a function out
+  ([Functions left out](#functions-left-out)). `ADDR wrap` makes a hook point: `W_ADDR`, with a generated `F_ADDR` that
+  runs the hooks.
 - `--o1 FILE` compiles the listed functions alone at `-O1`.
 
 Memory ordering: x86 is TSO and arm64 is not. So translation units get `-DRC_MO_TSO`, and their memory accesses are
@@ -354,13 +374,16 @@ counterpart of the 32-bit front end's [several images](#pe-images-several-per-pr
 
 ## The 32-bit front end (Windows)
 
-`gen_image_pe.py IMAGE OUT [--jobs N] [--wrappers TSV] [--module NAME] [--skip FILE] [--target ID] [--opt -O2]`.
+`gen_image_pe.py IMAGE OUT [--jobs N] [--wrappers TSV] [--module NAME] [--skip FILE]... [--no-gaps] [--target ID]
+[--opt -O2]`.
 
 A `--skip` line `ADDR` is an override, as on the Mac. A line `ADDR wrap` keeps the function translated, as
 `W_<addr>`. The override module's `F_<addr>`, which every call and `rc32_table` reach, runs native code and calls
 `W_<addr>` for the original. Wrapping works in the main image only. The game's skip file is generated, as the Mac's
 are: `skip/win32.skip`, from `names/overrides/win32.list` and its `wrap` marks
-([tools/targets](../../tools/targets/README.md#in-a-build)).
+([tools/targets](../../tools/targets/README.md#in-a-build)). `ADDR drop` and `ADDR empty` leave a function of the main
+image out ([Functions left out](#functions-left-out)), and `--no-gaps` what nothing refers to
+([below](#pe-images-several-per-process)).
 
 `--target ID` makes the target's hook points, edits and mid points, in the main image only. A hook point that is also
 an override is `N_<addr>` in the override module, and the hooks run around that.
@@ -527,6 +550,20 @@ the entry, the exports, the TLS callbacks and the SafeSEH handlers. It then foll
 pointers, and the gaps between functions. Relocated code pointers are relocated words in code sections, except the
 entries of indexed tables. Pieces that decode to instructions MSVC never emits are rejected.
 
+The gaps are a guess about code that nothing refers to. `--no-gaps` leaves them out, for an image whose relocation table
+has every address. What the target's tables name is then translated too, as native code or a mod may call it.
+
+- In Learn & Play, almost every gap was the padding before a loop, and the "function" there the rest of the one around
+  it.
+- Microsoft's DLLs keep their vtables among the code. A vtable can lie right behind a jump table, or in data that
+  decoded as code, and the gaps were how its functions were found. Without them, each relocated word that leads to code
+  no function has is followed. In the five DLLs that leaves no pointer into a gap (compared with the discovery that has
+  the gaps).
+- With `--target`, `--no-gaps` also takes the words of `tools/targets/<target>/false_relocs.map` out of the relocation
+  table. Learn & Play's table is rebuilt, and 2,038 of its words only look like addresses. No byte of the image changes.
+- A call of an address without a function then says so in the log and ends the run, as with
+  [functions left out](#functions-left-out).
+
 Several images share one process (`runtime/rc32_image.c`):
 
 - Each image is generated as its own tree. `--module NAME` prefixes its globals (`NAME_rc32_mod`, `NAME_I_<slot>`).
@@ -631,6 +668,14 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   on a copy with the new bytes, or, where the length changes, against a twin function written with the edited
   instructions. Its runner is built as the Mac build compiles: with every register through `rc_ctx` at calls, and
   with `RC_ABI_TRUST`.
+- **What is left out.** `test/x86/dropcases.py` and `test/x64/dropcases.py` (release suites `drop32` and `drop64`, ctest
+  `recomp.drop64`) build a small PE and a small Mach-O, and translate each whole and without some functions.
+  - What is left is the same C and gives the same results. An empty start-up function returns.
+  - A call of a dropped function through a pointer writes the line that names it, and ends the run by the program's own
+    exit. Without one it fails, as a call of no function does.
+  - 32-bit only: a listed function that translated code calls directly is translated after all. `--no-gaps` drops what
+    nothing refers to and keeps what a table names, and a listed address that is no function, or is overridden, is
+    refused or left alone.
 - **A library beside the image, 64-bit**: `library/test_library.py` (ctest `recomp.library`, release suite `library`).
   It builds a small Mach-O library, translates it, and checks what is written and what is refused. On Linux, on either
   CPU, it also compiles the result with `rc_image.c` and `$CC`, and runs it (`library/library_run.c`). The run covers

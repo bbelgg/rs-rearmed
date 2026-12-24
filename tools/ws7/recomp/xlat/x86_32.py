@@ -219,8 +219,9 @@ class Translator32(X87Mixin, core.Translator):
     code_in_data = True
     in_edit = inlining = False
 
-    def __init__(self, image_path, functions=None, wrappers=None):
+    def __init__(self, image_path, functions=None, wrappers=None, gaps=True, seeds=(), not_relocs=()):
         self.img = Image(image_path)
+        self.img.relocs.difference_update(not_relocs)   # words its relocation table has that are no addresses
         self.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
         self.md.detail = True
         self.code = sorted(self.img.code_ranges())
@@ -248,6 +249,7 @@ class Translator32(X87Mixin, core.Translator):
         self.keep_calls = set()          # functions always called, never inlined at a call site: the hook points
         self._stack_checks = {}
         self._inline = {}                # function -> its body for a call site, or None (inline_body)
+        self.gaps, self.more_seeds = gaps, seeds   # find_functions: its last pass, and starts to look at besides
         self.set_wrappers(wrappers or ())
         if functions is None:
             functions = self.find_functions()
@@ -1224,6 +1226,13 @@ class Translator32(X87Mixin, core.Translator):
         inside a known function's body from outside it, other than a jump table's, is a
         resume point of that function (scope-table handlers, catch continuations).
 
+        The last pass is a guess about code nothing refers to: no call, no jump and no pointer
+        leads there. In MSVC's code that is mostly the alignment before a loop (a `jmp` over
+        `lea ecx, [ecx]`), taken for a function that is the rest of the one around it, and
+        functions whose callers have them in place. gaps False (gen_image_pe.py --no-gaps)
+        leaves it out. It is for an image whose relocations are all known; more_seeds are then
+        the starts that something else than the image's own code calls (the target's names).
+
         A direct call target in a non-executable section (code_in_data) is decoded as a
         function too, and kept unless it decodes to an instruction compiled code never has (the
         gap rule); so is the target of a jump into such a section that made a function fail.
@@ -1236,6 +1245,7 @@ class Translator32(X87Mixin, core.Translator):
         if img.tls:
             seeds |= {a for a in img.tls["callbacks"] if img.is_code(a)}
         seeds |= {a for a in img.safeseh if img.is_code(a)}
+        seeds |= {a for a in self.more_seeds if img.is_code(a)}
         funcs = {}       # start -> Found or None (failed)
         owner = {}       # instruction address -> function
         cover = Cover(img.base, img.size_of_image + 0x1000)
@@ -1345,6 +1355,10 @@ class Translator32(X87Mixin, core.Translator):
                                 o.type == x86.X86_OP_IMM and (o.imm & M32) == v for o in i.operands) \
                                 and x86.X86_GRP_JUMP not in i.groups and i.mnemonic != "call":
                             self._ptr_cands.add(v)
+                        elif not self.gaps and v is not None and img.is_code(v) and not any(
+                                (o.type == x86.X86_OP_IMM and (o.imm & M32) == v) or
+                                (o.type == x86.X86_OP_MEM and (o.mem.disp & M32) == v) for o in i.operands):
+                            misread.add(v)   # the instruction hasn't that word: this is data that looked like code
                         k += 1
                     # an indexed table of words in code (`jmp [reg*4 + tab]`, `mov reg,
                     # [reg*4 + tab]`): a jump table, whose words are case labels
@@ -1359,6 +1373,7 @@ class Translator32(X87Mixin, core.Translator):
             return {w for t in tables for w in self.table_run(t)}
 
         self._ptr_cands = set()
+        misread = set()
         tables = set()
         self.seh_scopes()
         run(sorted(seeds))
@@ -1396,6 +1411,14 @@ class Translator32(X87Mixin, core.Translator):
                 # a jump target is code: not a strict start, which run skips once covered (a
                 # tail is: it was never entered, and the loop went on forever)
                 strict.difference_update(tails)
+            if not new and not self.gaps:
+                # what the last pass would find as it finds all that is left. A jump table's words are case labels of the
+                # function that jumps by it. But where the table ends isn't known, and a table of functions can follow
+                # it (a vtable in Microsoft's DLLs): the word that leads to code no function has is no label. And data
+                # can have been taken for code, a vtable in it (misread)
+                new = [v for v in sorted(({img.u32(r) for r in jt if r not in cover} | misread) - set(funcs)
+                                         - self.seh_targets) if v is not None and img.is_code(v) and v not in cover]
+                strict.update(new)
             if not new:
                 break
             run(new[::-1])
@@ -1416,7 +1439,7 @@ class Translator32(X87Mixin, core.Translator):
         for r in relocs:
             if r not in cover and img.is_code(r):
                 datain.update(range(r, r + 4))
-        for lo, hi in self.code:
+        for lo, hi in self.code if self.gaps else ():
             a = lo
             while a < hi:
                 if a in cover or a in datain or img.u8(a) in PADDING or img.u8(a) is None or img.u8(a) == 0:

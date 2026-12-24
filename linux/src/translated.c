@@ -285,6 +285,14 @@ static void on_fault(int sig, siginfo_t *si, void *ctx) {
   _exit(4);
 }
 
+// The end of a run that reached code the translation left out (rc_no_function, which has said so): as at an exit, with
+// no fault, and a status of its own beside on_fault's
+static void end_run(int code) {
+  (void)code;
+  fflush(NULL);
+  _exit(5);
+}
+
 static void watch_faults(void) {
   if (pipe2(g_peek, O_CLOEXEC | O_NONBLOCK)) g_peek[0] = g_peek[1] = -1;
   static uint8_t stack[1 << 16];  // its own: a stack that ran out is reported too
@@ -353,6 +361,7 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
   g_info.lo = rc_img_lo;
   note_code();
   note_bink(bink);
+  rc_end_run = end_run;
   g_ninits = rc_image_inits(&g_inits);
   g_info.ninits = g_ninits;
   watch_faults();

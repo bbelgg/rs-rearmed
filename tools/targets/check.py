@@ -13,6 +13,8 @@ Fails (exit 1) when
   - code built for one target alone (TARGET_SOURCES: Learn & Play's Win32 seam and built-in fixes) uses a name
     that target marks `unsupported`: it would not compile there;
   - a target's map has a name that no list has (stale), or a list has a name twice;
+  - drops.map leaves out a function that is overridden or hooked, or, in a group no module replaces (`online_code`), one
+    with any name: native code or a mod could call it;
   - a hook point of a target with another ABI has a prototype the runtime can't show a hook (targets.py hook_abi).
 So adding a game function to the build means: its name in names/, its address in every target.
 """
@@ -162,6 +164,14 @@ def check(base=targets.HERE, root=ROOT, scan_sources=True):
             errs.append("target %s: offsets.map has %s, which names/offsets.list does not have" % (t.id, n))
         for n in sorted(set(t.unsupported) - sym_names - off_names):
             errs.append("target %s: %s is marked unsupported but no list in names/ has it" % (t.id, n))
+        # what the translation leaves out: nothing somebody has a name for, unless a module stands in its place
+        at = {}
+        for n, (a, conv, _) in t.symbols.items():
+            at.setdefault(a, []).append(n)
+        for m, a, _ in t.drops:
+            for n in at.get(a, ()):
+                if n in func_names or "overrides/" + m not in lists:
+                    errs.append("target %s: drops.map leaves out %s (%s 0x%x)" % (t.id, n, m, a))
         # edit groups and mid points: each name has entries here or a reason it has none, and each entry a name
         groups = set(e[0] for e in t.edits)
         for g in lists.get("edits", []):

@@ -56,6 +56,9 @@ static void native_sret(rc_ctx *c, uint64_t fn, unsigned stack_off) {
   c->r[0] = res;
 }
 
+// rc_image.c's, which has the translation's table; a program without it (the seam's test) has nothing left out
+__attribute__((weak)) _Noreturn void rc_no_function(uint64_t a) { rc_fail("indirect call to untranslated code", a); }
+
 void rc_icall_native(rc_ctx *c, uint64_t host) {
   // The call pushed a return address: it is at rsp, and the first stack
   // argument at rsp+8.
@@ -70,7 +73,7 @@ void rc_icall_native(rc_ctx *c, uint64_t host) {
   uint64_t g = rc_tramp_guest_of(host);
   if (g) {  // a trampoline of a guest function (a handler the game gave away and got back): run it directly,
     rc_fn f = rc_lookup(g);  // with the guest's own convention (hidden pointer in rdi, no narrow-result fix-up)
-    if (!f) rc_fail("indirect call to untranslated code", g - rc_slide);
+    if (!f) rc_no_function(g - rc_slide);
     f(c);
     return;
   }

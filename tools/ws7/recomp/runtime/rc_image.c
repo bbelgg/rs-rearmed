@@ -67,6 +67,23 @@ _Noreturn void rc_fail(const char *what, uint64_t addr) {
   abort();
 }
 
+// What the translation leaves out: table.c's answer (gen_image.py --skip's `drop`). Without one (a test's table), nothing.
+__attribute__((weak)) int rc_left_out(uint64_t a) {
+  (void)a;
+  return 0;
+}
+void (*rc_end_run)(int code);
+
+_Noreturn void rc_no_function(uint64_t a) {
+  if (rc_left_out(a)) {
+    // nothing was found to reach it, and something did: the log says what, for the list to be put right
+    fprintf(stderr, "[rc] the game called 0x%llx, which this build leaves out: a function of a library that is replaced or "
+            "never used (tools/targets: drops.map). The game ends here. Please report this line.\n", (unsigned long long)a);
+    if (rc_end_run) rc_end_run(1);
+  }
+  rc_fail("indirect call to untranslated code", a);
+}
+
 // Guest address -> translated function. Every indirect call and vtable dispatch goes through here.
 // Two read-only indexes over the sorted rc_table, built by rc_dispatch_init at image load (before any
 // guest code runs, so no locking or fences):
@@ -161,7 +178,7 @@ void rc_icall_slow(rc_ctx *c, uint64_t host) {
     return;
   }
   rc_fn f = ht_lookup(host - rc_slide);
-  if (!f) rc_fail("indirect call to untranslated code", host - rc_slide);
+  if (!f) rc_no_function(host - rc_slide);
   f(c);
 }
 

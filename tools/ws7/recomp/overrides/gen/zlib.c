@@ -11,6 +11,7 @@ void RC_FN(compress2)(rc_ctx *c) {
   const Bytef * p2 = (const Bytef *)(uintptr_t)OV_U64(a);
   uLong p3 = (uLong)OV_U64(a);
   int p4 = (int)OV_U64(a);
+  p4 = ov_zlib_save_level(p4);
   int r = compress2(p0, p1, p2, p3, p4);
   OV_RET_I32(c, r);
 }

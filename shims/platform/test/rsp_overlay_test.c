@@ -19,6 +19,16 @@
 #define GL_VERTEX_ARRAY_BINDING 0x85B5
 #endif
 
+// RS_MODS_TIME's two (runtime/rc_hook.c), which the overlay finds by name: each callback is counted for its mod
+#include "../../include/rs_mod_time.h"
+static const void *g_timed[8];
+static int g_ntimed;
+__attribute__((used, visibility("default"))) void rc_mod_call_begin(rc_mod_span *s) { s->at = 1; }
+__attribute__((used, visibility("default"))) void rc_mod_call_end(rc_mod_span *s, const void *fn) {
+  (void)s;
+  g_timed[g_ntimed++ % 8] = fn;
+}
+
 static int g_pass, g_fail;
 #define CHECK(cond, ...)                          \
   do {                                            \
@@ -308,6 +318,8 @@ int main(void) {
   rsp_overlay_run(W, H);
   check_game_state("after drawing");
   CHECK(g_calls == 1 && g_run2_calls == 1, "callbacks ran %d %d", g_calls, g_run2_calls);
+  CHECK(g_ntimed == 2 && g_timed[0] == (const void *)draw_cb && g_timed[1] == (const void *)empty_cb,
+        "each callback's time is counted for it (%d)", g_ntimed);
   CHECK(g_read_ok && g_read_pixels_ok, "read_pixels returned the image, top row first");
 
   // the window's pixels

@@ -673,6 +673,9 @@ steam_connection          # data: the connection with Steam
 steam_request_known       # (connection, number): there is such a request
 steam_request_answer      # (connection, number, string): its answer
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+dsp_third                 # data: the power a spectrum is raised to
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pool_refill           # (pool, thread's list): eight blocks more in the list
 efd_heap                  # data: the allocator's place

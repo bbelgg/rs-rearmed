@@ -679,8 +679,9 @@ picture hitch once a second.
 - **Its build.** `linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`. The AppImage carries that
   for the setup to link with the translated game (`lp-link.sh`, with ALSA's library). The sound servers' modules are
   found beside the program, as this program's are. This program's zlib-ng, encryption, LZMA decoder, libpng,
-  libjpeg-turbo, Vorbis decoder and Kiss FFT are in it too (all but zlib-ng's `compress2` not released). Beside it is
-  `lp-crt.o`, the game's C runtime (not released; [Learn & Play design](../windows/DESIGN.md#libraries)).
+  libjpeg-turbo, Vorbis decoder, Kiss FFT and PFFFT (for its note detection) are in it too (all but zlib-ng's
+  `compress2` not released). Beside it is `lp-crt.o`, the game's C runtime (not released; [Learn & Play
+  design](../windows/DESIGN.md#libraries)).
 
 ## Renderer
 

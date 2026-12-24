@@ -1,18 +1,19 @@
 #!/bin/sh
-# Build and run scene_compare and loops_compare on x86-64 or arm64 Linux: what of Learn & Play's engine is native
-# (win-x86/shims/win32_scene.c, win32_loops.c) against the game's own code, translated, on made-up inputs.
+# Build and run scene_compare, loops_compare and spectra_compare on x86-64 or arm64 Linux: what of Learn & Play's engine
+# is native (win-x86/shims/win32_scene.c, win32_loops.c, win32_spectrum.c) against the game's own code, translated, on
+# made-up inputs.
 #
 #   engine_compare.sh BUILD LINUX OUT [IMAGE DLLS [ROUNDS]]
 #     BUILD   an install's build of the game (<home>/learn-play/build/lp): game/obj and modules/*/obj have its libraries
 #     LINUX   build/linux of this tree, after make -C linux gl lp
 #     OUT     a folder for the programs
 #     IMAGE   the game's code image, DLLS the folder of Microsoft's DLLs, if any; default: BUILD/out's
-# env: CC, OBJCOPY; GAME_LIB: another translation of the game (libgame_rc.a); ONLY: one of the two; COMPARE_SEED
+# env: CC, OBJCOPY; GAME_LIB: another translation of the game (libgame_rc.a); ONLY: some of the three; COMPARE_SEED
 #
 # The translation has to have the functions both ways (W_, tools/targets/names/overrides/win32.list) and the loops'
 # points (names/mids.list): one made before they were in those lists doesn't link, or has nothing to compare.
 set -eu
-[ $# -ge 3 ] || { sed -n 2,14p "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n 2,15p "$0"; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 build=$(cd "$1" && pwd)
@@ -29,7 +30,7 @@ ${OBJCOPY:-objcopy} --redefine-sym main=lp_program_main "$linux/learn-play/lp-ho
 mods=
 for m in "$build"/modules/*/obj/libgame_rc.a; do [ ! -f "$m" ] || mods="$mods $m"; done
 [ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || mods="$mods $linux/learn-play/lp-crt.o"  # (else the program's, Wine's)
-for p in ${ONLY:-scene_compare loops_compare}; do
+for p in ${ONLY:-scene_compare loops_compare spectra_compare}; do
   $cc -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-comment -Wno-unused-function -fno-strict-aliasing \
     -pthread \
     -D_GNU_SOURCE -DRC_GUEST32 -I"$root/linux/compat" -include "$root/linux/compat/rs_linux.h" -I"$linux/lp/target" \
@@ -38,4 +39,4 @@ for p in ${ONLY:-scene_compare loops_compare}; do
     "${GAME_LIB:-$build/game/obj/libgame_rc.a}" $mods "$linux/pictures/lib/libpictures.a" \
     "$linux/zlib-ng/lib/libz.a" -Wl,-rpath,"$linux"
 done
-for p in ${ONLY:-scene_compare loops_compare}; do "$out/$p" "$image" "$dlls" "$@"; done
+for p in ${ONLY:-scene_compare loops_compare spectra_compare}; do "$out/$p" "$image" "$dlls" "$@"; done

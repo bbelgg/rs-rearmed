@@ -743,6 +743,14 @@ request_answered                    # a request, whose first word is its number:
 steam_request_known_slot            # the connection with Steam: (it, number) -> bool, there is such a request
 steam_request_answer_slot           # the connection with Steam: (it, number, string) -> bool, its answer has come and is in the string
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+dsp_end                             # the note detection's spectra, whose first word is the length of a block: that of the shorter one, taken from its end
+dsp_lags                            # the note detection's spectra: how many places the second one is given for, -1: all
+dsp_sound_count                     # the note detection's spectra: how many samples the last block had
+dsp_re_count                        # the note detection's spectra: how many went into the last transform
+dsp_re_now                          # the note detection's spectra: where the last one's real part is
+dsp_im_now                          # the note detection's spectra: and its imaginary part
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                                # the allocator: its pools, one after another by size
 efd_pool_size                            # a pool's size

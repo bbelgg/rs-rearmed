@@ -726,6 +726,14 @@ request_answered               unsupported  not looked for: the native loops are
 steam_request_known_slot       unsupported  not looked for: the native loops are Learn & Play's
 steam_request_answer_slot      unsupported  not looked for: the native loops are Learn & Play's
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+dsp_end                        unsupported  not looked for: the native spectra are Learn & Play's
+dsp_lags                       unsupported  not looked for: the native spectra are Learn & Play's
+dsp_sound_count                unsupported  not looked for: the native spectra are Learn & Play's
+dsp_re_count                   unsupported  not looked for: the native spectra are Learn & Play's
+dsp_re_now                     unsupported  not looked for: the native spectra are Learn & Play's
+dsp_im_now                     unsupported  not looked for: the native spectra are Learn & Play's
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        unsupported  not looked for: the native allocator is Learn & Play's
 efd_pool_size                    unsupported  not looked for: the native allocator is Learn & Play's

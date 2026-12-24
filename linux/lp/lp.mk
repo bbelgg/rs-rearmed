@@ -50,7 +50,7 @@ LP_CRYPTO = crypto_aes crypto_bn crypto_dsa
 LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
     rc_asset rc_7z rc_psarc
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
-    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LZMA_OBJ) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
+    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LZMA_OBJ) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o $(LPO)/pffft.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
     $(OUT)/native/netguard.o $(OUT)/native/ak_vorbis.o $(KISSFFT_LIB) $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
@@ -119,6 +119,12 @@ $(LP_CRYPTO:%=$(LPO)/%.o): $(LPO)/%.o: $(GAME)/src/%.c $(GAME)/src/crypto_intern
 # (the game's compress2 is zlib-ng's, win32_zlib.c: the members of its library that it takes, its names all rs_z_*)
 $(LPO)/win32_zlib.o: LP_CFLAGS += -I$(ZLIBNG)/include
 $(LPO)/win32_zlib.o: $(ZLIBNG)/lib/libz.a
+# (the note detection's spectra are PFFFT's, win32_spectrum.c, as the Mac game's under vDSP: a build of its own with its
+# names hidden, as the program's are what a mod's library is given first)
+$(LPO)/win32_spectrum.o: LP_CFLAGS += -I$(PFFFT)
+$(LPO)/pffft.o: $(PFFFT)/pffft.c $(PFFFT)/pffft.h
+	@mkdir -p $(LPO)
+	$(CC) -std=gnu11 -O2 -g -fPIE -fvisibility=hidden -c -o $@ $<
 # (its PNG and JPEG pictures are libpng's and libjpeg-turbo's, the Mac game's on Linux: linux/Makefile, PICTURES)
 $(LPO)/win32_png.o $(LPO)/win32_jpeg.o: LP_CFLAGS += -DLP_PICTURES $(PICTURES_CFLAGS)
 $(LPO)/win32_png.o $(LPO)/win32_jpeg.o: $(PICTURES)/lib/libpictures.a

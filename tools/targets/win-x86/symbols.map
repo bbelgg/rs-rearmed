@@ -1684,6 +1684,11 @@ steam_connection           0x1ed91e8    data      void *  # 0x145b1f0
 steam_request_known        0x01448360   thiscall  bool(void *steam, int number)  # ret 4; slot 28 of 0x1d5d5cc
 steam_request_answer       0x01448330   thiscall  bool(void *steam, int number, void *text)  # ret 8; slot 26; 0x145c630
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+dsp_spectrum               0x013f3690   custom    void(void *self@edi, const void *sound@ecx, void *out, void *re, void *im, bool rooted)  # ret 0x10; the window, the transform 0x13f23e0 and its order 0x13f2d50 twice, the cube root between; 0x105fa65
+dsp_end_spectrum           0x013f3ab0   custom    void(void *self@edi, const void *sound@edx, void *re, void *im)  # ret 8; the end of the block, no window; 0x105fa7b
+dsp_third                  0x1e78c20    data      float  # 1/3; 0x13f37b1
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8
 efd_heap_free              0x01309fc0  thiscall  void(void *heap, void *block, int hint, size_t size)  # slot 2; ret 0xc; a size of -1 is read before the block; 0x1309f50, 0x149e210

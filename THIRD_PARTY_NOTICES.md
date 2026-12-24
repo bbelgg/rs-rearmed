@@ -98,10 +98,11 @@ mimalloc.
 
 ## PFFFT (the Linux build)
 
-Copyright (c) 2013 Julien Pommier, based on FFTPACKv4 by Paul Swarztrauber (NCAR, 1985). `pffft.c` and `pffft.h`
-are in `linux/third_party/pffft`, unchanged. The Linux build compiles them into its program, where the Darwin layer
-does vDSP's FFT with them (`linux/darwin/dw_accelerate.c`). The AppImage carries this file. The Mac and Learn & Play
-builds do not use it. Its licence, as the source gives it:
+Copyright (c) 2013 Julien Pommier, based on FFTPACKv4 by Paul Swarztrauber (NCAR, 1985). `pffft.c` and `pffft.h` are in
+`linux/third_party/pffft`, unchanged. The Linux build compiles them into both its programs: the Mac game's, where the
+Darwin layer does vDSP's FFT with them (`linux/darwin/dw_accelerate.c`), and Learn & Play's, for its note detection
+(`win-x86/shims/win32_spectrum.c`). The AppImage carries this file. The builds for the Mac, iPhone and iPad do not use
+it. Its licence, as the source gives it:
 
 ```
 Copyright (c) 2004 the University Corporation for Atmospheric

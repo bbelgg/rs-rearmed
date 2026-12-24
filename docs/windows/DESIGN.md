@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,343 of the 1,617 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,346 of the 1,620 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -733,6 +733,17 @@ the loop hands it to the native form, which leaves off at the first thing there 
   of the number of packs.
 
 `LP_NATIVE_LOOPS=0` turns them off, and `=check` compares.
+
+**The note detection's spectra** (`win-x86/shims/win32_spectrum.c`, on Linux, not released). For each block of the
+guitar's sound the detection takes a spectrum, and of its cube roots another. The game has a transform of its own for
+that, one of complex numbers, which it gives real ones. The native form is PFFFT's transform of real numbers
+(`linux/third_party/pffft`, which stands in for Apple's under the Mac game on Linux). It works out half of each
+spectrum, as the other half is its mirror image.
+
+- The window is the game's own to the last bit. It is worked out once for each size and kept.
+- The spectra aren't: PFFFT adds the same numbers in another order. Each of the two is less than a millionth of the
+  highest place away from the exact sums.
+- `LP_NATIVE_SPECTRUM=0` turns it off. `=check` runs both, and logs a difference of more than a hundred-thousandth.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

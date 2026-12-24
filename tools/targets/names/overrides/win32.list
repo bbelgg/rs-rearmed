@@ -93,6 +93,11 @@ matrix3_times wrap
 sphere_moved wrap
 sphere_with wrap
 scene_gather wrap
+# The note detection's spectra (win32_spectrum.c), by PFFFT, and the window before them. The original for
+# LP_NATIVE_SPECTRUM=0, and on the Mac and iOS.
+dsp_spectrum wrap
+dsp_end_spectrum wrap
+dsp_analysis_window wrap
 # The profile save's compression (win32_zlib.c): the game's own zlib at level 9, translated, was two fifths of its pause.
 # The original for LP_NATIVE_ZLIB=0.
 compress2 wrap

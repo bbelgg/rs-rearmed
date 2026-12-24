@@ -169,6 +169,8 @@ The rows marked "below" check this:
     over their inputs). Then walks through made-up scenes that change on the way: every call of a method in its order,
     and all of the memory afterwards.
   - `loops_compare`: each function a loop is in, whole, and all of the memory afterwards.
+  - `spectra_compare`: the window, to the last bit. The spectra are held to the same sums in double precision. The
+    native ones may be no more than twice as far from those as the game's own, or a few millionths of the most there is.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -1131,6 +1133,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_SCENE=0`, `=1`, `=check` | The walks through the scene (not released): the game's own code translated, the native one, or both compared, with counts in the log (`lp: native scene: ... different`). Native by default on Linux alone ([DESIGN.md](DESIGN.md#libraries)). |
 | `LP_TRAIL=N` | How many places ahead the native walk through the scene fetches (not released; 16). 0: none. |
 | `LP_NATIVE_LOOPS=0`, `=1`, `=check` | The game's long loops, the same way (not released). |
+| `LP_NATIVE_SPECTRUM=0`, `=1`, `=check` | The note detection's spectra, the same way (not released). |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
 | `LP_HOST_DIRECT=0` | Every call of a host method through its cell, instead of straight to the method. |

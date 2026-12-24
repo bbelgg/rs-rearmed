@@ -356,9 +356,10 @@ worked out from the numbers above, not run on one.
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the first runs the game's JSON translated, the second
   its allocator and small string. The menus' pauses are then three to five times as long
   ([DESIGN.md](../DESIGN.md#libraries)).
-- **`LP_NATIVE_SCENE=0`**, **`LP_NATIVE_LOOPS=0`** (at run time, not released): the engine's walks through its scene and
-  four long loops run translated ([DESIGN.md](../DESIGN.md#libraries)). They aren't timed on a Mac, where the game's own
-  is the default. On Linux: [its measurements](../../linux/details/PERFORMANCE.md#learn--plays-route).
+- **`LP_NATIVE_SCENE=0`**, **`LP_NATIVE_LOOPS=0`**, **`LP_NATIVE_SPECTRUM=0`** (at run time, not released): the engine's
+  walks through its scene, four long loops and the note detection's spectra run translated
+  ([DESIGN.md](../DESIGN.md#libraries)). They aren't timed on a Mac, where the game's own is the default. On Linux: [its
+  measurements](../../linux/details/PERFORMANCE.md#learn--plays-route).
 - **`LP_QOS=0`** (at run time): the default QoS for the game's threads. User-interactive QoS on the game thread keeps
   the frames on a loaded machine. With eight busy loops it took 45% of a core with no frame over 33 ms, against 72% and
   5 such frames without it.

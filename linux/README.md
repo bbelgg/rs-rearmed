@@ -102,7 +102,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   CommonCrypto's SHA-1 is among them. Most of the shared code built for Linux includes `rs_linux.h` first
   (`-include`).
 - `third_party/pffft/`: PFFFT (`pffft.c`, `pffft.h`, unchanged; FFTPACK's licence). It is the FFT under
-  `darwin/dw_accelerate.c`'s vDSP.
+  `darwin/dw_accelerate.c`'s vDSP, and of Learn & Play's note detection (`win-x86/shims/win32_spectrum.c`).
 - `zlib/build-zlib-ng.sh`: builds the zlib-ng that takes the place of the game's zlib (the `zlib` override module).
   It holds the release's checksum.
 - `pictures/build-pictures.sh`: builds the libpng and the libjpeg-turbo that take the place of both games' (the `png`

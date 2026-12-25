@@ -13,8 +13,9 @@
 // at most are on their way there: one that waits for the screen, and the one just made. When the one before those has not
 // come, the desktop takes none: that wait has a limit, and after it frames are dropped until it has been shown
 // (rs_gfx_screen::stalled). On Wayland without its fifo protocol a present itself waits for the one before it, and behind
-// a window no one sees for good. That shows in the first presents (present_holds), and from then on the last frame has to
-// be on the screen before the next goes to the desktop.
+// a window no one sees for good. A present made while the last frame is still on its way shows that (present_holds, for
+// the first of them), and from then on the last has to be on the screen before the next goes to the desktop. With low
+// latency there is no such present: there a frame whose wait ran out has to come first (stalled_on).
 //
 //   RS_VK_FRAME_LOG=1  a line a second: how many frames, how long from a frame's beginning to its being on the screen
 #include "vk_present.h"
@@ -90,7 +91,7 @@ typedef struct rsm_window {
     uint64_t sent, chain_first;  // frames handed to the desktop; the first of this chain's
     uint64_t seen, seen_at;      // the last known to be shown, and when
     bool stalled;                // the desktop takes no frames
-    uint64_t stalled_at;         // since when
+    uint64_t stalled_at, stalled_on;  // since when, and the frame that didn't come (0: no image was free)
     bool holds;                  // a present waits for the one before it
     int looked;                  // the presents looked at for that
     uint64_t in_them, frames_of_them, presented;  // the time in those calls, their frames', and the end of the last call
@@ -641,11 +642,12 @@ static turn_t *next_turn(rsm_window *w) {
     return t;
 }
 
-// The desktop takes no frames, from now on or still
-static void stall(rsm_window *w) {
+// The desktop takes no frames, from now on or still: frame ON didn't come on the screen (0: no image is free)
+static void stall(rsm_window *w, uint64_t on) {
     if (!w->stalled)
         w->stalled_at = now_ns();
     w->stalled = true;
+    w->stalled_on = on;
 }
 
 // The window's next image: its index, or -1 with no frame shown this time
@@ -655,7 +657,7 @@ static int fetch(rsm_window *w, turn_t *t, uint64_t limit) {
     VkResult r = vk.vkAcquireNextImageKHR(rsv.dev, w->chain, limit, t->got, VK_NULL_HANDLE, &i);
     atomic_store(&w->held, 0);
     if (r == VK_TIMEOUT || r == VK_NOT_READY) {
-        stall(w);
+        stall(w, 0);
         return -1;
     }
     result(w, r);
@@ -780,12 +782,14 @@ static void show_frame(rsm_window *w, const frame_t *f) {
     bool look = false;
     if (sync && told) {  // the last frame but one has to be on the screen, or the last
         uint64_t before = w->sent && !w->holds ? w->sent - 1 : w->sent;
+        // (or the one whose wait ran out, with low latency the last: the next present may wait for that one for good)
+        before = w->stalled && w->stalled_on > before ? w->stalled_on : before;
         card_wait(w, before);  // (a slow card is no desktop that takes no frames)
         if (!wait_shown(w, before, w->stalled ? 0 : 100 * MS)) {
             // (should the word never come, though the window can be seen, a new chain begins anew: every two seconds)
             if (w->stalled && now_ns() - w->stalled_at > 2000 * MS)
                 w->stale = true;
-            stall(w);
+            stall(w, before);
             return;
         }
         w->stalled = false;
@@ -866,7 +870,7 @@ static void ask_job(RSMContext *ctx, void *arg) {
             uint64_t from = now_ns(), id = w->sent > behind ? w->sent - behind : 0, spent;
             if (card_done(w, id, q->limit) && (spent = now_ns() - from) < q->limit &&
                 !wait_shown(w, id, q->limit - spent) && w->mode == VK_PRESENT_MODE_FIFO_KHR)
-                stall(w);
+                stall(w, id);
         } else {
             // The driver can't say: as far as the card is with the frames, and then the wait for a free image, here and
             // not when the next frame is drawn

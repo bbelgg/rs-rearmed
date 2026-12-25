@@ -185,6 +185,7 @@ if [ $# = 0 ]; then
   covered=("${win[@]}" "${bad_driver[@]}" RS_POOR_SCREEN=1-5) never="vk_poor: swapchain 5"
   run "the window, covered" " 0 failed" "${covered[@]}" -- "$w" covered
   run "the window, covered, low latency" " 0 failed" "${covered[@]}" BEHIND=0 -- "$w" covered
+  run "the window, covered, low latency, presents that wait" " 0 failed" "${covered[@]}" BEHIND=0 RS_POOR_HOLDS=1 -- "$w" covered
   never=
   ends "a card that is lost under the window" "the graphics card was lost" SDL_VIDEODRIVER=offscreen RS_POOR_LOST=61 -- "$w" trouble
   ends "a card that hangs under the window" "the graphics card has stopped answering" SDL_VIDEODRIVER=offscreen RS_POOR_STUCK=60 -- "$w" trouble

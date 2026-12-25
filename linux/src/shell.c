@@ -125,14 +125,19 @@ static void *gl_function(const char *name) { return rsl_shim_function("OpenGL", 
 static SDL_Window *g_window;
 static rs_gfx_context *g_vk;  // the Vulkan renderer's context, whose frames the window shows; NULL: OpenGL draws
 
+// Whether the Vulkan renderer draws: it was chosen (main.c's word), and the renderer's library could open it, which it did
+// as it was loaded with the image. So it is known before SDL starts.
+static int vulkan_draws(void) {
+  const char *renderer = getenv("RS_GL_BACKEND");
+  return renderer && !strcmp(renderer, "vulkan") && rsl_vk_chosen(gl_function);
+}
+
 // The window for the renderer that draws, with its context current: 0 when there is none to be had.
 static int make_window(int w, int h) {
   // The title says which Rocksmith this is, beside the game's own title logo.
   const char *title = "Rocksmith 2014 (RS Re-ARMed)";
   SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | (rsl_full_resolution() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0);
-  const char *renderer = getenv("RS_GL_BACKEND");  // (main.c's word)
-  if (renderer && !strcmp(renderer, "vulkan") && rsl_vk_chosen(gl_function) &&
-      (g_window = rsl_vk_window(title, w, h, flags))) {
+  if (vulkan_draws() && (g_window = rsl_vk_window(title, w, h, flags))) {
     int pw = w, ph = h;
     SDL_GetWindowSizeInPixels(g_window, &pw, &ph);
     if ((g_vk = rsl_vk_context(g_window, pw, ph, NULL))) {
@@ -171,7 +176,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   // current context (linux/gl/system_gl.c).
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");
-  rsl_hdr_prefer_wayland();
+  if (!vulkan_draws()) rsl_hdr_prefer_wayland();  // (the Vulkan renderer has no HDR)
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     fprintf(stderr, "[rs-rearmed] no display: %s\n", SDL_GetError());
     return 1;

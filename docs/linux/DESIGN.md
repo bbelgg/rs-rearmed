@@ -1057,7 +1057,14 @@ it so far.
   - Without vertical sync the newest frame is shown (`MAILBOX`), or each at once where the desktop hasn't that.
   - A frame goes to the desktop as soon as it is made, with one before it at most still waiting for the screen. On
     Wayland without its fifo protocol a present itself waits for the one before it, behind a window no one sees for good.
-    The first presents show that. From then on the last frame has to be on the screen before the next is handed over.
+    A present made while the last frame is still on its way shows that, and the renderer looks at the first 30 of them.
+    From then on the last frame has to be on the screen before the next is handed over. With low-latency presentation
+    the last is there before the next is made, and nothing shows it. So a frame that didn't come in time has to come
+    before another is handed over.
+  - That leaves a driver that can't tell when a frame is there, frames slower than the screen, and a window covered
+    within those first 30. On such a desktop the game then stands still behind a window no one sees, until it is seen
+    ([open](details/PLAN.md#next-work)). SDL goes through Xwayland there by itself, where no present was seen to wait.
+    The games ask it for Wayland where HDR is on, but not with this renderer, which has no HDR.
   - A window no one can see gets no frames. Where the program isn't told, the wait has a limit, and frames are left out
     until the desktop takes one again. Every two seconds the renderer makes the swapchain again meanwhile, in case it is
     only the word that doesn't come.

@@ -194,6 +194,13 @@ The rows marked "below" check this:
     ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. The notes found and
     the answers of the game's judge of a song's notes are compared, and then those of the game's own on samples a last
     digit apart, for scale.
+  - `detect_compare`: the note detection's sums, on numbers of every kind, and on whole blocks with a made-up past, with
+    all of the memory afterwards.
+  - `detection_compare`: two of the game's own note detectors, one on the native spectra and sums, given the same
+    guitar: made-up ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. First
+    both are on the native spectra and one on the native sums: all they say has to be the same to the last bit. Then the notes
+    found and the answers of the game's judge of a song's notes are compared, and then those of the game's own on samples
+    a last digit apart, for scale.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -1170,6 +1177,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_EFFECTS=0`, `=1`, `=check` | Two of the sound engine's effects, the same way (not released). |
 | `LP_NATIVE_SOUND=0`, `=1`, `=check` | The sound engine's peak limiter, swept delay, equaliser and level shaper, the same way (not released). |
 | `LP_NATIVE_REVERB=0`, `=1`, `=check` | The sound engine's reverbs, its filter of two poles and its mixer's loudness ramp, the same way (not released). |
+| `LP_NATIVE_DETECT=0`, `=1`, `=check` | The note detection's own sums, the same way (not released). |
 | `LP_NATIVE_TEXT=0`, `=check` | On Linux: the length and the characters of the game's small string counted by the game's own code, translated. `check` runs both and compares them. On the Mac, `=1` runs the native ones. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |

@@ -1817,3 +1817,15 @@ sound_shaper               unsupported  not looked for: the native shaper is Lea
 delay_swap                 unsupported  not looked for: the native reverbs are Learn & Play's
 mix_ramp                   unsupported  not looked for: the native reverbs are Learn & Play's
 # --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+detection_angle            unsupported  not looked for: the native sums are Learn & Play's
+detection_between          unsupported  not looked for: the native sums are Learn & Play's
+detection_strength         unsupported  not looked for: the native sums are Learn & Play's
+detection_block            unsupported  not looked for: the native sums are Learn & Play's
+detection_sorted           unsupported  not looked for: the native sums are Learn & Play's
+sound_ring_read            unsupported  not looked for: the native sums are Learn & Play's
+sound_ring_write           unsupported  not looked for: the native sums are Learn & Play's
+detection_peak             unsupported  not looked for: the native sums are Learn & Play's
+detection_marked           unsupported  not looked for: the native sums are Learn & Play's
+detection_notes_left       unsupported  not looked for: the native sums are Learn & Play's
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end

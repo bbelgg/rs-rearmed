@@ -1,6 +1,10 @@
-// Learn & Play's note detection on its own spectra and on the native ones (win-x86/shims/win32_spectrum.c), in one
-// process: two of the game's note detectors, one on each, fed the same guitar, and all they say of it compared.
-// (spectra_compare.c holds the spectra themselves to each other and to the exact sums.)
+// Learn & Play's note detection on its own spectra and sums and on the native ones (win-x86/shims/win32_spectrum.c,
+// win32_detect.c), in one process: two of the game's note detectors, one on each, fed the same guitar, and all they say
+// of it compared. (spectra_compare.c holds the spectra themselves to each other and to the exact sums, detect_compare.c
+// each of the sums.)
+//
+// First with the native spectra on both sides and the sums each its own: those do the same as the game's, so there all
+// they say has to be the same to the last bit.
 //
 //   detection_compare IMAGE DLLS [RECORDING...]
 //     IMAGE  the game's code image (lp_game.exe beside the program, build/image of an install)
@@ -17,8 +21,12 @@
 
 #include "lp_game_code.h"
 
-extern w32_native w32_native_spectrum;
-static void as(int native) { w32_native_spectrum.mode = native ? W32_NATIVE : W32_GAMES_OWN; }
+extern w32_native w32_native_spectrum, w32_native_detect;
+static int g_exact;  // the same spectra on both sides
+static void as(int native) {
+  w32_native_detect.mode = native ? W32_NATIVE : W32_GAMES_OWN;
+  w32_native_spectrum.mode = native || g_exact ? W32_NATIVE : W32_GAMES_OWN;
+}
 
 static uint64_t rng = 0x243f6a8885a308d3ull;
 static float noise(void) {  // -1 to 1
@@ -118,7 +126,7 @@ static void feed(const float *samples) {
 // What the two said of the block: numbers, which may be a rounding apart, and answers, the notes found and the marks
 // set, which have to be the same. The notes are lists, the strongest first, so where two are as strong as each other
 // to four digits their order is a matter of rounding: a tie.
-static uint64_t blocks, sounding, notes_apart, ties, answers_apart, asked, yes, judged_apart;
+static uint64_t blocks, sounding, notes_apart, ties, answers_apart, asked, yes, judged_apart, bits_apart;
 static double most_apart;
 static const struct {
   int at, n;
@@ -148,6 +156,13 @@ static void said_compare(void) {
   memcpy(a, RC32_H(w32_rd32(g_detector[0] + 4) + SAID), sizeof a),
       memcpy(b, RC32_H(w32_rd32(g_detector[1] + 4) + SAID), sizeof b);
   blocks++, sounding += (int32_t)a[3] > 0;
+  for (int k = 0; g_exact && k < SAID_WORDS; k++)
+    if (a[k] != b[k] && !(isnan(number(a[k])) && isnan(number(b[k])))) {
+      bits_apart++;
+      if (getenv("DETECTION_SHOW"))
+        printf("block %llu, word 0x%x: %08x (%g), %08x (%g)\n", (unsigned long long)blocks, 4 * k, a[k], number(a[k]),
+               b[k], number(b[k]));
+    }
   for (int l = 0; l < SLOTS(k_lists); l++)
     for (int k = 0; k < k_lists[l].n; k++) {
       const int at = k_lists[l].at / 4 + 2 * k;
@@ -291,7 +306,7 @@ static void quiet(void) {
   for (int k = 0; k < STRINGS; k++) g_string[k].level = 0;
 }
 static void counts_begin(void) {
-  blocks = sounding = notes_apart = ties = answers_apart = asked = yes = judged_apart = 0;
+  blocks = sounding = notes_apart = ties = answers_apart = asked = yes = judged_apart = bits_apart = 0;
   most_apart = took[0] = took[1] = 0;
 }
 static void counts_say(const char *what, int cut) {
@@ -304,6 +319,11 @@ static void counts_say(const char *what, int cut) {
       what, (double)blocks * HOP / RATE, N(blocks), N(sounding), N(notes_apart), N(asked), N(yes), N(judged_apart),
       N(answers_apart), N(ties), most_apart, took[0] / (double)blocks * 1e6, took[1] / (double)blocks * 1e6);
   if (g_nudge) return;
+  if (g_exact) {
+    CHECK(!bits_apart && !judged_apart, "%s: %llu words of the answers another, on the same spectra", what,
+          N(bits_apart));
+    return;
+  }
   // Where the last of a sound goes over into digital silence the notes found are weak ones, and which it is may hang on
   // a rounding, and now and then the judge's answer with it, as in the control.
   CHECK(judged_apart * 3000 <= (cut ? asked : 0), "%s: another judgement", what);
@@ -463,22 +483,21 @@ static char **g_recording;
 static void run(void) {
   const char *seed = getenv("DETECTION_SEED");
   if (seed) rng += strtoull(seed, NULL, 0) * 0xbf58476d1ce4e5b9ull;
-  for (int control = 0; control < 2; control++) {
+  static const char *const k_pass[] = {", on the same spectra", "", ", the control"};
+  for (int pass = 0; pass < 3; pass++) {
     // the control: the game's own twice, the second given samples a float's last digit or so apart
-    g_nudge = control ? 0x1p-23 : 0;
+    g_exact = pass == 0, g_nudge = pass == 2 ? 0x1p-23 : 0;
     for (int how = 1; how <= 2; how++) {
       counts_begin(), guitar(how);
       char what[80];
-      snprintf(what, sizeof what, "%s%s", how == 1 ? "a made-up guitar" : "a made-up bass",
-               control ? ", the control" : "");
+      snprintf(what, sizeof what, "%s%s", how == 1 ? "a made-up guitar" : "a made-up bass", k_pass[pass]);
       counts_say(what, 0);
     }
     for (int k = 0; k < 2 * g_recordings; k++) {
       const char *path = g_recording[k / 2];
       counts_begin(), recording(path, strstr(path, "bass") ? 2 : 1, k & 1);
       char what[80];
-      snprintf(what, sizeof what, "recording %d%s%s", k / 2 + 1, k & 1 ? ", cut by silences" : "",
-               control ? ", the control" : "");
+      snprintf(what, sizeof what, "recording %d%s%s", k / 2 + 1, k & 1 ? ", cut by silences" : "", k_pass[pass]);
       counts_say(what, k & 1);
     }
   }

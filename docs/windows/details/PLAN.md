@@ -590,6 +590,9 @@ Being looked into, with no promise of if or when:
   - Owed for the peak limiter, the swept delay, the equaliser and the level shaper: the same with `LP_NATIVE_SOUND`.
     The limiter's translation has those fences too.
   - Owed for the reverbs: a song with `LP_NATIVE_REVERB=check`, and the sound thread's time with `=1` and with `=0`.
+  - Owed for the note detection's sums: a song with a guitar and `LP_NATIVE_DETECT=check`, and the detection thread's
+    time with `=1` and with `=0`. They use the C runtime's cosine and power of the machine they run on, as the game's
+    own there do.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no

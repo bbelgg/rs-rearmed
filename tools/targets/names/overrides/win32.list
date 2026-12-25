@@ -218,3 +218,16 @@ biquad_scalar wrap
 mix_ramp wrap
 fft_complex_mac wrap
 # --- The sound engine's reverbs: end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+# What the note detection makes of a block's sound and spectra (win32_detect.c), on the x87. The original for
+# LP_NATIVE_DETECT=0, and on the Mac and iOS.
+detection_angle wrap
+detection_between wrap
+detection_strength wrap
+detection_block wrap
+sound_ring_read wrap
+sound_ring_write wrap
+detection_peak wrap
+detection_marked wrap
+detection_notes_left wrap
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end

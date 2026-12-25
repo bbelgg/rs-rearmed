@@ -151,6 +151,7 @@ the refused network calls are the same either way.
 `tools/targets/win-x86` has the Learn & Play image's names:
 
 - `symbols.map`: 1,443 of the 1,727 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,449 of the 1,733 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -883,6 +884,14 @@ for them is SSE already, and the sums are the same, in the same order. What is s
 - An early reflection gives its samples to the whole stretch at once, not four at a time in turn with the others.
 
 `LP_NATIVE_REVERB=0` turns them off, and `=check` compares.
+**The note detection's own sums** (`win-x86/shims/win32_detect.c`, on Linux, not released): what the detection makes of
+each block of the guitar's sound and its spectra. That is its level, whether a string was struck, how much of the
+spectrum is new, how strong each half tone is, the highest peak of a stretch, what is left of each note, and the ring
+that brings the samples from the sound's thread. This decides whether a player's notes count, so every number is the
+game's to the last bit. The game stores nearly every step as a float. A single product, sum, quotient or root of floats
+comes out the same in floats as by way of the x87's doubles, so those are done four at a time. Where the game adds a
+second number before it stores, the sum stays in doubles. The powers of two behind the half tones are asked for once,
+not twice for each half tone of every block. `LP_NATIVE_DETECT=0` turns it off, and `=check` compares.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

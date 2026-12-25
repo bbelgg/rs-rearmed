@@ -745,10 +745,12 @@ $(BUSY:%=$(OUT)/%_test): $(OUT)/%_test: $(OUT)/test/%_test.o $(OUT)/native/%_glu
 	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 BUSY_KEPT = --write
 else
-# (the runtime, and a function that stops in the place of each translated one a native one keeps beside it)
+# (the runtime, and a function that stops in the place of each translated one a native one keeps beside it or calls: a
+# weak one, for a test may have its own)
 $(BUSY:%=$(OUT)/%_test): $(OUT)/%_test: $(OUT)/test/%_test.o $(OUT)/native/%_glue.o $(RT64_OBJ) \
     $(OUT)/native/compat.o
-	nm -u $(OUT)/native/$*_glue.o | $(PYTHON) -I mac/test/nogame.py | grep -v rc_table > $(OUT)/test/$*_nogame.c
+	nm -u $(OUT)/native/$*_glue.o | $(PYTHON) -I mac/test/nogame.py | grep -v rc_table | \
+	    sed 's/^void [FWI]_/__attribute__((weak)) &/' > $(OUT)/test/$*_nogame.c
 	$(CC) $(NATIVE_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $^ $(OUT)/test/$*_nogame.c -ldl -lm -pthread
 BUSY_KEPT = --against
 endif

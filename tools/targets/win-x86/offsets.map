@@ -731,7 +731,7 @@ modifier_complete_slot         unsupported  not looked for: the native scene cal
 update_tasks                   unsupported  not looked for: the native scene calls what uses it
 update_modifiers               unsupported  not looked for: the native scene calls what uses it
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 crowd_sprites                  0x1e0cc # 0x138a96e
 sprite_size                    0x20    # 0x138a95e
 sprite_far                     0x0     # 0x138aa35
@@ -758,15 +758,50 @@ requests                       0x18    # 0x1448376
 request_answered               0x4     # 0x145c65a
 steam_request_known_slot       0x1c    # 0x145b1fe
 steam_request_answer_slot      0x1a    # 0x145b227
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+tree_value                     unsupported  not looked for: the native loop is the Mac game's
+crowd_shown                    unsupported  not looked for: the native loop is the Mac game's
+streams_format                 unsupported  not looked for: the native loop is the Mac game's
+streams_meanings               unsupported  not looked for: the native loop is the Mac game's
+format_count                   unsupported  not looked for: the native loop is the Mac game's
+numbered_tree                  unsupported  not looked for: the native loop is the Mac game's
+made_tree                      unsupported  not looked for: the native loop is the Mac game's
+thing_number                   unsupported  not looked for: the native loop is the Mac game's
+followers_tree                 unsupported  not looked for: the native loop is the Mac game's
+followed_sphere                unsupported  not looked for: the native loop is the Mac game's
+follower_centre                unsupported  not looked for: the native loop is the Mac game's
+follower_radius                unsupported  not looked for: the native loop is the Mac game's
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_end                        0x4     # 0x13f3aba
 dsp_lags                       0x8     # 0x13f39c0
 dsp_sound_count                0x14    # 0x13f36cb
 dsp_re_count                   0x28    # 0x13f3725, 0x13f3adc
 dsp_re_now                     0xb0    # 0x13f36e7
 dsp_im_now                     0xb4    # 0x13f36f6
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+dsp_sound                      unsupported  not looked for: the native loop is the Mac game's
+dsp_re                         unsupported  not looked for: the native loop is the Mac game's
+dsp_im                         unsupported  not looked for: the native loop is the Mac game's
+dsp_half                       unsupported  not looked for: the native loop is the Mac game's
+dsp_fft_work                   unsupported  not looked for: the native loop is the Mac game's
+detector_step                  unsupported  not looked for: the native loop is the Mac game's
+detector_blocks                unsupported  not looked for: the native loop is the Mac game's
+detector_newest                unsupported  not looked for: the native loop is the Mac game's
+detector_room                  unsupported  not looked for: the native loop is the Mac game's
+detector_count                 unsupported  not looked for: the native loop is the Mac game's
+detector_loudness              unsupported  not looked for: the native loop is the Mac game's
+detector_sure                  unsupported  not looked for: the native loop is the Mac game's
+detector_last                  unsupported  not looked for: the native loop is the Mac game's
+detector_peak                  unsupported  not looked for: the native loop is the Mac game's
+detector_slow                  unsupported  not looked for: the native loop is the Mac game's
+detector_highest               unsupported  not looked for: the native loop is the Mac game's
+block_size                     unsupported  not looked for: the native loop is the Mac game's
+block_notes                    unsupported  not looked for: the native loop is the Mac game's
+block_note_count               unsupported  not looked for: the native loop is the Mac game's
+block_time                     unsupported  not looked for: the native loop is the Mac game's
+block_repeats                  unsupported  not looked for: the native loop is the Mac game's
+block_soon                     unsupported  not looked for: the native loop is the Mac game's
+block_marked                   unsupported  not looked for: the native loop is the Mac game's
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_listed                  0x3c    # 0x141ca74, 0x141d175
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

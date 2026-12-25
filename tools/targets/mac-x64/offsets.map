@@ -724,42 +724,77 @@ modifier_complete_slot         0x1a    # 0x100f2125e
 update_tasks                   0x10    # 0x100f212f4
 update_modifiers               0x1d    # 0x100f21306
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
-crowd_sprites                  unsupported  not looked for: the native loops are Learn & Play's
-sprite_size                    unsupported  not looked for: the native loops are Learn & Play's
-sprite_far                     unsupported  not looked for: the native loops are Learn & Play's
-sprite_material                unsupported  not looked for: the native loops are Learn & Play's
-sprite_picture                 unsupported  not looked for: the native loops are Learn & Play's
-sprite_flags                   unsupported  not looked for: the native loops are Learn & Play's
-material_order                 unsupported  not looked for: the native loops are Learn & Play's
-picture_order                  unsupported  not looked for: the native loops are Learn & Play's
-tree_parent                    unsupported  not looked for: the native loops are Learn & Play's
-tree_left                      unsupported  not looked for: the native loops are Learn & Play's
-tree_right                     unsupported  not looked for: the native loops are Learn & Play's
-tree_key                       unsupported  not looked for: the native loops are Learn & Play's
-string_spans                   unsupported  not looked for: the native loops are Learn & Play's
-sound_samples_used             unsupported  not looked for: the native loops are Learn & Play's
-channel_samples                unsupported  not looked for: the native loops are Learn & Play's
-channel_peaks                  unsupported  not looked for: the native loops are Learn & Play's
-shop_packs                     unsupported  not looked for: the native loops are Learn & Play's
-shop_waits                     unsupported  not looked for: the native loops are Learn & Play's
-pack_size                      unsupported  not looked for: the native loops are Learn & Play's
-pack_request                   unsupported  not looked for: the native loops are Learn & Play's
-steam_connected                unsupported  not looked for: the native loops are Learn & Play's
-steam_requests                 unsupported  not looked for: the native loops are Learn & Play's
-requests                       unsupported  not looked for: the native loops are Learn & Play's
-request_answered               unsupported  not looked for: the native loops are Learn & Play's
-steam_request_known_slot       unsupported  not looked for: the native loops are Learn & Play's
-steam_request_answer_slot      unsupported  not looked for: the native loops are Learn & Play's
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
-dsp_end                        unsupported  not looked for: the native spectra are Learn & Play's
-dsp_lags                       unsupported  not looked for: the native spectra are Learn & Play's
-dsp_sound_count                unsupported  not looked for: the native spectra are Learn & Play's
-dsp_re_count                   unsupported  not looked for: the native spectra are Learn & Play's
-dsp_re_now                     unsupported  not looked for: the native spectra are Learn & Play's
-dsp_im_now                     unsupported  not looked for: the native spectra are Learn & Play's
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+crowd_sprites                  0x28108 # 0x1000be283
+sprite_size                    0x30    # 0x1000be28e
+sprite_far                     0x0     # 0x1000be38b
+sprite_material                0x10    # 0x1000be2e0
+sprite_picture                 0x18    # 0x1000be2af
+sprite_flags                   0x28    # 0x1000be29c
+material_order                 0x868   # 0x1000be2f6
+picture_order                  0x30    # 0x1000be2b4
+tree_parent                    0x8     # 0x1011ef854
+tree_left                      0x10    # 0x1011ef880
+tree_right                     0x18    # 0x1011ef875
+tree_key                       0x20    # 0x1011ef870
+string_spans                   unsupported  not looked for: those native loops are Learn & Play's
+sound_samples_used             unsupported  not looked for: those native loops are Learn & Play's
+channel_samples                unsupported  not looked for: those native loops are Learn & Play's
+channel_peaks                  unsupported  not looked for: those native loops are Learn & Play's
+shop_packs                     unsupported  not looked for: those native loops are Learn & Play's
+shop_waits                     unsupported  not looked for: those native loops are Learn & Play's
+pack_size                      unsupported  not looked for: those native loops are Learn & Play's
+pack_request                   unsupported  not looked for: those native loops are Learn & Play's
+steam_connected                0x140   # 0x100a072c4
+steam_requests                 0x100   # 0x100a072cd
+requests                       0x28    # 0x100a3bb01
+request_answered               0x4     # 0x100a3bb2d
+steam_request_known_slot       unsupported  not looked for: those native loops are Learn & Play's
+steam_request_answer_slot      unsupported  not looked for: those native loops are Learn & Play's
+tree_value                     0x28    # 0x1011ef8aa
+crowd_shown                    0x14    # 0x1000be251
+streams_format                 0x8     # 0x100f16a04
+streams_meanings               0x18    # 0x100f16a16
+format_count                   0x4c    # 0x100f16a08
+numbered_tree                  0x60    # 0x1011ef85f
+made_tree                      0x10    # 0x1011cac45
+thing_number                   0x78    # 0x1011cac42
+followers_tree                 0x78    # 0x101171974
+followed_sphere                0x50    # 0x1011719ef
+follower_centre                0x4     # 0x1011719fd
+follower_radius                0x14    # 0x101171a33
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
+dsp_end                        0x4     # 0x10010c15f
+dsp_lags                       0x8     # 0x10010bda1
+dsp_sound_count                0x20    # 0x10010bc0a
+dsp_re_count                   0x40    # 0x10010bdab
+dsp_re_now                     0x118   # 0x10010bc29
+dsp_im_now                     0x120   # 0x10010bc3b
+dsp_sound                      0x18    # 0x10010bbf6
+dsp_re                         0x30    # 0x10010bc1e
+dsp_im                         0x50    # 0x10010bc30
+dsp_half                       0x78    # 0x10010bde4
+dsp_fft_work                   0x110   # 0x10010bd78
+detector_step                  0x414   # 0x100223e8e
+detector_blocks                0xec8   # 0x100223ecb
+detector_newest                0xed0   # 0x100223ec4
+detector_room                  0xed4   # 0x100223f24
+detector_count                 0xedc   # 0x100223e94
+detector_loudness              0xeec   # 0x100226886
+detector_sure                  0xe48   # 0x100226897
+detector_last                  0x1438  # 0x100226a75
+detector_peak                  0x1458  # 0x100226a3d
+detector_slow                  0x1478  # 0x100226a4f
+detector_highest               0x14a8  # 0x1002268e7
+block_size                     0x7d0   # 0x100223f8a
+block_notes                    0x1c    # 0x100226a10
+block_note_count               0xbc    # 0x1002268f1
+block_time                     0x730   # 0x100223eae
+block_repeats                  0x7a0   # 0x100224090
+block_soon                     0x7a4   # 0x100224083
+block_marked                   0x7b5   # 0x100223ea5
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_listed                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

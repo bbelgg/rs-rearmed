@@ -741,7 +741,7 @@ modifier_complete_slot              # what changes a mesh: (it, mesh, step), it 
 update_tasks                        # an update of the scene: who does what the modifiers begin
 update_modifiers                    # an update of the scene: a byte, the modifiers begin
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 crowd_sprites                       # the crowd: its sprites in the order they are drawn
 sprite_size                         # one of those
 sprite_far                          # a sprite: how far away it is, a float
@@ -768,15 +768,50 @@ requests                            # that: where the requests begin and end, po
 request_answered                    # a request, whose first word is its number: a byte, its answer has come
 steam_request_known_slot            # the connection with Steam: (it, number) -> bool, there is such a request
 steam_request_answer_slot           # the connection with Steam: (it, number, string) -> bool, its answer has come and is in the string
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+tree_value                          # a tree's node: what its key stands for
+crowd_shown                         # the crowd: a byte, it is on the picture
+streams_format                      # a mesh's streams: what each of them is
+streams_meanings                    # a mesh's streams: the meaning of each, 0x18 bytes: the name at +8, its number at +0x10
+format_count                        # that: how many
+numbered_tree                       # what is looked up by numbers (numbered_find): the tree
+made_tree                           # what makes a thing for a number (numbered_or_made): the tree
+thing_number                        # a thing it is asked for: its number
+followers_tree                      # what follows the spheres of objects: the tree
+followed_sphere                     # an object: its sphere, the centre and the radius, floats
+follower_centre                     # what follows one: the centre it has
+follower_radius                     # what follows one: the radius it has
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_end                             # the note detection's spectra, whose first word is the length of a block: that of the shorter one, taken from its end
 dsp_lags                            # the note detection's spectra: how many places the second one is given for, -1: all
 dsp_sound_count                     # the note detection's spectra: how many samples the last block had
 dsp_re_count                        # the note detection's spectra: how many went into the last transform
 dsp_re_now                          # the note detection's spectra: where the last one's real part is
 dsp_im_now                          # the note detection's spectra: and its imaginary part
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+dsp_sound                           # the note detection's spectra: where the last block's samples are
+dsp_re                              # the note detection's spectra: the last transform's real part, {-, numbers, how many}
+dsp_im                              # the note detection's spectra: and its imaginary part
+dsp_half                            # the note detection's spectra: a copy of the second one
+dsp_fft_work                        # the note detection's spectra: what dsp_fft works with
+detector_step                       # the note detection: how many samples a block is after the one before
+detector_blocks                     # the note detection: its last blocks, a ring
+detector_newest                     # the note detection: which of them is the newest
+detector_room                       # the note detection: how many there is room for
+detector_count                      # the note detection: how many there are
+detector_loudness                   # the note detection: how loud the sound is, in dB
+detector_sure                       # the note detection: how sure it is, up to 100
+detector_last                       # the note detection: the 128 notes' levels, and how many
+detector_peak                       # the note detection: the loudest of each while it sounds
+detector_slow                       # the note detection: of each, one that falls slowly
+detector_highest                    # the note detection: the highest of those
+block_size                          # a block of the note detection: its size
+block_notes                         # a block: its notes, {number, level}
+block_note_count                    # a block: how many
+block_time                          # a block: when it was, a double
+block_repeats                       # a block: how many marked ones there were in a second
+block_soon                          # a block: a byte, there was one just before
+block_marked                        # a block: a byte, a mark
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_listed                            # the two questions' frames, from the stack's top: the list of what is asked, {mount, path} each
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

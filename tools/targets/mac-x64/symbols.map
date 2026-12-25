@@ -1662,16 +1662,26 @@ node_drawn                 0x100e88d20  sysv  void(void *node)  # slot 37 of the
 mesh_modifiers_step        0x100f20e20  sysv  void(void *mesh, const void *step)  # slot 26 of each modifier in use that has the step's two (+4, +6) in its lists; 0x8000: any
 mesh_tasks_go              0x100f86dc0  sysv  void(void *tasks, uint32_t step, uint32_t which)  # 0x100f2145e, 0x100f21491
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
-steam_connection           unsupported  not looked for: the native loops are Learn & Play's
-steam_request_known        unsupported  not looked for: the native loops are Learn & Play's
-steam_request_answer       unsupported  not looked for: the native loops are Learn & Play's
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
-dsp_spectrum               unsupported  not looked for: the native spectra are Learn & Play's
-dsp_end_spectrum           unsupported  not looked for: the native spectra are Learn & Play's
-dsp_third                  unsupported  not looked for: the native spectra are Learn & Play's
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+steam_connection           unsupported  not needed: the native loop has the requests (steam_request_of)
+steam_request_known        unsupported  steam_request_of is what the loop over the packs asks
+steam_request_answer       unsupported  the same
+steam_request_of           0x100a3baf0  sysv  bool(void *requests, uint32_t number, void *text)  # 0x100a072c0, slot 28 of 0x101903800, is this of the connection's requests; the loop over the packs is 0x100a324c0
+crowd_sort                 0x1000be240  sysv  void(void *crowd)  # 0x1000b9560; one pass of insertion over 2,048 sprites, stopped by its 4,001st change
+mesh_stream_of             0x100f16a00  sysv  int(const void *streams, const void *const *name, uint32_t number)  # 217 callers
+numbered_find              0x1011ef850  sysv  void *(const void *of, uint32_t number)  # a std::map at +0x60
+numbered_or_made           0x1011cac30  sysv  void *(void *of, const void *thing)  # a std::map at +0x10; made and put in where there is none
+sphere_followed            0x101171950  sysv  void(void *followers, void **object, const uint64_t *key)  # a std::map at +0x78; the sphere has changed: the object is counted and the follower put on a list
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
+dsp_spectrum               0x10010bbc0  sysv  void(void *self, const void *sound, uint64_t, void *out, uint64_t, void *re, void *im, bool rooted)  # the window 0x10010da10, vpowf, dsp_fft
+dsp_end_spectrum           unsupported  0x10010c150, 80 bytes: one call of dsp_fft, which is native
+dsp_third                  0x1013ead50  data  float[4]  # 1/3; 0x10010bcbf
+la_vpowf                   0x1017e8b70  data  void *
+dsp_forward                0x10010bf80  sysv  void(void *spectra, const void *sound, const void *sound_im, void *re, void *im)  # vDSP_fft_zop (0x1013e4ad0), with a part of zeros for the one that is missing; left as it is: the host's library is most of it
+note_repeats               0x100223e70  sysv  void(void *detector, void *block)  # how many of the last second's blocks are marked, looked for from the newest back
+note_levels                0x100226860  sysv  void(void *detector, const void *block)  # three rows of 128 levels
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_list_grow           unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

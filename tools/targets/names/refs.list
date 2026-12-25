@@ -682,14 +682,16 @@ class_node                # data: of the nodes
 class_faces_you           # data: of the nodes that turn to the camera
 mesh_tasks_go             # (tasks, step, which): what the modifiers have handed in for a step is begun
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 steam_connection          # data: the connection with Steam
 steam_request_known       # (connection, number): there is such a request
 steam_request_answer      # (connection, number, string): its answer
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_third                 # data: the power a spectrum is raised to
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+la_vpowf                  # __la_symbol_ptr slot of _vpowf
+dsp_forward               # (spectra, sound, its imaginary part or 0, re, im): a block's transform, by the host's library
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_list_grow          # (list, where, {mount, path}): the pair put in, in a larger block
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

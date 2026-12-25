@@ -1705,16 +1705,26 @@ node_drawn                 unsupported  not looked for: little of the game's tim
 mesh_modifiers_step        unsupported  not looked for: little of the game's time
 mesh_tasks_go              unsupported  not looked for: mesh_modifiers_begin is called whole
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 steam_connection           0x1ed91e8    data      void *  # 0x145b1f0
 steam_request_known        0x01448360   thiscall  bool(void *steam, int number)  # ret 4; slot 28 of 0x1d5d5cc
 steam_request_answer       0x01448330   thiscall  bool(void *steam, int number, void *text)  # ret 8; slot 26; 0x145c630
-# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): begin
+steam_request_of           unsupported  in place in its two loops over the packs (0x145b180, 0x145c630)
+crowd_sort                 unsupported  0x138a930, by a mid point at its head (win32_loops.c)
+mesh_stream_of             unsupported  not looked for: the native look-up is the Mac game's
+numbered_find              unsupported  not looked for: the native look-up is the Mac game's
+numbered_or_made           unsupported  not looked for: the native look-up is the Mac game's
+sphere_followed            unsupported  not looked for: the native look-up is the Mac game's
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_spectrum               0x013f3690   custom    void(void *self@edi, const void *sound@ecx, void *out, void *re, void *im, bool rooted)  # ret 0x10; the window, the transform 0x13f23e0 and its order 0x13f2d50 twice, the cube root between; 0x105fa65
 dsp_end_spectrum           0x013f3ab0   custom    void(void *self@edi, const void *sound@edx, void *re, void *im)  # ret 8; the end of the block, no window; 0x105fa7b
 dsp_third                  0x1e78c20    data      float  # 1/3; 0x13f37b1
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+la_vpowf                   unsupported  Mac-only (Accelerate vForce import pointer)
+dsp_forward                unsupported  the transform 0x13f23e0 is both, by a table
+note_repeats               unsupported  not looked for: the native loop is the Mac game's
+note_levels                unsupported  not looked for: the native loop is the Mac game's
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_list_grow           0x0141f560  custom    void(void *list@edi, void *at@eax, const void *pair)  # ret 4; std::vector's, when a push finds it full; 0x141caaf, 0x141d18a
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end

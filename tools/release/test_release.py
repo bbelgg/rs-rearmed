@@ -134,6 +134,10 @@ class Scope(unittest.TestCase):
         # (the guard's rules: the Mac's guard is built by the install, Learn & Play's and Linux's with the game)
         s = scope.scope(["tools/ws8/netguard/netguard_rules.h"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], self.LP_GAME, self.EVERY))
+        # (the mods it leaves out: every program has the list, and the mods suite holds it to mods.json)
+        s = scope.scope(["tools/ws7/recomp/runtime/rc_mods_known.inc"])
+        self.assertEqual((s["build"], s["run"]), (self.EVERY, self.EVERY))
+        self.assertIn("mods", s["suites"])
         # (the Mac game's own: the Mac app and Linux, not Learn & Play)
         for path in ("shims/game/src/crypto_aes.c", "shims/cg/src/cg_shim.cpp",
                      "tools/ws7/recomp/app/seam_platform.c", "tools/targets/mac-x64/mids.map"):
@@ -297,11 +301,11 @@ class Scope(unittest.TestCase):
 
     def test_the_installer_needs_no_game(self):
         s = scope.scope(["tools/installer/RSReARMedInstaller.swift"])
-        # (the sheet's keys, and the installer replacing itself)
+        # (the sheet's keys, the installer replacing itself, and the third-party mods it installs)
         # (and the Linux installer's page is held to this one's lists: the Linux suite, which needs no game either)
-        self.assertEqual((s["build"], s["run"], s["suites"]), ([], [], ["settings", "update", "linux"]))
+        self.assertEqual((s["build"], s["run"], s["suites"]), ([], [], ["settings", "update", "mods", "linux"]))
         self.assertTrue(s["installer"])
-        self.assertEqual(scope.scope(["tools/release/sign.swift"])["suites"], ["release", "update"])
+        self.assertEqual(scope.scope(["tools/release/sign.swift"])["suites"], ["release", "update", "mods"])
 
     def test_a_games_figures_are_its_installers_too(self):
         s = scope.scope(["tools/targets/mac-x64/target.toml"])

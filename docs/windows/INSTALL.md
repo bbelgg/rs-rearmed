@@ -163,6 +163,15 @@ filtering and colour change at once there. The rest change at the next start.
 
 What each switch does: [Settings and switches](details/INSTALL.md#settings-and-switches).
 
+## Third-party mods
+
+Mods are optional extras from other projects. The game works without them. Quit the game, open the installer
+and click **Third-party mods…**, then **Install** beside the one you want. If you have both games, the mod goes into
+both.
+
+How to set one up, update it or take it out: [Third-party mods](../mac/INSTALL.md#third-party-mods). It works the same
+for both games. Mods you add yourself go in `~/Library/Application Support/RS Re-ARMed/learn-play/mods/`.
+
 ## Update and uninstall
 
 **Update**: open the installer. When a newer release is out, it offers it: click **Update Now**. Then choose Learn &

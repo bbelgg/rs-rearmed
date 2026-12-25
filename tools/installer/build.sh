@@ -30,16 +30,19 @@ else
     echo "without a source digest (not a git checkout): the standalone download will not be checked"
 fi
 
-src="$out/Contents/Resources/_build.swift"
+# (named main.swift, as the file with the program's own lines has to be when there is more than one)
+src="$out/Contents/Resources/main.swift"
 cp "$here/RSReARMedInstaller.swift" "$src"
 sed -i '' "1s/^/let rsVersion = \"$version\"\\nlet rsSourceDigest = \"$digest\"\\n/" "$src"
 
 swiftc -O -o "$out/Contents/MacOS/RS Re-ARMed Installer" \
-    "$src" \
+    "$src" "$here/ThirdPartyMods.swift" \
     -framework AppKit -framework UniformTypeIdentifiers \
     -target arm64-apple-macosx12.0
 
 rm "$src"
+# The third-party mods it offers, with the keys their releases are checked with.
+cp "$here/mods.json" "$out/Contents/Resources/mods.json"
 
 seed=${RS_LP_SEED:-$repo/win-x86/unpack/seed.bin}
 if [[ -f $seed ]]; then

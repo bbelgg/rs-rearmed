@@ -108,6 +108,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
     `tools/steamless/decrypt.py`.
   - `rs_gui.py`: the installer's window, in GTK 3
   - `rs_dropdown.py`: that window's drop-down lists
+  - `rs_mods.py`: the third-party mods it can install (`tools/installer/mods.json`)
   - `rs_settings.py`: Settings and switches. `test_rs_settings.py` holds it to the Mac installer's lists.
   - `launch.sh`, `rs-rearmed.desktop`, `rs-rearmed.svg`: the packaged command, its menu entry and its icon
   - `appimage.sh`: packs the AppImage

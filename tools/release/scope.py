@@ -48,6 +48,8 @@ SUITES = {
     "bank_players":  ("players 3 and 4 in the sound banks", "cmd", "{py} tools/play-native/test_bank_players.py"),
     "settings":      ("settings.env", "cmd", "{py} tools/play-native/test_settings.py"),
     "update":        ("the installer replacing itself with a newer release", "cmd", "tools/installer/test_update.sh"),
+    "mods":          ("the installer's third-party mods page", "cmd",
+                      "{py} tools/installer/test_mods_known.py && tools/installer/test_mods.sh"),
     "logo":          ("the title logo without Pillow", "cmd", "{py} tools/loadscreen/test_logo.py"),
     "latency":       ("the cable's delay measure", "cmd", "{py} tools/latency/test_loop_test.py"),
     "decrypt":       ("the Mac image's decryption", "cmd", "{py} tools/steamless/test_decrypt.py"),
@@ -99,6 +101,7 @@ SUITES = {
                       "Learn & Play's setup and build driver, the Mac game's arm64 setup and build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
                       " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
+                      " && {py} linux/install/test_rs_mods.py"
                       " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
                       " && {py} linux/install/test_rs_gui.py && {py} linux/install/test_mac_build_linux.py"
                       " && {py} linux/install/test_rs_mac.py"),
@@ -204,7 +207,7 @@ RULES = {
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "video_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
-                 "install/test_lp_build_linux.py", "install/test_rs_gui.py")},
+                 "install/test_lp_build_linux.py", "install/test_rs_gui.py", "install/test_rs_mods.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
@@ -214,9 +217,11 @@ RULES = {
     # The installer and the install scripts.
     # (its Settings and switches sheet has the launchers' keys: test_settings.py reads all three)
     # (the Linux installer's Settings and switches page is held to this one's lists: linux/install/rs_settings.py)
-    "tools/installer/": rule(BOTH, suites=["settings", "update", "linux"], installer=True),
+    "tools/installer/": rule(BOTH, suites=["settings", "update", "mods", "linux"], installer=True),
+    # (the mods both installers offer: the AppImage carries it too, for linux/install/rs_mods.py)
+    "tools/installer/mods.json": rule(ALL, suites=["mods", "linux"], installer=True),
     # (what signs a release's installer, and what an installed one checks it with)
-    "tools/release/sign.swift": rule(suites=["release", "update"]),
+    "tools/release/sign.swift": rule(suites=["release", "update", "mods"]),
     "tools/play-native/": rule(BOTH, suites=["gamefiles", "cache_overlay", "settings"], installer=True),
     # (Learn & Play's installer gets its game from Steam with gamefiles.py's code)
     # (the Linux setup runs it as it is, with Linux's answers set from outside: linux/install/rs_install.py; the
@@ -271,6 +276,10 @@ RULES = {
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
                  "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
                  "overrides/src/zlib_glue.h")},
+    # (the mods the loader leaves out, made of tools/installer/mods.json by mods_known.py)
+    "tools/ws7/recomp/runtime/rc_mods_known.inc": rule(ALL, build=ALL, run=ALL, suites=("mods", "hooks")),
+    # (the Mac apps' word to the player about one of those; Linux's is linux/install/rs_mods.py's)
+    "tools/ws7/recomp/app/rc_mods_tell.h": rule(BOTH, build=BOTH, run=BOTH),
     # (the built-in fixes: their sources also name the mid points the Linux design counts as theirs,
     # linux/test_import_census.py)
     "tools/ws7/recomp/overrides/mods/": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "linux")),

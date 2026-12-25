@@ -79,7 +79,7 @@ $(OUT)/native/rc_mid.o: $(RUNTIME)/rc_mid.c $(OUT)/target/rc_target_names.h
 $(OUT)/native/rc_file.o: $(RUNTIME)/rc_file.c $(RUNTIME)/rc_file.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
-$(OUT)/native/rc_mods.o: $(RUNTIME)/rc_mods.c $(OUT)/target/rc_target_names.h
+$(OUT)/native/rc_mods.o: $(RUNTIME)/rc_mods.c $(RUNTIME)/rc_mods_known.inc $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/target/mids.inc: gen_mids.py patch-sites.tsv $(TARGET)/mac-x64/mids.map
@@ -690,13 +690,15 @@ endif
 	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_dropdown.py install/rs_lp.py \
-	    install/lp_driver.py \
+	    install/rs_mods.py install/lp_driver.py \
 	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py \
 	    ../tools/play-native/bank_players.py ../tools/play-native/psarc_key.py $(APPSHARE)/tools/play-native/
 	install -m 644 ../tools/steamless/decrypt.py $(APPSHARE)/tools/steamless/
+	mkdir -p $(APPSHARE)/tools/installer
+	install -m 644 ../tools/installer/mods.json $(APPSHARE)/tools/installer/
 	install -m 644 ../tools/psarc_extract.py ../tools/psarc_pack.py $(APPSHARE)/tools/
 	install -m 644 ../tools/loadscreen/logo.py ../tools/loadscreen/tag.png $(APPSHARE)/tools/loadscreen/
 	install -m 644 ../tools/targets/targets.py $(APPSHARE)/tools/targets/

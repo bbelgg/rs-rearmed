@@ -149,6 +149,24 @@ Settings**.
 
 Each setting, and its switch for a terminal: [Settings and switches](details/INSTALL.md#settings-and-switches).
 
+## Third-party mods
+
+Mods are optional extras from other projects. They aren't part of RS Re-ARMed, and the game works without them.
+
+1. Quit the game, open the installer and click **Third-party mods…**.
+2. Click **Install** beside the one you want. **Read more on GitHub** opens its page.
+3. Click **Open** to set it up. In Re-ARMed Mods, most mods are off until you turn them on.
+
+If you have both games, the mod goes into both. Its app is added to the applications menu. When a mod has a new
+version, the installer offers it at its next start. To take a mod out, click **Remove** beside it. Its settings are kept,
+and its app stays in the menu until you delete it ([Uninstall](#update-and-uninstall)).
+
+A new version of RS Re-ARMed may not work with an old version of a mod. The game then starts without the mod and tells
+you. Open the installer to update or remove it.
+
+You can also put mods in `~/.local/share/rs-rearmed/mods/` yourself, as `.so` files (for Learn & Play, in
+`learn-play/mods/` there). They load at every start.
+
 ## Learn & Play
 
 The installer can also set up **Rocksmith 2014 Learn & Play**, the Windows-only edition. It builds the game on your
@@ -251,6 +269,15 @@ If a message says the game has to be built again, open the installer, choose the
    rm -rf ~/.local/share/rs-rearmed ~/.local/share/applications/rs-rearmed.desktop \
      ~/.local/share/applications/rs-rearmed-learn-play.desktop \
      ~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg
+   ```
+
+4. If you installed third-party mods, delete their apps too:
+
+   ```sh
+   rm -rf ~/.local/share/rearmed-mods ~/.local/share/rearmed-songbridge \
+     ~/.local/share/applications/rearmed-mods.desktop ~/.local/share/applications/rearmed-songbridge.desktop \
+     ~/.local/share/icons/hicolor/scalable/apps/rearmed-mods.svg \
+     ~/.local/share/icons/hicolor/scalable/apps/rearmed-songbridge.svg
    ```
 
 To remove only Learn & Play, delete `~/.local/share/rs-rearmed/learn-play` and its menu entry,

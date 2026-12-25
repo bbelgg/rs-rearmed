@@ -108,6 +108,10 @@ if(Python3_FOUND)
   # The installer replacing itself with a newer release (tools/installer): a copy built with a test key, updated
   # from made-up releases; what is not signed, not the release's version or not writable is refused.
   add_test(NAME installer.update COMMAND ${CMAKE_SOURCE_DIR}/tools/installer/test_update.sh)
+  # The installer's third-party mods (tools/installer): a copy built with a list of made-up mods, installing and
+  # updating from their made-up releases; what is not signed, not the named file or not for this Mac is refused.
+  add_test(NAME installer.mods COMMAND ${CMAKE_SOURCE_DIR}/tools/installer/test_mods.sh)
+  add_test(NAME installer.mods_known COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/installer/test_mods_known.py)
   # The measuring tools (tools/perf): frame-time statistics, the settings file's pins, the report.
   add_test(NAME perf.tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/perf/test_perf.py)
   # The Linux port's table of what the Mac game imports from macOS (linux/darwin-imports.tsv): the census on a
@@ -129,6 +133,9 @@ if(Python3_FOUND)
   # The Linux installer's Settings and switches (linux/install/rs_settings.py): its lists against the Mac
   # installer's own, and the two files it reads and writes.
   add_test(NAME linux.settings COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_settings.py)
+  # The Linux installer's third-party mods (linux/install/rs_mods.py): made-up releases, signed with keys made there,
+  # and shell scripts for the mods' AppImages; the Mac's is installer.mods.
+  add_test(NAME linux.mods COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_mods.py)
   # Learn & Play's build driver on Linux (linux/install/lp_build_linux.py, over win-x86/install/lp_build.py; not
   # released): the copy of its tools, the compiler's choice and download, the link's command, the cleaning and the
   # relink, with no game and no compile; the probe of a real compiler only on x86-64 Linux.

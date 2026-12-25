@@ -66,7 +66,7 @@ $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 # translated game gives it, the hook points' among them; optimizing, gcc reads a default's value where it is used, and
 # the game's hook points would number none)
 $(LPO)/rt_rc_hook.o $(LPO)/rt_rc_mid.o: LP_RT_OPT = -O0
-$(LPO)/rt_%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/*.h) $(LP_TGT)/rc_target_names.h
+$(LPO)/rt_%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/*.h $(RUNTIME)/*.inc) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g -fPIE -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
 	    -include compat/rs_linux.h -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<

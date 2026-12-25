@@ -1317,6 +1317,8 @@ class InstallerWindow: NSWindow {
     let gameCopyPlacePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let modsButton = NSButton(title: "Settings and switches…", target: nil, action: nil)
     var modsSheet: OptionsSheet?  // while it is shown
+    let thirdPartyButton = NSButton(title: "Third-party mods…", target: nil, action: nil)
+    var thirdPartySheet: ThirdPartyModsSheet?  // while it is shown
     let gamePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let gameDirLabel = NSTextField(labelWithString: "Rocksmith 2014 game folder:")
     var macGameDir = ""  // the Mac game folder field, kept while Learn & Play is chosen
@@ -1496,7 +1498,7 @@ class InstallerWindow: NSWindow {
         gameCopyPlacePopup.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(gameCopyPlacePopup)
 
-        let placeHint = NSTextField(labelWithString: "For a game on another drive")
+        let placeHint = NSTextField(labelWithString: "For other drives")
         placeHint.font = .systemFont(ofSize: 11)
         placeHint.textColor = .secondaryLabelColor
         placeHint.toolTip = gameCopyPlacePopup.toolTip
@@ -1514,6 +1516,15 @@ class InstallerWindow: NSWindow {
             + "which need another install."
         modsButton.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(modsButton)
+
+        // Mods of other projects (ThirdPartyMods.swift).
+        thirdPartyButton.bezelStyle = .rounded
+        thirdPartyButton.target = self
+        thirdPartyButton.action = #selector(showThirdPartyMods)
+        thirdPartyButton.toolTip = "Optional mods from other projects. The game works without them."
+        thirdPartyButton.isHidden = thirdPartyMods.isEmpty
+        thirdPartyButton.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(thirdPartyButton)
 
         // Source info
         let sourceLabel = NSTextField(labelWithString: "Source:")
@@ -1747,7 +1758,11 @@ class InstallerWindow: NSWindow {
 
             placeHint.centerYAnchor.constraint(equalTo: gameCopyPlacePopup.centerYAnchor),
             placeHint.leadingAnchor.constraint(equalTo: gameCopyPlacePopup.trailingAnchor, constant: 10),
-            placeHint.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -20),
+            placeHint.trailingAnchor.constraint(lessThanOrEqualTo: thirdPartyButton.leadingAnchor, constant: -10),
+
+            thirdPartyButton.centerYAnchor.constraint(equalTo: gameCopyPlacePopup.centerYAnchor),
+            thirdPartyButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            thirdPartyButton.widthAnchor.constraint(equalToConstant: 180),
 
             sourceLabel.topAnchor.constraint(equalTo: gameCopyPlacePopup.bottomAnchor, constant: 12),
             sourceLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
@@ -2079,6 +2094,7 @@ class InstallerWindow: NSWindow {
         startButton.keyEquivalent = boxDefault ? "" : "\r"
         refreshButton.isHidden = runner.isRunning || selfUpdating || !gameCopyExists(selectedGame)
         gamePopup.isEnabled = !runner.isRunning
+        thirdPartyButton.isEnabled = !runner.isRunning && !selfUpdating  // a build is putting the game in place
         browseButton.isEnabled = !runner.isRunning
         gameDirField.isEditable = !runner.isRunning
         buildBrowseButton.isEnabled = !runner.isRunning
@@ -2106,10 +2122,82 @@ class InstallerWindow: NSWindow {
     }
 
     @objc func showOptions() {
-        guard modsSheet == nil else { return }
+        guard modsSheet == nil, attachedSheet == nil else { return }
         let s = OptionsSheet(game: selectedGame)
         modsSheet = s
-        beginSheet(s.sheet) { [weak self] _ in self?.modsSheet = nil }
+        beginSheet(s.sheet) { [weak self] _ in self?.modsSheet = nil; self?.sheetClosed() }
+    }
+
+    @objc func showThirdPartyMods() { openThirdPartyMods(ThirdPartyModsSheet()) }
+
+    private func openThirdPartyMods(_ s: @autoclosure () -> ThirdPartyModsSheet) {
+        guard thirdPartySheet == nil, attachedSheet == nil, !runner.isRunning, !selfUpdating, !thirdPartyMods.isEmpty
+        else { return }
+        let page = s()
+        thirdPartySheet = page
+        beginSheet(page.sheet) { [weak self] _ in self?.thirdPartySheet = nil; self?.sheetClosed() }
+    }
+
+    // What the start's checks offer waits while a page is open: an update under it could not finish.
+    private var offers: [() -> Void] = []
+    func offerWhenFree(_ offer: @escaping () -> Void) {
+        offers.append(offer)
+        while attachedSheet == nil, !offers.isEmpty { offers.removeFirst()() }
+    }
+    private func sheetClosed() {
+        DispatchQueue.main.async { [weak self] in self?.offerWhenFree {} }
+    }
+
+    // A newer release of a mod that is installed: asked at the start, after the installer's own update.
+    func offerModUpdates(_ found: [(mod: ThirdPartyMod, release: ModRelease)]) {
+        // (the page may have updated one meanwhile)
+        let updates = found.filter { modUpdateFits($0.mod, $0.release) }
+        guard !updates.isEmpty, attachedSheet == nil, !runner.isRunning, !selfUpdating else { return }
+        let what = updates.map { "\($0.mod.name) \($0.release.version)" }.joined(separator: " and ")
+        let one = updates.count == 1
+        guard showAlert(title: "\(what) \(one ? "is" : "are") available",
+                        message: "\(one ? "This is a third-party mod" : "These are third-party mods") you have installed. "
+                            + "Quit the game before you update.",
+                        buttons: ["Update", "Later"]) == "Update" else { return }
+        openThirdPartyMods(ThirdPartyModsSheet(update: updates))
+    }
+
+    // The installed mods the game starts without: asked at the start, after a build, and when the game sent the player
+    // here (rc_mods_tell.h). One question for each; what is to be updated is then updated on the page.
+    func offerBrokenMods(_ found: [(mod: ThirdPartyMod, release: ModRelease?)]) {
+        guard attachedSheet == nil, !runner.isRunning, !selfUpdating else { return }
+        var updates: [(mod: ThirdPartyMod, release: ModRelease)] = []
+        for (mod, release) in found where isBroken(mod) {
+            let act = release == nil ? "Open Its Page" : "Update"
+            switch showAlert(title: "\(mod.name) needs an update",
+                             message: "The installed version doesn't work with this version of RS Re-ARMed, so the game "
+                                 + "starts without it. " + (release.map { "Update it to \($0.version), or remove it." }
+                                     ?? "Look for a newer version on its page, or remove it."),
+                             buttons: [act, "Remove", "Later"]) {
+            case "Update":
+                updates.append((mod, release!))
+            case "Open Its Page":
+                if let url = URL(string: mod.page) { NSWorkspace.shared.open(url) }
+            case "Remove":
+                do { try removeMod(mod) } catch {
+                    _ = showAlert(title: "\(mod.name) was not removed", message: error.localizedDescription, buttons: ["OK"])
+                }
+            default:
+                break
+            }
+        }
+        if !updates.isEmpty { openThirdPartyMods(ThirdPartyModsSheet(update: updates)) }
+    }
+
+    private var askingBroken = false
+    func checkBrokenMods() {
+        guard !askingBroken else { return }
+        askingBroken = true
+        Task {
+            let found = await Task.detached { brokenMods() }.value
+            askingBroken = false
+            if !found.isEmpty { offerWhenFree { [weak self] in self?.offerBrokenMods(found) } }
+        }
     }
 
     @objc func browseGameDir() {
@@ -2232,6 +2320,8 @@ class InstallerWindow: NSWindow {
         let notes = runner.notes.isEmpty ? "" : "\n\n" + runner.notes.joined(separator: "\n")
         let shaders = { (ready: Bool) in ready ? "" : " The game's Metal shaders are not prepared: the first play "
             + "stalls while it compiles them. Build & Install again prepares them." }
+        let mods = thirdPartyMods.isEmpty || thirdPartyMods.contains { m in moddedGames(m).contains { $0.mod != nil } }
+            ? "" : "\n\nOptional extras from other projects are under Third-party mods…, above."
         var where_ = ""
         if runner.failed, let error = runner.failure {
             if error is CancellationError { return }
@@ -2274,7 +2364,7 @@ class InstallerWindow: NSWindow {
             result = RunResult(good: true, title: "RS Re-ARMed Learn & Play is installed",
                                text: "Start it any time from Applications in your home folder, or with Launchpad or "
                                    + "Spotlight. It runs offline.\n\n\(macOSQuestions("learnplay"))"
-                                   + "\(shaders(runner.shadersReady))\(notes)",
+                                   + "\(shaders(runner.shadersReady))\(notes)\(mods)",
                                primary: "Start the Game", secondary: "Show in Finder", reveal: lpApp)
             where_ = """
                 The app is ~/Applications/RS Re-ARMed Learn & Play.app. Its own copy of the game files, your \
@@ -2288,7 +2378,7 @@ class InstallerWindow: NSWindow {
             result = RunResult(good: true, title: "RS Re-ARMed is installed",
                                text: "Start it any time from Applications in your home folder, or with Launchpad or "
                                    + "Spotlight.\n\n\(macOSQuestions("mac"))"
-                                   + "\(shaders(runner.renderer != "metal" || runner.shadersReady))\(notes)",
+                                   + "\(shaders(runner.renderer != "metal" || runner.shadersReady))\(notes)\(mods)",
                                primary: "Start the Game", secondary: "Show in Finder", reveal: launcherApp)
             where_ = """
                 The app is ~/Applications/RS Re-ARMed.app. The game build, its own copy of the game files and your \
@@ -2304,6 +2394,7 @@ class InstallerWindow: NSWindow {
         updateUI()
         // The installer may be behind other windows by now: the Dock icon says it is done.
         NSApp.requestUserAttention(.informationalRequest)
+        if !runner.failed { checkBrokenMods() }
     }
 
     // The window after a run that did not happen (RS_INSTALLER_PREVIEW): for looking at it.
@@ -2329,6 +2420,9 @@ class InstallerWindow: NSWindow {
             return
         case "updated":
             showUpdated(from: "1.0.0")
+            return
+        case "mods":
+            openThirdPartyMods(ThirdPartyModsSheet.preview())
             return
         default:
             return
@@ -3054,18 +3148,22 @@ func versionIsNewer(_ a: String, than b: String) -> Bool {
 }
 
 // One answer from the network (a file, in a test), whole, or nil. It waits: not for the main thread of the window.
-func fetchData(_ address: String, timeout: TimeInterval, limit: Int, accept: String? = nil) -> Data? {
+// STARTED gets its task, for whoever may want to cancel it.
+func fetchData(_ address: String, timeout: TimeInterval, limit: Int, accept: String? = nil,
+               started: (URLSessionTask) -> Void = { _ in }) -> Data? {
     guard let url = URL(string: address) else { return nil }
     var request = URLRequest(url: url, timeoutInterval: timeout)
     if let accept = accept { request.setValue(accept, forHTTPHeaderField: "Accept") }
     final class Box: @unchecked Sendable { var data: Data? }
     let box = Box()
     let done = DispatchSemaphore(value: 0)
-    URLSession.shared.dataTask(with: request) { data, response, error in
+    let task = URLSession.shared.dataTask(with: request) { data, response, error in
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200  // a file has none
         if error == nil, status == 200, let data = data, data.count <= limit { box.data = data }
         done.signal()
-    }.resume()
+    }
+    started(task)
+    task.resume()
     done.wait()
     return box.data
 }
@@ -3099,13 +3197,13 @@ func checkForUpdate() async -> Update? {
     await Task.detached { latestRelease() }.value
 }
 
-// Is SIGNATURE (a .sig file's bytes) the maintainer's signature of ZIP?
-func updateSignatureIsGood(_ zip: Data, _ signature: Data) -> Bool {
-    guard let key = Data(base64Encoded: updatePublicKey),
-          let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: key),
+// Is SIGNATURE (a .sig file's bytes) KEY's signature of DATA? (Ed25519; KEY is a public key in base64)
+func signatureIsGood(_ data: Data, _ signature: Data, key: String) -> Bool {
+    guard let raw = Data(base64Encoded: key),
+          let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: raw),
           let text = String(data: signature, encoding: .utf8),
           let sig = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
-    return publicKey.isValidSignature(sig, for: zip)
+    return publicKey.isValidSignature(sig, for: data)
 }
 
 // Why this copy cannot replace itself (nil: it can). The release's page is the way then.
@@ -3128,8 +3226,8 @@ func selfUpdateBlocked(inRepo: Bool) -> String? {
     return nil
 }
 
-// A tool of macOS's, run to its end: its status, and what it printed.
-func runTool(_ tool: String, _ arguments: [String]) -> (status: Int32, output: String) {
+// A program run to its end, or stopped after LIMIT seconds: its status, and what it printed.
+func runTool(_ tool: String, _ arguments: [String], limit: TimeInterval? = nil) -> (status: Int32, output: String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: tool)
     p.arguments = arguments
@@ -3137,6 +3235,9 @@ func runTool(_ tool: String, _ arguments: [String]) -> (status: Int32, output: S
     p.standardOutput = out
     p.standardError = out
     guard (try? p.run()) != nil else { return (-1, "\(tool) did not start") }
+    if let limit = limit {
+        DispatchQueue.global().asyncAfter(deadline: .now() + limit) { if p.isRunning { p.terminate() } }
+    }
     let data = out.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
     return (p.terminationStatus, (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
@@ -3155,7 +3256,7 @@ func installUpdate(_ update: Update, over bundlePath: String) throws -> String {
     }
     // Before anything of it is unpacked or run. A download is not marked as one, so macOS asks nothing about it:
     // this is the check there is.
-    guard updateSignatureIsGood(zip, sig) else {
+    guard signatureIsGood(zip, sig, key: updatePublicKey) else {
         throw UpdateError("What was downloaded does not carry RS Re-ARMed's signature. Nothing of it was opened.")
     }
     let fm = FileManager.default
@@ -3257,7 +3358,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.delegate = self
         window.makeKeyAndOrderFront(nil)
 
-        // RS_INSTALLER_PREVIEW=installed|failed|update|updated: the window as it is after such a run, with nothing run
+        // RS_INSTALLER_PREVIEW=installed|failed|update|updated|mods: the window as it is after such a run, with nothing run
         // (docs/mac/TESTING.md, Installer tests). No update check then.
         if let preview = ProcessInfo.processInfo.environment["RS_INSTALLER_PREVIEW"] {
             window.preview(preview)
@@ -3272,9 +3373,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 // Asked once, since this installer builds its own version, not the newest; and it stays in the
                 // window's title row for whoever chose Later.
                 window.showUpdate(update)
-                window.offerUpdate()
+                window.offerWhenFree { self.window.offerUpdate() }
             }
+            window.checkBrokenMods()
+            let mods = await Task.detached { modUpdates() }.value
+            window.offerWhenFree { self.window.offerModUpdates(mods) }
         }
+    }
+
+    // Opened again while it runs, as the game does when it starts without a mod.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        window?.checkBrokenMods()
+        return true
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -3282,7 +3392,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // Quitting mid-build stops the running command too: an orphaned warm-up (the game's executable)
     // would keep the launcher and install.sh saying "Rocksmith 2014 is already running".
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if window?.selfUpdating == true { return .terminateCancel }  // seconds, and the bundle is being moved
+        // (seconds, and a bundle is being moved)
+        if window?.selfUpdating == true || window?.thirdPartySheet?.placing == true { return .terminateCancel }
         guard let runner = window?.runner, runner.isRunning else { return .terminateNow }
         guard confirmQuit() else { return .terminateCancel }
         runner.stopCurrentCommand()
@@ -3291,7 +3402,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Closing the window quits, so it asks first too: a closed window can't be got back.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        if window?.selfUpdating == true { return false }
+        if window?.selfUpdating == true || window?.thirdPartySheet?.placing == true { return false }
         guard let runner = window?.runner, runner.isRunning else { return true }
         guard confirmQuit() else { return false }
         runner.stopCurrentCommand()
@@ -3315,6 +3426,7 @@ func makeMainMenu() -> NSMenu {
 
     let appMenu = NSMenu()
     appMenu.addItem(withTitle: "Settings and switches…", action: #selector(InstallerWindow.showOptions), keyEquivalent: ",")
+    appMenu.addItem(withTitle: "Third-party mods…", action: #selector(InstallerWindow.showThirdPartyMods), keyEquivalent: "")
     appMenu.addItem(.separator())
     appMenu.addItem(withTitle: "Hide RS Re-ARMed Installer", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
     appMenu.addItem(.separator())
@@ -3343,6 +3455,7 @@ func makeMainMenu() -> NSMenu {
 }
 
 if CommandLine.arguments.contains("--update-now") { exit(updateNow()) }
+if let status = modsCommand(CommandLine.arguments) { exit(status) }
 if let i = CommandLine.arguments.firstIndex(of: "--parse-progress"), i + 1 < CommandLine.arguments.count {
     let a = CommandLine.arguments
     exit(parseProgressFile(a[i + 1], step: i + 2 < a.count ? a[i + 2] : "Preparing shaders"))

@@ -705,6 +705,9 @@ def run(args, execve=os.execve, run_child=None):
         raise Failure("RS Re-ARMed Learn & Play is not set up in %s yet: open the installer%s and click Install "
                       "(or run setup --learn-play)."
                       % (lp, ", choose Game: Learn & Play" if r.mac_game_here(home) else ""), 3)
+    import rs_mods
+    if rs_mods.told_too_old(lp):
+        return r.installer(args)
     with r.one_game(lp, "learn-play", by_name=True):
         start_game(args, home, lp, execve, run_child)
 

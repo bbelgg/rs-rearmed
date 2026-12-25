@@ -167,9 +167,24 @@ reinstall. The app's name in the Dock and the menu is the exception: it changes 
 
 In the game, **OPTIONS → ADV DISPLAY SETTINGS** has the picture settings too.
 
-Mods go in `~/Library/Application Support/RS Re-ARMed/mods/`. They load at every start and stay through a reinstall.
-
 Each setting, and its switch for a terminal: [Settings and switches](details/INSTALL.md#settings-and-switches).
+
+## Third-party mods
+
+Mods are optional extras from other projects. They aren't part of RS Re-ARMed, and the game works without them.
+
+1. Quit the game, open the installer and click **Third-party mods…**.
+2. Click **Install** beside the one you want. **Read more on GitHub** opens its page.
+3. Click **Open** to set it up. In Re-ARMed Mods, most mods are off until you turn them on.
+
+If you have both games, the mod goes into both. When a mod has a new version, the installer offers it at
+its next start. To take a mod out, click **Remove** beside it. It goes to the Trash, and its settings are kept.
+
+A new version of RS Re-ARMed may not work with an old version of a mod. The game then starts without the mod and tells
+you. Open the installer to update or remove it.
+
+You can also put mods in `~/Library/Application Support/RS Re-ARMed/mods/` yourself. They load at every start and stay
+through a reinstall.
 
 ## Update and uninstall
 

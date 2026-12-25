@@ -1938,6 +1938,7 @@ draw_stages_textures_alone   0x10112ec60  sysv  uint32_t(void *shader, void *cal
 draw_texture_bind            0x10112daf0  sysv  bool(void *stage)  # a stage's texture given to Cg, and its sampler states to GL
 draw_streams_set             0x10111b410  sysv  uint32_t(void *shader, void *call)  # a mesh's vertex streams; slot 13 of the shaders' vtables
 draw_constants_set           0x10111cb50  sysv  uint64_t(void *constants, void *call, void *program, bool late)  # a shader's constants of the kinds the call asks for given to a program; 1: one couldn't be, which is said
+draw_meshes                  0x10111a250  sysv  void(void *shader, void *list)  # draws a list of meshes with one shader; slot 28 of its vtable
 draw_stage_texture           0x101104490  sysv  void(void *shader, void *stage, void *call)  # a stage's texture by its kind, and its sampler states
 draw_stage_texture_alone     0x10112ed40  sysv  void(void *shader, void *stage, void *call)  # the same without the states
 draw_texture_ready           0x10112c170  sysv  void *(void *texture)  # its data in GL, made the first time
@@ -1964,6 +1965,14 @@ draw_said_not_set            0x1014ffd94  data  char[]  # 0x10111cecc
 draw_said_unknown            0x1014ffdde  data  char[]  # 0x10111cef0
 draw_said_no_effect          0x1014ffe2f  data  char[]  # 0x10111cf3a
 draw_said_failed             0x1014ffeae  data  char[]  # 0x10111cf60
+draw_mesh_wait               0x100f20e20  sysv  void(void *mesh, void *when)  # until the work on a mesh for a moment of the frame is done; when: {-, u16 begun by, u16 done by}
+draw_mesh_streams_make       0x10110b1f0  sysv  void(void *drawing, void *mesh, void **streams)  # a mesh's streams for its shader, counted
+draw_mesh_vertices           0x100f23b00  sysv  void *(void *mesh)  # its first stream of vertices, 0: none
+draw_mesh_copies_parts       0x100f200d0  sysv  uint32_t(void *mesh)  # how many parts a mesh drawn many times at once has
+draw_mesh_copies             0x100f20000  sysv  uint32_t(void *mesh)  # how many times it is drawn
+draw_drawing                 0x101921158  data  void *  # what the meshes are drawn by (0x10111a283)
+draw_index_buffer_bound      0x101920a58  data  uint32_t  # GL's index buffer (0x10111a505)
+draw_primitives              0x1018c9ae0  data  uint32_t[]  # a mesh's kind of primitive to GL's (0x10111a49d)
 draw_renderer                0x10191d3d0  data  void *  # the engine's renderer (0x1010fe8a0)
 draw_samplers                0x101921120  data  uint32_t[][2]  # the sampler states on their way: each now, and before (0x1011106d0)
 draw_sizes_checked           0x10192180c  data  uint32_t  # 0: a texture of any size may be repeated (0x10112db3b)
@@ -1998,6 +2007,10 @@ gl_alpha_func_at                     0x1017e8c90  data  void *  # the import of 
 gl_bind_buffer_at                    0x1017e8ca8  data  void *  # the import of glBindBuffer
 gl_blend_equation_at                 0x1017e8ce0  data  void *  # the import of glBlendEquation
 gl_blend_func_at                     0x1017e8ce8  data  void *  # the import of glBlendFunc
+gl_draw_arrays_at                    0x1017e8db8  data  void *  # the import of glDrawArrays
+gl_draw_arrays_instanced_arb_at      0x1017e8dc0  data  void *  # the import of glDrawArraysInstancedARB
+gl_draw_elements_at                  0x1017e8dc8  data  void *  # the import of glDrawElements
+gl_draw_elements_instanced_arb_at    0x1017e8dd8  data  void *  # the import of glDrawElementsInstancedARB
 gl_depth_func_at                     0x1017e8d98  data  void *  # the import of glDepthFunc
 gl_depth_mask_at                     0x1017e8da0  data  void *  # the import of glDepthMask
 gl_disable_at                        0x1017e8da8  data  void *  # the import of glDisable

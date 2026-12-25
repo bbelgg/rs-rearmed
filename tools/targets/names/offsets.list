@@ -1222,6 +1222,36 @@ draw_value_set_slot                # a value of kind 2: (value, call, which, pro
 draw_call_effects                  # what a shader's functions take: the lights and effects on the mesh
 draw_call_later_part               # what a shader's functions take: u32, not 0: only what each part of a mesh has of its own
 draw_call_groups                   # what a shader's functions take: u32, the groups of constants to set
+draw_list_count                    # a list of meshes: u32, after the pointer to the first
+draw_drawing_states                # what the meshes are drawn by: the mesh's states and its effects
+draw_mesh_extra                    # a mesh: the first of the things that are told before it is drawn
+draw_extra_next                    # such a thing: the next
+draw_extra_before_slot             # such a thing: (thing), before its mesh is drawn
+draw_mesh_sphere                   # a mesh: 20 bytes, its sphere
+draw_mesh_place                    # a mesh: 56 bytes, its place
+draw_mesh_states                   # a mesh: its states, and after them its effects
+draw_mesh_effects                  # a mesh: the lights and effects on it
+draw_mesh_shaders                  # a mesh: its shaders, 0x58 bytes each
+draw_mesh_shader_count             # a mesh: u32
+draw_mesh_shader                   # a mesh: u32, the one in use
+draw_mesh_shader_size              # one of a mesh's shaders: its size
+draw_mesh_shader_streams           # one of a mesh's shaders: the mesh's streams for it, 0: not made
+draw_mesh_stream_count             # a mesh: u32
+draw_mesh_primitive                # a mesh: u32, what it is made of
+draw_mesh_part_count               # a mesh: u16
+draw_buffer_format                 # a buffer: what its elements are
+draw_format_number                 # what a buffer's elements are: u32, 0x10215 a u16
+draw_buffer_use                    # a buffer: u32, 0 for indices
+draw_call_place                    # what a shader's functions take: the mesh's place
+draw_shader_before_slot            # a shader: (shader, call), before a mesh; not 0: it isn't drawn
+draw_shader_states_slot            # a shader: (shader, call), after that
+draw_shader_first_pass_slot        # a shader: (shader) -> how many passes
+draw_shader_pass_slot              # a shader: (shader, call), a pass; two of them
+draw_shader_part_slot              # a shader: (shader, call), before a part of the mesh; two of them, the second its streams
+draw_shader_after_part_slot        # a shader: (shader, call), after it
+draw_shader_after_pass_slot        # a shader: (shader, call)
+draw_shader_next_pass_slot         # a shader: (shader) -> 0: that was the last
+draw_shader_after_mesh_slot        # a shader: (shader, call)
 draw_renderer_constants_slot       # the renderer: (renderer), twice before a vertex program's constant is set
 draw_renderer_anisotropy           # the renderer: u16, the most a texture may have
 draw_renderer_stencil              # the renderer: the stencil's part of the states, its first byte: the front is turned

@@ -1,6 +1,6 @@
 // The Mac game's drawing, natively, on arm64 Linux (busy.h; names/overrides/drawing.list): what the engine does of its
 // own between two calls of OpenGL for every mesh of every frame. A mesh's states, its textures and their sampler
-// states, its vertex streams, and a shader's constants given to Cg.
+// states, its vertex streams, a shader's constants given to Cg, and the loop that draws a list of meshes with a shader.
 //
 // Learn & Play's counterpart (win-x86/shims/win32_draw.c) draws by Direct3D, and the two share nothing but the idea:
 // this is written from the Mac game's own code.
@@ -13,9 +13,9 @@
 // stage whose texture is a light's or an effect's, a texture GL doesn't have yet, a list of sampler states that grows.
 //
 // Memory order: busy.h's. Each stretch between two calls of the game's code is as one step to the other threads. The
-// functions wait for nothing and tell another thread nothing by plain memory. A stage's count of references is taken
-// and given back by two atomic steps, as in the game. A call of GL or Cg needs no fence of ours: they are the host's
-// libraries, and hand their work to a thread of their own by their own locks.
+// functions wait for nothing and tell another thread nothing by plain memory. The references to a stage and to a
+// mesh's streams are taken and given back by atomic steps, as in the game. A call of GL or Cg needs no fence of ours:
+// they are the host's libraries, and hand their work to a thread of their own by their own locks.
 //
 // RS_NATIVE_DRAWING=check compares the stages' textures and sampler states alone, which can be found twice. The rest
 // calls GL, and a frame drawn twice is another frame: there check is the native function. linux/test/drawing_test.c
@@ -591,4 +591,154 @@ void RC_FN(draw_streams_set)(rc_ctx *c) {
   }
   busy_leave();
   ov_ret_u64(c, 0);
+}
+
+// --- the meshes -----------------------------------------------------------------------------------------------------
+// What a shader's functions are given with a mesh, laid out as the game's
+typedef struct {
+  uint64_t mesh, sphere, effects, states, place, streams;
+  uint32_t pass, part, groups, room;
+} shader_call;
+_Static_assert(offsetof(shader_call, streams) == RC_OFF_draw_call_streams &&
+               offsetof(shader_call, effects) == RC_OFF_draw_call_effects &&
+               offsetof(shader_call, states) == RC_OFF_draw_call_states &&
+               offsetof(shader_call, place) == RC_OFF_draw_call_place &&
+               offsetof(shader_call, part) == RC_OFF_draw_call_part &&
+               offsetof(shader_call, groups) == RC_OFF_draw_call_groups, "the game's");
+
+#define DREW(back) RC_ADDR(draw_meshes) + (back)
+static inline uint32_t shader_method(rc_ctx *c, uint64_t shader, uint32_t slot, shader_call *call, uint64_t back) {
+  c->r[7] = shader;
+  if (call) c->r[6] = (uint64_t)(uintptr_t)call;
+  game_call(c, r64(r64(shader) + 8 * (uint64_t)slot), back);
+  return (uint32_t)c->r[0];
+}
+static inline uint32_t mesh_ask(rc_ctx *c, uint64_t mesh, uint64_t what, uint64_t back) {
+  c->r[7] = mesh;
+  game_call(c, what, back);
+  return (uint32_t)c->r[0];
+}
+
+void RC_FN(draw_meshes)(rc_ctx *c) {
+  OV_ARGS_OF(draw_meshes, a, c);
+  const uint64_t shader = OV_U64(a), list = OV_U64(a);
+  if (busy_mode(&part) == BUSY_OWN) {
+    BUSY_GAMES(draw_meshes, c);
+    return;
+  }
+  busy_enter();
+  const uint64_t drawing = U32(list, draw_list_count) ? r64(RC_GA(draw_drawing)) : 0;
+  const uint64_t index_bound = RC_GA(draw_index_buffer_bound);
+  shader_call call = {.groups = 7};
+  uint8_t sphere[20], place[56];
+  uint64_t before = 0;
+  int drawn = 0;
+  for (uint32_t i = 0; i < U32(list, draw_list_count); i++) {
+    const uint64_t mesh = r64(r64(list) + 8 * (uint64_t)i), effects = PTR(mesh, draw_mesh_effects);
+    if (before != effects) call.groups |= 2, drawn = 0;
+    before = effects;
+    struct { uint32_t none; uint16_t begun, done; } when = {0, 0x8000, 0x8040};
+    c->r[7] = mesh, c->r[6] = (uint64_t)(uintptr_t)&when;
+    game_call(c, RC_GA(draw_mesh_wait), DREW(0xb8));
+    for (uint64_t e = PTR(mesh, draw_mesh_extra); e; e = PTR(e, draw_extra_next)) {
+      c->r[7] = e;
+      game_call(c, METHOD(e, draw_extra_before), DREW(0xcc));
+    }
+    memcpy((void *)(uintptr_t)(drawing + RC_OFF(draw_drawing_states)),
+           (const void *)(uintptr_t)(mesh + RC_OFF(draw_mesh_states)), 16);
+    // the streams for the shader, held while the mesh is drawn
+    uint64_t streams = 0;
+    const uint32_t which = U32(mesh, draw_mesh_shader);
+    const uint64_t of = which < U32(mesh, draw_mesh_shader_count)
+                            ? PTR(mesh, draw_mesh_shaders) + RC_OFF(draw_mesh_shader_size) * (uint64_t)which : 0;
+    if (of) {
+      if ((streams = PTR(of, draw_mesh_shader_streams)))
+        __atomic_add_fetch((int32_t *)(uintptr_t)(streams + 8), 1, __ATOMIC_SEQ_CST);
+    } else {
+      c->r[7] = drawing, c->r[6] = mesh, c->r[2] = (uint64_t)(uintptr_t)&streams;
+      game_call(c, RC_GA(draw_mesh_streams_make), DREW(0x157));
+      if (!streams) continue;
+    }
+    memcpy(place, (const void *)(uintptr_t)(mesh + RC_OFF(draw_mesh_place)), sizeof place);
+    memcpy(sphere, (const void *)(uintptr_t)(mesh + RC_OFF(draw_mesh_sphere)), sizeof sphere);
+    call.mesh = mesh, call.streams = streams, call.pass = 0;
+    call.sphere = (uint64_t)(uintptr_t)sphere, call.place = (uint64_t)(uintptr_t)place;
+    call.states = r64(drawing + RC_OFF(draw_drawing_states));
+    call.effects = r64(drawing + RC_OFF(draw_drawing_states) + 8);
+    if (!shader_method(c, shader, RC_SLOT(draw_shader_before), &call, DREW(0x22b))) {
+      shader_method(c, shader, RC_SLOT(draw_shader_states), &call, DREW(0x23f));
+      const uint32_t n = U32(mesh, draw_mesh_stream_count);
+      const uint32_t primitive = in_table(RC_GA(draw_primitives), U32(mesh, draw_mesh_primitive));
+      const uint64_t all = n ? PTR(mesh, draw_mesh_streams) : 0;
+      uint64_t stream = 0, buffer = 0;
+      for (uint32_t k = 0; k < n; k++) {
+        stream = r64(all + 8 * (uint64_t)k), buffer = PTR(stream, draw_stream_buffer);
+        if (!U32(buffer, draw_buffer_use) && U8(buffer, draw_buffer_access) & 0x10) break;
+        stream = 0;
+      }
+      const int indexed = stream != 0;
+      uint32_t type = 0x1403;  // GL_UNSIGNED_SHORT
+      if (indexed) {
+        mesh_ask(c, buffer, RC_GA(draw_buffer_send), DREW(0x2ad));
+        const uint32_t name = U32(buffer, draw_buffer_name);
+        if (name != r32(index_bound)) {
+          IMPORT(gl_bind_buffer_at, uint32_t, uint32_t)(0x8893, name);
+          w32(index_bound, name);
+        }
+        if (U32(PTR(buffer, draw_buffer_format), draw_format_number) != 0x10215) type = 0x1405;
+      } else {
+        mesh_ask(c, mesh, RC_GA(draw_mesh_vertices), DREW(0x318));
+        stream = c->r[0], buffer = PTR(stream, draw_stream_buffer);
+      }
+      const int many = U8(mesh, draw_mesh_instanced) != 0;
+      const uint32_t parts = many ? mesh_ask(c, mesh, RC_GA(draw_mesh_copies_parts), DREW(0x34d))
+                                  : U16(mesh, draw_mesh_part_count);
+      const uint32_t passes = shader_method(c, shader, RC_SLOT(draw_shader_first_pass), 0, DREW(0x36e));
+      if (passes) {
+        uint32_t more;
+        do {
+          shader_method(c, shader, RC_SLOT(draw_shader_pass), &call, DREW(0x3bf));
+          shader_method(c, shader, RC_SLOT(draw_shader_pass) + 1, &call, DREW(0x3ce));
+          for (uint32_t p = 0; p < parts; p++) {
+            call.part = p;
+            const uint32_t range = r16(PTR(stream, draw_stream_parts) + 2 * (uint64_t)p);
+            const uint64_t at = PTR(PTR(stream, draw_stream_buffer), draw_buffer_ranges) + 8 * (uint64_t)range;
+            const uint32_t first = r32(at), count = r32(at + 4);
+            shader_method(c, shader, RC_SLOT(draw_shader_part), &call, DREW(0x436));
+            shader_method(c, shader, RC_SLOT(draw_shader_part) + 1, &call, DREW(0x442));
+            const uint32_t copies = many ? mesh_ask(c, mesh, RC_GA(draw_mesh_copies), DREW(0x457)) : 0;
+            if (indexed) {
+              const uint64_t from = first * mesh_ask(c, buffer, METHOD(buffer, draw_buffer_stride), DREW(0x469));
+              if (many)
+                IMPORT(gl_draw_elements_instanced_arb_at, uint32_t, uint32_t, uint32_t, uint64_t, uint32_t)(
+                    primitive, count, type, from, copies);
+              else IMPORT(gl_draw_elements_at, uint32_t, uint32_t, uint32_t, uint64_t)(primitive, count, type, from);
+            } else if (many) {
+              IMPORT(gl_draw_arrays_instanced_arb_at, uint32_t, uint32_t, uint32_t, uint32_t)(
+                  primitive, 0, count, copies);
+            } else {
+              IMPORT(gl_draw_arrays_at, uint32_t, uint32_t, uint32_t)(primitive, 0, count);
+            }
+            shader_method(c, shader, RC_SLOT(draw_shader_after_part), &call, DREW(0x4dc));
+            drawn = 1;
+          }
+          shader_method(c, shader, RC_SLOT(draw_shader_after_pass), &call, DREW(0x62c));
+          more = shader_method(c, shader, RC_SLOT(draw_shader_next_pass), 0, DREW(0x638));
+          call.pass++;
+        } while (more);
+      }
+      if (indexed) {
+        IMPORT(gl_bind_buffer_at, uint32_t, uint32_t)(0x8893, 0);
+        w32(index_bound, 0);
+      }
+      shader_method(c, shader, RC_SLOT(draw_shader_after_mesh), &call, DREW(0x681));
+      if (drawn) call.groups = passes < 2 ? 4 : 7;  // the next mesh of the same effects needs less
+    }
+    if (streams && !__atomic_sub_fetch((int32_t *)(uintptr_t)(streams + 8), 1, __ATOMIC_SEQ_CST)) {
+      c->r[7] = streams;
+      game_call(c, r64(r64(streams) + 16), DREW(0x6e4));
+    }
+  }
+  busy_leave();
+  ov_ret_void(c);
 }

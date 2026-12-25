@@ -13,7 +13,7 @@
 
 // --- the block, and what is written down ----------------------------------------------------------------------------
 #define POOL 24576
-#define VTABLES 64
+#define VTABLES 128
 static uint8_t *pool;
 static uint64_t *tables;  // the vtables, and an object whose method is in itself
 static uint32_t used;
@@ -66,6 +66,8 @@ static void say(uint64_t v) {
     const uint64_t v_[] = {__VA_ARGS__};                          \
     for (size_t i_ = 0; i_ < sizeof v_ / 8; i_++) say(v_[i_]);    \
   } while (0)
+// a number of 32 bits that may be any: told as it is, as the block's own addresses can be as low on arm64
+#define RAW(v) (1ull << 63 | (uint32_t)(v))
 static uint64_t bits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 
 // what the methods answer, made before a case
@@ -98,6 +100,14 @@ static void t_pointer(uint64_t p, int32_t n, uint32_t type, int32_t step, uint64
 }
 static void t_set_texture(uint64_t p, uint32_t name) { SAY(22, p, name); }
 static void t_setup_sampler(uint64_t p, uint32_t name) { SAY(23, p, name); }
+static void t_arrays(uint32_t a, uint32_t b, uint32_t n) { SAY(25, a, b, RAW(n)); }
+static void t_arrays_many(uint32_t a, uint32_t b, uint32_t n, uint32_t m) { SAY(26, a, b, RAW(n), m); }
+static void t_elements(uint32_t a, uint32_t n, uint32_t type, uint64_t at) {
+  SAY(27, a, RAW(n), type, at >> 32, RAW(at));
+}
+static void t_elements_many(uint32_t a, uint32_t n, uint32_t type, uint64_t at, uint32_t m) {
+  SAY(28, a, RAW(n), type, at >> 32, RAW(at), m);
+}
 #define SLOTS(X)                                                                                                       \
   X(gl_active_texture_at, t_active_texture) X(gl_alpha_func_at, t_alpha_func) X(gl_bind_buffer_at, t_bind_buffer)      \
   X(gl_blend_equation_at, t_blend_equation) X(gl_blend_func_at, t_blend_func) X(gl_depth_func_at, t_depth_func)        \
@@ -108,7 +118,9 @@ static void t_setup_sampler(uint64_t p, uint32_t name) { SAY(23, p, name); }
   X(cg_gl_enable_client_state_at, t_client_state) X(cg_gl_enable_texture_parameter_at, t_enable_texture)               \
   X(cg_gl_set_matrix_parameterfr_at, t_matrix) X(cg_gl_set_parameter4fv_at, t_four)                                    \
   X(cg_gl_set_parameter_pointer_at, t_pointer) X(cg_gl_set_texture_parameter_at, t_set_texture)                        \
-  X(cg_gl_setup_sampler_at, t_setup_sampler)
+  X(cg_gl_setup_sampler_at, t_setup_sampler) X(gl_draw_arrays_at, t_arrays)                                            \
+  X(gl_draw_arrays_instanced_arb_at, t_arrays_many) X(gl_draw_elements_at, t_elements)                                 \
+  X(gl_draw_elements_instanced_arb_at, t_elements_many)
 
 // --- in the place of the game's functions ---------------------------------------------------------------------------
 static uint64_t s_ready(uint64_t texture) {
@@ -163,6 +175,17 @@ static void s_wrong(uint64_t format, uint64_t name, uint32_t number) {
   SAY(56, format, name, has ? number : 0);
 }
 static void s_says(uint64_t format, uint64_t name) { SAY(57, format, name); }
+// a mesh's own (0x1f0, 0x1f8: the streams and the vertices these answer with, put there by the test)
+static void s_wait(uint64_t mesh, uint64_t when) { SAY(58, mesh, g32(when + 4)); }
+static void s_streams_make(uint64_t drawing, uint64_t mesh, uint64_t to) {
+  SAY(59, drawing, mesh, g64(to), g64(drawing + 0x38), g64(drawing + 0x40));
+  const uint64_t streams = plan[asked_n++ % 64] % 3 ? g64(mesh + 0x1f0) : 0;
+  if (streams) p32(streams + 8, g32(streams + 8) + 1);
+  p64(to, streams);
+}
+static uint64_t s_vertices(uint64_t mesh) { SAY(60, mesh); return g64(mesh + 0x1f8); }
+static uint64_t s_copies_parts(uint64_t mesh) { SAY(61, mesh); return 0xbeef00000000ull | plan[asked_n++ % 64] % 4; }
+static uint64_t s_copies(uint64_t mesh) { SAY(62, mesh); return 0xbeef00000000ull | plan[asked_n++ % 64] % 100; }
 
 #if defined(__x86_64__)
 #define HERE 1
@@ -200,6 +223,11 @@ static void stand_in(void) {
   in_place(RC_GA(draw_constants_array_set), s_array);
   in_place(RC_GA(draw_says_wrong), s_wrong);
   in_place(RC_GA(draw_says), s_says);
+  in_place(RC_GA(draw_mesh_wait), s_wait);
+  in_place(RC_GA(draw_mesh_streams_make), s_streams_make);
+  in_place(RC_GA(draw_mesh_vertices), s_vertices);
+  in_place(RC_GA(draw_mesh_copies_parts), s_copies_parts);
+  in_place(RC_GA(draw_mesh_copies), s_copies);
   // what draw_stage_texture and a constant's first use call, which the native leaves to the game's own function
   in_place(RC_A(0x100e3b1b0), s_property);
   in_place(RC_A(0x100ec6fb0), s_shadow);
@@ -242,6 +270,11 @@ GIVEN(c_effect_value, c->r[0] = s_effect_value(r[7], (uint32_t)r[6], (uint32_t)r
 GIVEN(c_array, c->r[0] = s_array(r[7], r[6], r[2], (uint32_t)r[1], (uint32_t)r[8], (uint32_t)r[9]))
 GIVEN(c_wrong, s_wrong(r[7], r[6], (uint32_t)r[2]))
 GIVEN(c_says, s_says(r[7], r[6]))
+GIVEN(c_wait, s_wait(r[7], r[6]))
+GIVEN(c_streams_make, s_streams_make(r[7], r[6], r[2]))
+GIVEN(c_vertices, c->r[0] = s_vertices(r[7]))
+GIVEN(c_copies_parts, c->r[0] = s_copies_parts(r[7]))
+GIVEN(c_copies, c->r[0] = s_copies(r[7]))
 static void stand_in(void) {
   static uint32_t place[(0x101400000 - 0x100000000) / 16];
   static const struct { uint64_t at; rc_fn fn; } of[] = {
@@ -251,7 +284,9 @@ static void stand_in(void) {
       {RC_ADDR(draw_constant_kind4), c_kind4}, {RC_ADDR(draw_constant_kind5), c_kind5},
       {RC_ADDR(draw_effect_find), c_effect}, {RC_ADDR(draw_effect_value), c_effect_value},
       {RC_ADDR(draw_constants_array_set), c_array}, {RC_ADDR(draw_says_wrong), c_wrong},
-      {RC_ADDR(draw_says), c_says}};
+      {RC_ADDR(draw_says), c_says}, {RC_ADDR(draw_mesh_wait), c_wait},
+      {RC_ADDR(draw_mesh_streams_make), c_streams_make}, {RC_ADDR(draw_mesh_vertices), c_vertices},
+      {RC_ADDR(draw_mesh_copies_parts), c_copies_parts}, {RC_ADDR(draw_mesh_copies), c_copies}};
   const int n = sizeof of / sizeof *of;
   uint64_t first = ~0ull;
   for (int i = 0; i < n; i++) if ((uint64_t)(uintptr_t)of[i].fn < first) first = (uint64_t)(uintptr_t)of[i].fn;
@@ -291,6 +326,38 @@ static uint64_t m_value_set(uint64_t self, uint64_t call, uint32_t which, uint64
 }
 
 // --- a case ---------------------------------------------------------------------------------------------------------
+// a shader's: what each is given is on its caller's stack, so what it holds is told, not where it is
+static uint64_t meshes;  // the list that is drawn
+static uint64_t m_given(uint64_t which, uint64_t self, uint64_t call) {
+  SAY(which, self, g64(call), g64(call + 0x10), g64(call + 0x18), g64(call + 0x28), g64(call + 0x30), g32(call + 0x38));
+  const uint64_t sphere = g64(call + 8), place = g64(call + 0x20);
+  SAY(g64(sphere), g64(sphere + 8), RAW(g32(sphere + 16)));
+  for (int i = 0; i < 56; i += 8) say(g64(place + (uint64_t)i));
+  SAY(g32(RC_GA(draw_index_buffer_bound)));
+  return plan[asked_n++ % 64];
+}
+static uint64_t m_before(uint64_t s, uint64_t call) {
+  return 0xfeed00000000ull | (m_given(70, s, call) % 5 == 0) * 256;
+}
+static void m_states(uint64_t s, uint64_t call) { m_given(71, s, call); }
+static uint64_t m_first_pass(uint64_t s) { SAY(72, s); return 0xfeed00000000ull | plan[asked_n++ % 64] % 4; }
+static void m_pass(uint64_t s, uint64_t call) { m_given(73, s, call); }
+static void m_pass_too(uint64_t s, uint64_t call) { m_given(74, s, call); }
+static void m_part(uint64_t s, uint64_t call) { m_given(75, s, call); }
+static void m_part_streams(uint64_t s, uint64_t call) { m_given(76, s, call); }
+static void m_after_part(uint64_t s, uint64_t call) { m_given(77, s, call); }
+static void m_after_pass(uint64_t s, uint64_t call) { m_given(78, s, call); }
+static uint64_t m_next_pass(uint64_t s) {
+  SAY(79, s);
+  const int more = plan[asked_n++ % 64] % 3 == 0 && asked_n < 600;  // (the answers come round again)
+  return 0xfeed00000000ull | (uint64_t)more * 256;
+}
+static void m_after_mesh(uint64_t s, uint64_t call) {
+  const uint64_t p = m_given(80, s, call);
+  if (!(p % 13)) p32(meshes + 8, p / 13 % 7);  // the list is another length under it
+}
+static void m_extra(uint64_t self) { SAY(81, self); }
+
 #define KEPT_AT RC_A(0x101920a50)
 #define KEPT 0x740  // to the samplers' end
 #define OWN 0x10191d3d0  // from the renderer to draw_sizes_checked: all of the image's data the test writes
@@ -546,6 +613,52 @@ static void c_streams(void) {
   args[0] = shader, args[1] = call, nargs = 2;
 }
 
+static void c_meshes(void) {
+  const uint64_t shader = make(0x20), list = make(0x10), all = make(6 * 8), drawing = make(0x60);
+  const uint64_t parts = make(16), ranges = make(8 * 8), format[2] = {make(16), make(16)};
+  uint64_t buffer[4], stream[4], held[3], states[2] = {make(16), make(16)}, extra[3];
+  p32(format[0] + 4, 0x10215), p32(format[1] + 4, 0x10215 + 1 + busy_rnd(9));
+  for (int i = 0; i < 8; i++) p16(parts + 2 * i, busy_rnd(8)), p64(ranges + 8 * i, busy_rnd(0));
+  for (int i = 0; i < 4; i++) {
+    const uint64_t b = buffer[i] = make(0x80), s = stream[i] = make(0x30);
+    p64(b, (uint64_t)(uintptr_t)(tables + 8));
+    p64(b + 0x30, ranges), p64(b + 0x40, format[busy_rnd(2)]);
+    p32(b + 0x50, busy_rnd(20) ? 4 * busy_rnd(20) : busy_rnd(0));
+    p32(b + 0x5c, chance(2, busy_rnd(3))), p8(b + 0x60, busy_rnd(256));
+    p32(b + 0x68, chance(6, 0x600 + busy_rnd(3)));
+    p8(b + 0x6c, rare(3, 1 + busy_rnd(255)));
+    p64(s + 8, b), p64(s + 0x10, parts);
+  }
+  for (int i = 0; i < 3; i++) {
+    held[i] = make(0x20), extra[i] = make(0x50);
+    p64(held[i], (uint64_t)(uintptr_t)(tables + 112));
+    p32(held[i] + 8, chance(3, 1 + busy_rnd(3)));  // (0: this mesh's is the last hold of it)
+    p64(extra[i], (uint64_t)(uintptr_t)(tables + 84));
+    if (i) p64(extra[i] + 0x48, extra[i - 1]);
+  }
+  for (int i = 0; i < 6; i++) {
+    const uint64_t m = make(0x200), shaders = make(2 * 0x58 + 8), streams = make(4 * 8);
+    p64(all + 8 * i, m);
+    if (!busy_rnd(3)) p64(m + 0x28, extra[busy_rnd(3)]);
+    for (uint32_t k = 0x4c; k < 0x60; k += 4) p32(m + k, busy_rnd(0));
+    for (uint32_t k = 0xac; k < 0xe4; k += 4) p32(m + k, busy_rnd(0));
+    p64(m + 0x128, chance(5, states[0] + 8)), p64(m + 0x130, chance(5, states[busy_rnd(4) == 0]));
+    p64(m + 0x138, shaders), p32(m + 0x144, busy_rnd(3)), p32(m + 0x148, busy_rnd(2));
+    for (int k = 0; k < 2; k++) p64(shaders + 0x58 * k + 0x20, chance(4, held[busy_rnd(3)]));
+    if (!busy_rnd(9)) p64(m + 0x138, 0), p32(m + 0x148, 0);
+    p64(m + 0x168, streams), p32(m + 0x174, busy_rnd(5)), p8(m + 0x1e0, rare(2, 1 + busy_rnd(255)));
+    for (int k = 0; k < 4; k++) p64(streams + 8 * k, stream[busy_rnd(4)]);
+    p32(m + 0x1e4, busy_rnd(4)), p16(m + 0x1ec, busy_rnd(4));
+    p64(m + 0x1f0, held[busy_rnd(3)]), p64(m + 0x1f8, stream[busy_rnd(4)]);
+  }
+  p64(shader, (uint64_t)(uintptr_t)(tables + 64));
+  p64(list, all), p32(list + 8, busy_rnd(6));
+  p64(RC_GA(draw_drawing), drawing);
+  p32(RC_GA(draw_index_buffer_bound), chance(3, 0x600 + busy_rnd(3)));
+  meshes = list;
+  args[0] = shader, args[1] = list, nargs = 2;
+}
+
 // What a run leaves behind it. what: which bits of the answer the function promises (0: none)
 static void done(uint64_t answer, uint64_t what) {
   uint64_t a = 0xcbf29ce484222325ull, b = a;
@@ -599,6 +712,7 @@ void RC_FN(draw_stages_textures)(rc_ctx *c);
 void RC_FN(draw_stages_textures_alone)(rc_ctx *c);
 void RC_FN(draw_texture_bind)(rc_ctx *c);
 void RC_FN(draw_streams_set)(rc_ctx *c);
+void RC_FN(draw_meshes)(rc_ctx *c);
 
 static void run(void) {
   pool_make();
@@ -614,6 +728,11 @@ static void run(void) {
   tables[56] = (uint64_t)(uintptr_t)(tables + 56 - RC_SLOT(draw_value_set) + 1);  // (an object and its vtable in one)
   tables[57] = (uint64_t)(uintptr_t)m_value_set;
   tables[40] = (uint64_t)(uintptr_t)m_asked;
+  void *const shaders[] = {m_before, m_states, m_first_pass, m_pass, m_pass_too, m_part, m_part_streams, m_after_part,
+                           m_after_pass, m_next_pass, m_after_mesh};  // (from the seventh)
+  for (int i = 0; i < 11; i++) tables[64 + RC_SLOT(draw_shader_before) + i] = (uint64_t)(uintptr_t)shaders[i];
+  tables[84 + RC_SLOT(draw_extra_before)] = (uint64_t)(uintptr_t)m_extra;
+  tables[112 + 2] = (uint64_t)(uintptr_t)m_free;
   tables[48 + 0x68 / 8] = (uint64_t)(uintptr_t)m_effect_map;
 #define HOLD(name, build, what, times) hold(#name, RC_ADDR(name), RC_FN(name), build, what, times)
   HOLD(draw_constant_set, c_constant, 0xff, 3000);
@@ -624,6 +743,7 @@ static void run(void) {
   HOLD(draw_stages_textures_alone, c_stages_alone, ~0ull, 3000);
   HOLD(draw_texture_bind, c_bind, 0xff, 3000);
   HOLD(draw_streams_set, c_streams, ~0ull, 3000);
+  HOLD(draw_meshes, c_meshes, 0, 5000);
   memcpy((void *)(uintptr_t)RC_A(OWN), was, sizeof was);
   printf("the drawing: %d cases", cases_n);
   if (left_out) printf(", %d more are the game's own function's and were not run here", left_out);

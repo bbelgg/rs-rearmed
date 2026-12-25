@@ -896,6 +896,14 @@ draw_said_not_set            # 0x10111cecc
 draw_said_unknown            # 0x10111cef0
 draw_said_no_effect          # 0x10111cf3a
 draw_said_failed             # 0x10111cf60
+draw_mesh_wait               # until the work on a mesh for a moment of the frame is done; when: {-, u16 begun by, u16 done by}
+draw_mesh_streams_make       # a mesh's streams for its shader, counted
+draw_mesh_vertices           # its first stream of vertices, 0: none
+draw_mesh_copies_parts       # how many parts a mesh drawn many times at once has
+draw_mesh_copies             # how many times it is drawn
+draw_drawing                 # what the meshes are drawn by (0x10111a283)
+draw_index_buffer_bound      # GL's index buffer (0x10111a505)
+draw_primitives              # a mesh's kind of primitive to GL's (0x10111a49d)
 draw_renderer                # the engine's renderer (0x1010fe8a0)
 draw_samplers                # the sampler states on their way: each now, and before (0x1011106d0)
 draw_sizes_checked           # 0: a texture of any size may be repeated (0x10112db3b)
@@ -930,6 +938,10 @@ gl_alpha_func_at                     # glAlphaFunc, by the place its address is 
 gl_bind_buffer_at                    # glBindBuffer, by the place its address is at
 gl_blend_equation_at                 # glBlendEquation, by the place its address is at
 gl_blend_func_at                     # glBlendFunc, by the place its address is at
+gl_draw_arrays_at                    # glDrawArrays, by the place its address is at
+gl_draw_arrays_instanced_arb_at      # glDrawArraysInstancedARB, by the place its address is at
+gl_draw_elements_at                  # glDrawElements, by the place its address is at
+gl_draw_elements_instanced_arb_at    # glDrawElementsInstancedARB, by the place its address is at
 gl_depth_func_at                     # glDepthFunc, by the place its address is at
 gl_depth_mask_at                     # glDepthMask, by the place its address is at
 gl_disable_at                        # glDisable, by the place its address is at

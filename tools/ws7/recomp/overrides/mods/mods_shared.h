@@ -6,6 +6,8 @@
 
 #include <stdint.h>
 
+#include "rc.h"
+
 // Run-time switches (environment, read by rs_mods_start and rs_mods_reload_config):
 //   RS_MODS_BYPASS=0   RSBypass off: the .sng signature check is enforced, and an archive's AppID is asked of the
 //                      game's DLC list during a mount too (default on)
@@ -89,6 +91,9 @@ void rs_mods_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void rs_mods_text_begin(uint8_t *s);
 void rs_mods_text_end(uint8_t *s, char *text, size_t room);
 
+// A pre hook of input_bind (mods_common.c): Player 2's saved input found before the game looks for a free slot
+int rs_mods_before_input_bind(rc_ctx *c, void *user);
+
 // The cache overlay (tools/play-native/cache_overlay.py: <game>/Update/patcharchives.psarc, which the engine mounts at
 // PatchUpdate/): the name a file the game opens through FrontEnd_OpenFile has there, into alt (n bytes), for each
 // edition's hook to open first. A cacheN.7z of cache.psarc is patchupdate/<path> as it is; a menu movie of
@@ -123,6 +128,9 @@ int rs_mods_open_file(const char *path, int (*open)(void *ctx, const char *name)
 // (RS_MODS_GUITARCADE_SKIP), the menu movie request asked again (RS_MODS_MENU_RETRY) and Learn a Song's
 // alternate arrangements, four at a time and scrolled (RS_MODS_ARRANGEMENTS).
 void rs_mods_start(void);
+// And the features a mod may do in the app's place (runtime/rc_feature.h), once the mods have loaded; each edition's main calls it
+// when it loads none. A second call does nothing.
+void rs_mods_rest(void);
 // The window arithmetic of the scrollable "Other arrangements" list (the points of mods_shared.c use it). Learn a Song's
 // list has four slots: whether record `index` (not `selected`) is among the four alternates shown from `offset`; the offset
 // after a step (down only while alternates remain below the window, up while some are above); the tag of slot 1..4

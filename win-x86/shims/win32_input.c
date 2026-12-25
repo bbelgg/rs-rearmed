@@ -84,7 +84,7 @@ typedef struct {
   int pre_order[SEAM_HOOKS], post_order[SEAM_HOOKS];
   int npre, npost;
 } seam_point;
-static seam_point p_input = {.name = "input_sink"}, p_focus = {.name = "set_app_focus"};
+static seam_point p_input = {.name = "input_sink"}, p_focus = {.name = "set_app_focus"}, p_cable = {.name = "input_mode_is_cable"};
 static _Atomic int seam_on;
 static _Atomic int32_t view_h;
 
@@ -99,7 +99,8 @@ int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int orde
 
 int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
   if (!strcmp(name, "si_io")) return wa_si_io_hook(pre, post, user, order);  // the capture stream's, on its I/O thread
-  seam_point *p = !strcmp(name, p_input.name) ? &p_input : !strcmp(name, p_focus.name) ? &p_focus : NULL;
+  seam_point *p = !strcmp(name, p_input.name) ? &p_input : !strcmp(name, p_focus.name) ? &p_focus
+                  : !strcmp(name, p_cable.name) ? &p_cable : NULL;
   if (!p) return -1;
   if ((pre && p->npre == SEAM_HOOKS) || (post && p->npost == SEAM_HOOKS)) return RC_SEAM_FULL;
   if (pre) {  // from the lowest order to the highest, those of one order as they were added (rc_hook.c)
@@ -114,7 +115,7 @@ int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post,
       p->post[k] = p->post[k - 1], p->post_user[k] = p->post_user[k - 1], p->post_order[k] = p->post_order[k - 1];
     p->post[k] = post, p->post_user[k] = user, p->post_order[k] = order;
   }
-  atomic_store(&seam_on, 1);
+  if (p != &p_cable) atomic_store(&seam_on, 1);  // (it is a question of the game's: no event waits for it)
   return 0;
 }
 
@@ -146,6 +147,18 @@ static int seam_pre(seam_point *p, rc_ctx *c, uint64_t *frame, uint32_t a0, uint
 }
 static void seam_post(seam_point *p, rc_ctx *c) {
   for (int i = 0; i < p->npost; i++) p->post[i](c, p->post_user[i]);
+}
+
+// The game asks whether a player is on a Real Tone Cable (win32_overrides.c has the one place): what the hooks say, else
+// `is`, 1 to have them left on what they chose, or their mode, 0 the cable
+int w32_mode_is_cable(int player, int is, int mode) {
+  rc_ctx c;
+  uint64_t frame[8];
+  if (is) return 1;
+  if (seam_pre(&p_cable, &c, frame, (uint32_t)player, 0, 0)) return (c.r[0] & 0xff) != 0;
+  c.r[0] = mode == 0;
+  seam_post(&p_cable, &c);
+  return (c.r[0] & 0xff) != 0;
 }
 
 static void key_apply(int mac, int down, uint32_t ch);

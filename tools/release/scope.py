@@ -147,6 +147,7 @@ RULES = {
     "tools/latency/": rule(suites=["latency"]),
     # (what an author of a mod starts from: in no app)
     "tools/mod-template/": rule(suites=["hooks"]),
+    "tools/mods/": rule(suites=["hooks"]),
     "tools/ws8/keyfifo/": NOTHING,
     # The title logo: the Mac's and Learn & Play's build.sh is run by their installs; logo.py, the same with the
     # standard library alone, is the Linux setup's (linux/install/rs_install.py).
@@ -267,11 +268,14 @@ RULES = {
     "tools/ws7/vtables/test_macho.py": rule(suites=["macho"]),
     **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
        for f in ("runtime/rc.h", "runtime/rc_7z.c", "runtime/rc_7z.h", "runtime/rc_abi.h", "runtime/rc_asset.c",
-                 "runtime/rc_asset.h", "runtime/rc_asset_int.h", "runtime/rc_call.h", "runtime/rc_cc.h",
-                 "runtime/rc_file.c", "runtime/rc_file.h", "runtime/rc_game.h", "runtime/rc_hook.c", "runtime/rc_hook.h",
-                 "runtime/rc_keys.h", "runtime/rc_mid.c", "runtime/rc_mid.h", "runtime/rc_mod.h", "runtime/rc_mods.c",
-                 "runtime/rc_nofile.h", "runtime/rc_psarc.c", "runtime/rc_psarc.h", "runtime/rc_rt.h",
-                 "runtime/rc_settings.h", "runtime/rc_who.h",
+                 "runtime/rc_asset.h", "runtime/rc_asset_help.h", "runtime/rc_asset_int.h", "runtime/rc_call.h",
+                 "runtime/rc_cc.h",
+                 "runtime/rc_arrangement.h", "runtime/rc_chart.h", "runtime/rc_feature.h", "runtime/rc_file.c",
+                 "runtime/rc_file.h", "runtime/rc_game.h", "runtime/rc_highway.h", "runtime/rc_hook.c",
+                 "runtime/rc_hook.h", "runtime/rc_input.h", "runtime/rc_keys.h", "runtime/rc_profile.h",
+                 "runtime/rc_mid.c", "runtime/rc_mid.h", "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h",
+                 "runtime/rc_notes.h", "runtime/rc_play.h", "runtime/rc_player.h", "runtime/rc_psarc.c",
+                 "runtime/rc_psarc.h", "runtime/rc_rt.h", "runtime/rc_settings.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
                  "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
@@ -341,7 +345,7 @@ RULES = {
     "shims/opengl/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.opengl", "ct.msl", "lp.d3d9"]),
     # (Linux's libRSOpenGL: the OpenGL backend and its generated tables, without Metal; its offscreen test)
     **{"shims/opengl/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.opengl", "ct.msl", "lp.d3d9"])
-       for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h", "src/rs_tex_who.h",
+       for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h", "src/rs_scene.c", "src/rs_scene.h", "src/rs_tex_who.h",
                  "src/rs_hash.h", "src/rsmtl_gfx.h", "tools/gen-gl-api.py", "tools/gen-gl-enums.py",
                  "game-gl-imports.txt", "extra-gl-imports.txt", "test/gfx_offscreen_test.c")},
     # (the context over a window's own, which Learn & Play's window on Linux makes: make -C linux check-gl's alone)

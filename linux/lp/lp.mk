@@ -35,7 +35,7 @@ LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/gl_pass.c src/upscale.c src/
     $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_overlay_text.c $(PLATFORM)/src/rsp_logic.c
 LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/online/online32.c
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
-LP_FIXES = mods_shared framerate menu_options_common game_state song_chart mod_keys mod_settings feed \
+LP_FIXES = mods_shared framerate menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_settings feed \
     $(patsubst $(OVERRIDES)/mods/%.c,%,$(sort $(wildcard $(OVERRIDES)/mods/players*.c)))
 LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
     rc_asset rc_7z rc_psarc

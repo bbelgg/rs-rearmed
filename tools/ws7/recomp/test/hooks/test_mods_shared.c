@@ -17,6 +17,7 @@
 #endif
 #include "rc_asset.h"
 #include "rc_cc.h"
+#include "rc_feature.h"
 #include "rc_hook.h"
 #include "rc_mid.h"
 
@@ -1244,6 +1245,19 @@ static void start(void) {
   // the variable is what the run has, for the mods that read it: with the original rule for two, two, whatever was asked
   CHECK(!strcmp(getenv("RS_MODS_PLAYERS"), "2"));
   CHECK_EQ(logged_lines("[rs-mods] players: 2 (RS_MODS_MULTIPLAYER is off)"), 1);
+  // a mod in the place of a feature: the app's is off, and the switch still says what the player asked for
+  rs_mods_reload_config();
+  CHECK(rc_feature_on("intro") == 1 && rc_feature_on("players") == 0 && rc_feature_on("none") == -1);
+  log_start();
+  CHECK(!rc_feature_replace("intro") && rc_feature_replace("intro") == -1 && rc_feature_replace("none") == -1);
+  log_stop();
+  CHECK(!rs_mods_cfg.intro && rc_feature_on("intro") == 1);
+  CHECK(strstr(logged, "feature intro: ") && strstr(logged, "another has it: ") && strstr(logged, "none of that name"));
+  rs_mods_rest(), rs_mods_rest();
+  log_start();
+  CHECK(rc_feature_replace("menu_retry") == -1 && rs_mods_cfg.menu_retry);
+  log_stop();
+  CHECK(strstr(logged, "it has started"));
   unsetenv("RS_MODS_MULTIPLAYER");  // (the tests after this one have it on, and the log)
   rs_mods_reload_config();
 }

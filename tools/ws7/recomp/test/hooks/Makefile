@@ -15,7 +15,7 @@
 #                        calibration, and the game's saves aside from them, overrides/mods/players_tuner.c); test_players_song (their arrangements in
 #                        Nonstop Play and whose guitar is made, overrides/mods/players_song.c, players_guitars.c); test_audio_in (the guitar's queues with the lean queue on: what one
 #                        player's input does leaves the other's alone, overrides/src/audio_in.c); test_mod_api (what mods are given of the game,
-#                        and the companion feed: overrides/mods/game_state.c, song_chart.c, mod_keys.c, mod_settings.c, feed.c); test_shared64, test_shared32 (the built-in fixes both
+#                        and the companion feed: overrides/mods/game_state.c, song_chart.c, highway.c, highway_view.c, player_info.c, mod_keys.c, mod_settings.c, feed.c); test_shared64, test_shared32 (the built-in fixes both
 #                        editions share, overrides/mods/mods_shared.c: one object, built as a mod is, on both runtimes)
 OUT      ?= build
 root     := ../../../../..
@@ -30,8 +30,8 @@ game     := $(root)/shims/game
 ASSETS   := $(runtime)/rc_asset.c $(runtime)/rc_7z.c $(runtime)/rc_psarc.c $(runtime)/rc_file.c $(game)/src/crypto_aes.c
 ASSETS_H := $(wildcard $(runtime)/rc*.h) $(game)/include/rs_crypto.h archives.h
 # what mods are given of the game, and the companion feed (mods_shared.c links them in)
-API      := $(OUT)/game_state.o $(OUT)/song_chart.o $(OUT)/mod_keys.o $(OUT)/mod_settings.o $(OUT)/feed.o
-SHARED   := $(API) $(OUT)/mods_shared.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o $(OUT)/players_signin.o \
+API      := $(OUT)/game_state.o $(OUT)/song_chart.o $(OUT)/chart_sng.o $(OUT)/chart_edit.o $(OUT)/highway.o $(OUT)/highway_view.o $(OUT)/highway_parts.o $(OUT)/highway_colours.o $(OUT)/play_speed.o $(OUT)/player_info.o $(OUT)/mod_keys.o $(OUT)/mod_settings.o $(OUT)/feed.o
+SHARED   := $(API) $(OUT)/player_choice.o $(OUT)/mods_shared.o $(OUT)/mods_common.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o $(OUT)/players_signin.o \
             $(OUT)/players_song.o $(OUT)/players_view.o $(OUT)/players_tones.o $(OUT)/players_guitars.o $(OUT)/players_scene.o \
             $(OUT)/players_camera.o $(OUT)/players_mixer.o $(OUT)/players_tuner.o $(OUT)/players_results.o $(OUT)/players_nonstop.o $(OUT)/players_arrangement.o $(OUT)/players_saved.o $(OUT)/players_colours.o $(OUT)/players_skyline.o $(OUT)/players_pause.o $(OUT)/players_names.o $(OUT)/players_text.o
 .DEFAULT_GOAL := all
@@ -72,7 +72,7 @@ $(OUT)/rt32/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc*.h) | $(OUT)
 	mkdir -p $(OUT)/rt32 && $(CC) $(CFLAGS) -O0 -DRC_GUEST32 -c $< -o $@
 endif
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/template/my-mod.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/test_highway $(OUT)/test_chart $(OUT)/test_scene64 $(OUT)/test_scene32 $(OUT)/test_choice64 $(OUT)/test_choice32 $(OUT)/template/my-mod.$(SO) samples $(OUT)/players/players.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -125,8 +125,31 @@ $(OUT)/test_audio_in: test_audio_in.c $(recomp)/overrides/src/audio_in.c $(recom
 # the template authors start from (docs/MODS.md), built by its own script with this tree's headers
 $(OUT)/template/my-mod.$(SO): $(root)/tools/mod-template/mod.c $(root)/tools/mod-template/build.sh $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	CC="$(CC) -Wextra -Wno-unused-parameter -Werror" OUT=$(OUT)/template sh $(root)/tools/mod-template/build.sh
+# the samples (tools/mods/samples), each by the same script
+SAMPLES := $(patsubst $(root)/tools/mods/samples/%.c,$(OUT)/samples/%.$(SO),$(wildcard $(root)/tools/mods/samples/*.c))
+$(OUT)/samples/%.$(SO): $(root)/tools/mods/samples/%.c $(root)/tools/mod-template/build.sh $(wildcard $(runtime)/rc_*.h) $(wildcard $(root)/shims/include/*.h) | $(OUT)
+	CC="$(CC) -Wextra -Wno-unused-parameter -Werror" NAME=$* OUT=$(OUT)/samples sh $(root)/tools/mod-template/build.sh $<
+samples: $(SAMPLES)
+# the players of the app as a mod (tools/mods/players): that the mod interface alone builds it
+$(OUT)/players/players.$(SO): $(wildcard $(root)/tools/mods/players/*) $(wildcard $(builtin)/players*.[ch]) $(builtin)/mods_common.c $(builtin)/mods_shared.h $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	CC="$(CC) -Wextra -Wno-unused-parameter -Wno-missing-field-initializers" OUT=$(OUT)/players sh $(root)/tools/mods/players/build.sh
 $(OUT)/test_mod_api: test_mod_api.c $(API) $(COMPAT) $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(CC) $(CFLAGS) -I$(builtin) test_mod_api.c $(API) -o $@ $(LDLIBS)
+choice_h := $(OUT)/player_choice.o $(COMPAT) $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h)
+$(OUT)/test_choice64: test_choice.c $(choice_h) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_choice.c $(OUT)/player_choice.o -o $@ $(LDLIBS)
+$(OUT)/test_choice32: test_choice.c $(choice_h) | $(OUT)
+	$(CC) $(CFLAGS) -DGUEST=4 -I$(builtin) test_choice.c $(OUT)/player_choice.o -o $@ $(LDLIBS)
+scene    := test_scene_draw.c $(builtin)/scene_draw.c
+scene_h  := $(wildcard $(builtin)/*.h) $(root)/shims/opengl/src/rs_scene.h $(COMPAT) $(wildcard $(runtime)/rc*.h)
+$(OUT)/test_scene64: $(scene) $(scene_h) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) $(scene) -o $@ $(LDLIBS)
+$(OUT)/test_scene32: $(scene) $(scene_h) | $(OUT)
+	$(CC) $(CFLAGS) -DGUEST32 -I$(builtin) $(scene) -o $@ $(LDLIBS)
+$(OUT)/test_chart: test_chart.c $(OUT)/chart_sng.o $(OUT)/chart_edit.o $(wildcard $(builtin)/*.h) $(COMPAT) $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_chart.c $(OUT)/chart_sng.o $(OUT)/chart_edit.o -o $@ $(LDLIBS)
+$(OUT)/test_highway: test_highway.c $(OUT)/highway.o $(OUT)/highway_view.o $(OUT)/highway_parts.o $(OUT)/highway_colours.o $(OUT)/player_info.o $(COMPAT) $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_highway.c $(OUT)/highway.o $(OUT)/highway_view.o $(OUT)/highway_parts.o $(OUT)/highway_colours.o $(OUT)/player_info.o -o $@ $(LDLIBS)
 # the shared fixes as both apps build them: one object for either runtime (no RC_GUEST32), names at run time
 $(OUT)/%.o: $(builtin)/%.c $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -155,10 +178,16 @@ test: all
 	$(OUT)/test_players_song
 	$(OUT)/test_audio_in
 	$(OUT)/test_mod_api $(OUT)
+	$(OUT)/test_highway
+	$(OUT)/test_chart
+	$(OUT)/test_scene64
+	$(OUT)/test_scene32
+	$(OUT)/test_choice64
+	$(OUT)/test_choice32
 	$(OUT)/test_shared64
 	$(OUT)/test_shared32
 
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all test clean
+.PHONY: all test clean samples

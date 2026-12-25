@@ -21,8 +21,10 @@
 #include <unistd.h>
 #endif
 
+#include "player_info.h"
 #include "rc_game.h"
 #include "rc_mod.h"
+#include "rc_player.h"
 #include "rs_mod_time.h"
 #include "song_chart.h"
 
@@ -249,10 +251,12 @@ static int before_tone(rc_ctx *c, void *user) {
 }
 
 // --- a frame ---------------------------------------------------------------------------------------------------
+static int32_t g_new_player;
 static void tell(uint32_t kind, const rc_game_state *s, const char *song) {
   rc_game_event e = {.size = sizeof e, .kind = kind, .menu = s->menu, .song = song, .time = s->time, .hits = s->hits,
                      .misses = s->misses, .player = -1, .tone = -1};
   if (kind == RC_GAME_TONE) e.player = g_tone_player, e.tone = g_tone[g_tone_player];
+  if (kind == RC_GAME_PLAYERS) e.player = g_new_player;
   if (kind == RC_GAME_NOTE) e.note = &g_judging, e.player = g_judging.player;
   if (kind == RC_GAME_SONG_END) e.finished = __atomic_exchange_n(&g_finished, 0, __ATOMIC_RELAXED);
   for (int k = 0; k < g_non; k++)
@@ -367,6 +371,9 @@ static void frame(void) {
   else if (s.playing && s.paused != old.paused) tell(s.paused ? RC_GAME_SONG_PAUSE : RC_GAME_SONG_RESUME, &s, s.song);
   if (s.playing && !started && s.hits >= 0 && old.hits >= 0 && (s.hits > old.hits || s.misses > old.misses))
     tell(RC_GAME_NOTES, &s, s.song);
+  uint32_t players = rs_players_new();
+  for (int p = 0; players >> p; p++)
+    if (players >> p & 1) g_new_player = p, tell(RC_GAME_PLAYERS, &s, s.song);
   static uint32_t judged;
   if (g_njudged - judged > NJUDGED) judged = g_njudged - NJUDGED;
   for (int more = judged != g_njudged; more;) {
@@ -420,6 +427,7 @@ int rc_game_on(uint32_t kinds, rc_game_fn fn, void *user) {
     fprintf(stderr, "[rc] game state: the notes judged aren't known here\n");
   if (more & (RC_GAME_NOTE | RC_GAME_CHART) && rs_chart_start())  // (a chord judged takes its frets and name from it)
     fprintf(stderr, "[rc] game state: a song's chart isn't known here\n");
+  if (more & RC_GAME_PLAYERS && rc_player_follow()) fprintf(stderr, "[rc] game state: who plays isn't known here\n");
   g_on[g_non].fn = fn, g_on[g_non].user = user, g_on[g_non].kinds = kinds;
   g_non++;
   return 0;

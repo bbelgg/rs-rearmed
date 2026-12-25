@@ -122,6 +122,9 @@ void RC_NFN(frontend_open_file)(rc_ctx *c) {
 // fixes (framerate.c). At the start of lp_main.c, once settings.env is in the environment and the log is set up.
 // ------------------------------------------------------------------------------------------------
 void lp_mods_init(void) { rs_mods_start(); }
+#include "../../shims/opengl/src/rs_scene.h"
+// Only the renderer asks for this, by its name (shims/opengl/src/rs_scene.c): kept in the program
+__attribute__((used)) static int (*const g_scene_start)(rs_scene_run_fn) = rs_scene_start;
 static double now_s(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -196,16 +199,16 @@ void RC_NFN(autosave_warning)(rc_ctx *c) {
 // Two players on any input: the counterpart of the Mac's before_is_cable (tools/ws7/recomp/overrides/mods/mods.c,
 // which says why), off with the same RS_MODS_MULTIPLAYER=0. 0x11f08d0 is the Mac's three inlined checks in one
 // function (input_p2_force_cable): it sets Player 2 to Real Tone unless they are, and returns al = it did. The
-// fix's other half, Player 2's saved input, is the Mac's source: a pre hook on input_bind (mods_shared.c). With a third
-// and a fourth player Disconnected stays too, as the Mac's hook of theirs has it (players_menu.c).
+// fix's other half, Player 2's saved input, is the Mac's source: a pre hook on input_bind (mods_shared.c). This is
+// the hook point input_mode_is_cable here, by which a third and a fourth player keep Disconnected too (players_menu.c).
 // ------------------------------------------------------------------------------------------------
 // The game's own: input_mode, cdecl (player) -> al.
 void RC_WFN(input_p2_force_cable)(rc_ctx *c);
 
 void RC_FN(input_p2_force_cable)(rc_ctx *c) {
   uint32_t player = RS_MODS_PLAYER_2;
-  uint8_t mode = rs_mods_cfg.multiplayer ? (uint8_t)rc32_call(c, RC_ADDR(input_mode), &player, 1, 0, 0, 0) : 0;
-  if (rs_mods_any_input(mode) || rs_players_keeps_mode(mode)) ov_ret32(c, 0);
+  uint8_t mode = (uint8_t)rc32_call(c, RC_ADDR(input_mode), &player, 1, 0, 0, 0);
+  if (w32_mode_is_cable((int)player, rs_mods_cfg.multiplayer && rs_mods_any_input(mode), mode)) ov_ret32(c, 0);
   else RC_WFN(input_p2_force_cable)(c);
 }
 

@@ -98,7 +98,7 @@ step_shims() {
     echo "$o/$(basename "$f" .c).o $CC -O2 -g -Wall -Wno-unused-parameter $inc $f"
   done > "$o/jobs.txt"
   echo "$o/rs_hal_ios.o $CC -O2 -g -Wall -fobjc-arc $inc $root/ios/compat/rs_hal_ios.m" >> "$o/jobs.txt"
-  for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common game_state song_chart mod_keys mod_settings feed; do
+  for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_settings feed; do
     echo "$o/$f.o $CC -O2 -g -Wall -I$runtime -I$root/tools/ws7/recomp/overrides -I$root/shims/platform/include -I$root/shims/include $mods/$f.c"
   done >> "$o/jobs.txt"
   for f in rsp_overlay rsp_logic; do

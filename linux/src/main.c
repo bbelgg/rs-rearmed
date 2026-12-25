@@ -39,6 +39,7 @@
 #endif
 
 void rs_feed_start(const char *home);  // tools/ws7/recomp/overrides/mods/feed.c
+void rs_mods_rest(void);  // tools/ws7/recomp/overrides/mods/mods_shared.c
 
 #if defined(__x86_64__)
 // A game function by its address, called as it is, and a word of the game's at its own address
@@ -190,6 +191,7 @@ int main(int argc, char **argv, char **envp) {
     // that the image is mapped, from the game's folder, where a mod looks for its settings, and switches its edit
     // groups on, which are written then; the mid points are written after, for the ones that have a hook by then.
     rsl_load_mods(home, run ? run : boot, filter == 0);
+    rs_mods_rest();  // the built-in features a mod may stand in for, when no mod was loaded
     rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c), before the mid points
     rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
     int mids = rsl_install_mids();

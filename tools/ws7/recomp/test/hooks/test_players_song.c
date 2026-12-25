@@ -44,6 +44,7 @@ int rc_hook_add_name(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post,
 // The game's question whether an arrangement of a kind is on a player's path; and a guitar asked for
 static const char *g_path[RS_PLAYERS_MAX] = {"Lead", "Lead", "Lead", "Lead"};
 static int g_playing = 4, g_made[RS_PLAYERS_MAX], g_n, g_beside = 9;
+int (*rs_players_guitar_by)(void);  // mods_common.c's
 static void *beside(void *p) { (void)p; g_beside = rs_players_guitar_for(); return NULL; }
 uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
   (void)n;

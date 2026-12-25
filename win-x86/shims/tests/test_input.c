@@ -34,6 +34,8 @@ static int pre_focus(rc_ctx *c, void *user) {
   return drop_focus;
 }
 
+static int keep(rc_ctx *c, void *user) { (void)user; if (c->r[7] != 1) return 0; c->r[0] = 1; return 1; }
+
 int main(void) {
   // no mod: at once
   w32_input_key(0x24, 1, 13);
@@ -113,6 +115,11 @@ int main(void) {
   for (int i = 0; i < 31; i++) CHECK(!rc_hook_add_seam("set_app_focus", pre_focus, NULL, NULL, 0));
   CHECK(rc_hook_add_seam("set_app_focus", pre_focus, NULL, NULL, 0) == RC_SEAM_FULL);
   CHECK(rc_hook_add_seam("no_such_point", pre, NULL, NULL, 0) == -1);
+
+  // the game's question of a player's cable: the hooks' answer, and with none by the mode. No event waits for it
+  CHECK(w32_mode_is_cable(1, 0, 0) == 1 && w32_mode_is_cable(1, 0, 2) == 0 && w32_mode_is_cable(1, 1, 2) == 1);
+  CHECK(!rc_hook_add_seam("input_mode_is_cable", keep, NULL, NULL, 0));
+  CHECK(w32_mode_is_cable(1, 0, 2) == 1 && w32_mode_is_cable(0, 0, 2) == 0);
 
   // a mod's call to input_sink goes the way of a key from the host: through the hooks, then to the game
   uint64_t args[3] = {1, 0x24, 13};

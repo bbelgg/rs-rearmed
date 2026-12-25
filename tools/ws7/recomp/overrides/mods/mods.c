@@ -22,6 +22,7 @@
 
 #include "mods.h"
 #include "rc_hook.h"
+#include "../../../../../shims/opengl/src/rs_scene.h"
 
 // libc++'s operator new / delete, as the translated code calls them (nodes and bucket arrays are freed by
 // translated code with operator delete)
@@ -81,6 +82,9 @@ static int before_open_file(rc_ctx *c, void *user);
 static int before_autosave_warning(rc_ctx *c, void *user);
 static int before_is_cable(rc_ctx *c, void *user);
 static void after_game_frame(rc_ctx *c, void *user);
+
+// Only the renderer asks for this, by its name (shims/opengl/src/rs_scene.c): kept in the program
+__attribute__((used)) static int (*const g_scene_start)(rs_scene_run_fn) = rs_scene_start;
 
 // The launcher has set the environment by now, so the switches are read here (Learn & Play reads its
 // settings.env in main, and starts from there: lp_mods_init).

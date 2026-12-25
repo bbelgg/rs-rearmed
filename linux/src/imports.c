@@ -112,6 +112,44 @@ uint64_t rs_render_hash(const void *data, size_t bytes) {
   return f ? f(data, bytes) : 0;
 }
 
+// (version 2: drawing on the highway)
+int rs_scene_on_draw(rs_scene_fn fn, void *user) {
+  RENDER_FN(f, int (*)(rs_scene_fn, void *), "rs_scene_on_draw");
+  return f ? f(fn, user) : -1;
+}
+
+int rs_scene_quad(rs_scene_frame *frame, rs_scene_image *image, const float corners[4][3], const float uv[4][2],
+                  const uint32_t rgba[4], uint32_t flags) {
+  RENDER_FN(f, int (*)(rs_scene_frame *, rs_scene_image *, const float[4][3], const float[4][2], const uint32_t[4], uint32_t),
+            "rs_scene_quad");
+  return f ? f(frame, image, corners, uv, rgba, flags) : -1;
+}
+
+int rs_scene_line(rs_scene_frame *frame, const float from[3], const float to[3], float width, uint32_t rgba, uint32_t flags) {
+  RENDER_FN(f, int (*)(rs_scene_frame *, const float[3], const float[3], float, uint32_t, uint32_t), "rs_scene_line");
+  return f ? f(frame, from, to, width, rgba, flags) : -1;
+}
+
+rs_scene_image *rs_scene_image_create(rs_scene_frame *frame, int w, int h) {
+  RENDER_FN(f, rs_scene_image *(*)(rs_scene_frame *, int, int), "rs_scene_image_create");
+  return f ? f(frame, w, h) : NULL;
+}
+
+int rs_scene_image_update(rs_scene_frame *frame, rs_scene_image *image, const void *rgba, int stride) {
+  RENDER_FN(f, int (*)(rs_scene_frame *, rs_scene_image *, const void *, int), "rs_scene_image_update");
+  return f ? f(frame, image, rgba, stride) : -1;
+}
+
+void rs_scene_image_destroy(rs_scene_frame *frame, rs_scene_image *image) {
+  RENDER_FN(f, void (*)(rs_scene_frame *, rs_scene_image *), "rs_scene_image_destroy");
+  if (f) f(frame, image);
+}
+
+void rs_scene_image_size(const rs_scene_image *image, int *w, int *h) {
+  RENDER_FN(f, void (*)(const rs_scene_image *, int *, int *), "rs_scene_image_size");
+  if (f) f(image, w, h);
+}
+
 void rsl_imports_begin(int count_calls) {
 #if defined(__x86_64__)
   g_count = count_calls;

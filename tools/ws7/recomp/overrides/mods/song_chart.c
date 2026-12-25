@@ -11,11 +11,13 @@
 
 #include "rc_mid.h"
 #include "rc_mod.h"
+#include "highway.h"
 #include "song_chart.h"
 
 #define KEPT 8  // arrangements: as many as a song may have loaded for its players, and more
 #define MAX_ITERATIONS 4096
 typedef struct {
+  const char *song;  // the game's object, while it is loaded: a player's song game has it too
   char (*frets)[6];
   char (*names)[32];
   int templates;
@@ -45,7 +47,7 @@ static void read_note(const char *p, const chart *c, rc_note *out) {
   if (chord < 0) {
     out->string = RC_LD(int8_t, p + RC_OFF(sng_note_string));
     out->fret = RC_LD(int8_t, p + RC_OFF(sng_note_fret));
-    if (out->string >= 0 && out->string < 6) out->frets[out->string] = out->fret;
+    if (out->string >= 0 && out->string < RC_NOTE_STRINGS) out->frets[out->string] = out->fret;
   } else if (c && chord < c->templates) {
     memcpy(out->frets, c->frets[chord], 6);
     memcpy(out->chord, c->names[chord], sizeof out->chord - 1);
@@ -53,11 +55,12 @@ static void read_note(const char *p, const chart *c, rc_note *out) {
 }
 
 void rs_chart_note(const char *note, rc_note *out) {
+  const char *own = rs_note_original(note);  // (a mod's note is a copy of the chart's)
   pthread_mutex_lock(&g_lock);
   const chart *of = NULL;
   for (uint32_t k = 0; k < KEPT && k < g_loaded && !of; k++) {  // the newest first: memory is used again
     const chart *c = &g_kept[(g_loaded - 1 - k) % KEPT];
-    for (int l = 0; l < 64 && !of; l++) if (c->from[l] && note >= c->from[l] && note < c->to[l]) of = c;
+    for (int l = 0; l < 64 && !of; l++) if (c->from[l] && own >= c->from[l] && own < c->to[l]) of = c;
   }
   read_note(note, of, out);
   pthread_mutex_unlock(&g_lock);
@@ -75,6 +78,7 @@ static int read_chart(const char *song, chart *c) {
   if (!nl) return -1;  // the vocals
   if (nl > 64) nl = 64;
   memset(c, 0, sizeof *c);
+  c->song = song;
   c->templates = (int)(vector_of(song + RC_OFF(sng_song_templates), &tpl) / tsz);
   c->frets = calloc((size_t)c->templates + 1, 6);
   c->names = calloc((size_t)c->templates + 1, 32);
@@ -126,6 +130,7 @@ int rs_chart_start(void) {
   if (state) return state > 0 ? 0 : -1;
   int point = RC_HAS_OFF(sng_song_levels) && RC_HAS_OFF(sng_song_templates) && RC_HAS_OFF(sng_note_iteration) &&
                       RC_HAS_OFF(sng_note_fret) ? rc_mid_add_name("seven_pp1", loaded, NULL) : -1;
+  rs_highway_follow();  // (whose each is; without it, every chart is there by RC_CHART_LOADED alone)
   state = point >= 0 && !rc_mid_is_none(point) && (g_value = rc_mid_value(point, "song")) >= 0 ? 1 : -1;
   return state > 0 ? 0 : -1;
 }
@@ -138,10 +143,14 @@ int rs_chart_frame(void) {
   return more;
 }
 
-int rc_chart_get(const rc_note **notes) {
+int rc_chart_get(int player, const rc_note **notes) {
   if (notes) *notes = NULL;
+  const char *song = player == RC_CHART_LOADED ? NULL : rs_player_song(player);
+  if (player != RC_CHART_LOADED && !song) return 0;
   pthread_mutex_lock(&g_lock);
-  const chart *c = g_told ? &g_kept[(g_told - 1) % KEPT] : NULL;
+  const chart *c = !song && g_told ? &g_kept[(g_told - 1) % KEPT] : NULL;
+  for (uint32_t k = 0; song && k < KEPT && k < g_loaded && !c; k++)  // the newest first: memory is used again
+    if (g_kept[(g_loaded - 1 - k) % KEPT].song == song) c = &g_kept[(g_loaded - 1 - k) % KEPT];
   int n = c ? c->n : 0;
   if (n && notes) *notes = c->notes;
   pthread_mutex_unlock(&g_lock);

@@ -21,6 +21,7 @@
 #include "rc_keys.h"
 #include "rc_mid.h"
 #include "rc_settings.h"
+#include "rc_play.h"
 #include "rs_overlay.h"
 
 #include "feed.h"
@@ -34,7 +35,7 @@ uint64_t rc_slide;
 const int rc_guest_ptr_size = 8;
 const char *rc_target(void) { return "test"; }
 void *rc_guest_alloc(size_t n) { return calloc(1, n); }
-static struct { const char *name; rc_hook_pre_fn pre; rc_hook_post_fn post; } hooks[16];
+static struct { const char *name; rc_hook_pre_fn pre; rc_hook_post_fn post; } hooks[32];
 static int nhooks, no_keys;
 int rc_hook_add_order(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
   (void)user, (void)order;
@@ -59,10 +60,12 @@ static int run(const char *name, uint64_t a, uint64_t b, uint64_t c, uint64_t re
 }
 static rc_mid_fn on_loaded;
 int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) { (void)name, (void)user; on_loaded = fn; return 0; }
+int rc_mid_add_order(const char *name, rc_mid_fn fn, void *user, int order) { (void)order; return rc_mid_add_name(name, fn, user); }
 int rc_mid_value(int point, const char *v) { (void)point, (void)v; return 0; }
 int rc_mid_is_none(int point) { (void)point; return 0; }
 static uint64_t loaded_song;
 uint64_t rc_mid_get(const rc_mid_frame *f, int v) { (void)f, (void)v; return loaded_song; }
+void rc_mid_set(rc_mid_frame *f, int v, uint64_t x) { (void)f, (void)v, (void)x; }
 static char dir[900];
 static const void *dir_for;
 int rc_mod_dir_for(const void *caller, char *out, size_t n) { dir_for = caller; snprintf(out, n, "%s", dir); return 0; }
@@ -72,7 +75,7 @@ int rs_mods_env_on(const char *name, int dflt) { const char *v = getenv(name); r
 enum { O_MENU = 8, O_NAME = 0x10, O_SIZE = 0x10, O_INLINE = 0x18 };
 enum { N_TIME = 0xc, N_STRING = 0x10, N_FRET = 0x11, N_CHORD = 0x14, N_ITERATION = 0x20, N_SUSTAIN = 0x3c, N_SIZE = 0x40,
        L_NOTES = 8, L_SIZE = 0x20, T_FRETS = 4, T_NAME = 0x28, T_SIZE = 0x48, S_LEVELS = 0, S_TEMPLATES = 0x18,
-       J_CHART = 8, J_HIT_TIME = 0x10, G_PLAYER = 0xc };
+       J_CHART = 8, J_HIT_TIME = 0x10, G_PLAYER = 0xc, G_TIME = 0x10, G_SONG = 0x18 };
 static const struct { const char *name; int32_t v; } offs[] = {
     {"ui_current_menu", O_MENU}, {"menu_name", O_NAME}, {"efd_str_size", O_SIZE}, {"efd_str_inline", O_INLINE},
     {"std_vector_begin", 0}, {"std_vector_end", 8}, {"sng_note_mask", 0}, {"sng_note_time", N_TIME},
@@ -81,7 +84,8 @@ static const struct { const char *name; int32_t v; } offs[] = {
     {"sng_level_notes", L_NOTES}, {"sng_level_size", L_SIZE}, {"sng_template_frets", T_FRETS},
     {"sng_template_name", T_NAME}, {"sng_template_size", T_SIZE}, {"sng_song_levels", S_LEVELS},
     {"sng_song_templates", S_TEMPLATES}, {"judged_note_chart", J_CHART}, {"judged_note_hit_time", J_HIT_TIME},
-    {"song_part_player", G_PLAYER}, {"song_search_key", 0x2c}, {"song_search_key2", 0x38}};  // `/`, and Shift as in Learn & Play
+    {"song_part_player", G_PLAYER}, {"song_part_time", G_TIME}, {"tone_session_song", G_SONG},
+    {"song_search_key", 0x2c}, {"song_search_key2", 0x38}};  // `/`, and Shift as in Learn & Play
 int64_t rc_off(const char *name) {
   for (size_t k = 0; k < sizeof offs / sizeof *offs; k++) if (!strcmp(name, offs[k].name)) return offs[k].v;
   return RC_NO_OFF;
@@ -97,6 +101,8 @@ uint64_t rc_addr(const char *name) {
 static int32_t sound[64];  // by its playing ID: ms, -1 gone
 static char seeked[200];
 static int sunk[8], nsunk;
+static uint32_t stretched_by;
+static float stretch;
 uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
   (void)n;
   if (!strcmp(name, "ak_source_play_position")) {
@@ -106,7 +112,26 @@ uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
   }
   if (!strcmp(name, "ak_seek_on_event_name"))
     return (uint64_t)(snprintf(seeked, sizeof seeked, "%s %d", (char *)(uintptr_t)a[0], (int)a[2]) > 0);
+  if (!strcmp(name, "ak_query_objects_name")) {
+    CHECK(!strcmp((char *)(uintptr_t)a[0], "Play_CherubRock"));
+    if (a[2]) *(uint32_t *)(uintptr_t)a[2] = 0x77;
+    *(int32_t *)(uintptr_t)a[1] = 40;
+    return a[2] ? 1 : 3;
+  }
+  if (!strcmp(name, "ak_set_actor_mixer_effect")) {
+    CHECK(a[0] == 0x77 && a[1] == 2);
+    stretched_by = (uint32_t)a[2];
+  }
   if (!strcmp(name, "input_sink")) sunk[nsunk++] = (int)a[1];
+  return 0;
+}
+uint64_t ov_vcall_n(uint64_t self, int slot, const uint64_t *a, int n) { (void)self, (void)slot, (void)a, (void)n; return 0; }
+uint64_t rc_call_name_f(const char *name, const uint64_t *a, int n, uint32_t f) {
+  (void)n, (void)f;
+  if (!strcmp(name, "ak_set_rtpc_name")) {
+    CHECK(f == 2 && !strcmp((char *)(uintptr_t)a[0], "Time_Stretch"));
+    memcpy(&stretch, &a[1], 4);
+  }
   return 0;
 }
 static void set_menu(const char *name) {
@@ -132,7 +157,7 @@ static char told[4096];
 static rc_judged note;
 static void on_event(const rc_game_event *e, void *user) {
   (void)user;
-  static const char *const names[] = {"menu", "selected", "start", "pause", "resume", "end", "frame", "notes", "tone", "note", "chart"};
+  static const char *const names[] = {"menu", "selected", "start", "pause", "resume", "end", "frame", "notes", "tone", "note", "chart", "players"};
   int k = __builtin_ctz(e->kind);
   size_t n = strlen(told);
   snprintf(told + n, sizeof told - n, "%s%s%s%s ", names[k], *e->song ? ":" : "", e->song, e->finished ? "!" : "");
@@ -164,6 +189,17 @@ static void songs(void) {
   uint32_t head[2] = {sizeof head, 77};  // a mod built with a shorter struct gets that much
   CHECK(!rc_game_get((rc_game_state *)head) && head[0] == sizeof head && head[1] == 1);
   CHECK(!rc_game_seek(12.5) && !strcmp(seeked, "Play_CherubRock 12500"));
+  // half the speed, and a part of it over and over
+  const int32_t was = sound[3];
+  CHECK(!rc_play_speed(50) && stretch == 200 && stretched_by && rc_play_speed_now() == 50 && rc_play_speed(5) == -1);
+  CHECK(!rc_play_speed(100) && stretch == 100 && !stretched_by && !rc_play_speed(200) && stretch == 50);
+  CHECK(rc_play_loop(3, 3.5) == -1 && !rc_play_loop(1.5, 4));
+  frames(1);
+  CHECK(!strcmp(seeked, "Play_CherubRock 1500"));
+  *seeked = 0, frames(20);
+  CHECK(!*seeked);  // the sound isn't there yet
+  CHECK(!rc_play_loop(0, 0));
+  sound[3] = was, frames(1);
   // a pause ends its sound; going on posts it again, from where it was
   set_menu("LearnASong_Pause");
   sound[3] = -1;
@@ -223,7 +259,7 @@ static void songs(void) {
   set_menu("LearnASong_SongOptions");
   frames(60);
   CHECK(is("menu:Satisfaction pause:Satisfaction menu:Satisfaction end:Satisfaction "));
-  CHECK(rc_game_seek(1) == -1);
+  CHECK(rc_game_seek(1) == -1 && rc_play_speed(50) == -1 && rc_play_speed_now() == 100 && stretch == 100 && !stretched_by);
 }
 
 // --- the chart and the notes judged --------------------------------------------------------------------------------
@@ -246,17 +282,21 @@ static void chart(void) {
   frames(1);
   CHECK(is("chart "));
   const rc_note *n;
-  CHECK(rc_chart_get(&n) == 3 && n[0].time == 1 && n[1].time == 1.5f && n[2].time == 9);
+  CHECK(rc_chart_get(RC_CHART_LOADED, &n) == 3 && !rc_chart_get(1, &n) && rc_chart_get(RC_CHART_LOADED, &n) == 3 && n[0].time == 1 && n[1].time == 1.5f && n[2].time == 9);
   CHECK(n[0].string == 0 && n[0].fret == 3 && n[0].frets[0] == 3 && n[0].frets[1] == -1 && !*n[0].chord);
   CHECK(n[1].string == -1 && n[1].frets[1] == 2 && !strcmp(n[1].chord, "Em") && n[2].frets[1] == 5);
 
+  // a player's own chart, once their game puts notes on their highway
   char game[64] = {0}, live[64] = {0};
   *(int32_t *)(game + G_PLAYER) = 1;
+  *(char **)(game + G_SONG) = song;
+  run("highway_place", (uint64_t)(uintptr_t)game, 0, 0, 0);
+  CHECK(rc_chart_get(1, &n) == 3 && n[2].frets[1] == 5 && !rc_chart_get(0, &n));
   *(char **)(live + J_CHART) = high + N_SIZE;
   *(float *)(live + J_HIT_TIME) = 1.625f;
   run("note_judged", (uint64_t)(uintptr_t)game, 0xffffff01, (uint64_t)(uintptr_t)live, 0);  // (a bool's low byte alone)
   frames(1);
-  CHECK(is("note ") && note.player == 1 && note.hit && note.counted && note.hit_time == 1.625f && !strcmp(note.note.chord, "Em"));
+  CHECK(is("players note ") && note.player == 1 && note.hit && note.counted && note.hit_time == 1.625f && !strcmp(note.note.chord, "Em"));
   *(char **)(live + J_CHART) = high + 2 * N_SIZE;
   run("note_judged", (uint64_t)(uintptr_t)game, 0xffffff00, (uint64_t)(uintptr_t)live, 0);
   frames(1);
@@ -416,7 +456,7 @@ static void feed(void) {
   CHECK(!rs_feed_line(&e, line, 40));
   e.kind = RC_GAME_NOTE, e.note = &note;
   CHECK(rs_feed_line(&e, line, sizeof line) && strstr(line, "\"player\":1,\"hit\":false,\"counted\":false,\"at\":2.000"));
-  CHECK(strstr(line, "\"chord\":\"\",\"string\":2,\"fret\":0,\"frets\":[-1,-1,0,-1,-1,-1]}"));
+  CHECK(strstr(line, "\"chord\":\"\",\"string\":2,\"fret\":0,\"frets\":[-1,-1,0,-1,-1,-1,-1,-1]}"));
   struct stat st;
   CHECK(!rs_feed_open(dir));
   snprintf(line, sizeof line, "%s/feed.sock", dir);

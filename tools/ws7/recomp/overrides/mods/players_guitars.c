@@ -44,7 +44,7 @@ static void empty_ours(void);
 // player, from 0, whose guitar a keeper is asked for, loads or lets go of now, on the thread that asks: 2 or 3 while a
 // third or fourth player's is, -1 otherwise (the game's own two: the number the game passes is theirs). On the Mac
 // theirs is asked of a copy of the game's keeper as its second player, so what the game passes is 1 then.
-int rs_players_guitar_for(void) { return g_at_work ? g_at_work : -1; }
+int rs_players_guitar_for(void) { return rs_players_guitar_by ? rs_players_guitar_by() : g_at_work ? g_at_work : -1; }
 
 static int ours(uint32_t player) { return player >= RS_PLAYERS_GAME && player < RS_PLAYERS_MAX; }
 

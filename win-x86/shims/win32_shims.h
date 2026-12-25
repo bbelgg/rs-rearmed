@@ -66,6 +66,7 @@ void w32_user_focus(int active);   // win32_user32.c: WM_ACTIVATEAPP, WM_ACTIVAT
 void w32_input_view_height(int32_t h);  // the back buffer's: input_sink has the Mac's y, from the bottom
 void w32_input_frame(void);  // the game thread, once a frame: what the mods' input_sink and set_app_focus hold back
 void w32_input_script(void);  // LP_INPUT_SCRIPT
+int w32_mode_is_cable(int player, int is, int mode);  // the hook point input_mode_is_cable (win32_input.c)
 void w32_input_keyboard_state(uint32_t g, uint32_t cb);
 void w32_input_mouse_state(uint32_t g, uint32_t cb);
 uint32_t w32_input_events(int mouse, uint32_t dst, uint32_t cb, uint32_t n, uint32_t flags);

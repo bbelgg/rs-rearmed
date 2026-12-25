@@ -413,6 +413,9 @@ Being looked into, with no promise of if or when:
   owed there: `crt_probe` (it must say `0 functions with differences`), a run through the menus and a song with
   `LP_NATIVE_CRT=check` (it must say `0 differ`), and one with `LP_NATIVE_CRT=1`. Then `w32_crt_register` in
   `win-x86/shims/win32_crt.c` can turn them on there too.
+- **The CRT's native start-up on Apple's systems** (not released): the same is owed for `LP_NATIVE_START`
+  ([DESIGN.md](../DESIGN.md#libraries)), with `pair_probe` in the place of `crt_probe`. On Linux a run of the game is owed
+  too: the menus, a song and the end by EXIT GAME, once with `LP_NATIVE_START=check`.
 - **The game's open libraries, native** (not released). On Linux its PNG and its JPEG are the Mac game's there
   ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the two files too, which hand every call to the
   game's own.

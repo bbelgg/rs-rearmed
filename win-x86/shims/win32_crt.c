@@ -2,11 +2,12 @@
 // (docs/windows/DESIGN.md, "Libraries").
 //
 //   win32_crtstr.c   characters and strings, narrow and wide
-//   win32_crtnum.c   numbers from text: atoi, strtol, strtod and their like, sscanf
+//   win32_crtnum.c   numbers from text: atoi, strtol, strtod and their like, sscanf, swscanf_s
 //   win32_crttime.c  the clock and the calendar
 //   win32_crtmisc.c  sorting and searching, rand, paths, the floating point control word
 //   win32_crtmath.c, win32_crtfmt.c  (before these) the math, memcpy and its like, printf into a string
 //   win32_crtheap.c  malloc, new and their like, over the seam's heap, which the CRT's own code asks too
+//   win32_crtstart.c the start-up: initializers, the environment, the "C" locale, locks, threads (its own switch)
 //
 // What shares state with the CRT stays the CRT's, translated: FILEs, the locale, the exit lists, exceptions, the
 // start-up. So msvcr100.dll is still translated, and its own code still calls its own functions.
@@ -85,9 +86,12 @@ static void locale_set(int category, const char *name) {
     fprintf(stderr, "lp: setlocale(%d, \"%s\"): msvcr100 works with text in its own code from now on\n", category, name);
 }
 static w32_crt_fn f_setlocale = {.name = "setlocale"}, f_wsetlocale = {.name = "_wsetlocale"};
-static void x_setlocale(rc_ctx *c) {
+void w32_crt_locale_call(rc_ctx *c) {
   uint32_t l = A(1);
   if (l && strcmp(w32_crt_s(l), "C")) locale_set((int)A(0), w32_crt_s(l));
+}
+static void x_setlocale(rc_ctx *c) {
+  w32_crt_locale_call(c);
   w32_crt_translated(c, &f_setlocale);
 }
 static void x_wsetlocale(rc_ctx *c) {

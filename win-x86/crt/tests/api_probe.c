@@ -230,6 +230,7 @@ static const struct { const char *name, *args; } fns[] = {
     {"wcsncpy_s", "dZWn"}, {"wcsncat_s", "VZWn"}, {"wcstombs", "dWn"}, {"wcstombs_s", "edzWn"}, {"mbtowc", "esn"},
     {"wctomb", "bw"}, {"atoi", "i"}, {"_atoi64", "i"}, {"strtol", "ier"}, {"strtoul", "ier"}, {"_strtoi64", "ier"},
     {"_strtoui64", "ier"}, {"_itoa_s", "vdzr"}, {"strtod", "fe"}, {"atof", "f"}, {"sscanf", "~"}, {"sscanf_s", "~"},
+    {"swscanf_s", "~"},
     {"_gmtime64", "t"}, {"_gmtime64_s", "dt"}, {"_localtime64", "t"}, {"_localtime64_s", "dt"}, {"_mktime64", "m"},
     {"_mkgmtime64", "m"}, {"_difftime64", "TT"}, {"_time64", 0}, {"_ftime64", 0}, {"_ftime64_s", 0},
     {"strftime", "~"}, {"qsort", "~"}, {"bsearch", "~"},
@@ -250,6 +251,14 @@ static uint32_t arguments(rc_ctx *c, const char *name, const char *spec, uint32_
     return 3;
   }
   if (!strncmp(name, "sscanf", 6)) return scan_args(a, name[6] != 0);
+  if (!strcmp(name, "swscanf_s")) {  // the same, the text and the format wide
+    n = scan_args(a, 1);
+    for (int j = 0; j < 2; j++) {
+      uint8_t *s = h(j);
+      for (int i = (int)strlen((char *)s); i >= 0; i--) s[2 * i] = s[i], s[2 * i + 1] = 0;
+    }
+    return n;
+  }
   if (!strcmp(name, "qsort") || !strcmp(name, "bsearch")) {
     // elements that are texts, in order by the CRT's strcmp or _stricmp (which finds more of them equal)
     int sort = *name == 'q';

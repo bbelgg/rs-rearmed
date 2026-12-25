@@ -1,5 +1,130 @@
 # What pair_probe says, recorded from a copy of Microsoft's pair and from Wine's (pair.py --record): the lines are
-# this test's own. "ms: " and "wine: " lines are said with that pair alone.
+# this test's own. "ms: " and "wine: " lines are said with that pair alone; "wine alone: " with Wine's without the
+# native functions, and "ms, native: " with Microsoft's, and with Wine's and them.
+== start-up
+strerror's text stays where it is 1, errno 0
+ms, native: 0 "No error"
+wine alone: 0 "Success"
+1 "Operation not permitted"
+2 "No such file or directory"
+3 "No such process"
+ms, native: 4 "Interrupted function call"
+wine alone: 4 "Interrupted system call"
+5 "Input/output error"
+6 "No such device or address"
+ms, native: 7 "Arg list too long"
+wine alone: 7 "Argument list too long"
+8 "Exec format error"
+9 "Bad file descriptor"
+10 "No child processes"
+11 "Resource temporarily unavailable"
+ms, native: 12 "Not enough space"
+wine alone: 12 "Cannot allocate memory"
+13 "Permission denied"
+14 "Bad address"
+15 "Unknown error"
+ms, native: 16 "Resource device"
+wine alone: 16 "Device or resource busy"
+17 "File exists"
+ms, native: 18 "Improper link"
+wine alone: 18 "Invalid cross-device link"
+19 "No such device"
+20 "Not a directory"
+21 "Is a directory"
+22 "Invalid argument"
+23 "Too many open files in system"
+24 "Too many open files"
+ms, native: 25 "Inappropriate I/O control operation"
+wine alone: 25 "Inappropriate ioctl for device"
+26 "Unknown error"
+27 "File too large"
+28 "No space left on device"
+ms, native: 29 "Invalid seek"
+wine alone: 29 "Illegal seek"
+30 "Read-only file system"
+31 "Too many links"
+32 "Broken pipe"
+ms, native: 33 "Domain error"
+ms, native: 34 "Result too large"
+wine alone: 33 "Numerical argument out of domain"
+wine alone: 34 "Numerical result out of range"
+35 "Unknown error"
+36 "Resource deadlock avoided"
+37 "Unknown error"
+ms, native: 38 "Filename too long"
+wine alone: 38 "File name too long"
+39 "No locks available"
+40 "Function not implemented"
+41 "Directory not empty"
+ms, native: 42 "Illegal byte sequence"
+wine alone: 42 "Invalid or incomplete multibyte or wide character"
+43 "Unknown error"
+44 "Unknown error"
+45 "Unknown error"
+the number of them stays where it is 1
+setlocale(0, 0) "C", errno 0
+setlocale(1, "C") "C", errno 0
+setlocale(2, 0) "C", errno 0
+setlocale(3, "C") "C", errno 0
+setlocale(4, 0) "C", errno 0
+setlocale(5, "C") "C", errno 0
+ms:   (the invalid parameter handler)
+ms: setlocale(6, 0) "none", errno 22
+wine: setlocale(6, 0) "none", errno 0
+localeconv, the same place 1: "." "" "" "" "" "" "" "" "" "" 127 127 127 127 127 127 127 127 2e 0 0 0 0 0 0 0, 1 bytes at most
+getenv("SystemRoot") "C:\Windows", the same place 1, errno 0
+getenv("SYSTEMROOT") "C:\Windows", the same place 1, errno 0
+getenv("OS") "Windows_NT", the same place 1, errno 0
+getenv("os") "Windows_NT", the same place 1, errno 0
+getenv("Temp") "C:\Users\Player\AppData\Local\Temp", the same place 1, errno 0
+getenv("TMP") "C:\Users\Player\AppData\Local\Temp", the same place 1, errno 0
+getenv("O") "none", the same place 1, errno 0
+getenv("OSx") "none", the same place 1, errno 0
+getenv("") "none", the same place 1, errno 0
+getenv("=") "none", the same place 1, errno 0
+getenv("OS=") "none", the same place 1, errno 0
+getenv("OS=Windows_NT") "none", the same place 1, errno 0
+getenv("HOMEPATH") "\Users\Player", the same place 1, errno 0
+what is set after the start isn't there: 1, "Windows_NT"
+  (the invalid parameter handler)
+getenv(0): 0, errno 22
+ms, native: system(0): 0, errno 0
+ms, native: system(""): -1, errno 2
+ms, native: system("dir"): -1, errno 2
+wine alone: system(0): 1, errno 0
+wine alone: system(""): -1, errno 13
+wine alone: system("dir"): -1, errno 13
+clock goes with the system's 1, from the start 1
+_clearfp 0
+a list from 0 to 16: _initterm ran 11, _initterm_e 0 and ran 11
+a list from 0 to 0: _initterm ran 0, _initterm_e 0 and ran 0
+a list from 1 to 2: _initterm ran 0, _initterm_e 0 and ran 0
+a list from 3 to 9: _initterm ran 4, _initterm_e 1234 and ran 3
+a list from 0 to 16: _initterm ran 11, _initterm_e 1234 and ran 1
+a list from 5 to 6: _initterm ran 1, _initterm_e 0 and ran 1
+a list from 4 to 3: _initterm ran 0, _initterm_e 0 and ran 0
+3000 in a list of a DLL's, 0 wrong
+swscanf_s("VID_045E&PID_028E", "VID_%4X") 1, errno 0: 45e eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("PID_28e", "PID_%4X") 1, errno 0: 28e eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("pid_028E", "PID_%4X") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("", "%d") -1, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+ms, native: swscanf_s("  ", "%d") -1, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+wine alone: swscanf_s("  ", "%d") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("12 -7 0x1f 017", "%d %d %x %i") 4, errno 0: c eeeeeeee fffffff9 eeeeeeee 1f eeeeeeee f eeeeeeee
+swscanf_s("12,13;14", "%u,%u;%hu") 3, errno 0: c eeeeeeee d eeeeeeee eeee000e eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("99999999999 4", "%d%d") 2, errno 0: 4876e7ff eeeeeeee 4 eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("7", "%*d%d") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("a", "%d") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("123456", "%3d%1d%d") 3, errno 0: 7b eeeeeeee 4 eeeeeeee 38 eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("18446744073709551615", "%I64u") 1, errno 0: ffffffff ffffffff eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("+5 %", "%d %%%d") 1, errno 0: 5 eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("1.5 2e3", "%f %lf") 2, errno 0: 3fc00000 eeeeeeee 0 409f4000 eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+ms, native: swscanf_s("VID_", "VID_%4X") -1, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+wine alone: swscanf_s("VID_", "VID_%4X") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+32 threads: 32 ended with their numbers, 32 had their own errno
+  (the invalid parameter handler)
+a thread of nothing: 0, errno 22
+four threads count under a lock: 12000
 == heap
 malloc(0) 1, another 1
 _msize 100
@@ -201,28 +326,28 @@ no room for 100 bytes: fwrite took them 1, ferror 0, fclose -1; fflush -1, and t
 no room for 1000 bytes: fwrite took them 1, ferror 0, fclose -1; fflush -1, and then fclose 0
 no room for 10000 bytes: fwrite took them 0, ferror 1, fclose 0; fflush 0, and then fclose 0
 == texts
-ms: strerror(0) "No error"
-wine: strerror(0) "Success"
+ms, native: strerror(0) "No error"
+wine alone: strerror(0) "Success"
 strerror(1) "Operation not permitted"
 strerror(2) "No such file or directory"
 strerror(5) "Input/output error"
 strerror(9) "Bad file descriptor"
-ms: strerror(12) "Not enough space"
-wine: strerror(12) "Cannot allocate memory"
+ms, native: strerror(12) "Not enough space"
+wine alone: strerror(12) "Cannot allocate memory"
 strerror(13) "Permission denied"
 strerror(17) "File exists"
 strerror(22) "Invalid argument"
 strerror(24) "Too many open files"
 strerror(28) "No space left on device"
-ms: strerror(33) "Domain error"
-ms: strerror(34) "Result too large"
-ms: strerror(38) "Filename too long"
-wine: strerror(33) "Numerical argument out of domain"
-wine: strerror(34) "Numerical result out of range"
-wine: strerror(38) "File name too long"
+ms, native: strerror(33) "Domain error"
+ms, native: strerror(34) "Result too large"
+ms, native: strerror(38) "Filename too long"
+wine alone: strerror(33) "Numerical argument out of domain"
+wine alone: strerror(34) "Numerical result out of range"
+wine alone: strerror(38) "File name too long"
 strerror(41) "Directory not empty"
-ms: strerror(42) "Illegal byte sequence"
-wine: strerror(42) "Invalid or incomplete multibyte or wide character"
+ms, native: strerror(42) "Illegal byte sequence"
+wine alone: strerror(42) "Invalid or incomplete multibyte or wide character"
 strerror(50) "Unknown error"
 strerror(100) "Unknown error"
 strerror(-1) "Unknown error"

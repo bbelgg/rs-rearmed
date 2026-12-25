@@ -35,6 +35,9 @@ typedef uint64_t (*w32_hostfn)(rc_ctx *c, uint32_t self, const uint32_t *a);
 // Guest address of a new thunk cell (never freed); 0 when the cells run out. fn 0: logs the name
 // once and returns dflt (the words are still removed as the convention says).
 uint32_t w32_hostfn_new(const char *name, int conv, int words, w32_hostfn fn, uint64_t dflt);
+// The same of a function entered as translated code is (the return address at the guest's esp, which it takes): always
+// found by rc32_lookup, so rc32_call has it too, as the start of a thread and as an exception's handler.
+uint32_t w32_hostfn_direct(const char *name, rc_fn fn);
 
 // rc32_icall's hook (rc32_hostfn_hook): 1 when g is a thunk cell (the call has then run), else 0.
 int w32_hostfn_call(rc_ctx *c, uint32_t g);

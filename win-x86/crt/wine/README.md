@@ -99,12 +99,15 @@ Texts and numbers:
   negative precision given with `*`.
 - Hexadecimal floats in streams.
 - `setlocale` takes `.65001` (UTF-8), which Microsoft's refuses.
+- `swscanf_s` where the text ends before the first number: 0, not -1. `sscanf` and its like go past blanks for `%%`.
 
 The rest:
 
 - `_aligned_malloc` with an alignment that is no power of two returns 0, and doesn't call the invalid parameter handler.
 - `std::uncaught_exception` is false once a `__try` block has taken a C++ exception, and while its destructors run.
 - The functions given to `_onexit` don't run when a program ends with `ExitProcess` alone.
+- `system` finds a command interpreter where Microsoft's finds none. Neither can start one.
+- An exception in a thread of `_beginthreadex` that nothing takes doesn't get to the function given to `signal`.
 
 ## A newer Wine
 

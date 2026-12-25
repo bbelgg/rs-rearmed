@@ -145,7 +145,11 @@ The rows marked "below" check this:
   - Each line it prints is compared with `pair_answers.txt`, which was recorded once from a user's copy of Microsoft's pair.
     A line that starts with `wine:` or `ms:` is a known difference.
   - Its files have names outside ASCII too, UTF-8 and not, found with `FindFirstFileA` as the game finds its songs.
-  - It runs twice, the second time with the native functions on top. They mustn't change a line.
+  - It runs twice, the second time with the native functions on top. They mustn't change a line, but for those where they
+    answer as Microsoft's and Wine's doesn't: `ms, native:` and `wine alone:`.
+  - `start_probe` (linked in, not released) asks the native start-up functions and the translated ones the same: 241,000
+    answers beside Microsoft's pair, 179,000 beside Wine's. Locks and exit lists go back and forth between the two, and
+    1,600 threads may leave no more than 64 KB in the heap.
   - The seam must have every import that the pair uses, and a runtime error must get its message box.
   - The C++ cases need clang, `lld-link` and capstone. Without them that half is left out, and the test says so.
   - `make -C linux check` runs it on `lp-crt.o`, the object that the AppImage carries, where there is a pack:
@@ -1138,6 +1142,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`). `1` turns them on where they are off, on Apple's systems. |
 | `LP_NATIVE_HEAP=0` | The CRT's `malloc`, `new`, `_aligned_malloc` and their like translated (not released). `=1` turns the native ones on on the Mac, iPhone and iPad. |
 | `LP_NATIVE_EH=0`, `=check` | The CRT's exceptions, `setjmp`, `std::exception` and `dynamic_cast` translated, instead of native (not released). `check` runs its casts and comparisons of types beside the native ones and logs what differs (`lp: LP_NATIVE_EH=check`). `=1` turns the native ones on on the Mac, iPhone and iPad. |
+| `LP_NATIVE_START=0`, `=check`, `=1` | Not released. The CRT's start-up translated, instead of native: its initializers, the environment, the "C" locale, `errno`, `strerror`, locks, `_beginthreadex`, `clock`. `check` asks both where a call can be made twice, and logs what differs (`lp: LP_NATIVE_START=check: `). Beside Wine's runtime that is `strerror`'s words. `1` turns them on where they are off, on Apple's systems. |
 | `LP_HEAP=old`, `=new` | 1.24.0's heap under all of the guest's allocations, or the new one (not released). On the Mac, iPhone and iPad `old` is the default. |
 | `LP_HEAP_FILL=N` | The heap's blocks that aren't promised to be zeros filled with bytes of N, to find code that counts on zeros (not released). |
 | `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone, whose build has the game's own Crypto++ with `RS_BUILD_ONLINE=1` only: without it, the log says that the native one is alone. |

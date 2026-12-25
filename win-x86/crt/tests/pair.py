@@ -4,7 +4,7 @@
   pair.py [--built lp-crt.o] CRT OUT
                                   builds the probe with the pair CRT into OUT, runs it, and compares its lines. --built:
                                   CRT compiled already, with its two files in it (linux/lp/lp.mk): what a game links
-  pair.py --record MS.txt WINE.txt > pair_answers.txt
+  pair.py --record MS.txt WINE.txt [WINE-NATIVE.txt] > pair_answers.txt
 
 CRT is lp-crt.tar.xz (win-x86/crt/wine/make.sh), or a folder laid out as it is inside: msvcr100.dll and msvcp100.dll, and
 in msvcr100/ and msvcp100/ their translations, as C files or built (obj/libgame_rc.a). A copy of Microsoft's pair that a
@@ -12,8 +12,9 @@ user has can be put into such a folder by hand; --pair ms compares it with its o
 
 pair_answers.txt has what the probe says, recorded once: a line that begins with "ms: " only with Microsoft's pair, one
 with "wine: " only with Wine's, and the others with both. OUT/said.txt is what it said this time. It runs twice, the
-second time with the native functions on top (said-native.txt), which mustn't change a line. Then once more for a runtime
-error, which has to get its message box.
+second time with the native functions on top (said-native.txt), which mustn't change a line, but for those where they
+answer as Microsoft's and Wine's doesn't: "ms, native: " and "wine alone: ". Then once more for a runtime error, which has
+to get its message box.
 
 The C++ cases need clang, lld-link and a Python with capstone (PY names another), and are left out, with a line that
 says so, where one is missing. CC: the C compiler (cc; on the Mac clang). JOBS: how many at once (2). RUN: what to start
@@ -45,12 +46,12 @@ SOURCES = [os.path.join(RUNTIME, f + ".c") for f in (
                *([] if MAC else ["rc_folder"]))] + \
           [os.path.join(SHIMS, "win32_%s.c" % f) for f in (
                "dispatch", "kernel32", "kfile", "ksync", "ntdll", "user32", "misc", "guestobj", "heap", "heap_old", "crtmath",
-               "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc", "crteh")]
+               "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc", "crteh", "crtstart")]
 # the translated C's flags, as in every build of it (gen_image.py, write_ninja): x86's order of memory accesses among them
 TRANSLATED = ["-O2", "-w", "-fPIE", "-fno-strict-aliasing", "-ffp-contract=off", "-DRC_MO_TSO"]
 LIMIT = 300      # seconds that a run may take
-NO_CXX = ("heap", "files", "texts", "program", "names of several functions", "the end")    # the sections without the cases
-
+NO_CXX = ("start-up", "heap", "files", "texts", "program", "names of several functions", "the end")    # those without the cases
+# the sections that the native functions say as Microsoft's pair does, over Wine's too
 NATIVE = ("C++ exceptions", "structured exceptions", "C++ exceptions, more", "casts, more")
 
 # pair_cases_eh.h, ends: how the probe ended, what it said, and what the Windows layer was told
@@ -143,7 +144,7 @@ def build(folder, out, built=None):
             modules.append(src[:-2] + ".o")
             jobs.append((src, src[:-2] + ".o", [*TRANSLATED, "-I" + c]))
     own = []
-    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c")] + \
+    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c", "start_probe.c")] + \
             ([] if MAC else [os.path.join(COMPAT, "compat.c")]):
         own.append(os.path.join(out, "obj", os.path.basename(src)[:-2] + ".o"))
         flags = ["-O1", "-g", "-w", *(first if "compat.c" not in src else [])]
@@ -156,17 +157,19 @@ def build(folder, out, built=None):
     return probe, dll, why
 
 
-def answers(pair):
-    """What the pair should say: {section: lines}."""
+def answers(pair, native=False):
+    """What the pair should say, with the native functions on top or not: {section: lines}."""
     out = {}
     lines = []
-    other = {"ms": "wine: ", "wine": "ms: "}[pair]
+    ours = ("ms: ", "ms, native: ") if pair == "ms" else ("wine: ", "ms, native: " if native else "wine alone: ")
     with open(os.path.join(HERE, "pair_answers.txt"), encoding="utf-8") as f:
         for line in f.read().splitlines():
-            if line.startswith("#") or line.startswith(other):
+            if line.startswith("#"):
                 continue
-            if line.startswith(pair + ": "):
-                line = line[len(pair) + 2:]
+            mark = re.match("(ms|ms, native|wine|wine alone): ", line)
+            if mark and mark.group() not in ours:
+                continue
+            line = line[mark.end():] if mark else line
             if line.startswith("== "):
                 lines = out.setdefault(line, [])
             else:
@@ -197,20 +200,22 @@ def compare(said, wanted, what):
     return bad
 
 
-def record(ms, wine):
-    """The two outputs as one file."""
-    with open(ms, encoding="utf-8") as f, open(wine, encoding="utf-8") as g:
-        a, b = f.read().splitlines(), g.read().splitlines()
+def record(ms, wine, native):
+    """The outputs as one file. native: Wine's with the native functions; without it none answers otherwise than Wine's."""
+    a, b, n = (open(p, encoding="utf-8").read().splitlines() for p in (ms, wine, native or wine))
+    only = [x for x in difflib.ndiff(b, n) if x[:1] in "+-"]    # what the native functions change of Wine's
+    more, less = [x[2:] for x in only if x[0] == "+"], [x[2:] for x in only if x[0] == "-"]
     print("# What pair_probe says, recorded from a copy of Microsoft's pair and from Wine's (pair.py --record): the lines are\n"
-          "# this test's own. \"ms: \" and \"wine: \" lines are said with that pair alone.")
+          "# this test's own. \"ms: \" and \"wine: \" lines are said with that pair alone; \"wine alone: \" with Wine's without the\n"
+          "# native functions, and \"ms, native: \" with Microsoft's, and with Wine's and them.")
     for kind, a0, a1, b0, b1 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if kind == "equal":
             print("\n".join(a[a0:a1]))
         else:
             for line in a[a0:a1]:
-                print("ms: " + line)
+                print(("ms, native: " if line in more else "ms: ") + line)
             for line in b[b0:b1]:
-                print("wine: " + line)
+                print(("wine alone: " if line in less else "wine: ") + line)
 
 
 def start(cmd, said):
@@ -234,24 +239,24 @@ def main():
     ap.add_argument("--built", metavar="lp-crt.o")
     ap.add_argument("crt")
     ap.add_argument("out")
+    ap.add_argument("native", nargs="?")
     args = ap.parse_args()
     if args.record:
-        return record(args.crt, args.out)
+        return record(args.crt, args.out, args.native)
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     folder = unpack(args.crt, out)
     probe, dll, why = build(folder, out, args.built)
-    wanted = answers(args.pair)
     if not dll:
-        wanted = {k: v for k, v in wanted.items() if k[3:] in NO_CXX}
         print("the C++ cases were not run: " + why)
-    # what the native functions make themselves they make as Microsoft's do, over Wine's pair too
-    as_ms = {k: v for k, v in answers("ms").items() if k[3:] in NATIVE and k in wanted}
-    bad = 0
+    bad, ms = 0, answers("ms")
     for native in ([], ["-native"]):
+        wanted = {k: v for k, v in answers(args.pair, bool(native)).items() if dll or k[3:] in NO_CXX}
+        if native:    # what the native functions make themselves they make as Microsoft's do, over Wine's pair too
+            wanted.update({k: ms[k] for k in wanted if k[3:] in NATIVE and k in ms})
         what = "with the native functions" if native else "alone"
         code, text, log = start([probe, folder, *([dll] if dll else []), *native], os.path.join(out, "said" + "".join(native)))
-        bad += compare(sections(text), {**wanted, **as_ms} if native else wanted, what)
+        bad += compare(sections(text), wanted, what)
         if code:
             bad += 1
             print("%s, it ended with %d:\n%s" % (what, code, "".join(log.splitlines(True)[-20:])))

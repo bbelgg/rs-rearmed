@@ -87,6 +87,9 @@ void w32_host_root(const char *dir);
 // The Windows path of the game's own folder, "C:\Rocksmith2014" (no trailing separator).
 const char *w32_game_dir_win(void);
 
+// The k-th variable of the guest's environment, "NAME=value", or 0 past the last (win32_kernel32.c)
+const char *w32_env_nth(int k);
+
 // --- strings
 // The host's strings and names of files are UTF-8, and a byte in them that isn't a part of any is one of U+DC80 to
 // U+DCFF in UTF-16. MultiByteToWideChar and WideCharToMultiByte have that too, as a code page of this layer's own: Wine's
@@ -155,6 +158,9 @@ int w32_crteh_register(void);    // C++ exceptions, __except, setjmp, dynamic_ca
 // strings, characters, numbers from text, the calendar, sorting (win32_crt.c and win32_crtstr.c, num, time, misc);
 // LP_NATIVE_CRT=0 leaves them out, =check runs both and compares
 int w32_crt_register(const rc32_module *msvcr100);
+// the start-up: _initterm, getenv, _lock, _beginthreadex and more (win32_crtstart.c); after w32_crt_register, and as the
+// guest's memory is there. LP_NATIVE_START=0 leaves them out, =check asks the translated ones beside
+int w32_crtstart_register(const rc32_module *msvcr100);
 rc_fn w32_crtmath_fn(const char *name);
 // The same texts for the built-in fixes that make them natively (win32_json.c): each -1 when the CRT is to make it
 int w32_crt_plain(void);  // 1: the formatting is native, in the "C" locale
@@ -189,6 +195,7 @@ uint64_t lp_frame_now(void);
 void w32_cs_enter(rc_ctx *c, uint32_t cs);
 int w32_cs_try(rc_ctx *c, uint32_t cs);  // entered, or 0 when another thread is in it
 void w32_cs_leave(uint32_t cs);
+extern __thread uint32_t w32_cs_last;  // the last one the calling thread entered
 
 // Events from host code (win32_kernel32.c), for host threads that stand in for a Windows driver
 // (the CoreAudio I/O thread of the WASAPI face, win-x86/shims/audio): SetEvent / ResetEvent /

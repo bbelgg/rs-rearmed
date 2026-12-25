@@ -928,6 +928,12 @@ static const char *env_get(const char *n) {
     if (envv[k] && !strncasecmp(envv[k], n, l) && envv[k][l] == '=') return envv[k] + l + 1;
   return 0;
 }
+const char *w32_env_nth(int k) {
+  env_init();
+  for (int at = 0; at < MAXENV; at++)
+    if (envv[at] && !k--) return envv[at];
+  return 0;
+}
 static void env_set(const char *n, const char *v) {
   pthread_mutex_lock(&env_mu);
   env_init();

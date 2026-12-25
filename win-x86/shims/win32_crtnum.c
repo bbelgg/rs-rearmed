@@ -1,5 +1,5 @@
 // msvcr100's numbers from text, native (win32_crt.c says how, and by whose rules): atoi, strtol and their like, strtod
-// and atof, _itoa_s, sscanf and sscanf_s.
+// and atof, _itoa_s, sscanf, sscanf_s and swscanf_s.
 //
 // Not C's:
 //   - "0x" with no digit after it is no number: the end of what was read is the start;
@@ -264,14 +264,14 @@ static int spec_at(const uint8_t **f, spec *s) {
   return 1;
 }
 
-static int scan(rc_ctx *c, int sized) {  // (text, format, ...); sized: a buffer's size after its pointer
-  if (!A(0) || !A(1)) return 0;
-  const uint8_t *p = RC32_H(A(0)), *f = RC32_H(A(1));
+// (text, format, ...), the two at p and format; sized: a buffer's size after its pointer
+static int scan_at(rc_ctx *c, const uint8_t *p, const uint8_t *format, int sized) {
+  const uint8_t *f = format;
   uint32_t at = (uint32_t)c->r[4] + 12;  // the arguments' words
   spec s;
   while (*f)
     if (!spec_at(&f, &s)) return 0;
-  f = RC32_H(A(1));
+  f = format;
   int count = 0, matched = 0, ended = 0;
   while (*f) {
     spec_at(&f, &s);
@@ -347,10 +347,9 @@ static int scan(rc_ctx *c, int sized) {  // (text, format, ...); sized: a buffer
   }
   return w32_crt_i(c, ended && !matched ? 0xffffffffu : (uint32_t)count);
 }
+static int scan(rc_ctx *c, int sized) { return A(0) && A(1) && scan_at(c, RC32_H(A(0)), RC32_H(A(1)), sized); }
 // What it writes: every argument's place, by the format (a buffer: its size, or as much as the text could fill)
-static int w_scan(rc_ctx *c, w32_crt_area *a, int sized) {
-  if (!A(0) || !A(1)) return 0;
-  const uint8_t *f = RC32_H(A(1));
+static int w_scan_at(rc_ctx *c, w32_crt_area *a, const uint8_t *f, int sized) {
   uint32_t at = (uint32_t)c->r[4] + 12;
   int n = 0;
   spec s;
@@ -372,11 +371,37 @@ static int w_scan(rc_ctx *c, w32_crt_area *a, int sized) {
   }
   return n;
 }
+static int w_scan(rc_ctx *c, w32_crt_area *a, int sized) { return A(0) && A(1) ? w_scan_at(c, a, RC32_H(A(1)), sized) : 0; }
 static int w_sscanf(rc_ctx *c, w32_crt_area *a) { return w_scan(c, a, 0); }
 static int w_sscanf_s(rc_ctx *c, w32_crt_area *a) { return w_scan(c, a, 1); }
 CRT_FN(sscanf, 'i', w_sscanf) { return scan(c, 0); }
 CRT_FN(sscanf_s, 'i', w_sscanf_s) { return scan(c, 1); }
 
+// swscanf_s of numbers, in ASCII: as sscanf_s of the same text. Characters, whose places are wide, are the CRT's
+static int narrow(uint32_t g, uint8_t *t, int n) {
+  const uint16_t *w = w32_crt_w(g);
+  for (int k = 0; k < n; k++) {
+    if (w[k] > 0x7f) return 0;
+    if (!(t[k] = (uint8_t)w[k])) return 1;
+  }
+  return 0;
+}
+static int wide(uint32_t text, uint32_t format, uint8_t *t, uint8_t *f, int n) {
+  if (!text || !format || !narrow(text, t, n) || !narrow(format, f, n)) return 0;
+  spec s;
+  for (const uint8_t *p = f; *p;)
+    if (!spec_at(&p, &s) || s.bytes == 1) return 0;
+  return 1;
+}
+static int w_swscanf_s(rc_ctx *c, w32_crt_area *a) {
+  uint8_t t[512], f[512];
+  return wide(A(0), A(1), t, f, 512) ? w_scan_at(c, a, f, 1) : 0;
+}
+CRT_FN(swscanf_s, 'i', w_swscanf_s) {
+  uint8_t t[512], f[512];
+  return wide(A(0), A(1), t, f, 512) && scan_at(c, t, f, 1);
+}
+
 w32_crt_fn *const w32_crt_num[] = {CRT_ROW(atoi), CRT_ROW(_atoi64), CRT_ROW(strtol), CRT_ROW(strtoul), CRT_ROW(_strtoi64),
                                    CRT_ROW(_strtoui64), CRT_ROW(_itoa_s), CRT_ROW(strtod), CRT_ROW(atof), CRT_ROW(sscanf),
-                                   CRT_ROW(sscanf_s), 0};
+                                   CRT_ROW(sscanf_s), CRT_ROW(swscanf_s), 0};

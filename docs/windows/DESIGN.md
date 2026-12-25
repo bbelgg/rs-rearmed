@@ -568,7 +568,7 @@ the heap's 12 and the exceptions' 18 (below), and these 79, which work on their 
 | File | Functions |
 |---|---|
 | `win32_crtstr.c` | characters (`isalpha`, `tolower`), strings, narrow and wide, with the `_s` and `_mbs` ones |
-| `win32_crtnum.c` | `atoi`, `strtol`, `strtod` and their like, `_itoa_s`, `sscanf` and `sscanf_s` |
+| `win32_crtnum.c` | `atoi`, `strtol`, `strtod` and their like, `_itoa_s`, `sscanf`, `sscanf_s`, and `swscanf_s` of numbers |
 | `win32_crttime.c` | the time and the calendar |
 | `win32_crtmisc.c` | `qsort`, `bsearch`, `rand`, `_splitpath`, the x87's precision |
 | `win32_crt.c` | how a call reaches one, and the check |
@@ -592,6 +592,32 @@ msvcr100 is still translated: of the 220 names, 73 are its own. They share state
 | what ends the program (`terminate`, `_purecall`, `_invoke_watson`) | 3 | its message boxes and handlers |
 | the start, the exit lists, threads, locks | 23 | the CRT's start-up and its data for each thread |
 | the locale, `errno`, the environment, `strerror`, the rest | 12 | little each, and nothing gained while the rest stays |
+| exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
+| the start, the exit lists, threads, locks | 23, and 7 of them native (below) | its exit list, and its data of each thread |
+| the locale, `errno`, the environment, `strerror`, the rest | 12, and all but `signal` native (below) | the table its exception filter reads |
+
+**The native start-up** (`win-x86/shims/win32_crtstart.c`, not released; on by default on Linux). 18 of those 91 names run
+this project's code after all: `_initterm`, `_initterm_e`, `__getmainargs`, `getenv`, `_errno`, `strerror`, `__sys_nerr`,
+`setlocale`, `localeconv`, `___mb_cur_max_func`, `_lock`, `_unlock`, `__dllonexit`, `_beginthreadex`, `clock`, `_clearfp` and
+`system`, and `swscanf_s` in `win32_crtnum.c`. msvcr100's own code runs beside them, so no state has two copies that could
+come apart:
+
+- **Some work on msvcr100's own.** `_errno` gives the address of its word, asked of it once a thread. `_lock` enters its
+  critical sections. `__getmainargs` sets its `__argc` and `__argv`. `__dllonexit` works on its caller's list.
+- **Some answer what doesn't change.** The environment is the one the program started with, as the game has no `_putenv`.
+  `setlocale` and `localeconv` answer for "C". A call that sets another locale goes to msvcr100, and so does every one after.
+- **A thread** of `_beginthreadex` is made as `CreateThread` makes one, with a frame around its function that hands an
+  exception to `_XcptFilter`. msvcr100 makes its data of a thread when its code first asks for it, and its own
+  `_endthreadex`, which every thread ends with, frees it.
+- **`system`** starts nothing, and answers as msvcr100 does where there is no command interpreter: -1, `ENOENT`.
+- **Over Wine's pair they answer as Microsoft's does**: the words of `strerror`, `system`'s `errno`, and `swscanf_s` where a
+  text ends early. `pair_answers.txt` marks those lines.
+- **What stays msvcr100's**, as its own code reads the same state: `_onexit`, `exit`, `_cexit` and `_exit` (its exit list,
+  its files and its `DllMain`), `_endthreadex`, `signal`, `__set_app_type` and `_amsg_exit`, `__setusermatherr`,
+  `_configthreadlocale`, and the data `_acmdln`, `_fmode`, `_commode` and `_HUGE`.
+- `start_probe` checks them against the translated exports. **`LP_NATIVE_START=0`** turns them off, and
+  **`LP_NATIVE_START=check`** asks the translated ones beside, where a call can be made twice. On Apple's systems they are
+  off until somebody has run them there.
 
 **Native heap functions** (`win-x86/shims/win32_crtheap.c`, not released). The game asks for memory all the time, about
 1.2 million times in three minutes. `malloc`, `calloc`, `realloc`, `free`, `_strdup`, `new`, `delete`, `_aligned_malloc`,

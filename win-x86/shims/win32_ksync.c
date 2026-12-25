@@ -1044,6 +1044,7 @@ static void k_InitializeCriticalSectionAndSpinCount(rc_ctx *c) { cs_init(w32_arg
 static void k_InitializeCriticalSectionEx(rc_ctx *c) { cs_init(w32_arg(c, 0)); w32_ret(c, 1, 3); }
 static void k_SetCriticalSectionSpinCount(rc_ctx *c) { w32_ret(c, 0, 2); }
 static void k_DeleteCriticalSection(rc_ctx *c) { cs_delete(w32_arg(c, 0)); w32_ret(c, 0, 1); }
+__thread uint32_t w32_cs_last;
 void w32_cs_enter(rc_ctx *c, uint32_t cs) {
 #ifdef __linux__
   // contended: a first 2 ms with the OpenGL context kept, then without it (w32_ctx_park)
@@ -1061,6 +1062,7 @@ void w32_cs_enter(rc_ctx *c, uint32_t cs) {
 #else
   pthread_mutex_lock(cs_mutex(cs));
 #endif
+  w32_cs_last = cs;
   w32_wr32(cs + 8, w32_rd32(cs + 8) + 1);
   w32_wr32(cs + 12, me(c));
 }

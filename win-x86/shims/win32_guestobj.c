@@ -13,6 +13,7 @@ void (*w32_call_timed)(const char *name, uint64_t ns);
 // --- thunk cells ---------------------------------------------------------------------------
 #define CELLS 8192
 #define MAXWORDS 32
+#define DIRECT 255  // a cell's conv: w32_hostfn_direct's
 typedef struct {
   const char *name;
   uint8_t conv, words, sret;
@@ -36,7 +37,7 @@ static rc_fn cell_direct(uint32_t g) {
     const char *d = getenv("LP_HOST_DIRECT"), *t = getenv("LP_FRAME_CALLS"), *l = getenv("LP_LOG");
     off = (d && *d == '0') || (t && atoi(t) > 0) || (l && atoi(l) > 2);
   }
-  return off ? 0 : cells[k].direct;
+  return off && cells[k].conv != DIRECT ? 0 : cells[k].direct;
 }
 
 static uint32_t cell_new(const char *name, int conv, int words, int sret, w32_hostfn fn, uint64_t dflt, rc_fn direct) {
@@ -62,6 +63,8 @@ static uint32_t cell_new(const char *name, int conv, int words, int sret, w32_ho
 uint32_t w32_hostfn_new(const char *name, int conv, int words, w32_hostfn fn, uint64_t dflt) {
   return cell_new(name, conv, words, 0, fn, dflt, 0);
 }
+
+uint32_t w32_hostfn_direct(const char *name, rc_fn fn) { return cell_new(name, DIRECT, 0, 0, 0, 0, fn); }
 
 int w32_hostfn_call(rc_ctx *c, uint32_t g) {
   uint32_t n = __atomic_load_n(&ncells, __ATOMIC_ACQUIRE);

@@ -30,6 +30,7 @@ typedef struct w32_crt_fn {
 void w32_crt_watch(const rc32_module *msvcr100);  // before any of the rest: the translated CRT, and its locale watched
 int w32_crt_on(void);                             // LP_NATIVE_CRT: 0 off, 1 on, 2 a check
 int w32_crt_c_locale(void);                       // 1 while no locale but "C" was set
+void w32_crt_locale_call(rc_ctx *c);              // a call of setlocale that the CRT is to make: watched
 
 // 0: a call goes to the native function. Else each one goes through w32_crt_slow: a locale other than "C" (all go to
 // the CRT from then on) or a check.
@@ -108,6 +109,7 @@ extern w32_crt_fn *const w32_crt_str[], *const w32_crt_num[], *const w32_crt_tim
 // All of them, for the tests: the k-th, 0 past the end; and one by its export's name
 w32_crt_fn *w32_crt_nth(int k);
 w32_crt_fn *w32_crt_named(const char *name);
+w32_crt_fn *w32_crtstart_nth(int k);  // the same of win32_crtstart.c, which has a table and a switch of its own
 // The call at c made both ways: 1 when they agree, 0 when not (why says what), -1 when it is the CRT's to make. The
 // translated export's answer stands
 int w32_crt_compare(rc_ctx *c, w32_crt_fn *f, char *why, size_t whyn);

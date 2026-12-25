@@ -9,13 +9,15 @@
 // CRT: a folder with msvcr100.dll and msvcp100.dll, the ones whose translations are linked in; with lp-crt.o the two that
 // are in it are taken (win-x86/crt/wine/lp_crt.c), as in the game. cases.dll: the C++ cases
 // (pair_cases.cpp), when their translation is. -native: the native functions on top, as in the game. They mustn't change a
-// line, and heap_probe.c has blocks go back and forth between them and the pair's own. -purecall: a call of a pure virtual
-// function, which ends a program with a message box. -ends: an exception that ends it (pair_cases_eh.h, ends).
+// line but for the ones that are marked (pair.py), heap_probe.c has blocks go back and forth between them and the pair's
+// own, and start_probe.c asks the start-up's functions of both. -purecall: a call of a pure virtual function, which ends
+// a program with a message box. -ends: an exception that ends it (pair_cases_eh.h, ends).
 //
 // A section starts with "== its name". What is asked for is in the export lists of Wine's pair, so that the pair that is
 // tested is the one that is packed.
 #include <errno.h>
 #include <pthread.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -39,6 +41,7 @@ extern rc32_module cases_rc32_mod;
 // --- what the runtimes don't ask of the Windows layer -----------------------------------------------------------------
 int crt_heap_probe(rc_ctx *c, int verbose, int bench);  // heap_probe.c
 int crt_eh_probe(rc_ctx *c);                            // eh_probe.c
+int crt_start_probe(rc_ctx *c, int verbose, int bench);  // start_probe.c
 int lp_frame_on, lp_frame_calls;
 void lp_frame_event(int kind, uint64_t ns, uint64_t amount) {}
 void lp_frame_call(const char *name, uint64_t ns) {}
@@ -448,6 +451,136 @@ static void program(void) {
   say("one that ends itself: %x\n", join(h));
 }
 
+// The start-up's functions, before a locale is set: win32_crtstart.c's among them
+static int order[64], norder, stop_at;
+static uint64_t f_nth(rc_ctx *c, uint32_t self, const uint32_t *a) {  // one of a list: its own number is in fs's last error
+  if (norder < 64) order[norder++] = norder;
+  return stop_at && norder == stop_at ? 0x1234 : 0;
+}
+static uint32_t in_thread;
+static uint64_t f_alone(rc_ctx *c, uint32_t self, const uint32_t *a) {  // a thread: what the runtime keeps for it is its own
+  uint32_t e = w32_guest_call(c, export("_errno"), W32_CDECL, 0, 0, 0, 0), two = 2, r;
+  w32_wr32(e, 1000 + a[0]);
+  r = w32_guest_call(c, export("strerror"), W32_CDECL, 0, &two, 1, 0);
+  __atomic_fetch_add(&in_thread, e == w32_guest_call(c, export("_errno"), W32_CDECL, 0, 0, 0, 0) && w32_rd32(e) == 1000 + a[0] &&
+                     !strcmp(H(r), "No such file or directory"), __ATOMIC_SEQ_CST);
+  return a[0];
+}
+static uint32_t count_at;
+static uint64_t f_counts(rc_ctx *c, uint32_t self, const uint32_t *a) {  // a thread that counts in guest memory under _lock
+  uint32_t n = 9;
+  for (int k = 0; k < 3000; k++) {
+    w32_guest_call(c, export("_lock"), W32_CDECL, 0, &n, 1, 0);
+    if (!(k & 7)) w32_guest_call(c, export("_lock"), W32_CDECL, 0, &n, 1, 0);
+    uint32_t v = w32_rd32(count_at);
+    if (!(k & 63)) sched_yield();
+    w32_wr32(count_at, v + 1);
+    if (!(k & 7)) w32_guest_call(c, export("_unlock"), W32_CDECL, 0, &n, 1, 0);
+    w32_guest_call(c, export("_unlock"), W32_CDECL, 0, &n, 1, 0);
+  }
+  return 0;
+}
+static uint32_t join(uint32_t thread);
+static void scans(const char *text, const char *format) {
+  uint32_t b = room(32);
+  memset(H(b), 0xee, 32);
+  clear_err();
+  int r = (int)call("swscanf_s", 6, W(text), W(format), b, b + 8, b + 16, b + 24);
+  say("swscanf_s(\"%s\", \"%s\") %d, errno %d:", text, format, r, err());
+  for (int k = 0; k < 8; k++) say(" %x", w32_rd32(b + 4 * k));
+  say("\n");
+}
+static void start_up(void) {
+  uint32_t a = room(256);
+  clear_err();
+  // the texts of errors
+  uint32_t e1 = call("strerror", 1, 2), e2 = call("strerror", 1, 2);
+  say("strerror's text stays where it is %d, errno %d\n", e1 == e2, err());
+  for (int k = 0; k <= 45; k++) say("%d \"%s\"\n", k, H(call("strerror", 1, k)));
+  say("the number of them stays where it is %d\n", call("__sys_nerr", 0) == call("__sys_nerr", 0));
+  // the locale, while it is "C"
+  static const char *const c_names[] = {0, "C"};
+  for (int k = 0; k < 7; k++) {
+    clear_err();
+    uint32_t r = call("setlocale", 2, k, c_names[k & 1] ? S(c_names[k & 1]) : 0);
+    say("setlocale(%d, %s) \"%s\", errno %d\n", k, k & 1 ? "\"C\"" : "0", r ? H(r) : "none", err());
+  }
+  uint32_t l = call("localeconv", 0);
+  say("localeconv, the same place %d:", l == call("localeconv", 0));
+  for (int k = 0; k < 10; k++) say(" \"%s\"", H(w32_rd32(l + 4 * k)));
+  for (int k = 0; k < 8; k++) say(" %d", H(l)[40 + k]);
+  for (int k = 0; k < 8; k++) say(" %x", *(uint16_t *)H(w32_rd32(l + 48 + 4 * k)));
+  say(", %d bytes at most\n", (int)call("___mb_cur_max_func", 0));
+  // the environment
+  static const char *const env[] = {"SystemRoot", "SYSTEMROOT", "OS", "os", "Temp", "TMP", "O", "OSx", "", "=", "OS=",
+                                    "OS=Windows_NT", "HOMEPATH"};
+  for (int k = 0; k < 13; k++) {
+    clear_err();
+    uint32_t r = call("getenv", 1, S(env[k]));
+    int again = r == call("getenv", 1, S(env[k]));
+    say("getenv(\"%s\") \"%s\", the same place %d, errno %d\n", env[k], r ? H(r) : "none", again, err());
+  }
+  kernel32("SetEnvironmentVariableA", 2, S("PROBE"), S("set later")), kernel32("SetEnvironmentVariableA", 2, S("OS"), S("other"));
+  say("what is set after the start isn't there: %d, \"%s\"\n", call("getenv", 1, S("PROBE")) == 0, H(call("getenv", 1, S("OS"))));
+  kernel32("SetEnvironmentVariableA", 2, S("PROBE"), 0), kernel32("SetEnvironmentVariableA", 2, S("OS"), S("Windows_NT"));
+  told("getenv(0)", call("getenv", 1, 0));
+  // no other program
+  told("system(0)", call("system", 1, 0));
+  told("system(\"\")", call("system", 1, S("")));
+  told("system(\"dir\")", call("system", 1, S("dir")));
+  // the clock, against the system's
+  uint32_t t0 = call("clock", 0), s0 = kernel32("GetTickCount", 0);
+  kernel32("Sleep", 1, 60);
+  int d = (int)(call("clock", 0) - t0), s = (int)(kernel32("GetTickCount", 0) - s0);
+  say("clock goes with the system's %d, from the start %d\n", d > 40 && d - s < 25 && s - d < 25, (int)t0 >= 0 && t0 < 60000);
+  say("_clearfp %x\n", call("_clearfp", 0));
+  // lists of functions
+  uint32_t fn = w32_hostfn_new("one of a list", W32_CDECL, 0, f_nth, 0), list = a;
+  for (int k = 0; k < 16; k++) w32_wr32(list + 4 * k, k % 3 == 1 ? 0 : fn);
+  static const struct { int from, to, stop; } part[] = {{0, 16, 0}, {0, 0, 0}, {1, 2, 0}, {3, 9, 3}, {0, 16, 1}, {5, 6, 0}, {4, 3, 0}};
+  for (int k = 0; k < 7; k++) {
+    norder = 0, stop_at = 0;
+    if (part[k].to >= part[k].from) call("_initterm", 2, list + 4 * part[k].from, list + 4 * part[k].to);
+    int n = norder;
+    norder = 0, stop_at = part[k].stop;
+    int r = (int)call("_initterm_e", 2, list + 4 * part[k].from, list + 4 * part[k].to);
+    say("a list from %d to %d: _initterm ran %d, _initterm_e %x and ran %d\n", part[k].from, part[k].to, n, r, norder);
+  }
+  stop_at = 0;
+  // a DLL's exit list, which is its own
+  uint32_t from = a + 100, to = a + 104, block = call("malloc", 1, 4);
+  w32_wr32(from, block), w32_wr32(to, block);
+  uint32_t wrong = 0;
+  for (uint32_t k = 0; k < 3000; k++) {
+    uint32_t r = call("__dllonexit", 3, 0x10000 + k, from, to);
+    wrong += r != 0x10000 + k || w32_rd32(to) - w32_rd32(from) != 4 * (k + 1);
+  }
+  for (uint32_t k = 0; k < 3000; k++) wrong += w32_rd32(w32_rd32(from) + 4 * k) != 0x10000 + k;
+  say("3000 in a list of a DLL's, %u wrong\n", wrong);
+  call("free", 1, w32_rd32(from));
+  // numbers from a wide text
+  static const char *const wide[][2] = {
+      {"VID_045E&PID_028E", "VID_%4X"}, {"PID_28e", "PID_%4X"}, {"pid_028E", "PID_%4X"}, {"", "%d"}, {"  ", "%d"},
+      {"12 -7 0x1f 017", "%d %d %x %i"}, {"12,13;14", "%u,%u;%hu"}, {"99999999999 4", "%d%d"}, {"7", "%*d%d"}, {"a", "%d"},
+      {"123456", "%3d%1d%d"}, {"18446744073709551615", "%I64u"}, {"+5 %", "%d %%%d"}, {"1.5 2e3", "%f %lf"}, {"VID_", "VID_%4X"}};
+  for (int k = 0; k < 15; k++) scans(wide[k][0], wide[k][1]);
+  // threads: each has its own errno and texts, and _lock's locks keep them apart
+  uint32_t h[8], t = w32_hostfn_new("a thread by itself", W32_STDCALL, 1, f_alone, 0), codes = 0;
+  for (uint32_t r = 0; r < 4; r++) {
+    for (uint32_t k = 0; k < 8; k++)
+      h[k] = call("_beginthreadex", 6, 0, k & 1 ? 0x20000 : 0, t, r * 8 + k, k & 2 ? 0x10000 : 0, k & 4 ? a : 0);
+    for (uint32_t k = 0; k < 8; k++) codes += join(h[k]) == r * 8 + k;
+  }
+  say("32 threads: %d ended with their numbers, %d had their own errno\n", codes, in_thread);
+  clear_err();
+  told("a thread of nothing", call("_beginthreadex", 6, 0, 0, 0, 0, 0, 0));
+  count_at = a, w32_wr32(a, 0);
+  t = w32_hostfn_new("a thread that counts", W32_STDCALL, 1, f_counts, 0);
+  for (int k = 0; k < 4; k++) h[k] = call("_beginthreadex", 6, 0, 0, t, 0, 0, 0);
+  for (int k = 0; k < 4; k++) join(h[k]);
+  say("four threads count under a lock: %u\n", w32_rd32(a));
+}
+
 #ifdef WITH_CASES
 static uint32_t cases;
 static void cxx(int k) {
@@ -514,7 +647,7 @@ static rc32_image *pair_add(rc32_module *m, const char *dir, const char *dll) {
 
 int main(int argc, char **argv) {
   const char *dir = 0, *cases_dll = 0;
-  int native = 0, heap_fns = 0, purecall = 0, ends = 0, bench = 0, eh_fns = 0;
+  int native = 0, heap_fns = 0, start_fns = 0, purecall = 0, ends = 0, bench = 0, eh_fns = 0;
   for (int k = 1; k < argc; k++) {
     if (!strcmp(argv[k], "-native")) native = 1;
     else if (!strcmp(argv[k], "-purecall")) purecall = 1;
@@ -545,10 +678,13 @@ int main(int argc, char **argv) {
   if (native) {
     setenv("LP_NATIVE_HEAP", "1", 0);
     setenv("LP_NATIVE_CRT", "1", 0);
+    setenv("LP_NATIVE_START", "1", 0);
     heap_fns = w32_crtheap_register();
     fprintf(stderr, "pair_probe: native: %d math, %d memory, %d formatting, %d strings and numbers, %d heap, %d exceptions\n",
             w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod),
             w32_crt_register(&msvcr100_rc32_mod), heap_fns, eh_fns = w32_crteh_register());
+    start_fns = w32_crtstart_register(&msvcr100_rc32_mod);
+    fprintf(stderr, "pair_probe: native: %d of the start-up\n", start_fns);
   }
   if (rc32_images_bind()) return 2;
   crt = rc32_image_base("msvcr100.dll");
@@ -591,10 +727,11 @@ int main(int argc, char **argv) {
   }
 #endif
   static const struct { const char *name; void (*run)(void); } sections[] = {
-      {"heap", heap}, {"files", files}, {"texts", texts}, {"program", program}, {"names of several functions", merged}};
-  for (int k = 0; k < 5; k++) {
+      {"start-up", start_up}, {"heap", heap}, {"files", files}, {"texts", texts}, {"program", program}, {"names of several functions", merged}};
+  for (int k = 0; k < 6; k++) {
     say("== %s\n", sections[k].name);
     sections[k].run();
+    if (!k && start_fns) missing += crt_start_probe(C, 1, getenv("BENCH") != 0);  // (before a locale is set)
   }
 #ifdef WITH_CASES
   if (cases_dll) {

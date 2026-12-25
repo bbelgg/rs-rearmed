@@ -1173,7 +1173,7 @@ to quit. A game that doesn't answer in 8 s goes anyway.
   TLS to those threads.
 - On Linux a stop (SIGTERM, SIGINT) and the end of the display ask the game to quit in the same way. An `exit()` called
   by a library ends the process there and then, with no detach on that library's thread (`watch_display`,
-  `linux/lp/lp_window.c`).
+  `linux/lp/lp_window.c`); the log names the thread.
 - The game's teardown of its JSON tables frees them whatever documents still hold entries. So a quit while the
   profile's gear is loading ends cleanly here. The Mac game's teardown checks the tables first, and needs a fix
   ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)).

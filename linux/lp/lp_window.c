@@ -237,7 +237,10 @@ static void leave(int status) {
   _exit(status);
 }
 static void on_library_exit(int status, void *arg) {
+  char who[16] = "";
   (void)arg;
+  pthread_getname_np(pthread_self(), who, sizeof who);
+  fprintf(stderr, "lp: exit(%d) called on the thread \"%s\", not the game's ExitProcess: the program ends\n", status, who);
   leave(status);
 }
 

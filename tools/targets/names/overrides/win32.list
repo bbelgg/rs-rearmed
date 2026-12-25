@@ -262,3 +262,25 @@ numbered_kept wrap
 events_hand_out wrap
 box_with_point wrap
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+# (win32_scene2.c; the original for LP_NATIVE_SCENE=0, and on the Mac and iOS)
+node_gathered wrap
+node_draw wrap
+node_draw_sorted wrap
+mesh_modifiers_ready wrap
+scene_entries_visit wrap
+object_property wrap
+object_named_as wrap
+state_copy wrap
+state_end wrap
+object_state wrap
+node_find wrap
+object_find wrap
+frustum_planes wrap
+bone_matrix wrap
+skin_bones_set wrap
+shapes_mix wrap
+mesh_draw_now wrap
+scene_entry_new wrap
+scene_node_new wrap
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end

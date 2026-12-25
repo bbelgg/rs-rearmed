@@ -1857,3 +1857,31 @@ numbered_kept              unsupported  not looked for: the native searches are 
 events_hand_out            unsupported  not looked for: the native searches are Learn & Play's
 box_with_point             unsupported  not looked for: the native searches are Learn & Play's
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+node_gathered              unsupported  not looked for: the native scene is Learn & Play's
+node_draw                  unsupported  not looked for: the native scene is Learn & Play's
+node_draw_sorted           unsupported  not looked for: the native scene is Learn & Play's
+scene_entries_visit        unsupported  not looked for: the native scene is Learn & Play's
+object_property            unsupported  not looked for: the native scene is Learn & Play's
+object_named_as               unsupported  not looked for: the native scene is Learn & Play's
+state_copy                 unsupported  not looked for: the native scene is Learn & Play's
+state_end                  unsupported  not looked for: the native scene is Learn & Play's
+object_state               unsupported  not looked for: the native scene is Learn & Play's
+node_find                  unsupported  not looked for: the native scene is Learn & Play's
+object_find                unsupported  not looked for: the native scene is Learn & Play's
+state_defaults             unsupported  not looked for: the native scene is Learn & Play's
+list_put                   unsupported  not looked for: the native scene is Learn & Play's
+state_vtable               unsupported  not looked for: the native scene is Learn & Play's
+refobject_vtable           unsupported  not looked for: the native scene is Learn & Play's
+refobjects                 unsupported  not looked for: the native scene is Learn & Play's
+frustum_planes             unsupported  not looked for: the native scene is Learn & Play's
+bone_matrix                unsupported  not looked for: the native scene is Learn & Play's
+skin_bones_set             unsupported  not looked for: the native scene is Learn & Play's
+mesh_primitive_count       unsupported  not looked for: the native scene is Learn & Play's
+shapes_mix                 unsupported  not looked for: the native scene is Learn & Play's
+mesh_draw_now              unsupported  not looked for: the native scene is Learn & Play's
+mesh_hand_over             unsupported  not looked for: the native scene is Learn & Play's
+scene_entry_new            unsupported  not looked for: the native scene is Learn & Play's
+scene_node_new             unsupported  not looked for: the native scene is Learn & Play's
+scene_list_grow            unsupported  not looked for: the native scene is Learn & Play's
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end

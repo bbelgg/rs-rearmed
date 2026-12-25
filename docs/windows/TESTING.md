@@ -175,7 +175,8 @@ The rows marked "below" check this:
   game's own with its check on (`=check`), which has to find nothing.
   - `scene_compare`: the sums, on numbers of every kind (NaN, infinities, denormals, sums that cancel, results that lie
     over their inputs). Then walks through made-up scenes that change on the way: every call of a method in its order,
-    and all of the memory afterwards.
+    and all of the memory afterwards. The rest of the scene's functions (`win32_scene2.c`) run on the same scenes, on
+    made-up lists of entries and properties, and on a camera, a skin and shapes of any numbers.
   - `loops_compare`: each function a loop is in, whole, and all of the memory afterwards.
   - `spectra_compare`: the window, to the last bit. The spectra are held to the same sums in double precision. The
     native ones may be no more than twice as far from those as the game's own, or a few millionths of the most there is.
@@ -1175,7 +1176,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
 | `LP_NATIVE_DRAW=0`, `=check` | The engine's drawing of its meshes translated, instead of native ([DESIGN.md](DESIGN.md#native-drawing)). `check` runs both and compares what each asks of Direct3D and writes, with counts in the log (`lp: native drawing: ... compared, ... different`). On the Mac, `=1` runs the native one. |
-| `LP_NATIVE_SCENE=0`, `=1`, `=check` | The walks through the scene (not released): the game's own code translated, the native one, or both compared, with counts in the log (`lp: native scene: ... different`). Native by default on Linux alone ([DESIGN.md](DESIGN.md#libraries)). |
+| `LP_NATIVE_SCENE=0`, `=1`, `=check` | The walks through the scene, and the rest a frame does with it (not released): the game's own code translated, the native one, or both compared, with counts in the log (`lp: native scene: ... different`). Native by default on Linux alone ([DESIGN.md](DESIGN.md#libraries)). |
 | `LP_TRAIL=N` | How many places ahead the native walk through the scene fetches (not released; 16). 0: none. |
 | `LP_NATIVE_LOOPS=0`, `=1`, `=check` | The game's long loops, the same way (not released). |
 | `LP_NATIVE_SPECTRUM=0`, `=1`, `=check` | The note detection's spectra, the same way (not released). |

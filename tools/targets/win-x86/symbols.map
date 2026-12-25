@@ -1900,3 +1900,31 @@ numbered_kept              0x01479c40  thiscall  void *(void *object, uint32_t n
 events_hand_out            0x0147f5e0  thiscall  void(void *events, void *event, const void *id, uint8_t other)  # ret 0xc; called from 0x14be3aa
 box_with_point             0x01478ed0  thiscall  void(void *particles, const float point[3])  # ret 4; called from 0x1475410
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+node_gathered              0x0155fbf0  thiscall  void(void *node, void *view)  # ret 4; slot 35 of the nodes' vtables: slot 35 of each child, unless the node is hidden
+node_draw                  0x0155fc40  thiscall  void(void *node)  # slot 36: slot 36 of each child, unless the node is hidden
+node_draw_sorted           0x0155fc90  thiscall  void(void *node, void *list)  # ret 4; slot 37: slot 37 of each child that isn't hidden
+scene_entries_visit        0x0153c480  custom    bool(void *visitor@edi, void *entries)  # ret 4; 0x154ddd0 is one of the visitors' slot 0
+object_property            0x01560ec0  custom    void *(void *object@eax, uint32_t kind)  # ret 4; slot 18 of each property of the list at +0xb8
+object_named_as               0x01559d10  custom    void *(const uint32_t *name@ecx, void *object@eax)  # plain ret; the pointers at +0x18 in the order of their names' addresses
+state_copy                 0x01578e80  custom    void *(void *state@edi, const void *from)  # ret 4; vtable 0x1d6b2f8, fifteen properties from +0x8
+state_end                  0x01578f40  stdcall   void(void *state)  # ret 4
+object_state               0x015612c0  stdcall   void **(const void *object, void **out, void *above, bool of_its_own)  # ret 0x10; efd_alloc of 0x44, state_copy or state_defaults, then the object's properties in their places
+node_find                  0x01560050  thiscall  void(void *node, const void *class, void *list)  # ret 8; slot 24 of the nodes' vtables
+object_find                0x015614d0  thiscall  void(void *object, const void *class, void *list)  # ret 8; slot 24 of what is no node
+state_defaults             0x01578df0  custom    void *(void *state@eax)  # plain ret; a state with the engine's own fifteen
+list_put                   0x016a02f0  custom    void(void *list@esi, void *const *what)  # ret 4
+state_vtable               0x1d6b2f8  data      void *[]  # 0x1578ea3
+refobject_vtable           0x1d1f898  data      void *[]  # 0x1578e8b
+refobjects                 0x1ee19e8  data      int32_t  # 0x1578e86
+frustum_planes             0x01577050  custom    void(const float *transform@eax, const float *frustum@edi, float *planes@esi)  # plain ret; six planes: near, far, left, right, top, bottom; 0xf87850 the root
+bone_matrix                0x01666110  custom    void(float *out@ecx, const float *sizes@edx, const float *transform)  # plain ret, the caller takes its word back; three rows of four
+skin_bones_set             0x01664e50  stdcall   void(void *skin, void *mesh, bool sphere)  # ret 0xc; bone_matrix, sphere_moved and sphere_with for each bone
+mesh_primitive_count       0x01643d10  custom    uint32_t(const void *mesh@eax, uint32_t part@edi)  # plain ret
+shapes_mix                 0x01670650  custom    void(const void *work@ecx)  # plain ret; work: the streams (+0x0), which of them is written (+0x8, 16 bits), how many points (+0xc)
+mesh_draw_now              0x01641af0  thiscall  void(void *mesh, void *renderer)  # ret 4; slot 40 of the meshes' vtables (0x1d8e6d0)
+mesh_hand_over             0x0155c900  custom    void(void *mesh@eax, void *renderer)  # ret 4; its material and its effect, then the renderer's slot 110
+scene_entry_new            0x0154ddd0  thiscall  bool(void *visitor, uint32_t low, uint32_t high, void *const *of)  # ret 0xc; slot 0 of the visitor's vtable (0x1d68f00): scene_entries_visit
+scene_node_new             0x0154dff0  thiscall  void(void *scene, void *node, uint32_t low, uint32_t high)  # ret 0xc; slot 17; the node comes counted, and is let go here
+scene_list_grow            0x010f3600  custom    void(void *list@edi, void **where@eax, void *const *what)  # ret 4
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end

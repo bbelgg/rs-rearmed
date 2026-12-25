@@ -819,3 +819,13 @@ numbered_kept             # (object, number): what it keeps under that number, o
 events_hand_out           # (events, event, &id, which of two trees): an event handed to all who asked
 box_with_point            # (particles, point): their box grown to hold the point
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+state_defaults            # (state): made, with the engine's default properties
+list_put                  # (list, &what): put at the list's end
+state_vtable              # data: the class of what holds an object's fifteen properties
+refobject_vtable          # data: the class of what is counted
+refobjects                # data: how many counted objects there are
+mesh_primitive_count      # (mesh, part): how many triangles, lines or points
+mesh_hand_over            # (mesh, renderer): the mesh to the renderer, with its material
+scene_list_grow           # (list, where, &what): put in, in a larger block
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end

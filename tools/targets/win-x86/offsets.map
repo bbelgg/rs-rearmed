@@ -1068,3 +1068,55 @@ event_kind_slot                  7       # +0x1c (0x147f66e)
 event_handle_slot                1       # +4 (0x147f711)
 box_least                        0x20    # 0x1478ed8
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+object_draw_slot               0x24    # 0x155fc75
+object_draw_sorted_slot        0x25    # 0x155fcc5
+mesh_modifiers                 0x11c   # 0x164202b
+mesh_modifiers_running         0x145   # 0x164203a
+modifier_begin_steps           0x10    # 0x1642074
+modifier_begin_count           0x18    # 0x164206b
+modifier_end_steps             0x1c    # 0x16420b4
+modifier_end_count             0x24    # 0x16420ab
+modifier_end_slot              0x19    # 0x16420d6
+scene_entries                  0xa0    # 0x153c48e
+scene_entries_end              0xa4    # 0x153c487
+scene_entries_used             0x124   # 0x153c4a6
+scene_entries_more             0xac    # 0x153c4ef
+scene_entries_more_end         0xb0    # 0x153c4f5
+scene_entry_key                0x8     # 0x153c4c7
+scene_entry_of                 0x1c    # 0x153c4c1
+scene_entry_on                 0x38    # 0x153c4bb
+scene_entry_number             0x50    # 0x153c4c4
+property_kind_slot             0x12    # 0x1560ee1
+state_properties               0x8     # 0x1578f4f
+object_find_slot               0x18    # 0x15600b2
+object_properties_count        0xc0    # 0x15612c6
+skin_bones                     0x30    # 0x1664ec6
+skin_bones_used                0x38    # 0x1664e5b
+skin_bone_sizes                0x294   # 0x1664eef
+skin_moved                     0x311   # 0x1664e6a
+bone_sizes                     0xe4    # 0x1664ee3
+mesh_bones                     0x138   # 0x1664e7a
+mesh_primitives_known          0x14c   # 0x1664fd5
+stream_can_lock_slot           0x13    # 0x1664e84
+stream_lock_slot               0x15    # 0x1664e9d
+stream_unlock_slot             0x16    # 0x1664fa6
+stream_locked                  0x3e    # 0x1664f9e
+work_streams                   0x0     # 0x1670663
+work_written                   0x8     # 0x1670667
+work_count                     0xc     # 0x167066b
+work_stream_size               0x10    # 0x1670670
+entry_visitor_scene            0x4     # 0x154ddd7
+scene_numbers_known            0x24    # 0x154dddb
+scene_records                  0x3c    # 0x154dffe
+scene_changed_list             0xa8    # 0x154e0e6
+scene_has_changed              0xdc    # 0x154e0fb
+tree_root                      0x4     # 0x14c4420
+tree_less                      0x8     # 0x14c443e
+tree_more                      0xc     # 0x14c4443
+tree_number                    0x10    # 0x14c4437
+tree_value                     0x18    # 0x154e00d
+record_radius                  0x10    # 0x154e07a
+record_node                    0x28    # 0x154e09b
+scene_node_new_slot            0x11    # 0x154de39
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end

@@ -1078,3 +1078,55 @@ event_kind_slot                  # an event: its kind
 event_handle_slot                # an event's handler: (who asked, event, id of two words)
 box_least                        # particles: their box, three least and three greatest coordinates
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+object_draw_slot                    # a scene's object: (object), it and all below it are drawn now
+object_draw_sorted_slot             # a scene's object: (object, list), the same, but what is seen through goes into the list, to be drawn after the rest
+mesh_modifiers                      # a mesh: its modifiers (skinning and the like), pointers
+mesh_modifiers_running              # a mesh: a byte, a bit for each modifier that has begun
+modifier_begin_steps                # a modifier: the steps of a frame it can begin at, 16 bits each
+modifier_begin_count                # a modifier: how many those are
+modifier_end_steps                  # a modifier: the steps it has to be done by
+modifier_end_count                  # a modifier: how many those are
+modifier_end_slot                   # a modifier: (it, mesh, which steps), it ends what it began
+scene_entries                       # what holds a scene's entries: the first list of them, pointers
+scene_entries_end                   # where that list ends
+scene_entries_used                  # a word for each entry of the first list: 0, it isn't in use
+scene_entries_more                  # the second list of entries, all in use
+scene_entries_more_end              # where that one ends
+scene_entry_key                     # a scene's entry: what a visitor is told of it
+scene_entry_of                      # a scene's entry: what it is an entry of
+scene_entry_on                      # a scene's entry: a byte, bit 0: it is visited
+scene_entry_number                  # what a scene's entry is of: its number, 64 bits
+property_kind_slot                  # a property: (it), which of the fifteen kinds it is
+state_properties                    # what holds an object's fifteen properties: the first of them
+object_find_slot                    # a scene's object: (object, class, list), it and all below it of the class are put into the list
+object_properties_count             # a scene's object: how many properties its list has
+skin_bones                          # a skin (a mesh's modifier that moves it with its bones): its bones, pointers
+skin_bones_used                     # a skin: how many bones
+skin_bone_sizes                     # a skin: a float for each bone, its size, null: not kept
+skin_moved                          # a skin: a byte, a bone has moved since the last time
+bone_sizes                          # a bone: three floats, its size along each axis
+mesh_bones                          # a mesh: what refers to the stream of its bones' matrices
+mesh_primitives_known               # a mesh: how many triangles it has, kept; all bits set: to be counted
+stream_can_lock_slot                # a stream: (it, how): may it be written now
+stream_lock_slot                    # a stream: (it, how): where to write
+stream_unlock_slot                  # a stream: (it, how): it is written
+stream_locked                       # a stream: a byte, it is locked
+work_streams                        # a piece of the engine's work: its streams, each {offset, base, a word, how far from one entry to the next}
+work_written                        # a piece of work: the number of the stream it writes, 16 bits
+work_count                          # a piece of work: how many entries
+work_stream_size                    # how far the entries of those streams are apart
+entry_visitor_scene                 # a visitor of a scene's entries: the scene it looks for them in
+scene_numbers_known                 # a scene: the entries it knows already, a tree in the order of their numbers
+scene_records                       # a scene: the same of what it keeps of each
+scene_changed_list                  # a scene: the records that changed: the first, where the last ends, where the room ends
+scene_has_changed                   # a scene: a byte, there are such
+tree_root                           # a tree in the order of 64-bit numbers: its first node
+tree_less                           # its node: those before it
+tree_more                           # its node: those after it
+tree_number                         # its node: the number
+tree_value                          # its node: what has the number
+record_radius                       # a scene's record of a node: its sphere's radius, the middle first of all
+record_node                         # a scene's record of a node: the node
+scene_node_new_slot                 # a scene: (scene, node, number), a node with that number is there
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end

@@ -576,8 +576,9 @@ Being looked into, with no promise of if or when:
   `0 different`), then the default set to native in `win32_native.h`. Their zlib is the system's, which nothing here has
   been compared with. The 7-Zip archives' native decoder isn't in those builds: the
   [Mac plan](../../mac/details/PLAN.md#next-work) says what adding it takes.
-- **The engine's walks through its scene, four long loops and the note detection's spectra, native** (not released), on
-  Linux ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the walks and the loops in them, with the
+- **The engine's walks through its scene and the rest of its scene's functions, four long loops and the note
+  detection's spectra, native** (not released), on Linux ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds
+  have the scene's and the loops in them, with the
   game's own running. Owed there: a build, a start and a song with `LP_NATIVE_SCENE=check` and `LP_NATIVE_LOOPS=check`
   (the log says `0 different`), and the processor's time with `=1` and with `=0`. Then the default set to native in
   `win32_native.h`. For the spectra they have no native form. Apple's vDSP could do there what PFFFT does on Linux.

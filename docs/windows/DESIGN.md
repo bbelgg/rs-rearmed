@@ -810,8 +810,16 @@ where the next one is only from the one before. The native walks differ in three
 The order of the visits is the game's. What animates an object, what collides, and every class with a method of its own
 are still the game's functions. None of the replaced functions is a hook point.
 
-- `LP_NATIVE_SCENE=0` turns the native walks off. `LP_NATIVE_SCENE=check` compares the sums of each call, and the order
-  in which the game's own walk comes to the objects.
+The rest of what a song's frames do with the scene is native too (`win-x86/shims/win32_scene2.c`, not released): nodes
+drawn, or told of a picture; a mesh's modifiers ended before it is drawn; a property, a named value or all objects of a
+class looked for; the properties an object is drawn with put together; a scene's entries shown to a visitor; a camera's six
+planes; a skin's bones; and the mixing of a mesh's shapes. Most of these wait for memory as the walks do, so they fetch
+the list's next entries ahead. What a class or a property answers with a fixed number is read out of its method once. The
+engine's reference counts are the same locked additions as before, in the same places.
+
+- `LP_NATIVE_SCENE=0` turns all of it off. `LP_NATIVE_SCENE=check` compares the sums of each call, the order in which the
+  game's own walk comes to the objects, and what was looked for. What calls other methods can't be run twice, so there
+  `check` runs the game's own; `scene_compare` ([TESTING.md](TESTING.md)) compares it on made-up scenes.
 
 **The game's long loops** (`win-x86/shims/win32_loops.c`, on Linux, not released). Four of the game's functions go over
 a long list every frame and find next to nothing to do in it. The functions stay the game's. A mid point at the head of

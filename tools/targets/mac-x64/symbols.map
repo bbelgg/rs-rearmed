@@ -1929,3 +1929,70 @@ emitter_begun              unsupported  not looked for: the native particles are
 bytes_compared             unsupported  not looked for: the native particles are Learn & Play's
 steps_taken                unsupported  not looked for: the native particles are Learn & Play's
 # --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
+draw_constant_set            0x1010fe770  sysv  bool(void *program, void *constant, const void *value, uint32_t kind)  # a constant of a Cg program set: 1 four floats, 3 and 4 a matrix; its handle is looked up once (0x1010ff9c0)
+draw_states_set              0x10110c540  sysv  void(void *renderer, void *states)  # a mesh's blending 0x1010fdfb0, dithering 0x101102d60, stencil 0x1011298f0, wireframe 0x10112e2b0 and depth 0x10112e410, each called here alone
+draw_any_shown               0x101188320  sysv  bool(void *self, void *asked)  # asks asked's first method of each thing of two lists that is on, until one says yes
+draw_stages_textures         0x1011043b0  sysv  uint32_t(void *shader, void *call)  # each pass's stages: draw_stage_texture
+draw_stages_textures_alone   0x10112ec60  sysv  uint32_t(void *shader, void *call)  # the same walk: draw_stage_texture_alone
+draw_texture_bind            0x10112daf0  sysv  bool(void *stage)  # a stage's texture given to Cg, and its sampler states to GL
+draw_streams_set             0x10111b410  sysv  uint32_t(void *shader, void *call)  # a mesh's vertex streams; slot 13 of the shaders' vtables
+draw_stage_texture           0x101104490  sysv  void(void *shader, void *stage, void *call)  # a stage's texture by its kind, and its sampler states
+draw_stage_texture_alone     0x10112ed40  sysv  void(void *shader, void *stage, void *call)  # the same without the states
+draw_texture_ready           0x10112c170  sysv  void *(void *texture)  # its data in GL, made the first time
+draw_texture_name_make       0x10112b1f0  sysv  void(void *data)  # a texture's name in GL, made
+draw_sampler_state_put       0x1011103a0  sysv  void(void *states, uint32_t which, const uint32_t *value, bool, bool)  # into a stage's list of sampler states
+draw_buffer_send             0x101101c90  sysv  void(void *buffer)  # a vertex buffer's changes to GL
+draw_renderer                0x10191d3d0  data  void *  # the engine's renderer (0x1010fe8a0)
+draw_samplers                0x101921120  data  uint32_t[][2]  # the sampler states on their way: each now, and before (0x1011106d0)
+draw_sizes_checked           0x10192180c  data  uint32_t  # 0: a texture of any size may be repeated (0x10112db3b)
+draw_buffer_bound            0x101920a5c  data  uint32_t  # GL's vertex buffer (0x10111b4d7)
+draw_stencil_there           0x1019210d0  data  uint8_t  # the target has a depth and stencil buffer (0x10110eece, 0x10110edfe)
+draw_blend_forced            0x101920d70  data  uint32_t[4]  # on, from, to, equation: in the place of every mesh's (0x10110ec80)
+draw_blend_equation          0x101920d30  data  uint32_t  # the equation otherwise (0x10110ec90)
+draw_kept_alpha_func         0x101920c70  data  uint32_t[8]  # function, reference; what it was 16 bytes on, as in each of these (0x10110ebc4)
+draw_kept_alpha_test         0x101920c90  data  uint8_t[32]  # 0x10110ec04
+draw_kept_blend              0x101920d10  data  uint8_t[32]  # 0x10110ec34
+draw_kept_blend_func         0x101920d50  data  uint32_t[8]  # 0x10110ec66
+draw_kept_cull               0x101920e30  data  uint8_t[32]  # 0x10110ed94
+draw_kept_depth_func         0x101920e90  data  uint32_t[8]  # 0x10110edc4
+draw_kept_depth_mask         0x101920eb0  data  uint8_t[32]  # 0x10110ede4
+draw_kept_depth_test         0x101920ed0  data  uint8_t[32]  # 0x10110ee14
+draw_kept_dither             0x101920ef0  data  uint8_t[32]  # kept alone, GL isn't told (0x10110ee44)
+draw_kept_front_face         0x101920f30  data  uint32_t[8]  # 0x10110ee64
+draw_kept_polygon_mode       0x101920f50  data  uint32_t[8]  # 0x10110ee86
+draw_kept_stencil_func       0x101921030  data  uint32_t[8]  # function, reference, mask (0x10110eefa)
+draw_kept_stencil_test       0x101921050  data  uint8_t[32]  # 0x10110eeb4
+draw_kept_stencil_op         0x101921090  data  uint32_t[8]  # 0x10110ef34
+draw_blend_factors           0x1018c9330  data  uint32_t[16]  # a property's number to GL's (0x1010fdfcc)
+draw_alpha_functions         0x1018c9360  data  uint32_t[8]  # 0x1010fe001
+draw_stencil_functions       0x1018ca030  data  uint32_t[8]  # 0x10112991d
+draw_stencil_actions         0x1018ca050  data  uint32_t[8]  # 0x10112993d
+draw_wraps_across            0x101921730  data  uint32_t[4]  # a map's clamp mode to GL's (0x10112d9b1)
+draw_wraps_down              0x101921740  data  uint32_t[4]  # 0x10112d9d9
+draw_filters_small           0x101921750  data  uint32_t[8][2]  # a map's filter to GL's, without mipmaps and with (0x10112da41)
+draw_filters_large           0x101921790  data  uint32_t[8]  # 0x10112da6c
+gl_active_texture_at                 0x1017e8c88  data  void *  # the import of glActiveTexture
+gl_alpha_func_at                     0x1017e8c90  data  void *  # the import of glAlphaFunc
+gl_bind_buffer_at                    0x1017e8ca8  data  void *  # the import of glBindBuffer
+gl_blend_equation_at                 0x1017e8ce0  data  void *  # the import of glBlendEquation
+gl_blend_func_at                     0x1017e8ce8  data  void *  # the import of glBlendFunc
+gl_depth_func_at                     0x1017e8d98  data  void *  # the import of glDepthFunc
+gl_depth_mask_at                     0x1017e8da0  data  void *  # the import of glDepthMask
+gl_disable_at                        0x1017e8da8  data  void *  # the import of glDisable
+gl_enable_at                         0x1017e8de0  data  void *  # the import of glEnable
+gl_front_face_at                     0x1017e8e00  data  void *  # the import of glFrontFace
+gl_polygon_mode_at                   0x1017e8ee8  data  void *  # the import of glPolygonMode
+gl_stencil_func_separate_at          0x1017e8f28  data  void *  # the import of glStencilFuncSeparate
+gl_stencil_op_at                     0x1017e8f38  data  void *  # the import of glStencilOp
+gl_tex_parameterf_at                 0x1017e8f48  data  void *  # the import of glTexParameterf
+gl_tex_parameteri_at                 0x1017e8f50  data  void *  # the import of glTexParameteri
+gl_vertex_attrib_divisor_arb_at      0x1017e8fb8  data  void *  # the import of glVertexAttribDivisorARB
+cg_gl_enable_client_state_at         0x1017e9008  data  void *  # the import of cgGLEnableClientState
+cg_gl_enable_texture_parameter_at    0x1017e9018  data  void *  # the import of cgGLEnableTextureParameter
+cg_gl_set_matrix_parameterfr_at      0x1017e9038  data  void *  # the import of cgGLSetMatrixParameterfr
+cg_gl_set_parameter4fv_at            0x1017e9040  data  void *  # the import of cgGLSetParameter4fv
+cg_gl_set_parameter_pointer_at       0x1017e9048  data  void *  # the import of cgGLSetParameterPointer
+cg_gl_set_texture_parameter_at       0x1017e9050  data  void *  # the import of cgGLSetTextureParameter
+cg_gl_setup_sampler_at               0x1017e9058  data  void *  # the import of cgGLSetupSampler
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end

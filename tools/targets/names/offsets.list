@@ -1204,3 +1204,82 @@ row_there                        # that property: the row, or none
 texture_settled                  # a texture: a byte, it need not see to itself before each use
 shader_passes_listed             # a shader: two bytes, how many places its list of passes has
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
+draw_program_kind                  # a Cg program: u32, 0 a vertex program
+draw_program_handle                # a Cg program: Cg's handle
+draw_constant_program              # a constant: the program its handle is of
+draw_constant_handles              # a constant: its handles, the first
+draw_constant_handle_count         # a constant: u16, how many; 0: not looked up
+draw_renderer_constants_slot       # the renderer: (renderer), twice before a vertex program's constant is set
+draw_renderer_anisotropy           # the renderer: u16, the most a texture may have
+draw_renderer_stencil              # the renderer: the stencil's part of the states, its first byte: the front is turned
+draw_states_alpha                  # a mesh's states: blending and the alpha test
+draw_states_dither                 # a mesh's states: dithering
+draw_states_stencil                # a mesh's states: the stencil, and which side is drawn
+draw_states_texturing              # a mesh's states: its textures
+draw_states_wireframe              # a mesh's states: lines or areas
+draw_states_depth                  # a mesh's states: the depth test
+draw_state_flags                   # each of these: u16, its bits
+draw_alpha_reference               # blending: u8, the alpha test's number
+draw_stencil_reference             # the stencil: u32
+draw_stencil_mask                  # the stencil: u32
+draw_texturing_maps                # the textures: the maps, by their use
+draw_texturing_map_count           # the textures: u16, how many maps
+draw_texturing_shader_maps         # the textures: the shaders' maps, a list or none
+draw_shader_maps                   # the shaders' maps: the first
+draw_shader_map_count              # the shaders' maps: u16
+draw_map_flags                     # a map: u16, its clamp mode and its filter
+draw_map_anisotropy                # a map: u16
+draw_map_texture                   # a map: its texture
+draw_texture_data                  # a texture: its data in GL, 0: not made
+draw_texture_width                 # a texture's data: u32
+draw_texture_height                # a texture's data: u32
+draw_texture_gl                    # a texture's data: GL's part
+draw_texture_kind                  # GL's part of a texture: u32, 6 a cube
+draw_texture_levels                # GL's part of a texture: u32
+draw_texture_name                  # GL's part of a texture: u32, its name, -1: none yet
+draw_shader_layout                 # a shader: u32, which of a mesh's layouts it draws
+draw_shader_passes                 # a shader: its passes
+draw_shader_pass_count             # a shader: u16
+draw_pass_stage_total              # a pass: u32, its stages in use
+draw_pass_stages                   # a pass: its stages
+draw_pass_stage_count              # a pass: u16, the stages there is room for
+draw_stage_refs                    # a stage: int32, its references
+draw_stage_free_slot               # a stage: its last reference gone
+draw_stage_bound                   # a stage: its texture
+draw_stage_map                     # a stage: u32, which map of a mesh's
+draw_stage_parameter               # a stage: Cg's parameter
+draw_stage_unit                    # a stage: u32, GL's texture unit
+draw_stage_states                  # a stage: its sampler states, two lists of pairs {value, which}
+draw_stage_source                  # a stage: u16, a light's or an effect's texture; 0: a map of the mesh's
+draw_sampler_states                # sampler states: the first list
+draw_sampler_state_room            # sampler states: u32, the first list's room
+draw_sampler_state_count           # sampler states: u32
+draw_sampler_states_kept           # sampler states: the second list
+draw_sampler_states_kept_count     # sampler states: u32
+draw_call_mesh                     # what a shader's functions take: the mesh
+draw_call_states                   # what a shader's functions take: the mesh's states
+draw_call_streams                  # what a shader's functions take: the mesh's streams for the shader
+draw_call_part                     # what a shader's functions take: u32, which part of the mesh
+draw_streams_layouts               # a mesh's streams for a shader: its layouts, {the first element, u16 how many}
+draw_mesh_streams                  # a mesh: its streams
+draw_mesh_instanced                # a mesh: u8, drawn many times at once
+draw_stream_buffer                 # a stream: its buffer
+draw_stream_parts                  # a stream: u16, the range of each part
+draw_stream_per_instance           # a stream: u8, for each of the many
+draw_buffer_ranges                 # a vertex buffer: its ranges, {u32 the first vertex, u32 how many}
+draw_buffer_access                 # a vertex buffer: u8, its bits; 8: it changes
+draw_buffer_one                    # a vertex buffer: u8, one vertex for all
+draw_buffer_name                   # a vertex buffer: u32, GL's name
+draw_buffer_changed                # a vertex buffer: u8
+draw_buffer_stride_slot            # a vertex buffer: () -> a vertex's bytes
+draw_shown_first                   # draw_any_shown's object: the first list, a vector
+draw_shown_first_end               # draw_any_shown's object: its end
+draw_shown_second                  # draw_any_shown's object: the second list, a vector
+draw_shown_second_end              # draw_any_shown's object: its end
+draw_shown_there                   # draw_any_shown's object: a pointer for each of the first list, 0: not asked about
+draw_thing_bound                   # a thing of those lists: what is asked about
+draw_thing_owner                   # a thing of those lists: whose it is
+draw_thing_flags                   # a thing of those lists: u8, 1: on
+draw_owner_id                      # whose it is: the first word that is given with the question
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end

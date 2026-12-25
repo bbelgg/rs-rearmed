@@ -1,0 +1,10 @@
+# Override module `drawing`: what the Mac game's engine does between its calls of OpenGL (overrides/src/drawing_glue.c),
+# on arm64 Linux. `wrap`: the translation stays beside, for what the native function leaves to it and for
+# RS_NATIVE_DRAWING=0 (win32.list says how the word is read).
+draw_constant_set wrap
+draw_states_set wrap
+draw_any_shown wrap
+draw_stages_textures wrap
+draw_stages_textures_alone wrap
+draw_texture_bind wrap
+draw_streams_set wrap

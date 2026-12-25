@@ -869,3 +869,63 @@ emitter_begun             # (emitter): it begins, or begins again
 bytes_compared            # (bytes, others, how many): -1, 0 or 1
 steps_taken               # (group): each of its steps in turn; 1 while one goes on, else 2
 # --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
+draw_stage_texture           # a stage's texture by its kind, and its sampler states
+draw_stage_texture_alone     # the same without the states
+draw_texture_ready           # its data in GL, made the first time
+draw_texture_name_make       # a texture's name in GL, made
+draw_sampler_state_put       # into a stage's list of sampler states
+draw_buffer_send             # a vertex buffer's changes to GL
+draw_renderer                # the engine's renderer (0x1010fe8a0)
+draw_samplers                # the sampler states on their way: each now, and before (0x1011106d0)
+draw_sizes_checked           # 0: a texture of any size may be repeated (0x10112db3b)
+draw_buffer_bound            # GL's vertex buffer (0x10111b4d7)
+draw_stencil_there           # the target has a depth and stencil buffer (0x10110eece, 0x10110edfe)
+draw_blend_forced            # on, from, to, equation: in the place of every mesh's (0x10110ec80)
+draw_blend_equation          # the equation otherwise (0x10110ec90)
+draw_kept_alpha_func         # function, reference; what it was 16 bytes on, as in each of these (0x10110ebc4)
+draw_kept_alpha_test         # 0x10110ec04
+draw_kept_blend              # 0x10110ec34
+draw_kept_blend_func         # 0x10110ec66
+draw_kept_cull               # 0x10110ed94
+draw_kept_depth_func         # 0x10110edc4
+draw_kept_depth_mask         # 0x10110ede4
+draw_kept_depth_test         # 0x10110ee14
+draw_kept_dither             # kept alone, GL isn't told (0x10110ee44)
+draw_kept_front_face         # 0x10110ee64
+draw_kept_polygon_mode       # 0x10110ee86
+draw_kept_stencil_func       # function, reference, mask (0x10110eefa)
+draw_kept_stencil_test       # 0x10110eeb4
+draw_kept_stencil_op         # 0x10110ef34
+draw_blend_factors           # a property's number to GL's (0x1010fdfcc)
+draw_alpha_functions         # 0x1010fe001
+draw_stencil_functions       # 0x10112991d
+draw_stencil_actions         # 0x10112993d
+draw_wraps_across            # a map's clamp mode to GL's (0x10112d9b1)
+draw_wraps_down              # 0x10112d9d9
+draw_filters_small           # a map's filter to GL's, without mipmaps and with (0x10112da41)
+draw_filters_large           # 0x10112da6c
+gl_active_texture_at                 # glActiveTexture, by the place its address is at
+gl_alpha_func_at                     # glAlphaFunc, by the place its address is at
+gl_bind_buffer_at                    # glBindBuffer, by the place its address is at
+gl_blend_equation_at                 # glBlendEquation, by the place its address is at
+gl_blend_func_at                     # glBlendFunc, by the place its address is at
+gl_depth_func_at                     # glDepthFunc, by the place its address is at
+gl_depth_mask_at                     # glDepthMask, by the place its address is at
+gl_disable_at                        # glDisable, by the place its address is at
+gl_enable_at                         # glEnable, by the place its address is at
+gl_front_face_at                     # glFrontFace, by the place its address is at
+gl_polygon_mode_at                   # glPolygonMode, by the place its address is at
+gl_stencil_func_separate_at          # glStencilFuncSeparate, by the place its address is at
+gl_stencil_op_at                     # glStencilOp, by the place its address is at
+gl_tex_parameterf_at                 # glTexParameterf, by the place its address is at
+gl_tex_parameteri_at                 # glTexParameteri, by the place its address is at
+gl_vertex_attrib_divisor_arb_at      # glVertexAttribDivisorARB, by the place its address is at
+cg_gl_enable_client_state_at         # cgGLEnableClientState, by the place its address is at
+cg_gl_enable_texture_parameter_at    # cgGLEnableTextureParameter, by the place its address is at
+cg_gl_set_matrix_parameterfr_at      # cgGLSetMatrixParameterfr, by the place its address is at
+cg_gl_set_parameter4fv_at            # cgGLSetParameter4fv, by the place its address is at
+cg_gl_set_parameter_pointer_at       # cgGLSetParameterPointer, by the place its address is at
+cg_gl_set_texture_parameter_at       # cgGLSetTextureParameter, by the place its address is at
+cg_gl_setup_sampler_at               # cgGLSetupSampler, by the place its address is at
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end

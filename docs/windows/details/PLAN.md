@@ -420,7 +420,10 @@ Being looked into, with no promise of if or when:
   `win-x86/shims/win32_crt.c` can turn them on there too.
 - **The CRT's native start-up on Apple's systems** (not released): the same is owed for `LP_NATIVE_START`
   ([DESIGN.md](../DESIGN.md#libraries)), with `pair_probe` in the place of `crt_probe`. On Linux the
-  menus and a whole song ran with `LP_NATIVE_START=check`; the end by EXIT GAME is owed.
+  menus, a whole song, three lessons and the end by EXIT GAME ran with `LP_NATIVE_START=check`.
+- **An end without the game's own** (Linux, not released). One run of 27 that left by EXIT GAME stopped after the
+  drawing device's release, with status 0 and no `w32: ExitProcess(0)`; the profile had been saved. It looks like an
+  `exit()` by one of the libraries. The log names the thread now, should it come again.
 - **The game's open libraries, native** (not released). On Linux its PNG and its JPEG are the Mac game's there
   ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the two files too, which hand every call to the
   game's own.
@@ -593,19 +596,19 @@ Being looked into, with no promise of if or when:
     with `=check`.
   - Owed for the two sound effects: a song with `LP_NATIVE_EFFECTS=check`, and the sound thread's time with `=1` and
     with `=0`. They may save more on arm64, where the expander's translation has a fence at each access (`relaxed.map`).
-  - The sound engine's limiter, delay, equaliser, shaper and reverbs, the note detection's sums, the functions around the
-    note highway, the searches for the scene's things and the particles (`LP_NATIVE_SOUND`, `_REVERB`, `_DETECT`,
-    `_HIGHWAY`, `_THINGS`, `_GLUE`): on x86-64 Linux the menus, the tuner and a whole song with a recorded guitar, all
-    of them on `=check`, logged no difference. Of the functions that `check` compares, two were never called there: the
-    filter's form that takes one sample at a time, and an emitter's step. With all of them, on a PC from 2014 and in the
-    same venue, a song takes 8 to 9% less of the processor: 8 to 10% less on the game thread, 12 to 15% on the
-    sound's, 16 to 18% on the note detection's. Owed: a lesson, a video, the installed mods; and a run with
-    `LP_TRAIL=0`, as what is fetched ahead pays only where the scene isn't in the caches. On arm64 Linux
-    their comparison tests have run by emulation. The only differences are denormals: with those off, the translated
-    game drops them there in the x87's loads and stores too, which a PC doesn't, and so where a sample is only moved. The
-    native limiter and the reverb's plain delay keep them, as a PC does, so `=check` may name these two there. A song and
-    the times are owed on arm64. The limiter may save more there, as its translation has a fence at each access. The note
-    detection's sums use the cosine and the power of the machine's own C runtime, as the game's own there do.
+  - The sound engine's limiter, delay, equaliser, shaper and reverbs, the note detection's sums, the functions around
+    the note highway, the searches for the scene's things and the particles (`LP_NATIVE_SOUND`, `_REVERB`, `_DETECT`,
+    `_HIGHWAY`, `_THINGS`, `_GLUE`): on x86-64 Linux the menus, the tuner, a whole song and a lesson's exercises with a
+    recorded guitar, and a video lesson, all of them on `=check`, logged no difference. Of the functions that `check`
+    compares, two were never called there: the filter's form that takes one sample at a time, and an emitter's step.
+    With all of them, on a PC from 2014 and in the same venue, a song takes 8 to 9% less of the processor: 8 to 10% less
+    on the game thread, 12 to 15% on the sound's, 16 to 18% on the note detection's. Owed: the installed mods, and a run
+    with `LP_TRAIL=0`, as what is fetched ahead pays only where the scene isn't in the caches. On arm64 Linux their
+    comparison tests have run by emulation. The only differences are denormals: with those off, the translated game
+    drops them there in the x87's loads and stores too, which a PC doesn't, and so where a sample is only moved. The
+    native limiter and the reverb's plain delay keep them, as a PC does, so `=check` may name these two there. A song
+    and the times are owed on arm64. The limiter may save more there, as its translation has a fence at each access. The
+    note detection's sums use the cosine and the power of the machine's own C runtime, as the game's own there do.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no

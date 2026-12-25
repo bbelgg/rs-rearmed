@@ -93,7 +93,7 @@ empties this file. -->
   and the game's video library are no longer translated and compiled on your PC: open code does their work, this
   project's own and FFmpeg's. A game that is set up already takes it at its next start.
 - **Learn & Play has to be built again this time**, and so has the Mac game on arm64 Linux. On the Mac, click **Build &
-  Install** as usual and allow about 25 minutes. On Linux a window says so at the first start: open the installer,
+  Install** as usual and allow about 25 minutes. On Linux a window says so at each start until then: open the installer,
   choose the game and click **Install Again**. Until then the version you had still starts. Your saves are kept.
 
 - **Learn & Play on Linux is set up in a quarter of the time, and needs no Microsoft library.** On a PC with four cores
@@ -105,7 +105,8 @@ empties this file. -->
   12 with its own clang, it stopped with an error while it compiled the game.
 
 - **Learn & Play on Linux needs less than half as much of the processor.** In a song, on a PC from 2014, it takes 75% of
-  one core, and 165% before. The Mac game takes 79%, and 83% before.
+  one core, and 165% before. The Mac game takes 79%, and 83% before, with about
+  100 MB more memory.
 
 - **A large song library is ready sooner on Linux, and the menus open faster.** With 1,949 songs on the same PC, the Mac
   game had them in 1.2 seconds instead of 6.3, and Learn & Play in 1.7 instead of 11.1. Learn &
@@ -123,8 +124,8 @@ empties this file. -->
   Mac game's, and two in Learn & Play (17 and 33 ms at 60 Hz). Learn & Play's menus answer your keys 30 ms sooner. With
   Mesa 26 it was so already.
 
-- **Learn & Play on Linux: the notes lie against the music as in the Mac game.** They reached the strike line later than
-  there, by up to 30 ms. When a note counts as hit stays as it was.
+- **Learn & Play on Linux: the notes lie against the music as in the Mac game.** In 1.24.0 they reached the strike
+  line later than there, by up to 30 ms. When a note counts as hit stays as it was.
 
 - **Linux: look at the game's Display Lag Correction again**, if you have set it by eye (OPTIONS, VISUAL SETTINGS). The
   notes come sooner than before: with Mesa 25 or older by about 17 ms in the Mac game and 40 to 50 ms in Learn & Play,
@@ -160,7 +161,7 @@ empties this file. -->
 - **Linux on a Raspberry Pi: a song's picture takes about a quarter less time.** The graphics chip no longer loads and
   stores pictures that nobody looks at, and textures have the game's own filtering there by default. **Texture filtering**
   in Settings and switches brings the sharper 16x back. Choose 1280x720 in the game's Visual Settings: a Raspberry Pi
-  5's graphics then draw a song in Learn & Play at about 40 frames a second.
+  5's graphics then draw a song in Learn & Play at about 40 frames a second (one recorded moment, drawn again).
 
 - **Learn & Play's credits no longer close the game**, nor does one of its lessons' videos.
 

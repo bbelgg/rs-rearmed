@@ -514,11 +514,9 @@ Two runs or more each way agree within 7 ms:
 | Learn a Song opens, 185 archives | 55 ms | 36 ms |
 | It closes | 178 ms | 52 ms |
 | Lessons opens, 1,949 archives | 253 ms | 28 ms |
-| The archives mounted, 1,949 | 6.5 s | 5.9 s |
 
 - Not all of it is JSON. The save is compressed at zlib's level 5, not 9, and is as small. The time zone's file is read
   once, not for every song. With these alone (`RS_NATIVE_JSON=0`) Learn a Song closes in 150 ms.
-- The archives took 5.8 to 6.0 s in six runs now, and 7.3 s in one; 6.4 to 6.7 s in six before.
 - What is left as Learn a Song opens has no one cause: a row is made for every song.
 - With Seven-String Guitar on, a tuning's name is the game's own code: about 35 ms more with 1,949 archives, by a
   profile.

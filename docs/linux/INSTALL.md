@@ -136,6 +136,23 @@ start the game again. MULTIPLAYER is then the game's own, and each player's inpu
 
 More: [Three and four players](details/INSTALL.md#three-and-four-players).
 
+### HDR
+
+On an HDR screen or projector, stage lamps and other lights can be brighter than white. Text and menus stay as bright
+as before. HDR is off by default (not released). It has been checked by measuring the picture, but no one has seen it on
+an HDR screen yet, so please [report](https://github.com/bbelgg/rs-rearmed/issues) how it looks.
+
+1. Turn on HDR in your desktop's display settings. You need a Wayland desktop with colour management, such as KDE
+   Plasma, GNOME, Hyprland or sway. There is no HDR on X11.
+2. In **Settings and switches…**, set **HDR**. **Auto HDR** suits most screens. **Real glow** also keeps the brightness
+   of lights that shine over each other, for more graphics work.
+3. Set the brightness by eye. This command shows a test picture that says what to do:
+   `./RS_Re-ARMed-<version>-x86_64.AppImage hdr-test`
+
+**Vivid colours**, in the same setting, makes the picture more saturated on a wide-colour screen, and no brighter.
+
+More: [HDR](details/INSTALL.md#hdr).
+
 ## Settings and switches
 
 **Settings and switches…** in the installer sets the game's options: the built-in mods (custom songs, skipping the
@@ -204,7 +221,8 @@ Every detail: [Learn & Play](details/INSTALL.md#learn--play).
 
 ## arm64 (beta)
 
-On an arm64 PC, RS Re-ARMed can set up either game. It builds the game on your PC. This is a beta:
+On an arm64 PC, RS Re-ARMed can set up either game. It builds the game on your PC. This is a beta (the
+times are 1.24.0's):
 
 | | M1 MacBook Air, Fedora Asahi Remix | Raspberry Pi 5 |
 |---|---|---|

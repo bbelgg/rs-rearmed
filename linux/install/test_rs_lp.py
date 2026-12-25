@@ -305,6 +305,15 @@ class Setup(Base):
             rs_lp.setup(self.args(), run_child=lambda argv, progress: 1)
         self.assertFalse(rs_lp.installed(self.lp))
 
+    def test_a_build_that_fills_the_disk_says_so(self):
+        human = lambda n: "%d MB" % (n >> 20)  # noqa: E731
+        with mock.patch.object(rs_lp, "free_bytes", lambda path: 3 << 20):
+            e = rs_lp.build_stopped(human, "/there", 1)
+        self.assertIn("The disk is full: 3 MB free in /there", str(e))
+        with mock.patch.object(rs_lp, "free_bytes", lambda path: 9 << 30):
+            e = rs_lp.build_stopped(human, "/there", 1)
+        self.assertIn("did not finish", str(e))
+
     def test_no_room_for_the_build(self):
         self.windows_game(self.depot)
         self.fx.install_steam_redist()

@@ -385,7 +385,7 @@ class SettingsPage(Gtk.Dialog):
                 return False
             off, values, bad = self.read()
             if bad:
-                alert(self, "That %s isn't valid" % rs_settings.title(bad).lower(), rs_settings.detail(bad, self.lp))
+                alert(self, "%s isn't valid" % rs_settings.title(bad), rs_settings.detail(bad, self.lp))
                 continue
             try:
                 rs_settings.save_mods_off(self.home, off)

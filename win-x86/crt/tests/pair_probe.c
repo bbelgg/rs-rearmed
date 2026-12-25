@@ -10,14 +10,15 @@
 // CRT: a folder with msvcr100.dll and msvcp100.dll, the ones whose translations are linked in; with lp-crt.o the two that
 // are in it are taken (win-x86/crt/wine/lp_crt.c), as in the game. cases.dll: the C++ cases
 // (pair_cases.cpp), when their translation is. -native: the native functions on top, as in the game. They mustn't change a
-// line but for the ones that are marked (pair.py), heap_probe.c has blocks go back and forth between them and the pair's
-// own, and start_probe.c, eh_probe.c and stream_probe.c make calls both ways (-streams: that alone, for longer).
-// -purecall: a call of a pure virtual function, which ends a program with a message box. -ends: an exception that ends it
-// (pair_cases_eh.h, ends).
+// line but for the ones that are marked (pair.py) and the files, where they answer as Microsoft's whichever pair is under
+// them; heap_probe.c has blocks go back and forth between them and the pair's own, and start_probe.c, eh_probe.c,
+// stream_probe.c (-streams: that alone, for longer) and file_probe.c ask both. -purecall: a call of a pure virtual
+// function, which ends a program with a message box. -ends: an exception that ends it (pair_cases_eh.h, ends).
 //
 // A section starts with "== its name". What is asked for is in the export lists of Wine's pair, so that the pair that is
 // tested is the one that is packed.
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
@@ -46,6 +47,7 @@ int crt_heap_probe(rc_ctx *c, int verbose, int bench);  // heap_probe.c
 int crt_eh_probe(rc_ctx *c);                            // eh_probe.c
 int crt_start_probe(rc_ctx *c, int verbose, int bench);  // start_probe.c
 int crt_stream_probe(rc_ctx *c, int verbose, int bench);  // stream_probe.c
+int crt_file_probe(rc_ctx *c, int verbose, int bench);  // file_probe.c
 int lp_frame_on, lp_frame_calls;
 void lp_frame_event(int kind, uint64_t ns, uint64_t amount) {}
 void lp_frame_call(const char *name, uint64_t ns) {}
@@ -254,11 +256,15 @@ static void names(void) {
     bad += call("_stat64i32", 2, S(win), st) != 0 || w32_rd32(st + 20) != 7;
     snprintf(name2, sizeof name2, "%s two", all[k]);
     snprintf(win2, sizeof win2, "%s two", win);
+    w32_wr32(to, 0);
+    bad += call("_wfopen_s", 3, to, W(win), W("rb")) != 0 || call("fread", 4, found, 1, 100, w32_rd32(to)) != 7;
+    if (w32_rd32(to)) call("fclose", 1, w32_rd32(to));
+    bad += call("_wstat64", 2, W(win), st) != 0 || w32_rd32(st + 24) != 7;
     bad += call("rename", 2, S(win), S(win2)) != 0 || on_disk(name2) != 1 || on_disk(all[k]);
     bad += call("remove", 1, S(win2)) != 0 || on_disk(name2);
     bad += call("_mkdir", 1, S(win)) != 0 || on_disk(all[k]) != 2;
     if (rmdir(p)) unlink(p);
-    if (bad) say("the name %d: %d of 9 wrong\n", k, bad);
+    if (bad) say("the name %d: %d of 11 wrong\n", k, bad);
     wrong += bad;
   }
   say("names outside ASCII, %d wrong\n", wrong);
@@ -280,6 +286,28 @@ static void full(void) {
     say("no room for %u bytes: fwrite took them %d, ferror %d, fclose %d; fflush %d, and then fclose %d\n", n, wrote, error, r,
         flushed, after);
   }
+}
+// What goes to the console, byte by byte: a file has its place for this
+static void console(void) {
+  char p[1200];
+  uint8_t b[200];
+  uint32_t out = call("__iob_func", 0) + 32;
+  snprintf(p, sizeof p, "%s/console", names_dir);
+  int was = dup(1), f = open(p, O_RDWR | O_CREAT | O_TRUNC, 0644), n[6];
+  dup2(f, 1);
+  n[0] = (int)call("printf", 3, S("%d %s\n"), 5, S("text")), n[1] = (int)call("puts", 1, S("a\nb"));
+  n[2] = (int)call("fputs", 2, S("c\r\n"), out), n[3] = (int)call("fputc", 2, '\n', out);
+  n[4] = (int)call("fwrite", 4, S("d\ne"), 1, 3, out), n[5] = (int)call("fprintf", 3, out + 32, S("%c"), 'f');
+  int k = (int)pread(f, b, sizeof b, 0);
+  call("fflush", 1, out);
+  int after = (int)pread(f, b, sizeof b, 0);
+  dup2(was, 1), close(was), close(f), unlink(p);
+  say("the console: printf %d, puts %d, fputs %d, fputc %d, fwrite %d, %d of %d bytes there before fflush:", n[0], n[1], n[2], n[3],
+      n[4], k, after);
+  for (int i = 0; i < after; i++) say(" %02x", b[i]);
+  uint32_t in = out - 32;
+  say("\nits input: fgetc %d", (int)call("fgetc", 1, in));
+  say(", feof %d, ferror %d\n", call("feof", 1, in) != 0, call("ferror", 1, in) != 0);
 }
 static void files(void) {
   uint32_t one = S("C:\\Rocksmith2014\\probe.txt"), two = S("C:\\Rocksmith2014\\probe2.txt"), big = room(100000);
@@ -340,6 +368,7 @@ static void files(void) {
   uint32_t iob = call("__iob_func", 0);
   for (uint32_t k = 0; k < 3; k++) say("the standard file %u has the number %d\n", k, (int)call("_fileno", 1, iob + 32 * k));
   call("printf", 3, S("printf %d %s\n"), 5, S("a text")), call("puts", 1, S("puts")), call("fflush", 1, iob + 32);
+  console();
   names();
   full();
 }
@@ -651,7 +680,8 @@ static rc32_image *pair_add(rc32_module *m, const char *dir, const char *dll) {
 
 int main(int argc, char **argv) {
   const char *dir = 0, *cases_dll = 0;
-  int native = 0, heap_fns = 0, start_fns = 0, stream_fns = 0, purecall = 0, streams = 0, ends = 0, bench = 0, eh_fns = 0;
+  int native = 0, heap_fns = 0, start_fns = 0, stream_fns = 0, file_fns = 0, eh_fns = 0;
+  int purecall = 0, streams = 0, ends = 0, bench = 0;
   for (int k = 1; k < argc; k++) {
     if (!strcmp(argv[k], "-native")) native = 1;
     else if (!strcmp(argv[k], "-streams")) native = streams = 1;
@@ -685,13 +715,15 @@ int main(int argc, char **argv) {
     setenv("LP_NATIVE_CRT", "1", 0);
     setenv("LP_NATIVE_START", "1", 0);
     setenv("LP_NATIVE_STREAMS", "1", 0);
+    setenv("LP_NATIVE_FILES", "1", 0);
     heap_fns = w32_crtheap_register();
     fprintf(stderr, "pair_probe: native: %d math, %d memory, %d formatting, %d strings and numbers, %d heap, %d exceptions\n",
             w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod),
             w32_crt_register(&msvcr100_rc32_mod), heap_fns, eh_fns = w32_crteh_register());
     start_fns = w32_crtstart_register(&msvcr100_rc32_mod);
     stream_fns = w32_crtstream_register();
-    fprintf(stderr, "pair_probe: native: %d of the start-up, %d of msvcp100\n", start_fns, stream_fns);
+    file_fns = w32_crtfile_register(&msvcr100_rc32_mod);
+    fprintf(stderr, "pair_probe: native: %d of the start-up, %d of msvcp100, %d files\n", start_fns, stream_fns, file_fns);
   }
   if (rc32_images_bind()) return 2;
   crt = rc32_image_base("msvcr100.dll");
@@ -734,6 +766,7 @@ int main(int argc, char **argv) {
     return 0;
   }
 #endif
+  if (file_fns) missing += crt_file_probe(C, 1, getenv("FILE_BENCH") != 0);  // (before a locale is set)
   static const struct { const char *name; void (*run)(void); } sections[] = {
       {"start-up", start_up}, {"heap", heap}, {"files", files}, {"texts", texts}, {"program", program}, {"names of several functions", merged}};
   for (int k = 0; k < 6; k++) {

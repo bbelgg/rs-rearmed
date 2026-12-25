@@ -138,6 +138,8 @@ The rows marked "below" check this:
   - `-eh` checks C++ throw and catch, unwinding through inner frames, `__except`, and `setjmp` and `longjmp` on that
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
 - **CRT pair.** `pair_probe` runs `msvcr100` and `msvcp100` on the game's Win32 seam, without the game.
+  With the native functions on top, `file_probe` compares the native files with the translated ones over random calls (`FILE_ROUNDS`: how
+  many files each of four threads opens; `FILE_ONE`: one file's calls, each; `FILE_BENCH=1`: times).
   - It asks for what the game imports: memory, files, texts and locales, start-up, threads, streams. `pair_cases.cpp` adds
     C++ as the game has it: exceptions, `__try`, `setjmp`, run-time types and streams, also on eight threads at once.
     `pair_cases_eh.h` has the harder part of the exceptions and casts, and five ways to end a program by one. What the
@@ -1144,6 +1146,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_EH=0`, `=check` | The CRT's exceptions, `setjmp`, `std::exception` and `dynamic_cast` translated, instead of native (not released). `check` runs its casts and comparisons of types beside the native ones and logs what differs (`lp: LP_NATIVE_EH=check`). `=1` turns the native ones on on the Mac, iPhone and iPad. |
 | `LP_NATIVE_START=0`, `=check`, `=1` | Not released. The CRT's start-up translated, instead of native: its initializers, the environment, the "C" locale, `errno`, `strerror`, locks, `_beginthreadex`, `clock`. `check` asks both where a call can be made twice, and logs what differs (`lp: LP_NATIVE_START=check: `). Beside Wine's runtime that is `strerror`'s words. `1` turns them on where they are off, on Apple's systems. |
 | `LP_NATIVE_STREAMS=0`, `=check`, `=1` | msvcp100's streams translated, instead of native (not released). `check` runs both where a call can be made twice, and logs what differs. `=1` turns the native ones on on the Mac, iPhone and iPad. |
+| `LP_NATIVE_FILES=0`, `=check`, `=1` | Not released. The CRT's files (`fopen` to `printf`, `_stat64`, `rename`) translated, instead of native. `check` has the translated ones read every file that is only read as well, and logs what differs (`lp: LP_NATIVE_FILES=check:`). `1` turns them on where they are off, on Apple's systems. |
 | `LP_HEAP=old`, `=new` | 1.24.0's heap under all of the guest's allocations, or the new one (not released). On the Mac, iPhone and iPad `old` is the default. |
 | `LP_HEAP_FILL=N` | The heap's blocks that aren't promised to be zeros filled with bytes of N, to find code that counts on zeros (not released). |
 | `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone, whose build has the game's own Crypto++ with `RS_BUILD_ONLINE=1` only: without it, the log says that the native one is alone. |

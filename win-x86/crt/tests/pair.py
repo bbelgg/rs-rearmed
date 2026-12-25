@@ -48,13 +48,13 @@ SOURCES = [os.path.join(RUNTIME, f + ".c") for f in (
           [os.path.join(SHIMS, "win32_%s.c" % f) for f in (
                "dispatch", "kernel32", "kfile", "ksync", "ntdll", "user32", "misc", "guestobj", "heap", "heap_old", "crtmath",
                "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc", "crteh", "crtstart",
-               "crtstream")]
+               "crtstream", "crtfile")]
 # the translated C's flags, as in every build of it (gen_image.py, write_ninja): x86's order of memory accesses among them
 TRANSLATED = ["-O2", "-w", "-fPIE", "-fno-strict-aliasing", "-ffp-contract=off", "-DRC_MO_TSO"]
 LIMIT = 300      # seconds that a run may take
 NO_CXX = ("start-up", "heap", "files", "texts", "program", "names of several functions", "the end")    # those without the cases
 # the sections that the native functions say as Microsoft's pair does, over Wine's too
-NATIVE = ("C++ exceptions", "structured exceptions", "C++ exceptions, more", "casts, more")
+NATIVE = ("files", "C++ exceptions", "structured exceptions", "C++ exceptions, more", "casts, more")
 
 # pair_cases_eh.h, ends: how the probe ended, what it said, and what the Windows layer was told
 ABORT = {"ms": (-11, "", ["UnhandledExceptionFilter: exception 0x40000015"]), "wine": (3, "", [])}
@@ -146,7 +146,7 @@ def build(folder, out, built=None):
             modules.append(src[:-2] + ".o")
             jobs.append((src, src[:-2] + ".o", [*TRANSLATED, "-I" + c]))
     own = []
-    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c", "start_probe.c", "stream_probe.c")] + \
+    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c", "file_probe.c", "start_probe.c", "stream_probe.c")] + \
             ([] if MAC else [os.path.join(COMPAT, "compat.c")]):
         own.append(os.path.join(out, "obj", os.path.basename(src)[:-2] + ".o"))
         flags = ["-O1", "-g", "-w", *(first if "compat.c" not in src else [])]

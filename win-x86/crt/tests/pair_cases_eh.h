@@ -418,6 +418,10 @@ struct Alone { virtual void f() {} int y; };
 struct N1 : R1, private Alone { int x; Alone *alone() { return this; } };
 struct N2 : N1, R2 { int x; };                    // several bases, some hidden, none virtual
 struct N3 : private N2, Pad { int x; N2 *n2() { return this; } };
+struct T1 : virtual R0 { virtual void fT1() {} int x; };
+struct T2 : T1 { int x; };
+struct T3 : T2, T1 { int x; };                    // two T1 that share an R0
+struct T4 : private T1 { int x; T1 *t1() { return this; } };
 struct W1 : virtual R0 { int x; };                // no functions of its own: its table is the shared base's
 struct W2 : virtual R0 { int x; };
 struct W3 : W1, W2, Pad { int x; };
@@ -455,6 +459,10 @@ NOINLINE static void more_casts() {
   NS("N2 by R2", (R2 *)&n2, &n2), NS("N2 by R1", (R1 *)&n2, &n2), NS("N2 by Alone", n2.alone(), &n2), NS("N2 by R2's R0", (R0 *)(R2 *)&n2, &n2);
   NS("N3 by Pad", (Pad *)&n3, &n3), NS("N3 by N2", n3.n2(), &n3), NS("N3 by R2", (R2 *)n3.n2(), &n3), NS("N3 by Alone", n3.n2()->alone(), &n3);
   NS("N3 by R1's R0", (R0 *)(R1 *)n3.n2(), &n3), NS("N3", &n3, &n3);
+  T3 t3; T4 t4;
+  R0 *shared = (R0 *)(T2 *)&t3, *behind = (R0 *)t4.t1();
+  say("  T3 by the shared R0 %d %d %d, T4 by the R0 behind T1 %d %d", to<T1>(shared, &t3), to<T2>(shared, &t3), to<T3>(shared, &t3),
+      to<T1>(behind, &t4), to<T4>(behind, &t4));
   W3 w3;
   W2 *w2 = dynamic_cast<W2 *>((W1 *)&w3);
   say("  with the table in the shared base %d %d %d %d", w2 == &w3, dynamic_cast<W3 *>(w2) == &w3, dynamic_cast<Pad *>(w2) == &w3,

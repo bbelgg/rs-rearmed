@@ -76,7 +76,8 @@ line names Wine's version and the first figures of the file's SHA-256.
 ## What differs from Microsoft's
 
 Small things, as far as they are known: from `pair_answers.txt`, where most have a line for one pair and a line for the
-other, and from random calls of both pairs. The game isn't known to meet any of them.
+other, and from random calls of both pairs. The game isn't known to meet any of them. The native functions, which are on
+by default, answer as Microsoft's in the first list.
 
 Files:
 
@@ -88,7 +89,8 @@ Files:
 - `errno` stays 0 when no more files can be open.
 - `fgets` with room for one byte returns nothing, not an empty text.
 - `fputc` of a line end writes out what was waiting.
-- `_stat` finds `.` and a path that starts with `\\?\`, but no file or folder with a separator after its name.
+- A seek that fails keeps what had been read. `_getcwd` leaves a buffer that is too small as it was.
+- `_stat` of a drive's root has a size and today's date. It finds `.` and a path that starts with `\\?\`, but no file or folder with a separator after its name.
 
 Texts and numbers:
 

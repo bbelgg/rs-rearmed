@@ -469,7 +469,7 @@ PURE(cast, "__RTDynamicCast", 0) {
   if (!loc || ld(loc)) return 0;
   uint32_t h = ld(loc + 16), n = ld(h + 8), list = ld(h + 12), found = 0;
   uint32_t whole = o - ld(loc + 4) - (ld(loc + 8) ? ld(o - ld(loc + 8)) : 0), at = o - arg(c, 1);
-  int single = !(ld(h + 4) & 3), seen = 0, several = 0, shown = 0;
+  int single = !(ld(h + 4) & 3), seen = 0, several = 0, shown = 0, twice = 0;
   for (uint32_t i = 0; i < n; i++) {
     uint32_t t = entry(list, i);
     if (!one_type(ld(t), to)) continue;
@@ -477,14 +477,18 @@ PURE(cast, "__RTDynamicCast", 0) {
     if (!(ld(t + 20) & 0x40)) return 0;
     for (uint32_t j = i + (uint32_t)single; j <= end && j < n; j++) {
       uint32_t s = entry(list, j);
-      if (one_type(ld(s), from) && (single || place(whole, s) == at) && open_to(list, i, j)) *v = here;
+      int open = open_to(list, i, j);
+      if (single && !open) break;  // (a chain: what is behind a hidden base is hidden, a virtual one too)
+      if (!open || !one_type(ld(s), from) || (!single && place(whole, s) != at)) continue;
+      twice |= *v && *v != here;  // (a virtual base that two of them share)
+      *v = here;
     }
-    if (*v) return 1;
     several |= found && found != here;
     found = here;
     seen |= open_to(list, 0, i);
   }
-  if (found && seen && !several && !single)
+  if (twice) *v = 0;
+  if (!*v && found && seen && !several && !single)
     for (uint32_t i = 0; i < n && !shown; i++) {
       uint32_t s = entry(list, i);
       shown = one_type(ld(s), from) && place(whole, s) == at && open_to(list, 0, i);

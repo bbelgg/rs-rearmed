@@ -564,6 +564,8 @@ the one into Learn a Song.
 **Native strings, numbers and calendar** (`win-x86/shims/win32_crt*.c`, not released; on by default on Linux). The game
 imports 220 names from msvcr100. 147 of them now run this project's code: the 33 above, five more of the formatting's,
 the heap's 12 and the exceptions' 18 (below), and these 79, which work on their arguments alone.
+imports 220 names from msvcr100. 162 of them now run this project's code: the 33 above, five more of the formatting's,
+the heap's 12 and the files' 33 (both below), and these 79, which work on their arguments alone.
 
 | File | Functions |
 |---|---|
@@ -590,6 +592,12 @@ msvcr100 is still translated: of the 220 names, 73 are its own. They share state
 | files by handle (`FILE`: `fopen` to `printf`) | 27 | the whole of stdio at once, as msvcp100's file streams use it too |
 | files by name (`_stat64`, `_mkdir`, `rename`) | 8 | Windows' error codes made into `errno` and `_doserrno` |
 | what ends the program (`terminate`, `_purecall`, `_invoke_watson`) | 3 | its message boxes and handlers |
+msvcr100 is still translated: of the 220 names, 58 are its own. They share state with the rest of it:
+
+| Left to msvcr100 | Names | What native ones would take |
+|---|---|---|
+| `tmpnam`, `_getch` | 2 | little, and the game isn't known to call them |
+| exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
 | the start, the exit lists, threads, locks | 23 | the CRT's start-up and its data for each thread |
 | the locale, `errno`, the environment, `strerror`, the rest | 12 | little each, and nothing gained while the rest stays |
 | exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
@@ -666,6 +674,19 @@ are native. The other three are data and stay the DLL's: `_BADOFF`, a 64-bit -1,
 - `LP_NATIVE_STREAMS=0` turns them off, `=check` makes what can be made twice both ways. In a song the game calls few
   of them: `uncaught_exception`, about a thousand times, and one stream. On the Mac, iPhone and iPad they are off
   until somebody has run them there.
+**Native files** (`win-x86/shims/win32_crtfile.c`, not released; on by default on Linux). `fopen` to `printf`, and
+`_stat64`, `remove`, `rename`, `_mkdir` and `_getcwd`: 33 of the game's names, and those that msvcp100's file streams use.
+
+- **A stream belongs to who opened it.** A `FILE` of msvcr100's own is an index into its private table, which nothing else can
+  read, so the whole of stdio came at once. A stream made here is the host's, on the seam's file, so the files a mod serves
+  come through it too. One that msvcr100 made (an encoding, a mode it refuses) is handed to it by every function.
+- **They answer as Microsoft's**, over Wine's pair too, where that differs ([its list](../../win-x86/crt/wine/README.md)):
+  the position `ftell` gives in a text whose lines don't all end in CR LF, the smaller read after a seek, `errno`.
+- `file_probe` makes the same random calls on two copies of a file, one by each side, and compares the results and the
+  files. 583,000 calls beside Microsoft's functions and 256,000 beside Wine's: none differs, but for what is known of Wine's.
+- 4 MB of text by `fgets` takes 22 ms, not 56. `fprintf` of a number and a word takes 250 ns, not 790.
+- **`LP_NATIVE_FILES=0`** turns them off. **`LP_NATIVE_FILES=check`** has msvcr100 read each file that is only read as well,
+  and logs any difference. On the Mac, iPhone and iPad they are off until somebody has played with them there.
 
 **Native encryption** (`win-x86/shims/win32_crypto.c`, on Linux, not released). The game asks three things of its
 Crypto++, and nothing else of the game reaches that library: a song's file decrypted (AES-CTR), an archive's table

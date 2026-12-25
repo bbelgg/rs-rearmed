@@ -73,6 +73,7 @@ in). Its msvcr100 and msvcp100 are Wine's (`LP_MSCRT=1` puts Microsoft's in).
   - `win32_crtheap.c`: its `malloc`, `new` and their like, native.
   - `win32_crteh.c`: its exceptions, `setjmp`, `std::exception` and `dynamic_cast`, native.
   - `win32_crtstart.c`: its start-up, native: initializers, the environment, the "C" locale, locks, threads.
+  - `win32_crtfile.c`: its files (`fopen` to `printf`, `_stat64`, `rename`), native.
   - `win32_frame.c`: the frame log.
   - `steam/`: the offline steam_api.
   - `audio/`: WASAPI and winmm on CoreAudio.

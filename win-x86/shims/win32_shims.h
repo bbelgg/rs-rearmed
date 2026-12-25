@@ -161,6 +161,10 @@ int w32_crt_register(const rc32_module *msvcr100);
 // the start-up: _initterm, getenv, _lock, _beginthreadex and more (win32_crtstart.c); after w32_crt_register, and as the
 // guest's memory is there. LP_NATIVE_START=0 leaves them out, =check asks the translated ones beside
 int w32_crtstart_register(const rc32_module *msvcr100);
+// fopen, fread, fprintf, _stat64 and their like (win32_crtfile.c); LP_NATIVE_FILES=0 leaves them out, =check runs both where
+// a call can be made twice. w32_crtfile_flush: what the streams still have to write, at the process's end
+int w32_crtfile_register(const rc32_module *msvcr100);
+void w32_crtfile_flush(void);
 rc_fn w32_crtmath_fn(const char *name);
 // msvcp100's: the streams' base classes and the rest of what the game takes from it (win32_crtstream.c);
 // LP_NATIVE_STREAMS=0 leaves them out

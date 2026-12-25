@@ -302,7 +302,9 @@ static void k_GetCurrentProcessId(rc_ctx *c) { w32_ret(c, *w32_teb(c, RC32_TEB_P
 // The end of the process with the game's threads still running: _exit, not exit, which would tear the
 // host's down under them, so the renderer's shader cache is saved here (exit would have done that).
 __attribute__((weak)) int rs_gfx_flush_cache(double max_seconds);  // libRSOpenGL; not in the tests
+__attribute__((weak)) void w32_crtfile_flush(void) {}              // the native C runtime's streams (win32_crtfile.c)
 _Noreturn void w32_host_exit(int code) {
+  w32_crtfile_flush();
   if (rs_gfx_flush_cache) rs_gfx_flush_cache(2.0);
   fflush(0);
   _exit(code);

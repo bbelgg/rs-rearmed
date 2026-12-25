@@ -320,6 +320,8 @@ the standard file 1 has the number 1
 the standard file 2 has the number 2
 printf 5 a text
 puts
+the console: printf 7, puts 0, fputs 0, fputc 10, fwrite 3, 24 of 24 bytes there before fflush: 35 20 74 65 78 74 0d 0a 61 0d 0a 62 0d 0a 63 0d 0d 0a 0d 0a 64 0d 0a 65
+its input: fgetc -1, feof 1, ferror 0
 names outside ASCII, 0 wrong
 no room for 10 bytes: fwrite took them 1, ferror 0, fclose -1; fflush -1, and then fclose 0
 no room for 100 bytes: fwrite took them 1, ferror 0, fclose -1; fflush -1, and then fclose 0
@@ -973,6 +975,7 @@ ms:   N3 by R2: -1 -1 24 -1, -1 0 -1 -1
 ms:   N3 by Alone: -1 -1 -1 12, -1 -1 -1 -1
 ms:   N3 by R1's R0: 0 0 -1 -1, 0 0 -1 -1
 ms:   N3: -1 -1 -1 -1, -1 -1 0 40
+ms:   T3 by the shared R0 -1 0 0, T4 by the R0 behind T1 0 -1
 wine:   N1 by R1: 0 0 -1 12, 0 -1 -1 -1
 wine:   N1 by Alone: 0 0 -1 12, 0 -1 -1 -1
 wine:   N1: 0 0 -1 12, 0 -1 -1 -1
@@ -986,6 +989,7 @@ wine:   N3 by R2: 0 0 24 12, 0 0 0 40
 wine:   N3 by Alone: 0 0 24 12, 0 0 0 40
 wine:   N3 by R1's R0: 0 0 24 12, 0 0 0 40
 wine:   N3: 0 0 24 12, 0 0 0 40
+wine:   T3 by the shared R0 0 0 0, T4 by the R0 behind T1 0 0
   with the table in the shared base 1 1 1 0
   a type of another DLL's 1 1
   by reference 1

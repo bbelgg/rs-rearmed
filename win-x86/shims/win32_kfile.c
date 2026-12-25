@@ -363,6 +363,39 @@ static uint32_t create_file(rc_ctx *c, const char *win, uint32_t access, uint32_
   if (flog()) fprintf(stderr, "w32: file: open \"%s\" -> 0x%x\n", win, h);
   return h;
 }
+// The same for msvcr100's streams (win32_crtfile.c), which are native: an open as CreateFile's, reads and writes as
+// ReadFile's and WriteFile's, with the error where the guest looks for it
+uint32_t w32_file_open(rc_ctx *c, const char *win, uint32_t access, uint32_t disp) { return create_file(c, win, access, disp, 0); }
+int w32_file_host_fd(uint32_t h) { return w32_file_fd(h); }
+int w32_file_done(uint32_t h) { return w32_handle_close(h); }
+int64_t w32_file_get(rc_ctx *c, uint32_t h, void *buf, uint32_t n) {  // what is there, up to n; 0 at the end; -1
+  w32_obj *o = w32_handle_get(h, H_FILE);
+  if (!o) return w32_set_error(c, W32_ERROR_INVALID_HANDLE), -1;
+  uint64_t t0 = LP_FRAME_ON() ? lp_frame_now() : 0;
+  uint32_t got = 0;
+  while (got < n) {
+    ssize_t r = rc_file_read(o->u.file.fd, (char *)buf + got, n - got);
+    if (r < 0 && errno == EINTR) continue;
+    if (r < 0) return set_errno_err(c), -1;
+    if (!r) break;
+    got += (uint32_t)r;
+  }
+  if (got && o->u.file.dlc) o->u.file.dlc = 2;
+  if (t0) lp_frame_event(LPF_FILE_READ, lp_frame_now() - t0, 0);
+  if (flog() > 1)
+    fprintf(stderr, "w32: file: read 0x%x \"%s\" for a stream: %u of %u\n", h, o->u.file.path ? o->u.file.path : "", got, n);
+  return got;
+}
+int w32_fd_put(rc_ctx *c, int fd, const void *buf, size_t n) {  // all of it, or -1
+  while (n) {
+    ssize_t r = write(fd, buf, n);
+    if (r < 0 && errno == EINTR) continue;
+    if (r < 0) return set_errno_err(c), -1;
+    buf = (const char *)buf + r;
+    n -= (size_t)r;
+  }
+  return 0;
+}
 static void k_CreateFileA(rc_ctx *c) {
   w32_ret(c, create_file(c, w32_cstr(w32_arg(c, 0)), w32_arg(c, 1), w32_arg(c, 4), w32_arg(c, 5)), 7);
 }
@@ -519,7 +552,8 @@ static void k_GetFileInformationByHandle(rc_ctx *c) {
   w32_wr32(b + 48, (uint32_t)st.st_ino);
   w32_ret(c, 1, 2);
 }
-// ntdll's NtQueryInformationFile (handle, status block, buffer, its size, class), for the two classes Wine's _fstat asks
+// ntdll's NtQueryInformationFile (handle, status block, buffer, its size, class), for the two classes Wine's _fstat
+// asks
 static void n_NtQueryInformationFile(rc_ctx *c) {
   struct stat st;
   w32_obj *o = w32_handle_get(w32_arg(c, 0), H_FILE);
@@ -648,6 +682,27 @@ static void k_MoveFileW(rc_ctx *c) {
 static void k_MoveFileExW(rc_ctx *c) {  // MOVEFILE_REPLACE_EXISTING is 1
   char a[1024], b[1024];
   w32_ret(c, move(c, w32_wstr(w32_arg(c, 0), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b), w32_arg(c, 2) & 1), 3);
+}
+
+// For msvcr100's own (win32_crtfile.c): stat, remove, _mkdir, rename and _getcwd
+int w32_file_look(rc_ctx *c, const char *win, struct stat *st, char *drive, int *root) {  // 1: st is what is there
+  char full[2048], host[PATH_MAX];
+  if (no_path(c, win)) return 0;
+  full_win(win, full, sizeof full);
+  *drive = full[0];
+  *root = !full[3];
+  w32_path(win, host, sizeof host);
+  if (!rc_file_stat(host, st)) return 1;
+  set_open_err(c, host);
+  return 0;
+}
+int w32_file_delete(rc_ctx *c, const char *win) { return do_path(c, win, unlink, "delete"); }
+int w32_dir_make(rc_ctx *c, const char *win) { return do_path(c, win, mkdir1, "mkdir"); }
+int w32_file_move(rc_ctx *c, const char *a, const char *b) { return move(c, a, b, 0); }
+void w32_cwd(char *out, size_t n) {
+  pthread_mutex_lock(&cwd_mu);
+  snprintf(out, n, "%s", cwd_win);
+  pthread_mutex_unlock(&cwd_mu);
 }
 
 // --- current directory, full paths, temp, drives -----------------------------------------------

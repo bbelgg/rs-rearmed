@@ -320,33 +320,61 @@ RC_PS(rc_rcpps, rc_rcpf(B))
 RC_PS(rc_rsqrtps, rc_rsqrtf(B))
 
 // horizontal / addsub
+// A NaN in b, in the lanes that hsub and addsub subtract. The processor's are a - b, which gives it as it is: so here
+// on x86-64, and for Learn & Play (RC_GUEST32), whose original runs on Windows. Rosetta 2, the reference for the Mac
+// game, adds -b, and the NaN comes out with its sign turned: so here for that game on arm64, on purpose.
+// test/x86/ssecases.py sets RC_SUB_NEGATED, to try that one there too.
+#if defined(__x86_64__) || (defined(RC_GUEST32) && !defined(RC_SUB_NEGATED))
+#define RC_SUB_AS_IS 1
+#endif
 #if RC_NEON
-// a op b over the even/odd lanes of (a:b); the "subtract" lanes add -b.
+// a op b over the even/odd lanes of (a:b).
 RC_AI rc_v128 rc_haddps(rc_v128 a_, rc_v128 b_) {
   float32x4_t a = rc_vf(a_), b = rc_vf(b_), l = vuzp1q_f32(a, b), h = vuzp2q_f32(a, b);
   return RC_VR(rc_vxnanf(vaddq_f32(l, h), l, h));
 }
 RC_AI rc_v128 rc_hsubps(rc_v128 a_, rc_v128 b_) {
+#ifdef RC_SUB_AS_IS
+  float32x4_t a = rc_vf(a_), b = rc_vf(b_), l = vuzp1q_f32(a, b), h = vuzp2q_f32(a, b);
+  return RC_VR(rc_vxnanf(vsubq_f32(l, h), l, h));
+#else
   float32x4_t a = rc_vf(a_), b = rc_vf(b_), l = vuzp1q_f32(a, b), h = vnegq_f32(vuzp2q_f32(a, b));
   return RC_VR(rc_vxnanf(vaddq_f32(l, h), l, h));
+#endif
 }
 RC_AI rc_v128 rc_haddpd(rc_v128 a_, rc_v128 b_) {
   float64x2_t a = rc_vd(a_), b = rc_vd(b_), l = vzip1q_f64(a, b), h = vzip2q_f64(a, b);
   return RC_VR(rc_vxnand(vaddq_f64(l, h), l, h));
 }
 RC_AI rc_v128 rc_hsubpd(rc_v128 a_, rc_v128 b_) {
+#ifdef RC_SUB_AS_IS
+  float64x2_t a = rc_vd(a_), b = rc_vd(b_), l = vzip1q_f64(a, b), h = vzip2q_f64(a, b);
+  return RC_VR(rc_vxnand(vsubq_f64(l, h), l, h));
+#else
   float64x2_t a = rc_vd(a_), b = rc_vd(b_), l = vzip1q_f64(a, b), h = vnegq_f64(vzip2q_f64(a, b));
   return RC_VR(rc_vxnand(vaddq_f64(l, h), l, h));
+#endif
 }
 RC_AI rc_v128 rc_addsubps(rc_v128 a_, rc_v128 b_) {
   float32x4_t a = rc_vf(a_), b = rc_vf(b_);
+#ifdef RC_SUB_AS_IS
+  float32x4_t n = vreinterpretq_f32_u64(veorq_u64(vreinterpretq_u64_f32(b), vdupq_n_u64(0x80000000ull)));
+  return RC_VR(rc_vxnanf(vaddq_f32(a, n), a, b));
+#else
   b = vreinterpretq_f32_u64(veorq_u64(vreinterpretq_u64_f32(b), vdupq_n_u64(0x80000000ull)));
   return RC_VR(rc_vxnanf(vaddq_f32(a, b), a, b));
+#endif
 }
 RC_AI rc_v128 rc_addsubpd(rc_v128 a_, rc_v128 b_) {
   float64x2_t a = rc_vd(a_), b = rc_vd(b_);
+#ifdef RC_SUB_AS_IS
+  uint64x2_t sign = vcombine_u64(vcreate_u64(1ull << 63), vcreate_u64(0));
+  float64x2_t n = vreinterpretq_f64_u64(veorq_u64(vreinterpretq_u64_f64(b), sign));
+  return RC_VR(rc_vxnand(vaddq_f64(a, n), a, b));
+#else
   b = vreinterpretq_f64_u64(veorq_u64(vreinterpretq_u64_f64(b), vcombine_u64(vcreate_u64(1ull << 63), vcreate_u64(0))));
   return RC_VR(rc_vxnand(vaddq_f64(a, b), a, b));
+#endif
 }
 #else
 RC_AI rc_v128 rc_haddps(rc_v128 a, rc_v128 b) {
@@ -355,10 +383,7 @@ RC_AI rc_v128 rc_haddps(rc_v128 a, rc_v128 b) {
   r.f[2] = rc_xnanf(y.f[0] + y.f[1], y.f[0], y.f[1]); r.f[3] = rc_xnanf(y.f[2] + y.f[3], y.f[2], y.f[3]);
   return r.v;
 }
-// The "subtract" lanes of hsub/addsub are a + (-b): a NaN b comes out with its
-// sign flipped. That is what Rosetta 2 (the reference for this project) does; on
-// x86-64 they are a - b, as the processor's are.
-#if defined(__x86_64__)
+#ifdef RC_SUB_AS_IS
 RC_AI float rc_xsubf(float a, float b) { return rc_xnanf(a - b, a, b); }
 RC_AI double rc_xsubd(double a, double b) { return rc_xnand(a - b, a, b); }
 #else

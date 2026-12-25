@@ -19,6 +19,9 @@ What differs on purpose:
     Intel's and AMD's not the same ones. They are held to the estimates' error.
   * With denormals as zero, which nothing in Learn & Play sets, min and max give the denormal itself in the per-lane
     form and a zero on the processor.
+  * For the Mac game on arm64, hsubps, addsubps and their doubles turn the sign of a NaN they subtract, as Rosetta 2
+    does (rc_sse.h, RC_SUB_NEGATED). There those four are tried a second time so, NEON against the per-lane form.
+    What they give for a NaN is held to its bits as well, as arm64 has no such instruction to ask.
 
 Each helper the two headers define has to have its instruction here: one that is added without it fails.
 
@@ -272,6 +275,30 @@ static void random_ones(int op, long long cases) {
   }
 }
 
+// hsub and addsub of a NaN that is subtracted: as it is, or for the Mac game on arm64 with its sign turned
+static void subtracted(int op) {
+  char t = ops[op].type;
+  int across = !strncmp(ops[op].name, "hsub", 4), d = t == 'd';
+  if (!across && strncmp(ops[op].name, "addsub", 6)) return;
+  uint64_t one = d ? 0x3ff0000000000000 : 0x3f800000, nan = d ? 0x7ff8000000012345 : 0x7fc12345, turned = nan;
+#ifdef RC_SUB_NEGATED
+  turned |= 1ull << (d ? 63 : 31);
+#endif
+  V x = {{0, 0}}, y = {{0, 0}}, want = {{0, 0}};
+  for (int i = 0; i < (d ? 2 : 4); i++) {
+    put(&x, t, i, across && i & 1 ? nan : one);
+    put(&y, t, i, across && !(i & 1) ? one : nan);
+    put(&want, t, i, across || !(i & 1) ? turned : nan);
+  }
+  a[0] = x.v; b[0] = y.v;
+  ops[op].here(a, b, h, 1);
+  ops[op].lane(a, b, g, 1);
+  if (memcmp(&h[0], &want, 16) || memcmp(&g[0], &want, 16)) {
+    if (!ops[op].bad++) show(op, "another sign of a NaN that is subtracted", "to be", want.v, 0x1f80, 0);
+    bad++;
+  }
+}
+
 int main(int argc, char **argv) {
   long long cases = atoll(argv[1]), total = 0;
   rng = strtoull(argv[2], 0, 0) * 0x2545f4914f6cdd1dull | 1;
@@ -283,6 +310,7 @@ int main(int argc, char **argv) {
     if (ops[k].needs == 2 && !__builtin_cpu_supports("aes")) ops[k].insn = 0;
     if (!__builtin_cpu_supports("avx")) ops[k].vex = 0;
 #endif
+    subtracted(k);
     pairs(k);
     random_ones(k, cases / ops[k].share);
     total += cases / ops[k].share, n++, vex += ops[k].vex != 0, insn += ops[k].insn != 0;
@@ -385,19 +413,27 @@ def main():
     def out(name):
         return os.path.join(args.out, name)
     base = CC + ["-DRC_GUEST32", "-w", "-I", RUNTIME, "-I", args.out]
-    # (the forms as the game's C is compiled: gen_image.py)
-    form = base + ["-fno-strict-aliasing", "-ffp-contract=off"] + shlex.split(args.cflags) + ["-c", out("form.c")]
-    subprocess.check_call(form + ["-DFORM=h", "-o", out("h.o")])
-    subprocess.check_call(form + ["-DFORM=g", "-DRC_SSE_GENERIC", "-o", out("g.o")])
-    objects = [out("h.o"), out("g.o"), out("insn.o")]
-    if X86:
-        subprocess.check_call(form + ["-DFORM=v", "-mavx", "-o", out("v.o")])
-        objects.append(out("v.o"))
-    subprocess.check_call(base + ["-O1", "-c", out("insn.c"), "-o", out("insn.o")])
-    subprocess.check_call(base + ["-O2", out("main.c")] + objects + ["-o", out("ssecases"), "-lm"])
-    only = [",%s," % args.only] if args.only else []
-    runs = [subprocess.Popen([out("ssecases"), str(args.cases), str(args.seed + k)] + only) for k in range(args.jobs)]
-    return int(any([r.wait() for r in runs]))
+
+    def tried(only, *flags):
+        """The forms compiled with FLAGS too and compared, ONLY some helpers or all: whether one is another."""
+        # (the forms as the game's C is compiled: gen_image.py)
+        form = base + ["-fno-strict-aliasing", "-ffp-contract=off"] + shlex.split(args.cflags) + list(flags)
+        subprocess.check_call(form + ["-c", out("form.c"), "-DFORM=h", "-o", out("h.o")])
+        subprocess.check_call(form + ["-c", out("form.c"), "-DFORM=g", "-DRC_SSE_GENERIC", "-o", out("g.o")])
+        objects = [out("h.o"), out("g.o"), out("insn.o")]
+        if X86:
+            subprocess.check_call(form + ["-c", out("form.c"), "-DFORM=v", "-mavx", "-o", out("v.o")])
+            objects.append(out("v.o"))
+        subprocess.check_call(base + ["-O1", "-c", out("insn.c"), "-o", out("insn.o")])
+        subprocess.check_call(base + ["-O2", out("main.c")] + list(flags) + objects + ["-o", out("ssecases"), "-lm"])
+        named = [",%s," % only] if only else []
+        runs = [subprocess.Popen([out("ssecases"), str(args.cases), str(args.seed + k)] + named)
+                for k in range(args.jobs)]
+        return any([r.wait() for r in runs])
+    other = tried(args.only)
+    if not X86 and not args.only:
+        other |= tried("hsubps,addsubps,hsubpd,addsubpd", "-DRC_SUB_NEGATED")
+    return int(other)
 
 
 if __name__ == "__main__":

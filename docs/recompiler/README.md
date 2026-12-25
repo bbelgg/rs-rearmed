@@ -506,6 +506,8 @@ front ends. `rc32_sse.h` has what the 32-bit one needs beyond it. A helper has t
   counts bits is an intrinsic. A build with AVX flags gets the `asm` in its VEX form, with the operands held in their
   places: clang's assembler turns those of four instructions round where that saves a byte.
 - **On arm64, NEON**, with x86's answers put in for a NaN, for min and max, and for a conversion out of range.
+  One differs on purpose. Where `hsubps`, `addsubps` and their doubles subtract a NaN, the processor gives it as it is,
+  and Rosetta 2 with its sign turned. Learn & Play's do as the processor does, and the Mac game's as Rosetta 2.
 - **Per lane, in C** (`-DRC_SSE_GENERIC`), which a test holds the other two to.
 
 Rounding, flush to zero and denormals as zero are the host's own, set as the guest sets its MXCSR (`rc_ldmxcsr`).
@@ -666,8 +668,9 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
 - **The SSE helpers** (`test/x86/ssecases.py`, release suite `sse`, and `make -C linux check`). It compiles this
   machine's forms and the per-lane ones, and on x86-64 the forms with AVX flags and the instructions themselves. All
   have to give the same bits: for every pair of a list of special values in every lane, for random operands, and in
-  every state of MXCSR a guest can set. The estimates (`rcpps` and the rest) are held to their error. A helper added
-  without its instruction here fails. It needs a C compiler and no Python package.
+  every state of MXCSR a guest can set. The estimates (`rcpps` and the rest) are held to their error. The sign of a NaN
+  that `hsubps` and `addsubps` subtract is held to its bits, on arm64 for Learn & Play and for the Mac game. A helper
+  added without its instruction here fails. It needs a C compiler and no Python package.
 - **What `rc_ctx` holds** (`test/x86/spillcases.py`). It checks the analysis on small functions with the answers beside
   them. Then it translates snippets, and the DLLs given, twice: as usual, and with every register stored and loaded at
   every call and no function in place (`RC_SPILLS=whole`). The two run the same cases, and every register in `rc_ctx` is

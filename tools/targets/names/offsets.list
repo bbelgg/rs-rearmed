@@ -1054,3 +1054,27 @@ keyed_more                       # a place in that tree: the ones with a larger 
 keyed_key                        # a place in that tree: its key
 keyed_refs                       # a place in that tree: two references
 # --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+entity_class                     # an entity: its class
+entity_values_map                # an entity: its own values, a sorted tree by the hash of the property's name
+entity_state                     # an entity: its flags, a byte
+entity_properties_map            # a class: what properties there are, a sorted tree by the hash of the name
+entity_property_type             # what a property is: its type
+entity_property_name             # what a property is: the hash of its name
+entity_property_flags            # what a property is: its flags
+entity_property_start            # what a property is: the value it starts with
+entity_value_set_slot            # a value: (name, value to set)
+entity_value_set_two_slot        # a value: (name, two words to set)
+entity_property_changed_slot     # an entity: (name, value), a property has another value now
+entity_value_get_slot            # a value: (name, where to put it)
+numbered_kept_map                # an object with numbered_kept: what it keeps, a sorted tree by a number
+events_busy                      # the events: how many are being handed out
+events_late                      # the events: something waits to be done before the next, a byte
+events_by_id                     # the events: who asked, by the id of what it is about, a sorted tree
+events_by_other_id               # the events: the same for the other sort of id
+events_by_kind                   # the events: the handlers, by the kind of an event, a sorted tree
+events_catch_up_slot             # the events: does what waits
+event_kind_slot                  # an event: its kind
+event_handle_slot                # an event's handler: (who asked, event, id of two words)
+box_least                        # particles: their box, three least and three greatest coordinates
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end

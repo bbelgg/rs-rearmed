@@ -804,3 +804,18 @@ two_refs_set              # (to, from): two counted references copied
 keyed_ref                 # (key, owner): the first of the two references its tree has for the key, or 0
 highway_sphere_out        # (highway, object): its sphere is out of the highway's picture
 # --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+entity_property_find      # (class, hash of a name): what the property of that name is, or 0
+entity_property_of_type   # the same in an entity's class, if it has that type: 0, or what is wrong
+entity_property_value     # (entity, what a property is): the entity's own value, made if there is none
+entity_property_current   # (entity, what a property is): the value to read
+entity_property_put       # a property set, and nobody told: 0, or what is wrong
+entity_property_set       # a property set, and the entity told
+entity_property_set_two   # the same with two words to set
+entity_property_get       # a property read: 0, or what is wrong
+numbered_place            # (map, &number): where the number's value is, made if there is none
+named_find                # (map, name): the entry of a name, or the map itself
+numbered_kept             # (object, number): what it keeps under that number, or 0
+events_hand_out           # (events, event, &id, which of two trees): an event handed to all who asked
+box_with_point            # (particles, point): their box grown to hold the point
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end

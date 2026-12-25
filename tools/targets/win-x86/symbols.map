@@ -1885,3 +1885,18 @@ two_refs_set               0x010b65b0  custom    void *(void **to [edi], void *c
 keyed_ref                  0x010c1ed0  custom    void *(uint32_t key [eax], void *owner [edx])
 highway_sphere_out         0x010affd0  thiscall  uint8_t(void *highway, void *object)  # ret 4
 # --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+entity_property_find       0x014cc150  custom    void *(void *class_@ecx, uint32_t name@esi)  # a map's find; called from 0x14c1380
+entity_property_of_type    0x014c1380  thiscall  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # ret 0xc; called from 0x14c1850
+entity_property_value      0x014c1c10  custom    void *(void *entity, void *what@edx)  # ret 4; called from 0x14c18a5
+entity_property_current    0x014c1b50  custom    void *(void *entity, void *what@eax)  # ret 4; called from 0x14c1249
+entity_property_put        0x014c18f0  custom    unsigned(const void *value, void *entity@esi, uint32_t name@edi, uint32_t type@ecx)  # ret 4; called from 0x132f4c5
+entity_property_set        0x014c1850  custom    unsigned(uint32_t name, const void *value, void *entity@edi, uint32_t type@ecx)  # ret 8; 101 calls
+entity_property_set_two    0x014c1960  custom    unsigned(uint32_t name, const void *a, const void *b, void *entity@edi, uint32_t type@ecx)  # ret 0xc; 31 calls
+entity_property_get        0x014c11d0  custom    unsigned(void *out, uint32_t name@eax, void *entity@edi)  # ret 4; 23 calls
+numbered_place             0x01082e30  custom    void *(void *map@edx, const uint32_t *number@esi)  # a map's operator[]; called from 0x14c1cc7
+named_find                 0x014f0120  stdcall   void *(void *map, const void *name)  # a map's find by a string; ret 8; called from 0x14c1bcc
+numbered_kept              0x01479c40  thiscall  void *(void *object, uint32_t number)  # a map's find; ret 4; 33 calls
+events_hand_out            0x0147f5e0  thiscall  void(void *events, void *event, const void *id, uint8_t other)  # ret 0xc; called from 0x14be3aa
+box_with_point             0x01478ed0  thiscall  void(void *particles, const float point[3])  # ret 4; called from 0x1475410
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end

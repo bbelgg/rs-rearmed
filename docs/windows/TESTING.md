@@ -193,6 +193,9 @@ The rows marked "below" check this:
   - `highway_compare`: what the game does around the note highway, on made-up meshes, scenes, lists, trees and cameras,
     some of which change on the way: the answers, every call of a method in its order, and all of the memory afterwards.
     Then the time of each. `HIGHWAY_NO_TIMES=1` leaves the times out.
+  - `things_compare`: searches in made-up trees of every size and shape, properties read and set on made-up entities,
+    events handed out to made-up handlers, and boxes with numbers of every kind: the answers, the registers, every call
+    of a method, and all of the memory afterwards.
   - `detection_compare`: two of the game's own note detectors, one on the native spectra, given the same guitar: made-up
     ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. The notes found and
     the answers of the game's judge of a song's notes are compared, and then those of the game's own on samples a last
@@ -1182,6 +1185,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_REVERB=0`, `=1`, `=check` | The sound engine's reverbs, its filter of two poles and its mixer's loudness ramp, the same way (not released). |
 | `LP_NATIVE_DETECT=0`, `=1`, `=check` | The note detection's own sums, the same way (not released). |
 | `LP_NATIVE_HIGHWAY=0`, `=1`, `=check` | What the game does around the note highway, the same way (not released). `check` compares the three that change nothing the game shares ([DESIGN.md](DESIGN.md#libraries)). |
+| `LP_NATIVE_THINGS=0`, `=1`, `=check` | The searches for the scene's things and its entities' properties, the same way (not released). With `check` a property set or read and an event handed out are the game's own, with the searches in them compared. |
 | `LP_NATIVE_TEXT=0`, `=check` | On Linux: the length and the characters of the game's small string counted by the game's own code, translated. `check` runs both and compares them. On the Mac, `=1` runs the native ones. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |

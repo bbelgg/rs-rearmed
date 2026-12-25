@@ -1044,3 +1044,27 @@ keyed_more                       0xc     # 0x10c1f00
 keyed_key                        0x10    # 0x10c1ef4
 keyed_refs                       0x14    # 0x10c1f10
 # --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+entity_class                     0x5c    # 0x14c139f
+entity_values_map                0x8     # 0x14c1c22
+entity_state                     0xa8    # 0x14c1c5e
+entity_properties_map            0x3c    # 0x14cc153
+entity_property_type             0x50    # 0x14c1441
+entity_property_name             0x58    # 0x14c1c18
+entity_property_flags            0x5c    # 0x14c1876
+entity_property_start            0x64    # 0x14c1bfd
+entity_value_set_slot            4       # +0x10 (0x14c18b1)
+entity_value_set_two_slot        3       # +0xc (0x14c19c2)
+entity_property_changed_slot     9       # +0x24 (0x14c18c5)
+entity_value_get_slot            7       # +0x1c (0x14c1219)
+numbered_kept_map                0x48    # 0x1479c46
+events_busy                      0xb4    # 0x147f5ee
+events_late                      0xba    # 0x147f601
+events_by_id                     0xbc    # 0x147f63f
+events_by_other_id               0xd4    # 0x147f637
+events_by_kind                   0xec    # 0x147f683
+events_catch_up_slot             32      # +0x80 (0x147f60c)
+event_kind_slot                  7       # +0x1c (0x147f66e)
+event_handle_slot                1       # +4 (0x147f711)
+box_least                        0x20    # 0x1478ed8
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end

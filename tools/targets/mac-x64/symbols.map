@@ -1842,3 +1842,18 @@ two_refs_set               unsupported  not looked for: the native highway is Le
 keyed_ref                  unsupported  not looked for: the native highway is Learn & Play's
 highway_sphere_out         unsupported  not looked for: the native highway is Learn & Play's
 # --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+entity_property_find       unsupported  not looked for: the native searches are Learn & Play's
+entity_property_of_type    unsupported  not looked for: the native searches are Learn & Play's
+entity_property_value      unsupported  not looked for: the native searches are Learn & Play's
+entity_property_current    unsupported  not looked for: the native searches are Learn & Play's
+entity_property_put        unsupported  not looked for: the native searches are Learn & Play's
+entity_property_set        unsupported  not looked for: the native searches are Learn & Play's
+entity_property_set_two    unsupported  not looked for: the native searches are Learn & Play's
+entity_property_get        unsupported  not looked for: the native searches are Learn & Play's
+numbered_place             unsupported  not looked for: the native searches are Learn & Play's
+named_find                 unsupported  not looked for: the native searches are Learn & Play's
+numbered_kept              unsupported  not looked for: the native searches are Learn & Play's
+events_hand_out            unsupported  not looked for: the native searches are Learn & Play's
+box_with_point             unsupported  not looked for: the native searches are Learn & Play's
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end

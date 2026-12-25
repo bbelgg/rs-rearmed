@@ -911,6 +911,16 @@ functions that every frame of a song calls, some of them for each mesh or each o
 `LP_NATIVE_HIGHWAY=0` turns them off. `=check` compares the search of a stream, the order of the meshes and the objects
 out of the picture; the others call methods or change counts, which can't be done twice, so with it they are the game's
 own. `LP_TRAIL=0` leaves out what is fetched ahead.
+**The searches for the scene's things** (`win-x86/shims/win32_things.c`, on Linux, not released). Every frame the game
+sets and reads hundreds of the entities' properties by the hash of their name. Each time it goes down two sorted trees:
+what properties the entity's class has, and the values of the entity's own. The native ones do that in one go: a search
+stops where the key is and has no branch for the processor to guess at each step, and while it goes down the first tree
+it already fetches its way down the second. The same goes for the shared searches by an id of two words, by a number
+and by a name. What a value does when it is set, who is told, a value that isn't there yet and a name nobody has are
+the game's own functions, called as the game calls them. Two more functions of the same thread are in that file: the
+one that hands an event to everybody who asked for it, with the next handler fetched while the one before it works, and
+the one that grows the particles' box to hold a point, which the game does on the x87. `LP_NATIVE_THINGS=0` turns all of
+them off, and `=check` compares the searches and the box.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

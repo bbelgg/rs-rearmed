@@ -1037,3 +1037,27 @@ keyed_more                       unsupported  not looked for: the native highway
 keyed_key                        unsupported  not looked for: the native highway is Learn & Play's
 keyed_refs                       unsupported  not looked for: the native highway is Learn & Play's
 # --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+entity_class                     unsupported  not looked for: the native searches are Learn & Play's
+entity_values_map                unsupported  not looked for: the native searches are Learn & Play's
+entity_state                     unsupported  not looked for: the native searches are Learn & Play's
+entity_properties_map            unsupported  not looked for: the native searches are Learn & Play's
+entity_property_type             unsupported  not looked for: the native searches are Learn & Play's
+entity_property_name             unsupported  not looked for: the native searches are Learn & Play's
+entity_property_flags            unsupported  not looked for: the native searches are Learn & Play's
+entity_property_start            unsupported  not looked for: the native searches are Learn & Play's
+entity_value_set_slot            unsupported  not looked for: the native searches are Learn & Play's
+entity_value_set_two_slot        unsupported  not looked for: the native searches are Learn & Play's
+entity_property_changed_slot     unsupported  not looked for: the native searches are Learn & Play's
+entity_value_get_slot            unsupported  not looked for: the native searches are Learn & Play's
+numbered_kept_map                unsupported  not looked for: the native searches are Learn & Play's
+events_busy                      unsupported  not looked for: the native searches are Learn & Play's
+events_late                      unsupported  not looked for: the native searches are Learn & Play's
+events_by_id                     unsupported  not looked for: the native searches are Learn & Play's
+events_by_other_id               unsupported  not looked for: the native searches are Learn & Play's
+events_by_kind                   unsupported  not looked for: the native searches are Learn & Play's
+events_catch_up_slot             unsupported  not looked for: the native searches are Learn & Play's
+event_kind_slot                  unsupported  not looked for: the native searches are Learn & Play's
+event_handle_slot                unsupported  not looked for: the native searches are Learn & Play's
+box_least                        unsupported  not looked for: the native searches are Learn & Play's
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end

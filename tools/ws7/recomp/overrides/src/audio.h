@@ -30,10 +30,7 @@
 // Wwise's AkPlatformInitSettings copy (0x101907da0): +0x54 uNumRefillsInVoice (u16), the ring is
 // refills x 256 frames per channel (sink Init 0x100aa7be0).
 #define AK_PD_REFILLS (RC_ADDR(ak_platform_settings) + RC_OFF(ak_ps_refills))
-// The frames of a block: 256, or with the edit group wwise_block (RS_WWISE_BLOCK=1, an experiment) what its edits say.
-#ifndef AK_SMALL_BLOCK
-#define AK_SMALL_BLOCK 128u
-#endif
+// The frames of a block: 256, or what RS_WWISE_BLOCK says (an experiment; the edit groups wwise_block_N)
 uint32_t rs_audio_block_frames(void);
 void rs_audio_conv_init(void);  // the cabinets with such a block (audio_conv.c)
 #define AK_REFILL_FRAMES rs_audio_block_frames()

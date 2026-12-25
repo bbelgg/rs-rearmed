@@ -359,9 +359,16 @@ class Inner(Tree, unittest.TestCase):
                            ("wide 0x1004 6:0123abcd\n", "expected GROUP ADDRESS LEN:CHECK EDIT"),
                            ("wide 0x1004 6:0123abcd +2=zz\n", "=HEX or +OFF=HEX"),
                            ("wide 0x1004 69c0cc010000 +2=64\n", "expected LEN:CHECK"),
-                           ("wide 0x1004 6:0123abcd +2=6402\nwide 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004")):
+                           ("wide 0x1004 6:0123abcd +2=6402\nwide 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004"),
+                           ("wide_64 0x1004 6:0123abcd +2=6402\nother_128 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004")):
             self.write("mac-x64/edits.map", text)
             self.assertIn(want, "\n".join(self.errs()))
+        # the same edit for other numbers, of which one is switched on, may be at one address
+        self.write("mac-x64/edits.map", "wide_128 0x1004 6:0123abcd +2=6402\nwide_64 0x1004 6:0123abcd +2=6403\n")
+        self.assertNotIn("overlaps", "\n".join(self.errs()))
+        t, names = targets.Target("mac-x64", self.base), ["wide_128", "wide_64"]
+        self.assertEqual([e[0] for e in targets.inner_points(t, {"edits": names, "mids": ["pick"]})[0].values()], [0])
+        self.assertEqual([targets.first_of_sizes(g, names) for g in names], [True, False])
         self.write("mac-x64/edits.map", "wide 0x1004 6:0123abcd +2=6402\n")
         for text, want in (("pick 0x1008 (int n@st0)\n", "x87 values are a 32-bit guest's"),
                            ("pick 0x1008 (float x@rax)\n", "a float in a float register"),

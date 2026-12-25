@@ -29,7 +29,11 @@ int rc_edit_enable(const char *group) {
   int k = 0;
   for (const rc_edit_name *e = rc_target_edits; group && e->name && k < RC_EDIT_GROUPS; e++, k++) {
     if (strcmp(e->name, group)) continue;
+#ifdef rc_edit_enable  // (another name: the program writes the edits into the game's own code, linux/src/patch.c)
     if (!e->nedits) {
+#else
+    if (!e->nedits || e->why) {
+#endif
       fprintf(stderr, "[rc] edits %s: not on this game (%s), asked for by %s: %s\n", group, target(), RC_CALLER(), e->why);
       return -1;
     }

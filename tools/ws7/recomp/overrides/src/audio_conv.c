@@ -2,7 +2,7 @@
 //
 // Wwise's convolution plugin takes a response cut into pieces of 256 frames, each as a spectrum of 512 made when the
 // sound banks were, and works on blocks of 256 alone: with another block its Init refuses, the engine drops the effect,
-// and the guitar's amplifier plays without its cabinet. The edits (wwise_block) let Init pass and give the plugin's ring
+// and the guitar's amplifier plays without its cabinet. The edits (wwise_block_N) let Init pass and give the plugin's ring
 // of sums more room; a block then goes through here. It is the same convolution with nothing later than before: a
 // block of N frames, with zeros up to 512, times each piece, whose result belongs S = 256 / N blocks further on for each
 // piece, and of what comes out the first N frames are this block's, the rest is added to the next ones.

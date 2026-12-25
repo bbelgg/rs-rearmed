@@ -89,9 +89,12 @@ $(OUT)/target/mids.inc: gen_mids.py patch-sites.tsv $(TARGET)/mac-x64/mids.map
 $(OUT)/target/edits.inc: gen_edits.py patch-edits.tsv $(TARGET)/targets.py $(TARGET)/mac-x64/edits.map
 	@mkdir -p $(OUT)/target
 	$(PYTHON) gen_edits.py $@
-$(OUT)/native/rc_target.o: $(OUT)/target/rc_target_names.h
+# (by itself: an edit group changes this file and not the header beside it, which then keeps its date)
+$(OUT)/target/rc_target.c: $(OUT)/target/rc_target_names.h
+	@:
+$(OUT)/native/rc_target.o: $(OUT)/target/rc_target.c
 	@mkdir -p $(OUT)/native
-	$(CC) $(NATIVE_CFLAGS) -c -o $@ $(OUT)/target/rc_target.c
+	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/compat.o: compat/compat.c $(wildcard compat/*.h compat/*/*.h)
 	@mkdir -p $(OUT)/native
 	$(CC) -O2 -g -Wall -Wextra -Icompat -c -o $@ $<

@@ -33,11 +33,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DEFAULT_TARGET = "mac-x64"
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
+SIZES = re.compile(r"(.+)_\d+$")   # GROUP_128, GROUP_64: the same edit for other numbers, of which one is switched on
 CONVENTIONS = ("sysv", "cdecl", "stdcall", "thiscall", "fastcall", "custom", "data", "code")
 
 
 class TargetError(Exception):
     pass
+
+
+def alternatives(g, g2):
+    """Whether two edit groups are one edit for two numbers (GROUP_128 and GROUP_64), which may be at one address."""
+    m, m2 = SIZES.match(g), SIZES.match(g2)
+    return bool(g != g2 and m and m2 and m[1] == m2[1])
 
 
 def _strip(ln):
@@ -170,7 +177,7 @@ class Target:
                     raise TargetError("%s: %r is not an address" % (where, w))
 
     def _read_edits(self):
-        seen = {}
+        seen = []
         for where, p in self._lines("edits.map"):
             if not IDENT.match(p[0]):
                 raise TargetError("%s: bad group name %r" % (where, p[0]))
@@ -184,10 +191,10 @@ class Target:
             if len(p) != 4:
                 raise TargetError("%s: expected GROUP ADDRESS LEN:CHECK EDIT" % where)
             a, n, check, patches = int(p[1], 16), *parse_edit(p[2], p[3], where)
-            for b, e in seen.items():   # one edit per range, in any group
-                if b < a + n and a < e[0]:
-                    raise TargetError("%s: overlaps the edit at 0x%x (%s)" % (where, b, e[1]))
-            seen[a] = (a + n, where)
+            for b, end, where2, g in seen:   # one edit per range, in any group but the same edit's for another number
+                if b < a + n and a < end and not alternatives(p[0], g):
+                    raise TargetError("%s: overlaps the edit at 0x%x (%s)" % (where, b, where2))
+            seen.append((a, a + n, where, p[0]))
             self.edits.append((p[0], a, n, check, patches, where))
 
     def _read_mids(self):
@@ -565,10 +572,16 @@ def edit_bytes(old, patches):
     return bytes(new)
 
 
+def first_of_sizes(g, groups):
+    """Whether no group before g in the list is the same edit for another number: the one the translated code has."""
+    return not any(alternatives(g, g2) for g2 in groups[:groups.index(g)])
+
+
 def inner_points(t, lists):
     """What the generators put inside functions: ({addr: (group index, length, check, patches, where)} of
     names/edits.list's groups, {addr: (point index, [continuation addrs], name)} of names/mids.list's points). The
-    index is the name's place in its list, the same on every target."""
+    index is the name's place in its list, the same on every target. Of a group that comes in several numbers the
+    translated code has the first of the list (first_of_sizes)."""
     groups, points = lists.get("edits", []), lists.get("mids", [])
     if len(groups) > MAX_EDIT_GROUPS or len(points) > MAX_MID_POINTS:
         raise TargetError("names/edits.list and mids.list: at most %d groups and %d points (rc_mid.h: RC_EDIT_GROUPS, "
@@ -577,6 +590,8 @@ def inner_points(t, lists):
     for g, a, n, check, patches, where in t.edits:
         if g not in groups:
             raise TargetError("%s: group %s is not in names/edits.list" % (where, g))
+        if not first_of_sizes(g, groups):
+            continue
         edits[a] = (groups.index(g), n, check, patches, where)
     mids = {}
     for name, (a, _, conts) in t.mids.items():
@@ -632,11 +647,14 @@ def gen_runtime_c(t, lists):
         L += ['  {"%s", %d, {%s}},' % (n, len(at), ", ".join(map(str, at))) for n, at in customs if at is not None]
         L += ["  {0},", "};", ""]
     # edit groups and mid points, in their lists' order (the generated code's indexes)
-    L += ["// names/edits.list: how many edits each group has here, or why it has none (rc_edit_enable)",
+    L += ["// names/edits.list: how many edits each group has here, or why it has none (rc_edit_enable); with both, why",
+          "// translated code hasn't got them",
           "const rc_edit_name rc_target_edits[] = {"]
     for g in lists.get("edits", []):
         n = sum(1 for e in t.edits if e[0] == g)
         why = t.inner_unsupported.get(g) or (None if n else "no edits on this target")
+        if n and not first_of_sizes(g, lists["edits"]):
+            why = "the translated game has the first of these sizes alone"
         L.append('  {"%s", %d, %s},' % (g, n, _c_string(why) if why else "0"))
     L += ["  {0, 0, 0},", "};", "",
           "// names/mids.list: each point's address, values and continuations, or why this target has none (rc_mid.h)",

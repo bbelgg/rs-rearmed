@@ -11,6 +11,9 @@
 //   - a pre hook on the AK::SoundEngine::Init hook point raises the settings' 1 to 2;
 //   - F_100aa7be0, the sink's Init, sizes the ring from the requested count instead;
 //   - the output device's buffer is capped at half the ring, not half the engine's count (audio_out.c).
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio.h"
 #include "rc_hook.h"
 #include "rc_mid.h"
@@ -40,15 +43,28 @@ static int before_ak_init(rc_ctx *c, void *user) {
   return 0;
 }
 
-static int g_small_block;
-uint32_t rs_audio_block_frames(void) { return g_small_block ? AK_SMALL_BLOCK : 256u; }
+static uint32_t g_block = 256;
+uint32_t rs_audio_block_frames(void) { return g_block; }
+
+// RS_WWISE_BLOCK: 128, 64, 32 or 16 (1: 128); anything else is the game's own 256
+static void small_block(void) {
+  const char *v = getenv("RS_WWISE_BLOCK");
+  uint32_t n = v ? (uint32_t)strtoul(v, NULL, 10) : 0;
+  if (n == 1) n = 128;
+  if (!n || n == 256) return;
+  char group[24];
+  snprintf(group, sizeof group, "wwise_block_%u", n);
+  if ((n != 128 && n != 64 && n != 32 && n != 16) || rc_edit_enable(group)) {
+    rs_audio_log("RS_WWISE_BLOCK=%s: no such block (128, 64, 32 or 16): the sound engine renders its own 256 frames", v);
+    return;
+  }
+  g_block = n;
+  rs_audio_conv_init();
+  rs_audio_log("the sound engine renders %u frames at a time (RS_WWISE_BLOCK)", n);
+}
 
 __attribute__((constructor)) static void ring_init(void) {
-  if (rs_audio_env_on("RS_WWISE_BLOCK", 0) && !rc_edit_enable("wwise_block")) {
-    g_small_block = 1;
-    rs_audio_conv_init();
-    rs_audio_log("the sound engine renders %u frames at a time (RS_WWISE_BLOCK)", AK_SMALL_BLOCK);
-  }
+  small_block();
   if (rc_hook_add(RC_ADDR(ak_init), before_ak_init, NULL, NULL)) rs_audio_log("no AK::SoundEngine::Init hook point");
 }
 

@@ -201,7 +201,7 @@ def edit_rows(game, site_list):
             if addr < a2 < addr + covered:
                 raise SystemExit("check_patch_sites: %s: the edit at 0x%x has its jump inside this site's covered bytes, "
                                  "which the build does not do" % (name, a2))
-    return sorted(rows)
+    return sorted(set(rows))  # (one for the sizes of an edit that are as long as each other)
 
 
 def text_of(rows):

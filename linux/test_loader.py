@@ -122,7 +122,7 @@ class Table(unittest.TestCase):
         """edits.map's lines as the build takes them: from the highest address down, a change inside a range as its
         offset, length and bytes, and a longer edit with its row of patch-edits.tsv."""
         rows = gen_edits.longer_rows("# head\n0x100000020\t3\t5\t8\t2\tyes\t\n0x100000040\t2\t6\t2\t0\tno\tsomething goes inside\n")
-        self.assertEqual(rows, {0x100000020: (3, 5, 8, 2, True), 0x100000040: (2, 6, 2, 0, False)})
+        self.assertEqual(rows, {(0x100000020, 5): (3, 8, 2, True), (0x100000040, 6): (2, 2, 0, False)})
         edits = [("one", 0x100000010, 5, "0a0b0c0d", [(1, b"\x07"), (3, b"\x08\x09")], "a"),
                  ("one", 0x100000020, 3, "11111111", [(None, b"\x01\x02\x03\x04\x05")], "b"),
                  ("two", 0x100000030, 4, "22222222", [(None, b"\x90\x90")], "c"),
@@ -136,9 +136,9 @@ class Table(unittest.TestCase):
         self.assertIn("BYTES(3, 0x01, 0x01, 0x07, 0x03, 0x02, 0x08, 0x09)", out)
         self.assertIn("BYTES(2, 0x01, 0x02, 0x03, 0x04, 0x05)", out)
         with self.assertRaises(ValueError):   # a longer edit the image was never asked about
-            gen_edits.table(edits, {0x100000040: rows[0x100000040]})
+            gen_edits.table(edits, {(0x100000040, 6): rows[0x100000040, 6]})
         with self.assertRaises(ValueError):   # a row made for another edit
-            gen_edits.table(edits, {**rows, 0x100000020: (3, 9, 8, 2, True)})
+            gen_edits.table(edits, {**rows, (0x100000020, 5): (4, 8, 2, True)})
         with self.assertRaises(ValueError):   # a row with no edit
             gen_edits.table(edits[:1], rows)
         # the repository's own: every edit is in, the longer ones with a row each

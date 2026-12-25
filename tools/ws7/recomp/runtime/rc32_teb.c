@@ -146,6 +146,10 @@ __attribute__((weak)) _Noreturn void rc32_no_function(rc_ctx *c, const char *wha
   (void)c;
   rc_fail(what, g);
 }
+// (the same: such a test has no host function's cells)
+__attribute__((weak)) void rc32_icall(rc_ctx *c, uint32_t g) {
+  rc32_no_function(c, "rc32_call: no translated function", g);
+}
 
 uint32_t rc32_call(rc_ctx *c, uint32_t g, const uint32_t *args, int nargs, uint32_t ecx,
                    uint32_t edx, uint32_t *hi) {

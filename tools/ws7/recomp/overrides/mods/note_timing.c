@@ -106,7 +106,7 @@ static int before_lyrics(rc_ctx *c, void *user) {  // (lyrics, float time): the 
 static int before_frame(rc_ctx *c, void *user) {
   (void)c, (void)user;
   static int idle, lyrics;
-  static double last, told, early;
+  static double last, told, early, next, since;
   // The mods have loaded by the first frame. So the lyrics' hook comes after theirs, and a mod's still has the song's
   // own time there.
   if (!lyrics++) rc_hook_add_name("lyrics_update", before_lyrics, NULL, NULL);
@@ -119,7 +119,8 @@ static int before_frame(rc_ctx *c, void *user) {
   if (g_sync) {
     double e = rs_notes_sound_early(RC_LD(uint16_t, RC_GA(ak_platform_settings) + RC_OFF(ak_ps_refills)));
     if (e > -0.1 && e < 0.1) early = e;  // (not NAN; a tenth of a second is no sound of this game's)
-    if (fabs(early - told) >= 0.001) {
+    if (fabs(early - next) >= 0.001) next = early, since = now;
+    if (fabs(early - told) >= 0.001 && now - since > 5) {  // (said once it has settled)
       told = early;
       rs_mods_logf("note timing: the notes %.1f ms %s, as the sound leaves that much %s after its mixing than the Mac game's",
                    fabs(early) * 1000, early > 0 ? "sooner" : "later", early > 0 ? "sooner" : "later");

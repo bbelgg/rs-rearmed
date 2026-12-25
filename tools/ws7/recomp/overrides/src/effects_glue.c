@@ -96,9 +96,13 @@ RC_AI v4 mul4(v4 a, v4 b, int x) { return x ? (v4)rc_mulps((rc_v128)a, (rc_v128)
 RC_AI v4 get4(const float *p) { return (v4) * (const v4u *)p; }
 RC_AI void put4(float *p, v4 v) { *(v4u *)p = (v4u)v; }
 RC_AI v4 all4(float f) { return (v4){f, f, f, f}; }
-#define SHUF(a, b, i, j, k, l) __builtin_shufflevector(a, b, i, j, k, l)
-RC_AI int odd(float f) { return __builtin_expect(f != f, 0); }
 typedef int32_t v4i __attribute__((vector_size(16), aligned(8)));
+#ifdef __clang__
+#define SHUF(a, b, i, j, k, l) __builtin_shufflevector(a, b, i, j, k, l)
+#else  // (gcc 11, the release's, has no __builtin_shufflevector)
+#define SHUF(a, b, i, j, k, l) __builtin_shuffle(a, b, (v4i){i, j, k, l})
+#endif
+RC_AI int odd(float f) { return __builtin_expect(f != f, 0); }
 RC_AI int odd4i(v4i same) {  // a lane that wasn't the same as itself
 #if defined(__aarch64__)
   return __builtin_expect(vminvq_u32((uint32x4_t)same) == 0, 0);

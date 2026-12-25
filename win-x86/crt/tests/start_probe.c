@@ -346,6 +346,19 @@ static void exceptions(rc_ctx *c) {
   }
 }
 
+// A cell of w32_hostfn_direct, which the start of a thread and its frame's handler are: run however it is called
+static int direct_ran;
+static void direct(rc_ctx *c) {
+  direct_ran++;
+  c->r[0] = A(0) + 1;
+  w32_crt_ret(c);
+}
+static void direct_cells(rc_ctx *c) {
+  uint32_t g = w32_hostfn_direct("a cell of start_probe", direct), a = 41;
+  SAME(w32_guest_call(c, g, W32_CDECL, 0, &a, 1, 0) == 42 && direct_ran == 1, "w32_guest_call of a direct cell: ran %d times", direct_ran);
+  SAME(rc32_call(c, g, &a, 1, 0, 0, 0) == 42 && direct_ran == 2, "rc32_call of a direct cell: ran %d times", direct_ran);
+}
+
 static void timed(rc_ctx *c) {
   uint32_t os = w32_gstr("SystemRoot"), list = w32_heap_alloc(16), out = w32_heap_alloc(16);
   uint32_t vid = w32_heap_alloc(64), format = w32_heap_alloc(32);
@@ -392,6 +405,7 @@ int crt_start_probe(rc_ctx *c, int verbose, int bench) {
   locks(c);
   threads(c);
   exceptions(c);
+  direct_cells(c);
   if (bench) timed(c);
   if (verbose || fails) fprintf(stderr, "start: %ld answers compared, %ld differ\n", compared, fails);
   return fails != 0;

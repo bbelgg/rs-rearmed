@@ -8,10 +8,12 @@
 //   win32_crtmath.c, win32_crtfmt.c  (before these) the math, memcpy and its like, printf into a string
 //   win32_crtheap.c  malloc, new and their like, over the seam's heap, which the CRT's own code asks too
 //   win32_crtstart.c the start-up: initializers, the environment, the "C" locale, locks, threads (its own switch)
-//   win32_crtfile.c  FILE streams and files by name, over the seam's files
+//   win32_crtfile.c  FILE streams and files by name, over the seam's files (its own switch)
+//   win32_crteh.c    exceptions, setjmp, dynamic_cast (its own switch); win32_crtstream.c is msvcp100's
 //
-// What shares state with the CRT stays the CRT's, translated: the locale, the exit lists, exceptions, the
-// start-up. So msvcr100.dll is still translated, and its own code still calls its own functions.
+// Exceptions, FILE streams and the start-up are in files and under switches of their own (win32_crteh.c, win32_crtfile.c,
+// win32_crtstart.c). What shares state with the CRT stays the CRT's, translated: a locale other than "C", the exit lists,
+// signals, and what those files list. So msvcr100.dll is still translated, and its own code still calls its own functions.
 //
 // The rules are msvcr100's, not C's: each function answers what the export answers, to the bit, and writes the same
 // memory and the same errno (msvcr100's own, per thread, which both sides read). crt_probe checks that over made-up

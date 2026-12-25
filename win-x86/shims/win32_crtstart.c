@@ -319,16 +319,20 @@ START_FN(_beginthreadex, 0) {  // (security, stack, function, argument, flags, &
 }
 
 // --- the clock, the floating point status --------------------------------------------------------------------
-// ms since the pair's DllMain noted the time, by the clock it reads (GetSystemTimeAsFileTime's). When that was, its
-// first answer tells
-START_FN(clock, 'c') {
-  static int64_t started;
+static int64_t now_ms(void) {
   struct timespec t;
   clock_gettime(CLOCK_REALTIME, &t);
-  int64_t now = (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000, since = __atomic_load_n(&started, __ATOMIC_RELAXED);
+  return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+// ms since the pair's DllMain noted the time, by the clock it reads (GetSystemTimeAsFileTime's). When that was, an
+// answer of its own tells: the first that came at once. (One that took longer, the thread off its processor or the
+// clock set meanwhile, would put every later answer that far out)
+START_FN(clock, 'c') {
+  static int64_t started;
+  int64_t now = now_ms(), since = __atomic_load_n(&started, __ATOMIC_RELAXED);
   if (since) return w32_crt_i(c, (uint32_t)(now - since));
   by_crt(c, &f_clock);
-  __atomic_store_n(&started, now - (int32_t)c->r[0], __ATOMIC_RELAXED);
+  if ((uint64_t)(now_ms() - now) <= 1) __atomic_store_n(&started, now - (int32_t)c->r[0], __ATOMIC_RELAXED);
   return 1;
 }
 // The runtime's floating point sets no exception's bit (rc32_x87.h). One that something put there is the CRT's to tell

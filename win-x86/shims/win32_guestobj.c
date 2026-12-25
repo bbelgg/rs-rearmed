@@ -71,6 +71,10 @@ int w32_hostfn_call(rc_ctx *c, uint32_t g) {
   uint32_t k = (g - cell_area) / 4;
   if (!cell_area || g < cell_area || k >= n || (g & 3)) return 0;
   cell *e = &cells[k];
+  if (e->conv == DIRECT) {  // (w32_guest_call asks here first)
+    e->direct(c);
+    return 1;
+  }
   uint32_t esp = (uint32_t)c->r[4], ret_to;
   memcpy(&ret_to, RC32_H(esp), 4);
   esp += 4;  // the return address

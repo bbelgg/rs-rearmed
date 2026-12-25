@@ -902,14 +902,25 @@ wine: and one thrown again, -1 alive, 0 after it
   finally, abnormal 1
   the outer handler
 ms: structured ones in a handler 1680, 0 alive
-ms: a jump 20, 0 alive, uncaught 0
-ms: a jump 41, 0 alive, uncaught 0
+ms:   0xe0001234 at a catch (...): 1 2, 1 alive
+ms:   0x80000003 at a catch (...): 2 2, 2 alive
+ms:   0x80000004 at a catch (...): 1 2, 3 alive
+ms:   0xc0000005 at a catch (...): 1 2, 4 alive
+ms:   0xc0000094 at a catch (...): 1 2, 5 alive
+ms:   0xe06d7363 at a catch (...): 1 2, 5 alive
+ms:   0x80000026 at a catch (...): 1 2, 5 alive
 wine: structured ones in a handler 1680, -1 alive
-wine: a jump 20, -1 alive, uncaught 0
-wine: a jump 41, -1 alive, uncaught 0
+wine:   0xe0001234 at a catch (...): 1 2, 0 alive
+wine:   0x80000003 at a catch (...): 1 2, 1 alive
+wine:   0x80000004 at a catch (...): 1 2, 2 alive
+wine:   0xc0000005 at a catch (...): 1 2, 3 alive
+wine:   0xc0000094 at a catch (...): 1 2, 4 alive
+wine:   0xe06d7363 at a catch (...): 1 1, 4 alive
+wine:   0x80000026 at a catch (...): 1 1, 4 alive
+a jump 20, 0 alive, uncaught 0
+a jump 41, 0 alive, uncaught 0
   a __finally jumped over, abnormal 1
-ms: a jump 9, 0 alive, uncaught 0
-wine: a jump 9, -1 alive, uncaught 0
+a jump 9, 0 alive, uncaught 0
 a jump that tells the frame 30756
 texts "Unknown exception" "Unknown exception" "Unknown exception" "" ""
 == casts, more

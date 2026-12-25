@@ -5,7 +5,7 @@
 //   pair_probe CRT [cases.dll] [-native]
 //   pair_probe CRT -streams
 //   pair_probe CRT -purecall
-//   pair_probe CRT cases.dll [-native] -ends 1..5 | -bench
+//   pair_probe CRT cases.dll [-native] -ends 1..13 | -bench
 //
 // CRT: a folder with msvcr100.dll and msvcp100.dll, the ones whose translations are linked in; with lp-crt.o the two that
 // are in it are taken (win-x86/crt/wine/lp_crt.c), as in the game. cases.dll: the C++ cases

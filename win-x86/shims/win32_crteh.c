@@ -27,6 +27,7 @@
 
 #define CXX 0xe06d7363u
 #define LONGJUMP 0x80000026u
+#define BREAKPOINT 0x80000003u
 #define MAGIC1 0x19930520u  // also an exception's first word
 #define MAGIC3 0x19930522u  // with the EHFlags word
 #define UNWINDING 6
@@ -107,21 +108,23 @@ static uint32_t funclet(rc_ctx *c, uint32_t f, uint32_t frame) {
 }
 
 // Destructors run for an exception with a node of ours on the chain: an exception that leaves one ends the program
-// (terminate), a longjmp out of one leaves the unwinding. So does the copy a handler takes by value, but for the count.
-// Its words: the link, the handler, whether destructors are counted
+// (terminate), a longjmp out of one leaves the unwinding. A structured one passes. Nothing at all passes, and nothing is
+// counted, for the copy that a handler takes by value and the end of an object whose handler is left by an exception.
+// Its words: the link, the handler, whether destructors are counted, whether a structured exception ends the program too
 static uint32_t inner_cell;
 static void inner_handler(rc_ctx *c) {  // (a host cell: the return address is taken already)
   uint32_t esp = (uint32_t)c->r[4], rec = ld(esp), node = ld(esp + 4);
   if (ld(rec + 4) & UNWINDING) unwinding -= (int)ld(node + 8);
-  else if (ld(rec) == CXX) rc32_call(c, terminate_at(), 0, 0, 0, 0, 0);
+  else if (ld(rec) == CXX || ld(node + 12)) rc32_call(c, terminate_at(), 0, 0, 0, 0, 0);
   c->r[4] = esp;
   c->r[0] = 1;
 }
-static uint32_t inner_begin(rc_ctx *c, uint32_t counted) {
+static uint32_t inner_begin(rc_ctx *c, uint32_t counted, uint32_t any) {
   uint32_t esp = (uint32_t)c->r[4], node = (esp - 32) & ~15u;
   st(node, fs0(c));
   st(node + 4, inner_cell);
   st(node + 8, counted);
+  st(node + 12, any);
   set_fs0(c, node);
   unwinding += (int)counted;
   c->r[4] = node - 16;
@@ -143,7 +146,7 @@ static void unwind_to(rc_ctx *c, uint32_t frame, uint32_t fi, int to) {
     uint32_t f = ld(map + 8 * (uint32_t)s + 4);
     st(frame + 8, (uint32_t)next);
     if (f) {
-      if (!esp) esp = inner_begin(c, 1);
+      if (!esp) esp = inner_begin(c, 1, 0);
       funclet(c, f, frame);
     }
     s = next;
@@ -162,7 +165,9 @@ static uint32_t adjusted(uint32_t p, uint32_t ct) {  // p as the base the catcha
 // the catchable type of the exception that handler h takes; 0 none; 1: "..."
 static uint32_t match(const exc *e, uint32_t h) {
   uint32_t adj = ld(h), ty = ld(h + 4);
-  if (!ty || !*(char *)RC32_H(ty + 8)) return e->cxx || !(adj & 0x40);  // (0x40: "..." of C++ exceptions alone)
+  if (!ty || !*(char *)RC32_H(ty + 8))
+    // 0x40: "..." of C++ exceptions alone; the others' "..." leaves a breakpoint to the debugger
+    return e->cxx || (!(adj & 0x40) && e->code != BREAKPOINT);
   if (!e->cxx) return 0;
   uint32_t at = ld(e->info), cta = ld(e->info + 12), n = ld(cta);
   for (uint32_t k = 1; k <= n; k++) {
@@ -188,7 +193,7 @@ static void catch_object(rc_ctx *c, const exc *e, uint32_t h, uint32_t ct, uint3
     memmove(RC32_H(dst), RC32_H(adjusted(e->obj, ct)), size);
   } else {
     uint32_t a[2] = {adjusted(e->obj, ct), 1};
-    uint32_t esp = inner_begin(c, 0);
+    uint32_t esp = inner_begin(c, 0, 1);
     rc32_call(c, copy, a, props & 4 ? 2 : 1, dst, 0, 0);
     inner_end(c, esp);
   }
@@ -199,12 +204,12 @@ static int held(uint32_t obj, uint32_t from) {  // an outer catch still has it
     if (ld(g + 4 * G_OBJ) == obj) return 1;
   return 0;
 }
-static void destroy(rc_ctx *c, uint32_t obj, uint32_t info) {
+static void destroy(rc_ctx *c, uint32_t obj, uint32_t info, int may_throw) {
   uint32_t f = info ? ld(info + 4) : 0;
   if (!f) return;
-  uint32_t esp = inner_begin(c, 0);
+  uint32_t esp = may_throw ? 0 : inner_begin(c, 0, 1);
   rc32_call(c, f, 0, 0, obj, 0, 0);
-  inner_end(c, esp);
+  if (esp) inner_end(c, esp);
 }
 
 // Handler h (of try block t) takes the exception: does not return
@@ -225,7 +230,7 @@ static void catch_it(rc_ctx *c, uint32_t rec, const exc *e, uint32_t frame, uint
   st(frame - 4, w[G_ESP]);  // the esp the function goes on with: a body with a try block of its own has put its own there
   set_fs0(c, target);
   guard_top = w[G_PREV];
-  if (e->cxx && !held(e->obj, guard_top)) destroy(c, e->obj, e->info);
+  if (e->cxx && !held(e->obj, guard_top)) destroy(c, e->obj, e->info, 1);
   c->r[0] = to;
   c->r[5] = frame + 12;
   c->r[4] = w[G_ESP];
@@ -261,10 +266,12 @@ static void cxx_frame(rc_ctx *c, uint32_t rec, uint32_t frame, uint32_t fi, int 
 
 // The handlers: cdecl int(record, node, context, dispatcher); 1 is ExceptionContinueSearch
 static void x_frame_handler(rc_ctx *c) {  // the FuncInfo in eax
-  uint32_t fi = (uint32_t)c->r[0], esp = (uint32_t)c->r[4], frame = arg(c, 1);
+  uint32_t fi = (uint32_t)c->r[0], frame = arg(c, 1);
+  uint64_t keep[8];
+  memcpy(keep, c->r, sizeof keep);
   if ((ld(fi) & 0x1fffffff) - MAGIC1 > 2) rc_fail("w32: no FuncInfo", fi);
   cxx_frame(c, arg(c, 0), frame, fi, -1, frame);
-  c->r[4] = esp;
+  memcpy(c->r, keep, sizeof keep);
   done(c, 1, 0);
 }
 static void guard_handler(rc_ctx *c) {  // (a host cell: the return address is taken already)
@@ -274,7 +281,7 @@ static void guard_handler(rc_ctx *c) {  // (a host cell: the return address is t
     uint32_t obj = ld(g + 4 * G_OBJ);
     guard_top = ld(g + 4 * G_PREV);
     st(ld(g + 4 * G_FRAME) - 4, ld(g + 4 * G_ESP));
-    if (obj && !(e.cxx && e.obj == obj) && !held(obj, guard_top)) destroy(c, obj, ld(g + 4 * G_THROW));
+    if (obj && !(e.cxx && e.obj == obj) && !held(obj, guard_top)) destroy(c, obj, ld(g + 4 * G_THROW), 0);
   } else {
     cxx_frame(c, rec, ld(g + 4 * G_FRAME), ld(g + 4 * G_INFO), (int)ld(g + 4 * G_TRY), g);
   }
@@ -309,6 +316,8 @@ static void x_except4(rc_ctx *c) {
   uint32_t esp = (uint32_t)c->r[4], rec = arg(c, 2), node = arg(c, 3), tab = ld(node + 8) ^ ld(arg(c, 0));
   exc e = exc_of(rec);
   uint32_t verdict = 1;
+  uint64_t keep[8];
+  memcpy(keep, c->r, sizeof keep);
   if (e.flags & UNWINDING) {
     seh_unwind(c, node, tab, 0xfffffffeu);
   } else {
@@ -326,7 +335,7 @@ static void x_except4(rc_ctx *c) {
         break;
       }
       if (!v) continue;
-      if (e.cxx) destroy(c, e.obj, e.info);
+      if (e.cxx) destroy(c, e.obj, e.info, 0);
       rc32_unwind(c, node, rec, 0);
       seh_unwind(c, node, tab, l);
       st(node + 12, ld(r));
@@ -335,7 +344,7 @@ static void x_except4(rc_ctx *c) {
       rc32_resume(c, ld(r + 8));
     }
   }
-  c->r[4] = esp;
+  memcpy(c->r, keep, sizeof keep);
   done(c, verdict, 0);
 }
 
@@ -345,6 +354,7 @@ static void x_setjmp3(rc_ctx *c) {  // (jmp_buf, count, the unwinder, the level,
   uint32_t b = arg(c, 0), n = arg(c, 1), node = fs0(c);
   uint32_t w[J_DATA] = {(uint32_t)c->r[5], (uint32_t)c->r[3], (uint32_t)c->r[7], (uint32_t)c->r[6], (uint32_t)c->r[4],
                         ld((uint32_t)c->r[4]), node, node == 0xffffffffu ? node : ld(node + 12), 0x56433230u, 0};
+  if (node == 0xffffffffu) n = 0;  // no frame to unwind: what the caller says of it isn't kept
   if (n) w[J_UNWIND] = arg(c, 2);
   if (n > 1) w[J_LEVEL] = arg(c, 3);
   memcpy(RC32_H(b), w, sizeof w);
@@ -398,7 +408,7 @@ static void make(rc_ctx *c, uint32_t text, int own, int nargs) {
   W32_CRT_IN();
   st(o, exception_table);
   st(o + 4, own ? copy_text(text) : text);
-  st(o + 8, own && text);
+  st(o + 8, own && ld(o + 4));  // (no memory: no text and nothing to give back)
   W32_CRT_OUT();
   done(c, o, nargs);
 }
@@ -416,9 +426,8 @@ static void x_exc_end(rc_ctx *c) {
   if (*(uint8_t *)RC32_H(o + 8)) w32_heap_free(ld(o + 4));
   done(c, (uint32_t)c->r[0], 0);
 }
+static uint32_t unknown;  // the text of an exception without one
 static void x_exc_what(rc_ctx *c) {
-  static uint32_t unknown;
-  if (!unknown) unknown = w32_gstr("Unknown exception");
   uint32_t t = ld((uint32_t)c->r[1] + 4);
   done(c, t ? t : unknown, 0);
 }
@@ -503,7 +512,8 @@ PURE(cast, "__RTDynamicCast", 0) {
 static void x_xcpt(rc_ctx *c) {
   static rc_fn system;
   uint32_t code = arg(c, 0), a = arg(c, 1), esp = (uint32_t)c->r[4];
-  if (code == 0xc0000005u || code == 0xc000001du || code == 0xc0000096u || code - 0xc000008du < 7) {
+  if (code == 0xc0000005u || code == 0xc000001du || code == 0xc0000096u || code - 0xc000008du < 7 ||
+      code - 0xc00002b4u < 2) {
     translated("_XcptFilter")(c);
     return;
   }
@@ -545,6 +555,7 @@ int w32_crteh_register(void) {
     fprintf(stderr, "lp: LP_NATIVE_EH=check: msvcr100's casts and types run beside the native ones\n");
   guard_cell = w32_proc_cell("catch guard", guard_handler);
   inner_cell = w32_proc_cell("destructors' guard", inner_handler);
+  unknown = w32_gstr("Unknown exception");
   int n = 0;
   for (size_t k = 0; k < sizeof fns / sizeof fns[0]; k++)
     if (rc32_image_export(rc32_image_base("msvcr100.dll"), fns[k].name))  // (Wine's has the names that are asked for)

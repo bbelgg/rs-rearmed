@@ -59,7 +59,9 @@ NATIVE = ("files", "C++ exceptions", "structured exceptions", "C++ exceptions, m
 # pair_cases_eh.h, ends: how the probe ended, what it said, and what the Windows layer was told
 ABORT = {"ms": (-11, "", ["UnhandledExceptionFilter: exception 0x40000015"]), "wine": (3, "", [])}
 ENDS = {1: ABORT, 2: (-6, "", ["unhandled exception 0xe06d7363"]), 3: ABORT, 4: ABORT,
-        5: (0, "a jump out of a destructor 11, uncaught 0", [])}
+        5: (0, "a jump out of a destructor 11, uncaught 0", []), 6: ABORT, 7: (0, "caught\n  0x2 went on", []),
+        8: (0, "the object's end throws\n  no", []), 9: ABORT, 10: ABORT, 11: ABORT, 12: ABORT,
+        13: (0, "0x2 went on", [])}
 
 
 def fail(what):
@@ -286,7 +288,7 @@ def main():
         print("a pure virtual call: no message box with R6025, or no end (%d):\n%s" % (code, log[-2000:]))
     # an exception that nothing may take: the end that Microsoft's pair makes of it, native over either pair. (Wine's alone
     # lets some of them go by)
-    for k in range(1, 6) if dll else ():
+    for k in range(1, 14) if dll else ():
         for native in ([], ["-native"]):
             code, text, log = start([probe, folder, dll, "-ends", str(k), *native], os.path.join(out, "ends"))
             said = (code, text.strip(), re.findall(r"unhandled exception 0x\w+|UnhandledExceptionFilter: exception 0x\w+", log))

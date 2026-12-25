@@ -143,7 +143,7 @@ The rows marked "below" check this:
   many files each of four threads opens; `FILE_ONE`: one file's calls, each; `FILE_BENCH=1`: times).
   - It asks for what the game imports: memory, files, texts and locales, start-up, threads, streams. `pair_cases.cpp` adds
     C++ as the game has it: exceptions, `__try`, `setjmp`, run-time types and streams, also on eight threads at once.
-    `pair_cases_eh.h` has the harder part of the exceptions and casts, and five ways to end a program by one. What the
+    `pair_cases_eh.h` has the harder part of the exceptions and casts, and 13 exceptions that end a program or nearly do. What the
     native functions make of these is compared with Microsoft's lines over Wine's pair too (not released).
   - Each line it prints is compared with `pair_answers.txt`, which was recorded once from a user's copy of Microsoft's pair.
     A line that starts with `wine:` or `ms:` is a known difference.

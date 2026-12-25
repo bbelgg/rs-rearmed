@@ -120,7 +120,7 @@ NOINLINE static void by_reference_alone() {
 
 // The word of the frame that says how far the function is: in a handler, and where the function goes on after it
 NOINLINE static int states(int k) {
-  volatile int *state = (volatile int *)__builtin_frame_address(0) - 4;  // (below ebp: ebx, edi, esi, then the frame's own)
+  volatile int *state = *(int *__attribute__((address_space(257))) *)0 + 2;  // (fs:0, this function's by now)
   int in = 0, after = 0, out = 0;
   try {
     Counted a(1);
@@ -275,6 +275,35 @@ NOINLINE static int except_in_catch() {  // a structured exception handled while
   catch (Counted &o) { int r = trying(0xe0001001u) + trying(0xe0001002u); return r * 100 + which() + o.v; }
 }
 
+// A raised exception at a "catch (...)" that takes those too, as Visual C++ writes one with /EHa. clang writes the other
+// kind here, so the function's own tables are changed: its handler begins with a move of their address into eax
+NOINLINE static int taken_by_any(DWORD code, int async) {
+  char **node = *(char **__attribute__((address_space(257))) *)0;  // (fs:0, this function's by now)
+  int *info = *(int **)(node[1] + 1);
+  info[8] = !async;                                // of C++ exceptions alone
+  ((int **)((int *)info[4])[4])[0] = (int *)(async ? 0 : 0x40);  // the first word of the first handler
+  try { Counted c(1); raises(code); } catch (...) { return 1; }
+  return 0;
+}
+NOINLINE static int at_any(DWORD code, int async) { __try { return taken_by_any(code, async); } __except (1) { return 2; } }
+// Members that raise a structured exception: the copy for a handler, the end of the caught object, one that is unwound
+static void throw_bad();
+struct Breaks {
+  int k;
+  Breaks(int n) : k(n) {}
+  Breaks(const Breaks &o) noexcept(false) : k(0) { if (o.k == 1) raises(0xe0007001u); }
+  ~Breaks() noexcept(false) { if (k == 2) raises(0xe0007002u); }
+};
+NOINLINE static void broken(int k) {
+  if (k == 1) try { throw Breaks(1); } catch (Breaks b) { say("  no"); }
+  if (k == 2) try { throw Breaks(2); } catch (Breaks &b) { say("  caught"); }
+  if (k == 3) try { Breaks b(2); throw 1; } catch (int) { say("  no"); }
+  if (k == 4) try { throw Breaks(2); } catch (Breaks &b) { throw 1; }
+  if (k == 5) throw Breaks(2);
+  if (k == 6) throw_bad();
+}
+NOINLINE static int breaks(int k) { __try { broken(k); return 0; } __except (1) { return _exception_code() & 15; } }
+
 // --- jumps ------------------------------------------------------------------------------------------------------------
 static int back[16];
 NOINLINE static void out_of_catch(int k) {
@@ -373,6 +402,12 @@ NOINLINE static void more_exceptions() {
   say("a __except takes the object, %d %d %d alive", object_at_except(10), object_at_except(8), object_at_except(3));
   say("and one thrown again, %d alive, %d after it", rethrown_to_except(), alive);
   say("structured ones in a handler %d, %d alive", except_in_catch(), alive);
+  static const DWORD codes[] = {0xe0001234u, 0x80000003u, 0x80000004u, 0xc0000005u, 0xc0000094u, 0xe06d7363u, 0x80000026u};
+  for (int k = 0; k < 7; k++) {
+    int any = at_any(codes[k], 1), cxx = at_any(codes[k], 0);
+    say("  0x%x at a catch (...): %d %d, %d alive", (unsigned)codes[k], any, cxx, alive);
+  }
+  alive = 0;  // (what a frame of C++ exceptions alone has is left as it is)
   for (int k = 0; k < 3; k++) { int v = jumped(k); say("a jump %d, %d alive, uncaught %d", v, alive, (int)std::uncaught_exception()); }
   alive = 0;
   say("a jump that tells the frame %d", with_an_unwinder());
@@ -387,6 +422,7 @@ NOINLINE static void throwing_buffers() {
 
 // --- what ends a program ----------------------------------------------------------------------------------------------
 struct Bad { int k; Bad(int n) : k(n) {} Bad(const Bad &) noexcept(false) { throw 1; } ~Bad() noexcept(false) { if (k == 1) throw 2; } };
+NOINLINE static void throw_bad() { throw Bad(1); }
 static volatile int one = 1;  // (known to the compiler, it takes the handler away)
 NOINLINE static void ends(int k) {
   try {
@@ -396,6 +432,12 @@ NOINLINE static void ends(int k) {
     if (k == 3) try { throw Bad(0); } catch (Bad b) { say("  no"); }  // the copy for the handler can't be made
   } catch (...) { say("  caught"); }
   if (k == 4) { int v = jumped(3); say("a jump out of a destructor %d, uncaught %d", v, (int)std::uncaught_exception()); }
+  if (k == 7) try { try { throw Bad(1); } catch (Bad &b) { say("  the object's end throws"); } } catch (...) { say("  no"); }
+  if (k == 8) try { try { throw Bad(1); } catch (Bad &b) { throw 5; } } catch (...) { say("  no"); }
+  // by a structured one: the copy, the object's end, the same where the handler is left by an exception, where a __except
+  // takes the object, and there by a C++ one; and a destructor's while another exception passes
+  static const int which[] = {1, 2, 0, 0, 4, 5, 6, 3};
+  if (k >= 5 && which[k - 5]) say("  0x%x went on", breaks(which[k - 5]));
 }
 
 // --- casts ------------------------------------------------------------------------------------------------------------

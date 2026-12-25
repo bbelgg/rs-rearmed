@@ -950,7 +950,8 @@ extern "C" __declspec(dllexport) void __cdecl pair_cases(int k) {
     case 8: more_casts(); break;
     case 9: refused(); break;
     case 10: throwing_buffers(); break;
-    case 11: case 12: case 13: case 14: case 15: ends(k - 11); break;
+    case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18: case 19:
+    case 20: case 21: case 22: case 23: ends(k - 11); break;
   }
 }
 extern "C" int __stdcall start(void *, unsigned long, void *) { return 1; }

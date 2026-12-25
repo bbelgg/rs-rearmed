@@ -1,6 +1,7 @@
 // pair_probe's part for msvcr100's native exceptions and types (win-x86/shims/win32_crteh.c) against the translated
 // exports they replace, where a call can be made both ways: std::exception's members, on the same bytes, with objects that
-// one side made and the other copies, reads and ends; type_info's comparisons, over made-up names; and what setjmp writes.
+// one side made and the other copies, reads and ends; type_info's comparisons, over made-up names; what setjmp
+// writes; and what the handlers of frames keep of their caller's registers.
 // What runs a program's own code (throwing, catching, casting) is compared by what the program says (pair_cases_eh.h).
 // -bench: ns for each kind of work of pair_cases.cpp, in the run it is given to.
 #include <stdio.h>
@@ -128,6 +129,86 @@ static void rest(rc_ctx *c) {
   }
 }
 
+// _XcptFilter with signal's handlers in place: SIG_IGN answers without a call
+static void signals(rc_ctx *c) {
+  static const uint32_t codes[] = {0xc0000005u, 0xc000001du, 0xc0000096u, 0xc0000094u, 0xc000008cu, 0xc000008du, 0xc000008eu,
+                                   0xc000008fu, 0xc0000090u, 0xc0000091u, 0xc0000092u, 0xc0000093u, 0xc0000095u, 0xc00002b4u,
+                                   0xc00002b5u, 0xe06d7363u, 0x80000003u};
+  static const uint32_t sigs[] = {4, 8, 11};
+  uint32_t r = w32_heap_alloc(96), p = w32_heap_alloc(8), sig = rc32_image_export(rc32_image_base("msvcr100.dll"), "signal");
+  w32_wr32(p, r);
+  for (int k = 0; k < 17; k++)
+    for (int by = 0, a[2]; by < 2; by++) {
+      for (int s = 0; s < 3; s++) w32_guest_call(c, sig, W32_CDECL, 0, (uint32_t[]){sigs[s], 1}, 2, 0);
+      w32_wr32(r, codes[k]);
+      a[by] = (int)run(c, by, FILTER, 0, codes[k], p);
+      if (by && a[0] != a[1]) FAIL("_XcptFilter of 0x%x with a handler: %d, not %d", codes[k], a[1], a[0]);
+    }
+  for (int s = 0; s < 3; s++) w32_guest_call(c, sig, W32_CDECL, 0, (uint32_t[]){sigs[s], 0}, 2, 0);
+}
+
+// What setjmp writes, with every number of words after its first; in a frame of the chain and with an empty chain
+static void set_jumps(rc_ctx *c, rc_fn both[2]) {
+  uint32_t b = w32_heap_alloc(64), was = w32_rd32(c->fs + RC32_TEB_SEH), esp = (uint32_t)c->r[4], node = w32_heap_alloc(16);
+  uint32_t said[2][16];
+  for (uint32_t k = 0; k < 4; k++) w32_wr32(node + 4 * k, 0x100 + k);
+  for (int chain = 0; chain < 2; chain++)
+    for (uint32_t n = 0; n < 10; n++, calls++) {
+      if (n == 1) continue;  // (an unwinder without a level, as no compiler asks: Microsoft's reads the level behind it)
+      for (int by = 0; by < 2; by++) {
+        uint32_t sp = esp - 128;
+        memset(H(b), 0xa5, 64);
+        w32_wr32(sp, SENT), w32_wr32(sp + 4, b), w32_wr32(sp + 8, n);
+        for (uint32_t k = 0; k < 10; k++) w32_wr32(sp + 12 + 4 * k, 0x7000 + k);
+        w32_wr32(c->fs + RC32_TEB_SEH, chain ? node : 0xffffffffu);
+        c->r[4] = sp, c->r[3] = 0x33, c->r[5] = 0x55, c->r[6] = 0x66, c->r[7] = 0x77;
+        both[by](c);
+        if (c->ret_to != SENT || (uint32_t)c->r[4] != sp + 4 || (uint32_t)c->r[0]) FAIL("_setjmp3 comes back otherwise");
+        memcpy(said[by], H(b), 64);
+      }
+      for (int k = 0; k < 16; k++)
+        if (said[0][k] != said[1][k])
+          FAIL("_setjmp3 with %u words, %s chain: word %d is 0x%x, not 0x%x", n, chain ? "a" : "no", k, said[1][k],
+               said[0][k]);
+    }
+  w32_wr32(c->fs + RC32_TEB_SEH, was);
+  c->r[4] = esp;
+}
+
+// The handlers called as the dispatcher does, with a filter that refuses, a __finally and a destructor to run: what a
+// function has to keep of its caller's registers
+static void handlers(rc_ctx *c, rc_fn except4[2], rc_fn frame[2]) {
+  uint32_t base = rc32_image_base("msvcr100.dll"), esp = (uint32_t)c->r[4], m = w32_heap_alloc(512);
+  uint32_t zero = rc32_image_export(base, "__uncaught_exception"), nothing = rc32_image_export(base, "_crt_debugger_hook");
+  uint32_t rec = m, node = m + 128, tab = m + 192, cookie = m + 256, fi = m + 272, map = m + 320;
+  uint32_t was = w32_rd32(c->fs + RC32_TEB_SEH);
+  for (int kind = 0; kind < 4; kind++)  // 0, 1: __except's, searching and unwinding; 2, 3: C++'s
+    for (int by = 0; by < 2; by++, calls++) {
+      memset(H(m), 0, 512);
+      w32_wr32(rec, 0xe0001111u), w32_wr32(rec + 4, kind & 1 ? 2 : 0);
+      w32_wr32(cookie, 0x1234567u);
+      w32_wr32(node, was), w32_wr32(node + 8, kind < 2 ? tab ^ 0x1234567u : 0), w32_wr32(node + 12, 0);
+      uint32_t t[7] = {0xfffffffeu, 0, 0xffffffe0u, 0, 0xfffffffeu, kind ? 0 : zero, zero};
+      memcpy(H(tab), t, sizeof t);
+      w32_wr32(fi, 0x19930522u), w32_wr32(fi + 4, 1), w32_wr32(fi + 8, map);
+      w32_wr32(map, 0xffffffffu), w32_wr32(map + 4, zero);
+      uint32_t sp = esp - 64, a[7] = {SENT, cookie, nothing, rec, node, m + 384, m + 400};
+      uint32_t b[5] = {SENT, rec, node, m + 384, m + 400};
+      if (kind < 2) memcpy(H(sp), a, sizeof a);
+      else memcpy(H(sp), b, sizeof b);
+      c->r[4] = sp, c->r[0] = fi, c->r[3] = 0x33, c->r[5] = 0x55, c->r[6] = 0x66, c->r[7] = 0x77;
+      (kind < 2 ? except4 : frame)[by](c);
+      if (c->ret_to != SENT || (uint32_t)c->r[4] != sp + 4 || (uint32_t)c->r[0] != 1)
+        FAIL("handler %d by side %d: another answer, 0x%x", kind, by, (uint32_t)c->r[0]);
+      if (c->r[3] != 0x33 || c->r[5] != 0x55 || c->r[6] != 0x66 || c->r[7] != 0x77)
+        FAIL("handler %d by side %d changed a register it has to keep", kind, by);
+      if (kind == 1 && w32_rd32(node + 12) != 0xfffffffeu) FAIL("the level after unwinding, side %d", by);
+      if (kind == 3 && w32_rd32(node + 8) != 0xffffffffu) FAIL("the state after unwinding, side %d", by);
+      w32_wr32(c->fs + RC32_TEB_SEH, was);
+    }
+  c->r[4] = esp;
+}
+
 int crt_eh_probe(rc_ctx *c) {
   uint32_t base = rc32_image_base("msvcr100.dll");
   uint64_t r[8];
@@ -137,8 +218,13 @@ int crt_eh_probe(rc_ctx *c) {
     if (side[0][k] == side[1][k]) return FAIL("%s is not overridden (LP_NATIVE_EH)", names[k]), 1;
   }
   memcpy(r, c->r, sizeof r);
-  objects(c), types(c), rest(c);
+  objects(c), types(c), rest(c), signals(c);
+  static const char *const more[3] = {"_setjmp3", "_except_handler4_common", "__CxxFrameHandler"};
+  rc_fn of[3][2];
+  for (int k = 0; k < 3; k++)
+    of[k][0] = rc32_image_translated("msvcr100.dll", more[k]), of[k][1] = rc32_lookup(rc32_image_export(base, more[k]));
+  set_jumps(c, of[0]), handlers(c, of[1], of[2]);
   memcpy(c->r, r, sizeof r);
-  fprintf(stderr, "exceptions: %d functions by both sides, %ld calls: %ld wrong\n", NF, calls, wrong);
+  fprintf(stderr, "exceptions: %d functions by both sides, %ld calls: %ld wrong\n", NF + 3, calls, wrong);
   return wrong != 0;
 }

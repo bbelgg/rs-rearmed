@@ -661,7 +661,7 @@ image. The dispatcher under them, Windows' own part, is the recompiler's (`runti
 - **What still goes to the translated export**: a `dynamic_cast` of a reference that fails (it throws `std::bad_cast`), a
   type's name the first time it is asked for, and `_XcptFilter` for what `signal` knows. `terminate`, `abort`,
   `_purecall` and `_invoke_watson`, which end the program, are msvcr100's.
-- `pair.py` compares them, by some 190 lines that a test program says and five ways to end it. `LP_NATIVE_EH=0` turns
+- `pair.py` compares them, by some 200 lines that a test program says and 13 exceptions, most of which end it. `LP_NATIVE_EH=0` turns
   them off, and `=check` runs msvcr100's casts and comparisons of types beside them. On the Mac, iPhone and iPad they are
   off until somebody has played with them there.
 **Native streams** (`win-x86/shims/win32_crtstream.c`, not released). The game imports 48 names from msvcp100: the

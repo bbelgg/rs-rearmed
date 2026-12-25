@@ -829,3 +829,23 @@ mesh_primitive_count      # (mesh, part): how many triangles, lines or points
 mesh_hand_over            # (mesh, renderer): the mesh to the renderer, with its material
 scene_list_grow           # (list, where, &what): put in, in a larger block
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+mesh_textures_find        # (shader, call): a mesh's textures into the stages of its shader
+mesh_drawn                # (renderer, mesh): one mesh, drawn now
+batch_of_one              # data: the batch a single mesh is put into
+mesh_place_set            # (shader, call): a mesh's place, at the first pass
+renderer_place_set        # (place, renderer, to_direct3d): the matrix a mesh is drawn with
+scale_least               # data: a scale below this one changes the normals
+scale_most                # data: and one above this
+fog_depth_given           # data: every mesh's fog is the one below
+fog_given_depth           # data: its depth
+fog_given_colour          # data: its colour
+fog_range_given           # data: the fog goes by the two below, not by the camera
+fog_given_near            # data: where it begins
+fog_given_far             # data: where it ends
+shadow_map_of             # (shadows, mesh, which): the use of the one map a light has
+texture_clamps            # data: Direct3D's two numbers for each way a texture goes on past its sides
+texture_filters           # data: Direct3D's three numbers for each way it is made larger and smaller
+texture_renderer          # data: the renderer, as the stages have it
+shadow_makers             # data: the makers of shadows
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end

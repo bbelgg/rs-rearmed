@@ -380,7 +380,7 @@ The D3D9 tests use it, on both backends.
 
 ### Native drawing
 
-New, on Linux (`win-x86/shims/win32_draw.c`). Gamebryo's renderer hands each mesh's states, textures, constants and
+New, on Linux (`win-x86/shims/win32_draw.c`, and `win32_render.c` for what asks nothing of Direct3D). Gamebryo's renderer hands each mesh's states, textures, constants and
 vertices to Direct3D. In a song, those functions of the engine and the layer below them took two fifths of the game
 thread's time. These are native now, and call the layer's functions where the engine calls the device's methods:
 
@@ -390,15 +390,23 @@ thread's time. These are native now, and call the layer's functions where the en
 | `properties_set`, `state_group_set` | the states of a mesh's properties, and a shader's or a pass's own | the same |
 | `pass_textures_set` | a pass's textures, stage and sampler states | the same, and looking at each of 47 states a stage for the few it has |
 | `pass_programs_set`, `constants_set` | the two programs and their constants | the camera's and the mesh's matrices: each product is made once, not for every constant that wants it |
+| `vertex_constant_set`, `pixel_constant_set` | one constant of floats, for the engine's functions that still work one out | a copy through Windows' `memcpy_s` |
 | `constants_send` | the constants gathered for a draw, to Direct3D | the calls |
+| `mesh_drawn` | one mesh, put into a batch of its own: what is seen is drawn so, mesh by mesh | the calls through tables |
+| `mesh_textures_find` | which of a mesh's or its lights' textures each stage of a shader samples, looked up for every mesh | two calls of Windows and two locked instructions a stage, by which the engine counted itself in and out of it |
+| `mesh_place_set`, `renderer_place_set` | the matrix of a mesh's place, and two directions turned into the mesh's own | the x87's stack; the sums are the same, in double precision |
 | `mesh_streams_set` | the vertices and indices, written to their buffers when they have changed | one of two copies: the bytes go from the mesh to OpenGL, not through the buffer's copy in the game's memory. And the vertices that no draw reads (below) |
 
 - They read and write the engine's own records as the originals do, and ask Direct3D for the same in the same order. A
   matrix product is still D3DX's.
+- Of the constants that the engine knows by a number, the matrices of the camera and the mesh are native, and the rows of
+  four floats: the material, the camera's place, the fog. A mesh's bones, its lights, the matrices of its textures and the
+  times are the original's.
 - They ask for the records of several objects at once, before they read them. Waiting for the game's data in memory was
   the largest part of the thread's time.
 - A shader class with a method of its own gets that one called. Whatever a native function doesn't know goes to the
-  original: a texture that isn't made yet, a light, a buffer that is locked.
+  original: a texture that isn't made yet, a light's constant, a buffer that is locked, a texture that a light casts by a
+  matrix of its own.
 - None of them is a hook point. A mod that puts its own method into the device's table wouldn't see these calls. No mod
   is known to do that.
 - **Only the vertices that the draws read are copied.** From the start through 45 s of a song, the game sent 23.9 GB of

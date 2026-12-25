@@ -1885,3 +1885,23 @@ scene_entry_new            unsupported  not looked for: the native scene is Lear
 scene_node_new             unsupported  not looked for: the native scene is Learn & Play's
 scene_list_grow            unsupported  not looked for: the native scene is Learn & Play's
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+mesh_textures_find         unsupported  not looked for: the native drawing is Learn & Play's
+mesh_drawn                 unsupported  not looked for: the native drawing is Learn & Play's
+batch_of_one               unsupported  not looked for: the native drawing is Learn & Play's
+mesh_place_set             unsupported  not looked for: the native drawing is Learn & Play's
+renderer_place_set         unsupported  not looked for: the native drawing is Learn & Play's
+scale_least                unsupported  not looked for: the native drawing is Learn & Play's
+scale_most                 unsupported  not looked for: the native drawing is Learn & Play's
+fog_depth_given            unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_depth            unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_colour           unsupported  not looked for: the native drawing is Learn & Play's
+fog_range_given            unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_near             unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_far              unsupported  not looked for: the native drawing is Learn & Play's
+shadow_map_of              unsupported  not looked for: the native drawing is Learn & Play's
+texture_clamps             unsupported  not looked for: the native drawing is Learn & Play's
+texture_filters            unsupported  not looked for: the native drawing is Learn & Play's
+texture_renderer           unsupported  not looked for: the native drawing is Learn & Play's
+shadow_makers              unsupported  not looked for: the native drawing is Learn & Play's
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end

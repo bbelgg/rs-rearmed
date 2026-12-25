@@ -518,7 +518,7 @@ RULES = {
     # (the native drawing, on the D3D9 layer's own functions; win-x86/test/draw_compare.sh holds it to the game's own,
     # by hand, as it takes an install's build of the game)
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "lp.d3d9", "linux"])
-       for f in ("win32_draw.c", "win32_draw.h")},
+       for f in ("win32_draw.c", "win32_draw.h", "win32_render.c", "win32_render.h")},
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
     # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and

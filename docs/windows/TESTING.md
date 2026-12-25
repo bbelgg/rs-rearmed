@@ -73,6 +73,7 @@ The rows marked "below" check this:
   - Some streams have no buffer yet. The engine makes it, with the test's allocator and device.
   - The made-up values have NaNs, infinities and denormals. Streams and buffers are shared, meshes come twice in a
     batch, stores are too small, and some shaders have methods of their own.
+  - `ONLY=NAME` has one of the functions compared alone, and `TIME=1` says how long each takes instead.
   - It needs a translation that has these functions both ways
     (`tools/targets/names/overrides/win32.list`), so one made by this version.
 - **Kernel32 and input.**

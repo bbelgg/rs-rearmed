@@ -27,6 +27,7 @@
 #include "rc_abi.h"
 #include "win32_draw.h"
 #include "win32_native.h"
+#include "win32_render.h"
 #include "win32_shims.h"
 
 w32_native w32_native_draw = {"LP_NATIVE_DRAW", "drawing", -1};
@@ -47,7 +48,8 @@ static inline void ahead(uint32_t g) { __builtin_prefetch(RC32_H(g)); }
 // D3D9W_ names). A buffer's fill is noted as the Lock and the Unlock the engine makes of it, with the bytes that have
 // to be there after it.
 enum { MOST = 1024 };
-enum { EXACT, NOT_ABOVE, NOT_BELOW, IF_ALL };  // how what is there afterwards has to compare with what was planned
+// How what is there afterwards has to compare with what was planned
+enum { EXACT, NOT_ABOVE, NOT_BELOW, IF_ALL, A_FLOAT };
 enum { LOST = 1, MORE_ASKED = 2, MORE_CONSTANTS = 4 };  // what a plan leaves open: all of it; what else is asked for at
                                                         // the end; other constants
 typedef struct {
@@ -102,6 +104,12 @@ static uint64_t bytes_of(const void *data, uint32_t size) {
   uint64_t h = size;
   for (uint32_t k = 0; k < size; k++) h = (h ^ ((const uint8_t *)data)[k]) * 0x100000001b3ull;
   return h;
+}
+// The same of floats: one that is no number is as good as another
+static uint64_t floats_of(const uint32_t *data, uint32_t n) {
+  uint32_t v[16];
+  for (uint32_t k = 0; k < n; k++) v[k] = (data[k] & 0x7fffffff) > 0x7f800000 ? 0x7fc00000 : data[k];
+  return bytes_of(v, 4 * n);
 }
 static __attribute__((noinline)) void note(plan *p, uint32_t what, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
                                            const void *data, uint32_t size) {
@@ -301,14 +309,16 @@ static inline uint64_t map_which(uint32_t map, const map_part *t, uint32_t n) {
 }
 
 // Direct3D's texture for the engine's, whether it has smaller ones of itself (MIPS) and whether its size is no power of
-// two (ODD): the engine's texture manager's answer. One that Direct3D doesn't have yet, one drawn into and one that
-// another thread may be making go to the engine's own.
+// two (ODD): the engine's texture manager's answer. One that Direct3D doesn't have yet, one that sees to itself before
+// each use and one that another thread may be making go to the engine's own.
 static uint32_t d3d_texture(run *r, uint32_t tex, int *mips, int *odd) {
   uint32_t renderer = rd(RC_ADDR(renderer)), manager = rd(renderer + RC_OFF(renderer_textures)),
            data = rd(tex + RC_OFF(texture_data));
   uint32_t lock = renderer + RC_OFF(renderer_texture_lock);
   if (data && is(manager, RC_SLOT(texture_ready), RC_ADDR(texture_ready)) &&
-      !(rd8(data + RC_OFF(texture_data_flags)) & 1) && w32_cs_try(r->c, lock)) {
+      (!(rd8(data + RC_OFF(texture_data_flags)) & 1) ||
+       (rd8(tex + RC_OFF(texture_settled)) && rd(data + RC_OFF(texture_data_d3d)))) &&
+      w32_cs_try(r->c, lock)) {
     uint32_t h = rd(data + RC_OFF(texture_data_size)), w = rd(data + RC_OFF(texture_data_size) + 4);
     w32_cs_leave(lock);
     *odd = !w || (w & (w - 1)) || !h || (h & (h - 1));
@@ -416,7 +426,7 @@ static int store_put(run *r, uint32_t store, int ps, uint32_t k, const uint32_t 
   if (k + n > rd(t.most)) return 0;
   uint32_t at = rd(t.data) + 16 * k;
   if (r->p) {
-    for (uint32_t j = 0; j < 4 * n; j++) plan_write(r->p, at + 4 * j, rows[j], 4, EXACT);
+    for (uint32_t j = 0; j < 4 * n; j++) plan_write(r->p, at + 4 * j, rows[j], 4, A_FLOAT);
     if (plan_read(r->p, t.from, 4) > k) plan_write(r->p, t.from, k, 4, NOT_ABOVE);
     if (plan_read(r->p, t.to, 4) < k + n) plan_write(r->p, t.to, k + n, 4, NOT_BELOW);
     return 1;
@@ -469,6 +479,17 @@ static int matrix_put(run *r, const program *s, uint32_t e, const uint32_t *m, i
     m = t;
   }
   return store_put(r, s->store, s->ps, rd(e + RC_OFF(constant_at)), m, n);
+}
+// A constant that the engine's own code has the value of (a light's, a shader's of a class of its own): the rows the
+// program has for it, from VALUE or, without one, as the program came with it. 0: for the engine's own
+static int constant_put(run *r, uint32_t shader, uint32_t e, uint32_t value) {
+  const program s = program_of(shader);
+  const uint32_t type = type_of(e);
+  if (!s.known || !rd8(e + RC_OFF(constant_found)) ||
+      !((type >= TYPE_FLOAT && type <= TYPE_FLOAT4) || type == TYPE_COLOUR))
+    return 0;
+  if (!value) value = rd(e + RC_OFF(constant_value));
+  return store_put(r, s.store, s.ps, rd(e + RC_OFF(constant_at)), RC32_H(value), rd(e + RC_OFF(constant_rows)));
 }
 
 // A value of N floats, 1 to 4, as a row, laid out where the engine lays it out: one float four times, two twice, three
@@ -548,6 +569,93 @@ static const uint32_t *matrix(run *r, uint32_t renderer, uint32_t which) {
   memcpy(k->out, RC32_H(b ? m + 128 : m), 64);
   k->made = 1;
   return k->out;
+}
+
+// The engine's other values by number that are a row of four floats and simple to come by: the mesh's material, the
+// camera's place, the fog. (The matrices of its textures, its bones and lights, and the times are the engine's own to
+// make.) 0: not one of these; NONE: the mesh hasn't got it, and the constant stays as it is
+enum { NONE = -1 };
+static inline float float_at(uint32_t g) {
+  float f;
+  memcpy(&f, RC32_H(g), 4);
+  return f;
+}
+static int named_row(uint32_t call, uint32_t values, uint32_t which, float v[4]) {
+  enum {
+    DIFFUSE = 0x49, AMBIENT, SPECULAR, EMISSIVE, SHINE, CAMERA_AT, CAMERA_LOOKS,
+    FOG_SCALE = 0x64, FOG_RANGE, FOG_COLOUR, TEXTURE_COLOUR, OWN_ROW = 0x77
+  };
+  const uint32_t props = rd(call + RC_OFF(draw_properties));
+  uint32_t from;
+  switch (which) {
+    case DIFFUSE:
+    case AMBIENT:
+    case SPECULAR:
+    case EMISSIVE: {
+      static const uint8_t colours[4] = {1, 0, 2, 3};
+      const uint32_t m = rd(props + RC_OFF(props_material));
+      if (!m) return NONE;
+      from = m + RC_OFF(material_colours) + 12 * colours[which - DIFFUSE];
+      for (uint32_t k = 0; k < 3; k++) v[k] = float_at(from + 4 * k);
+      v[3] = float_at(m + RC_OFF(material_alpha));
+      return 1;
+    }
+    case SHINE:
+      if (!(from = rd(props + RC_OFF(props_material)))) return NONE;
+      v[0] = v[1] = v[2] = v[3] = float_at(from + RC_OFF(material_shine));
+      return 1;
+    case CAMERA_AT:
+    case CAMERA_LOOKS:
+      from = rd(values + RC_OFF(values_renderer)) + RC_OFF(renderer_camera) + (which == CAMERA_AT ? 48 : 32);
+      break;
+    case FOG_SCALE:
+    case FOG_RANGE: {
+      const uint32_t camera = rd(values + RC_OFF(values_camera));
+      const float depth = rd8(RC_ADDR(fog_depth_given)) ? float_at(RC_ADDR(fog_given_depth))
+                                                        : float_at(rd(props + RC_OFF(props_fog)) + RC_OFF(fog_depth));
+      float near = float_at(camera + RC_OFF(camera_near)), far = float_at(camera + RC_OFF(camera_far));
+      if (which == FOG_SCALE) {
+        v[0] = v[1] = v[2] = v[3] = (float)(1 / (depth * ((double)far - near)));
+        return 1;
+      }
+      if (rd8(RC_ADDR(fog_range_given)))
+        near = float_at(RC_ADDR(fog_given_near)), far = float_at(RC_ADDR(fog_given_far));
+      const float all = (float)((double)far - near), deep = (float)((double)depth * all);
+      v[0] = (float)((double)far - deep);
+      v[1] = (float)((double)far + (double)deep * float_at(camera + RC_OFF(camera_most)));
+      v[2] = v[3] = 0;
+      return 1;
+    }
+    case FOG_COLOUR:
+      from = rd8(RC_ADDR(fog_depth_given)) ? (uint32_t)RC_ADDR(fog_given_colour)
+                                           : rd(props + RC_OFF(props_fog)) + RC_OFF(fog_colour);
+      break;
+    case TEXTURE_COLOUR: {
+      const uint32_t p = rd(props + RC_OFF(props_textures)), use = p ? rd(rd(p + RC_OFF(textures_list)) + 20) : 0;
+      v[0] = v[1] = v[2] = v[3] = 1;
+      if (!use) return 1;
+      from = use + RC_OFF(use_colour);
+      break;
+    }
+    case OWN_ROW: {
+      const uint32_t p = rd(props + RC_OFF(props_row));
+      v[0] = v[1] = v[2] = v[3] = 0;
+      if (!p || !(from = rd(p + RC_OFF(row_there)))) return 1;
+      break;
+    }
+    default: return 0;
+  }
+  for (uint32_t k = 0; k < 4; k++) v[k] = float_at(from + 4 * k);
+  return 1;
+}
+static int named_put(run *r, const program *s, uint32_t values, uint32_t call, uint32_t e, uint32_t which,
+                     uint32_t type) {
+  float v[4];
+  uint32_t row[4];
+  if (!((type >= TYPE_FLOAT && type <= TYPE_FLOAT4) || type == TYPE_COLOUR) || !s->known) return 0;
+  const int is = named_row(call, values, which, v);
+  memcpy(row, v, 16);
+  return is == NONE || (is && row_put(r, s, e, row));
 }
 
 // The entry of a mesh's own values with the name KEY: names are one object each, so a name is its address, and they are
@@ -630,6 +738,7 @@ static int constants(run *r, uint32_t values, uint32_t call, uint32_t shader, ui
           bad = !(which >= 1 && which <= 24 && (type == TYPE_MATRIX4 || type == TYPE_MATRIX3) && s.known &&
                   matrix_put(r, &s, e, matrix(r, rd(values + RC_OFF(values_renderer)), (which - 1) % 12 + 1),
                              which > 12)) &&
+                !named_put(r, &s, values, call, e, which, type) &&
                 by_engine(r, &was, values, RC_SLOT(values_named), args, 3);
           break;
         case KIND_MESHS_OWN: {
@@ -923,6 +1032,63 @@ static int streams_set(run *r, uint32_t call) {
   return 1;
 }
 
+// --- a mesh's place -----------------------------------------------------------------------------------------------
+// The matrix a mesh is drawn with, from its place in the world, T: a turn of nine floats, where it is and its scale. It
+// goes into the renderer's record, from where the constants take it, and to Direct3D for a pass without a vertex
+// shader. Two directions the renderer keeps are turned into the mesh's own as well. The sums are the engine's, which it
+// does on the x87 in double precision. 0: this is for the engine's own
+static inline void wr_float(run *r, uint32_t g, float f) {
+  uint32_t v;
+  memcpy(&v, &f, 4);
+  if (PLANNING(r)) plan_write(r->p, g, v, 4, A_FLOAT);
+  else w32_wr32(g, v);
+}
+static int place(run *r, uint32_t renderer, uint32_t t, int to_direct3d) {
+  float p[13], m[16], n[9], from[6], x[6];
+  const uint32_t at = renderer + RC_OFF(renderer_place), directions = renderer + RC_OFF(renderer_directions);
+  if (rd(renderer + RC_OFF(renderer_states)) != r->states ||
+      rd(renderer + RC_OFF(renderer_device)) != rd(r->states + RC_OFF(states_device)) ||
+      (t + sizeof p > directions && t < at + sizeof m))
+    return 0;
+  memcpy(p, RC32_H(t), sizeof p);
+  const float scale = p[12];
+  for (int k = 0; k < 9; k++) n[k] = (float)((double)p[k] * scale);
+  for (int k = 0; k < 3; k++) {
+    m[4 * k] = n[k], m[4 * k + 1] = n[k + 3], m[4 * k + 2] = n[k + 6], m[4 * k + 3] = 0;
+    m[12 + k] = p[9 + k];
+  }
+  m[15] = 1;
+  for (uint32_t k = 0; k < 16; k++) wr_float(r, at + 4 * k, m[k]);
+  if (to_direct3d) {
+    enum { THE_WORLD = 256 };
+    if (r->p) note(r->p, D3D9W_TRANSFORM, THE_WORLD, 0, 0, 0, 0, 0), r->p->asked[r->p->nasked - 1].bytes =
+                                                                         floats_of((const uint32_t *)(void *)m, 16);
+    else d3d9_dev_set_transform(r->d, THE_WORLD, m);
+  }
+  // a scale changes how long the normals are: then Direct3D makes them one long again
+  double least;
+  float most;
+  memcpy(&least, RC32_H(RC_ADDR(scale_least)), 8), memcpy(&most, RC32_H(RC_ADDR(scale_most)), 4);
+  int as_they_are = scale >= least && scale <= most && !rd8(r->states + RC_OFF(states_normals_long)) &&
+                    !rd8(r->states + RC_OFF(states_normals_long) + 1);
+  render_state(r, RS_NORMALIZENORMALS, !as_they_are);
+  memcpy(from, RC32_H(directions), sizeof from);
+  for (int k = 0; k < 2; k++) {
+    const double a = from[3 * k], b = from[3 * k + 1], c = from[3 * k + 2];
+    for (int j = 0; j < 3; j++) x[3 * k + j] = (float)(a * n[j] + b * n[3 + j] + c * n[6 + j]);
+  }
+  for (uint32_t k = 0; k < 6; k++) wr_float(r, renderer + RC_OFF(renderer_directions_here) + 4 * k, x[k]);
+  return 1;
+}
+// A shader's step for it: at the first pass of the shader alone
+static int shader_place(run *r, uint32_t shader, uint32_t call) {
+  if (rd(shader + RC_OFF(shader_pass_number))) return 1;
+  if (rd(shader + RC_OFF(shader_states)) != r->states) return 0;
+  if (rd(shader + RC_OFF(shader_renderer)) != rd(RC_ADDR(renderer))) return 0;
+  render_state(r, RS_VERTEXBLEND, rd(r->states + RC_OFF(states_blend_none)));
+  return place(r, rd(shader + RC_OFF(shader_renderer)), rd(call + RC_OFF(draw_place)), 1);
+}
+
 // --- a shader's steps for a mesh ----------------------------------------------------------------------------------
 // The engine draws a mesh by calling eleven methods of its shader, one after the other (batch below). These are what
 // most shaders have there; a class with a method of its own gets that one called. X: the record they are all called
@@ -1040,6 +1206,16 @@ static void step_maybe(run *r, uint32_t shader, uint32_t slot, uint32_t x) {
   if (!is(shader, slot, RC_ADDR(shader_does_nothing))) step(r, shader, slot, x);
 }
 
+static void step_place(run *r, uint32_t shader, uint32_t x) {
+  if (is(shader, RC_SLOT(shader_place), RC_ADDR(mesh_place_set)) && shader_place(r, shader, x)) return;
+  step(r, shader, RC_SLOT(shader_place), x);
+}
+// What the shaders that sample a mesh's own textures do first (win32_render.c)
+static void step_update(run *r, uint32_t shader, uint32_t x) {
+  if (is(shader, RC_SLOT(shader_update), RC_ADDR(mesh_textures_find)) && w32_mesh_textures(shader, x)) return;
+  step_maybe(r, shader, RC_SLOT(shader_update), x);
+}
+
 // --- a batch of meshes --------------------------------------------------------------------------------------------
 // void(void *shader [ecx], void *batch): the engine's loop around those steps, over LIST's meshes
 static void batch(run *r, uint32_t shader, uint32_t list) {
@@ -1089,7 +1265,7 @@ static void batch(run *r, uint32_t shader, uint32_t list) {
     w32_wr32(x + RC_OFF(draw_streams), streams);
     w32_wr32(x + RC_OFF(draw_pass), 0);
     if (step_before(r, shader, x)) goto next;
-    step_maybe(r, shader, RC_SLOT(shader_update), x);
+    step_update(r, shader, x);
     uint32_t kind = rd(mesh + RC_OFF(mesh_primitives));
     if (kind > 5 || !primitives[kind].d3d) goto next;
     if (!rd16(streams + RC_OFF(streams_count))) {
@@ -1105,7 +1281,7 @@ static void batch(run *r, uint32_t shader, uint32_t list) {
     uint32_t passes = step_first_pass(r, shader), more = passes;
     while (more) {
       step_textures(r, shader, x);
-      step(r, shader, RC_SLOT(shader_place), x);
+      step_place(r, shader, x);
       for (uint32_t j = 0; j < parts; j++) {
         w32_wr32(x + RC_OFF(draw_part), j);
         uint32_t region = rd(rd(of) + RC_OFF(stream_regions)) + 8 * rd16(rd(of + RC_OFF(stream_ref_parts)) + 2 * j);
@@ -1144,13 +1320,15 @@ static struct {
 static _Thread_local int checking;
 static void watched(int what, uint32_t a, uint32_t b, uint32_t c, uint32_t d, const void *data, uint32_t size) {
   if (checking && check.nseen < MOST)
-    check.seen[check.nseen++] = (ask){(uint32_t)what, {a, b, c, d}, bytes_of(data, size)};
+    check.seen[check.nseen++] = (ask){
+        (uint32_t)what, {a, b, c, d}, what == D3D9W_TRANSFORM ? floats_of(data, 16) : bytes_of(data, size)};
 }
 static int plan_held(const plan *p, int k) {
   uint32_t g = p->wrote[k].g, v = p->wrote[k].v, now = p->wrote[k].size == 1 ? rd8(g) : rd(g);
   for (int j = k + 1; j < p->nwrote; j++)
     if (p->wrote[j].g == g) return 1;  // (the last write to a place counts)
   if (now == v || (p->wrote[k].how == IF_ALL && p->open)) return 1;
+  if (p->wrote[k].how == A_FLOAT) return (now & 0x7fffffff) > 0x7f800000 && (v & 0x7fffffff) > 0x7f800000;
   if (!(p->open & MORE_CONSTANTS)) return 0;
   return p->wrote[k].how == NOT_ABOVE ? now < v : p->wrote[k].how == NOT_BELOW && now > v;
 }
@@ -1244,6 +1422,7 @@ static inline void back(rc_ctx *c, uint32_t eax, uint32_t words) {
 #define EAX (uint32_t)c->r[0]
 #define ECX (uint32_t)c->r[1]
 #define ESI (uint32_t)c->r[6]
+#define EDI (uint32_t)c->r[7]
 
 NATIVE(mesh_streams_set, 1, 1, done = streams_set(&r, ARG(0)))
 NATIVE(properties_set, 1, 1, done = EAX == r.states && properties(&r, ARG(0)))
@@ -1252,5 +1431,9 @@ NATIVE(pass_textures_set, 1, 1, eax = pass_textures(&r, ECX))
 NATIVE(pass_programs_set, 1, 1, pass_programs(&r, ECX, ARG(0)))
 NATIVE(constants_set, 1, 3, done = constants(&r, ECX, ARG(0), ARG(1), ARG(2)))
 NATIVE(constants_send, 1, 0, store_send(&r, ESI))
+NATIVE(vertex_constant_set, 1, 3, eax = 1; done = constant_put(&r, ECX, ARG(0), ARG(1)))
+NATIVE(pixel_constant_set, 1, 3, eax = 1; done = constant_put(&r, ECX, ARG(0), ARG(1)))
+NATIVE(renderer_place_set, 1, 1, done = ESI == rd(RC_ADDR(renderer)) && place(&r, ESI, EDI, (uint8_t)ARG(0) != 0))
+NATIVE(mesh_place_set, 1, 1, done = shader_place(&r, ECX, ARG(0)))
 // (the check runs the engine's own, and compares the ones above as it calls them)
 NATIVE(batch_draw, 0, 1, batch(&r, ECX, ARG(0)))

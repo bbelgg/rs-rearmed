@@ -1928,3 +1928,23 @@ scene_entry_new            0x0154ddd0  thiscall  bool(void *visitor, uint32_t lo
 scene_node_new             0x0154dff0  thiscall  void(void *scene, void *node, uint32_t low, uint32_t high)  # ret 0xc; slot 17; the node comes counted, and is let go here
 scene_list_grow            0x010f3600  custom    void(void *list@edi, void **where@eax, void *const *what)  # ret 4
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+mesh_textures_find         0x01768e10  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_update of 0x1d9cf58 and 0x1d9d008
+mesh_drawn                 0x01750dd0  thiscall  void(void *renderer, void *mesh)  # ret 4; +0x1b8 of the renderer's table
+batch_of_one               0x01ee1dec  data      void **  # 0x1750e08
+mesh_place_set             0x0176b470  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_place of most shaders
+renderer_place_set         0x0174f880  custom    void(void *place [edi], void *renderer [esi], uint32_t to_direct3d)  # ret 4
+scale_least                0x01da5d80  data      double  # 0x1761d94
+scale_most                 0x01da5d78  data      float  # 0x1761da4
+fog_depth_given            0x01ee19e7  data      uint8_t  # 0x17624c0
+fog_given_depth            0x01e65bb0  data      float  # 0x17624c9
+fog_given_colour           0x01e732a0  data      float []  # 0x17624ac
+fog_range_given            0x01ee1af8  data      uint8_t  # 0x177678f
+fog_given_near             0x01e65ba8  data      float  # 0x177679b
+fog_given_far              0x01e65bac  data      float  # 0x17767a5
+shadow_map_of              0x0157ce20  cdecl     void *(void *shadows, void *mesh, uint32_t which)  # shadows_map_of of what makes a light's shadows
+texture_clamps             0x01edb6d4  data      uint32_t [][2]  # 0x17705cd
+texture_filters            0x01edb680  data      uint32_t [][3]  # 0x17706d9
+texture_renderer           0x01ee1e64  data      void **  # 0x1770874
+shadow_makers              0x01ee1b14  data      void **  # 0x1571310
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end

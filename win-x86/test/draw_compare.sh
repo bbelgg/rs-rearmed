@@ -1,6 +1,6 @@
 #!/bin/sh
-# Build and run draw_compare on x86-64 or arm64 Linux: Learn & Play's native drawing (win-x86/shims/win32_draw.c)
-# against the engine's own functions, translated, on made-up meshes.
+# Build and run draw_compare on x86-64 or arm64 Linux: Learn & Play's native drawing (win-x86/shims/win32_draw.c,
+# win32_render.c) against the engine's own functions, translated, on made-up meshes.
 #
 #   draw_compare.sh BUILD LINUX OUT [CASES [SEED]]
 #     BUILD   an install's build of the game (<home>/learn-play/build/lp): game/obj, modules/*/obj and out

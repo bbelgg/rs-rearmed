@@ -1130,3 +1130,67 @@ record_radius                       # a scene's record of a node: its sphere's r
 record_node                         # a scene's record of a node: the node
 scene_node_new_slot                 # a scene: (scene, node, number), a node with that number is there
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+props_textures                   # a mesh's properties: the one with its textures
+textures_list                    # the property with a mesh's textures: a pointer to each use of one
+textures_count                   # the property with a mesh's textures: how many
+textures_more                    # the property with a mesh's textures: a second list, or none
+more_list                        # that second list: its pointers
+more_count                       # that second list: how many
+use_flags                        # the use of a texture: two bytes, how it is sampled and by which coordinates
+use_sharp                        # the use of a texture: how sharp it is from the side
+use_texture                      # the use of a texture: the texture
+stage_which                      # a stage of a pass: which of a mesh's textures it samples
+stage_light                      # a stage of a pass: two bytes, which of a light's
+map_stage_count                  # a stage's map of states: how many states of its own the pass has set
+map_stage_own_count              # a stage's map of states: and how many others have
+map_sampler_count                # a stage's map of states: how many of a sampler's are the pass's
+map_sampler_own_count            # a stage's map of states: how many of a sampler's are the mesh's
+map_sampler_saved_count          # a stage's map of states: how many of a sampler's are kept from before
+map_has_sampler_saved            # a stage's map of states: a byte for each of those
+lights_list                      # what lights a mesh: the lights, a list
+lights_cast                      # what lights a mesh: the textures that light casts, a list
+lights_shadows_cast              # what lights a mesh: the textures that are cast as shadow, a list
+lights_around                    # what lights a mesh: the texture of what is around it
+lights_fog                       # what lights a mesh: the texture of the fog
+light_on                         # a light: a byte, it is on
+light_kind                       # a light: a byte, its kind
+light_shadows                    # a light: what makes its shadows
+shadows_map_of                   # what makes a light's shadows: the function that says which map a mesh samples
+shadows_map                      # what makes a light's shadows: the map
+cast_texture                     # a texture that is cast: the texture
+cast_filter                      # a texture that is cast: how it is made larger and smaller
+cast_clamp                       # a texture that is cast: how it goes on past its sides
+cast_sharp                       # a texture that is cast: two bytes, how sharp it is from the side
+makers_list                      # the makers of shadows: a list
+makers_now                       # the makers of shadows: which one is in use, below 0: none
+maker_noise                      # a maker of shadows: the use of its noise's texture
+pair_made                        # a mesh's property of kind 14: its two textures, once they are made
+pair_first                       # those two: the first
+pair_second                      # those two: the second
+renderer_sharpest                # the renderer: two bytes, the sharpest a texture can be from the side here
+property_kind_slot               # a mesh's property: () -> its kind
+renderer_device                  # the renderer: Direct3D's device
+renderer_directions              # the renderer: two directions, three floats each
+renderer_directions_here         # the renderer: the two as the mesh being drawn has them
+states_blend_none                # what Direct3D has: its number for a mesh without bones
+states_normals_long              # what Direct3D has: two bytes, the normals are to be made one long for other reasons
+mesh_material_maker              # a material a mesh can wear: what has made its shader, or none yet
+mesh_material_asked              # a material a mesh can wear: 1: its maker is to be asked again, 2: it has been
+mesh_materials_change            # a mesh: a byte, its materials' makers are to be asked for every draw
+renderer_still                   # the renderer: a byte, nothing is drawn now
+batch_room                       # a batch, {list, how many}: how many there is room for
+shader_batch_slot                # a shader: (shader, batch), its meshes are drawn
+renderer_camera                  # the renderer: the camera's matrix, the view's inverse
+values_camera                    # the constants of a program: the camera
+camera_near                      # the camera: where what it sees begins
+camera_far                       # the camera: where that ends
+camera_most                      # the camera: a factor for the fog
+fog_depth                        # a mesh's fog: how much of the way it takes
+fog_colour                       # a mesh's fog: its colour
+use_colour                       # the use of a texture: four floats
+props_row                        # a mesh's properties: the one with a row of the mesh's own
+row_there                        # that property: the row, or none
+texture_settled                  # a texture: a byte, it need not see to itself before each use
+shader_passes_listed             # a shader: two bytes, how many places its list of passes has
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end

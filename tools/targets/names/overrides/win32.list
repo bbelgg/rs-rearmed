@@ -284,3 +284,12 @@ mesh_draw_now wrap
 scene_entry_new wrap
 scene_node_new wrap
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+# What win32_render.c does of the engine's Direct3D renderer. The original for LP_NATIVE_DRAW=0 and for what it doesn't 
+mesh_textures_find wrap
+mesh_drawn wrap
+mesh_place_set wrap
+renderer_place_set wrap
+vertex_constant_set wrap
+pixel_constant_set wrap
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end

@@ -1120,3 +1120,67 @@ record_radius                  0x10    # 0x154e07a
 record_node                    0x28    # 0x154e09b
 scene_node_new_slot            0x11    # 0x154de39
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+props_textures                   0x28    # 0x1768ed3
+textures_list                    0x28    # 0x1768f27
+textures_count                   0x2e    # 0x176901d
+textures_more                    0x34    # 0x1769042
+more_list                        0x4     # 0x15e335f
+more_count                       0xa     # 0x1769050
+use_flags                        0x4     # 0x1768f35
+use_sharp                        0x6     # 0x1768f39
+use_texture                      0x8     # 0x1768f3d
+stage_which                      0x10    # 0x1768ea0
+stage_light                      0x60    # 0x1768ea9
+map_stage_count                  0x4     # 0x176a511
+map_stage_own_count              0xb4    # 0x176a50b
+map_sampler_count                0x164   # 0x1770607
+map_sampler_own_count            0x1b4   # 0x1770634
+map_sampler_saved_count          0x204   # 0x17705f7
+map_has_sampler_saved            0x208   # 0x17705ef
+lights_list                      0x8     # 0x17690f5
+lights_cast                      0xc     # 0x1769289
+lights_shadows_cast              0x10    # 0x17691d8
+lights_around                    0x14    # 0x17691d0
+lights_fog                       0x18    # 0x17692bb
+light_on                         0xd4    # 0x1769111
+light_kind                       0xd5    # 0x1769105
+light_shadows                    0xe4    # 0x176912b
+shadows_map_of                   0x38    # 0x1769131
+shadows_map                      0x58    # 0x157ce38
+cast_texture                     0x168   # 0x1769213
+cast_filter                      0x16c   # 0x1769219
+cast_clamp                       0x170   # 0x176921f
+cast_sharp                       0x19c   # 0x176920c
+makers_list                      0x9c    # 0x1571323
+makers_now                       0xa8    # 0x1571316
+maker_noise                      0x2b0   # 0x17692d5
+pair_made                        0x20    # 0x1769083
+pair_first                       0x10    # 0x176908e
+pair_second                      0x14    # 0x17690c1
+renderer_sharpest                0x100   # 0x1770879
+property_kind_slot               18      # +0x48 (0x1560ee1)
+renderer_device                  0x15c   # 0x174f8b2
+renderer_directions              0x500   # 0x174f936
+renderer_directions_here         0x518   # 0x174f9b4
+states_blend_none                0xc     # 0x176b481
+states_normals_long              0x20f4  # 0x1761dbd
+mesh_material_maker              0x4     # 0x17510df
+mesh_material_asked              0x28    # 0x16010d1
+mesh_materials_change            0xec    # 0x16010e3
+renderer_still                   0x5a8   # 0x1750dd4
+batch_room                       0x8     # 0x10b6223
+shader_batch_slot                27      # +0x6c (0x1750e23)
+renderer_camera                  0x8b0   # 0x1776472
+values_camera                    0x60    # 0x1776749
+camera_near                      0x78    # 0x1776757
+camera_far                       0x7c    # 0x1776754
+camera_most                      0x84    # 0x17767ea
+fog_depth                        0x24    # 0x17624d0
+fog_colour                       0x28    # 0x17624b8
+use_colour                       0x18    # 0x17768aa
+props_row                        0x40    # 0x1776af5
+row_there                        0x20    # 0x1776b1e
+texture_settled                  0x4c    # 0x175a1a8
+shader_passes_listed             0x6e    # 0x1768e1e
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end

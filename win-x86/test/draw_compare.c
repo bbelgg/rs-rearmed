@@ -1,11 +1,12 @@
-// The native drawing (win-x86/shims/win32_draw.c) held to the engine's own functions, translated, in one process: every
-// function called on the same made-up meshes, shaders, passes, constants and streams, first the engine's own, then the
-// native one and then both as LP_NATIVE_DRAW=check has them, and what each asked of Direct3D, what it wrote and what it
-// answered compared. No picture is drawn: the device is this file's own, which writes down what it is asked.
+// The native drawing (win-x86/shims/win32_draw.c, win32_render.c) held to the engine's own functions, translated, in one
+// process: every function called on the same made-up meshes, shaders, passes, constants and streams, first the engine's
+// own, then the native one and then both as LP_NATIVE_DRAW=check has them, and what each asked of Direct3D, what it
+// wrote and what it answered compared. No picture is drawn: the device is this file's own, which writes down what it is asked.
 //
 //   draw_compare IMAGE DLLS [CASES [SEED]]
 //     IMAGE   the game's code image (lp_game.exe beside the program, build/image of an install)
 //     DLLS    the folder with Microsoft's msvcr100.dll, msvcp100.dll and d3dx9_42.dll, where the build has them
+//   env ONLY=NAME: one of the functions alone; TIME=1: how long each takes, nothing compared
 //
 // Built by draw_compare.sh beside this file, with the translation of an install's build and the program's own host
 // part. Nothing of the game's is printed: counts, and for a difference the number of the case.
@@ -13,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "d3d9/d3d9_internal.h"
 #include "lp_dlls.h"
@@ -26,7 +28,7 @@
 typedef struct {
   uint32_t what, a[4], data, words;
 } said;  // (data: where in the words beside)
-enum { MOST_SAID = 60000, MOST_WORDS = 4 << 20, T_STEP = 100, T_TRANSFORM, T_MADE, STREAM_SLOTS = 16 };
+enum { MOST_SAID = 60000, MOST_WORDS = 4 << 20, T_STEP = 100, T_MADE, STREAM_SLOTS = 16 };
 static said (*book)[MOST_SAID];
 static uint32_t (*beside)[MOST_WORDS];
 static int lines[3], side, depth;
@@ -47,6 +49,7 @@ static void t_tss(DEV, uint32_t s, uint32_t k, uint32_t v) { (void)d, say(D3D9W_
 static void t_ss(DEV, uint32_t s, uint32_t k, uint32_t v) { (void)d, say(D3D9W_SS, s, k, v, 0, 0, 0); }
 static void t_texture(DEV, uint32_t s, uint32_t g) { (void)d, say(D3D9W_TEXTURE, s, g, 0, 0, 0, 0); }
 static void t_material(DEV, const void *m) { (void)d, say(D3D9W_MATERIAL, 0, 0, 0, 0, m, 68); }
+static void t_transform(DEV, uint32_t k, const void *m) { (void)d, say(D3D9W_TRANSFORM, k, 0, 0, 0, m, 64); }
 static int t_shader(DEV, int ps, uint32_t g) {
   (void)d, say(ps ? D3D9W_PS : D3D9W_VS, g, 0, 0, 0, 0, 0);
   return 1;
@@ -171,7 +174,7 @@ static int t_index_range(d3d9_buffer *ib, uint32_t start, uint32_t n, uint32_t *
     body; \
     return 0; \
   }
-M(transform, say(T_TRANSFORM, a[1], 0, 0, 0, RC32_H(a[2]), 64))
+M(transform, t_transform(0, a[1], RC32_H(a[2])))
 M(material, t_material(0, RC32_H(a[1])))
 M(rs, t_rs(0, a[1], a[2]))
 M(texture, t_texture(0, a[1], a[2]))
@@ -229,6 +232,7 @@ static w32_slot buffer_slots[14] = {[11] = {"Lock", 5, 0, m_lock, 0}, [12] = {"U
 #define d3d9_dev_set_ss t_ss
 #define d3d9_dev_set_texture t_texture
 #define d3d9_dev_set_material t_material
+#define d3d9_dev_set_transform t_transform
 #define d3d9_dev_set_shader t_shader
 #define d3d9_dev_set_decl t_decl
 #define d3d9_dev_set_const t_const
@@ -243,8 +247,29 @@ static w32_slot buffer_slots[14] = {[11] = {"Lock", 5, 0, m_lock, 0}, [12] = {"U
 #define w32_native_draw native_draw
 #undef RC_FN
 #define RC_FN(name) native_##name
+// (win32_render.c first, its helpers under other names: both files have their own)
+extern w32_native native_draw;
+#define w32_mesh_textures t_mesh_textures
+#define rd r_rd
+#define rd8 r_rd8
+#define rd16 r_rd16
+#define ahead r_ahead
+#define wr r_wr
+#define wr8 r_wr8
+#define note r_note
+#define MOST R_MOST
+#include "../shims/win32_render.c"
+#undef rd
+#undef rd8
+#undef rd16
+#undef ahead
+#undef wr
+#undef wr8
+#undef note
+#undef MOST
 #include "../shims/win32_draw.c"
 #undef w32_native_draw
+// (w32_native_draw, without that, is the program's own: that part does nothing here, as it has the real device)
 
 // --- made-up things -------------------------------------------------------------------------------------------------
 static uint64_t seed = 1, first;
@@ -265,6 +290,12 @@ static uint32_t number(
   uint32_t v;
   memcpy(&v, &f, 4);
   return v;
+}
+
+static uint32_t near_one(void) {  // a scale: just at the edges of what the engine takes for none, or one, or any
+  static const uint32_t odd[] = {0x3f800000u, 0x3f7d70a3u, 0x3f7d70a4u, 0x3f7d70a5u, 0x3f8147adu, 0x3f8147aeu,
+                                 0x3f8147afu, 0x3f000000u};
+  return pick(3) ? odd[pick(sizeof odd / sizeof *odd)] : number();
 }
 
 enum {
@@ -336,8 +367,11 @@ static uint32_t rows_given, buffers_given;
 static uint32_t R, S, stages, samplers, names[24], extras[24], store, before_answer, caps;
 enum {
   SHADER_TABLE = 0x1d9b308, PASS_TABLE = 0x1d9ab10, VALUES_TABLE = 0x1d9db40, VS_TABLE = 0x1d9d488,
-  PS_TABLE = 0x1d9d420, LAYOUT_TABLE = 0x1d9b748, INTS_TABLE = 0x1d6a278
+  PS_TABLE = 0x1d9d420, LAYOUT_TABLE = 0x1d9b748, INTS_TABLE = 0x1d6a278, TEXTURED_TABLE = 0x1d9cf58
 };
+// Whether the shaders are of the class that samples the mesh's own textures: then what lights a mesh is a real record
+static int textured, timing;
+static uint32_t lights_there[2], property_table[3], cast_ways, maker, program_table;
 
 static uint32_t counted_object(uint32_t bytes, uint32_t table) {
   uint32_t g = al(bytes);
@@ -373,8 +407,68 @@ static uint32_t made_material(void) {
   w32_wr32(S + RC_OFF(states_material) + 4, seldom());
   return m;
 }
+static uint32_t made_texture(void);
+static uint32_t made_use(void) {  // the use of a texture: how it is sampled, by which coordinates, and the texture
+  uint32_t u = al(0x28);
+  for (uint32_t k = 0; k < 4; k++) w32_wr32(u + RC_OFF(use_colour) + 4 * k, number());
+  W16(u, use_flags, pick(3) ? pick(4) << 12 | pick(7) << 8 | pick(256) : rnd()), W16(u, use_sharp, pick(20));
+  W(u, use_texture, seldom() ? 0 : made_texture());
+  return u;
+}
+static void made_uses(uint32_t of, uint32_t list) {
+  uint32_t n = pick(13), more = al(16), n_more = pick(5), list_more = al(4 * 5);
+  for (uint32_t k = 0; k < 12; k++) w32_wr32(list + 4 * k, k && pick(3) == 0 ? 0 : made_use());
+  for (uint32_t k = 0; k < n_more; k++) w32_wr32(list_more + 4 * k, seldom() ? 0 : made_use());
+  W16(of, textures_count, n);
+  W(of, textures_more, seldom() ? 0 : more);
+  W(more, more_list, list_more), W16(more, more_count, n_more);
+}
+// What lights a mesh, with the textures that are cast and the maps of shadows
+static uint32_t made_cast(int kinds) {
+  uint32_t x = al(0x1a0), shadows = al(0x60);
+  *(uint8_t *)RC32_H(x + RC_OFF(light_on)) = (uint8_t)(seldom() ? pick(4) : pick(5) != 0);
+  W8(x, light_kind, kinds ? 4 + pick(4) : rnd());
+  W(x, light_shadows, shadows), W(shadows, shadows_map_of, RC_ADDR(shadow_map_of)), W(shadows, shadows_map, made_use());
+  W(x, cast_texture, seldom() ? 0 : made_texture()), W(x, cast_filter, pick(7)), W(x, cast_clamp, pick(4));
+  W16(x, cast_sharp, pick(20)), w32_wr32(x + 0x178, pick(4));
+  return x;
+}
+static uint32_t made_cast_list(uint32_t n, int kinds) {
+  uint32_t first = 0;
+  for (; n; n--) {
+    uint32_t e = al(8);
+    w32_wr32(e, first), w32_wr32(e + 4, !kinds && seldom() ? 0 : made_cast(kinds));
+    first = e;
+  }
+  return first;
+}
+static uint32_t made_lights(void) {
+  uint32_t l = al(0x20), list = made_cast_list(pick(5), 1);
+  for (uint32_t kind = 5; kind < 8; kind++)
+    for (uint32_t n = 0; n < 2; n++) {  // (one that isn't there is read from no light at all: two of each kind)
+      uint32_t e = al(8), x = made_cast(1);
+      W8(x, light_on, 1), W8(x, light_kind, kind);
+      w32_wr32(e, list), w32_wr32(e + 4, x), list = e;
+    }
+  W(l, lights_list, list), W(l, lights_cast, made_cast_list(pick(4), 0));
+  W(l, lights_shadows_cast, made_cast_list(pick(4), 0));
+  W(l, lights_around, seldom() ? 0 : made_cast(0)), W(l, lights_fog, seldom() ? 0 : made_cast(0));
+  return l;
+}
+static uint32_t made_property_list(void) {  // some of a mesh's properties, one of them with two textures
+  uint32_t first = 0;
+  for (uint32_t n = pick(5); n; n--) {
+    uint32_t e = al(12), p = al(0x30), made = al(0x18), k = pick(6);
+    w32_wr32(e, first), w32_wr32(e + 8, seldom() ? 0 : p);
+    w32_wr32(p, property_table[k < 3 ? 0 : k < 5 ? 1 : pick(4) ? 1 : 2]);
+    W(p, pair_made, seldom() ? 0 : made);
+    W(made, pair_first, seldom() ? 0 : made_texture()), W(made, pair_second, seldom() ? 0 : made_texture());
+    first = e;
+  }
+  return first;
+}
 static uint32_t made_properties(void) {
-  uint32_t p = al(0x40);
+  uint32_t p = al(0x50), own_row = al(16);
   for (uint32_t k = 0; k < 0x40; k += 4) {
     uint32_t q = al(0x40);
     for (uint32_t j = 0; j < 0x40; j += 4) w32_wr32(q + j, rnd());
@@ -386,8 +480,12 @@ static uint32_t made_properties(void) {
   if (often()) w16(fog + RC_OFF(property_flags), rnd() & ~1u);
   w32_wr32(fog + 0x24, number());
   // the lights look at the first texture alone, when this says so
-  uint32_t lit = rd(p + RC_OFF(props_lit)), list = al(4), first = al(16);
+  uint32_t lit = rd(p + RC_OFF(props_lit)), list = al(4 * 12), first = al(16);
   w16(lit + 0x20, 0), w32_wr32(lit + 0x28, list), w32_wr32(list, first), w32_wr32(first + 8, 1);
+  for (uint32_t k = 0; k < 4; k++) w32_wr32(own_row + 4 * k, number());
+  for (uint32_t k = 0; k < 4; k++) w32_wr32(rd(p + RC_OFF(props_fog)) + RC_OFF(fog_depth) + 4 * k, number());
+  if (often()) W(p, props_row, al(0x30)), W(rd(p + RC_OFF(props_row)), row_there, seldom() ? 0 : own_row);
+  if (textured) made_uses(lit, list);
   return p;
 }
 static uint32_t made_texture(void) {
@@ -398,12 +496,12 @@ static uint32_t made_texture(void) {
   w32_wr32(d + RC_OFF(texture_data_size) + 4, seldom() ? pick(1000) : 1u << pick(11));
   W(d, texture_data_d3d, seldom() ? 0 : 0x5000 + 16 * pick(20));
   W16(d, texture_data_levels, pick(3));
-  W8(d, texture_data_flags, seldom() ? rnd() : rnd() & ~1u);  // (1: it asks the texture to see to itself)
+  W8(d, texture_data_flags, pick(3) ? rnd() & ~1u : rnd());  // (1: it asks the texture to see to itself)
   *(uint8_t *)RC32_H(t + 0x4c) = (uint8_t)pick(2);
   return t;
 }
 static uint32_t made_map(void) {
-  uint32_t m = al(0x210);
+  uint32_t m = al(0x220);
   for (uint32_t k = 0; k < STAGE_STATES; k++) {
     w32_wr32(m + RC_OFF(map_stage) + 4 * k, few()),
         w32_wr32(m + RC_OFF(map_stage_own) + 4 * k, few() | (seldom() ? 0x100 : 0));
@@ -415,10 +513,26 @@ static uint32_t made_map(void) {
     if (pick(2)) *(uint8_t *)RC32_H(m + RC_OFF(map_has_sampler) + k) = (uint8_t)(1u << pick(8));
     if (pick(5) == 0) *(uint8_t *)RC32_H(m + RC_OFF(map_has_sampler_own) + k) = (uint8_t)(1u << pick(8));
   }
+  for (uint32_t k = 0; k < SAMPLER_STATES; k++)
+    if (pick(4) == 0) *(uint8_t *)RC32_H(m + RC_OFF(map_has_sampler_saved) + k) = (uint8_t)(1u << pick(8));
+  W(m, map_stage_count, pick(20)), W(m, map_stage_own_count, pick(20)), W(m, map_sampler_count, pick(20));
+  W(m, map_sampler_own_count, pick(20)), W(m, map_sampler_saved_count, pick(20));
+  if (often()) w32_wr32(m + RC_OFF(map_stage) + 4 * TSS_TEXCOORDINDEX, rnd());
   return m;
 }
 static uint32_t made_stage(uint32_t k) {
   uint32_t s = al(0x70);
+  w32_wr32(s, own_table), W(s, object_users, pick(200) ? 1 + pick(3) : 0);
+  if (pick(4)) {  // which texture it samples: one of the mesh's, for the most
+    static const uint8_t kinds[] = {0, 0, 0, 1, 1, 2, 2, 3, 4, 5};
+    uint32_t kind = kinds[pick(sizeof kinds)];
+    W(s, stage_which, (pick(3) ? 1u : pick(16)) << 28 | kind << 24 | (kind ? pick(5) : pick(12) << 20));
+  }
+  if (pick(4) == 0 && !timing) {  // or one of a light's; (the engine reads from no light where a kind has too few)
+    uint32_t of = 7 + pick(10);
+    W16(s, stage_light, of << 8 | (seldom() && (of < 12 || of > 14) ? pick(5) : pick(2)));
+    W(s, stage_which, (pick(5) ? 0 : 1u) << 28);
+  }
   W(s, stage_number, seldom() ? pick(samplers) : k);
   W(s, stage_texture, seldom() ? 0 : made_texture());
   W(s, stage_map, made_map());
@@ -432,8 +546,8 @@ static uint32_t made_program(int ps) {
   uint32_t p = counted_object(0x60, ps ? PS_TABLE : VS_TABLE);
   W(p, program_code, 1);
   W(p, program_states, S);
-  if (ps) W(p, pixel_shader_handle, 0x6000 + 16 * few()), W(p, pixel_shader_table, 1);
-  else W(p, vertex_shader_handle, 0x7000 + 16 * few()), W(p, vertex_shader_table, 1);
+  if (ps) W(p, pixel_shader_handle, 0x6000 + 16 * few()), W(p, pixel_shader_table, program_table);
+  else W(p, vertex_shader_handle, 0x7000 + 16 * few()), W(p, vertex_shader_table, program_table);
   return p;
 }
 static uint32_t made_constant(void) {
@@ -443,8 +557,10 @@ static uint32_t made_constant(void) {
   uint32_t which = 1 + pick(24);
   if (kind == KIND_NAMED) {
     type = seldom() ? TYPE_MATRIX3 : TYPE_MATRIX4;
-    if (seldom())
-      which = 0x45 + pick(4), type = TYPE_FLOAT4;  // (a colour of the material's: the engine's own function)
+    if (pick(3) == 0) {  // a row: the material's, the camera's, the fog's; and four numbers the engine has nothing for
+      static const uint8_t rows[] = {0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f, 0x64, 0x65, 0x66, 0x67, 0x77};
+      which = seldom() ? 0x45 + pick(4) : rows[pick(sizeof rows)], type = seldom() ? TYPE_COLOUR : TYPE_FLOAT4;
+    }
   }
   n = type == TYPE_FLOAT || type == TYPE_INT || type == TYPE_BOOL ? 1
       : type == TYPE_FLOAT2                                       ? 2
@@ -461,6 +577,8 @@ static uint32_t made_constant(void) {
   W(e, constant_flags, kind << 28 | type);
   W(e, constant_at, apart ? 4 * rows_given++ : pick(60));
   W(e, constant_rows, type == TYPE_MATRIX4 ? 3 + often() : type == TYPE_MATRIX3 ? 3 : seldom() ? pick(3) : 1);
+  // (the engine makes a row by number on its stack, and would send what lies behind it for a second one)
+  if (kind == KIND_NAMED && which >= 0x45 && rd(e + RC_OFF(constant_rows)) > 1) W(e, constant_rows, 0);
   W(e, constant_name_there, 1);
   W(e, constant_floats, n), W(e, constant_count, 1);
   W(e, constant_value, v);
@@ -477,6 +595,9 @@ static uint32_t made_values(void) {
   w32_wr32(v, VALUES_TABLE);
   W(v, values_side, pick(3));
   W(v, values_renderer, R);
+  uint32_t camera_ = al(0x90);
+  W(v, values_camera, camera_);
+  W(camera_, camera_near, number()), W(camera_, camera_far, number()), W(camera_, camera_most, number());
   for (uint32_t f = 0; f < 3; f++) {
     uint32_t n = pick(7), list = al(4 * n + 4), at = v + RC_OFF(values_lists) + 16 * f;
     for (uint32_t k = 0; k < n; k++) w32_wr32(list + 4 * k, pick(20) ? made_constant() : 0);
@@ -498,7 +619,10 @@ static uint32_t made_pass(void) {
   return p;
 }
 static uint32_t made_shader(void) {
-  uint32_t s = counted_object(0x80, pick(3) ? SHADER_TABLE : shader_table[pick(2)]), n = seldom() ? 0 : 1 + pick(3),
+  uint32_t s = counted_object(0x80, textured  ? (uint32_t)TEXTURED_TABLE
+                                    : pick(3) ? (uint32_t)SHADER_TABLE
+                                              : shader_table[pick(2)]),
+           n = seldom() ? 0 : 1 + pick(3),
            list = al(16);
   for (uint32_t k = 0; k < 3; k++) w32_wr32(list + 4 * k, made_pass());
   W8(s, shader_ready, !seldom());
@@ -506,7 +630,8 @@ static uint32_t made_shader(void) {
   W(s, shader_renderer, R);
   W(s, shader_states, S);
   W8(s, shader_takes_properties, often());
-  W8(s, shader_lit, pick(2));
+  W8(s, shader_lit, !textured && pick(2));
+  W16(s, shader_passes_listed, pick(4));
   W(s, shader_group, group());
   W(s, shader_pixel_values, made_values());
   W(s, shader_vertex_values, made_values());
@@ -598,6 +723,7 @@ static uint32_t made_mesh(void) {
   W(m, mesh_primitives, seldom() ? pick(7) : pick(2));
   W16(m, mesh_parts, parts);
   for (uint32_t k = 0; k < 13; k++) w32_wr32(m + RC_OFF(object_world) + 4 * k, number());
+  if (often()) w32_wr32(m + RC_OFF(object_world) + 48, near_one());
   for (uint32_t k = 0; k < 4; k++) w32_wr32(m + RC_OFF(object_sphere) + 4 * k, number());
   // its further values: a sorted choice of the names, and the one that keeps what was found
   uint32_t list = al(4 * 25), used_ = 0;
@@ -617,7 +743,8 @@ static uint32_t made_mesh(void) {
     W8(m, mesh_modifiers_used, 1);
   }
   W(m, drawn_properties, made_properties());
-  W(m, object_effects, seldom() ? 0x9000 : 0x9100);
+  W(m, object_effects, textured ? lights_there[seldom()] : seldom() ? 0x9000 : 0x9100);
+  W(m, object_properties, textured ? made_property_list() : 0);
   // what it is drawn with
   uint32_t choices = al(3 * RC_OFF(mesh_material_size)), used_c = 1 + pick(3);
   for (uint32_t c = 0; c < used_c; c++) {
@@ -663,7 +790,7 @@ static void world(void) {
     w32_wr32(R + k, map_table), w32_wr32(R + k + 4, 3), w32_wr32(R + k + 8, al(12));
   memcpy(RC32_H(R + 0x108), section, sizeof section);
   if (often()) W(R, renderer_lights, lights), w32_wr32(lights + 0x24, S);
-  for (uint32_t k = 0x500; k < 0x510; k += 4) w32_wr32(R + k, number());
+  for (uint32_t k = 0x500; k < 0x530; k += 4) w32_wr32(R + k, number());
   for (uint32_t k = 0; k < 16; k++) w32_wr32(R + RC_OFF(renderer_place) + 4 * k, number());
   uint32_t eye = pick(3);
   if (seldom())
@@ -673,11 +800,26 @@ static void world(void) {
   // the record of Direct3D's states
   for (uint32_t k = 0; k < 0x2300; k += 4) w32_wr32(S + k, few());
   W(S, states_mirrored, pick(2));
+  W8(S, states_normals_long, seldom()), *(uint8_t *)RC32_H(S + RC_OFF(states_normals_long) + 1) = (uint8_t)seldom();
   W(S, states_material, 0);
   for (uint32_t k = 0; k < 16; k++) w32_wr32(S + RC_OFF(states_texture) + 4 * k, pick(3) ? 0 : 0x5000 + 16 * pick(20));
   W(S, states_vertex_shader, 0x7000 + 16 * few()), W(S, states_pixel_shader, 0x6000 + 16 * few());
   W(S, states_store, store), W(S, states_device, dev_guest);
   W(S, states_decl, 0x8000 + 16 * few()), W8(S, states_decl_known, pick(2));
+  // what the mesh's own textures are sampled by, and the makers of shadows, of which one is in use
+  W16(R, renderer_sharpest, pick(17));
+  for (uint32_t k = 0; k < 7 * 3; k++) at_image(RC_ADDR(texture_filters) + 4 * k, few());
+  for (uint32_t k = 0; k < 4 * 2; k++) at_image(RC_ADDR(texture_clamps) + 4 * k, 1 + few());
+  for (uint32_t k = 0; k < 4; k++) at_image(0x1edb6f8 + 4 * k, cast_ways);
+  if (textured) {
+    uint32_t all = al(0xb0), list = al(16);
+    W(all, makers_now, pick(4)), W(all, makers_list, list), at_image(RC_ADDR(shadow_makers), all);
+    for (uint32_t k = 0; k < 4; k++) {
+      uint32_t maker = al(0x2c0);
+      w32_wr32(list + 4 * k, maker), W(maker, maker_noise, seldom() ? 0 : made_use());
+    }
+    lights_there[0] = seldom() ? 0 : made_lights(), lights_there[1] = made_lights();
+  }
   // the constants on their way
   w32_wr32(store + 0x80, dev_guest);
   for (uint32_t k = 0; k < 6; k++) {
@@ -691,7 +833,10 @@ static void world(void) {
     w32_wr32(at + RC_OFF(store_from) + 8 * ps, from), w32_wr32(at + RC_OFF(store_to) + 8 * ps, to),
         w32_wr32(at + RC_OFF(store_most) + 4 * ps, most);
   }
+  for (uint32_t k = 0; k < 16; k++) w32_wr32(R + RC_OFF(renderer_camera) + 4 * k, number());
   // the engine's globals
+  *(uint8_t *)RC32_H(RC_ADDR(fog_depth_given)) = (uint8_t)seldom();
+  *(uint8_t *)RC32_H(RC_ADDR(fog_range_given)) = (uint8_t)seldom();
   *(uint8_t *)RC32_H(0x1ee1927) = 1, at_image(0x1ee196c, heap_object);              // its allocator
   at_image(0x1f050f8, 0), at_image(0x1f050fc, 0), at_image(0x1f05100, 2);  // the type 0 of an index: two bytes
   at_image(RC_ADDR(renderer), R), at_image(0x1ee1e64, R), at_image(0x1ee1e60, dev_guest);
@@ -739,7 +884,8 @@ static uint32_t call_one(rc_fn f, const uint32_t *regs, const uint32_t *a, int n
 #define EACH(X) \
   X(batch_draw) \
   X(mesh_streams_set) X(properties_set) X(state_group_set) X(pass_textures_set) X(pass_programs_set) X(constants_set) \
-      X(constants_send)
+      X(constants_send) X(mesh_textures_find) X(mesh_place_set) X(renderer_place_set) \
+      X(mesh_drawn) X(vertex_constant_set) X(pixel_constant_set)
 #define X(name) \
   void RC_WFN(name)(rc_ctx * c); \
   static void own_##name(rc_ctx *c) { RC_WFN(name)(c); }
@@ -754,7 +900,10 @@ static const struct {
     EACH(X)
 #undef X
 };
-enum { BATCH, STREAMS_, PROPERTIES, GROUP, TEXTURES, PROGRAMS, CONSTANTS, SEND, FUNCTIONS };
+enum {
+  BATCH, STREAMS_, PROPERTIES, GROUP, TEXTURES, PROGRAMS, CONSTANTS, SEND, MESH_TEXTURES, PLACE, PLACE_TOO, ALONE,
+  A_VERTEX, A_PIXEL, FUNCTIONS
+};
 static uint8_t *kept_arena[4], *kept_data[4];
 static void keep(int k) {
   memcpy(kept_arena[k], RC32_H(arena), used), memcpy(kept_data[k], RC32_H(DATA_FROM), DATA_TO - DATA_FROM);
@@ -764,13 +913,52 @@ static void bring(int k) {
 }
 
 static uint64_t counts[FUNCTIONS];
+// Whether N bytes are the same: of two floats that are no number, whatever bits
+static int no_number(uint32_t v) { return (v & 0x7fffffff) > 0x7f800000; }
+static int unlike(const void *a, const void *b, size_t n) {
+  if (!memcmp(a, b, n)) return 0;
+  const uint32_t *x = a, *y = b;
+  for (size_t k = 0; k < n / 4; k++)
+    if (x[k] != y[k] && !(no_number(x[k]) && no_number(y[k]))) return 1;
+  return 0;
+}
+static int only = -1;  // one of them alone
 static void held(int f, int s, const uint32_t *answer);
+// env TIME=1: how long a call of each form takes, on what is usual: textures that are the mesh's own, a material that
+// has its shader, whose batch is this file's
+static double took[FUNCTIONS][2];
+static uint64_t timed[FUNCTIONS];
+static double now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec * 1e9 + (double)t.tv_nsec;
+}
+static void time_one(int f, const uint32_t *regs, const uint32_t *a, int n) {
+  enum { TIMES = 500 };
+  native_draw.mode = W32_NATIVE;
+  for (int form = 0; form < 2; form++) {
+    double best = 1e18;
+    for (int turn = 0; turn < 3; turn++) {
+      bring(0);
+      double t = now();
+      for (int k = 0; k < TIMES; k++) {
+        lines[side] = 0, words[side] = 0, heap_used = 0, spares_used[0] = spares_used[1] = 0;
+        call_one(form ? what[f].native : what[f].own, regs, a, n, what[f].name);
+      }
+      if ((t = now() - t) < best) best = t;
+    }
+    took[f][form] += best / TIMES;
+  }
+  timed[f]++;
+}
 static void one(void) {
   uint32_t regs[8] = {0x11110000, 0x11110001, 0x11110002, 0x11110003, 0, 0x11110005, 0x11110006, 0x11110007},
            a[4] = {0}, answer[3];
   int f = (int)pick(2 * FUNCTIONS), n = 1;
+  if (only >= 0) f = only;
   if (f >= FUNCTIONS) f = BATCH;
   counts[f]++;
+  textured = f == MESH_TEXTURES || ((f == BATCH || f == ALONE) && pick(3) == 0);
   apart = (int)pick(2), buffers_given = 0;
   world();
   if (f == BATCH) {
@@ -778,9 +966,10 @@ static void one(void) {
     for (uint32_t j = 0; j < k; j++) w32_wr32(list + 4 * j, j && seldom() ? rd(list) : made_mesh());
     w32_wr32(batch_, list), w32_wr32(batch_ + 4, k);
     regs[ECX_] = made_shader(), a[0] = batch_;
-  } else if (f == STREAMS_) {
+  } else if (f == STREAMS_ || f == MESH_TEXTURES || f == PLACE) {
     uint32_t s = made_shader(), m = made_mesh();
     regs[ECX_] = s, a[0] = made_call(m);
+    if (f == PLACE && !timing) W(s, shader_pass_number, pick(3) == 0);
   } else if (f == PROPERTIES) {
     regs[EAX_] = S, a[0] = made_properties();
   } else if (f == GROUP) {
@@ -794,10 +983,49 @@ static void one(void) {
     uint32_t v, m = made_mesh();
     while (!(v = made_values())) {}
     regs[ECX_] = v, a[0] = made_call(m), a[1] = made_program((int)pick(2)), a[2] = pick(2), n = 3;
+  } else if (f == ALONE) {
+    uint32_t m = made_mesh(), batch_ = al(12), list = al(16),
+             choice = rd(m + RC_OFF(mesh_materials)) + RC_OFF(mesh_material_size) * rd(m + RC_OFF(mesh_material));
+    w32_wr32(choice, made_shader()), W(choice, mesh_material_maker, maker), W(choice, mesh_material_asked, pick(4));
+    if (seldom()) W(choice, mesh_material_streams, 0);
+    else if (seldom()) W(rd(choice + RC_OFF(mesh_material_streams)), streams_decl, 0);
+    W8(m, mesh_materials_change, seldom()), W8(R, renderer_still, seldom());
+    if (timing) {
+      w32_wr32(rd(choice), shader_table[1]), W(choice, mesh_material_asked, 2);
+      W8(m, mesh_materials_change, 0), W8(R, renderer_still, 0);
+    }
+    w32_wr32(batch_, list), w32_wr32(batch_ + 4, pick(4)), W(batch_, batch_room, 1 + pick(4));
+    at_image(RC_ADDR(batch_of_one), batch_);
+    regs[ECX_] = R, a[0] = m;
+  } else if (f == A_VERTEX || f == A_PIXEL) {
+    rows_given = pick(15);
+    uint32_t v = al(80), e = made_constant();
+    for (uint32_t k = 0; k < 20; k++) w32_wr32(v + 4 * k, number());
+    int matrix = type_of(e) == TYPE_MATRIX3 || type_of(e) == TYPE_MATRIX4;  // (of one row the engine makes no sense)
+    if (pick(2) && !matrix) W(e, constant_rows, pick(5));
+    if (seldom() && !matrix) {  // not found yet: the engine asks the program's table for it by its name, a string that is counted
+      uint32_t name = al(32) + 16;
+      w32_wr32(name - 8, 1000), W(e, constant_name_there, name), W8(e, constant_found, 0);
+    }
+    regs[ECX_] = made_program(f == A_PIXEL), a[0] = e, a[1] = seldom() ? 0 : v, a[2] = 0, n = 3;
+  } else if (f == PLACE_TOO) {
+    uint32_t t = al(52);
+    for (uint32_t k = 0; k < 13; k++) w32_wr32(t + 4 * k, number());
+    if (often()) w32_wr32(t + 48, near_one());
+    if (pick(2)) {  // sizes far apart that cancel: they show the order of the sums
+      for (uint32_t k = 0; k < 9; k++) w32_wr32(t + 4 * k, (rnd() & 0x80000001u) | (127 - 30 * pick(3)) << 23);
+      for (uint32_t k = 0; k < 6; k++)
+        w32_wr32(R + RC_OFF(renderer_directions) + 4 * k, (rnd() & 0x80000000u) | (127 - 30 * pick(3)) << 23);
+    }
+    regs[ESI_] = R, regs[EDI_] = t, a[0] = pick(2) ? rnd() : rnd() & ~255u;
   } else {
     regs[ESI_] = store, n = 0;
   }
   keep(0);
+  if (timing) {
+    time_one(f, regs, a, n);
+    return;
+  }
   int sides = apart ? 3 : 2;
   for (side = 0; side < sides; side++) {
     if (side) bring(0);
@@ -810,6 +1038,8 @@ static void one(void) {
     keep(1 + side);
   }
   asked_ += (uint64_t)lines[0];
+  if (f == A_VERTEX || f == A_PIXEL)  // (a bool, in the lowest byte)
+    for (int k = 0; k < sides; k++) answer[k] &= 0xff;
   for (int k = 1; k < sides; k++) held(f, k, answer);
 }
 // What the native one (SIDE 1), or the two of the check (2), did against the engine's own
@@ -823,31 +1053,31 @@ static void held(int f, int s, const uint32_t *answer) {
              lines[s], k, k < lines[0] ? x->what : 0, x->a[0], x->a[1], x->a[2], x->a[3], k < lines[s] ? y->what : 0,
              y->a[0], y->a[1], y->a[2], y->a[3]);
     differ(what[f].name, cases_, how);
-  } else if (memcmp(beside[0], beside[s], 4 * (size_t)words[0])) {
+  } else if (unlike(beside[0], beside[s], 4 * (size_t)words[0])) {
     uint32_t j = 0;
-    while (beside[0][j] == beside[s][j]) j++;
+    while (!unlike(&beside[0][j], &beside[s][j], 4)) j++;
     int k = 0;
     while (book[0][k].data + book[0][k].words <= j) k++;
     const said *x = &book[0][k];
     snprintf(how, sizeof how, "of %d things asked the %dth: %u (%x %x %x %x), word %u of %u: %08x and %08x", lines[0],
              k, x->what, x->a[0], x->a[1], x->a[2], x->a[3], j - x->data, x->words, beside[0][j], beside[s][j]);
     differ(what[f].name, cases_, how);
-  } else if (memcmp(kept_arena[1], kept_arena[1 + s], used) ||
-             memcmp(kept_data[1], kept_data[1 + s], DATA_TO - DATA_FROM)) {
+  } else if (unlike(kept_arena[1], kept_arena[1 + s], used) ||
+             unlike(kept_data[1], kept_data[1 + s], DATA_TO - DATA_FROM)) {
     for (uint32_t k = 0, told = 0; k < used && told < 3; k += 4)
-      if (memcmp(kept_arena[1] + k, kept_arena[1 + s] + k, 4)) {
+      if (unlike(kept_arena[1] + k, kept_arena[1 + s] + k, 4)) {
         snprintf(how, sizeof how, "written at %x (S + %x, R + %x, store + %x): %08x and %08x", arena + k, arena + k - S,
                  arena + k - R, arena + k - store, *(uint32_t *)(void *)(kept_arena[1] + k),
                  *(uint32_t *)(void *)(kept_arena[1 + s] + k));
         differ(what[f].name, cases_, how), told++;
       }
     for (uint32_t k = 0, told = 0; k < DATA_TO - DATA_FROM && told < 3; k += 4)
-      if (memcmp(kept_data[1] + k, kept_data[1 + s] + k, 4)) {
+      if (unlike(kept_data[1] + k, kept_data[1 + s] + k, 4)) {
         snprintf(how, sizeof how, "the engine's own data at %x: %08x and %08x", DATA_FROM + k,
                  *(uint32_t *)(void *)(kept_data[1] + k), *(uint32_t *)(void *)(kept_data[1 + s] + k));
         differ(what[f].name, cases_, how), told++;
       }
-  } else if (f != BATCH && f != PROPERTIES && f != SEND && answer[0] != answer[s]) {
+  } else if (f != BATCH && f != PROPERTIES && f != SEND && f != PLACE_TOO && f != ALONE && answer[0] != answer[s]) {
     snprintf(how, sizeof how, "answered %x and %x", answer[0], answer[s]);
     differ(what[f].name, cases_, how);
   }
@@ -882,6 +1112,31 @@ static uint64_t seen_to(rc_ctx *c, uint32_t self, const uint32_t *a) {
 static uint64_t modified(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, say(T_STEP, 103, self, a[0], rd(a[1] + 4), 0, 0);
   return 0;
+}
+static uint64_t cast_way(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)self, say(T_STEP, 104, (uint32_t)c->r[2], a[2], a[3], 0, 0);
+  return 0;
+}
+static uint64_t still_right(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self, say(T_STEP, 105, a[0], a[1], a[4], 0, 0);
+  return 1;
+}
+static uint64_t drawn_so(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, say(T_STEP, 106, self, rd(a[0] + 4), rd(rd(a[0])), 0, 0);
+  return 0;
+}
+static uint64_t constant_by_name(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self, say(T_STEP, 107, a[2], 0, 0, 0, 0);
+  return 0x77;
+}
+static uint64_t constant_is(rc_ctx *c, uint32_t self, const uint32_t *a) {  // one row of floats, at place 20
+  (void)c, (void)self;
+  w32_wr32(a[2] + 4, 2), w32_wr32(a[2] + 8, 20), w32_wr32(a[2] + 12, 1), w32_wr32(a[2] + 16, 1);
+  return 0;
+}
+static uint64_t kind_asked(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self, (void)a;
+  return 14;
 }
 static uint64_t is_d3d9(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, (void)self, (void)a;
@@ -936,7 +1191,17 @@ static void *guest(void *arg) {
   own_table = table_of(0, 4), slot(own_table, RC_SLOT(object_free), "freed", 0, freed);
   texture_table = table_of(0, 20), slot(texture_table, 19, "texture sees to itself", 0, seen_to);
   modifier_table = table_of(0, 26), slot(modifier_table, 25, "modifier ready", 2, modified);
+  for (int k = 0; k < 3; k++) property_table[k] = table_of(0, 20);
+  w32_wr32(property_table[0] + 4 * RC_SLOT(property_kind), 0x1a65ee0);  // of kind 12
+  w32_wr32(property_table[1] + 4 * RC_SLOT(property_kind), 0x15777a0);  // of kind 14
+  slot(property_table[2], RC_SLOT(property_kind), "property kind", 0, kind_asked);
+  cast_ways = w32_hostfn_new("cast", W32_CDECL, 5, cast_way, 0);
   shader_table[0] = table_of(SHADER_TABLE, 30), shader_table[1] = table_of(SHADER_TABLE, 30);
+  slot(shader_table[1], RC_SLOT(shader_batch), "a batch of its own", 1, drawn_so);
+  program_table = w32_galloc(16), w32_wr32(program_table, table_of(0, 12));
+  w32_wr32(rd(program_table) + 4 * 9, w32_hostfn_new("a constant by its name", W32_STDCALL, 3, constant_by_name, 0));
+  w32_wr32(rd(program_table) + 4 * 6, w32_hostfn_new("what a constant is", W32_STDCALL, 4, constant_is, 0));
+  maker = w32_galloc(16), w32_wr32(maker, table_of(0, 8)), slot(rd(maker), 3, "still right", 5, still_right);
 #define OWN(t, k) slot(shader_table[t], k, "step", 1, step_##k)
   OWN(0, 7), OWN(0, 14), OWN(1, 6), OWN(1, 9), OWN(1, 10), OWN(1, 11), OWN(1, 12), OWN(1, 13), OWN(1, 16);
   for (int k = 0; k < 3; k++)
@@ -944,7 +1209,14 @@ static void *guest(void *arg) {
   w32_cs_enter(C, arena), w32_cs_leave(arena);
   memcpy(section, RC32_H(arena), sizeof section);
   used = ROOM;
+  for (int k = 0; k < FUNCTIONS; k++)
+    if (getenv("ONLY") && !strcmp(getenv("ONLY"), what[k].name)) only = k;
+  timing = getenv("TIME") && atoi(getenv("TIME"));
   for (cases_ = 0; cases_ < cases; cases_++) one();
+  for (int k = 0; k < FUNCTIONS && timing; k++)
+    if (timed[k])
+      printf("%-20s %7.0f ns the engine's own, %7.0f native\n", what[k].name, took[k][0] / (double)timed[k],
+             took[k][1] / (double)timed[k]);
   fails += native_draw.bad + missed_;
   printf(
       "draw_compare: %llu cases from seed %llu, %llu things asked of Direct3D, %llu differences; of the check's calls "

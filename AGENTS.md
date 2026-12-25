@@ -86,6 +86,10 @@ structure in each part of the code and docs. So every change has to consider the
 6. **Update the comparison.** If a change alters what one edition supports, update the
    "Mac, Windows and Linux compared" table in [README.md](README.md) and the `Status` section of the editions'
    `PLAN.md` files.
+7. **Ask whether it breaks a mod players have installed.** No test here fails when it does. If the change touches
+   anything in [What they hold us to](#what-they-hold-us-to), check it
+   ([how](#when-a-change-touches-any-of-that)). If it breaks one, tell the maintainer and
+   [write it up](#a-change-that-breaks-a-mods-older-versions).
 
 ### Docs mirror each other
 
@@ -217,23 +221,6 @@ the installer rests on what those projects release, from rearmed-mods 0.23.1 and
 Installers in use can't be changed: whatever changes here has to keep working with both mods' newest releases, and
 whatever a mod changes has to keep working with the installers already out.
 
-### A change that breaks a mod's older versions
-
-When the maintainer has decided that a release breaks versions of a mod that players have, the players have to be told, and
-the game has to start. In the same piece of work, in that mod's entry of `tools/installer/mods.json` (RS Companion is
-under `others`):
-
-1. set `oldest` to the first version of the mod that works, and `since` to the RS Re-ARMed release the change is in
-   (both, or neither);
-2. run `tools/installer/mods_known.py`, which makes the programs' copy of the list (`rc_mods_known.inc`);
-3. have that version of the mod released before ours, with `needs` that the older RS Re-ARMed fails if it doesn't work
-   there. Until it is, the installers can only offer to remove the mod.
-
-The game then leaves older versions out and says so, and the installers offer the update or the removal
-([design](docs/mac/DESIGN.md#mods)). Leave `oldest` where it is afterwards, or raise it: the change stays in later
-releases. RS Companion's library has no version text yet, so any `oldest` of it leaves out every version, until one has
-`rs-companion-version:` and its version in it.
-
 ### When a change touches any of that
 
 1. **Prefer not to break.** Keep the old name, call or file working beside the new one.
@@ -265,13 +252,40 @@ releases. RS Companion's library has no version text yet, so any `oldest` of it 
 ### Tell the maintainer
 
 Whenever one of the three breaks, may break, or could not be checked (no checkout, no game run), say so to the
-maintainer at the top of the report of the work: which project, what stops working for a player who has it, which
-change does it, and what each side would need. Do this when the break is intended too; the commit message alone is
-not telling. A break that isn't the point of the task waits, uncommitted, for the maintainer's word on how to go on.
+maintainer at the top of the report of the work: which project, which versions, what stops working for a player who has
+it, which change does it, and what each side would need. Do this when the break is intended too; the commit message alone
+is not telling. A break that isn't the point of the task waits, uncommitted, for the maintainer's word on how to go on.
 
-What follows is the maintainer's call: the entry in `docs/release/next.md` names the version of the other project
-the release needs, a released version of it that stops working is also a known issue, and the fix on the other side
-is that repository's own work, with its own commit and release.
+The maintainer decides whether the break stays. When it does, write it up (next section). The fix on the other side is
+that repository's own work, with its own commit and release.
+
+### A change that breaks a mod's older versions
+
+A break that stays is written up in the same commit as the change that makes it, without being asked. One found later, in
+a release that is already out, is written up as soon as it is known. The write-up is what makes the game start without the
+mod, and what tells the player: without it they get a crash and no reason.
+
+1. **The list.** In the mod's entry of `tools/installer/mods.json` (RS Companion is under `others`), set both:
+   - `oldest`: the first version of the mod that works. When none is out yet, the version the mod's project will release
+     with the fix; ask the maintainer for it, don't guess.
+   - `since`: the RS Re-ARMed release the change is in. For a change not out yet, the next release.
+2. **The programs' copy.** Run `tools/installer/mods_known.py`, which makes `rc_mods_known.inc`. Then run the `mods`,
+   `hooks` and `linux` suites.
+3. **The release note.** An entry in `docs/release/next.md`: the mod, the version that works, and what the player does.
+   For example: "**Re-ARMed Mods needs version X.Y.Z or later.** The game starts without an older one. The installer
+   offers the update."
+4. **The known issue.** While no version that works is out, a line in the Known issues of `README.md` and of each
+   affected edition's `INSTALL.md`. Take it out when one is released.
+5. **The commit message** names the mod, the versions that stop working and why.
+6. **The order of the releases.** The mod's fixed version comes out before ours, with `needs` in its `mod.json` if it
+   doesn't work with the older RS Re-ARMed. Until it is out, the installers can only offer to remove the mod.
+
+The game then leaves older versions out and says so, and the installers offer the update or the removal
+([design](docs/mac/DESIGN.md#mods)). Later, raise `oldest` for a new break, with its `since`, but never lower it or take it
+out: the change stays in later releases.
+
+RS Companion's library has no version text yet. So any `oldest` of it leaves out every version, until one has
+`rs-companion-version:` and its version in it. Tell the maintainer so before setting it.
 
 ## Code and commits
 
@@ -301,7 +315,9 @@ Code's `/release` follows them.
 - A release checks what its changes call for (`tools/release/scope.py`), and says what it left unrun. A new
   directory or test suite gets its rule there.
 - A release that changed anything of [what the mods of other projects use](#what-they-hold-us-to) is checked against
-  them before it is published, and the maintainer hears the result with the rest of what the release checked.
+  them before it is published, and the maintainer hears the result with the rest of what the release checked. A break it
+  finds is [written up](#a-change-that-breaks-a-mods-older-versions) before the release, and every `since` set for this
+  release has the version it is published as.
 - A release's installer is signed with the maintainer's update key (`RS_UPDATE_KEY`), which the installers in use
   check before they replace themselves with it. Like the seed it is never in the repository; never print it, and
   sign nothing but a release's zip with it ([docs/release/README.md](docs/release/README.md#the-update-signature)).

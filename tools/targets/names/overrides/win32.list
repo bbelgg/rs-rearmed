@@ -206,3 +206,15 @@ sound_limiter_each wrap
 sound_delay_swept wrap
 parametric_eq_biquad wrap
 sound_shaper wrap
+# --- The sound engine's reverbs (win32_reverb.c), by the C beside them. The originals for LP_NATIVE_REVERB=0, and on
+# the Mac and iOS: begin
+roomverb_fdn wrap
+roomverb_early_reflections wrap
+roomverb_allpass wrap
+delay_swap wrap
+delay_network_wide wrap
+biquad_block wrap
+biquad_scalar wrap
+mix_ramp wrap
+fft_complex_mac wrap
+# --- The sound engine's reverbs: end

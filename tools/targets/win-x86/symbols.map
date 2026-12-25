@@ -1856,3 +1856,7 @@ sound_limiter_each         0x01a35660  thiscall  void(void *self, void *buffer) 
 sound_delay_swept          0x01a0ab70  thiscall  void(void *self, float *sound, unsigned samples, const float *sweep, float *line)  # Wwise's: ret 0x10; 0x1a0b390 sets it up; 0x1a0b437
 sound_shaper               0x01ac9dc0  cdecl     void(void *state, const float *in, float *out, unsigned samples)  # Wwise's: names/relaxed.list's level_shaper; 0x1aca000 gives its state
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
+delay_swap                 0x01a3c820  thiscall  void(void *line, float *samples, uint32_t count)  # Wwise's: ret 8; RoomVerb's process functions call it, 0x1a39d43
+mix_ramp                   0x01a8fa60  thiscall  void(const uint16_t *samples, const float *from, float *to, float loud, float step)  # Wwise's: ret 0x10; mix_stereo_ramp calls it for each channel
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end

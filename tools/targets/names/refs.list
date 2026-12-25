@@ -768,3 +768,14 @@ sound_limiter_each        # (this, buffer): the peak limiter, a gain for each ch
 sound_delay_swept         # (this, sound, samples, sweep, line): a sound with itself of a moment before, read between two samples
 sound_shaper              # (state, in, out, samples): a gain by how loud the sound is, from a table, and a filter
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
+roomverb_fdn              # (this, in, out, samples): RoomVerb's feedback network of four lines
+roomverb_early_reflections  # (this, in, left, right, samples): what RoomVerb throws back first
+roomverb_allpass          # (this, samples, how many): RoomVerb's all-pass
+delay_swap                # (this, samples, how many): what comes in changes places with what is in a delay line
+delay_network_wide        # (this, buffer): MatrixReverb's network of sixteen lines
+biquad_block              # (this, samples, how many, 0): a filter of two poles, four samples at a time
+biquad_scalar             # (this, samples, how many, 0): the same, one by one
+mix_ramp                  # (this, from, to, loudness, step): a channel mixed into another
+fft_complex_mac           # (this, sum, one, other, how many): a spectrum times another, onto a third
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end

@@ -188,6 +188,8 @@ The rows marked "below" check this:
     afterwards.
   - `sound_compare`: the peak limiter, the swept delay, the equaliser's filter and the level shaper, the same way, over
     several blocks, and with the numbers next to nothing made 0 or not, as the sound engine's thread has them.
+  - `reverb_compare`: the reverbs, the filter and the mixer's ramp, on objects made up as the game lays them out, with
+    delay lines of any length and places near their ends, and all of the memory afterwards. `COMPARE_ONLY` names one.
   - `detection_compare`: two of the game's own note detectors, one on the native spectra, given the same guitar: made-up
     ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. The notes found and
     the answers of the game's judge of a song's notes are compared, and then those of the game's own on samples a last
@@ -1167,6 +1169,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_ARCHIVES=0`, `=1`, `=check` | The look-up of a file in a mounted archive, the same way (not released). |
 | `LP_NATIVE_EFFECTS=0`, `=1`, `=check` | Two of the sound engine's effects, the same way (not released). |
 | `LP_NATIVE_SOUND=0`, `=1`, `=check` | The sound engine's peak limiter, swept delay, equaliser and level shaper, the same way (not released). |
+| `LP_NATIVE_REVERB=0`, `=1`, `=check` | The sound engine's reverbs, its filter of two poles and its mixer's loudness ramp, the same way (not released). |
 | `LP_NATIVE_TEXT=0`, `=check` | On Linux: the length and the characters of the game's small string counted by the game's own code, translated. `check` runs both and compares them. On the Mac, `=1` runs the native ones. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |

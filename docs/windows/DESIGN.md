@@ -873,6 +873,16 @@ in the same order again. `LP_NATIVE_SOUND=0` turns them off, and `=check` compar
   channels side by side.
 - A shaper, whose gain comes from a table by how loud the sound is. The Windows game calls the C runtime's `floor` for
   every sample.
+**The sound engine's reverbs** (`win-x86/shims/win32_reverb.c`, on Linux, not released): RoomVerb's feedback networks,
+early reflections, all-passes and delays, MatrixReverb's network of sixteen lines, the convolution reverb's product of
+two spectra, the filter of two poles (other effects use it too), and the mixer's loudness ramp. The game's code
+for them is SSE already, and the sums are the same, in the same order. What is saved is around them:
+
+- The places in the delay lines stay in registers as far as the first end of a line, instead of being read, moved on,
+  compared and written back at every step.
+- An early reflection gives its samples to the whole stretch at once, not four at a time in turn with the others.
+
+`LP_NATIVE_REVERB=0` turns them off, and `=check` compares.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

@@ -1813,3 +1813,7 @@ sound_limiter_each         unsupported  not looked for: the native limiter is Le
 sound_delay_swept          unsupported  not looked for: the native delay is Learn & Play's
 sound_shaper               unsupported  not looked for: the native shaper is Learn & Play's (level_shaper is the Mac's)
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
+delay_swap                 unsupported  not looked for: the native reverbs are Learn & Play's
+mix_ramp                   unsupported  not looked for: the native reverbs are Learn & Play's
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end

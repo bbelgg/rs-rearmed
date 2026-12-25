@@ -1113,7 +1113,10 @@ class Translator32(X87Mixin, core.Translator):
         cmp eax, ecx` bounds are not followed, and a resolution without a bound stops at the
         first target past the next function start, while MSVC moves cold cases elsewhere:
         msvcr100's _output_l). Targets outside the function are translated into it too (the
-        descent follows them)."""
+        descent follows them). Where a compare bounds the index all the same, the run ends with
+        the table: the word after it can look like a pointer to code (a byte table's first
+        entries, before the game's JPEG decoder at 0x199eba0), and a case there can stop the
+        translation."""
         r = core.Translator._jt_resolve(self, fn, jmp)
         if r and r["bound"] is not None:
             return r
@@ -1121,7 +1124,14 @@ class Translator32(X87Mixin, core.Translator):
         if not src or src["kind"] != "abs4" or src["tab"] is None:
             return r
         tab = src["tab"]
-        targets = [self.img.u32(w) for w in self.table_run(tab)]
+        words = self.table_run(tab)
+        b = self._jt_bound(fn, src)
+        if b and b[2] == "cmp" and b[0] >= 0:
+            last, lvl, _ = b
+            if lvl:                                      # through a byte or word table: its largest entry
+                last = max(self._jt_read(lvl[0] + lvl[1] * n, lvl[1]) or 0 for n in range(last + 1))
+            words = [w for w in words if w <= tab + 4 * last]
+        targets = [self.img.u32(w) for w in words]
         if not targets or (r and len(r["targets"]) >= len(targets)):
             return r
         return dict(targets=targets, pattern="abs4", bound=None, how="relocs", tab=tab, count=len(targets),

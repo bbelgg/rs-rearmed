@@ -888,6 +888,54 @@ def check_code_ptrs(out):
     return len(want)
 
 
+# a jump table with a pointer to code right behind it (check_table_end)
+TE_CASES = [("jumps_by_table", """
+        cmp ecx, 2
+        ja other_case
+        jmp dword ptr [ecx*4 + case_table]
+    case_0:
+        mov eax, 0x30
+        ret
+    case_1:
+        mov eax, 0x31
+        ret
+    case_2:
+        mov eax, 0x32
+        ret
+    other_case:
+        mov eax, 0x3f
+        ret
+        .p2align 2, 0xcc
+    case_table:
+        .long case_0
+        .long case_1
+        .long case_2
+        .long only_a_method
+        .p2align 4, 0xcc
+    only_a_method:
+        mov eax, 0x88
+        ret
+        int3
+        int3
+    """)]
+
+
+def check_table_end(out):
+    """A jump table ends where the compare before the jump says, not with the pointers to code behind it, also where
+    something wrong starts another function in the middle of the switch (0x199eba0 in Learn & Play, its JPEG
+    decoder's)."""
+    from xlat import x86_32
+    dll = os.path.join(out, "table_end.dll")
+    at = {}
+    build_pe(TE_CASES, dll, labels=at)
+    t = x86_32.Translator32(dll, functions=[at[n] for n in ("jumps_by_table", "case_2", "only_a_method")])
+    got = [r["targets"] for r in t._jt_analyse(at["jumps_by_table"]).info.values()]
+    want = [[at["case_%d" % n] for n in range(3)]]
+    if got != want:
+        raise SystemExit("handcases: a jump table's end: %s, not %s" % (
+            [[hex(a) for a in r] for r in got], [[hex(a) for a in r] for r in want]))
+
+
 def build_pe(bodies, out_path, data_bodies=(), imports=None, labels=None):
     """Assemble each body, concatenate at IMAGE_BASE+0x1000, and write a minimal PE32 whose
     export table names each start. data_bodies follow at the next page, which the PE gives a
@@ -1146,6 +1194,8 @@ def main():
     check_discovery(dll, labels)
     ncp = check_code_ptrs(args.out)
     print("handcases: code pointers: %d functions found, the tables left as data" % ncp)
+    check_table_end(args.out)
+    print("handcases: a jump table ends where its compare says")
     from test.x86 import ehcases
     eh = os.path.join(args.out, "eh.dll")
     print("handcases: exceptions: %d catch continuations in their functions" % ehcases.check(eh, ehcases.build(eh)))

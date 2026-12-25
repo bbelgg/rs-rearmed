@@ -176,6 +176,11 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 **Faults and limits**
 
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
+- **A JPEG picture ended the program**, on every edition of 1.24.0. The translator read one word too many of a jump table
+  in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and left the function out. The table
+  now ends where its compare says (`xlat/x86_32.py`: `_jt_resolve`, not released), so the function is there.
+  Neither the game nor any of 2,242 custom songs has a JPEG, so nobody has met it. On a Mac it
+  has not been tried.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each. The Mac edition takes 2.3 to
   3.3 ms an archive. Three things differ, none of them measured apart:
   - 2,100 of these archives are the Mac edition's, which a mod serves in this game's form as they are opened.

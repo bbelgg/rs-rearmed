@@ -234,6 +234,9 @@ What each test checks:
       among it is written as the game runs.
     - every edit and mid point of the tables put in
     - Enter on the title screen leading to the profiles, past the sign-in, with the intro skip
+- **Downloads**: `python3 linux/test_downloads.py` (ctest `linux.downloads`). What the build scripts fetch: the sources
+  of zlib-ng, libpng, libjpeg-turbo, FFmpeg and Wine. A file that isn't the one expected is refused with its address and
+  asked for again at the next run, and a right one isn't fetched twice. A stand-in for curl answers, with no network.
 - **Setup**: `python3 linux/install/test_rs_install.py` (ctest `linux.install`). See
   [Installer tests](#installer-tests).
 - **Installer's settings**: `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`). See
@@ -1424,8 +1427,8 @@ listed under "Linux's build" and "Linux's run":
 The setup (`linux/install/`) and the machine report (`linux/first_run.py`) are Python the AppImage carries. They call
 for a run alone. The C tests (`linux/test/`) call for the build alone. A run is of each game the change reaches.
 
-The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`, and in
-`linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`, `test_lp_build_linux.py`,
+The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`,
+`test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`, `test_lp_build_linux.py`,
 `test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py` and `test_rs_mac.py`. `tools/release/check.py` runs them on
 the machine at hand. On a Mac, their x86-64 builds and game runs skip. So `check.py` lists Linux's build and run as owed, not passed,
 and `checks.json` keeps them for the release commit.

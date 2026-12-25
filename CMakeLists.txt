@@ -124,6 +124,9 @@ if(Python3_FOUND)
   # The x86-64 Linux loader and the Darwin layer (linux/src, linux/darwin): the table they are built from
   # anywhere; built and run on x86-64 Linux alone.
   add_test(NAME linux.loader COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/test_loader.py)
+  # What the build scripts download (FFmpeg's, which the Mac's build takes too, among them): a wrong file is refused and
+  # asked for again. No network and no compile.
+  add_test(NAME linux.downloads COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/test_downloads.py)
   # The title logo put on the game's texture with the standard library alone (tools/loadscreen/logo.py), which
   # the Linux setup uses: made-up textures and pictures, and tag.png against what rearmed.py draws where it can.
   add_test(NAME loadscreen.logo COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/loadscreen/test_logo.py)

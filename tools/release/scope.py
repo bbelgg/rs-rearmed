@@ -97,9 +97,11 @@ SUITES = {
     "ct.bink":       ("Bink", "ctest", r"^bink\."),
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
-    "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup, "
-                      "Learn & Play's setup and build driver, the Mac game's arm64 setup and build driver", "cmd",
+    "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the builds' "
+                      "downloads, the setup, Learn & Play's setup and build driver, the Mac game's arm64 setup and "
+                      "build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
+                      " && {py} linux/test_downloads.py"
                       " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
                       " && {py} linux/install/test_rs_mods.py"
                       " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
@@ -210,6 +212,7 @@ RULES = {
     "linux/test/rt64_test.c": rule(build=[LINUX_ARM64]),
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "video_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
+                 "test_downloads.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
                  "install/test_lp_build_linux.py", "install/test_rs_gui.py", "install/test_rs_mods.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
@@ -390,6 +393,8 @@ RULES = {
     "shims/steam/": rule([MAC], build=[MAC], run=[MAC], suites=["steam"]),
     "shims/cg/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.cg"]),
     "shims/bink/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink"]),
+    # (its download of FFmpeg's source: linux/test_downloads.py)
+    "shims/bink/build-ffmpeg.sh": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink", "linux"]),
     "shims/game/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.game"]),
     # (and the Mac game's two: what Linux's program builds of them, linux/Makefile: Cg whole, the AES and the online
     # stub of the game libraries, and the tests its make check runs; not Bink, which is the game's own library there)

@@ -25,17 +25,26 @@ jobs=${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
 
 mkdir -p "$prefix/src"
 tarball="$prefix/src/ffmpeg-$version.tar.xz"
-if [ ! -f "$tarball" ]; then
-  curl -fL --retry 3 --retry-all-errors -o "$tarball.part" "https://ffmpeg.org/releases/ffmpeg-$version.tar.xz"
+url=https://ffmpeg.org/releases/ffmpeg-$version.tar.xz
+# (a file that isn't the one expected is fetched again)
+if [ ! -f "$tarball" ] || [ "$($sum "$tarball" | cut -d' ' -f1)" != "$sha256" ]; then
+  curl -fL --retry 3 --retry-all-errors -o "$tarball.part" "$url"
+  got=$($sum "$tarball.part" | cut -d' ' -f1)
+  if [ "$got" != "$sha256" ]; then
+    echo "build-ffmpeg: $url is not the file expected (SHA-256 $got)" >&2
+    rm -f "$tarball.part"
+    exit 1
+  fi
   mv "$tarball.part" "$tarball"
 fi
-echo "$sha256  $tarball" | $sum -c -
 
 for name in "$@"; do
   arch=${name#*-}
   out="$prefix/$name"
   if [ -f "$out/lib/libavcodec.a" ] && [ "$out/.stamp" -nt "${patches[0]}" ] && [ "$out/.stamp" -nt "${patches[1]}" ]; then
     echo "ffmpeg ($name): up to date"
+    # (as new as this file: make and ninja, which look at both, would run it at every build)
+    [ "$out/lib/libavcodec.a" -nt "$0" ] || touch "$out"/lib/*.a
     continue
   fi
   src="$prefix/src/ffmpeg-$version-$name"

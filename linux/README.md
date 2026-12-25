@@ -201,8 +201,8 @@ The image is `--image FILE`, else `RC_IMAGE`, else `build/steamless/Rocksmith201
 | 4 | a fault |
 | the signal SIGALRM | the report of a 3 or a 4 waited five seconds |
 
-The ctest names are `linux.imports`, `linux.first_run`, `linux.loader`, `linux.install` and `linux.settings`
-([TESTING.md](../docs/linux/TESTING.md)).
+The ctest names are `linux.imports`, `linux.first_run`, `linux.loader`, `linux.downloads`, `linux.install` and
+`linux.settings` ([TESTING.md](../docs/linux/TESTING.md)).
 
 ## The census
 

@@ -228,7 +228,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
 - **Shims**: `shim.<name>.macho`. Each built shim has the expected architectures and install name
   (`tools/check-shim.sh`).
 - **Linux edition**: `linux.imports` (`linux/test_import_census.py`), `linux.first_run` (`linux/test_first_run.py`),
-  `linux.loader` (`linux/test_loader.py`), `linux.install` (`linux/install/test_rs_install.py`), `linux.settings`
+  `linux.loader` (`linux/test_loader.py`), `linux.downloads` (`linux/test_downloads.py`, FFmpeg's source for both
+  editions among them), `linux.install` (`linux/install/test_rs_install.py`), `linux.settings`
   (`linux/install/test_rs_settings.py`), `linux.mods` (`linux/install/test_rs_mods.py`) and
   `loadscreen.logo` (`tools/loadscreen/test_logo.py`), in this CTest run.
   `linux.imports` tests the table of what this game imports from macOS, and what a Linux build does about each. What

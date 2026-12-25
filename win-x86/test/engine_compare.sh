@@ -33,7 +33,7 @@ ${OBJCOPY:-objcopy} --redefine-sym main=lp_program_main "$linux/learn-play/lp-ho
 mods=
 for m in "$build"/modules/*/obj/libgame_rc.a; do [ ! -f "$m" ] || mods="$mods $m"; done
 [ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || mods="$mods $linux/learn-play/lp-crt.o"  # (else the program's, Wine's)
-all="scene_compare loops_compare spectra_compare json_compare archive_compare effects_compare sound_compare detection_compare"
+all="scene_compare loops_compare spectra_compare json_compare archive_compare effects_compare sound_compare reverb_compare detect_compare highway_compare things_compare glue_compare detection_compare"
 for p in ${ONLY:-$all}; do
   $cc -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-comment -Wno-unused-function -fno-strict-aliasing \
     -pthread \

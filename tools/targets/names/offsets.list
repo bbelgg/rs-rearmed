@@ -1169,7 +1169,6 @@ pair_made                        # a mesh's property of kind 14: its two texture
 pair_first                       # those two: the first
 pair_second                      # those two: the second
 renderer_sharpest                # the renderer: two bytes, the sharpest a texture can be from the side here
-property_kind_slot               # a mesh's property: () -> its kind
 renderer_device                  # the renderer: Direct3D's device
 renderer_directions              # the renderer: two directions, three floats each
 renderer_directions_here         # the renderer: the two as the mesh being drawn has them

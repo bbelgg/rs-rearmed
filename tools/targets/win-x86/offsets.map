@@ -1159,7 +1159,6 @@ pair_made                        0x20    # 0x1769083
 pair_first                       0x10    # 0x176908e
 pair_second                      0x14    # 0x17690c1
 renderer_sharpest                0x100   # 0x1770879
-property_kind_slot               18      # +0x48 (0x1560ee1)
 renderer_device                  0x15c   # 0x174f8b2
 renderer_directions              0x500   # 0x174f936
 renderer_directions_here         0x518   # 0x174f9b4

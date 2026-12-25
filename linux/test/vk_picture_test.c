@@ -10,6 +10,7 @@
 //                                            pixels by more than 1
 //   vk_picture_test pace                     frames that begin evenly (src/vk_window.c: rsl_even_start), against a desktop and
 //                                            a graphics card made up here, in a time of their own
+//   vk_picture_test rate                     a screen that gets another refresh rate as the frames go on (rsl_vk_wait)
 #include <OpenGL/gl.h>
 #include <OpenGL/glext.h>
 #include <SDL3/SDL.h>
@@ -180,9 +181,49 @@ static int pace(void) {
   return failed != 0;
 }
 
+// --- a screen that gets another rate ---
+// In the renderer's place, a screen of g_hz made up here: a frame's wait is over with its next refresh
+static int g_hz;
+static void next_refresh(rs_gfx_context *c, int behind, uint64_t limit, rs_gfx_screen *out) {
+  (void)c, (void)behind, (void)limit;
+  Uint64 period = 1000000000u / (Uint64)g_hz, now = SDL_GetTicksNS();
+  SDL_DelayPrecise(period - now % period);
+  *out = (rs_gfx_screen){0};
+}
+// 60 frames on a screen of HZ that the program takes for one of TOLD, and on until WANT is so, or 600: whether the
+// screen gives the last one's pace
+static int paced(int hz, int told, int want) {
+  int by_screen = !want, n = 0;
+  g_hz = hz;
+  for (; n < 60 || (by_screen != want && n < 600); n++)
+    by_screen = rsl_vk_wait((rs_gfx_context *)&g_hz, 1000000000u / (Uint64)told);
+  printf("     a screen of %d Hz, taken for one of %d: %s, after %d frames\n", hz, told,
+         by_screen ? "it gives the pace" : "the program has to", n);
+  return by_screen;
+}
+static int rate(void) {
+  static const struct {
+    int hz, told, by_screen;
+    const char *what;
+  } step[] = {{60, 60, 1, "60 Hz"},
+              {144, 60, 0, "144 Hz, which the program doesn't know of yet: it holds the frames itself"},
+              {144, 144, 1, "it is told of them: the frames go by the screen again"},
+              {60, 60, 1, "and at 60 Hz again"}};
+  int failed = 0;
+  rsl_gfx.wait = next_refresh;
+  for (size_t i = 0; i < sizeof step / sizeof *step; i++) {
+    int ok = paced(step[i].hz, step[i].told, step[i].by_screen) == step[i].by_screen;
+    failed += !ok;
+    printf("%s %s\n", ok ? "ok  " : "FAIL", step[i].what);
+  }
+  printf("a screen that gets another rate: %d failed\n", failed);
+  return failed != 0;
+}
+
 int main(int argc, char **argv) {
   if (argc == 6 && !strcmp(argv[1], "compare")) return compare(argv);
   if (argc == 2 && !strcmp(argv[1], "pace")) return pace();
+  if (argc == 2 && !strcmp(argv[1], "rate")) return rate();
   int fit = argc == 7 && !strcmp(argv[1], "fit"), bw = 0, bh = 0;
   if (!fit && (argc != 5 || strcmp(argv[1], "game"))) return 2;
   if (fit) bw = atoi(argv[2]), bh = atoi(argv[3]);

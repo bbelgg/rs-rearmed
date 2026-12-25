@@ -139,8 +139,13 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
   static int most;  // so many can wait: one on Wayland, as with OpenGL there (SDL's swap has one wait)
   static int64_t begun, last;  // the game's frame began, and the one before was over: the end of the last call
   static int quick, fast;
-  static int64_t usual;
+  static int64_t usual, period_before;
   int64_t drawn = (int64_t)SDL_GetTicksNS(), period = (int64_t)period_ns;
+  if (period != period_before) {  // (another screen, or this one at another rate: the frames are measured anew)
+    period_before = period;
+    usual = 0;
+    quick = fast = 0;
+  }
   if (!atomic_load(&g_vsync) || atomic_load(&g_hidden) || !c) {
     begun = last = drawn;
     rule.last = usual = 0;

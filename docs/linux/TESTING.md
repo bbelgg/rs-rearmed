@@ -318,7 +318,8 @@ What each test checks:
   - The picture's way into the window has `linux/test/vk_picture_test.c`. It draws one picture with the shell's passes of
     each renderer (the render scale, sharpening, a mod's grade, Learn & Play's back buffer in a window of another shape),
     and the test compares the two. Its `pace` holds the rule for frames that begin evenly, against a desktop and graphics
-    cards made up in it.
+    cards made up in it. In its `rate` a made-up screen gets another refresh rate, and gives the pace again once the
+    program knows of it.
   - By hand, on a desktop: `RS_GL_BACKEND=vulkan build/linux/gl/vk_window_test pace full follow`. `pace` says how many
     frames a second there are, and how long after its beginning each is on the screen. `full` goes into full screen and
     back, and minimises the window. `follow` draws for `FOLLOW` seconds (20) while you move the window, cover it, or

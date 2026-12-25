@@ -206,6 +206,7 @@ if [ $# = 0 ]; then
   # buffer in a window of another size, each against what the OpenGL shell makes of the same picture
   p=$out/vk_picture_test
   run "frames that take longer than a refresh begin evenly" " 0 failed" A=1 -- "$p" pace
+  run "a screen that gets another refresh rate" " 0 failed" A=1 -- "$p" rate
   while read -r name most share env args; do
     env=${env//,/ }
     run "picture: $name, OpenGL" "frame saved" SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 RS_GL_BACKEND=gl $env -- "$p" $args "$out/vk/gl.ppm"

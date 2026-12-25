@@ -20,7 +20,7 @@ else()
   target_link_options(opengl PRIVATE "LINKER:-U,_rsmsl_translate" "LINKER:-U,_rsmsl_free" "LINKER:-U,_rsmsl_key"
     "LINKER:-U,_rsmsl_corpus_count" "LINKER:-U,_rsmsl_corpus_msl")
   set_property(SOURCE src/metal/mtl_program.m src/metal/mtl_cache.m APPEND PROPERTY COMPILE_DEFINITIONS RSM_MSL_DYNAMIC)
-  set_tests_properties(opengl.gfx.offscreen.metal PROPERTIES DISABLED TRUE)
+  set_tests_properties(opengl.gfx.offscreen.metal opengl.scene.metal opengl.scene.metal.msaa PROPERTIES DISABLED TRUE)
 endif()
 
 # --- Tests ------------------------------------------------------------------------------

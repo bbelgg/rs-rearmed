@@ -32,7 +32,7 @@ done
 # the built-in fixes' part that is the Mac's source (overrides/mods: mods_shared.c, the switches, the log and the start;
 # framerate.c, the frame rate fixes; players*.c, a third and a fourth player, which this game does not have yet;
 # menu_options_common.c, Adv Display Settings' options; game_state.c to feed.c, what mods are given): built as a mod is, by the game's names at run time
-for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common game_state song_chart mod_keys mod_settings feed; do
+for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_settings feed; do
   clang -arch arm64 -O2 -g -Wall -I"$runtime" -I"$root/tools/ws7/recomp/overrides" -I"$root/shims/platform/include" -I"$root/shims/include" \
     -c "$mods/$f.c" -o "$obj/shims/$f.o"
 done

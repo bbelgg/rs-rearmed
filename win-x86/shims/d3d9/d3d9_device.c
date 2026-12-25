@@ -1926,8 +1926,27 @@ static const d3d9_slot dev_slots[119] = {
     {"IDirect3DDevice9::CreateQuery", 3, 0, m_create_query},
 };
 
+static d3d9_device *g_scene_dev;  // the one that is there
+
+// The mods' drawing in the highways (tools/ws7/recomp/overrides/mods/scene_draw.c). on 1: the target, the viewport, the
+// box and the rest of the state the game has set by now are given to OpenGL, as for a draw, and the device is held for
+// what is drawn next. on 0: it is let go. 0, or -1 when there is no device
+int d3d9_scene(int on) {
+    d3d9_device *d = g_scene_dev;
+    if (!d) return -1;
+    if (!on) {
+        d3d9_dev_unlock(d);
+        return 0;
+    }
+    d3d9_dev_lock(d);
+    ensure_target(d);
+    apply_state(d);
+    return 0;
+}
+
 static void dev_destroy(d3d9_obj *o) {
     d3d9_device *d = (d3d9_device *)o;
+    if (g_scene_dev == d) g_scene_dev = 0;
     // resources outlive the device in D3D only as dead objects; the GL context stays (cheap,
     // and objects created on it may still be released later)
     d3d9_obj *d3d = d3d9_obj_get(d->d3d, D3D9K_D3D);
@@ -1984,6 +2003,7 @@ uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, 
     d->fbo_dirty = 1;
     d->next_shader_id = 1;
     d3d9_dev_unlock(d);
+    g_scene_dev = d;
     fprintf(stderr, "d3d9: device %ux%u format %u%s, window 0x%x, %s\n", d->pp[PP_WIDTH], d->pp[PP_HEIGHT], d->pp[PP_FORMAT],
             d->pp[PP_AUTODS] ? " + depth stencil" : "", hwnd, d->pp[PP_WINDOWED] ? "windowed" : "fullscreen");
     d3d9_game_device((int)d->pp[PP_WIDTH], (int)d->pp[PP_HEIGHT], d->pp[PP_WINDOWED] != 0);

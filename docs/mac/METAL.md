@@ -380,6 +380,16 @@ Why at the bind, and not a callback per draw as RSMods has on Direct3D:
 
 What it can't do: tell apart two objects that share a texture.
 
+Version 2 also draws in each player's highway (`rs_scene_on_draw`, `src/rs_scene.c`):
+
+- The app says when a highway begins and ends, and gives its camera (`tools/ws7/recomp/overrides/mods/scene_draw.c`).
+  Both are hook points around the game's render click for that highway. There is nothing to find per song.
+- The mods' functions run as it begins. Quads marked `RS_SCENE_UNDER` are drawn then, the rest as it ends.
+- `RS_SCENE_DEPTH` tests against the depth the game left, which is the note heads' alone. The board, the strings, the
+  frets, the lanes, the tails and the numbers write none, so a quad is over those wherever it is.
+- It is made of the library's own GL calls, so Metal, multisampling and Linux's OpenGL draw it by one code.
+- Test: `opengl.scene.*` (`test/scene_test.c`).
+
 ## Status
 
 Metal is the default in the Mac edition, and the only renderer Learn & Play has. GL and Metal match in frame diffs.

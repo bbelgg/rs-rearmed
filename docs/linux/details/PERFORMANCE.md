@@ -1039,6 +1039,44 @@ Measured on the Bazzite PC (2026-11-29) through the mixer and its cable loop, wi
 - Tried and left out: periods of half the game's buffer (the output ran dry all along); and the card's input read on
   the output's thread, as JACK does (the delay then varied from click to click).
 
+### Less guitar delay inside the engine: the trials
+
+Four numbers of the games' sound settings ([Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)) and
+the Mac game's smaller blocks ([DESIGN.md](../DESIGN.md#audio)), each by itself and together. All are off by default and
+not released. Measured on the Bazzite PC on 2026-12-25 in the Tone Designer, silent, between made-up devices, from the
+game's input to its output. An interface's own delay comes on top. 128 frames asked for unless said, the render in the
+output's callback and the lean queue in the Mac game; in Learn & Play the game's exclusive mode on PipeWire with
+`LatencyBuffer=2`.
+
+| | The Mac game, clicks | Learn & Play, clicks | Strings, both games |
+|---|---|---|---|
+| As the game has it | 10.3 ms (two starts) | 20.6 and 17.9 ms (two starts) | |
+| `RS_AUDIO_GUITAR_START=1` | 8.3 | 18.6 | 2.0 ms sooner |
+| `RS_AUDIO_GUITAR_LIMITERS=1` | 8.4 | 18.6 | 2.0 ms sooner |
+| `RS_AUDIO_GUITAR_GATE=1` | 8.1 | 18.7 | no sooner |
+| `RS_AUDIO_LAST_LIMITER=1` | 9.4 | 19.6 | 1.0 ms sooner |
+| All four | 3.1 | 13.8 | 4.9 ms sooner |
+| `RS_WWISE_BLOCK=128` | 7.7 | | 2.7 ms sooner |
+| All four and `RS_WWISE_BLOCK=128` | 0.5 | | 7.6 ms sooner |
+| 64 frames asked for | 14.3 | | |
+| 64 frames, `RS_WWISE_BLOCK=64` | 6.3 | | 5.3 ms sooner than the line above |
+| 64 frames, `RS_WWISE_BLOCK=64`, all four | 1.8 | | 8.9 ms sooner than at 64 as the game has it |
+
+- **A click comes after a silence, a string mostly after another.** So the clicks have the gate's 2 ms and the strings
+  haven't. The strings are made up, 15 seconds of them, the same in each run: hard muted ones, single notes, soft ones,
+  a chord and a long note. Each part was lined up by the sample.
+- **A start can have one buffer more or less** of guitar input waiting (2.7 ms at 128 frames, 1.3 at 64), with the
+  switches or without: Learn & Play's two starts, and the two rows of 64 frames with small blocks. So compare the
+  strings' column.
+- **What changes in the strings' sound.** Levels and the loudest peaks are within 0.1 dB everywhere. What is left of a
+  recording after taking the unchanged one from it is 40 dB below the guitar or less for the start, the last limiter
+  and the blocks, 35 for the guitar's limiters, and about 20 for the gate, which opens in another shape. The clicks'
+  peaks were up to 4% higher in an earlier run.
+- **The render** took 0.2 ms of the 2.7 ms with everything on at 128 frames, 0.07 of the 1.3 at 64. In each
+  run of a minute and a half the output went on without a render once at 128 frames and twice at 64, with the switches
+  and without.
+- **Not shown**: a real guitar or interface, a whole song, how it sounds to a player.
+
 ### How it is measured
 
 - **`linux/latency_test.py`** runs a second, windowless copy of the game on a copy of RS Re-ARMed's folder (cloned

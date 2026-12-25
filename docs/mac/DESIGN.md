@@ -1121,8 +1121,9 @@ alone so far ([PLAN.md](details/PLAN.md#open-issues)).
 | `RS_AUDIO_LAST_LIMITER=1` | The last limiter (-0.5 dB, 50:1), for the song's sound too, looks 1 ms ahead. On: one frame. | 1 ms |
 
 - **What it costs.** The first switch changes when the guitar starts and nothing of its sound. With the others a peak is
-  over before the limiter answers, or a click gets through the gate. In the measurements the loudest peaks came out up
-  to 4% higher.
+  over before the limiter answers, or a click gets through the gate. In the measurements made-up strings kept their
+  loudest peaks to 0.1 dB, and sharp clicks came out up to 4% higher
+  ([figures](../linux/details/PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials)).
 - **How.** `ak_action_delay` is what an event's action waits: a play action's 480 becomes 512. `ak_limiter_settings`
   and `ak_expander_settings` copy an effect's settings from a sound bank into the effect. The hook after them puts the
   changed number over the copy. The bank stays as it is, and the parameters that the game sets in play (the gate's

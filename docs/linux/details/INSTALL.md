@@ -646,6 +646,7 @@ listen for is in the last column.
 
 `RS_MODS_LOG=1` (**Log the built-in fixes**) has a line in `last-run.log` for each number that was changed. How they
 work: [Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine) and [Linux design](../DESIGN.md#audio).
+Measured: [PERFORMANCE.md](PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials).
 
 ### The notes and the music
 

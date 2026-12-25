@@ -1065,3 +1065,4 @@ four_players  0x013ddb93  3:089f106b  +2=ff       # CO36 in 0x13dd9e0: the check
 
 # the numbers of loaded archives, which are never free again: 100 to 199 in the original, 100 to 999 here
 archive_numbers  0x01023ad4  6:8564436d  +2=e8030000            # the search for a free number: its end
+wwise_block   unsupported the Mac game's alone so far

@@ -287,7 +287,9 @@ def main(argv=None):
             print("\nfrom the interface's input to its output, through the game in exclusive mode: %.1f ms (the middle of "
                   "%d clicks; %.1f to %.1f)" % (ms[len(ms) // 2], len(ms), ms[0], ms[-1]))
             return 0
-        time.sleep(a.wait)
+        until = time.time() + a.wait
+        while time.time() < until and game.poll() is None:
+            time.sleep(0.5)
         if game.poll() is not None:
             raise SystemExit("latency_test: the game ended early (%s)" % os.path.join(work, "game.log"))
         clicks, recording = os.path.join(work, "clicks.wav"), os.path.join(work, "recording.wav")

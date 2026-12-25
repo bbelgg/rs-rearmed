@@ -46,6 +46,10 @@ autosave_warning                                                 0x0120adf0  thi
 tone_change                                                      0x01352620  custom    void(void *self@ecx, int player@eax, int tone)  # ret 4; RSMods' PreventStuckTone jumps past its check at 0x135263a; Meter_Tone_Balance's caller 0x135245c
 song_list_name                                                   0x010d2470  custom    bool(void *lists, void *out@edi, int id@ecx)  # ret 4; the lists object the one stack argument (its +0xc the array, the Mac's +0x18); RSMods' Custom Song List Titles patches it at 0x10d24fb (the key "$[36969]SONG LIST", 0x1d29f30), 0x10d2544 and 0x10d2585 (the " " and the "%u" of id - 1 it appends)
 ak_src_submit                                                    0x01a98ed0  thiscall  void(void *src, int16_t *samples, uint16_t frames, uint32_t rate, uint32_t channel_mask, void *state)  # ret 0x14; the AkPipelineBuffer's fields at +0 data, +4 mask, +0xc/+0xe max/valid frames, +0x18 position, +0x28 result (the Mac's +0x30); called at the end of the Vorbis file source's GetBuffer (slot 10 of vtable 0x1ca4d10, from create_file 0x1aaa3a0, registered at 0x17cb34d) through 0x1aa96b0, as the Mac's 0x100b2a3b5
+ak_conv_block                                                    unsupported  the smaller block is the Mac game's alone so far
+ak_conv_fft                                                      unsupported  the smaller block is the Mac game's alone so far
+ak_conv_ifft                                                     unsupported  the smaller block is the Mac game's alone so far
+ak_conv_multiply                                                 unsupported  the smaller block is the Mac game's alone so far
 
 # --- names/refs.list
 scaleform_keycode_table                                          unsupported  Mac-only (macOS keycode -> Scaleform key); LP maps Windows virtual keys

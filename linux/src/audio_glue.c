@@ -34,7 +34,11 @@ _Atomic uint32_t rs_audio_out_frames;
 // The inputs' peaks and clips, which the Mac's audio_chan.c logs from here: the layer has no such count yet.
 void rs_audio_chan_report(void) {}
 
-static uint32_t cap(void) { return rs_audio_ring_refills() * AK_REFILL_FRAMES / 2; }
+static uint32_t cap(void) {
+  uint32_t ring = rs_audio_ring_refills() * AK_REFILL_FRAMES;
+  // (with small blocks each is rendered as the output's callback asks for it: the ring may be read whole)
+  return AK_REFILL_FRAMES < 256 && rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked()) ? ring : ring / 2;
+}
 
 static void started(uint32_t frames) {
   atomic_store(&rs_audio_out_frames, frames);
@@ -153,7 +157,10 @@ static void before_render(uint32_t frames) {
   atomic_store_explicit(&g_ask_frames, frames, memory_order_relaxed);
   atomic_store_explicit(&g_asked, ask, memory_order_release);
   futex_wake(&g_asked);
-  int64_t deadline = now_ns() + (int64_t)frames * 1000000000 / 48000 * 3 / 4;
+  // (RS_AUDIO_TEST_PATIENT=1: for a test that has all day, so that a busy computer changes nothing of the sound)
+  static int patient = -1;
+  if (patient < 0) patient = getenv("RS_AUDIO_TEST_PATIENT") != NULL;
+  int64_t deadline = now_ns() + (patient ? 2000000000 : (int64_t)frames * 1000000000 / 48000 * 3 / 4);
   while ((made = atomic_load_explicit(&g_made, memory_order_acquire)) != ask) {
     int64_t left = deadline - now_ns();
     if (left <= 0) {

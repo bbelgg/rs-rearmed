@@ -300,8 +300,8 @@ RULES = {
                  "runtime/rc_psarc.h", "runtime/rc_rt.h", "runtime/rc_settings.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
-                 "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/lua_glue.c",
-                 "overrides/src/lua_glue.h", "overrides/src/online_glue.c", "overrides/src/zlib_glue.h")},
+                 "overrides/src/audio_ring.c", "overrides/src/audio_conv.c", "overrides/src/crypto_glue.c",
+                 "overrides/src/lua_glue.c", "overrides/src/lua_glue.h", "overrides/src/online_glue.c", "overrides/src/zlib_glue.h")},
     # (the mods the loader leaves out, made of tools/installer/mods.json by mods_known.py)
     "tools/ws7/recomp/runtime/rc_mods_known.inc": rule(ALL, build=ALL, run=ALL, suites=("mods", "hooks")),
     # (the Mac apps' word to the player about one of those; Linux's is linux/install/rs_mods.py's)

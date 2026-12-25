@@ -87,6 +87,9 @@ engine_file_access       # (path, mode): whether the engine finds a file to read
 ak_platform_settings   # Wwise's AkPlatformInitSettings copy
 ak_init                # AK::SoundEngine::Init
 ak_sink_ring_alloc     # CoreAudio sink: allocates the ring
+ak_conv_fft            # the convolution plugin's: real samples to a spectrum
+ak_conv_ifft           # and back
+ak_conv_multiply       # one spectrum by another, added to a sum
 si_open                # SoundInput slot open
 si_io                  # SoundInput I/O: one buffer of an input
 audio_mono_to_stereo   # [Audio] MonoToStereoChannel as the game read it: 1 = a two-channel input's second channel

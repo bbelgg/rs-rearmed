@@ -762,3 +762,7 @@ pixel_shader_handle_of    # (shader): Direct3D's pixel shader
 d3dx_multiply             # data: the import of D3DXMatrixMultiply
 d3dx_inverse              # data: the import of D3DXMatrixInverse
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
+sound_limiter             # (this, buffer): the peak limiter, one gain for all channels
+sound_limiter_each        # (this, buffer): the peak limiter, a gain for each channel
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end

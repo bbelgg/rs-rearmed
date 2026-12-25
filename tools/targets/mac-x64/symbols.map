@@ -1807,3 +1807,7 @@ pixel_shader_handle_of     unsupported  not looked for: the native drawing is Le
 d3dx_multiply              unsupported  not looked for: the native drawing is Learn & Play's
 d3dx_inverse               unsupported  not looked for: the native drawing is Learn & Play's
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
+sound_limiter              unsupported  not looked for: the native limiter is Learn & Play's
+sound_limiter_each         unsupported  not looked for: the native limiter is Learn & Play's
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end

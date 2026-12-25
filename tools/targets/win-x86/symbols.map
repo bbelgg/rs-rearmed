@@ -1850,3 +1850,7 @@ pixel_shader_handle_of     0x018ce480  thiscall  void *(void *shader)  # [ecx + 
 d3dx_multiply              0x01f13e8b  data      void *  # the import of D3DXMatrixMultiply, 0x1775dcb
 d3dx_inverse               0x0216074e  data      void *  # the import of D3DXMatrixInverse, 0x1775cf1
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
+sound_limiter              0x01a35ba0  thiscall  void(void *self, void *buffer)  # Wwise's PeakLimiter: ret 4; 0x1a36660 stores it for linked channels
+sound_limiter_each         0x01a35660  thiscall  void(void *self, void *buffer)  # the same for channels on their own, or a centre alone: 0x1a3679b
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end

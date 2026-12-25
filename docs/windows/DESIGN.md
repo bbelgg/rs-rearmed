@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,439 of the 1,723 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,441 of the 1,725 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -861,6 +861,11 @@ the sound into bands, and an expander. In the Windows game both do their sums on
 sample needs the one before it. The native ones do the same sums in the same order and precision, so the results are the
 same to the last bit. What they save is what the translation does around the sums. When one of the expander's times has
 changed, that call is the game's own. `LP_NATIVE_EFFECTS=0` turns them off, and `=check` compares.
+
+**The sound engine's peak limiter** (`win-x86/shims/win32_sound.c`, on Linux, not released), with one gain for all
+channels or one for each: the same sums again, on the x87 in the Windows game. The gain follows the last peak for as
+long as the sound is held back, so the native one goes from peak to peak, and where the gain has come to rest it works
+out no more. More than six channels are left to the game's own. `LP_NATIVE_SOUND=0` turns it off, and `=check` compares.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

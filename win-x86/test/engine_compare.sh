@@ -1,8 +1,8 @@
 #!/bin/sh
-# Build and run scene_compare, loops_compare, spectra_compare, json_compare, archive_compare and effects_compare on
-# x86-64 or arm64 Linux: what of Learn & Play's engine is native (win-x86/shims/win32_scene.c, win32_loops.c,
-# win32_spectrum.c, a part of win32_json.c, win32_archive.c and win32_effects.c) against the game's own code,
-# translated, on made-up inputs. And detection_compare: the game's whole note detection on the native spectra against
+# Build and run scene_compare, loops_compare, spectra_compare, json_compare, archive_compare, effects_compare and
+# sound_compare on x86-64 or arm64 Linux: what of Learn & Play's engine is native (win-x86/shims/win32_scene.c,
+# win32_loops.c, win32_spectrum.c, a part of win32_json.c, win32_archive.c, win32_effects.c and win32_sound.c) against
+# the game's own code, translated, on made-up inputs. And detection_compare: the game's whole note detection on the native spectra against
 # the same on its own.
 #
 #   engine_compare.sh BUILD LINUX OUT [IMAGE DLLS [ROUNDS]]
@@ -10,13 +10,13 @@
 #     LINUX   build/linux of this tree, after make -C linux gl lp
 #     OUT     a folder for the programs
 #     IMAGE   the game's code image, DLLS the folder of Microsoft's DLLs, if any; default: BUILD/out's
-# env: CC, OBJCOPY; GAME_LIB: another translation of the game (libgame_rc.a); ONLY: some of the seven;
+# env: CC, OBJCOPY; GAME_LIB: another translation of the game (libgame_rc.a); ONLY: some of the eight;
 #      COMPARE_SEED; RECORDINGS: WAVs of a guitar for detection_compare
 #
 # The translation has to have the functions both ways (W_, tools/targets/names/overrides/win32.list) and the loops'
 # points (names/mids.list): one made before they were in those lists doesn't link, or has nothing to compare.
 set -eu
-[ $# -ge 3 ] || { sed -n 2,17p "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n 2,18p "$0"; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 build=$(cd "$1" && pwd)
@@ -33,7 +33,7 @@ ${OBJCOPY:-objcopy} --redefine-sym main=lp_program_main "$linux/learn-play/lp-ho
 mods=
 for m in "$build"/modules/*/obj/libgame_rc.a; do [ ! -f "$m" ] || mods="$mods $m"; done
 [ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || mods="$mods $linux/learn-play/lp-crt.o"  # (else the program's, Wine's)
-all="scene_compare loops_compare spectra_compare json_compare archive_compare effects_compare detection_compare"
+all="scene_compare loops_compare spectra_compare json_compare archive_compare effects_compare sound_compare detection_compare"
 for p in ${ONLY:-$all}; do
   $cc -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-comment -Wno-unused-function -fno-strict-aliasing \
     -pthread \

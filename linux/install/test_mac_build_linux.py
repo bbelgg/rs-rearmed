@@ -822,6 +822,14 @@ class Kit(Tmp):
         # the keys' pieces from the kit are the repository's
         self.assertEqual(mbl.abi_key(mbl.lp_build_at(kit), self.host), mbl.abi_key(mbl.lp_build_at(mbl.ROOT),
                                                                                     self.host))
+        # the game's fields are read by the program's own code alone: a new name for one is a relink, not a build; a new
+        # line in any other of the tables is a build
+        for name in ("offsets", "symbols", "edits", "mids", "drops"):
+            before = mbl.abi_key(mbl.lp_build_at(kit), self.host)
+            with open(os.path.join(kit, "tools", "targets", "mac-x64", name + ".map"), "a") as f:
+                f.write("# one line more\n")
+            check = self.assertEqual if name == "offsets" else self.assertNotEqual
+            check(mbl.abi_key(mbl.lp_build_at(kit), self.host), before, name)
         # and the build's options are in it: an AppImage that changes them builds again, not a relink
         before = mbl.abi_key(mbl.lp_build_at(kit), self.host)
         for name, value in (("TSO_ALL", "100000000-120000000"), ("TRANSLATE_CFLAGS", "-w"), ("OPT", "-O1")):

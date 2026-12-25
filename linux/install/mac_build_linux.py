@@ -361,10 +361,11 @@ def sha256_file(path):
 def tables_hash(lpb):
     """The tables the translation is made from for this target: which of the game's functions are hook points and
     relaxed ones, the edits and mid points (by their places), and the override modules' lists and the drops their
-    skip lists are made of (targets.py gen). As lp_build.hook_tables_hash is Learn & Play's, with mac-x64's maps."""
+    skip lists are made of (targets.py gen). As lp_build.hook_tables_hash is Learn & Play's, with mac-x64's maps. Not
+    offsets.map: only this program's own code reads the game's fields by name, and it comes with the program."""
     tables = os.path.join(lpb.ROOT, "tools", "targets")
     files = [os.path.join(tables, "names", n + ".list") for n in ("hooks", "relaxed", "edits", "mids")]
-    files += sorted(glob.glob(os.path.join(tables, TARGET, "*.map")))
+    files += [os.path.join(tables, TARGET, n + ".map") for n in ("symbols", "relaxed", "edits", "mids", "drops")]
     files += sorted(glob.glob(os.path.join(tables, "names", "overrides", "*.list")))
     return lpb.tree_hash([f for f in files if os.path.isfile(f)] + [os.path.join(tables, "targets.py")])
 

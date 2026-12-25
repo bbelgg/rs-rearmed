@@ -90,6 +90,12 @@ class Shaders(Case):
         self.assertIn("were not taken", self.start())
         self.assertTrue(os.path.exists(self.out))
 
+    def test_a_damaged_stamp_is_made_again(self):
+        self.start()
+        write(os.path.join(os.path.dirname(self.out), rs_shaders.STAMP), b"\xff\xfe\x80")
+        self.assertIn("60 shaders", self.start())
+        self.assertIsNone(self.start())
+
     def test_where(self):
         other = os.path.join(self.home, "elsewhere")
         self.assertIn("60 shaders", self.start("learn-play", RS_METAL_CACHE_DIR=other))

@@ -134,7 +134,7 @@ def before_start(env, home, edition, image, game, host, say=None):
             return None
         want, path = stamp(edition, image, game, host), os.path.join(cache, FILE)
         try:
-            with open(os.path.join(cache, STAMP)) as f:
+            with open(os.path.join(cache, STAMP), encoding="utf-8", errors="replace") as f:
                 if f.read().strip() == want and os.path.isfile(path):
                     return None
         except OSError:

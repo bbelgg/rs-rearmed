@@ -401,8 +401,8 @@ Being looked into, with no promise of if or when:
 - **More of the engine's drawing, native** (not released: a mesh's place, a single mesh, and the textures of the shaders
   that sample a mesh's own are). Left: the lights of a mesh (0x1759150), and the steps that two classes of shader have of
   their own (0x17bb150, 0x17be840). A light, a bone and a value worked out from two others still go through the engine's
-  own functions, one by one. The first part of a song with `LP_NATIVE_DRAW=check` logged no difference on Linux; the
-  game thread's time with `=1` and with `=0` is owed.
+  own functions, one by one. A whole song with `LP_NATIVE_DRAW=check` logged no difference on Linux; the game thread's
+  time with `=1` and with `=0` is owed.
 - **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
   already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
   inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not
@@ -417,7 +417,7 @@ Being looked into, with no promise of if or when:
   `win-x86/shims/win32_crt.c` can turn them on there too.
 - **The CRT's native start-up on Apple's systems** (not released): the same is owed for `LP_NATIVE_START`
   ([DESIGN.md](../DESIGN.md#libraries)), with `pair_probe` in the place of `crt_probe`. On Linux the
-  menus and a part of a song ran with `LP_NATIVE_START=check`; the end by EXIT GAME is owed.
+  menus and a whole song ran with `LP_NATIVE_START=check`; the end by EXIT GAME is owed.
 - **The game's open libraries, native** (not released). On Linux its PNG and its JPEG are the Mac game's there
   ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the two files too, which hand every call to the
   game's own.
@@ -592,11 +592,11 @@ Being looked into, with no promise of if or when:
     with `=0`. They may save more on arm64, where the expander's translation has a fence at each access (`relaxed.map`).
   - The sound engine's limiter, delay, equaliser, shaper and reverbs, the note detection's sums, the functions around the
     note highway, the searches for the scene's things and the particles (`LP_NATIVE_SOUND`, `_REVERB`, `_DETECT`,
-    `_HIGHWAY`, `_THINGS`, `_GLUE`): on x86-64 Linux the menus, the tuner and the first minute and a half of a song with a
-    recorded guitar, all of them on `=check`, logged no difference. That song never called the reverbs, so they have run
-    in their test alone: a song whose tones have RoomVerb is owed. Owed there too: a song to its end, a lesson, a video,
-    the installed mods, and each thread's time with `=1` and with `=0`; and `LP_TRAIL=0` beside it, as what is fetched
-    ahead pays only where the scene isn't in the caches. On arm64 Linux
+    `_HIGHWAY`, `_THINGS`, `_GLUE`): on x86-64 Linux the menus, the tuner and a whole song with a recorded guitar, all
+    of them on `=check`, logged no difference. Of the functions that `check` compares, two were never called there: the
+    filter's form that takes one sample at a time, and an emitter's step. Owed: a lesson, a video, the installed mods,
+    and each thread's time with `=1` and with `=0`; and `LP_TRAIL=0` beside it, as what is fetched ahead pays only where
+    the scene isn't in the caches. On arm64 Linux
     their comparison tests have run by emulation. The only differences are denormals: with those off, the translated
     game drops them there in the x87's loads and stores too, which a PC doesn't, and so where a sample is only moved. The
     native limiter and the reverb's plain delay keep them, as a PC does, so `=check` may name these two there. A song and

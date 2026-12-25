@@ -786,6 +786,10 @@ function left out is a trap: when the game gets to one, the log has the line, an
   (`tools/targets/win-x86/drops.map`) says `a function of a library that is replaced or never used`. Any other says that
   nothing was found to refer to it. The first has to come off the list, with what it calls. The second is a gap in the
   discovery (`xlat/x86_32.py`, `find_functions`).
+- **A start-up function too many.** An empty function stands in for each of the start-up functions on the list, and
+  nothing is said when one is called. If the rest of the game needs what one of them sets up, a line at the start can
+  tell: `w32: critical section 0x… used before InitializeCriticalSection`. The function that makes that lock then has to
+  come off the list, with the one it registers for the exit.
 - **To see it on purpose**, a mod that calls such an address from a hook on `game_frame` (`rc_call_guest`) ends the run
   with the line and exit status 1. Done with 0x1b252f0.
 - **Before a run**, the generator's own line is worth reading (`logs/translate-game.log`): how many functions are left

@@ -105,14 +105,14 @@ before, a quarter of the code. The setup takes less time for it, and the program
 ([figures](../linux/details/PERFORMANCE.md#the-build-memory-and-time)). The Mac's build still translates everything, until
 this has been built and played there ([PLAN.md](details/PLAN.md#open-issues)). There are three parts.
 
-**The old online services**: 6,565 functions, 1.1 MB of the game's code. These are Quazal Rendez-Vous and UbiServices,
+**The old online services**: 6,564 functions, 1.1 MB of the game's code. These are Quazal Rendez-Vous and UbiServices,
 the OpenSSL, cURL, zlib and cJSON they bring, and the connection layer's side of them. The online stub answers the
 game's calls before they get there ([Online services](#online-services)).
 
 - **The list** is `tools/targets/win-x86/drops.map`, function by function. Other code lies among them: 185 functions of
   Scaleform's, and 19 small ones that the linker shares with the rest of the game.
-- **47 start-up functions** of theirs are still called, from the game's list of initializers. An empty function stands in
-  for each.
+- **46 start-up functions** of theirs are still called, from the game's list of initializers. An empty function stands
+  in for each.
 - **How it was made.** From every place where the game is entered: its entry point, its list of initializers, its
   exports, and every function the tables name, for the native code or a mod. From there, by each call, jump and address
   in the code reached, and each pointer in the data reached. The slots that the online stub fills were left out of it.

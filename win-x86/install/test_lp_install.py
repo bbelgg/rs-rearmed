@@ -1596,6 +1596,8 @@ class TestBuild(BuildBase):
         made = [x.split() for f in ("online_code", "crypto_code") for x in self.lines(os.path.join(skip, f + ".skip"))
                 if not x.startswith("#")]
         self.assertEqual({x[1] for x in made}, {"drop", "empty"})
+        # (the sound engine's lock: what makes it at the start and deletes it at the exit lie among the online code's)
+        self.assertFalse({"1c2dfe0", "1c36350"} & {x[0] for x in made})
         self.assertIn(["19bd950", "drop"], made)    # Crypto++'s CTR, whose original win32.skip would keep beside the native
         self.assertIn("19bd950 wrap", self.lines(os.path.join(skip, "win32.skip")))
         hooks = {x.split()[0] for x in self.lines(os.path.join(skip, "hooks.skip")) if " wrap" in x}

@@ -244,6 +244,21 @@ class Window(unittest.TestCase):
                 self.win.start_game()
                 spawn.assert_called_once()
 
+    def test_a_setup_elsewhere_keeps_its_log(self):
+        """Install or Refresh in a second window, while another setup of that home goes on: a line, and nothing done."""
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            self.choose(game)
+            rs_gui.rs_install.installer_log(home, "setup").close()
+            was = read(self.win.log_path())
+            with rs_gui.rs_install.one_setup(home), mock.patch.object(rs_gui, "alert") as alert, \
+                    mock.patch.object(rs_gui.subprocess, "Popen") as popen:
+                self.win.start("refresh")
+            self.assertIn("Another setup or refresh is running", alert.call_args[0][1])
+            popen.assert_not_called()
+            self.assertIsNone(self.win.child)
+            self.assertEqual(read(self.win.log_path()), was)
+            self.assertEqual(os.listdir(os.path.dirname(self.win.log_path())).count("previous-installer.log"), 0)
+
     def test_the_step_line_follows_the_setups_sections(self):
         self.win.said = []
         self.win.line("progress 0.42 Copying the game files… 2.1 GB of 5.8 GB")

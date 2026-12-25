@@ -1118,6 +1118,11 @@ class Installer(Gtk.Window):
     def start(self, what):
         if self.child is not None:
             return
+        try:  # (before installer.log is started anew: the one there is the running setup's)
+            rs_install.no_setup(self.edition_home())
+        except rs_install.Failure as e:
+            alert(self, str(e), "", Gtk.MessageType.INFO)
+            return
         self.what, self.stopped = what, False
         self.hide_guide()
         self.log_file = rs_install.installer_log(self.edition_home(), what)  # (the one before: previous-installer.log)

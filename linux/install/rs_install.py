@@ -1717,6 +1717,13 @@ def one_setup(home):
             os.close(lock)
 
 
+def no_setup(home):
+    """A Failure while another setup or refresh has HOME (one_setup): asked by a window before it starts installer.log
+    anew, as the one there is that setup's. The setup it then runs takes the lock itself."""
+    with one_setup(home):
+        pass
+
+
 def run(args):
     processor_check()
     home = home_folder(args.home)
@@ -2110,6 +2117,8 @@ def setup_in_window(argv, child=None, home=None):
     progress window: the bar, the step, and under it what the user has to do (Steam's steps); with HOME, what it
     says in its installer.log, as the installer's window keeps it. Cancel stops the setup; what is done is kept.
     Returns the setup's exit status (130: cancelled) and what it said last (the error's text)."""
+    if home:
+        no_setup(home)
     log = installer_log(home, "setup") if home else None
     child = subprocess.Popen(child or [sys.executable, "-I", os.path.abspath(__file__), "setup", "--progress-lines"] + argv,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")

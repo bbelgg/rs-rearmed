@@ -2265,6 +2265,15 @@ class Window(Base):
         self.assertEqual(log[3:], ["== Sign in to Steam", "Steam is open but nobody is signed in.", "error: no room"])
         self.assertEqual(read(os.path.join(self.home, "logs", "previous-installer.log")), "the one before\n")
 
+    def test_a_setup_elsewhere_keeps_its_log(self):
+        log = write(os.path.join(self.home, "logs", "installer.log"), "the setup that runs\n")
+        with rs_install.one_setup(self.home), mock.patch.object(rs_install.subprocess, "Popen") as popen, \
+                self.assertRaisesRegex(rs_install.Failure, "Another setup or refresh is running"):
+            rs_install.setup_in_window([], home=self.home)
+        popen.assert_not_called()
+        self.assertEqual(read(log), "the setup that runs\n")
+        self.assertFalse(os.path.exists(os.path.join(self.home, "logs", "previous-installer.log")))
+
     def test_cancel_stops_the_setup(self):
         self.zenity("exit 1\n")  # the window closed at once
         with mock.patch("sys.stderr", io.StringIO()):

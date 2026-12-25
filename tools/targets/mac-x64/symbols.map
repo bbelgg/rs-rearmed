@@ -1419,6 +1419,7 @@ scene_click_draw           0x10088b800  sysv  void(void *click, uint32_t frame)
 highway_click_draw         unsupported  the highways' clicks are drawn by scene_click_draw
 scene_clip                 0x10110ce90  sysv  void(void *renderer, const float *rect)
 scene_target               0x10110aad0  sysv  uint64_t(void *renderer, void *target, uint32_t clear)
+renderer_camera            0x10110c460  sysv  void(void *renderer, float *place, float *look, float *up, float *right, void *frustum, float *port)  # the renderer's +0x360; of its inverse view it returns the columns for the rows
 scene_draw                 0x101179940  sysv  void(void *frame)
 game_part_set              0x1000e4c70  sysv  void(void *holder, int part)
 guitar_request_song        0x1001a7e20  sysv  int(void *keeper, void **def)

@@ -82,6 +82,7 @@ song_camera_range	0x10041d6a0	6	yes
 scene_click_draw	0x10088b800	6	yes	
 scene_clip	0x10110ce90	6	yes	
 scene_target	0x10110aad0	6	yes	
+renderer_camera	0x10110c460	8	yes	
 scene_draw	0x101179940	6	yes	
 game_part_set	0x1000e4c70	11	yes	
 guitar_request_song	0x1001a7e20	6	yes	

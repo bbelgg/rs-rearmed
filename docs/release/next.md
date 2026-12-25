@@ -6,6 +6,8 @@ for the player, then one to three plain sentences. Say which edition when it isn
 works go in the edition's docs, not here. tools/release/bump.py moves these entries into the release notes and
 empties this file. -->
 
+- **Chord boxes no longer jump with three or four players.** In Rocksmith 2014 on the Mac and Linux, they could appear and
+  disappear as they came closer.
 - **A settings page for mods, in the game.** Open MOD SETTINGS from Adv Display Settings, or press Control+O. It has the
   settings of mods made for this release.
 - **Mods made for this release can change the same game file.** Neither undoes the other's change.

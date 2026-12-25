@@ -136,6 +136,7 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_players_tuner`: the tuner's turn of players 3 and 4, with Calibrate in it and its page made theirs, with four
     playing.
   - `test_players_song`: their arrangements in Nonstop Play, picked again for another path, and whose guitar is made.
+  - `test_players_camera`: the order of what is see-through in the optimized view.
   - `test_highway`: the highway, its notes, judging, levels, saving, camera and colours for mods, over made-up song games.
   - `test_chart`: charts made there, read, changed and written, and thousands of broken ones; the edits as a song loads.
   - `test_choice64`, `test_choice32`: inputs, profiles, arrangements and variants, with either game's layout.

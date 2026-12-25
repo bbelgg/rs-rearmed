@@ -809,8 +809,8 @@ What differs here, part by part:
   - it divides the work otherwise than the Mac's functions: `guitar_inlays_load`, `tone_knobs`, `profile_save_now_one`,
     `manifest_tuning_set`, `tuning_needed`.
 
-  The Mac's table has those 13 `unsupported`. This one has 39 of the Mac's `unsupported`, inlined or in another shape
-  here. Each says which name, edit or mid point does its work. The players' code hooks the one its game has.
+  The Mac's table has those 13 `unsupported`. This one has 38 of the Mac's `unsupported`, inlined, in another shape
+  or not needed here. Each says which name, edit or mid point does its work, or why none does. The players' code hooks the one its game has.
 - **The guitars.** The Mac game has a function for each thing its keeper of guitars is asked. So players 3 and 4 get a
   keeper each behind those.
   - This game has most of them in place, all over its code. So the keeper itself has four places (the edits `GK1` to
@@ -819,6 +819,8 @@ What differs here, part by part:
     that reads them.
   - What a player's instrument is comes from a table of two, with other data right after it. So the answer for the
     others is given at the function.
+- **The order of what is see-through** in the optimized view. This game's renderer returns the way the camera looks
+  as it was given it (0x174f7b0). So the Mac's hook for that, `renderer_camera`, has nothing to put right here.
 - **The options' rows.** The game's handler of a changed row marks the row's player in a byte for each of its two
   (page+0x2ce). On the next page the rows are players 3 and 4's, so it marked past them, where this game keeps the first
   meter (+0x2d0; the Mac game has padding there). The mid point `players_row_marked`, in both games, leaves out the mark
@@ -873,7 +875,7 @@ The other four are `unsupported`. A hook on one gives -1 and a log line. `cables
 `play_detect_input` and `detect_for_input` came with the Mac's work on inputs and players. They are in place in this
 game, or not found.
 
-The list has 165 more, for a third and a fourth player (new in 1.24.0). 128 of them have an address here
+The list has 166 more, for a third and a fourth player (new in 1.24.0). 128 of them have an address here
 ([the others](#a-third-and-a-fourth-player-in-this-edition)). The 31 for what a song does and how it is
 played (new in 1.25.0) are all here. So are the events, keys, settings and companion feed made from them ([Mac
 design](../mac/DESIGN.md#what-the-game-is-doing)), and the control of the highway ([Mac

@@ -82,8 +82,8 @@ audio engine's CoreAudio side, the online layer, and the built-in fixes.
 
 - `rc_hook_add_name(name, pre, post, user)` runs code before and after a named game function. The names are in
   `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 6 for what a
-  song does, in both games (new in 1.25.0). There are 165 more for
-  a third and a fourth player (new in 1.24.0), of which the Mac game has 151 and Learn & Play 128.
+  song does, in both games (new in 1.25.0). There are 166 more for
+  a third and a fourth player (new in 1.24.0), of which the Mac game has 152 and Learn & Play 128.
 - Any number of hooks can share a point. They run as they were added, and mods load in the order of their file names.
   `rc_hook_add_order(name, pre, post, user, order)` puts one earlier (below 0) or later (new in 1.25.0).
 - `rc_hook_add(addr, ...)` takes a Mac address.

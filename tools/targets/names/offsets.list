@@ -617,6 +617,7 @@ renderer_target                     # the renderer: the target group it draws in
 renderer_target_main                # its own, the back buffer's
 renderer_width                      # the size of its whole picture in that one, the game's resolution (0: the buffer's)
 renderer_height                     # and the height
+renderer_view                       # the inverse of the view it draws by, sixteen floats: three rows of right, up, look and place
 target_colour_slot                  # a target group's vtable: () -> whether it has a colour buffer
 target_width_slot                   # (buffer) -> its width
 target_height_slot                  # (buffer) -> its height

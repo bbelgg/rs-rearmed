@@ -90,6 +90,7 @@ scene_click_draw          # (click, frame): draws the views of a click, each in 
 highway_click_draw        # (click, frame): the same for a highway's click, where those have a function of their own
 scene_clip                # (renderer, float rect[4]: left, right, top, bottom in parts of the screen): glScissor for a click's views. Its test is never on, and its numbers are the corners of the part from above, not a box as OpenGL has it
 scene_target              # (renderer, target, uint32 what to clear: 1 colour, 2 stencil, 4 depth): begins to draw in a target, and clears it
+renderer_camera           # (renderer, float place[3], look[3], up[3], right[3], frustum, port): the camera it draws by, for the see-through sorter (scene_processor_ctor's); players_camera.c
 scene_draw                # (frame): draws the steps of a frame, whose clicks have their cameras and places by now
 game_part_set             # (holder, int part): whose part of a song is worked on: 1 or 2, 0 between
 guitar_request_song       # (keeper of guitars, &definition) -> bool: the guitars a song's highways are drawn on are asked for; players_guitars.c

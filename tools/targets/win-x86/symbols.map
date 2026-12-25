@@ -1462,6 +1462,7 @@ scene_click_draw           0x01575160  thiscall  void(void *click, uint32_t fram
 highway_click_draw         0x010b62a0  thiscall  void(void *click, uint32_t frame)  # +0x1c of the class at 0x1d29348, the single highway's; ret 4; may go on in scene_click_draw
 scene_clip                 0x017515f0  thiscall  void(void *renderer, const float *rect)  # the renderer's +0x1a4: SetScissorRect, with the test switched on, from the upper left corner: nothing to put right here
 scene_target               0x0174d5d0  thiscall  uint32_t(void *renderer, void *target, uint32_t clear)  # a bool; the renderer's +0x1b0; SetRenderTarget makes the box the whole target again
+renderer_camera            unsupported  its own (0x174f7b0, the renderer's +0x1ac) returns the camera it was given: nothing to put right
 scene_draw                 unsupported  inlined into the pipeline's draw (0x134bc60): its loops are from 0x134c7ec to 0x134c8c4
 game_part_set              unsupported  inlined: [[service_holder] + scene_spawner] + scene_spawner_part, wherever the number is set
 guitar_request_song        0x011174d0  custom  int(void *keeper@edi, void *def)  # ret 4; the definition itself, let go of when it is done

@@ -83,6 +83,7 @@ static struct {
   float scale;              // how large its usual piece is, against SHOWN
   float at[2], speed[2];    // where it is on its way: the place, and how much to either side
   double time;              // when that was
+  float look[2];            // the way its camera looks, along the highway and down, where it was put straight
   int said;
 } g_c[RS_PLAYERS_MAX];
 
@@ -351,6 +352,8 @@ void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell,
     w[2] = w[3] = w[4] = w[8] = 0;
     w[10] = place[1];
     memcpy(world, w, sizeof w);
+    g_c[player].look[0] = w[0];
+    g_c[player].look[1] = w[6];
   }
   rs_players_piece(at[1], g_c[player].scale, size);
   if (!pictured(w, place, in)) return;
@@ -375,6 +378,38 @@ void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell,
   own[2] = own[3] + unit * size[1];
 }
 
+// What is see-through is drawn in the order of how deep it is, and the Mac game has that wrong. Its renderer keeps the
+// inverse of the view with rows and columns exchanged, and returns a row of it as the way the camera looks: the third
+// number of its right axis, of its up axis and of its look. Along the highway the game's own camera has a little of the
+// first, as it is never quite level, and so an order. One put straight (rs_players_closer) has none of it: all the
+// boxes of a highway's chords are as deep as each other, and change places from frame to frame. For those cameras the
+// sorter gets the way they look. (Learn & Play's renderer returns the camera it was given.)
+static uint64_t g_renderer;
+static float *g_look;
+
+static int before_camera(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  g_renderer = RS_G_ARG(a);
+  (void)OV_PTR(a, float);
+  g_look = OV_PTR(a, float);
+  return 0;
+}
+
+static void after_camera(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  if (!g_renderer || !g_look || !rs_players_in_song()) return;
+  const float *view = &AT(float, g_renderer, RC_OFF(renderer_view));
+  const float look[3] = {view[2], view[6], view[10]};
+  for (int i = 0; i < RS_PLAYERS_MAX; i++) {
+    const float *is = g_c[i].look;
+    if ((is[0] || is[1]) && fabsf(look[0] - is[0]) < 1e-3f && fabsf(look[1]) < 1e-3f && fabsf(look[2] - is[1]) < 1e-3f) {
+      memcpy(g_look, look, sizeof look);
+      return;
+    }
+  }
+}
+
 void rs_players_camera_start(void) {
   const char *view = getenv("RS_MODS_PLAYERS_VIEW");
   g_normal = view && !strcmp(view, "normal");
@@ -384,4 +419,6 @@ void rs_players_camera_start(void) {
   }
   if (rc_hook_add_name("song_camera_range", before_range, after_range, NULL))
     rs_mods_logf("players: highways side by side are small (a hook point is missing)");
+  if (RC_HAS_OFF(renderer_view) && rc_hook_add_name("renderer_camera", before_camera, after_camera, NULL))
+    rs_mods_logf("players: chord boxes may change places (a hook point is missing)");
 }

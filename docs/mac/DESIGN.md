@@ -766,6 +766,13 @@ has a view (a list of what is drawn) and a click (a view drawn through a camera 
   - The game's camera is told of that place in place of its range, so it stays as close as it gets.
   - Each frame puts it straight in front of the place, with its right axis along the strings. The pitch of the game's
     camera is kept.
+- The order of what is see-through, the boxes of chords among it, goes by the way the camera looks.
+  - The Mac game's renderer returns that wrongly. It keeps the inverse of the view with rows and columns exchanged, so
+    the sorter gets the third number of the right axis, of the up axis and of the look.
+  - The game's own camera is never quite level, and that little is what orders the boxes. A straight one has none of
+    it: every box was as deep as the others, and they changed places from frame to frame.
+  - The hook `renderer_camera` returns the way the camera looks, for the cameras put straight and no others. The boxes
+    are then drawn from the far end to the near one, as in Learn & Play, whose renderer returns it rightly.
 - With four, the lower two quarters have no bar of the song's phrases over them, only the lyrics at the left.
   - So their piece is smaller, 0.87 of the upper two's (`rs_players_scale`), and their highways reach up to under the
     lyrics.

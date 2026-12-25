@@ -125,7 +125,9 @@ static float loudness(void) {  // around the places where the game asks whether 
   return below(4) ? -0.1f * (float)below(1200) : edge[below(8)];
 }
 static void a_sound(float *x, uint32_t n) {
-  const float loud = (float[]){1, 0.3f, 0.01f, 1e-4f, 1e-7f, 30, 0}[below(7)], step = 0.001f * (float)(1 + below(400));
+  // (the last three: sizes whose squares, or that themselves, are too small for a float's usual form)
+  const float loud = (float[]){1, 0.3f, 0.01f, 1e-4f, 1e-7f, 30, 0, 1e-20f, 1e-23f, 1e-38f}[below(10)];
+  const float step = 0.001f * (float)(1 + below(400));
   const int kind = (int)below(4);
   for (uint32_t k = 0; k < n; k++) {
     const float noise = (float)(int32_t)rnd() / 2147483648.0f;
@@ -152,7 +154,7 @@ static void settings_made(float peak) {  // the last block's highest place
   for (uint32_t k = 0; k < 4; k++) {
     const uint32_t a = answers + SAID * k;
     put(a + 0x6f4, below(3) ? peak * (0.6f + 0.05f * (float)below(15)) : (float)below(1000) / 1000);
-    put(a + 0x700, below(3) ? -30 : loudness());
+    put(a + 0x700, below(3) ? -30 : below(3) ? loudness() : -50);
     *(uint8_t *)RC32_H(a + 0x794) = !below(3), put_time(a + 0x730, 10);
   }
   static const double since[] = {0.0107, 0, -1, 1, 2, 1e-9, 0.999};
@@ -178,7 +180,8 @@ static void a_block(uint64_t no) {
   const float was = no % 8 ? *at(said + 0x6f4) : 0;
   if (no % 8 == 0 || below(2)) a_sound(at(rd(sound + 4)), rd(sound + 8));
   else if (was > 1e-3f) {  // the same again, its highest place where the game asks whether a string was struck
-    const float by = (0.5f + 0.5f * (float)below(1000) / 1000) / was;
+    float by = (0.5f + 0.5f * (float)below(1000) / 1000) / was;
+    if (!below(4)) by = 1 / *at(said + 0x6fc);  // (or its level at 1, or next to it: 0 decibels)
     for (uint32_t k = 0; k < rd(sound + 8); k++) at(rd(sound + 4))[k] *= by;
     *at(said + 0x6f4) = by * was;
   }

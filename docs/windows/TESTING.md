@@ -210,9 +210,9 @@ The rows marked "below" check this:
     all of the memory afterwards.
   - `detection_compare`: two of the game's own note detectors, one on the native spectra and sums, given the same
     guitar: made-up ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. First
-    both are on the native spectra and one on the native sums: all they say has to be the same to the last bit. Then the notes
-    found and the answers of the game's judge of a song's notes are compared, and then those of the game's own on samples
-    a last digit apart, for scale.
+    both are on the native spectra and one on the native sums: all they say has to be the same to the last bit. Then the
+    notes found and the answers of the game's judge of a song's notes are compared, and then those of the game's own on
+    samples a last digit apart, for scale.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).

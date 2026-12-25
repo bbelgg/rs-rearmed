@@ -261,17 +261,15 @@ static void game(rc_ctx *c, uint32_t fn, uint32_t eax, uint32_t ecx, uint32_t ed
   w32_fence_write();
 }
 
-// How large each place of the spectrum is, and its angle. Returns whether one is no number
+// How large each place of the spectrum is, and its angle (n: a multiple of four). Returns whether one is no number
 static int sizes_and_angles(const float *re, const float *im, float *size, float *angle, uint32_t n) {
   m4 odd = {0};
   for (uint32_t k = 0; k < n; k += 4) {
-    const uint32_t some = n - k < 4 ? 4 * (n - k) : 16;
-    v4 x = {0}, y = {0};
-    memcpy(&x, re + k, some), memcpy(&y, im + k, some);
+    const v4 x = load4(re + k), y = load4(im + k);
     const d4 xd = __builtin_convertvector(x, d4), yd = __builtin_convertvector(y, d4);
     const v4 power = __builtin_convertvector(xd * xd + yd * yd, v4), s = roots(power), a = angles(y, x);
     odd |= power != power;
-    memcpy(size + k, &s, some), memcpy(angle + k, &a, some);
+    memcpy(size + k, &s, 16), memcpy(angle + k, &a, 16);
   }
   return odd[0] | odd[1] | odd[2] | odd[3];
 }
@@ -486,7 +484,7 @@ static void block(rc_ctx *c, const uint32_t *a) {
 static int block_takes(uint32_t self, uint32_t sound) {
   const uint32_t n = rd(sound + ROW_COUNT), fresh = rd(self + D_NEW), room = rd(self + D_NEWS_ROOM);
   const uint32_t past = rd(self + D_PAST_ROOM), lowest = rd(self + D_LOWEST);
-  return n >= 16 && n <= 65536 && fresh >= 4 && !(fresh & 3) && fresh <= rd(self + D_LENGTH) &&
+  return n >= 16 && n <= 65536 && fresh >= 8 && !(fresh & 7) && fresh <= rd(self + D_LENGTH) &&
          rd(self + D_LENGTH) <= n && room - 3 < 4096 && rd(self + D_NEWS_LAST) + 1 <= room && past - 1 < 4096 &&
          rd(self + D_PAST_AT) + 1 <= past && (int32_t)rd(self + D_PAST_COUNT) >= 0 && lowest < 0x7fffffff &&
          rd(self + D_PERIODS) - 5 < 65536;

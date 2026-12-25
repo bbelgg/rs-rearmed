@@ -20,6 +20,8 @@ static float some(float most) { return most * (2 * part() - 1); }
 
 #define CHANCE 0x1dc4020u  // the particles' generator: each call begins with the same, and has to leave the same
 #define LINE 0x1dc406cu    // what their memory is aligned to
+#define FADE 0x1dc401cu    // whether emitters fade with the distance
+#define BY_SSE 0x1f0f9c0u  // whether a number is made whole by SSE2; if not, the native one leaves the call to the game
 
 // Functions of the game's that an emitter or a step may have: they answer with a number, or a float on the x87, change
 // what they are given, and what they were given is noted
@@ -140,8 +142,10 @@ static void a_job(uint64_t no, int time) {
     wr(blocks + 16 * (out + k), to - part_of), wr(blocks + 16 * (out + k) + 4, part_of);
     to += each[k] * SPRITES;
   }
-  if (!time && !below(12))  // over the turn or the size
-    wr(blocks + 16 * (out + 1 + below(2)), memory + 0x100 + 4 * below(0x40) - rd(blocks + 16 * (out + 1) + 4));
+  if (!time && !below(12)) {  // over the turn or the size; or over just a part of the turn
+    const uint32_t k = out + 1 + below(2);
+    wr(blocks + 16 * k, memory + (below(2) ? 0x100 + 4 * below(0x40) : 0x204 + 4 * below(3)) - rd(blocks + 16 * k + 4));
+  }
   for (uint32_t k = 0; k < SPRITES; k++) wr(memory + 0x800 + 32 * k + 0x1c, time ? 0x1000000 : rnd());
   wr(memory + 0x240, time ? 64 : below(4) ? 1 + below(512) : rnd());
   const uint32_t in[8] = {[ESI] = rnd(), [EDI] = rnd(), [EBX] = rnd(), [EBP] = rnd()};
@@ -216,9 +220,11 @@ static void particles(uint64_t no, int time) {
   wr(list + 8, time || below(4) ? alive : below(MOST)), wr(list + 0x14, all);
   const uint32_t first = time ? 0 : below(4) ? 0 : below(4), a[3] = {list, first, n > MOST - first ? MOST - first : n};
   const uint32_t in[8] = {[ESI] = rnd(), [EDI] = rnd(), [EBX] = rnd(), [EBP] = rnd()};
+  const uint32_t by_sse = rd(BY_SSE);
+  if (!time && !below(40)) wr(BY_SSE, 0);
   if (time) timed("the step of 40 particles", PARTICLES_STEP, in, a, 3, 0);
   else three_ways("the particles' step", PARTICLES_STEP, in, a, 3, 0, 0, no);
-  wr(LINE, 1);
+  wr(LINE, 1), wr(BY_SSE, by_sse);
 }
 
 // --- an emitter's step ---
@@ -254,6 +260,8 @@ static void emitter(uint64_t no, int time) {
     t = part(), *at(e + 0x34c) = below(2) ? part() : 2 * t;
     *at(kind + 0x110) = 1, *at(e + 0x374) = 1, *at(kind + 0x1e8) = t, *at(kind + 0x1ec) = t;
     *at(e + 0x108) = 0, *at(e + 0x324) = t;  // and it comes to its end just now
+    if (!below(4)) *at(kind + 0x1e8) = *at(kind + 0x1ec) = 0.3f * t;  // more than once in this time
+    if (!below(8)) wr(e + 0x34c, 0x7fc00000);
   }
   if (time) {
     wr(e + 0x100, 2), wr(kind + 0x68, 0x20000 | 0x80000000u), t = 1 / 60.0f;
@@ -262,31 +270,40 @@ static void emitter(uint64_t no, int time) {
   uint32_t a[2] = {e};
   memcpy(a + 1, &t, 4);
   const uint32_t in[8] = {[ESI] = rnd(), [EDI] = rnd(), [EBX] = rnd(), [EBP] = rnd()};
+  const uint32_t fade = rd(FADE), by_sse = rd(BY_SSE);
+  if (!time && !below(4)) wr(FADE, !fade);
+  if (!time && !below(40)) wr(BY_SSE, 0);
   if (time) timed("an emitter's step", EMITTER_STEP, in, a, 2, 0);
   else three_ways("an emitter's step", EMITTER_STEP, in, a, 2, 0, 0, no);
+  wr(FADE, fade), wr(BY_SSE, by_sse);
 }
 
 // --- the emitters of an effect ---
 #define EMITTERS_STEP 0x17f93d0u
-static void emitters(uint64_t no) {
+static void emitters(uint64_t no, int time) {
   const uint32_t pool = memory + 0x2000, links = memory + 0x2200, all = memory + 0x3000, of = memory + 0x2900;
-  const uint32_t n = below(5);
+  const uint32_t n = time ? 4 : below(5);
   memset(RC32_H(memory), 0, ROOM);
   wr(memory, pool), wr(of + 0x90, of + 0x100);
   for (uint32_t k = 0; k < n; k++) {
     const uint32_t e = all + EMITTER * k, kind = memory + 0x100 + KIND * k;
-    whole_emitter(e, kind, memory + 0xc00, below(3) ? 0 : 4);
+    whole_emitter(e, kind, memory + 0xc00, time || below(3) ? 0 : 4);
     wr(e + 0x100, rd(e + 0x100) | pick((uint32_t[]){0x40, 0x40000, 0x10000, 4, 1}, 5)), wr(e + 0x2c0, of);
     *at(e + 0x304) = below(4) ? 0.04f * part() : 0.01f, wr(kind + 0x104, 0), *at(kind + 0xc4) = 0;
     wr(k ? links + 0x140 * (k - 1) : pool + 0x124, links + 0x140 * k);
-    wr(links + 0x140 * k + 0x130, below(12) ? e : 0);
+    wr(links + 0x140 * k + 0x130, time || below(12) ? e : 0);
+    if (time) {
+      wr(e + 0x100, 2), wr(kind + 0x68, 0x20000 | 0x80000000u);
+      for (uint32_t j = 0; j < 3; j++) wr(e + (uint32_t[]){0x29c, 0x27c, 0x328}[j], 0);
+    }
   }
   answer = rnd();
   const float t = below(4) ? 0.02f * part() : 0.01f;
   uint32_t a[2] = {memory};
   memcpy(a + 1, &t, 4);
   const uint32_t in[8] = {[ESI] = rnd(), [EDI] = rnd(), [EBX] = rnd(), [EBP] = rnd()};
-  three_ways("the emitters' steps", EMITTERS_STEP, in, a, 2, 0, 0, no);
+  if (time) timed("the walk over 4 emitters, with their steps", EMITTERS_STEP, in, a, 2, 0);
+  else three_ways("the emitters' steps", EMITTERS_STEP, in, a, 2, 0, 0, no);
 }
 
 // --- the two small ones ---
@@ -294,12 +311,16 @@ static void emitters(uint64_t no) {
 #define STEPS_TAKEN 0x13298e0u
 static void some_bytes(uint64_t no, int time) {
   const uint32_t a = memory + 0x100 + below(8), b = memory + 0x400 + below(8);
-  const uint32_t n = time ? 16 : below(4) ? below(40) : 0x200;
+  static const uint32_t length[] = {0, 16, 4, 40, 16};  // (the last: they differ at once)
+  const uint32_t n = time ? length[time] : below(4) ? below(40) : 0x200;
   uint8_t *x = RC32_H(a), *y = RC32_H(b);
   for (uint32_t k = 0; k < 0x200; k++) x[k] = y[k] = (uint8_t)rnd();
   for (uint32_t k = below(4); k && !time; k--) x[below(n + 4)] ^= (uint8_t)(1u << below(8));
   const uint32_t in[8] = {[ECX] = b, [EDX] = a, [ESI] = rnd(), [EDI] = rnd(), [EBX] = rnd(), [EBP] = rnd()};
-  if (time) timed("16 bytes compared", BYTES_COMPARED, in, &n, 1, 0);
+  if (time == 4) y[0] ^= 1;
+  static const char *const what[] = {0, "16 bytes compared", "4 bytes compared", "40 bytes compared",
+                                     "16 bytes that differ at once"};
+  if (time) timed(what[time], BYTES_COMPARED, in, &n, 1, 0);
   else three_ways("bytes compared", BYTES_COMPARED, in, &n, 1, 0, 1, no);
 }
 static void a_group(uint64_t no, int time) {
@@ -324,7 +345,9 @@ void compare_all(int rounds) {
   rc32_hostfn_hook_add(made_up);
   for (int r = 0; r < rounds; r++) {
     const uint64_t no = (uint64_t)r;
-    a_sprite(no, 0), a_job(no, 0), particles(no, 0), emitter(no, 0), emitters(no), some_bytes(no, 0), a_group(no, 0);
+    a_sprite(no, 0), a_job(no, 0), particles(no, 0), emitter(no, 0), emitters(no, 0), some_bytes(no, 0), a_group(no, 0);
   }
-  a_sprite(0, 1), a_job(0, 1), particles(0, 1), emitter(0, 1), some_bytes(0, 1), a_group(0, 1);
+  a_sprite(0, 1), a_job(0, 1), particles(0, 1), emitter(0, 1), emitters(0, 1);
+  for (int k = 1; k < 5; k++) some_bytes(0, k);
+  a_group(0, 1);
 }

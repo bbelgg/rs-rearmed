@@ -613,7 +613,25 @@ void RC_FN(emitters_step)(rc_ctx *c) {
 }
 
 // --- two small ones -----------------------------------------------------------------------------------------------
-// (bytes@edx, others@ecx, how many), the caller cleans up: -1, 0 or 1, as the first byte that differs is less or more
+// -1, 0 or 1, as the first byte that differs is less or more. (No memcmp: where there are few bytes, or they differ at
+// once, its call takes longer than the game's own loop)
+static inline uint32_t compared(const uint8_t *a, const uint8_t *b, uint32_t n) {
+  for (; n >= 8; n -= 8, a += 8, b += 8) {
+    uint64_t x, y;
+    memcpy(&x, a, 8), memcpy(&y, b, 8);
+    if (x != y) return __builtin_bswap64(x) < __builtin_bswap64(y) ? 0xffffffffu : 1;
+  }
+  if (n >= 4) {
+    uint32_t x, y;
+    memcpy(&x, a, 4), memcpy(&y, b, 4);
+    if (x != y) return __builtin_bswap32(x) < __builtin_bswap32(y) ? 0xffffffffu : 1;
+    n -= 4, a += 4, b += 4;
+  }
+  for (; n; n--, a++, b++)
+    if (*a != *b) return *a < *b ? 0xffffffffu : 1;
+  return 0;
+}
+// (bytes@edx, others@ecx, how many), the caller cleans up
 void RC_WFN(bytes_compared)(rc_ctx *c);
 void RC_FN(bytes_compared)(rc_ctx *c) {
   const int m = mode();
@@ -622,8 +640,7 @@ void RC_FN(bytes_compared)(rc_ctx *c) {
     RC_WFN(bytes_compared)(c);
     return;
   }
-  const int differs = memcmp(RC32_H((uint32_t)c->r[2]), RC32_H((uint32_t)c->r[1]), n);
-  const uint32_t answer = differs < 0 ? 0xffffffffu : differs > 0;
+  const uint32_t answer = compared(RC32_H((uint32_t)c->r[2]), RC32_H((uint32_t)c->r[1]), n);
   if (m == W32_BOTH) {
     RC_WFN(bytes_compared)(c);
     w32_native_checked(&w32_native_glue, "bytes compared", (uint32_t)c->r[0] == answer);

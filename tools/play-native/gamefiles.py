@@ -744,7 +744,7 @@ def steam_accounts(steam, app=APP_ID):
 def recorded_account(env_path):
     """The account an earlier copy recorded in steam.env, or None."""
     try:
-        with open(env_path) as f:
+        with open(env_path, errors="replace") as f:
             m = re.search(r"^RS_STEAM_ID=(\d+)\s*$", f.read(), re.MULTILINE)
     except OSError:
         return None
@@ -1484,8 +1484,9 @@ class Copier:
             m = read_json(os.path.join(meta, name))
             if m and isinstance(m.get("files"), dict):
                 previous |= set(m["files"])
-        try:  # the same as the rest of the copy, though no manifest has them yet
-            with open(os.path.join(meta, ENUMERATED)) as f:
+        # The same as the rest of the copy, though no manifest has them yet. A name can be any bytes, as in a folder.
+        try:
+            with open(os.path.join(meta, ENUMERATED), encoding="utf-8", errors="surrogateescape") as f:
                 previous |= set(f.read().split("\n")) - {""}
         except OSError:
             pass

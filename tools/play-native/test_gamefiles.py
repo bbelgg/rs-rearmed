@@ -721,6 +721,24 @@ class Refresh(Base):
         self.assertEqual(self.read("dlc/mine_m.psarc"), b"put in the copy by hand")  # never one of the copy's
         self.assertFalse(os.path.exists(listed))
 
+    def test_names_and_notes_that_are_no_utf8(self):
+        """The ENUMERATE entry writes a song's name as the folder has it, and an old archive's can be Latin-1. A
+        refresh takes it, and a steam.env with damaged bytes in it, as they are."""
+        self.mac_game()
+        self.copier().run()
+        name = b"dlc/Mot\xf6r_m.psarc"
+        try:
+            write(os.path.join(self.dest, os.fsdecode(name)), b"gone from Steam since")
+        except OSError:
+            self.skipTest("this disk takes no such name")  # (a Mac's)
+        write(os.path.join(self.dest, ".rearmed", gamefiles.ENUMERATED), name + b"\n")
+        env = os.path.join(self.dest, ".rearmed", gamefiles.STEAM_ENV)
+        with open(env, "ab") as f:
+            f.write(b"\xff\xfe\n")
+        gamefiles.refresh(self.dest, progress=quiet(), is_running=lambda e: False)
+        self.assertFalse(os.path.exists(os.path.join(self.dest, os.fsdecode(name))))
+        self.assertTrue(gamefiles.check(self.dest)[0])
+
     def test_adds_changes_removes_within_the_set_only(self):
         self.mac_game()
         self.copier().run()

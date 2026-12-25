@@ -51,3 +51,6 @@ empties this file. -->
   a menu room with parts missing. The new size now waits a moment. On the Mac and on Linux.
 - **An accented letter in a profile stays (Linux, the Mac game).** A letter past plain English in a player's profile, as in a
   name or a tone's title, was left out of the save, and out of what was read back from a Mac's save.
+- **Refreshing the game files no longer stops at a song file with an odd name.** A song from an old zip can have a
+  letter such as ö written in an old way in its file's name. If the game's **ENUMERATE** entry had copied it in, each
+  refresh ended with an error.

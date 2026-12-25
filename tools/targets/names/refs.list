@@ -765,4 +765,6 @@ d3dx_inverse              # data: the import of D3DXMatrixInverse
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
 sound_limiter             # (this, buffer): the peak limiter, one gain for all channels
 sound_limiter_each        # (this, buffer): the peak limiter, a gain for each channel
+sound_delay_swept         # (this, sound, samples, sweep, line): a sound with itself of a moment before, read between two samples
+sound_shaper              # (state, in, out, samples): a gain by how loud the sound is, from a table, and a filter
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end

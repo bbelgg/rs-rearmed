@@ -199,7 +199,10 @@ pass_programs_set wrap
 constants_set wrap
 constants_send wrap
 batch_draw wrap
-# The sound engine's peak limiter (win32_sound.c), sample by sample on the x87. The original for LP_NATIVE_SOUND=0, and on
-# the Mac and iOS.
+# The sound engine's peak limiter, its swept delay, its equaliser's filter and its level shaper (win32_sound.c), sample
+# by sample. The original for LP_NATIVE_SOUND=0, and on the Mac and iOS.
 sound_limiter wrap
 sound_limiter_each wrap
+sound_delay_swept wrap
+parametric_eq_biquad wrap
+sound_shaper wrap

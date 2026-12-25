@@ -1810,4 +1810,6 @@ d3dx_inverse               unsupported  not looked for: the native drawing is Le
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
 sound_limiter              unsupported  not looked for: the native limiter is Learn & Play's
 sound_limiter_each         unsupported  not looked for: the native limiter is Learn & Play's
+sound_delay_swept          unsupported  not looked for: the native delay is Learn & Play's
+sound_shaper               unsupported  not looked for: the native shaper is Learn & Play's (level_shaper is the Mac's)
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end

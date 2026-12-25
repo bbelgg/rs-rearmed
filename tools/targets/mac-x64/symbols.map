@@ -1905,3 +1905,22 @@ texture_filters            unsupported  not looked for: the native drawing is Le
 texture_renderer           unsupported  not looked for: the native drawing is Learn & Play's
 shadow_makers              unsupported  not looked for: the native drawing is Learn & Play's
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
+sprite_corners             unsupported  not looked for: the native particles are Learn & Play's
+particles_step             unsupported  not looked for: the native particles are Learn & Play's
+particle_moved             unsupported  not looked for: the native particles are Learn & Play's
+particle_shaped            unsupported  not looked for: the native particles are Learn & Play's
+particle_chance            unsupported  not looked for: the native particles are Learn & Play's
+particle_line              unsupported  not looked for: the native particles are Learn & Play's
+whole_by_sse               unsupported  not looked for: the native particles are Learn & Play's
+emitter_step               unsupported  not looked for: the native particles are Learn & Play's
+emitter_shaped             unsupported  not looked for: the native particles are Learn & Play's
+emitter_faded              unsupported  not looked for: the native particles are Learn & Play's
+particles_weight           unsupported  not looked for: the native particles are Learn & Play's
+emitters_fade              unsupported  not looked for: the native particles are Learn & Play's
+sprites_job                unsupported  not looked for: the native particles are Learn & Play's
+emitters_step              unsupported  not looked for: the native particles are Learn & Play's
+emitter_begun              unsupported  not looked for: the native particles are Learn & Play's
+bytes_compared             unsupported  not looked for: the native particles are Learn & Play's
+steps_taken                unsupported  not looked for: the native particles are Learn & Play's
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end

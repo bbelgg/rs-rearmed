@@ -849,3 +849,22 @@ texture_filters           # data: Direct3D's three numbers for each way it is ma
 texture_renderer          # data: the renderer, as the stages have it
 shadow_makers             # data: the makers of shadows
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
+sprite_corners            # (sprite, corners, strengths, ones, size, two tables, a turn): a sprite's four corners
+particles_step            # (list, first, how many): each particle's colour, size, turn, picture, age
+particle_moved            # (particle, time): it goes on, by what pulls at it
+particle_shaped           # (particle, emitter, time): it goes on as its kind's shape has it
+particle_chance           # data: the particles' generator of chance numbers
+particle_line             # data: what a particle's memory is aligned to
+whole_by_sse              # data: whether the compiler's help makes a number whole with SSE2
+emitter_step              # (emitter, time): how many particles it gives off now, and what its particles' step needs
+emitter_shaped            # (emitter, time): it goes along its path
+emitter_faded             # (emitter): how much of it is left at this distance
+particles_weight          # data: three floats, what pulls all particles down
+emitters_fade             # data: whether emitters fade with the distance
+sprites_job               # (job): the corners of a list of sprites, into the vertex buffer's streams
+emitters_step             # (list, time): the step of each emitter of an effect
+emitter_begun             # (emitter): it begins, or begins again
+bytes_compared            # (bytes, others, how many): -1, 0 or 1
+steps_taken               # (group): each of its steps in turn; 1 while one goes on, else 2
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end

@@ -293,3 +293,13 @@ renderer_place_set wrap
 vertex_constant_set wrap
 pixel_constant_set wrap
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
+# The particles' sums (win32_glue.c), on the x87. The original for LP_NATIVE_GLUE=0, and on the Mac and iOS.
+sprite_corners wrap
+particles_step wrap
+emitter_step wrap
+sprites_job wrap
+emitters_step wrap
+bytes_compared wrap
+steps_taken wrap
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end

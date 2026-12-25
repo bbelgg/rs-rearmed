@@ -937,6 +937,13 @@ the game's own functions, called as the game calls them. Two more functions of t
 one that hands an event to everybody who asked for it, with the next handler fetched while the one before it works, and
 the one that grows the particles' box to hold a point, which the game does on the x87. `LP_NATIVE_THINGS=0` turns all of
 them off, and `=check` compares the searches and the box.
+**The particles, and two small functions** (`win-x86/shims/win32_glue.c`, on Linux, not released): the walk over an
+effect's emitters, how many particles each gives off in a frame, each particle's colour, size, turn and picture at its
+age, and the four corners of each sprite in the vertex buffer. The game does these sums on the x87. The native ones do
+them in the same order and precision, and write in the same order, so the results are the same to the last bit. What
+moves a particle, and the functions an emitter may have of its own, are the game's, called as before. The small ones
+compare two stretches of bytes, and take a group's steps in turn. `LP_NATIVE_GLUE=0` turns all of it off. `=check`
+compares the sums and the bytes, but not an emitter with functions of its own, nor a group: those can't be run twice.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

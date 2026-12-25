@@ -1948,3 +1948,22 @@ texture_filters            0x01edb680  data      uint32_t [][3]  # 0x17706d9
 texture_renderer           0x01ee1e64  data      void **  # 0x1770874
 shadow_makers              0x01ee1b14  data      void **  # 0x1571310
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
+sprite_corners             0x01387950  custom    void *(void *sprite [edx], float *first [edi], float *second [ecx], float *corners, float *strengths, float *ones, int size, const float *cells, const float *others, const float turn[4])  # 0x1387ff0 calls it for each sprite
+particles_step             0x017f8f30  cdecl     void(void *list, unsigned first, int count)  # 0x17ea370, and 0x17fa6a0 in a thread of its own
+particle_moved             0x017f3600  cdecl     void(void *particle, float time)  # 0x17f9314
+particle_shaped            0x017f5af0  cdecl     void(void *particle, void *emitter, float time)  # 0x17f9309
+particle_chance            0x01dc4020  data      uint32_t  # 0x17f9225
+particle_line              0x01dc406c  data      uint32_t  # 0x17f16a0
+whole_by_sse               0x01f0f9c0  data      uint32_t  # 0x1adba40
+emitter_step               0x017f8240  cdecl     void(void *emitter, float time)  # 0x17f93d0 and 0x17ebff0 call it for each emitter
+emitter_shaped             0x017f5520  cdecl     void(void *emitter, float time)  # 0x17f8372
+emitter_faded              0x017f3470  cdecl     void(void *emitter)  # 0x17f8316
+particles_weight           0x01dc4000  data      float[3]  # 0x17f8283
+emitters_fade              0x01dc401c  data      uint32_t  # 0x17f8309
+sprites_job                0x01387ff0  stdcall   void(void *job)  # ret 4
+emitters_step              0x017f93d0  cdecl     void(void *list, float time)  # 0x17ea370
+emitter_begun              0x017ebff0  cdecl     void(void *emitter)  # 0x17f9430
+bytes_compared             0x00f87870  custom    int(const void *bytes [edx], const void *others [ecx], unsigned n)  # the caller takes its word back
+steps_taken                0x013298e0  thiscall  int(void *group)  # the second method of each, in the list at +0xc
+# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end

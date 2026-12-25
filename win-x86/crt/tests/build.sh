@@ -59,7 +59,7 @@ fi
 for f in rc32_mem rc32_image rc32_teb rc32_seh rc32_wrappers; do $CC -w -c "$rt/$f.c" -o "$out/obj/$f.o"; done
 $CC -Wall -c "$root/win-x86/shims/win32_guestobj.c" -o "$out/obj/win32_guestobj.o"
 $CC -Wall -O2 -c "$root/win-x86/shims/win32_crtmath.c" -o "$out/obj/win32_crtmath.o"
-for f in win32_crtfmt win32_crt win32_crtstr win32_crtnum win32_crttime win32_crtmisc win32_crtheap win32_heap win32_heap_old win32_crteh win32_crtstart win32_crtstream win32_crtfile; do
+for f in win32_crtfmt win32_crt win32_crtstr win32_crtnum win32_crttime win32_crtmisc win32_crtheap win32_heap win32_heap_old; do
   $CC -Wall -O2 -c "$root/win-x86/shims/$f.c" -o "$out/obj/$f.o"
 done
 $CC -Wall $defs -c "$here/crt_probe.c" -o "$out/obj/crt_probe.o"

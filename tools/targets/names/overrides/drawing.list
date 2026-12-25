@@ -8,3 +8,4 @@ draw_stages_textures wrap
 draw_stages_textures_alone wrap
 draw_texture_bind wrap
 draw_streams_set wrap
+draw_constants_set wrap

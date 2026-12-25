@@ -1937,12 +1937,33 @@ draw_stages_textures         0x1011043b0  sysv  uint32_t(void *shader, void *cal
 draw_stages_textures_alone   0x10112ec60  sysv  uint32_t(void *shader, void *call)  # the same walk: draw_stage_texture_alone
 draw_texture_bind            0x10112daf0  sysv  bool(void *stage)  # a stage's texture given to Cg, and its sampler states to GL
 draw_streams_set             0x10111b410  sysv  uint32_t(void *shader, void *call)  # a mesh's vertex streams; slot 13 of the shaders' vtables
+draw_constants_set           0x10111cb50  sysv  uint64_t(void *constants, void *call, void *program, bool late)  # a shader's constants of the kinds the call asks for given to a program; 1: one couldn't be, which is said
 draw_stage_texture           0x101104490  sysv  void(void *shader, void *stage, void *call)  # a stage's texture by its kind, and its sampler states
 draw_stage_texture_alone     0x10112ed40  sysv  void(void *shader, void *stage, void *call)  # the same without the states
 draw_texture_ready           0x10112c170  sysv  void *(void *texture)  # its data in GL, made the first time
 draw_texture_name_make       0x10112b1f0  sysv  void(void *data)  # a texture's name in GL, made
 draw_sampler_state_put       0x1011103a0  sysv  void(void *states, uint32_t which, const uint32_t *value, bool, bool)  # into a stage's list of sampler states
 draw_buffer_send             0x101101c90  sysv  void(void *buffer)  # a vertex buffer's changes to GL
+draw_constant_kind1          0x10111cfb0  sysv  uint32_t(void *constants, void *, void *program, void *constant)  # a constant of kind 1 << 28; 0, or what went wrong, as from the next three
+draw_constant_kind3          0x10111d0a0  sysv  uint32_t(void *constants, void *call, void *program, void *constant, bool late, void *kept)  # of kind 3, by its name from the mesh
+draw_constant_kind4          0x10111d2f0  sysv  uint32_t(void *constants, void *, void *program, void *constant)  # of kind 4
+draw_constant_kind5          0x10111d560  sysv  uint32_t(void *constants, void *call, void *program, void *constant)  # of kind 5
+draw_effect_find             0x100eb99f0  sysv  void *(void *effects, uint32_t kind, uint32_t number)  # a light or another effect on a mesh
+draw_effect_value            0x1011218a0  sysv  bool(float *value, uint32_t bytes, uint32_t which, void *effect, void *call)  # a constant's value from it
+draw_constants_array_set     0x1010fe940  sysv  bool(void *program, void *constant, const void *value, uint32_t count, uint32_t kind, uint32_t)  # an array of constants set
+draw_says_wrong              0x100ea7290  sysv  void(const char *format, ...)  # to the engine's log
+draw_says                    0x100ea7120  sysv  void(const char *format, ...)  # to the engine's log
+draw_constant_groups         0x101921570  data  uint32_t[3]  # the bit of each group of constants (0x10111cba4)
+draw_values_defined          0x101921148  data  void *  # what knows the constants of kind 2: an array of objects at +8 (0x10111ccbf)
+draw_effect_kinds            0x10191d9c0  data  uint32_t[]  # a constant's kind of effect to the engine's (0x10111cd57)
+draw_effect_values           0x10191d540  data  uint32_t[36][3]  # of each value of an effect: -, its kind for draw_constant_set, there is one (0x10111cdb6)
+draw_effect_scratch          0x101921170  data  float[]  # where a value is made (0x10111cdde)
+draw_effect_missing_said     0x10191dab8  data  uint8_t  # an effect that isn't there is said (0x10111cf19)
+draw_said_kind               0x1014ffd41  data  char[]  # 0x10111ceac
+draw_said_not_set            0x1014ffd94  data  char[]  # 0x10111cecc
+draw_said_unknown            0x1014ffdde  data  char[]  # 0x10111cef0
+draw_said_no_effect          0x1014ffe2f  data  char[]  # 0x10111cf3a
+draw_said_failed             0x1014ffeae  data  char[]  # 0x10111cf60
 draw_renderer                0x10191d3d0  data  void *  # the engine's renderer (0x1010fe8a0)
 draw_samplers                0x101921120  data  uint32_t[][2]  # the sampler states on their way: each now, and before (0x1011106d0)
 draw_sizes_checked           0x10192180c  data  uint32_t  # 0: a texture of any size may be repeated (0x10112db3b)

@@ -1193,6 +1193,18 @@ draw_program_handle                0x28  # a Cg program: Cg's handle
 draw_constant_program              0x50  # a constant: the program its handle is of
 draw_constant_handles              0x60  # a constant: its handles, the first
 draw_constant_handle_count         0x6a  # a constant: u16, how many; 0: not looked up
+draw_value_name                    0x10  # a shader's constant: its name
+draw_value_which                   0x18  # a shader's constant: u32, which value it is; the upper half how many
+draw_value_kind                    0x1c  # a shader's constant: u32, its kind in the upper four bits, for an effect's its kind from bit 8
+draw_value_effect                  0x20  # a shader's constant: u32, the number of its effect
+draw_value_place                   0x24  # a shader's constant: u32, -1: none
+draw_value_text                    0x30  # a shader's constant: the name of its value, 0: none
+draw_values_groups                 0x30  # a shader's constants: three lists {the first, -, u16 how many}, 24 bytes each
+draw_values_program                0x78  # a shader's constants: the program they are set for
+draw_value_set_slot                0x2  # a value of kind 2: (value, call, which, program, constant), sets it
+draw_call_effects                  0x10  # what a shader's functions take: the lights and effects on the mesh
+draw_call_later_part               0x34  # what a shader's functions take: u32, not 0: only what each part of a mesh has of its own
+draw_call_groups                   0x38  # what a shader's functions take: u32, the groups of constants to set
 draw_renderer_constants_slot       0x15  # the renderer: (renderer), twice before a vertex program's constant is set
 draw_renderer_anisotropy           0x208  # the renderer: u16, the most a texture may have
 draw_renderer_stencil              0x498  # the renderer: the stencil's part of the states, its first byte: the front is turned

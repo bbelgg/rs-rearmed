@@ -36,6 +36,7 @@ static inline void w64(uint64_t at, uint64_t v) { memcpy((void *)(uintptr_t)at, 
 #define U16(p, field) r16((p) + RC_OFF_##field)
 #define U32(p, field) r32((p) + RC_OFF_##field)
 #define PTR(p, field) r64((p) + RC_OFF_##field)
+static inline uint32_t in_table(uint64_t table, uint32_t i) { return r32(table + 4 * (uint64_t)i); }
 
 // An import by its slot. One that a mod has pointed at a function of the game's is made one native code can call.
 static inline void *import_at(uint64_t slot) {
@@ -58,6 +59,26 @@ static inline void game_call(rc_ctx *c, uint64_t target, uint64_t back) {
 #define METHOD(p, name) r64(r64(p) + 8 * RC_OFF_##name##_slot)
 
 // --- a constant -----------------------------------------------------------------------------------------------------
+// 0: it isn't looked up yet, or was for another program, and nothing is done.
+static int constant_set(rc_ctx *c, uint64_t program, uint64_t constant, uint64_t value, uint32_t kind) {
+  if (PTR(program, draw_program_handle) != PTR(constant, draw_constant_program) ||
+      !U16(constant, draw_constant_handle_count))
+    return 0;
+  const uint64_t handle = r64(PTR(constant, draw_constant_handles));
+  if (!handle) return 1;
+  if (!U32(program, draw_program_kind)) {
+    static const uint16_t back[2] = {0x141, 0x152};
+    for (int i = 0; i < 2; i++) {
+      const uint64_t renderer = r64(RC_GA(draw_renderer));
+      if (!renderer) break;
+      c->r[7] = renderer;
+      game_call(c, METHOD(renderer, draw_renderer_constants), RC_ADDR(draw_constant_set) + back[i]);
+    }
+  }
+  if (kind - 3 < 2) IMPORT(cg_gl_set_matrix_parameterfr_at, uint64_t, uint64_t)(handle, value);
+  else if (kind == 1) IMPORT(cg_gl_set_parameter4fv_at, uint64_t, uint64_t)(handle, value);
+  return 1;
+}
 void RC_FN(draw_constant_set)(rc_ctx *c) {
   OV_ARGS_OF(draw_constant_set, a, c);
   const uint64_t program = OV_U64(a), constant = OV_U64(a), value = OV_U64(a);
@@ -67,28 +88,105 @@ void RC_FN(draw_constant_set)(rc_ctx *c) {
     return;
   }
   busy_enter();
-  if (PTR(program, draw_program_handle) != PTR(constant, draw_constant_program) ||
-      !U16(constant, draw_constant_handle_count)) {  // not looked up yet, or for another program
-    busy_leave();
-    BUSY_GAMES(draw_constant_set, c);
+  const int known = constant_set(c, program, constant, value, kind);
+  busy_leave();
+  if (known) ov_ret_u32(c, 1);
+  else BUSY_GAMES(draw_constant_set, c);
+}
+
+// --- a shader's constants -------------------------------------------------------------------------------------------
+// What a constant's function answers: 0, or what went wrong
+enum { SET = 0, NO_VALUE = 0x10, NO_KIND = 0x40, NOT_SET = 0x50, NO_EFFECT = 0x60 };
+
+static void says(rc_ctx *c, uint64_t how, uint64_t format, uint64_t constant, uint32_t number, uint32_t back) {
+  c->r[7] = format, c->r[6] = PTR(constant, draw_value_name), c->r[2] = number, c->r[0] = 0;
+  game_call(c, how, RC_ADDR(draw_constants_set) + back);
+}
+#define CALLED(name, back) game_call(c, RC_GA(name), RC_ADDR(draw_constants_set) + (back))
+
+// An effect asked for by the constant before is kept: they come in rows
+typedef struct { uint64_t effect; uint32_t kind, number; } effect_kept;
+static uint32_t effect_set(rc_ctx *c, uint64_t call, uint64_t program, uint64_t constant, effect_kept *last) {
+  const uint32_t number = U32(constant, draw_value_effect);
+  const uint32_t kind = in_table(RC_GA(draw_effect_kinds), U32(constant, draw_value_kind) >> 8 & 0xff);
+  if (!last->effect || last->number != number || last->kind != kind) {
+    c->r[7] = PTR(call, draw_call_effects), c->r[6] = kind, c->r[2] = number;
+    CALLED(draw_effect_find, 0x23e);
+    last->effect = c->r[0], last->kind = kind, last->number = number;
+  }
+  const uint32_t which = U32(constant, draw_value_which), low = which & 0xffff, count = which >> 16;
+  const uint64_t about = RC_GA(draw_effect_values) + 12 * (uint64_t)(low < 0x23 ? low : 0x23);
+  if (!r32(about + 8)) return NO_VALUE;
+  const uint32_t rows = r32(about + 4);
+  const uint64_t value = RC_GA(draw_effect_scratch);
+  c->r[7] = value, c->r[6] = rows * count << 4, c->r[2] = low, c->r[1] = last->effect, c->r[8] = call;
+  CALLED(draw_effect_value, 0x2a9);
+  const uint32_t wrong = (uint8_t)c->r[0] ? SET : NO_EFFECT;
+  if (which >= 0x20000) {
+    c->r[7] = program, c->r[6] = constant, c->r[2] = value, c->r[1] = count, c->r[8] = rows, c->r[9] = 0;
+    CALLED(draw_constants_array_set, 0x2e2);
+    return (uint8_t)c->r[0] ? SET : wrong;
+  }
+  if (constant_set(c, program, constant, value, rows)) return wrong;
+  c->r[7] = program, c->r[6] = constant, c->r[2] = value, c->r[1] = rows;
+  CALLED(draw_constant_set, 0x305);
+  return (uint8_t)c->r[0] ? wrong : NOT_SET;
+}
+
+void RC_FN(draw_constants_set)(rc_ctx *c) {
+  OV_ARGS_OF(draw_constants_set, a, c);
+  const uint64_t constants = OV_U64(a), call = OV_U64(a), program = OV_U64(a);
+  const uint32_t late = (uint8_t)OV_U32(a);
+  if (busy_mode(&part) == BUSY_OWN) {
+    BUSY_GAMES(draw_constants_set, c);
     return;
   }
-  const uint64_t handle = r64(PTR(constant, draw_constant_handles));
-  if (handle) {
-    if (!U32(program, draw_program_kind)) {
-      static const uint16_t back[2] = {0x141, 0x152};
-      for (int i = 0; i < 2; i++) {
-        const uint64_t renderer = r64(RC_GA(draw_renderer));
-        if (!renderer) break;
-        c->r[7] = renderer;
-        game_call(c, METHOD(renderer, draw_renderer_constants), RC_ADDR(draw_constant_set) + back[i]);
+  effect_kept last = {0, 0, 0};
+  uint64_t wrong = 0;
+  busy_enter();
+  w64(constants + RC_OFF(draw_values_program), program);
+  for (uint32_t g = 0; g < 3; g++) {
+    if (!(U32(call, draw_call_groups) & in_table(RC_GA(draw_constant_groups), g))) continue;
+    const uint64_t group = constants + RC_OFF(draw_values_groups) + 24 * (uint64_t)g;
+    const uint32_t n = r16(group + 12);
+    for (uint32_t i = 0; i < n; i++) {
+      const uint64_t constant = r64(r64(group) + 8 * (uint64_t)i);
+      if (!constant) continue;
+      if (U32(constant, draw_value_place) == 0xffffffff && !PTR(constant, draw_value_text)) continue;
+      const uint32_t which = U32(constant, draw_value_which);
+      if (U32(call, draw_call_later_part) && which != 0x23) continue;
+      uint32_t answer = NO_KIND;
+      c->r[7] = constants, c->r[6] = call, c->r[2] = program, c->r[1] = constant;
+      switch (U32(constant, draw_value_kind) >> 28) {
+        case 1: CALLED(draw_constant_kind1, 0x120), answer = (uint32_t)c->r[0]; break;
+        case 2: {
+          const uint64_t value = r64(r64(r64(RC_GA(draw_values_defined)) + 8) + 8 * (uint64_t)which);
+          c->r[7] = value, c->r[2] = which, c->r[1] = program, c->r[8] = constant;
+          game_call(c, METHOD(value, draw_value_set), RC_ADDR(draw_constants_set) + 0x191);
+          answer = (uint32_t)c->r[0];
+          break;
+        }
+        case 3: c->r[8] = late, c->r[9] = 0, CALLED(draw_constant_kind3, 0x156), answer = (uint32_t)c->r[0]; break;
+        case 4: CALLED(draw_constant_kind4, 0x1d8), answer = (uint32_t)c->r[0]; break;
+        case 5: CALLED(draw_constant_kind5, 0x1b4), answer = (uint32_t)c->r[0]; break;
+        case 6: answer = effect_set(c, call, program, constant, &last); break;
+        default: break;
       }
+      if (answer == SET) continue;
+      wrong = 1;
+      if (answer == NO_VALUE)
+        says(c, RC_GA(draw_says_wrong), RC_GA(draw_said_unknown), constant, U32(constant, draw_value_which), 0x3af);
+      else if (answer == NO_KIND)
+        says(c, RC_GA(draw_says_wrong), RC_GA(draw_said_kind), constant,
+             U32(constant, draw_value_kind) & 0xf0000000u, 0x3af);
+      else if (answer == NOT_SET) says(c, RC_GA(draw_says_wrong), RC_GA(draw_said_not_set), constant, 0, 0x41f);
+      else if (answer != NO_EFFECT) says(c, RC_GA(draw_says_wrong), RC_GA(draw_said_failed), constant, 0, 0x41f);
+      else if (r8(RC_GA(draw_effect_missing_said)))
+        says(c, RC_GA(draw_says), RC_GA(draw_said_no_effect), constant, 0, 0x3f9);
     }
-    if (kind - 3 < 2) IMPORT(cg_gl_set_matrix_parameterfr_at, uint64_t, uint64_t)(handle, value);
-    else if (kind == 1) IMPORT(cg_gl_set_parameter4fv_at, uint64_t, uint64_t)(handle, value);
   }
   busy_leave();
-  ov_ret_u32(c, 1);
+  ov_ret_u64(c, wrong);
 }
 
 // --- a mesh's states ------------------------------------------------------------------------------------------------
@@ -107,7 +205,6 @@ static inline void kept_turn(uint64_t at, uint32_t what, int on) {
   w8(kept(at), (uint8_t)on);
   turn(what, on);
 }
-static inline uint32_t in_table(uint64_t table, uint32_t i) { return r32(table + 4 * (uint64_t)i); }
 
 static inline void alpha_set(uint64_t alpha) {
   const uint32_t flags = U16(alpha, draw_state_flags);

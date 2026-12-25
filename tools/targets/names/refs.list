@@ -876,6 +876,26 @@ draw_texture_ready           # its data in GL, made the first time
 draw_texture_name_make       # a texture's name in GL, made
 draw_sampler_state_put       # into a stage's list of sampler states
 draw_buffer_send             # a vertex buffer's changes to GL
+draw_constant_kind1          # a constant of kind 1 << 28; 0, or what went wrong, as from the next three
+draw_constant_kind3          # of kind 3, by its name from the mesh
+draw_constant_kind4          # of kind 4
+draw_constant_kind5          # of kind 5
+draw_effect_find             # a light or another effect on a mesh
+draw_effect_value            # a constant's value from it
+draw_constants_array_set     # an array of constants set
+draw_says_wrong              # to the engine's log
+draw_says                    # to the engine's log
+draw_constant_groups         # the bit of each group of constants (0x10111cba4)
+draw_values_defined          # what knows the constants of kind 2: an array of objects at +8 (0x10111ccbf)
+draw_effect_kinds            # a constant's kind of effect to the engine's (0x10111cd57)
+draw_effect_values           # of each value of an effect: -, its kind for draw_constant_set, there is one (0x10111cdb6)
+draw_effect_scratch          # where a value is made (0x10111cdde)
+draw_effect_missing_said     # an effect that isn't there is said (0x10111cf19)
+draw_said_kind               # 0x10111ceac
+draw_said_not_set            # 0x10111cecc
+draw_said_unknown            # 0x10111cef0
+draw_said_no_effect          # 0x10111cf3a
+draw_said_failed             # 0x10111cf60
 draw_renderer                # the engine's renderer (0x1010fe8a0)
 draw_samplers                # the sampler states on their way: each now, and before (0x1011106d0)
 draw_sizes_checked           # 0: a texture of any size may be repeated (0x10112db3b)

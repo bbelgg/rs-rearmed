@@ -416,7 +416,8 @@ thread's time. These are native now, and call the layer's functions where the en
   - A large static buffer that is written again (`d3d9_buffer_from`): each draw copies what it reads that isn't copied
     yet, from the stream's own memory. That stays as it is until then: whoever writes into a stream marks it, and it is
     sent again before the next draw. The engine frees a stream's memory early only when it is written once, and those
-    are copied whole.
+    are copied whole. These copies don't wait for the GPU either, where a dynamic buffer's don't. After a `Lock` that
+    writes they are `glBufferSubData`, until the stream is written again (not released).
 - A stream that has no buffer yet gets one from the engine's own function, at its place in the order. To leave the whole
   mesh to the original for one new stream would have it lock the buffer that the mesh's other streams share.
 - A `Lock` of a buffer that was filled this way brings its bytes back first, from the stream or from OpenGL, which can

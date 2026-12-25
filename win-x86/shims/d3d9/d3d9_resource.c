@@ -960,6 +960,10 @@ static void buffer_unlock(d3d9_buffer *b) {
         // whole buffer first)
         if (b->discard) glBufferData(tg, (GLsizeiptr)b->size, 0, GL_DYNAMIC_DRAW);
         glBufferSubData(tg, (GLintptr)b->dirty_lo, (GLsizeiptr)(b->dirty_hi - b->dirty_lo), RC32_H(b->mem + b->dirty_lo));
+#ifdef __linux__
+        // (what d3d9_buffer_from still owes lies over these bytes too, and a draw before may read them: in its turn)
+        if (b->pend_hi > b->pend_lo) b->waits = 1;
+#endif
         b->dirty_lo = b->dirty_hi = 0;
         b->discard = 0;
     }

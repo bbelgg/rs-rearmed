@@ -92,7 +92,8 @@ typedef struct {
     struct d3d9_index_seen *seen;  // an index buffer's: the vertex ranges of its draws (d3d9_device.c, index_range)
 #ifdef __linux__
     // that upload is written without waiting for the GPU (d3d9_resource.c, LP_D3D9_UNSYNC) unless waits: set at the
-    // Unlock of a lock that wrote with neither NOOVERWRITE nor DISCARD (plain), cleared by a DISCARD's new storage
+    // Unlock of a lock that wrote with neither NOOVERWRITE nor DISCARD (plain), or that wrote where d3d9_buffer_from
+    // still owes bytes, cleared by new storage (a DISCARD's, d3d9_buffer_from's)
     int plain, waits;
     uint32_t aside_lo, aside_hi;  // bytes a fill wrote into the GPU's copy alone lie in [aside_lo, aside_hi)
     const uint8_t *src;           // d3d9_buffer_from: what is pending is there, not in mem

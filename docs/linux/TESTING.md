@@ -264,8 +264,11 @@ What each test checks:
   ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the
   runtime it links. It runs on the renderer's OpenGL backend with every call checked for an OpenGL error, and again with
   anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It runs twice more
-  with the rules for a tile-based chip (`RS_GL_TILES=1` and `poison`, not released). It draws as
-  `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display.
+  with the rules for a tile-based chip (`RS_GL_TILES=1` and `poison`, not released), and once with the vertices copied
+  as on a Raspberry Pi 5, without waiting for the GPU (`LP_D3D9_UNSYNC=1`, not released). In each run anti-aliasing is
+  also changed in play, before and after a Reset to another size, while the back buffer is never cleared whole (not
+  released). It draws as `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no
+  display.
 - **Vorbis** (not released): `make -C linux check-vorbis`, also in `check`. It decodes sounds made up on the spot, whose
   sum is the same on both processors. With the image and `RS_GAME_DIR=` the game's folder, it also compares some of the
   game's own sounds with its own decoder ([Vorbis](#vorbis)).

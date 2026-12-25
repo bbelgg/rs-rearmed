@@ -900,11 +900,18 @@ static void owed(uint32_t dev, uint32_t rts) {
     check(com(vb, BUF_Lock, 4, APART, 64, out, 0) == D3D_OK, "owed: a lock that writes");
     quad_at((float *)RC32_H(gptr(out)), (owed_turn + 1 + 3) & 3);  // (the first quad of place 1, where its fourth is)
     com(vb, BUF_Unlock, 0);
+#ifdef __linux__
+    uint64_t past = d3d9_buffer_uploads[0][0], after = d3d9_buffer_uploads[1][0];
+#endif
     memset(owed_src, 0, OWED);
     com(dev, DEV_SetStreamSource, 4, 0, vb, APART, 16);
     draw_quads(dev, rts, 1, owed_shown(1, 8), "owed: what the lock wrote");
     draw_quads(dev, rts, 14, owed_shown(1, 14), "owed: beside what the lock wrote");
     AT(9, 15, "owed: another place after a lock that wrote");
+#ifdef __linux__  // (a draw before the lock may still read what it wrote over)
+    check(d3d9_buffer_uploads[0][0] == past, "owed: what is copied after a lock that wrote waits its turn");
+    check(!owing || d3d9_buffer_uploads[1][0] > after, "owed: and something was still to copy");
+#endif
     SENT();
     AT(4, 1, "owed: before a fill of a part");
     float q[16];

@@ -208,6 +208,9 @@ ak_src_pbi                  # a Wwise source: its playback instance (CAkPBI)
 ak_pbi_src_info             # the playback instance: its source's media information
 ak_src_info_file_id         # the media information: u32 the file ID (the .wem's number in the archive)
 ak_src_position             # a Wwise source: u32 the position of its next block, in sample frames
+ak_action_type              # an event's action: u16 what it does (0x403 play)
+ak_limiter_ahead            # a peak limiter's settings: float, how far it looks ahead, in seconds
+ak_expander_attack          # an expander's settings: float, its attack in seconds
 ak_vorbis_codebook_count    # entries in ak_vorbis_codebooks
 ui_note_stats_0             # RSMods' path to the note counts from the UI manager, where a song's menu doesn't lead to them: 1st
 ui_note_stats_1             # RSMods' path to the note counts: 2nd

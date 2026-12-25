@@ -1107,6 +1107,30 @@ So a mod's answer at `rr_speed_ratio` doesn't change the speed there, and isn't 
   (`rs_notes_sound_early`; `RS_MODS_NOTE_SYNC=0` is the original). Learn & Play on Linux does
   ([Linux design](../linux/DESIGN.md#audio)). A change of that goes in at 2 ms a second while a highway is there.
 
+### The guitar's delay in the sound engine
+
+A trial, off by default and shared (`guitar_delay.c`): four numbers of the game's own sound settings hold a player's
+guitar back, and each has a switch that changes it as the game loads it. The switches are on the Linux edition's pages
+alone so far ([PLAN.md](details/PLAN.md#open-issues)).
+
+| Switch | What it changes | Less delay |
+|---|---|---|
+| `RS_AUDIO_GUITAR_START=1` | The event that starts a guitar waits 480 frames (10 ms), and the engine's blocks are 256. The guitar so starts inside a block, and 96 frames of it wait in the engine for as long as it plays. On: 512, two whole blocks. | 2 ms |
+| `RS_AUDIO_GUITAR_LIMITERS=1` | The two peak limiters on a guitar's way, before its tone (-8 dB, 50:1) and after it (-0.1 dB, 10:1), hold it back by 1 ms each to see a peak before it comes. On: by one frame. | 2 ms |
+| `RS_AUDIO_GUITAR_GATE=1` | The noise gate opens in 1 ms. On: in 0.1 ms. This is for a note after a silence; one after another note finds the gate open. | about 2 ms |
+| `RS_AUDIO_LAST_LIMITER=1` | The last limiter (-0.5 dB, 50:1), for the song's sound too, looks 1 ms ahead. On: one frame. | 1 ms |
+
+- **What it costs.** The first switch changes when the guitar starts and nothing of its sound. With the others a peak is
+  over before the limiter answers, or a click gets through the gate. In the measurements the loudest peaks came out up
+  to 4% higher.
+- **How.** `ak_action_delay` is what an event's action waits: a play action's 480 becomes 512. `ak_limiter_settings`
+  and `ak_expander_settings` copy an effect's settings from a sound bank into the effect. The hook after them puts the
+  changed number over the copy. The bank stays as it is, and the parameters that the game sets in play (the gate's
+  threshold) come later and aren't touched.
+- **Whose effect it is** goes by its settings, which are those three limiters' alone among the 20 in the game's banks,
+  and the gates' alone among the expanders. A number that isn't the game's is left as it is.
+- **Not 0 for the look-ahead.** Under one frame (0.000021 s) the limiter's own loop never ends, in both games.
+
 ### Skip Tuner in the Guitarcade
 
 `RS_MODS_GUITARCADE_SKIP=0` is the original. Shared: a hook at the mid point `tuner_skip_offer`, with each game's

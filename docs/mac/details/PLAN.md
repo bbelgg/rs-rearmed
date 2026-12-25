@@ -342,6 +342,11 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - a run at 100 and at -100, where the highway and the lyrics have to move by that much;
   - then its row on the installer's page and its key in the launcher (`RSReARMedInstaller.swift`, `launch.sh`), and on
     iPhone and iPad. The Linux edition's page has it as one of its own (`LINUX_ONLY` in `rs_settings.py`).
+- **The guitar's delay in the sound engine** (four switches, a trial, not released;
+  [DESIGN.md](../DESIGN.md#the-guitars-delay-in-the-sound-engine)): built into the game, and never run on a Mac. With
+  nothing set, nothing of it runs. Left:
+  - to hear each with a guitar, and to choose which become the default and which go;
+  - then their rows on the installer's page and their keys in the launcher, and on iPhone and iPad.
 - **The guitar input's queue** (new in 1.23.0): the trim's crossfade and Lower guitar latency.
   - Built for the Mac and played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal. Two
     sessions of songs with a guitar, on 2026-12-09, with a build of the Linux branch.

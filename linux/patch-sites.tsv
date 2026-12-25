@@ -33,6 +33,9 @@ tone_change	0x1002bebc0	6	yes
 song_list_name	0x1005dd8d0	6	yes	
 ak_src_submit	0x100b0e6a0	6	yes	
 ak_conv_block	0x100a68d14	6	yes	
+ak_action_delay	0x100aab6d0	10	yes	
+ak_limiter_settings	0x100a9a730	6	yes	
+ak_expander_settings	0x100a69fce	6	yes	
 rtpc_cache_add	0x101336910	6	yes	
 rtpc_cache_drop	0x101336aa0	6	yes	
 rtpc_cache_update	0x1013280b0	6	yes	

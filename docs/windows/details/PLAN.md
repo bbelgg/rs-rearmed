@@ -262,6 +262,9 @@ the Mac edition" is described there. What has not been tested is under [Open iss
     `RS_AUDIO_LOG=1` says every five seconds how far ahead of the device the game writes, with no underruns
     ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
   - `RS_NOTE_TIMING`: [the Mac plan](../../mac/details/PLAN.md#open-issues).
+  - The four switches of [the guitar's delay in the sound engine](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine),
+    a trial: [the Mac plan](../../mac/details/PLAN.md#open-issues). The smaller blocks of the sound engine
+    (`RS_WWISE_BLOCK`) are the Mac game's alone.
   - The notes drawn as the Mac game's lie against the music. The stream's part of the figure is shared
     (`wa_render_ahead`). Core Audio's part has to be written, as `lp_audio_notes_early` is for Linux.
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The

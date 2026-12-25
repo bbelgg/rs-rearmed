@@ -228,6 +228,20 @@ class Files(unittest.TestCase):
         env, _ = rs_settings.start_environment(self.home, {})
         self.assertEqual(env.get("RS_AUDIO_ONE_CALLBACK"), "0")
 
+    def test_the_trials_for_less_guitar_delay(self):
+        """Each off until it is chosen, one switch for one number; the block's size is the Mac game's alone."""
+        four = ["RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER"]
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual(set(env) & set(four + ["RS_WWISE_BLOCK"]), set())
+        rs_settings.save_options(self.home, {"RS_AUDIO_GUITAR_GATE": "1", "RS_WWISE_BLOCK": "128"})
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual({k: env.get(k) for k in four + ["RS_WWISE_BLOCK"]},
+                         {"RS_AUDIO_GUITAR_START": None, "RS_AUDIO_GUITAR_LIMITERS": None, "RS_AUDIO_GUITAR_GATE": "1",
+                          "RS_AUDIO_LAST_LIMITER": None, "RS_WWISE_BLOCK": "128"})
+        lp = [o.key for o in rs_settings.lp_options()]
+        self.assertTrue(set(four) <= set(lp))
+        self.assertNotIn("RS_WWISE_BLOCK", lp)
+
     def test_the_options_file_as_the_launchers_read_it(self):
         self.write("options.env", "# a note\n  RS_STEAM_PERSONA = A Name With Spaces  \nRS_MODS_LOG=yes\nRS_AUDIO_LOG=1\n"
                                   "RS_AUDIO_LOG=0\nRS_FPS=\nRS_UNKNOWN=1\nRS_METAL_HUD=1\n")
@@ -257,8 +271,8 @@ class LearnAndPlay(unittest.TestCase):
     ROOT = os.path.join(HERE, "..", "..")
     # Left out, each for a reason rs_settings.py's LP_OFFERED says: the Mac game's audio, Apple's, and the one rule of
     # WirePlumber's, which the Mac game's page has
-    LEFT_OUT = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE", "RS_AUDIO_INPUTS_FIRST",
-                "RS_METAL_COLORS", "RS_AUDIO_USB_STEADY")
+    LEFT_OUT = ("RS_WWISE_BLOCK", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE",
+                "RS_AUDIO_INPUTS_FIRST", "RS_METAL_COLORS", "RS_AUDIO_USB_STEADY")
 
     def lp_settings_c(self):
         path = os.path.join(self.ROOT, "win-x86", "app", "lp_settings.c")

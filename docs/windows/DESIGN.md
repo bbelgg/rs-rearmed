@@ -1185,8 +1185,8 @@ for both editions. This section says what differs here, and why.
 
 How a fix gets into this app:
 
-- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, `note_timing.c`, and the
-  `players*.c` files of a third and a fourth player) are built into it as a mod is built. `lp_mods_init()` starts them
+- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, `note_timing.c`,
+  `guitar_delay.c`, and the `players*.c` files of a third and a fourth player) are built into it as a mod is built. `lp_mods_init()` starts them
   from `lp_main.c`, once `settings.env` and `options.env` are in the environment. The Mac edition starts them from a
   constructor.
 - **This edition's own** are in `win-x86/shims/win32_overrides.c`, written against the 32-bit runtime.
@@ -1239,6 +1239,9 @@ What differs, fix by fix:
   same Display Lag Correction. On Linux its notes are also drawn as the Mac game's lie against the music
   (`RS_MODS_NOTE_SYNC`, [Linux design](../linux/DESIGN.md#audio)). On the Mac they aren't yet
   ([PLAN.md](details/PLAN.md#open-issues)).
+- **The guitar's delay in the sound engine** (`RS_AUDIO_GUITAR_START`, `_LIMITERS`, `_GATE`, `RS_AUDIO_LAST_LIMITER`; a
+  trial, off): the shared source, with this game's three functions. Its sound banks have the same numbers
+  ([Mac design](../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)).
 - **Skip Tuner in the Guitarcade**: the shared hook, with this game's mid point. The game makes the same test, and
   keeps its answer in a local, where the Mac's is in a register.
 - **Loading-screen fix**: the shared fix, with this game's points.

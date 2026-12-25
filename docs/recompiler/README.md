@@ -714,7 +714,8 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   `test_files` checks the file provider. `test_framerate` checks the arithmetic of the built-in frame rate fixes
   (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_note_timing64` and
   `test_note_timing32` check where a song's notes are drawn against its music (`overrides/mods/note_timing.c`), for
-  each game's pointers. `test_shared64` and `test_shared32` link the built-in fixes both editions share
+  each game's pointers, and `test_guitar_delay64` and `test_guitar_delay32` the numbers of the guitar's delay
+  (`overrides/mods/guitar_delay.c`). `test_shared64` and `test_shared32` link the built-in fixes both editions share
   (`overrides/mods/mods_shared.c`, one object built as a mod is) with each runtime, and with tables of that game's
   kind.
 - **Edits and mid points in translated code, 32-bit.** `test/x86/innercases.py` builds a small PE and translates it

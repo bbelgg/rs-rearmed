@@ -29,14 +29,18 @@ const char *const lp_options_keys[] = {
 #ifdef __linux__
 // The Linux edition's own switches, which its installer's page offers for Learn & Play too (linux/install/rs_settings.py,
 // LP_OFFERED): the program's sound reads the first four there (linux/src/audio_select.c, audio_exclusive.c,
-// linux/lp/lp_audio.c), and the notes theirs
-// (overrides/mods/note_timing.c). Read from options.env as the others, after them. The two after the sound's are the start's and
-// the last one the setup's (linux/install/rs_lp.py), here for the log.
+// linux/lp/lp_audio.c), the built-in fixes the four of the guitar's delay (overrides/mods/guitar_delay.c) and the notes'
+// (note_timing.c there). Read from options.env as the others,
+// after them. RS_AUDIO_MIN_QUANTUM and RS_WIFI_POWER_SAVE_OFF are the start's and the last one the setup's
+// (linux/install/rs_lp.py), here for the log.
 const char *const lp_linux_options_keys[] = {
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
+    "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER",
     "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING", "RS_BUILD_ONLINE", NULL,  // (the last: the setup's)
 };
-static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
+static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS",
+                                            "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER",
+                                            "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
                                             "RS_BUILD_ONLINE", NULL};
 #else
 const char *const lp_linux_options_keys[] = {NULL};

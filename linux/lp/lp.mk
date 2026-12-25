@@ -43,7 +43,7 @@ LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/frame_wait.c src/gl_pass.c s
 LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/online/online32.c
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
 # (sevenzip: the 7-Zip archives of a start, over the LZMA SDK's decoder, linux/Makefile's LZMA_OBJ)
-LP_FIXES = mods_shared framerate note_timing menu_options_common sevenzip game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed \
+LP_FIXES = mods_shared framerate note_timing guitar_delay menu_options_common sevenzip game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed \
     $(patsubst $(OVERRIDES)/mods/%.c,%,$(sort $(wildcard $(OVERRIDES)/mods/players*.c)))
 # (the game's encryption, win32_crypto.c: the Mac app's source of it, shims/game's)
 LP_CRYPTO = crypto_aes crypto_bn crypto_dsa

@@ -252,6 +252,32 @@ LINUX_ONLY = (
            "off, as the original game. With an audio interface on PipeWire's Pro Audio profile it also needs Steady "
            "latency for USB audio. A trial: if the guitar ticks or drops out, choose Off.",
            choice(("Automatic", ""), ("On", "1"), ("Off", "0")), AUDIO, False, "yes"),
+    Option("RS_AUDIO_GUITAR_START", "Guitar delay: start on a whole block (trial)",
+           "The game starts the guitar's sound 480 samples after it asks for it, in the middle of one of the sound "
+           "engine's blocks, and the guitar then runs 2 ms behind for as long as it plays. On: it starts after 512, "
+           "at the beginning of a block. Nothing else about the sound changes. Off: the game's own number.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_GUITAR_LIMITERS", "Guitar delay: limiters without look-ahead (trial)",
+           "Two limiters keep the guitar from getting too loud, one before its tone and one after it. Each holds the "
+           "guitar back by 1 ms, to see a peak before it comes. On: they work without that, for 2 ms less delay. The "
+           "very first moment of a hard pick stroke can come through a little louder. Off: the game's own.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_GUITAR_GATE", "Guitar delay: a quicker noise gate (trial)",
+           "The noise gate, which keeps the guitar silent between notes, takes 1 ms to open. On: 0.1 ms, so that a note "
+           "after a silence is heard about 2 ms sooner. It could let a short click through that the slower gate "
+           "swallows. Off: the game's own.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_LAST_LIMITER", "Guitar delay: last limiter without look-ahead (trial)",
+           "The last limiter is for the whole sound, the song too, and holds all of it back by 1 ms, to see a peak "
+           "before it comes. On: it works without that, for 1 ms less delay. The loudest moments of a song can sound "
+           "a little different. Off: the game's own.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_WWISE_BLOCK", "Sound engine block size (trial)",
+           "The game's sound engine makes its sound 256 samples at a time, 5.3 ms, whatever the Output device buffer "
+           "is. Smaller blocks mean less delay and more work for the processor. Set Output device buffer to the same "
+           "size or a smaller one, and Render sound when it is needed to On. If the sound crackles or drops out, "
+           "choose a larger size.",
+           choice(("Default (256)", ""), ("128", "128"), ("64", "64"), ("32", "32"), ("16", "16")), AUDIO, False, "yes"),
     Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
            "Recommended with an audio interface or the Real Tone Cable. PipeWire drives USB audio devices from its "
            "own timer, without the headroom it otherwise keeps for USB, so the delay from guitar to sound is lower, "
@@ -356,6 +382,11 @@ LINUX_BRIEF = {
     "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
     "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
     "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",
+    "RS_AUDIO_GUITAR_START": "Trial: 2 ms less guitar delay, by when the guitar's sound starts. Sounds the same.",
+    "RS_AUDIO_GUITAR_LIMITERS": "Trial: 2 ms less guitar delay. A hard pick stroke can start a little louder.",
+    "RS_AUDIO_GUITAR_GATE": "Trial: a note after a silence is heard about 2 ms sooner.",
+    "RS_AUDIO_LAST_LIMITER": "Trial: 1 ms less delay, for the song too. The loudest moments can sound different.",
+    "RS_WWISE_BLOCK": "Trial: smaller for less delay, larger if the sound crackles.",
     "RS_AUDIO_RT": "Gives the game's sound priority over other programs, against dropouts. Leave it on.",
     "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
     "RS_AUDIO_MIN_QUANTUM": "If the delay is high: limits PipeWire's buffers to the game's size while you play.",
@@ -387,8 +418,9 @@ LINUX_ORDER = (
     # the sound system and its buffers, the guitar's input, then what steadies the sound
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
     "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
-    "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_RT", "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM",
-    "RS_WIFI_POWER_SAVE_OFF",
+    "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_WWISE_BLOCK", "RS_AUDIO_GUITAR_START",
+    "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT", "RS_AUDIO_USB_STEADY",
+    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
@@ -408,9 +440,10 @@ SOON = "Not in the Linux build yet."
 # the program for the performance overlay, the latency buffer in the game's Rocksmith.ini, and PipeWire's minimum buffer
 # and Wi-Fi's power saving for the run. Not here: what is the Mac game's audio's, the lean guitar input (the Mac game's
 # input queue), stable device identities (what they fix is the Mac game's, which keeps the string it was given, where
-# Learn & Play copies a device's identity) and the rate set to 48 kHz (always so here: nothing to set). Steady latency
-# for USB audio is a rule of WirePlumber's for every program, written from the Mac game's page: Learn & Play has it too
-# where it is written, and its page leaves it to that one, so that one rule has one switch.
+# Learn & Play copies a device's identity), the sound engine's block size (the Mac game's code) and the rate set
+# to 48 kHz (always so here: nothing to set). Steady latency for USB audio is a rule of WirePlumber's for every program,
+# written from the Mac game's page: Learn & Play has it too where it is written, and its page leaves it to that one, so
+# that one rule has one switch.
 LP_OFFERED = {
     "RS_AUDIO_FRAMES": "linux/darwin/dw_audio.c",
     "RS_LATENCY_BUFFER": "linux/install/rs_lp.py",
@@ -457,6 +490,10 @@ LP_OFFERED = {
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
     "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",
+    "RS_AUDIO_GUITAR_START": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
+    "RS_AUDIO_GUITAR_LIMITERS": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
+    "RS_AUDIO_GUITAR_GATE": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
+    "RS_AUDIO_LAST_LIMITER": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
     "RS_NOTE_TIMING": "tools/ws7/recomp/overrides/mods/note_timing.c",

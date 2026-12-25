@@ -155,6 +155,9 @@ ak_src_pbi                        0xc     # ak_src_submit 0x1a98f10; the stream 
 ak_pbi_src_info                   0x64    # 0x1a9946d; the file ID at +4 (-1 when none), its name at +0x14
 ak_src_info_file_id               0x4     # 0x1a994bf: the ID the stream is opened by
 ak_src_position                   0x18    # ak_src_submit: the block's position (to the buffer's +0x18), then += frames (0x1a98f33)
+ak_action_type                    0x20    # 0x1a6696e: compared with 0x503 as an action is queued
+ak_limiter_ahead                  0x18    # ak_limiter_settings: the block's third float
+ak_expander_attack                0xc     # ak_expander_settings: the block's third float
 ak_vorbis_codebook_count          599     # 0x1ddabc8 to 0x1ddb524, as the Mac's
 ui_note_stats_0                   0xb0    # RSMods' ptr_noteDataOffsets from *0x1ee062c (ui_manager), Learn a Song's; read in runs: the counts below, playing and paused
 ui_note_stats_1                   0x18    # RSMods' path, read in runs

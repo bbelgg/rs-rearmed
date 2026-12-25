@@ -32,6 +32,9 @@ tone_change         # (tone system, int player, int tone): asks for a player's t
 song_list_name      # (song lists, efd string *out, int id) -> bool: names a song list for the menus ("SONG LIST 1"; 0 All Songs, 1 Favorites, 2 the first of the profile's lists); rearmed-mods' Custom Song List Titles
 ak_src_submit       # (source, int16 *samples, uint16 frames, uint32 rate, uint32 channel mask, AkPipelineBuffer *state): a Wwise source hands a decoded block (16-bit interleaved for Vorbis) to the mixer, on the audio thread; its file (ak_src_pbi, ak_pbi_src_info, ak_src_info_file_id) and position (ak_src_position); rearmed-mods' Song Stems
 ak_conv_block       # (convolution, float *io, uint32_t frames, float *time, float *freq, 0, uint32_t channel, uint32_t response): a block through a cabinet or a room, by its response's spectra; audio_conv.c (RS_WWISE_BLOCK)
+ak_action_delay     # (an event's action) -> samples it waits before it is done, its variation in; guitar_delay.c
+ak_limiter_settings # (a peak limiter's settings, const void *block, uint32_t size): a sound bank's into the effect's (threshold, ratio, look-ahead, release, gain: floats); guitar_delay.c
+ak_expander_settings # (an expander's settings, const void *block, uint32_t size): the same of an expander, a noise gate among them (threshold, ratio, attack, release, gain); guitar_delay.c
 
 # --- The sound parameters (RTPCs) the menus follow: a list of the game's own, which the menus change on the game thread and the sound thread
 # reads (overrides/mods/mods_shared.c, RS_MODS_SOUND_LOCK, in both editions). The fix holds a lock from its hook before each of these to its hook

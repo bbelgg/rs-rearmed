@@ -712,6 +712,7 @@ Each row below is a switch set away from its default, and what that does. Everyt
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)). Set for the install, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_NOTE_TIMING=N` | 0 | the notes and the lyrics come N ms sooner against the music, -300 to 300, or later below 0, on top of the game's own Display Lag Correction (OPTIONS, VISUAL SETTINGS). When a note counts as hit stays as it is. Not on the installer's page yet, and not tried on a Mac (not released; [DESIGN.md](../DESIGN.md#the-notes-against-the-music)) |
+| `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | A trial, not released: 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../DESIGN.md#the-guitars-delay-in-the-sound-engine)). Not on the installer's page yet, and not tried on a Mac |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
 | `RS_MODS_MENU_RETRY=0` | on | as in the original, a menu asked for before the game's file index has its file is not asked for again. The screen can then stay white for good |
 | `RS_MODS_ARRANGEMENTS=0` | on | as in the original, Learn a Song's page fills a slot for every arrangement of a song. A song with more than five crashes it |

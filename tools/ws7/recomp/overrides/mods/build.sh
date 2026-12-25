@@ -22,11 +22,12 @@ SH="-I$root/shims/game/include"
 
 $CC -c "$here/mods.c" -o "$out/obj/mods/mods.o"
 # what is one source for both editions (Learn & Play: win-x86/build/build_shims.sh): the switches, the log and the
-# start, the frame rate fixes, the notes' timing and a third and a fourth player, with the game's names looked up at
-# run time as a mod's are
+# start, the frame rate fixes, the notes' timing, the guitar's delay and a third and a fourth
+# player, with the game's names looked up at run time as a mod's are
 $CC -c "$here/mods_shared.c" -o "$out/obj/mods/mods_shared.o"
 $CC -c "$here/framerate.c" -o "$out/obj/mods/framerate.o"
 $CC -c "$here/note_timing.c" -o "$out/obj/mods/note_timing.o"
+$CC -c "$here/guitar_delay.c" -o "$out/obj/mods/guitar_delay.o"
 $CC -c "$here/players.c" -o "$out/obj/mods/players.o"
 $CC -c "$here/players_menu.c" -o "$out/obj/mods/players_menu.o"
 $CC -c "$here/players_signin.c" -o "$out/obj/mods/players_signin.o"
@@ -60,6 +61,7 @@ $CC -I"$root/shims/platform/include" -c "$here/menu_options_common.c" -o "$out/o
 rm -f "$out/lib/liboverrides_mods.a"
 ar rcs "$out/lib/liboverrides_mods.a" "$out/obj/mods/game_state.o" "$out/obj/mods/song_chart.o" "$out/obj/mods/highway.o" "$out/obj/mods/highway_view.o" "$out/obj/mods/highway_parts.o" "$out/obj/mods/highway_colours.o" "$out/obj/mods/play_speed.o" "$out/obj/mods/chart_sng.o" "$out/obj/mods/chart_edit.o" "$out/obj/mods/player_info.o" "$out/obj/mods/player_choice.o" "$out/obj/mods/scene_draw.o" "$out/obj/mods/mods_common.o" "$out/obj/mods/mod_keys.o" "$out/obj/mods/mod_buttons.o" "$out/obj/mods/mod_settings.o" "$out/obj/mods/feed.o" \
     "$out/obj/mods/mods.o" "$out/obj/mods/mods_shared.o" "$out/obj/mods/framerate.o" "$out/obj/mods/note_timing.o" \
+    "$out/obj/mods/guitar_delay.o" \
     "$out/obj/mods/players.o" "$out/obj/mods/players_menu.o" "$out/obj/mods/players_signin.o" \
     "$out/obj/mods/players_song.o" "$out/obj/mods/players_view.o" "$out/obj/mods/players_tones.o" "$out/obj/mods/players_guitars.o" \
     "$out/obj/mods/players_scene.o" "$out/obj/mods/players_camera.o" "$out/obj/mods/players_mixer.o" "$out/obj/mods/players_tuner.o" \

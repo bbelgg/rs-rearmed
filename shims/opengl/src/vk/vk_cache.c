@@ -337,10 +337,10 @@ static void *rsm_helper(void *arg) {
             break;
         }
         struct timespec until;
-        clock_gettime(CLOCK_REALTIME, &until);
+        clock_gettime(CLOCK_MONOTONIC, &until);
         until.tv_sec += 5;
         g_idle++;
-        waited = pthread_cond_timedwait(&g_more, &g_mu, &until) == ETIMEDOUT;
+        waited = pthread_cond_clockwait(&g_more, &g_mu, CLOCK_MONOTONIC, &until) == ETIMEDOUT;
         g_idle--;
     }
     g_threads--;
@@ -383,9 +383,9 @@ static void rsm_at_end(void) {
     g_closing = true;
     pthread_cond_broadcast(&g_more);
     struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
+    clock_gettime(CLOCK_MONOTONIC, &until);
     until.tv_sec += 2;
-    while (g_threads && pthread_cond_timedwait(&g_built, &g_mu, &until) != ETIMEDOUT)
+    while (g_threads && pthread_cond_clockwait(&g_built, &g_mu, CLOCK_MONOTONIC, &until) != ETIMEDOUT)
         ;
     gave_up = g_threads;
     pthread_mutex_unlock(&g_mu);

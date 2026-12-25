@@ -707,12 +707,12 @@ void rsm_hand_job(RSMContext *ctx, rsm_job fn, void *arg) { rsm_hand_over(ctx, (
 bool rsm_hand_wait(RSMContext *ctx, double most) {
     struct rsm_hand *h = ctx->hand;
     struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
+    clock_gettime(CLOCK_MONOTONIC, &until);
     until.tv_sec += most > 0 ? (time_t)most : 1000000;
     pthread_mutex_lock(&h->mu);
     unsigned all = h->put;
     while ((int)(all - h->done) > 0)
-        if (pthread_cond_timedwait(&h->less, &h->mu, &until))
+        if (pthread_cond_clockwait(&h->less, &h->mu, CLOCK_MONOTONIC, &until))
             break;
     bool done = (int)(all - h->done) <= 0;
     pthread_mutex_unlock(&h->mu);

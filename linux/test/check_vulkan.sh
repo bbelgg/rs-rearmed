@@ -234,6 +234,7 @@ CASES
   # main one has the window; its pictures; and an X server that ends under it
   lp=$out/lp/lp_window_test
   run "Learn & Play's window" " 0 failed" "${win[@]}" -- "$lp"
+  run "Learn & Play's window, another refresh rate" " 0 failed" "${win[@]}" -- "$lp" rate
   if command -v xvfb-run >/dev/null; then
     run "Learn & Play's window, its pictures" " 0 failed" "${win[@]}" SDL_VIDEODRIVER=x11 -- xvfb-run -a -s '-screen 0 1920x1080x24' "$lp" pictures
     rm -f "$out/vk/display"

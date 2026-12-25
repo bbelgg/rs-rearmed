@@ -15,18 +15,28 @@
 //     rc_asset_edit("manifests/tuning.database.json", edit, NULL);
 //   }
 //
-// A name is the file's in the game's data, in any case, with '/' or '\'. Two kinds of file can be edited:
-//   - a file in one of cache.psarc's cacheN.7z archives: "manifests/tuning.database.json", "localization/maingame.csv".
-//     The mod needn't know which archive;
-//   - a movie of static.psarc, a name that ends in .gfx: "gfxassets/views/ge_game.gfx", "gfxassets/libs/commonlib.gfx".
-//     (Some movies are in a cacheN.7z too. That copy is not edited.)
+// A name is the file's in the game's data, in any case, with '/' or '\'. The mod needn't know which archive has it. It
+// can be:
+//   - a file in one of cache.psarc's cacheN.7z archives: "manifests/tuning.database.json", "localization/maingame.csv";
+//   - a movie, a name that ends in .gfx: "gfxassets/views/ge_game.gfx", "gfxassets/libs/commonlib.gfx". (Some movies are
+//     in a .7z too. That copy is not edited.);
+//   - a file in any other .psarc of the game (audio, songs, session, etudes, gears, guitars, video, base/, venues/,
+//     guitarcade/): "audio/mac/init.bnk", "gfxassets/album_art/missions/mission_tone_64.dds";
+//   - a file in a .7z in one of those, which is where the scenes are: "gamexblocks/games/game_split.xblock".
+// Not the songs in dlc/: see rc_chart.h for a song's notes. The two games name some files apart: sound is in audio/mac
+// in the Mac game and in audio/windows in Learn & Play (rc_target).
 //
 // An edit runs when the game first opens the file, or the archive it is in: on whichever thread of the game does, once
-// in a run, and never two edits at the same time. Edits of one file run in the order they were registered, which is the
-// order the mods load in and so the libraries' names', each on what the one before it made; edits of different files
-// run in no promised order. The first is given the file the game would have opened: the menu overlay's where it has one
-// (tools/play-native/cache_overlay.py; for three and four players its players/ copy), else the game's. An edit must not
-// open a file through the game: that file is opened as if no edit of it were there.
+// in a run for each archive that has the file, and never two edits at the same time. Most of the archives are opened as
+// the game starts, so an edit there should be quick. Edits of one file run in the order they were registered, which is
+// the order the mods load in and so the libraries' names', each on what the one before it made; edits of different
+// files run in no promised order. The first is given the file the game would have opened: one a mod serves
+// (rc_file_provide), the menu overlay's where it has one (tools/play-native/cache_overlay.py; for three and four players
+// its players/ copy), else the game's. (Of a sound bank the overlay has a players' copy of, both are edited: the edit
+// runs for each.) An edit must not open a file through the game: that file is opened as if no edit of it were there.
+//
+// A file may grow or shrink. What is in it is the mod's to get right: a file the game can't read can stop the game.
+// rc_asset_help.h has a few helpers for JSON and sound banks.
 //
 // What it did is in the log, a line for each edit with the library's name. One that fails is left out and the others
 // stay. If the new file can't be made, the game opens the one it would have. A name the game's archives don't have

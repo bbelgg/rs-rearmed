@@ -1,4 +1,4 @@
-// What the built-in fixes ask of the edits of the game's files (rc_asset.h, rc_asset.c), where they choose the file
+// What the built-in fixes and the mod loader ask of the edits of the game's files (rc_asset.h, rc_asset.c), where they choose the file
 // that FrontEnd_OpenFile opens (overrides/mods/mods_shared.c, rs_mods_open_file). Not for mods, and not exported to
 // them.
 #ifndef RC_ASSET_INT_H
@@ -21,6 +21,9 @@ typedef struct {
 // none: no edit is for it, none changed anything, or it couldn't be made (logged). before[0..n): where the game would
 // look before its own cache.psarc or static.psarc, in that order.
 const char *rc_asset_file(const char *path, const rc_asset_source *before, int n);
+// The mods have loaded (rc_mods.c): from now on the game's archives are served with the edits of the files in them. Not
+// before, so that a mod that reads an archive as it loads doesn't end the registrations of those after it.
+void rc_asset_mods_loaded(void);
 // The game couldn't open what rc_asset_file gave: a log line, and it isn't given again
 void rc_asset_unopened(const char *file);
 

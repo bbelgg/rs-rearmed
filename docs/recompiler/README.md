@@ -82,8 +82,8 @@ audio engine's CoreAudio side, the online layer, and the built-in fixes.
 
 - `rc_hook_add_name(name, pre, post, user)` runs code before and after a named game function. The names are in
   `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 6 for what a
-  song does, in both games (new in 1.25.0). There are 164 more for
-  a third and a fourth player (new in 1.24.0), of which the Mac game has 151 and Learn & Play 125.
+  song does, in both games (new in 1.25.0). There are 165 more for
+  a third and a fourth player (new in 1.24.0), of which the Mac game has 151 and Learn & Play 128.
 - Any number of hooks can share a point. They run as they were added, and mods load in the order of their file names.
   `rc_hook_add_order(name, pre, post, user, order)` puts one earlier (below 0) or later (new in 1.25.0).
 - `rc_hook_add(addr, ...)` takes a Mac address.
@@ -93,7 +93,7 @@ Both apps export this runtime to mods. A name the game doesn't have gives -1 and
 edition. Such a name is `unsupported` in the game's `symbols.map` and not taken by its platform layer.
 
 A hook point is translated as `W_<addr>`. Until a hook is registered (`rc_hook_on`), its `F_<addr>` costs one load
-and a branch more than the function. The generators refuse more than 256 hook points.
+and a branch more than the function. The generators refuse more than 512 hook points.
 
 The apps' own code hooks them too. The built-in fixes that are one source for both editions
 (`overrides/mods/mods_shared.c`) are pre hooks by name, built into both apps as a mod is built. They are the intro
@@ -176,12 +176,19 @@ Many of the game's data files are inside its archives. A mod that replaces a who
 to it. So a mod registers an edit of the one file with `rc_asset_edit`, in its constructor. The runtime makes every
 mod's edits in one new file, and the game opens that.
 
-Two kinds of file can be edited:
+A file of any of the game's own archives can be edited, by its name there. The runtime finds the archive. There are two
+routes to the game:
 
-- a file in one of the `cacheN.7z` archives of `cache.psarc`, by its name there. The runtime finds the archive;
-- a movie of `static.psarc`: a name that ends in `.gfx`.
+- **By name**: a file in one of the `cacheN.7z` archives of `cache.psarc`, and a movie (`.gfx`) of `static.psarc`. The
+  game opens these by name, and the runtime gives it another file.
+- **In the archive**: a file in any other `.psarc` of the game's folder or of a folder in it (`audio.psarc`,
+  `base/game_split.psarc`), and a file in a `.7z` there, as the scenes are. The game opens these archives as files, and
+  the runtime serves it the archive with the edits in it.
 
-What happens, and when:
+Not the songs in `dlc/`. Their files belong to one song each, there may be thousands, and a song's notes have an
+interface of their own (`rc_chart.h`).
+
+By name, what happens and when:
 
 - The first time the game opens such an archive or movie, the runtime reads the version the game would have had: the
   overlay's for players 3 and 4, then the overlay's, then the game's own.
@@ -193,7 +200,25 @@ What happens, and when:
   the game gets the game's own.
 - With no edit registered, a file opens as before, for one test of a counter.
 
-Where the files are written, by the name the game opens them by:
+In the archive:
+
+- The game reads its `.psarc` files through `runtime/rc_file.c`. The runtime has a provider of its own there
+  (`rc_file_provide_first`), registered once the mods have loaded, and only when there is an edit.
+- The first time the game opens an archive, or asks for its size, the runtime reads its table of contents and runs the
+  edits of the files in it. An archive with none of them is the game's own file, as before.
+- What the game reads is the archive as its packer would have made it with the changed files
+  (`rc_psarc_edit`): the same files in the same order, a new table with the game's encryption, the changed files packed
+  again. The packer's own rules are kept: `.wem`, `.bk2`, `.7z` and `.sng` files are stored without packing, and a
+  large one of the first three begins at a multiple of 8 KB.
+- Only the table and the changed files are in memory. Every other byte is read from the archive as the game asks for
+  it. Nothing is written.
+- The provider is asked before the mods' own, and opens the archive through them. So an archive that a mod serves with
+  `rc_file_provide`, or the scene for players 3 and 4, is edited as it is served, whichever mod loaded first.
+  rearmed-songbridge serves archives in `dlc/` alone, which the edits leave to it.
+- The overlay's copies of the sound banks for players 3 and 4 are edited too. The edit runs once for each copy, as the
+  game opens one or the other by the number of players.
+
+Where the files opened by name are written, by the name the game opens them by:
 
 | Runtime | On disk, in the game's folder | The game's name for it |
 |---|---|---|
@@ -207,7 +232,7 @@ When something goes wrong, there is a log line and the game still gets a file:
 
 - An edit that fails, or gives nothing, is left out. The others are made.
 - An edit registered after the game opened its first file with edits is refused.
-- When an archive is damaged, or the new file can't be written or opened, the game opens the one it would have.
+- When an archive is damaged, or the new file can't be made, written or opened, the game opens the one it would have.
 - An edit of a name that no archive has gives no line. The archives are read only when the game opens them.
 
 Each edit's line has the mod's library, the file and its sizes before and after. All start with `[rc] file edit`.
@@ -215,6 +240,9 @@ Each edit's line has the mod's library, the file and its sizes before and after.
 A mod may still take a whole archive over with its own hook on `frontend_open_file`. If no edit is for that archive,
 this works as before. If one is, the two don't combine. On the Mac and on Linux with the Mac game, the file with the
 edits wins. In Learn & Play the mod's hook runs first, and its file wins.
+
+`runtime/rc_asset_help.h` has helpers for a mod's edit, all in the header: a value of a JSON text by its path
+(`rc_json_find`, `rc_json_replace`) and a chunk of a Wwise sound bank by its four letters (`rc_bnk_find`).
 
 `overrides/mods/mods_shared.c` chooses the file for both editions (`rs_mods_open_file`). `runtime/rc_psarc.c` and
 `runtime/rc_7z.c` read the archives, with the key in the game's image. They and `rc_asset_int.h` are the runtime's own:
@@ -256,7 +284,8 @@ the edit makes them. The group's switch, `rc_edit_on[group]`, picks one.
 
 **A mid point** (`mids.map`) is a call before one instruction, made when a mod has hooked it.
 
-- A mod hooks it with `rc_mid_add_name` in its constructor, as it switches edit groups on. The Linux edition runs the
+- A mod hooks it with `rc_mid_add_name` in its constructor (`rc_mid_add_order` for a place among the other hooks, as
+  `rc_hook_add_order` has it), as it switches edit groups on. The Linux edition runs the
   game's code as it is: it writes a point into that code once the mods have loaded, and refuses a later hook.
 - The registers go to `rc_ctx`, and the flags are packed.
 - The hook reads and writes the point's values by name: `rc_mid_get`, `rc_mid_set`, and `_f` for floats. A pointer

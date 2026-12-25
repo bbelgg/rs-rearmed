@@ -78,19 +78,30 @@ static inline buf make_7z(const member *m, int n) {
   return out;
 }
 
-// encrypt: the table's cipher, or NULL for a plain one
+// encrypt: the table's cipher, or NULL for a plain one. As the game's are, a .wem or a .7z is
+// stored as it is, and one of more than a block begins at a multiple of 8 KB, after a block of zeros.
 static inline buf make_psarc(const member *m, int n, void (*encrypt)(uint8_t *table, size_t len)) {
   enum { BLOCK = 65536 };
   buf list = {0}, table = {0}, sizes = {0}, body = {0}, out = {0};
   for (int i = 0; i < n; i++) put(&list, m[i].name, strlen(m[i].name)), put(&list, "\n", i < n - 1);
   uint32_t blocks = 0;
   size_t nblocks = 0, at;
-  for (int i = -1; i < n; i++) nblocks += ((i < 0 ? list.n : m[i].n) + BLOCK - 1) / BLOCK;
+#define STREAMED(i) ((i) >= 0 && (strstr(m[i].name, ".wem") || strstr(m[i].name, ".7z")))
+  for (int i = -1; i < n; i++) {
+    const size_t nb = ((i < 0 ? list.n : m[i].n) + BLOCK - 1) / BLOCK;
+    nblocks += nb + (nb > 1 && STREAMED(i));
+  }
   at = 32 + 30 * (size_t)(n + 1) + 2 * nblocks;
   const size_t table_end = at;
   for (int i = -1; i < n; i++) {
     const uint8_t *d = i < 0 ? list.b : m[i].data;
     const size_t len = i < 0 ? list.n : m[i].n;
+    const int plain = STREAMED(i);
+    if (plain && len > BLOCK) {
+      const size_t pad = (8192 - (at + body.n) % 8192) % 8192;
+      put_be(&sizes, pad, 2), blocks++;
+      for (size_t k = 0; k < pad; k++) put8(&body, 0);
+    }
     for (int k = 0; k < 16; k++) put8(&table, 0);
     put_be(&table, blocks, 4), put_be(&table, len, 5), put_be(&table, at + body.n, 5);
     for (size_t p = 0; p < len; p += BLOCK, blocks++) {
@@ -98,7 +109,7 @@ static inline buf make_psarc(const member *m, int n, void (*encrypt)(uint8_t *ta
       uLongf z = compressBound(BLOCK);
       uint8_t *c = malloc(z);
       compress2(c, &z, d + p, want, 9);
-      if (z < want) put(&body, c, z), put_be(&sizes, z, 2);
+      if (z < want && !plain) put(&body, c, z), put_be(&sizes, z, 2);
       else put(&body, d + p, want), put_be(&sizes, want == BLOCK ? 0 : want, 2);
       free(c);
     }

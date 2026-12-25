@@ -93,7 +93,7 @@ static const char *ci_path(const char *path, char *out, size_t n) {
 #define MAX_FD 16384  // above the open-file limit both editions raise to (rc_nofile.h: 10240)
 
 int rc_file_nproviders;
-static rc_file_provider providers[MAX_PROVIDERS];
+static rc_file_provider providers[1 + MAX_PROVIDERS];  // 0: the runtime's own (rc_file_provide_first), then the mods'
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;  // registration, the descriptor table's writes, the folders
 
 // One served file: every descriptor on it (dup) shares the position, as the system's do
@@ -121,7 +121,7 @@ int rc_file_provide(const rc_file_provider *p) {
   pthread_mutex_lock(&mu);
   int n = rc_file_nproviders, r = -1;
   if (n < MAX_PROVIDERS) {
-    providers[n] = *p;
+    providers[1 + n] = *p;
     __atomic_store_n(&rc_file_nproviders, n + 1, __ATOMIC_RELEASE);
     r = 0;
   }
@@ -130,7 +130,25 @@ int rc_file_provide(const rc_file_provider *p) {
   return r;
 }
 
-static int nprov(void) { return __atomic_load_n(&rc_file_nproviders, __ATOMIC_ACQUIRE); }
+int rc_file_provide_first(const rc_file_provider *p) {
+  rc_file_provider *f = &providers[0], rest = *p;
+  rest.open = NULL;
+  pthread_mutex_lock(&mu);
+  const int r = f->open ? -1 : 0;
+  if (!r) {
+    *f = rest;
+    __atomic_store_n(&f->open, p->open, __ATOMIC_RELEASE);
+  }
+  pthread_mutex_unlock(&mu);
+  return r;
+}
+
+static int is_provider(int i) { return i || __atomic_load_n(&providers[0].open, __ATOMIC_ACQUIRE); }
+// How many of providers to ask, 0 when there is none: the first is passed over when it isn't one (is_provider)
+static int nprov(void) {
+  const int n = __atomic_load_n(&rc_file_nproviders, __ATOMIC_ACQUIRE);
+  return n || is_provider(0) ? 1 + n : 0;
+}
 
 // path made absolute (not resolved: no link is followed, and no "." or ".." or doubled "/" removed)
 static const char *absolute(const char *path, char *buf, size_t n) {
@@ -178,6 +196,7 @@ static int vf_open(const char *path) {
   const char *abs = absolute(path, buf, sizeof buf);
   int n = nprov();
   for (int i = 0; i < n; i++) {
+    if (!is_provider(i)) continue;
     rc_file_info info = {0, 0};
     void *file = providers[i].open(providers[i].user, abs, &info);
     if (!file) continue;
@@ -314,6 +333,7 @@ static int vf_stat(const char *abs, rc_file_info *info) {
   int n = nprov();
   for (int i = 0; i < n; i++) {
     const rc_file_provider *p = &providers[i];
+    if (!is_provider(i)) continue;
     *info = (rc_file_info){0, 0};
     if (p->stat) {
       if (p->stat(p->user, abs, info) && info->size >= 0) return 1;

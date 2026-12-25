@@ -1,11 +1,13 @@
 // The edits of the game's files (runtime/rc_asset.h), on archives made here (archives.h): two mods' edits of one file,
-// edits that fail, damaged archives, a movie, where the file is taken from, threads, and nothing registered. As the
+// edits that fail, damaged archives, a movie, where the file is taken from, threads, and nothing registered; and the
+// archives the game opens as files (audio.psarc, the scenes), read through runtime/rc_file.c as it reads them. As the
 // Mac's runtime has it and as Learn & Play's (RC_GUEST32), which gives the game the file by another name.
 //
 // The first file the game opens closes the registrations and the files made are kept for the run, so each case is a
 // process of its own.
 #include <dirent.h>
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <sys/stat.h>
@@ -13,7 +15,9 @@
 #include <unistd.h>
 
 #include "archives.h"
+#include "rc_asset_help.h"
 #include "rc_asset_int.h"
+#include "rc_file.h"
 #include "rc_psarc.h"
 #include "rs_crypto.h"
 
@@ -316,6 +320,252 @@ static void threads(void) {
   CHECK(slow_runs == 1 && LIST_IS(f[0], "slow"));
 }
 
+// ------------------------------------------------------------------------------------------------
+// The archives the game opens as files. What it reads is compared with the archive as archives.h packs it with the
+// changed files in it, byte for byte: the table, the order and the files that didn't change are then right too.
+// ------------------------------------------------------------------------------------------------
+static buf read_served(const char *path, int *served) {
+  buf o = {0};
+  uint8_t b[7001];
+  struct stat st, by_name;
+  int fd = rc_file_open(path, O_RDONLY);
+  *served = fd >= 0 && rc_file_served(fd);
+  CHECK(!rc_file_stat(path, &by_name) == (fd >= 0));
+  if (fd < 0) return o;
+  for (ssize_t k; (k = rc_file_read(fd, b, sizeof b)) > 0;) put(&o, b, (size_t)k);
+  CHECK(!rc_file_fstat(fd, &st) && (size_t)st.st_size == o.n && by_name.st_size == st.st_size);
+  CHECK(by_name.st_mtime == st.st_mtime && by_name.st_ino == st.st_ino);
+  for (size_t at = 0; at < o.n; at += 1 + o.n / 97) {  // from anywhere, as the game does
+    const size_t want = o.n - at < sizeof b ? o.n - at : sizeof b;
+    CHECK(rc_file_pread(fd, b, sizeof b, (off_t)at) == (ssize_t)want && !memcmp(b, o.b + at, want));
+  }
+  rc_file_close(fd);
+  return o;
+}
+static int served_is(const char *path, const member *m, int n) {
+  int served;
+  buf want = make_psarc(m, n, encrypt_table), got = read_served(path, &served);
+  const int ok = served && got.n == want.n && !memcmp(got.b, want.b, want.n);
+  free(want.b), free(got.b);
+  return ok;
+}
+static int as_it_is(const char *path) {  // the game's own, not through the edits
+  int served;
+  buf want = read_all(path), got = read_served(path, &served);
+  const int ok = !served && got.n == want.n && !memcmp(got.b, want.b, want.n);
+  free(want.b), free(got.b);
+  return ok;
+}
+
+static int grow(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {  // over a block's end
+  char *t = malloc(n + 70000);
+  memcpy(t, in, n), memset(t + n, 'g', 70000);
+  rc_asset_set(out, t, n + 70000);
+  free(t);
+  return 1;
+}
+
+static void archive(void) {
+  static const char bank[] = "BKHD BKHD BKHD BKHD BKHD BKHD of the game", longer[] = "shorter, no more, and more, and more, and more of it";
+  static char grown[sizeof bank - 1 + 70000];
+  memcpy(grown, bank, sizeof bank - 1), memset(grown + sizeof bank - 1, 'g', 70000);
+  member m[] = {{"audio/mac/first.bnk", "the first one", 13}, {"audio/mac/init.bnk", bank, sizeof bank - 1},
+                {"audio/mac/1.wem", big + 100000, 100000}, {"audio/mac/2.wem", "short", 5},
+                {"audio/mac/big.bnk", big, sizeof big}, {"audio/mac/last.bnk", "the last one", 12}};
+  write_psarc("audio.psarc", m, 6);
+  buf before = read_all("audio.psarc");
+  rc_asset_edit("audio\\mac\\INIT.bnk", grow, NULL);
+  rc_asset_edit("audio/mac/2.wem", add, "er, no more, and more, and more, and more");  // zlib would shrink it
+  rc_asset_edit("audio/mac/2.wem", add, " of it");
+  rc_asset_edit("audio/mac/last.bnk", fails, NULL);
+  CHECK(as_it_is("audio.psarc"));  // the mods are loading yet: one that reads an archive ends nothing
+  CHECK(rc_asset_edit("audio/mac/first.bnk", leaves, NULL) == 0);
+  rc_asset_mods_loaded();
+  m[1].data = grown, m[1].n = sizeof grown, m[3].data = longer, m[3].n = sizeof longer - 1;
+  CHECK(served_is("audio.psarc", m, 6) && runs == 2);
+  char path[1300];
+  CHECK(getcwd(path, 1200) && strcat(path, "/audio.psarc") && served_is(path, m, 6) && runs == 2);
+  CHECK(lines(": audio/mac/init.bnk in audio.psarc, 41 -> 70041 bytes\n") == 1);
+  CHECK(lines(": audio/mac/2.wem in audio.psarc, ") == 2 && lines(": audio/mac/last.bnk in audio.psarc: it failed\n") == 1);
+  CHECK(lines(": audio/mac/first.bnk in audio.psarc left as it is\n") == 1);
+  CHECK(lines("[rc] file edits: audio.psarc: served to the game with 2 files changed, ") == 1 && lines("\n") == 6);
+  CHECK(rc_asset_edit("audio/mac/2.wem", add, "late") == -1);
+  buf after = read_all("audio.psarc");
+  CHECK(after.n == before.n && !memcmp(after.b, before.b, after.n) && access("mod-edits", F_OK));
+  // written since: what is there now, not the new table over other bytes
+  write_all("audio.psarc", before.b, before.n - 1);
+  int fd = rc_file_open("audio.psarc", O_RDONLY);
+  CHECK(fd >= 0 && !rc_file_served(fd) && lines("audio.psarc has changed") == 1);
+  rc_file_close(fd);
+}
+
+// A scene: a file of a .7z in an archive in a folder. And a movie that only such an archive has.
+#define SCENE "gamexblocks/games/game_split.xblock"
+static void scene(void) {
+  static const char *const dirs[] = {"base", "dlc", "dlc/mine", "Update", "Update/deep"};
+  for (int i = 0; i < 5; i++) mkdir(dirs[i], 0755);
+  buf seven = make_7z((member[]){{SCENE, "<scene>", 7}, {"flatmodels/a.flat", "flat", 4}}, 2);
+  member m[] = {{SCENE ".7z", seven.b, seven.n}, {"gfxassets/views/split.gfx", "GFX", 3}, {"a.dds", big, 1000}};
+  write_psarc("base/game_split.psarc", m, 3), write_psarc("base/other.psarc", m + 2, 1);
+  write_psarc("dlc/song_m.psarc", m, 3), write_psarc("dlc/mine/song_m.psarc", m, 3);
+  write_psarc("Update/deep/x.psarc", m, 3);
+  rc_asset_edit(SCENE, add, ", edited");
+  rc_asset_edit("gfxassets/views/split.gfx", add, " too");
+  rc_asset_edit("gfxassets/views/ge_game.gfx", add, " by name");
+  rc_asset_edit("manifests/list.txt", add, "by name\n");
+  rc_asset_mods_loaded();
+  int served;
+  uint8_t key[32];
+  size_t n7 = 0, ns = 0;
+  buf got = read_served("base/game_split.psarc", &served);
+  rc_psarc_key_from_hex(KEY, key);
+  write_all("got.bin", got.b, got.n);
+  rc_psarc *a = rc_psarc_open("got.bin", key);
+  uint8_t *d = a ? rc_psarc_read(a, rc_psarc_find(a, SCENE ".7z"), &n7) : NULL;
+  rc_7z *z = d ? rc_7z_open(d, n7, (char[128]){0}, 128) : NULL;
+  uint8_t *s = z ? rc_7z_read(z, rc_7z_find(z, SCENE), &ns) : NULL;
+  CHECK(served && s && ns == 15 && !memcmp(s, "<scene>, edited", 15));
+  free(s), rc_7z_close(z);
+  m[0].data = d, m[0].n = n7, m[1].data = "GFX too", m[1].n = 7;
+  CHECK(d && served_is("base/game_split.psarc", m, 3));
+  rc_psarc_close(a), free(d), free(got.b), free(seven.b);
+  CHECK(lines(": " SCENE " in base/game_split.psarc/game_split.xblock.7z, 7 -> 15 bytes\n") == 1);
+  CHECK(lines("base/game_split.psarc: served to the game with 2 files changed") == 1 && runs == 2);
+  // the DLC's songs, what is deeper, and archives with no edited file: the game's own
+  CHECK(as_it_is("dlc/song_m.psarc") && as_it_is("dlc/mine/song_m.psarc") && as_it_is("Update/deep/x.psarc"));
+  CHECK(as_it_is("base/other.psarc") && rc_file_open("base/none.psarc", O_RDONLY) < 0 && runs == 2);
+  // those whose files are opened by name, with their edits: not edited twice
+  CHECK(as_it_is("static.psarc") && as_it_is("cache.psarc") && runs == 2);
+  CHECK(file_has(rc_asset_file("gfxassets/views/ge_game.gfx", NULL, 0), NULL, "GFX of the game by name", 23));
+  CHECK(LIST_IS(rc_asset_file("cache7.7z", NULL, 0), "first\nsecond\nby name\n") && runs == 4);
+}
+
+// The overlay's copy of a file for players 3 and 4 gets its edits as the game's own does
+static void overlay(void) {
+  mkdir("Update", 0755);
+  buf seven = cache7(LIST);
+  member game[] = {{"audio/mac/init.bnk", "game's", 6}},
+         over[] = {{"cache7.7z", seven.b, seven.n}, {"players/audio/mac/init.bnk", "players'", 8},
+                   {"gfxassets/views/ge_game.gfx", "GFX", 3}};
+  write_psarc("audio.psarc", game, 1), write_psarc("Update/patcharchives.psarc", over, 3);
+  rc_asset_edit("audio/mac/init.bnk", add, " own");
+  rc_asset_edit("manifests/list.txt", add, "x"), rc_asset_edit("gfxassets/views/ge_game.gfx", add, "x");
+  rc_asset_mods_loaded();
+  game[0].data = "game's own", game[0].n = 10, over[1].data = "players' own", over[1].n = 12;
+  CHECK(served_is("audio.psarc", game, 1) && served_is("Update/patcharchives.psarc", over, 3) && runs == 2);
+  CHECK(lines(": audio/mac/init.bnk in update/patcharchives.psarc, 8 -> 12 bytes\n") == 1);
+  free(seven.b);
+}
+
+// An archive a mod serves, registered before the edits or after them: edited as it is served
+static int mods_reads;
+static void *mods_open(void *user, const char *path, rc_file_info *info) {
+  if (!strstr(path, user)) return NULL;
+  FILE *f = fopen("mods.bin", "rb");
+  *info = (rc_file_info){(fseek(f, 0, SEEK_END), ftell(f)), 1234567};
+  return f;
+}
+static int64_t mods_read(void *user, void *file, void *b, uint64_t n, int64_t off) {
+  mods_reads++;
+  return pread(fileno(file), b, n, off);
+}
+static void mods_close(void *user, void *file) { fclose(file); }
+static void over_a_mods(void) {
+  rc_file_provider p = {.open = mods_open, .read = mods_read, .close = mods_close, .user = "/audio.psarc"};
+  mkdir("base", 0755);
+  member m[] = {{"a.bnk", "the mod's", 9}, {"b.wem", big, 80000}};
+  write_psarc("mods.bin", m, 2);
+  m[0].data = "the game's", m[0].n = 10;
+  write_psarc("audio.psarc", m, 2);
+  CHECK(!rc_file_provide(&p));
+  rc_asset_edit("a.bnk", add, ", edited");
+  rc_asset_mods_loaded();
+  p.user = "/base/new.psarc";  // (one there is no file of)
+  CHECK(!rc_file_provide(&p) && rc_file_nproviders == 2);  // the edits' own is not one of the mods'
+  m[0].data = "the mod's, edited", m[0].n = 17;
+  CHECK(served_is("audio.psarc", m, 2) && served_is("base/new.psarc", m, 2) && runs == 2 && mods_reads);
+  struct stat st;
+  CHECK(!rc_file_stat("audio.psarc", &st) && st.st_mtime == 1234567);
+  for (int i = 2; i < 8; i++) CHECK(!rc_file_provide(&p));
+  CHECK(rc_file_provide(&p) == -1);
+}
+
+static void bad_archives(void) {
+  const member m[] = {{"a.bnk", big, 70000}, {"b.wem", big, 80000}};
+  mkdir("base", 0755);
+  rc_asset_edit("a.bnk", grow, NULL);
+  rc_asset_mods_loaded();
+  write_psarc("base/cut.psarc", m, 2), write_psarc("base/data.psarc", m, 2);
+  truncate("base/cut.psarc", 100);
+  buf d = read_all("base/data.psarc");
+  truncate("base/data.psarc", (off_t)d.n - 10);  // the file that isn't edited runs over the end
+  write_all("base/no.psarc", "text", 4);
+  CHECK(as_it_is("base/cut.psarc") && as_it_is("base/data.psarc") && as_it_is("base/no.psarc"));
+  CHECK(lines(".psarc can't be read: the game's own, without edits\n") == 2);
+  CHECK(lines("base/data.psarc can't be made again: the game's own, without edits\n") == 1);
+  free(d.b);
+}
+
+// Many threads open an archive while its edits are made, and an edit that reads the same archive gets the game's own
+static int reads_itself(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {
+  atomic_fetch_add(&slow_runs, 1);
+  usleep(100000);
+  CHECK(as_it_is("audio.psarc") && !rc_asset_file("cache7.7z", NULL, 0));
+  rc_asset_set(out, "slow", 4);
+  return 1;
+}
+static void *archive_opener(void *arg) {
+  struct stat st;
+  int fd = rc_file_open("audio.psarc", O_RDONLY);
+  void *n = fd >= 0 && rc_file_served(fd) && !rc_file_fstat(fd, &st) ? (void *)(uintptr_t)st.st_size : NULL;
+  rc_file_close(fd);
+  return n;
+}
+static void archive_threads(void) {
+  pthread_t t[8];
+  void *n[8];
+  write_psarc("audio.psarc", (member[]){{"a.bnk", "quick", 5}, {"b.wem", big, 80000}}, 2);
+  rc_asset_mods_loaded();
+  rc_asset_edit("a.bnk", reads_itself, NULL);  // the first edit, once the mods have loaded: the game has opened nothing
+  for (int i = 0; i < 8; i++) pthread_create(&t[i], NULL, archive_opener, NULL);
+  for (int i = 0; i < 8; i++) pthread_join(t[i], &n[i]);
+  for (int i = 0; i < 8; i++) CHECK(n[i] && n[i] == n[0]);
+  CHECK(slow_runs == 1);
+}
+
+// --- the helpers (rc_asset_help.h)
+static int json_is(const char *text, const char *path, const char *want) {
+  size_t len = 0;
+  const char *v = rc_json_find(text, strlen(text), path, &len);
+  return want ? v && len == strlen(want) && !memcmp(v, want, len) : !v;
+}
+static void helpers(void) {
+  static const char t[] = "\xEF\xBB\xBF{ \"a\" : { \"b}\" : \"x\\\",]\", \"c\":[1 , [2,{}],\t-3.5e1, {\"d\":null}]\r\n}, \"e\":true}";
+  CHECK(json_is(t, "a/b}", "\"x\\\",]\"") && json_is(t, "a/c/0", "1") && json_is(t, "a/c/1", "[2,{}]"));
+  CHECK(json_is(t, "a/c/2", "-3.5e1") && json_is(t, "a/c/3/d", "null") && json_is(t, "e", "true"));
+  CHECK(json_is(t, "a/c/1/1", "{}") && json_is(t, "", t + 3) && json_is(" 5", "", "5"));
+  static const char *const none[] = {"b", "A", "a/c/4", "a/c/x", "a/c/-1", "a/c//", "a/c/1/1/x", "e/x", "a/b}/x", "/a"};
+  for (size_t i = 0; i < sizeof none / sizeof *none; i++) CHECK(json_is(t, none[i], NULL));
+  CHECK(json_is("", "a", NULL) && json_is("", "", NULL) && json_is("{}", "a", NULL) && json_is("[]", "0", NULL));
+  size_t n = 0, len = 0;
+  char *r = rc_json_replace(t, sizeof t - 1, "a/c", "\"new\"", &n);
+  CHECK(r && n == strlen(r) && json_is(r, "a/c", "\"new\"") && json_is(r, "e", "true") && json_is(r, "a/b}", "\"x\\\",]\""));
+  free(r);
+  CHECK(!rc_json_replace(t, sizeof t - 1, "a/z", "1", &n));
+  for (size_t cut = 0; cut < sizeof t - 1; cut++) {  // cut anywhere: nothing past the end (run it with -fsanitize=address)
+    char *c = malloc(cut ? cut : 1);
+    memcpy(c, t, cut);
+    CHECK(!rc_json_find(c, cut, "e", &len) || cut > sizeof t - 7);
+    rc_json_find(c, cut, "a/c/3/d", &len);
+    free(c);
+  }
+  static const uint8_t b[] = "BKHD\3\0\0\0abcHIRC\0\0\0\0DATA\2\0\0\0xy";
+  const uint8_t *p = rc_bnk_find(b, sizeof b - 1, "DATA", &len);
+  CHECK(p == b + 27 && len == 2 && rc_bnk_find(b, sizeof b - 1, "HIRC", &len) == b + 19 && len == 0);
+  CHECK(!rc_bnk_find(b, sizeof b - 1, "DIDX", &len) && !rc_bnk_find(b, sizeof b - 2, "DATA", &len) &&
+        !rc_bnk_find(b, 3, "BKHD", &len) && !rc_bnk_find(b, 0, "BKHD", &len));
+}
+
 // --- damaged archives
 static void damaged(const char *line) {
   rc_asset_edit("manifests/list.txt", add, "x");
@@ -379,6 +629,15 @@ static void try_psarc(const buf *p, size_t n) {
     size_t len;
     free(rc_psarc_read(a, i, &len));
   }
+  rc_psarc_new *w = a ? rc_psarc_edit(a, 1, (int[]){1}, (const uint8_t *const[]){(const uint8_t *)"new"},
+                                      (size_t[]){3}, key) : NULL;
+  int fd = w ? rc_file_open("x.psarc", O_RDONLY) : -1;
+  for (int64_t at = 0, got = 1; fd >= 0 && got > 0; at += got) {
+    char b[5000];
+    got = rc_psarc_new_read(w, fd, b, sizeof b, at);
+  }
+  if (fd >= 0) rc_file_close(fd);
+  rc_psarc_new_free(w);
   rc_psarc_close(a);
 }
 static void any_damage(void) {
@@ -424,7 +683,8 @@ static const struct {
 } CASES[] = {{"two_mods", two_mods}, {"failing", failing}, {"none_changes", none_changes},
              {"nothing_registered", nothing_registered}, {"movie", movie}, {"sources", sources},
              {"write_fails", write_fails}, {"old_and_late", old_and_late}, {"refusals", refusals},
-             {"threads", threads}, {"cut_archive", cut_archive}, {"cut_table", cut_table}, {"no_archive", no_archive},
+             {"archive", archive}, {"scene", scene}, {"overlay", overlay}, {"over_a_mods", over_a_mods},
+             {"bad_archives", bad_archives}, {"threads", threads}, {"archive_threads", archive_threads}, {"helpers", helpers}, {"cut_archive", cut_archive}, {"cut_table", cut_table}, {"no_archive", no_archive},
              {"bad_7z", bad_7z}, {"bad_file", bad_file}, {"any_damage", any_damage}};
 
 int main(int argc, char **argv) {

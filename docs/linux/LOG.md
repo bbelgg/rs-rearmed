@@ -2004,6 +2004,34 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     the compiler's helpers. Its copy protection has a whole C runtime of Microsoft's, in the exe's section `.UBX0`. None
     of that is translated, so it isn't in the program.
   - **arm64**: the AppImage builds, and `lp-crt.o` answers as on x86-64, under qemu-user. No game was run with it there.
+- **2026-12-25, both games on the same libraries, all of it together** (not released). The videos, the Vorbis decoder, Kiss
+  FFT and Wine's C runtime went on top of the changes above.
+  - **Held to the games' own code again**, in the day's translation: Learn & Play's encryption, zlib and 7-Zip (5,771,603
+    checks), and its PNG and JPEG (838,458). None differs. zlib, PNG and JPEG were done with either C runtime, as a
+    damaged picture leaves libpng by the runtime's `longjmp`.
+  - **The same route played twice in each game**, with everything native and with every switch back to the game's own: the
+    title, a large profile, a minute of a song, out of it, the menus. In the Mac game a lesson's video too. All on the
+    Bazzite PC, offscreen and silent. The screens are the same. So are the saves, but for the times in them and the
+    venue, which the game draws by lot.
+  - **Every check on**, in Learn & Play and the same song: Vorbis 131,072 calls, encryption 65,536, inflate 8,192, 7-Zip
+    4,096, the allocator 12.6 million, and none differs. `LP_NATIVE_CRT=check` counts `_strnicmp`, for which Wine's runtime
+    has another number of the same sign.
+  - **A recorded guitar** through a made-up cable reached Kiss FFT, which no run had before: 32,768 transforms, none
+    different.
+  - **Some gains are smaller together.** The Vorbis decoder and Kiss FFT were measured before the recompiler's new SSE.
+    With it Learn & Play's own Vorbis takes 2.8 times as long as the shared one, not five times, and its own Kiss FFT is
+    as fast ([figures](details/PERFORMANCE.md#vorbis)).
+  - **Both games start sooner**: Learn & Play's title takes keys after 2.25 s on an i7-7700 and the Mac game's after 2.11,
+    where 1.24.0 needs 2.52 and 2.46 ([figures](details/PERFORMANCE.md#zlib-aes-and-7-zip)).
+  - **The setup's build** of Learn & Play took 16 min 42 s and 16 min 40 s on that PC, where 1.24.0's took 32 and 33
+    minutes ([figures](details/PERFORMANCE.md#learn--plays-build)). The Mac game was set up by the AppImage from its files
+    alone, with no network, and started into a new profile.
+  - **Two old faults of the translator** went with it, as Learn & Play is translated again anyway: a switch in its video
+    DLL, which ended the game at the credits, and one in its JPEG reader. The C of the Mac game, and of Learn & Play as
+    Linux builds it, is the same as without.
+  - **arm64**, under qemu-user alone: every check in the release's container, and the Mac game, translated and linked with
+    all its native modules, through the menus to the end of a lesson.
+  - Not run: a real arm64 PC, a Mac, and a guitar's tone heard by anybody.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

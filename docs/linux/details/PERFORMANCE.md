@@ -305,10 +305,22 @@ threads. In the game, medians of three starts of each, the checksums with them, 
 | Learn & Play | 1,428, 73 MB | the Bazzite PC | 1.43 s | 0.80 s |
 | Learn & Play | 1,428, 73 MB | an i7-7700 with Ubuntu 26.04 | 1.28 s | 0.62 s |
 
-On that second PC, with nothing else running, Learn & Play's title took keys 2.27 s after the program started, and 2.49 s
-with the program before (medians of six starts in turn, offscreen, the files in the page cache). That has its native
-inflate and encryption in it too ([Windows](../../windows/details/PERFORMANCE.md#build-options)). The first five seconds
-took 4.6 s of CPU time, and 5.4 s before.
+**The start of both games**, 1.24.0's and with all that isn't released yet, on that second PC with nothing else running
+(2026-12-25). Four runs of each, taking turns, offscreen and silent, the files in the page cache; medians:
+
+| | Learn & Play, 1.24.0 | now | The Mac game, 1.24.0 | now |
+|---|---|---|---|---|
+| The title takes keys after | 2.52 s | 2.25 s | 2.46 s | 2.11 s |
+| CPU time in the first five seconds | 5.8 s | 4.4 s | 3.6 s | 3.2 s |
+| CPU time of the whole route | 55.2 s | 46.5 s | 23.2 s | 22.6 s |
+
+- The route: the title, a small profile, Learn a Song and back twice, the main menu. It takes 130 s in Learn & Play and
+  100 s in the Mac game.
+- In the menus no frame took more than 60 ms, in either game and with either version.
+- With a profile of 1.2 MB and 208 archives of songs, Learn & Play has a few longer ones, and as many as before. On the
+  Bazzite PC, while it did other work too: into Learn a Song 66 and 58 ms in 1.24.0, and 69, 74 and 151 now; at a song's
+  start 266 and 153 ms, and 88, 189 and 65.
+- The libraries are a part of it: 7-Zip alone is about half of what Learn & Play saves in the first five seconds.
 
 On arm64 the same AES runs on that processor's instructions, where it has them (a Raspberry Pi 5 does, a Pi 4
 doesn't; not released). `make -C linux check` holds it to the reference code and to the published answers
@@ -973,9 +985,9 @@ Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 
 Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
 
-- **Its first build** took about 40 minutes with gcc on the Bazzite PC in 1.24.0. It is a third shorter now (not
-  released): 21 minutes in place of 32 to 33 on an i7-7700 ([below](#learn--plays-build)). On the Bazzite PC the whole of
-  it wasn't timed again on a quiet PC. By the same share it would be about 26 minutes.
+- **Its first build** took about 40 minutes with gcc on the Bazzite PC in 1.24.0. It takes half as long now (not
+  released): 17 minutes in place of 32 to 33 on an i7-7700 ([below](#learn--plays-build)). On the Bazzite PC the whole of
+  it wasn't timed again on a quiet PC. By the same share it would be about 21 minutes.
   - What each part took there in 1.24.0: D3DCompiler_42 6 minutes, d3dx9_42 3 and bink2w32 1. Native code is in their
     place now. msvcr100 and msvcp100 took 3.6 more on 2026-12-24, with three jobs. The AppImage has Wine's in their
     place, translated already.
@@ -1040,8 +1052,8 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 
 | Patch | On each call | Where |
 |---|---|---|
-| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the built-in fixes' |
-| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 181 (28 for mods, 151 for a third and a fourth player, 2 for the 7-Zip archives), with a hook on them or not |
+| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the Vorbis decoder's, Kiss FFT's, the built-in fixes' |
+| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 185 (28 for mods, 151 for a third and a fourth player, 2 for the 7-Zip archives, 4 for the lock on the menus' sound parameters), with a hook on them or not |
 | A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
 | A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 373 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
 | An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
@@ -1086,25 +1098,27 @@ On a file system without clones the copy is a real one of 7.7 GB. Its time is no
 
 ### Learn & Play's build
 
-The setup's own driver, from nothing, on an i7-7700 with Ubuntu 26.04, 16 GB of memory and gcc 15.2 (2026-12-24). It
-chose four to five jobs, by the free memory. The columns: 1.24.0's code; without
+The setup's own driver, from nothing, on an i7-7700 with Ubuntu 26.04, 16 GB of memory and gcc 15.2 (2026-12-24 and 25).
+It chose four to five jobs, by the free memory. The columns: 1.24.0's code; without
 [what the game can't reach](../../windows/DESIGN.md#what-the-build-leaves-out); and with all that isn't released yet,
-which has native code in the place of three of the five DLLs and leaves out Crypto++ too:
+which leaves out Crypto++ too and has no DLL to translate. Three of the five have native code in their place, and the
+AppImage brings the C runtime's two, from Wine, translated and compiled:
 
 | | 1.24.0 | Without the dead code | All of it now |
 |---|---|---|---|
 | Functions translated: the game | 61,770 | 49,642 | 47,609 |
-| Functions translated: the DLLs | 16,040, five | 14,865, five | 6,036, two |
-| The generated C | 1,131 MB | 863 MB | 675 MB |
-| Translating | 12 min 1 s, 13 min 14 s | 10 min 5 s, 10 min 6 s | 9 min 2 s, 8 min 19 s |
-| Compiling | 19 min 42 s, 20 min 6 s | 15 min 12 s | 11 min 55 s, 12 min 26 s |
-| **The whole build** | **31 min 43 s, 33 min 21 s** | **25 min 18 s** | **20 min 58 s, 20 min 47 s** |
-| CPU time | 1 h 46 min, 1 h 49 min | 1 h 21 min | 1 h 4 min, 1 h 6 min |
-| The program | 128.8 MB | 102.7 MB | 83.9 MB |
-| The build folder at the end | 1.4 GB | 1.1 GB | 0.96 GB, 0.23 GB of it kept |
+| Functions translated: the DLLs | 16,040, five | 14,865, five | none |
+| The generated C | 1,131 MB | 863 MB | 630 MB |
+| Translating | 12 min 1 s, 13 min 14 s | 10 min 5 s, 10 min 6 s | 5 min 57 s, 5 min 57 s |
+| Compiling | 19 min 42 s, 20 min 6 s | 15 min 12 s | 10 min 45 s, 10 min 43 s |
+| **The whole build** | **31 min 43 s, 33 min 21 s** | **25 min 18 s** | **16 min 42 s, 16 min 40 s** |
+| CPU time | 1 h 46 min, 1 h 49 min | 1 h 21 min | 58 min, 58 min |
+| The program | 128.8 MB | 102.7 MB | 81.2 MB |
+| The build folder at the end | 1.4 GB | 1.1 GB | 0.90 GB, 0.21 GB of it kept |
 
 - The first and the last column were done twice. So was the middle one's translation, and its compile once.
-- `RS_BUILD_ONLINE=1` builds the game's dead code in, and `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` the three DLLs.
+- `RS_BUILD_ONLINE=1` builds the game's dead code in, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` the three DLLs, and
+  `LP_MSCRT=1` Microsoft's C runtime.
 - The largest process finds the game's functions, with 1.5 to 1.6 GB in each.
 - **The memory of the running game**, at Learn a Song's list, on the Bazzite PC, two runs of each of the first two:
   600 and 605 MB in 1.24.0, 551 and 573 MB without the dead code. The program's own pages are 4 to 10 MB of that. The

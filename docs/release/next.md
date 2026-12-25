@@ -97,7 +97,7 @@ empties this file. -->
   choose the game and click **Install Again**. Until then the version you had still starts. Your saves are kept.
 
 - **Learn & Play on Linux is set up in less time, and needs no Microsoft library.** On an i7-7700 the build took
-  21 minutes, and 32 before. Nothing is downloaded from Microsoft any more, and five libraries fewer are translated and
+  17 minutes, and 32 before. Nothing is downloaded from Microsoft any more, and five libraries fewer are translated and
   compiled on your PC: this project's own code, FFmpeg's and Wine's do their work. The game's old online code, which
   nothing in the game reaches any more, isn't built either, and the Mac game on arm64 Linux is built without it too. For
   developers, **Build the old online code too** under Advanced builds all of it.
@@ -112,6 +112,9 @@ empties this file. -->
   unpacking, encryption, pictures, songs and videos. Nothing looks or sounds different, and what was fixed in them since
   2012 is fixed here too.
 - **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
+  2012 is fixed here too. Both games start a little sooner: on an i7-7700 the title takes keys 0.3 seconds earlier.
+
+- **Learn & Play's credits no longer close the game**, nor does one of its lessons' videos.
 
 - **The Mac game's videos on the Mac look as the game's own library shows them.** The picture drifted as a video went on,
   and half a second of the sound near its start was missing.

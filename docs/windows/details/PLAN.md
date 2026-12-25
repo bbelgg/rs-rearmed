@@ -179,18 +179,10 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 **Faults and limits**
 
-- **Two videos end the game** where the DLL is translated: lesson 8's `ge_video_8i.bk2` and the credits
-  (`rc_fail: jump table at 0x12028b3e`). Return on OPTIONS' CREDITS did it in the game on Linux with
-  `LP_NATIVE_BINK=0`; lesson 8's was seen in the probe alone, and the Mac has not been tried. Not on Linux as it is,
-  where the videos are native.
-  - The DLL has a table of eleven cases, and the translator (`xlat/jumptab.py`) finds eight, as it doesn't follow an
-    index that is masked and then added to.
-  - The fix is one line, and with it both videos decode to their ends. It isn't on `main`, as a change in `xlat/` has
-    every player's game translated again: it can go in with the next change there.
-- **A window resized while the game loads can lose shaders.** Each resize resets the Direct3D device. One in the first
-  seconds, on a busy PC, left the game with "No shader found for object" for its stage and rooms (its `Videodump.txt`),
-  drawn in grey for the rest of the run. Seen on Linux in 3 of 10 test runs with a resize at 3 s, with and without the
-  native CRT functions. Not looked into.
+- **Two videos ended the game** where the DLL is translated, as on the Mac: lesson 8's `ge_video_8i.bk2` and the credits
+  (`rc_fail: jump table at 0x12028b3e`). The translator found eight of the eleven cases of a switch whose index is
+  masked and then added to. It finds all of them now (`xlat/jumptab.py`, not released). With the DLL translated so both
+  videos decode to their ends on Linux, and the credits played in the game there. On a Mac neither has been played since.
 - **The white loading screen can still stay**, when the game's loading threads are much slower than the rest. With 10
   microseconds added to each `tolower`, 2 of 2 test starts on Linux never reached the title. The log had no
   `menu load:` line, so the built-in fix for that screen did not come into it. Starts pinned to one core were fine, and

@@ -203,8 +203,7 @@ From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`
 `run --learn-play`.
 
 - **Nothing of Microsoft's** is downloaded (not released; 1.24.0 gets four libraries of its). The AppImage carries the C
-  and C++ libraries that the game needs, made from [Wine](https://www.winehq.org)'s source. A game that 1.24.0 set up
-  takes them at its next start, in seconds.
+  and C++ libraries that the game needs, made from [Wine](https://www.winehq.org)'s source.
 - **No compiler**: the setup says to install clang or gcc, before it asks Steam for the game. An AppImage built with
   `LP_SYSROOT=1` instead downloads a pinned clang 23 once (1.9 GB, of which 0.6 GB stays in `learn-play/tools`).
 - **The profile**: the copy records the account whose license has Learn & Play. Every account's saves are copied at

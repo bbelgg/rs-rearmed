@@ -371,6 +371,9 @@ class Setup(Base):
         self.assertEqual(self.setup(), 0)
         os.environ.pop("RS_BUILD_DIR")
         self.assertEqual(rs_lp.build_dir(self.lp), os.path.join(self.tmp, "a-third", "win-x86"))
+        write(os.path.join(self.lp, "build-dir"), b"\xff\xfe\x80")  # (damaged: as none)
+        self.assertEqual(rs_lp.build_dir(self.lp), os.path.join(self.lp, "build"))
+        self.assertIsNone(rs_lp.build_away(self.lp))
 
     def test_again_keeps_the_players_things(self):
         self.windows_game(self.depot)

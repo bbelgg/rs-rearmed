@@ -116,7 +116,7 @@ def build_dir(home, folder="win-x86"):
 def kept_build_dir(home):
     """The build's folder BUILD_DIR in HOME names, there now or not; None without one."""
     try:
-        with open(os.path.join(home, BUILD_DIR), encoding="utf-8") as f:
+        with open(os.path.join(home, BUILD_DIR), encoding="utf-8", errors="replace") as f:
             kept = f.read().strip()
     except OSError:
         return None

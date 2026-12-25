@@ -715,7 +715,7 @@ def menu_overlay(home, made=False, edition="mac", players=False, older=False):
     note = None
     if not made:
         try:
-            with open(path) as f:
+            with open(path, encoding="utf-8", errors="replace") as f:
                 same = f.read().strip() == stamp
         except OSError:
             same = False

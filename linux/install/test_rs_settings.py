@@ -379,6 +379,11 @@ class UsbRule(unittest.TestCase):
         self.assertEqual(self.calls, ["wireplumber", "systemctl"])
         self.assertEqual(rs_settings.apply_usb_rule(True, self.env, self.run_), (False, None))  # already so: nothing
         self.assertEqual(self.calls, ["wireplumber", "systemctl"])
+        with open(path, "wb") as f:
+            f.write(b"\xff\xfe\x80")  # (damaged: another's, and written again)
+        self.assertFalse(rs_settings.usb_rule_installed(self.env))
+        self.assertEqual(rs_settings.apply_usb_rule(True, self.env, self.run_), (True, None))
+        self.assertEqual(read(path), rs_settings.USB_RULE)
 
     def test_off_removes_it(self):
         rs_settings.apply_usb_rule(True, self.env, self.run_)

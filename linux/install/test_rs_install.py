@@ -1394,6 +1394,9 @@ class Start(Base):
             self.assertIn("[menus] the menu overlay made again by this version (2 files)", notes)
             rs_install.prepare(self.home, self.steam, {})
             self.assertEqual(len(made), 1)  # once
+            write(stamp, b"\xff\xfe\x80")  # (damaged: as another program's)
+            rs_install.prepare(self.home, self.steam, {})
+            self.assertEqual((len(made), read(stamp).strip()), (2, rs_install.overlay_stamp()))
         with mock.patch.object(gamefiles.cache_overlay, "make", side_effect=ValueError("a cache it cannot read")):
             write(stamp, "an older program's\n")
             _, notes = rs_install.prepare(self.home, self.steam, {})  # never the start's end

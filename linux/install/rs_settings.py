@@ -807,7 +807,7 @@ def usb_rule_path(env=None):
 def usb_rule_installed(env=None):
     """The rule is in place, as this installer writes it."""
     try:
-        with open(usb_rule_path(env), encoding="utf-8") as f:
+        with open(usb_rule_path(env), encoding="utf-8", errors="replace") as f:
             return f.read() == USB_RULE
     except OSError:
         return False

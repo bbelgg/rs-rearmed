@@ -547,6 +547,7 @@ guitar_keeper_busy                 0x31        # 0x1001a47b4
 json_node_copy_slot                0x4         # +0x20: 0x1004488e0
 json_node_remove_slot              0x1d        # +0xe8: 0x1000fcd80, by the member's pointer; a menu's load 0x10062b1c0 takes out its rows marked NotInSP with it (0x10062b421)
 arrangement_entry_id               0x8         # 0x1000390f0
+arrangement_entry_full_name        0x120       # 0x10033a8b2
 rs_object_size_arrangement_entry   0x180       # (the page's destructor 0x100342490)
 arrangement_entry_path_name        0x140       # 0x10003857b: the entry at rbp-0x1b0, its name at rbp-0x70
 scene_pipeline                     0x48        # 0x10044968e
@@ -564,6 +565,7 @@ scene_split                        0x84        # 0x100290d9a
 scene_click_lower                  0x100       # 0x100291043
 scene_halves_cut                   0x258       # 0x100290b0d, 0x100290b45
 scene_camera_list                  0x200       # 0x100291996
+scene_camera_one                   0x2d0       # 0x1002907c0: the setter song_camera has beside it, for one player
 rs_object_size_scene_view          0x120       # 0x10028cb2a
 scene_view_sorter                  0x48        # 0x10028cbd0
 scene_things                       unsupported  scene_entity knows
@@ -679,3 +681,43 @@ judged_note_hit_time               0xf8        # as Learn & Play's, by the match
 sng_note_fret                      0x11        # 0x100438cc5's log
 sng_note_iteration                 0x20        # 0x100438cde
 # --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c): begin
+song_game_live                     0x548       # 0x10043e1c0
+song_game_levels                   0x98        # 0x10043d4d0's loop
+level_table_rows                   0x30        # 0x10043d4d0's loop
+level_row_size                     0x40        # 0x10043d4d0's shift by 6
+level_row_level                    0x4         # 0x10043d4d0's loop
+learned_game                       0x10        # 0x10023e750
+finger_marks_game                  0xa0        # 0x100197310's first call
+gem_off                            0x0         # 0x100016d30 passes over one with it
+sng_load_entry                     unsupported        # rcx is the entry's file name already (0x10020786d)
+song_entry_file                    0x38        # 0x1002077d0
+song_entry_id                      0x27c       # 0x100202e20's comparison
+live_note_time                     0x50        # 0x10000d890
+sng_song_phrases                   0x88        # 0x1001eb520
+sng_song_iterations                0xa0        # 0x10043d4d0's loop
+sng_phrase_size                    0x2c        # 0x1001eb520
+sng_phrase_most                    0x4         # the file's layout
+sng_iteration_size                 0x18        # 0x10043d4d0's loop
+sng_iteration_phrase               0x0         # the file's layout
+sng_iteration_time                 0x4         # 0x10043d4d0's loop
+live_note_chord                    0x6a        # 0x10000d890
+live_note_beat                     0x6e        # 0x10000c160
+live_note_early                    0xcc        # 0x10000d890
+live_note_late                     0xc8        # 0x10000d890
+live_note_from                     0xd0        # 0x10000d890
+live_note_to                       0xd4        # 0x10000d890
+live_note_test_from                0xd8        # 0x10000d890
+live_note_test_to                  0xdc        # 0x10000d890
+live_note_missed_at                0xe4        # 0x10000d890
+live_note_gems                     0x1c0       # 0x100016d30
+gem_string                         0xc         # 0x100016d30
+gem_entity                         0x80        # 0x10040953c
+note_colour_note                   0x18        # 0x100409778
+note_colour_state                  0x20        # 0x100409840
+note_colour_rgb                    0x28        # 0x1004095e7
+note_colour_by_row                 0x38        # 0x10040954e
+note_colour_row                    0x3c        # compared in 0x100409730, given to the gem in 0x100409510
+note_colour_string                 0x40        # 0x100409798
+gem_fades_by_name                  0x39        # 0x10001743d
+# --- The note highway: end

@@ -92,27 +92,28 @@ si_open             0x017c50a0  custom    bool<zero>(void *self@edi, int slot, .
 ```
 
 A point that a map marks `unsupported` can still run: the platform layer takes it with `rc_hook_add_seam`. Learn &
-Play does this for `input_sink` and `set_app_focus` (`win-x86/shims/win32_input.c`), and for `si_io` on its capture
-stream (`win-x86/shims/audio/wa_engine.c`). So Learn & Play has 23 of the 28 hook points for mods: 20 in its table and
-these three. It lacks:
+Play does this for `input_sink`, `set_app_focus` and `input_mode_is_cable` (`win-x86/shims/win32_input.c`), and for
+`si_io` on its capture stream (`win-x86/shims/audio/wa_engine.c`). So Learn & Play has 24 of the 28 hook points for
+mods: 20 in its table and these four. It lacks:
 
-- `input_mode_is_cable` and `cables_can_swap`, inlined into their callers;
+- `cables_can_swap`, inlined into its callers;
 - `input_list`, not found in it yet;
 - `play_detect_input` and `detect_for_input`, the two lookups of a note detector. Learn & Play has them in place
   wherever a detector is asked for.
 
-There are 164 more hook points for a third and a fourth player (new in 1.24.0). The Mac game has 151 of them and Learn &
-Play 125.
+There are 165 more hook points for a third and a fourth player (new in 1.24.0). The Mac game has 151 of them and Learn &
+Play 128.
 
-- 13 are Learn & Play's own shapes of a Mac function, and `unsupported` in the Mac's table. Examples are an entity's id
+- 14 are Learn & Play's own shapes of a Mac function, and `unsupported` in the Mac's table. Examples are an entity's id
   where the Mac passes its address, a string by value, `scene_add_id` and `notification_show_by_value`.
-- The 39 that Learn & Play lacks are the Mac's functions that it has inlined or in another shape. Each line says which
+- The 37 that Learn & Play lacks are the Mac's functions that it has inlined or in another shape. Each line says which
   name, edit or mid point does its work there. For example, the mid points `colours_player1` to `19` do
   `string_colour_at`'s.
 
 A call by name (`rc_call_name`, a mod's `OV_GUEST`) to a `custom` function passes the prototype's arguments where the
 prototype says. They are the Mac's arguments, in the Mac's order. So a prototype with every register named is all it
-takes, and one that names none is refused.
+takes, and one that names none is refused. Where the stack has them in another order, `@stack0` is its first word and
+`@stack1` the next (`guitar_piece_on`).
 
 These prototypes are refused too:
 

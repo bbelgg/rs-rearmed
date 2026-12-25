@@ -74,7 +74,7 @@ efd_alloc                                                        0x014791e0  cde
 json_number_base_ctor                                            unsupported  inlined into num_intern (0x1400040), which writes the vtable and fields itself
 json_number_base_dtor                                            unsupported  inlined into num_dtor (0x13fff60), which writes the base vtable 0x1d5a358
 sng_load_verify_ret                                              0x010d96f7  code      -  # the return of the verifier's call at 0x10d96f2 in the SNG check 0x10d96a0; its only other caller is the package config, 0x130aaed
-input_mode_is_cable                                              unsupported  inlined into input_p2_force_cable (0x11f08d0), which forces Player 2 to Real Tone: win32_overrides.c replaces that
+input_mode_is_cable                                              unsupported  inlined into input_p2_force_cable (0x11f08d0), which forces Player 2 to Real Tone: win32_overrides.c replaces that and runs the hooks, with rc_hook_add_seam
 cables_can_swap                                                  unsupported  inlined: the two modes compared, then with 2 and 4, at 0x11eab73, 0x11ec154, 0x11ed4c6 and 0x11f043f (the mid points cables_swap_main, _footer, _button and cables_swap)
 mp_options_select                                                0x011ef780  thiscall  void(void *page)  # MP_Options' vtable slot at 0x1d3a430, the place of the Mac's: the focused entry's OnSelect with its AutoSave and CableSwap, then the way on (0x115b880)
 mp_main_select                                                   0x011eb330  thiscall  void(void *page)  # MP_Main's: the focused entry's "OnSelect", "LaunchSessionMode" or "ChangeMenu", as the Mac's
@@ -1459,6 +1459,7 @@ scene_add_halves           0x0134d430  thiscall  void(void *pipeline, const void
 scene_cameras              0x0134cfe0  custom  void(void *pipeline@eax)  # services 0x7002001 and 0x7002002, then camera_update for the cameras at +0x1c0 and +0x1c8
 song_camera_range          0x013714d0  stdcall  void(void *range)  # ret 4; its one caller is the updater 0x1371b40 (0x13728be), as the Mac's 0x10041df80
 scene_click_draw           0x01575160  thiscall  void(void *click, uint32_t frame)  # the click's +0x1c
+highway_click_draw         0x010b62a0  thiscall  void(void *click, uint32_t frame)  # +0x1c of the class at 0x1d29348, the single highway's; ret 4; may go on in scene_click_draw
 scene_clip                 0x017515f0  thiscall  void(void *renderer, const float *rect)  # the renderer's +0x1a4: SetScissorRect, with the test switched on, from the upper left corner: nothing to put right here
 scene_target               0x0174d5d0  thiscall  uint32_t(void *renderer, void *target, uint32_t clear)  # a bool; the renderer's +0x1b0; SetRenderTarget makes the box the whole target again
 scene_draw                 unsupported  inlined into the pipeline's draw (0x134bc60): its loops are from 0x134c7ec to 0x134c8c4
@@ -1475,9 +1476,9 @@ guitar_inlays              unsupported  0x111c8a0 does more: guitar_inlays_load 
 guitar_inlays_load         0x0111cc20  custom  uint8_t(void *name@ecx, void *inlays)  # ret 4; the other's entry at 0x111cd6d
 guitar_has                 unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
 guitar_of_player           unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
-guitar_piece_on            unsupported  0x1116f10 with the player in eax; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_on            0x01116f10  custom  void *(void **out@stack1, void *keeper@stack0, int player@eax, int what@edx)  # ret 8; the call 0x111b54f. The keeper holds four (GK1 to GK16 in the edit group four_players), so players_guitars.c leaves it alone
 guitar_piece_off           unsupported  inlined at 0x111b71b; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
-guitar_piece_set           unsupported  0x1116f80 with the player in eax; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_set           0x01116f80  custom  uint8_t(void *keeper, int player@eax, int what@ecx, void *entity)  # ret 8; the entity itself, let go of when it is done. The keeper holds four, as above
 tone_update                0x01352340  custom  int(void *manager@eax)
 tone_store_put             0x01129d90  custom  void(void *store, void *def, int player@eax, int slot@ecx)  # ret 8; the definition itself, let go of when it is done. Inlined once (0x1354e4d): the mid point tone_put
 tone_store_add             unsupported  0x1357760 (tone_register_def) has it in it, with the tone system in place of the store: the mid point tone_put_other
@@ -1666,3 +1667,33 @@ song_play_pause            0x01362710  thiscall  void(void *game)  # +0x70; 0x13
 song_play_resume           0x01362a70  thiscall  void(void *game)  # +0x74; 0x136d1da, 0xfee57a
 song_play_reset            0x01362510  thiscall  void(void *game)  # +0x84, every class's
 # --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c, the mods' rc_highway.h, rc_notes.h, rc_play.h): begin
+highway_spawn              0x013665f0  stdcall   void(void *game, float from, float to)  # ret 0xc; the same loop over the phrase iterations
+highway_make_note          0x00f8aff0  custom    void *(void *factory@esi, void *game, const void *note, float seconds)  # ret 0xc; 0x1366db3
+highway_make_chord         0x00f8b070  custom    void *(void *factory@esi, void *game, const void *note, const void *tpl, const void *chord_notes, int level, float seconds)  # ret 0x18; 0x1366f67; no index
+highway_place              0x01362d10  custom    void(void *game@edi, float time)  # ret 4; the four updates' calls, as the Mac's
+highway_place_note         0x013258b0  custom    void(void *note@ecx, void *game@eax, float time, float end)  # ret 8; its four calls are in highway_place
+highway_point              0x01033990  custom    void(const void *track, uint8_t fret@eax, float *out@edi, float at)  # ret 8; fret in al; the same arithmetic, the scale at 0x1e6f9ec
+highway_seconds            0x00fa01f0  custom    float(void *settings, int player@eax)  # ret 4; in st0; its cache at +0x10 and +0x14 is one for all
+note_is_hit                0x01363010  custom    bool(void *game@ecx, void *note)  # ret 4; in al; by the games' vtables alone, the Mac's slot
+level_save                 0x013333b0  stdcall   void(void *levels, int player, void *table, const void *arrangement)  # ret 0x10; 0xfba3d0
+level_save_phrases         0x00fba400  custom  void(void *learned@eax)  # 0xfb97b3, unless the profile has DDOverrideMax; plain ret
+song_stats_save            0x00fce530  stdcall  void(void *learned)  # ret 4; 0xfce4f5
+score_attack_save          0x00fd9af0  stdcall  void(void *scoring)  # ret 4; 0xfd8201
+level_core                 0x01334690  stdcall  void(void *levels, void *table, void *request)  # ret 0xc; 0x1334662, 0x133467a
+level_copy                 0x00fba0d0  stdcall  void(void *learned)  # ret 4; 0xfb9737, 0xfb9859, 0xfba252; its copy at +0x38
+chord_name_make            0x013223b0  custom   void(void *note, void *game, int name@ecx, float time, float end)  # ret 0x10; 0x131df5f, 0x1324073
+finger_marks_show          0x0110e370  custom   void(void *marks, int chord@eax, uint8_t on)  # ret 8; 0x110d95b, 0x110d973
+next_note_marks            0x01365240  stdcall  void(void *game, float time)  # ret 8; 0x136cd3d
+highway_fret_number        0x0131fec0  custom   int(void *note, void *game, uint8_t fret, float time, int style, uint8_t animate, int what@eax)  # ret 0x18; 0x131ef97
+hit_feedback               0x01373520  custom   void(void *feedback@esi, void *note)  # ret 4; 0x136374c
+gem_add                    0x013232e0  stdcall  void *(void *note, uint32_t name, uint8_t create=1)  # ret 8
+clip_fade_load             0x013a3100  thiscall void(void *fades, void *settings, void *origin)  # ret 8; 0x13686b2
+sng_song_load              0x010d9f80  custom   uint8_t(void *song, void *reader@eax, int version=0x4a, void *where@edi)  # ret 4; 0x10ea38b (edi = the request, with the arrangement's entry)
+highway_make_beat          0x00f8af60  custom    void *(void *factory@esi, void *game, const void *beat, int index, float seconds)  # ret 0x10; 0x1366bb6
+note_colour                0x01329cb0  thiscall  int(void *colour)  # the updater's own method; it applies what it has (0x1329af0), then works out the next
+lane_light                 0x01033fe0  custom    void(void *light@ecx, const void *anchor@eax, float time)  # ret 4; 0x1369188
+entity_set_alpha           0x0132e2f0  custom    void(void *entity@eax, float alpha)  # 0x1326151
+entity_set_visible         0x0132f400  custom    void(void *entity@eax, uint8_t on)  # the call in guitar_piece_on, 0x1116f69
+entity_set_float           0x0132e600  custom    void(void *entity@eax, const char *name, float value)  # 0x1326147, g_alphaFade
+# --- The note highway: end

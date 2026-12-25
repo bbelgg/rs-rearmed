@@ -26,7 +26,7 @@ const int rc_guest_ptr_size = 4;
 const int rc_guest_ptr_size = 8;
 #endif
 
-#define MAX_POINTS 256
+#define MAX_POINTS 512
 #define MAX_HOOKS 32  // before, and as many after, on one point
 
 typedef struct {
@@ -41,7 +41,7 @@ typedef struct {
   void *pre_user[MAX_HOOKS];
   rc_hook_post_fn post[MAX_HOOKS];
   void *post_user[MAX_HOOKS];
-  int16_t pre_order[MAX_HOOKS], post_order[MAX_HOOKS];
+  int32_t pre_order[MAX_HOOKS], post_order[MAX_HOOKS];
 } slot;
 static slot g_slots[MAX_POINTS];
 #ifdef RC_GUEST32
@@ -74,8 +74,11 @@ static int add_seam(const rc_hook_name *h, rc_hook_pre_fn pre, rc_hook_post_fn p
   return -1;
 }
 
+// 1 while the mods load and after: a built-in feature that starts once they have (rc_feature.h) sets it to 0 meanwhile, and
+// its hooks then go before the mods' of the same order, as those of the features that started before the mods do
+__attribute__((weak)) int rc_hook_of_mod;
 // Where a hook of this order goes among the n there: after those of its order, so equal ones run as they were added
-static int place(const int16_t *order, int n, int want) {
+static int place(const int32_t *order, int n, int want) {
   while (n > 0 && order[n - 1] > want) n--;
   return n;
 }
@@ -117,18 +120,19 @@ static int add(uint64_t vmaddr, rc_hook_pre_fn pre, rc_hook_post_fn post, void *
   }
   if (order < INT16_MIN) order = INT16_MIN;
   if (order > INT16_MAX) order = INT16_MAX;
+  order = 2 * order + (rc_hook_of_mod != 0);
   if (pre) {
     int k = place(s->pre_order, s->npre, order);
     PUT(s, k, s->npre, pre_user, user);
     PUT(s, k, s->npre, pre, pre);
-    PUT(s, k, s->npre, pre_order, (int16_t)order);
+    PUT(s, k, s->npre, pre_order, order);
     s->npre++;
   }
   if (post) {
     int k = place(s->post_order, s->npost, order);
     PUT(s, k, s->npost, post_user, user);
     PUT(s, k, s->npost, post, post);
-    PUT(s, k, s->npost, post_order, (int16_t)order);
+    PUT(s, k, s->npost, post_order, order);
     s->npost++;
   }
 #ifdef RC_GUEST32
@@ -178,19 +182,42 @@ static uint64_t now_ns(void) {
   return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
 }
 
-static void count(const void *fn, uint64_t ns) {
+// Which of g_libs has fn, -1 for none
+static int find_lib(const void *fn) {
   Dl_info d = {0};
-  if (!dladdr(fn, &d) || !d.dli_fbase) return;
+  if (!dladdr(fn, &d) || !d.dli_fbase) return -1;
   for (int k = 0; k < MAX_LIBS; k++) {
     const void *base = __atomic_load_n(&g_libs[k].base, __ATOMIC_ACQUIRE), *none = 0;
     if (!base && __atomic_compare_exchange_n(&g_libs[k].base, &none, d.dli_fbase, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
       g_libs[k].name = rc_who(fn), base = d.dli_fbase;
     else if (!base) base = none;
-    if (base != d.dli_fbase) continue;
-    __atomic_fetch_add(&g_libs[k].ns, ns, __ATOMIC_RELAXED);
-    __atomic_fetch_add(&g_libs[k].calls, 1, __ATOMIC_RELAXED);
-    return;
+    if (base == d.dli_fbase) return k;
   }
+  return -1;
+}
+// The same, asked once for each function: dladdr goes through all of the library's symbols, and with the app's own that
+// was most of a frame
+static int lib_of(const void *fn) {
+  enum { KNOWN = 1024, TRIES = 16 };
+  static struct { const void *fn; int lib; } known[KNOWN];  // lib: 0 not known yet, else 2 more than find_lib's
+  const uintptr_t at = (uintptr_t)fn >> 2;
+  for (uintptr_t i = 0; i < TRIES; i++) {
+    const uintptr_t k = ((at ^ at >> 10) + i) & (KNOWN - 1);
+    const void *was = __atomic_load_n(&known[k].fn, __ATOMIC_ACQUIRE);
+    if (!was && __atomic_compare_exchange_n(&known[k].fn, &was, fn, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) was = fn;
+    if (was != fn) continue;
+    int lib = __atomic_load_n(&known[k].lib, __ATOMIC_RELAXED);
+    if (!lib) __atomic_store_n(&known[k].lib, lib = find_lib(fn) + 2, __ATOMIC_RELAXED);
+    return lib - 2;
+  }
+  return find_lib(fn);
+}
+
+static void count(const void *fn, uint64_t ns) {
+  const int k = lib_of(fn);
+  if (k < 0) return;
+  __atomic_fetch_add(&g_libs[k].ns, ns, __ATOMIC_RELAXED);
+  __atomic_fetch_add(&g_libs[k].calls, 1, __ATOMIC_RELAXED);
 }
 
 static int timed_pre(rc_hook_pre_fn fn, rc_ctx *c, void *user) {

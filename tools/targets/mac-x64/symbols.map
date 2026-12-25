@@ -1416,6 +1416,7 @@ scene_add_halves           0x100292440  sysv  void(void *pipeline, const void *i
 scene_cameras              0x1002918d0  sysv  void(void *pipeline)
 song_camera_range          0x10041d6a0  sysv  void(void *range)
 scene_click_draw           0x10088b800  sysv  void(void *click, uint32_t frame)
+highway_click_draw         unsupported  the highways' clicks are drawn by scene_click_draw
 scene_clip                 0x10110ce90  sysv  void(void *renderer, const float *rect)
 scene_target               0x10110aad0  sysv  uint64_t(void *renderer, void *target, uint32_t clear)
 scene_draw                 0x101179940  sysv  void(void *frame)
@@ -1434,7 +1435,7 @@ guitar_has                 0x1001a4580  sysv  int(void *keeper, int player, int 
 guitar_of_player           0x1001a4540  sysv  void *(void **out, void *keeper, int player)
 guitar_piece_on            0x1001a45c0  sysv  void *(void **out, void *keeper, int player, int what)
 guitar_piece_off           0x1001a4660  sysv  void *(void **out, void *keeper, int player, int what)
-guitar_piece_set           0x1001a4700  sysv  int(void *keeper, int player, int what, void **entity)
+guitar_piece_set           0x1001a4700  sysv  uint8_t(void *keeper, int player, int what, void **entity)
 tone_update                0x1002be4b0  sysv  int(void *tones)
 tone_store_put             0x1007f6520  sysv  void(void *store, void **def, int player, int slot)
 tone_store_add             0x1007f6580  sysv  void(void *store, void **def, int player, int slot)
@@ -1623,3 +1624,33 @@ song_play_pause            0x100437f60  sysv  void(void *game)  # +0xe8; 0x10044
 song_play_resume           0x1004383e0  sysv  void(void *game)  # +0xf0; 0x100445ea4, 0x1006402e7
 song_play_reset            0x100437ce0  sysv  void(void *game)  # +0x110, every class's
 # --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c, the mods' rc_highway.h, rc_notes.h, rc_play.h): begin
+highway_spawn              0x10043d4d0  sysv  void(void *game, float from, float to)  # 0x1003b5cf4 and the three other updates; the window by 0x100433a40
+highway_make_note          0x1007d9af0  sysv  void *(void *factory, void *game, const void *note, float seconds)  # 0x10043dc9c; answers 0 itself at 0x1007d9b28
+highway_make_chord         0x1007d9b90  sysv  void *(void *factory, void *game, const void *note, const void *tpl, const void *chord_notes, int level, float seconds)  # 0x10043dbe0; then the note's index on the stack
+highway_place              0x1004386e0  sysv  void(void *game, float time)  # 0x1003b5dfb, 0x100445a13, 0x10063f76b, 0x10089aa1b
+highway_place_note         0x100016b70  sysv  void(void *note, void *game, float time, float end)  # its four calls are in highway_place
+highway_point              0x1001b2620  sysv  void(const void *track, uint8_t fret, float *out, float at)  # guitar +0x30; the lane's point and direction x length x scale x at
+highway_seconds            0x1002ba1c0  sysv  float(void *settings, int player)  # EffectiveDelay; its cache at +0x18 and +0x1c is one for all
+note_is_hit                0x100438b00  sysv  bool(void *game, void *note)  # slot 61 of the games' vtables (+0x1e8), called in 0x1004393e0
+level_save                 0x1004251f0  sysv  void(void *levels, int player, void *table, const void *arrangement)  # 0x10023e8bb, 0x10023e99d
+level_save_phrases         0x10023e9d0  sysv  void(void *learned)  # 0x10023e946, unless the profile has DDOverrideMax
+song_stats_save            0x10024e600  sysv  void(void *learned)  # 0x10024b4b5
+score_attack_save          0x1006941b0  sysv  void(void *scoring)  # 0x1006928cd, which looks at no answer
+level_core                 0x1004265f0  sysv  void(void *levels, void *table, void *request)  # 0x1004265bc, 0x10042afb1
+level_copy                 0x10023e750  sysv  void(void *learned)  # 0x10023e6eb, 0x10024027a, 0x1002409ef; its copy at +0x44
+chord_name_make            0x10000fea0  sysv  void(void *note, void *game, int name, float time, float end)  # 0x10000ee72, 0x100014307
+finger_marks_show          0x100197310  sysv  void(void *marks, int chord, uint8_t on)  # 0x100196d95, 0x1001972bb
+next_note_marks            0x10043baf0  sysv  void(void *game, float time)  # 0x1003b5e0b, 0x100445a23, 0x10063f77b
+highway_fret_number        0x10000d020  sysv  int(void *note, void *game, uint8_t fret, float time, int style, uint8_t animate, int what)  # 0x10000cb3a; what: 0x32 there, 0x17 in others
+hit_feedback               0x10041fea0  sysv  void(void *feedback, void *note)  # 0x100439b3a
+gem_add                    0x100014b10  sysv  void *(void *note, uint32_t name, uint8_t create)
+clip_fade_load             0x1004134f0  sysv  void(void *fades, void *settings, void *origin)  # 0x10043021e
+sng_song_load              0x1001eb6a0  sysv  uint8_t(void *song, void *reader, int version, void *where)  # 0x100207870 (rcx = the arrangement's entry + 0x38, its file's name)
+highway_make_beat          0x1007d9a40  sysv  void *(void *factory, void *game, const void *beat, int index, float seconds)  # 0x10043dffb; answers 0 itself at 0x1007d9ad9
+note_colour                0x100409730  sysv  int(void *colour)  # the updater's own method; it applies what it has (0x100409510), then works out the next
+lane_light                 0x1001b3000  sysv  void(void *light, const void *anchor, float time)  # 0x10043c170's; the light is at guitar +0x30, +8
+entity_set_alpha           0x1002a0ef0  sysv  void(void *entity, float alpha)  # a gem's fade 0x10001745b
+entity_set_visible         0x1002a29b0  sysv  void(void *entity, uint8_t on)  # 0x1000e2e49, which guitar_piece_on calls
+entity_set_float           0x1002a1330  sysv  void(void *entity, const char *name, float value)  # the other gems' 0x100017451, g_alphaFade
+# --- The note highway: end

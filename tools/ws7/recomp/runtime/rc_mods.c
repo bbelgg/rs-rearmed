@@ -175,7 +175,19 @@ void rc_mods_in_stack(void *const *pcs, int n) {
   }
 }
 
+// The mods' constructors have run: the built-in features that a mod may stand in for start now, unless one does
+// (rc_feature.h), and then the edit groups that are on are the game's for this run (rc_mid.h)
+__attribute__((weak)) void rs_mods_rest(void) {}  // overrides/mods/mods_shared.c
+__attribute__((weak)) int rc_hook_of_mod;  // (rc_hook.c)
+__attribute__((weak)) void rc_asset_mods_loaded(void) {}  // (rc_asset.c)
+static void loaded(void) {
+  rs_mods_rest();
+  rc_edits_fix();
+  rc_asset_mods_loaded();
+}
+
 void rc_mods_load(const char *where) {
+  rc_hook_of_mod = 1;
   struct dirent **names;
   int n = scandir(where, &names, dylib_name, alphasort);
   snprintf(g_from[0], sizeof g_from[0], "%s", where);
@@ -186,7 +198,7 @@ void rc_mods_load(const char *where) {
       if (slash) *slash = 0;
     }
     if (access(where, R_OK) == 0) load_one(where, where);
-    rc_edits_fix();
+    loaded();
     return;
   }
   for (int i = 0; i < n; i++) {
@@ -197,6 +209,5 @@ void rc_mods_load(const char *where) {
     free(names[i]);
   }
   free(names);
-  // the mods' constructors have run: the edit groups they switched on are the game's for this run (rc_mid.h)
-  rc_edits_fix();
+  loaded();
 }

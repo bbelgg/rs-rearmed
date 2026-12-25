@@ -475,6 +475,9 @@ tuning_store_tuner_menu
 tuning_store_tuner_menu2
 entity_set_translation
 entity_set_scale
+entity_set_alpha          # (entity, float): the alpha of its material, 0 to 1
+entity_set_visible        # (entity, on): it is drawn, or not
+entity_set_float          # (entity, name, float): a value of its shader by name, as g_alphaFade
 render_world
 world_entity_root
 fretgrid_ctor

@@ -167,6 +167,10 @@ class HookAbi(unittest.TestCase):
         self.assertEqual(d["args"], [("p", 0, 0), ("c", 0, 0x98), ("c", 0, 0)])
         self.assertEqual(d["pops"], 4)
 
+    def test_custom_says_the_word_on_the_stack(self):
+        d = self.abi("custom", "void *(void **out@stack1, void *keeper@stack0, int player@eax)")
+        self.assertEqual(d["args"], [("p", 1, 0), ("p", 0, 0), ("i", ~0, 0)])
+
     def test_custom_silent_is_refused(self):
         self.assertIsNone(self.abi("custom", "int(void *a, int b)")["args"])
         self.assertIsNone(self.abi("custom", "-")["args"])

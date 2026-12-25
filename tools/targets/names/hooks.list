@@ -87,6 +87,7 @@ scene_add_halves          # (pipeline, &entity id, node, bool, bool, bool): put 
 scene_cameras             # (pipeline): the parts' cameras follow their entities, each frame
 song_camera_range         # (range on the stack): from which fret to which a song camera has to see, worked out before it is told, each frame; players_camera.c
 scene_click_draw          # (click, frame): draws the views of a click, each in its part of the screen
+highway_click_draw        # (click, frame): the same for a highway's click, where those have a function of their own
 scene_clip                # (renderer, float rect[4]: left, right, top, bottom in parts of the screen): glScissor for a click's views. Its test is never on, and its numbers are the corners of the part from above, not a box as OpenGL has it
 scene_target              # (renderer, target, uint32 what to clear: 1 colour, 2 stencil, 4 depth): begins to draw in a target, and clears it
 scene_draw                # (frame): draws the steps of a frame, whose clicks have their cameras and places by now
@@ -206,3 +207,30 @@ song_play_pause           # (game): paused; the notes whose window is open are j
 song_play_resume          # (game): the pause is over
 song_play_reset           # (game): everything back to the song's start; the pause menu's Restart doesn't call it
 # --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c, the mods' rc_highway.h, rc_notes.h, rc_play.h): begin
+highway_spawn             # (game, float from, float to): what the chart has between the two times and isn't on the highway yet is made, by the level each phrase is at; each frame, for each player's game
+highway_make_note         # (factory, game, sng note, float) -> the live note, or 0: the game then asks again in the next frame, as it does itself when it has made enough in one
+highway_make_chord        # (factory, game, sng note, template, chord notes, int level, float) -> the same of a chord
+highway_place             # (game, float time): every live thing of a player's highway is put where it is at that time; each frame
+highway_place_note        # (live note, game, float time, float end): one of them, inside it; a beat's line too
+highway_point             # (track, fret, float out[3], float at): the place on the highway of a fret, at 0 the strings and at 1 the far end; notes, sustains and beats go through it
+highway_seconds           # (settings, int player) -> float: the seconds the highway shows: how soon notes come and how fast they go. The game keeps one for every player
+note_is_hit               # (game, live note) -> bool: is the player playing it now; asked each frame while it can be hit
+level_save                # (levels, int player, level table, &arrangement): what the player has learned of a song goes to the profile
+level_save_phrases        # (what is kept of the song): the phrases' own levels, up and down, go to the profile
+song_stats_save           # (what is kept of the song): Learn a Song's results go to the profile and the statistics
+score_attack_save         # (its score keeper): a Score Attack's results do
+level_core                # (levels, level table, request): the game works out the level of the phrases to come
+level_copy                # (what is kept of the song): the levels, for the beats' lines and the lane light
+chord_name_make           # (note, game, int name, float time, float end): a chord's name beside it
+finger_marks_show         # (marks, int chord, on): the fingers of the chord to come, on the neck
+next_note_marks           # (game, float time): the frets of the notes to come, lit on the neck
+highway_fret_number       # (note, game, fret, float time, int style, animate, int what) -> int: a number on the highway
+hit_feedback              # (feedback, live note): what is seen of a note that was hit
+gem_add                   # (live note, name's hash, create) -> gem: something is put on a live note, by the name of its scene
+clip_fade_load            # (what fades the highway's parts, settings, origin): where each fades, as a song is set up
+sng_song_load             # (song, reader, int version, &where) -> bool: a chart file is loaded; where: sng_load_entry
+highway_make_beat         # (factory, game, beat, int index, float) -> the live thing of a beat's line, or 0 as highway_make_note
+note_colour               # (a gem's colour) -> int: the colour of a gem is what its string has now, or as grey as its note is; each frame
+lane_light                # (light, anchor, float time): the lanes of the hand's place are lit, those of that anchor of the chart; each frame
+# --- The note highway: end

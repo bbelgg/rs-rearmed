@@ -554,6 +554,7 @@ guitar_keeper_busy                 0x19        # 0x11173cd
 json_node_copy_slot                0x4         # +0x10: 0x136e690, the object and the place for the copy
 json_node_remove_slot              0x1c        # +0x70 of 0x1d5a1c0; the next, +0x74, lists the members (json_clear 0x13fbafd), as +0xf0 on the Mac
 arrangement_entry_id               0x4         # the first of the two strings before the flags at +0x34, as the Mac's +0x8 before +0x48 (the destructor 0x106e51c)
+arrangement_entry_full_name        0xb4        # 0x11c3b92; the Mac's 0x120
 rs_object_size_arrangement_entry   0xfc        # 0x11a84ff, and the page's arr_record_size
 arrangement_entry_path_name        0xcc        # 0x106ee54: the entry at ebp-0x108, its name at ebp-0x3c
 scene_pipeline                     0x28        # 0x137120c, 0x1371249
@@ -571,6 +572,7 @@ scene_split                        0x58        # 0x134c1f6
 scene_click_lower                  0x98        # 0x134c3d0
 scene_halves_cut                   0x16c       # 0x134c20d, and the lower at 0x134c3e0
 scene_camera_list                  0x118       # 0x134d0b2
+scene_camera_one                   0x1e8       # 0x134bb5a: the setter song_camera_id has beside it, for one player
 rs_object_size_scene_view          0x40        # 0x13482b3
 scene_view_sorter                  0x28        # 0x13483da, the one scene_sorter_new made
 scene_things                       0x54        # 0x134d2db
@@ -686,3 +688,43 @@ judged_note_hit_time               0xc4        # 0x1363545
 sng_note_fret                      0x11        # 0x13635a4
 sng_note_iteration                 0x20        # 0x1367517
 # --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c): begin
+song_game_live                     0x41c       # 0x1366c60
+song_game_levels                   0x7c        # 0x13667be
+level_table_rows                   0x18        # 0x13667e3
+level_row_size                     0x40        # 0x13667f6
+level_row_level                    0x4         # 0x1366816
+learned_game                       0xc         # 0xfba0d0
+finger_marks_game                  0x6c        # 0x110e384
+gem_off                            0x0         # 0x1325a60 passes over one with it
+sng_load_entry                     0x4         # 0x10ea310: param_2[1]
+song_entry_file                    0x24        # 0x10ea310
+song_entry_id                      0x1d0       # 0x10e7c10's comparison
+live_note_time                     0x38        # 0x131e028
+sng_song_phrases                   0x58        # 0x10d9e34
+sng_song_iterations                0x64        # 0x1366664
+sng_phrase_size                    0x2c        # 0x10d9e5a
+sng_phrase_most                    0x4         # the file's layout
+sng_iteration_size                 0x18        # 0x13666d7
+sng_iteration_phrase               0x0         # the file's layout
+sng_iteration_time                 0x4         # 0x13666c8
+live_note_chord                    0x52        # 0x131e010's
+live_note_beat                     0x56        # 0x131d1d0
+live_note_early                    0x98        # 0x131e010
+live_note_late                     0x94        # 0x131e010
+live_note_from                     0x9c        # 0x131e010
+live_note_to                       0xa0        # 0x131e010
+live_note_test_from                0xa4        # 0x131e13f
+live_note_test_to                  0xa8        # 0x131e010
+live_note_missed_at                0xb0        # 0x131e139
+live_note_gems                     0x148       # 0x1325a60
+gem_string                         0xc         # 0x1325a60
+gem_entity                         0x74        # 0x1329b1e
+note_colour_note                   0xc         # 0x1329ce0
+note_colour_state                  0x10        # 0x1329d67
+note_colour_rgb                    0x18        # 0x1329b86
+note_colour_by_row                 0x28        # 0x1329b2c
+note_colour_row                    0x2c        # compared in 0x1329cb0, given to the gem in 0x1329af0
+note_colour_string                 0x30        # 0x1329d07
+gem_fades_by_name                  0x39        # 0x132612e
+# --- The note highway: end

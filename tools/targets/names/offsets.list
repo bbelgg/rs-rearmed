@@ -564,6 +564,7 @@ guitar_keeper_busy                  # a guitar is being made, a byte
 json_node_copy_slot                 # JSON value vtable: (&out, value): a copy
 json_node_remove_slot               # an object's vtable: (object, member): takes the member out
 arrangement_entry_id                # an arrangement in such a list: its identity, a game string
+arrangement_entry_full_name  # an arrangement in a page's list: its Attributes.FullName, a game string, what the session's LAS_ArrangementFullName is set from
 rs_object_size_arrangement_entry    # its size
 arrangement_entry_path_name         # the name of its kind (ArrangementName: Lead, Bass, ...), a game string: what arrangement_on_path is asked of
 scene_pipeline                      # the service holder: the render pipeline
@@ -581,6 +582,7 @@ scene_split                         # 0 one picture, 1 halves with one above the
 scene_click_lower                   # the click of the second half
 scene_halves_cut                    # what is seen of them
 scene_camera_list                   # what camera_update is given
+scene_camera_one                    # the pipeline: the entity id of the camera of a player alone, eight bytes
 rs_object_size_scene_view           # a view
 scene_view_sorter                   # a view: its sorter
 scene_things                        # the service holder: the drawn things of the entities
@@ -696,3 +698,43 @@ judged_note_hit_time                # the song's time when the hit was found, a 
 sng_note_fret                       # SNG note: u8, the fret, 0 open
 sng_note_iteration                  # SNG note: i32, the phrase iteration it is in; -1: not counted
 # --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c): begin
+song_game_live                      # song game: the vector of what is on the highway, notes, chords and beats, null where one is gone
+song_game_levels                    # song game: the player's level table
+level_table_rows                    # level table: the vector of the phrase iterations' rows
+level_row_size                      # one row
+level_row_level                     # row: i32, the level its notes are taken from
+learned_game                        # what is kept of a song (level_copy): whose, their song game
+finger_marks_game                   # the finger marks: whose, their song game
+gem_off                             # a gem: u8, not placed any more
+sng_load_entry                      # where of sng_song_load: the arrangement's entry; without it, `where` is that at song_entry_file
+song_entry_file                     # an arrangement's entry: efd string, its chart's file
+song_entry_id                       # its PersistentID, 16 bytes
+live_note_time                      # a live note: its time in the song, a float; a beat's too
+sng_song_phrases                    # SNG_Song: std::vector of phrases
+sng_song_iterations                 # SNG_Song: std::vector of phrase iterations, by time
+sng_phrase_size                     # SNG phrase
+sng_phrase_most                     # SNG phrase: i32, its hardest level
+sng_iteration_size                  # SNG phrase iteration
+sng_iteration_phrase                # SNG phrase iteration: i32, which phrase it is
+sng_iteration_time                  # SNG phrase iteration: float, where it begins
+live_note_chord                     # live note: u8, it is a chord
+live_note_beat                      # live note: u8, it is a beat's line
+live_note_early                     # live note: float, the seconds before its time it can be hit from, less than 0
+live_note_late                      # live note: float, and the seconds after
+live_note_from                      # live note: float, the song's time it can be hit from
+live_note_to                        # live note: float, and till, its tail with it
+live_note_test_from                 # live note: float, the same for the test of it
+live_note_test_to                   # live note: float, the same for the test of it
+live_note_missed_at                 # live note: float, the time it is a miss from
+live_note_gems                      # live note: the vector of its gems
+gem_string                          # gem: its string
+gem_entity                          # gem: its entity
+note_colour_note                    # a gem's colour: its live note
+note_colour_state                   # a gem's colour: i32, 1 while it has yet to be applied
+note_colour_rgb                     # a gem's colour: three floats
+note_colour_by_row                  # a gem's colour: u8, it is a row of the strings' colours and not those floats
+note_colour_row                         # a gem's colour: float, which row of them, as a place down the picture (0 to 1), of one by row
+note_colour_string                  # a gem's colour: u8, the string whose it is
+gem_fades_by_name                   # gem: u8, its fade is g_alphaFade of its shader and not its material's alpha
+# --- The note highway: end

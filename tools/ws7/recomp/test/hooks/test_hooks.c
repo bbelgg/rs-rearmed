@@ -755,6 +755,7 @@ static void inner(void) {
 #endif
   uint32_t flags = 0x41;
   CHECK_EQ(rc_mid_call(0, ctx, &flags), 2);
+  CHECK_EQ(*(int *)dlsym(RTLD_DEFAULT, "hm_mid_ran"), 123);
   CHECK_EQ(ctx->r[6], 42);
   CHECK_EQ(ctx->r[0], 10);  // what the callback's game call left in them is undone, what it set is kept
   CHECK_EQ(ctx->r[1], 11);

@@ -143,6 +143,7 @@ void RC_FN(biquad_cascade)(rc_ctx *c);
 void RC_FN(dc_filter)(rc_ctx *c);
 void RC_FN(dc_filter_gain)(rc_ctx *c);
 void RC_FN(delay_swap)(rc_ctx *c);
+void RC_FN(flanger_delay)(rc_ctx *c);
 
 // A block of sound: `channels` of them, `most` floats apart, n in use
 static size_t sound_made(uint32_t channels, uint32_t most, uint32_t n) {
@@ -356,10 +357,22 @@ static void filters_small(int t) {
   }
 }
 
+static void flanger(int t) {
+  begin(t);
+  const uint32_t size = 8 + busy_rnd(400), sway = busy_rnd(size / 2), back = busy_rnd(size + 1), n = busy_rnd(300);
+  const size_t s = settings(0x34 / 4), p = floats(300), by = floats(300), line = floats(2 * size + 4);
+  for (int i = 0; i < 300; i++) ((uint32_t *)(made + by))[i] &= 0x7fffffff;  // (0 to 1)
+  PUT(s, uint32_t, back);
+  PUT(s + 4, uint32_t, sway);
+  PUT(s + 8, uint32_t, size);
+  PUT(s + 0x18, uint32_t, busy_rnd(size));
+  BOTH(flanger_delay, t, 5, 0, AT(s), AT(p), n, AT(by), AT(line));
+}
+
 static void run(void) {
   static void (*const each[])(int) = {equalizer, expander, reverb_network, reverb_reflections, reverb_allpass, filter,
                                       ramp,      shaper,   network_of_sixteen, limiter,        spectra,
-                                      filters_small};
+                                      filters_small, flanger};
   for (size_t i = 0; i < sizeof each / sizeof *each; i++)
     for (int t = 0; t < 2000; t++) each[i](t);
 }

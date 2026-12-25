@@ -17,3 +17,4 @@ biquad_cascade wrap
 dc_filter wrap
 dc_filter_gain wrap
 delay_swap wrap
+flanger_delay wrap

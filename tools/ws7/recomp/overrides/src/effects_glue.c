@@ -10,7 +10,7 @@
 // Memory order: each works on its effect's own state and on the block of sound it was given, on the thread that mixes,
 // waits for nothing, and tells other threads nothing by what it writes, so fences at its two edges are enough. The
 // translation of most is relaxed in the same way (names/relaxed.list); of peak_limiter_linked, dc_filter,
-// dc_filter_gain and delay_swap it isn't, and has a fence at every read and write.
+// dc_filter_gain, delay_swap and flanger_delay it isn't, and has a fence at every read and write.
 //
 // RS_NATIVE_EFFECTS=check runs both, one after the other from the same state, and compares every byte either may write
 // (the lines `parts` below); the sound goes on with the game's own.
@@ -724,6 +724,70 @@ void RC_FN(delay_swap)(rc_ctx *c) {
     if (s->at == s->size) s->at = 0;
     p += run, n -= run;
   }
+  busy_leave();
+  ov_ret_void(c);
+}
+
+// The flanger: a delay whose length sways, read between two places of its line, and fed with what comes out
+typedef struct {
+  uint32_t back, sway, size, more[3];  // how far behind the line is read, less what it sways, all in samples
+  uint32_t at;                         // +0x18
+  float was[3], to[3];                 // +0x1c: the gains into the line, out of it, and of what goes in; and where to
+} flanger;
+_Static_assert(offsetof(flanger, at) == 0x18 && offsetof(flanger, to) == 0x28, "flanger");
+RC_AI float flanger_step(const flanger *s, float *p, const float *line, float *to, float sway, float base,
+                         uint32_t round, const float gain[3], int e) {
+  const float place = add(mul(sway, (float)s->sway, e), base, e);
+  const uint32_t i = (uint32_t)rc_cvtt_f32_i64(place), next = i + 1;
+  const float part = sub(place, (float)i, e);
+  const float late = add(mul(sub(1.0f, part, e), line[round ? i % round : i], e),
+                         mul(part, line[round ? next % round : next], e), e);
+  const float in = add(mul(late, gain[0], e), *p, e), out = add(mul(in, gain[2], e), mul(late, gain[1], e), e);
+  if (e || !odd(out)) *to = in, *p = out;
+  return out;
+}
+PARTS_OF(flanger_delay) {
+  flanger *s = ARG0(c, flanger);
+  PARTS_ARE({s, sizeof *s}, {(void *)(uintptr_t)c->r[8], 4ull * s->size}, {ARG1(c, float), 4 * ARG_N(c, 2)});
+}
+void RC_FN(flanger_delay)(rc_ctx *c) {
+  EFFECT_OR_GAMES(flanger_delay, c);
+  OV_ARGS_OF(flanger_delay, a, c);
+  flanger *s = OV_PTR(a, flanger);
+  float *p = OV_PTR(a, float);
+  const uint32_t n = OV_U32(a);
+  const float *sway = OV_PTR(a, const float);
+  float *line = OV_PTR(a, float);
+  busy_enter();
+  if (n) {
+    float gain[3] = {s->was[0], s->was[1], s->was[2]}, step[3];
+    int e = 0;
+    for (int k = 0; k < 3; k++) {
+      step[k] = quo(sub(s->to[k], gain[k], EXACT), (float)n, EXACT);
+      e |= odd(gain[k] + step[k]);  // (else each stays a number, or grows out of range)
+    }
+    const uint32_t size = s->size, ahead = size - s->back, edge = size - s->sway - 1, last = size - 1;
+    uint32_t at = s->at, from = (ahead + at) % size;
+    for (uint32_t i = 0; i < n;) {
+      uint32_t run = edge - from < last - at ? edge - from : last - at;
+      if (n - i < run) run = n - i;
+      // Eight or more that need no way round, or one. The place is counted from the line's begin for the one, and from
+      // the place written for the other: larger, so rounded otherwise.
+      const int whole = from < edge && from >= s->sway && at != last && run > 7;
+      run = whole ? run & ~7u : 1;
+      for (uint32_t j = 0; j < run; j++, i++) {
+        const float base = (float)(uint32_t)(whole ? from + j : at + ahead);
+        for (int k = 0; k < 3; k++) gain[k] = add(gain[k], step[k], e);
+        float *to = line + (uint32_t)(at + j);
+        if (e || odd(flanger_step(s, p + i, line, to, sway[i], base, whole ? 0 : size, gain, 0)))
+          flanger_step(s, p + i, line, to, sway[i], base, whole ? 0 : size, gain, EXACT);
+      }
+      if (whole) at += run, from += run;
+      else from = (at + ahead + 1) % size, at = (at + 1) % size;
+    }
+    s->at = at;
+  }
+  for (int k = 0; k < 3; k++) s->was[k] = s->to[k];
   busy_leave();
   ov_ret_void(c);
 }

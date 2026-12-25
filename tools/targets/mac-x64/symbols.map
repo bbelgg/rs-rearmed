@@ -1694,6 +1694,7 @@ peak_limiter_linked        0x100a9b382  sysv    void(void *self, void *sound)  #
 dc_filter                  0x100a6f48e  sysv    void(void *self, float *p, uint32_t n)  # y = x - x1 + k y1
 dc_filter_gain             0x100a6f4e2  sysv    void(void *self, float *p, uint32_t n, float gain)  # the same of the sound times a gain
 delay_swap                 0x100aa3c22  sysv    void(void *self, float *p, uint32_t n)  # a delay line: size, +8 the line, +0x10 the place
+flanger_delay              0x100a6d050  sysv    void(void *self, float *p, uint32_t n, const float *sway, float *line)
 la_expf                    0x1017ea500  data    void *  # the import of expf, asked by expander_gain at 0x100a6a2d5
 # --- The sound engine's effects, natively (overrides/src/effects_glue.c; Learn & Play's are win-x86/shims/win32_effects.c): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin

@@ -1737,6 +1737,7 @@ peak_limiter_linked        unsupported  not looked for: the native limiter is th
 dc_filter                  unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
 dc_filter_gain             unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
 delay_swap                 unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
+flanger_delay              unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
 la_expf                    unsupported  Mac-only (the import of expf): sound_expander has its own
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin

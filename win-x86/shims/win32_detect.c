@@ -498,8 +498,11 @@ static void pieces_copied(const piece *p, size_t n, uint8_t *kept, int back) {
     if (back) memcpy(RC32_H(p[k].at), kept, p[k].bytes);
     else memcpy(kept, RC32_H(p[k].at), p[k].bytes);
 }
+// (clock: a time the native code reads and another thread writes, or 0. Where it has moved on between the two, they
+// were asked different things, and nothing is said of them)
 static void both(rc_ctx *c, const char *what, const piece *p, size_t n, rc_fn own,
-                 void (*native)(rc_ctx *, const uint32_t *), const uint32_t *a) {
+                 void (*native)(rc_ctx *, const uint32_t *), const uint32_t *a, const uint64_t *clock) {
+  const uint64_t began = clock ? __atomic_load_n(clock, __ATOMIC_ACQUIRE) : 0;
   size_t bytes = 0;
   for (size_t k = 0; k < n; k++) bytes += p[k].bytes;
   uint8_t *kept = bytes ? malloc(2 * bytes) : 0;
@@ -514,6 +517,11 @@ static void both(rc_ctx *c, const char *what, const piece *p, size_t n, rc_fn ow
   }
   own(c);
   if (!kept) return;
+  __atomic_thread_fence(__ATOMIC_ACQUIRE);
+  if (clock && __atomic_load_n(clock, __ATOMIC_RELAXED) != began) {
+    free(kept);
+    return;
+  }
   pieces_copied(p, n, kept, 0);
   int same = 1;
   for (size_t k = 0; k < bytes; k += 4) {
@@ -552,7 +560,8 @@ void RC_FN(detection_block)(rc_ctx *c) {
   }
   if (m == W32_BOTH) {
     piece *p = malloc(PIECES * sizeof *p);
-    both(c, "a block", p, p ? pieces_of(a[0], a[2], p) : 0, RC_WFN(detection_block), block, a);
+    both(c, "a block", p, p ? pieces_of(a[0], a[2], p) : 0, RC_WFN(detection_block), block, a,
+         (const uint64_t *)RC32_H(rd(a[0] + D_SETTINGS) + S_TIME));
     free(p);
     return;
   }
@@ -727,7 +736,7 @@ void RC_FN(detection_marked)(rc_ctx *c) {
     return;
   }
   if (m == W32_BOTH) {
-    both(c, "the blocks marked", &(piece){a[1], B_SIZE}, a[1] != 0, RC_WFN(detection_marked), marked, a);
+    both(c, "the blocks marked", &(piece){a[1], B_SIZE}, a[1] != 0, RC_WFN(detection_marked), marked, a, 0);
     return;
   }
   w32_fence_write();
@@ -793,7 +802,7 @@ void RC_FN(detection_notes_left)(rc_ctx *c) {
                        {rd(self + D_TOPS), 4 * (k > NOTES ? k : NOTES)},
                        {rd(self + D_FALLING), 4 * NOTES},
                        {self + D_HIGHEST, 4}};
-    both(c, "what is left of the notes", p, 4, RC_WFN(detection_notes_left), notes_left, a);
+    both(c, "what is left of the notes", p, 4, RC_WFN(detection_notes_left), notes_left, a, 0);
     return;
   }
   w32_fence_write();

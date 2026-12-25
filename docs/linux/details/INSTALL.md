@@ -642,7 +642,7 @@ listen for is in the last column.
 | Guitar delay: limiters without look-ahead | 2 ms | the very start of a hard pick stroke, with a loud guitar |
 | Guitar delay: a quicker noise gate | about 2 ms for a note after a silence | clicks or crackling as a quiet note starts or a string is touched |
 | Guitar delay: last limiter without look-ahead | 1 ms, for the song too | the loudest moments of a song |
-| Sound engine block size (the Mac game) | 5 ms or more, with a small Output device buffer and Render sound when it is needed | crackles, gaps |
+| Sound engine block (the Mac game), at 64 with the output device buffer at 64 | about 5 ms, for the song too | crackles, gaps |
 
 `RS_MODS_LOG=1` (**Log the built-in fixes**) has a line in `last-run.log` for each number that was changed. How they
 work: [Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine) and [Linux design](../DESIGN.md#audio).
@@ -774,10 +774,11 @@ source).
 - **Linux's own sixteen**:
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
+  - **Sound engine block (trial)** (`RS_WWISE_BLOCK`).
   - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`).
-  - Five trials for less guitar delay, not released ([below](#less-guitar-delay-trials)): **Sound engine block size**
-    (`RS_WWISE_BLOCK`), and **Guitar delay** four times (`RS_AUDIO_GUITAR_START`, `RS_AUDIO_GUITAR_LIMITERS`,
-    `RS_AUDIO_GUITAR_GATE`, `RS_AUDIO_LAST_LIMITER`).
+  - Four more trials for less guitar delay, not released ([Less guitar delay: trials](#less-guitar-delay-trials)):
+    **Guitar delay** (`RS_AUDIO_GUITAR_START`, `RS_AUDIO_GUITAR_LIMITERS`, `RS_AUDIO_GUITAR_GATE`,
+    `RS_AUDIO_LAST_LIMITER`).
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
@@ -899,9 +900,9 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_INPUT_TRIM=0` | on | Stale guitar audio is not dropped. |
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK. Best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway: it is handed to the game as the output asks. |
 | `RS_AUDIO_INPUT_HAND_OVER=0` | on | With PulseAudio, exclusive mode and ALSA: the guitar input is handed to the game as it comes, as with PipeWire and JACK. It is not kept and handed over as the output asks ([DESIGN.md](../DESIGN.md#audio)). |
+| `RS_WWISE_BLOCK=64` | 256 | Sound engine block (trial): 128, 64 or 32 frames made at a time in place of 256, for less guitar delay ([DESIGN.md](../DESIGN.md#audio)). It goes with the same `RS_AUDIO_FRAMES`, and switches `RS_AUDIO_ONE_CALLBACK` on unless that is set. Not in Learn & Play. Not released. |
 | `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play the output waits for sound the game hasn't written yet; on with PulseAudio, ALSA and exclusive mode (the last two not released). |
 | `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | A trial, not released: 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)). In the window, both games: four switches named Guitar delay ([Less guitar delay: trials](#less-guitar-delay-trials)). |
-| `RS_WWISE_BLOCK=128` | off (256) | A trial, not released, for the Mac game: its sound engine renders this many frames at a time, 128, 64, 32 or 16 ([DESIGN.md](../DESIGN.md#audio)). |
 | `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
 | `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio. Saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber. Off removes it. A lower delay, the same at every start, with an interface or the Real Tone cable ([Audio latency](#audio-latency)). |

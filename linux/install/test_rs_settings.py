@@ -218,6 +218,14 @@ class Files(unittest.TestCase):
             rs_settings.build_environment(self.home, env)
             self.assertEqual(env, {"RS_BUILD_ONLINE": after})
 
+    def test_the_sound_engines_block(self):
+        """The Mac game's alone, and nothing written for the game's own size."""
+        o = rs_settings.OPTION["RS_WWISE_BLOCK"]
+        self.assertEqual([v for _, v in rs_settings.choices(o)], ["", "128", "64", "32"])
+        self.assertNotIn("RS_WWISE_BLOCK", rs_settings.LP_OFFERED)
+        rs_settings.save_options(self.home, {"RS_WWISE_BLOCK": "64"})
+        self.assertEqual(rs_settings.start_environment(self.home, {})[0].get("RS_WWISE_BLOCK"), "64")
+
     def test_the_render_when_it_is_needed_can_be_set_off(self):
         """Its default is the program's (on with PulseAudio, and with the USB rule): Off is a value of its own."""
         o = rs_settings.OPTION["RS_AUDIO_ONE_CALLBACK"]

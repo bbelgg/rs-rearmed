@@ -245,6 +245,13 @@ LINUX_ONLY = (
            "Where the game's sound plays in exclusive mode or with ALSA, a monitor's HDMI or DisplayPort output "
            "included. Automatic: the guitar's audio interface, or the built-in sound card.",
            outputs(), AUDIO, True, "yes"),
+    Option("RS_WWISE_BLOCK", "Sound engine block (trial)",
+           "How many frames of sound the game's sound engine makes at a time. The original game makes 256, whatever the "
+           "output device buffer is. With a smaller one the guitar comes out sooner: with an audio interface at 64 "
+           "frames, about 5 ms sooner with 64. Set the output device buffer to the same number, and turn on Lower guitar "
+           "latency. Render sound when it is needed goes on with it, unless that is off. 32 is for an interface that runs "
+           "at 32 frames, and may drop out.",
+           choice(("256, as the original", ""), ("128", "128"), ("64", "64"), ("32", "32")), AUDIO, False, "yes"),
     Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
            "The sound engine renders each block of sound when the sound system asks for it, with the latest guitar "
            "input, instead of one block ahead on its own thread: 2.7 ms less delay at 128 frames. Automatic: on with "
@@ -272,12 +279,6 @@ LINUX_ONLY = (
            "before it comes. On: it works without that, for 1 ms less delay. The loudest moments of a song can sound "
            "a little different. Off: the game's own.",
            toggle(False), AUDIO, False, "yes"),
-    Option("RS_WWISE_BLOCK", "Sound engine block size (trial)",
-           "The game's sound engine makes its sound 256 samples at a time, 5.3 ms, whatever the Output device buffer "
-           "is. Smaller blocks mean less delay and more work for the processor. Set Output device buffer to the same "
-           "size or a smaller one, and Render sound when it is needed to On. If the sound crackles or drops out, "
-           "choose a larger size.",
-           choice(("Default (256)", ""), ("128", "128"), ("64", "64"), ("32", "32"), ("16", "16")), AUDIO, False, "yes"),
     Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
            "Recommended with an audio interface or the Real Tone Cable. PipeWire drives USB audio devices from its "
            "own timer, without the headroom it otherwise keeps for USB, so the delay from guitar to sound is lower, "
@@ -381,12 +382,12 @@ LINUX_BRIEF = {
     "RS_AUDIO_INPUT_LEAN": "2.7 ms less guitar delay at 128 frames, on PipeWire or JACK. Off if the guitar crackles.",
     "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
     "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
+    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 too. 256 if it crackles.",
     "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",
     "RS_AUDIO_GUITAR_START": "Trial: 2 ms less guitar delay, by when the guitar's sound starts. Sounds the same.",
     "RS_AUDIO_GUITAR_LIMITERS": "Trial: 2 ms less guitar delay. A hard pick stroke can start a little louder.",
     "RS_AUDIO_GUITAR_GATE": "Trial: a note after a silence is heard about 2 ms sooner.",
     "RS_AUDIO_LAST_LIMITER": "Trial: 1 ms less delay, for the song too. The loudest moments can sound different.",
-    "RS_WWISE_BLOCK": "Trial: smaller for less delay, larger if the sound crackles.",
     "RS_AUDIO_RT": "Gives the game's sound priority over other programs, against dropouts. Leave it on.",
     "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
     "RS_AUDIO_MIN_QUANTUM": "If the delay is high: limits PipeWire's buffers to the game's size while you play.",

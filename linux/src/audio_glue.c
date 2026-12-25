@@ -37,7 +37,7 @@ void rs_audio_chan_report(void) {}
 static uint32_t cap(void) {
   uint32_t ring = rs_audio_ring_refills() * AK_REFILL_FRAMES;
   // (with small blocks each is rendered as the output's callback asks for it: the ring may be read whole)
-  return AK_REFILL_FRAMES < 256 && rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked()) ? ring : ring / 2;
+  return AK_REFILL_FRAMES < 256 && rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", 1) ? ring : ring / 2;
 }
 
 static void started(uint32_t frames) {
@@ -176,14 +176,14 @@ void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   uint8_t *self = OV_PTR(a, uint8_t);  // +0 mach semaphore, +4 stop flag
   RC_ST(uint64_t, RC_GA(ak_lengine_thread_id), (uint64_t)(uintptr_t)pthread_self());
   RC_ST(uint32_t, RC_GA(ak_lengine_start_time), (uint32_t)time(NULL));
-  int by_default = dw_audio_render_when_asked();
+  int by_default = dw_audio_render_when_asked() || AK_REFILL_FRAMES < 256;  // (small blocks go with it)
   g_one_callback = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", by_default);
   if (g_one_callback) {
     // each render when the output's callback asks for it; the stop flag looked at every 20 ms besides (the game sets
     // it and signals the semaphore, which this thread no longer waits on)
     const char *set = getenv("RS_AUDIO_ONE_CALLBACK");
     rs_audio_log("Wwise renders when the output's callback asks (RS_AUDIO_ONE_CALLBACK%s)",
-                 set && *set ? "" : ", the sound system's default");
+                 set && *set ? "" : AK_REFILL_FRAMES < 256 ? ", with small blocks" : ", the sound system's default");
     atomic_store(&g_engine_live, 1);
     for (;;) {
       uint32_t asked = atomic_load_explicit(&g_asked, memory_order_acquire);

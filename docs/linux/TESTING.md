@@ -225,6 +225,20 @@ What each test checks:
   native ones: a save's text, members by name, printed texts, and keys taken and let go by four threads. The answers
   and the counts have to be the same. It runs again with `RS_NATIVE_JSON=check`. `JSON_PROFILE=` a profile's file (a copy
   of a save, `<id>_PRFLDB`) adds that. It prints the time of each side.
+- **The Mac game's busiest functions, native on arm64**: `make -C linux busy-check IMAGE=… BUSY_ANSWERS=FOLDER`, part of
+  `make -C linux check`. On x86-64 the game's own machine code and the native functions get the same made-up cases, NaNs
+  and infinities among them, and have to give the same bits. The folder keeps the game's answers. On arm64, with that
+  folder, the native functions are held to them, so far under qemu-user. What the native ones leave to the game's own
+  function wants the translation, and is left out there. Neither says anything of the order of memory between threads.
+
+  | Test (`linux/test`) | What it makes up | Checks on x86-64 | for arm64 |
+  |---|---|---|---|
+  | `scene_test.c` | scenes with methods of their own, and sums | 153,900 | 137,389 |
+  | `drawing_test.c` | meshes, shaders and stages; GL, Cg and the methods are the test's, and each call counts | 66,009 | 55,073 |
+  | `effects_test.c` | the state and the sound of 18 effects' functions | 52,000 | 52,000 |
+  | `loops_test.c` | sounds, detected notes, crowds and trees | 43,648 | 41,750 |
+
+  Each passes on x86-64 with its switch at `0` and `check` too (`RS_NATIVE_SCENE=check build/linux/scene_test IMAGE`).
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -1540,6 +1554,10 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_NATIVE_JSON=0`, `=check` | the game's JSON read by its own code, or by both and compared: what differs is logged and counted (`native JSON: ... different`), with counts after each save of the profile. In `check` the pauses are longer than either way's. Learn & Play's is `LP_NATIVE_JSON` |
+| `RS_NATIVE_SCENE=0`, `=check` | on arm64, the Mac game's walks through its scene by its own code, translated, or by both and compared: what differs is logged and counted (`... calls compared, ... different`; [Design](DESIGN.md#libraries)) |
+| `RS_NATIVE_DRAWING=0`, `=check` | the same for its drawing; `check` compares the stages' textures and states alone |
+| `RS_NATIVE_EFFECTS=0`, `=check` | the same for the sound engine's effects |
+| `RS_NATIVE_LOOPS=0`, `=check` | the same for the note detection's spectra and the longest loops |
 | `RS_HDR_TEST=WHITE,PEAK` | with `RS_HDR=auto` or `glow`, a screen of that white and peak in nits, in place of the desktop's word. HDR then runs with no HDR screen, and offscreen too. |
 | `RS_HDR_BITS=10`, `16` or `8` | with HDR, a window of that format alone, 16 being half floats |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |

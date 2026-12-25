@@ -943,6 +943,75 @@ that reads them. These of the game's functions now read the same values in place
   ([recompiler](../recompiler/README.md#the-64-bit-front-end-mac)).
 - `RS_NATIVE_JSON=0` turns them off. `RS_NATIVE_JSON=check` runs both and logs any difference.
 
+**The Mac game's busiest functions, on arm64 alone** (not released; `tools/ws7/recomp/overrides/src/busy.h` and the
+modules `scene`, `drawing`, `effects` and `loops`). x86-64 runs the game's own code as it is. On arm64 that code is
+translated, and nearly every read and write has a fence, for x86's order of memory. 51 functions that take much of the
+time in the profiles from an x86-64 PC are native there, each written from the game's own instructions.
+
+- They give the game's bits: the same sums in single precision, in its order, each rounded by itself. Where a sum is no
+  number, it is made again by x86's rule for which NaN is kept.
+- A fence stands at each function's edges and around each call of the game's code. To another thread each stretch
+  between two fences is one step. That is enough for code that waits for no other thread and tells none anything by
+  plain memory. Each function was read for that. No test shows it.
+- The translation of each stays beside it. `RS_NATIVE_SCENE`, `_DRAWING`, `_EFFECTS` or `_LOOPS=0` runs it, and
+  `=check` runs both and logs any difference.
+- Each module has a test that holds it to the game's own machine code on x86-64, and to the answers of that under
+  qemu-user ([Testing](TESTING.md)). No program with them has run a game yet, and no time on arm64 is measured.
+- Learn & Play's counterparts are other code, for another compiler's game
+  ([Windows design](../windows/DESIGN.md#libraries)).
+
+*The walks through the scene* (`scene_glue.c`), 14 functions: what animates an object, its place, the spheres around
+things, the update of nodes and meshes, a mesh's modifiers, and the list of what is there to draw.
+
+- Methods are called in the game's order. One that does nothing, or only answers its class or a number, is read from
+  its code once and not called.
+- A node that turns to the camera, and a list with no room left, go to the game's own function.
+
+*The sound engine's effects* (`effects_glue.c`), 18 functions: the expander, the equalizer's filter, the room reverb's
+delay network, reflections and all-pass, two limiters, a network of sixteen delay lines, the flanger, a mix with a
+ramp, a curve on the level, small filters and delays, and the convolution reverb's sum of products. On the x86-64 PC
+they were about 61% of the sound engine's thread. The translation asks after every sum whether it is a NaN. A native
+one asks a step's last results.
+
+*The note detection's spectra and the longest loops* (`loops_glue.c`), 10 functions:
+
+| Function | What it does |
+|---|---|
+| `dsp_fft`, `dsp_spectrum` | the note detection's transform, two fifths of its thread, and the spectrum around it |
+| `note_repeats`, `note_levels` | how many of the last second's blocks are marked; how loud each of the 128 notes is |
+| `crowd_sort` | the order of the crowd's 2,048 sprites, each frame |
+| `mesh_stream_of` | a mesh's stream by its meaning |
+| `numbered_find`, `numbered_or_made`, `sphere_followed` | three look-ups in trees |
+| `steam_request_of` | whether the answer for one of the shop's packs has come |
+
+- The transform is the game's own, radix 2 in its order, four numbers at a time, with its factors made once. PFFFT,
+  which Learn & Play's has, would give other bits. On the x86-64 PC it takes a quarter of the time of the game's own
+  code (4,096 points: 20 us and 79 us).
+- An answer that has come, a thing not made yet and a sphere that has changed go to the game's own function.
+- The copy of the ring of samples (0x100233db0) stays translated. Its places are what one thread tells another, and
+  fences at a function's edges are not shown to be enough there.
+
+*The drawing* (`drawing_glue.c`), nine functions. For each mesh of each frame the engine goes through them between its
+calls of OpenGL:
+
+| Function | What it does for each mesh |
+|---|---|
+| a mesh's states | blending, the alpha test, the stencil, lines or areas and the depth test, told to GL and kept with what they were |
+| the stages' textures (two) | finds the texture of each stage of the shader, and its clamp mode and filters |
+| a texture to GL | gives Cg the texture, and GL its sampler states |
+| the vertex streams | a buffer, a place and a stride for each of the shader's inputs |
+| a shader's constants, and one constant | asks each one's function for its value; gives Cg a value |
+| a list of meshes | the loop over a shader's meshes, passes and parts, down to the draw call |
+| is anything shown | asks for each thing of two lists, until one is |
+
+- GL and Cg are called with the same arguments in the same order, through the image's import slots. So a mod or another
+  renderer that stands there sees the same calls. The driver's part of the time stays what it was.
+- What is rare goes to the game's own function, whose translation is kept beside: a constant that isn't looked up yet, a
+  light's or an effect's texture, a texture that isn't GL's yet.
+- The references to a stage and to a mesh's streams are counted by atomic steps, as in the game.
+- `RS_NATIVE_DRAWING=check` compares the stages' textures and states alone, which can be found twice. The rest would
+  draw twice, and is native there.
+
 **A file looked for in all archives** (not released; the `archive` override module, the Mac game's). The game asks every
 archive in turn for each file it opens, and there is one for each song. While songs are mounted it opens several files
 for each, so this work grows with the square of their number. Three functions of it are native now:

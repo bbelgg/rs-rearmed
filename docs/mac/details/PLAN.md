@@ -585,6 +585,13 @@ Being looked into, with no promise of if or when:
     add it to the modules `tools/ws7/recomp/overrides/build.sh` and `app/build-m4.sh` build and skip, its two memory
     barriers and `%f` (which it writes itself) included, translate the game again, and run it with `RS_NATIVE_JSON=check`
     through the menus. Its pauses are not measured there, and are longer, as its game is translated.
+- **The game's busiest functions natively**: arm64 Linux has 51 of them as the override modules `scene`, `drawing`,
+  `effects` and `loops` (`tools/ws7/recomp/overrides/src`, not released; [Linux
+  design](../../linux/DESIGN.md#libraries)): the walks through the scene, the drawing between the calls of OpenGL, the
+  sound engine's effects, the note detection's spectra. This edition translates the same code with the same fences, and
+  could take the modules by `overrides/build.sh` and `app/build-m4.sh`. That waits for a first game run on arm64 Linux,
+  and for a Mac: to build them, compare them there (`RS_NATIVE_SCENE=check` and the others), and measure `0` against
+  none.
 - **One code base for both games**:
   - Shared today:
     - the recompiler with its two front ends, the renderer, CoreAudio and the offline Steam behaviour;

@@ -394,7 +394,8 @@ generated C ([design](../DESIGN.md#what-the-build-leaves-out)). Its gain on a Ma
 
 1. **The note detection's FFT**: `dsp_fft` is 2.7 points of a core. A native FFT in its place, or the same loop with the
    twiddle factors in a table as Learn & Play's build has, would take about 2 points off. The work is making it give
-   the detector the same answers.
+   the detector the same answers. arm64 Linux has one that gives the game's bits (not released; the module `loops`,
+   [Linux design](../../linux/DESIGN.md#libraries)). It is not tried on a Mac.
 2. **Two Wwise functions beside the Vorbis decoder**, `F_100b2c560` and `F_100b2c240`: about 1.6 points of a core
    fenced, not relaxed yet. `F_100a6dc96` (0.4) makes indirect calls.
 3. **The frame's vertex data**: `glBufferSubData`'s copy, 1.0 point of a core.

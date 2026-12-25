@@ -658,9 +658,10 @@ def gen_runtime_c(t, lists):
     return "\n".join(L)
 
 
-# The override modules of one game alone, by the target's ABI: Learn & Play's built-in fixes, and the Mac game's JSON,
-# whose counterpart is in them
-MODULE_ABI = {"win32": "win32", "json": "sysv64"}
+# The override modules of one game alone, by the target's ABI: Learn & Play's built-in fixes, and the Mac game's JSON
+# and busiest functions (overrides/src/busy.h), whose counterparts are in them
+MODULE_ABI = {"win32": "win32", "json": "sysv64", "scene": "sysv64", "drawing": "sysv64",
+              "effects": "sysv64", "loops": "sysv64"}
 
 
 def gen_skip(t, lists, wraps=None):

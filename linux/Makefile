@@ -723,6 +723,47 @@ $(OUT)/json_test: $(OUT)/test/json_test.o $(filter-out $(OUT)/src/main.o,$(OBJ))
 	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
 	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
+# The Mac game's busiest functions run natively where its code is translated (arm64: mac/mac.mk has the modules in its
+# program), each module there once its list is: `make -C linux busy-check IMAGE=... BUSY_ANSWERS=FOLDER`. On x86-64
+# each test calls the game's own machine code and the native function, and keeps the game's answers in the folder; on
+# arm64 the native one is held to those.
+BUSY = scene drawing effects loops
+BUSY_HERE = $(strip $(foreach m,$(BUSY),$(if $(wildcard $(TARGET)/names/overrides/$m.list),$m)))
+BUSY_ANSWERS ?= $(OUT)/busy-answers
+$(BUSY:%=$(OUT)/native/%_glue.o): $(OUT)/native/%_glue.o: $(OVERRIDES)/src/%_glue.c $(OVERRIDES)/src/busy.h \
+    $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -Wno-unused-variable -ffp-contract=off -c -o $@ $<
+$(BUSY:%=$(OUT)/test/%_test.o): $(OUT)/test/%_test.o: test/%_test.c test/busy_test.h $(OVERRIDES)/src/busy.h \
+    $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/test
+	$(CC) $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -Wno-unused-variable -ffp-contract=off -c -o $@ $<
+ifeq ($(ARCH),x86_64)
+$(BUSY:%=$(OUT)/%_test): $(OUT)/%_test: $(OUT)/test/%_test.o $(OUT)/native/%_glue.o \
+    $(filter-out $(OUT)/src/main.o,$(OBJ)) $(NATIVE_OBJ) $(SHELL_OBJ) $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
+	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
+	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
+BUSY_KEPT = --write
+else
+# (the runtime, and a function that stops in the place of each translated one a native one keeps beside it)
+$(BUSY:%=$(OUT)/%_test): $(OUT)/%_test: $(OUT)/test/%_test.o $(OUT)/native/%_glue.o $(RT64_OBJ) \
+    $(OUT)/native/compat.o
+	nm -u $(OUT)/native/$*_glue.o | $(PYTHON) -I mac/test/nogame.py | grep -v rc_table > $(OUT)/test/$*_nogame.c
+	$(CC) $(NATIVE_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $^ $(OUT)/test/$*_nogame.c -ldl -lm -pthread
+BUSY_KEPT = --against
+endif
+busy-check: $(BUSY_HERE:%=$(OUT)/%_test)
+	@mkdir -p $(BUSY_ANSWERS); for m in $(BUSY_HERE); do \
+	   if [ ! -f "$(IMAGE)" ]; then echo "no image at $(IMAGE): the native $$m not compared"; continue; fi; \
+	   if [ "$(BUSY_KEPT)" = --against ] && [ ! -f $(BUSY_ANSWERS)/$$m.answers ]; then \
+	     echo "no answers of x86-64's in $(BUSY_ANSWERS): the native $$m not compared"; continue; fi; \
+	   $(OUT)/$${m}_test "$(IMAGE)" $(BUSY_KEPT) $(BUSY_ANSWERS)/$$m.answers || exit 1; \
+	 done
+.PHONY: busy-check
+ifneq ($(BUSY_HERE),)
+check: busy-check
+endif
+
 # The calls native code makes into the game's code (src/direct.c), on functions of the test's own.
 $(OUT)/call_test: test/call_test.c $(OUT)/native/direct.o
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $^ $(LIBS)

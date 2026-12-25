@@ -47,7 +47,10 @@ MACDIR = $(OUT)/mac-game
 # (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. What the others stand in for is not in the translation, so
 # there is no switch for it as the game runs: `make -C linux mac MAC_MODULES="zlib crypto online audio mods hooks"`
 # leaves the others to the translation, whose build reads modules.txt.
-MAC_MODULES = zlib lua png jpeg efd efd_qi crypto vorbis kissfft online dsp audio text archive json mods hooks
+# (`scene`, `drawing`, `effects` and `loops`, the game's busiest functions, overrides/src/busy.h: each once its list is
+# there, linux/Makefile's BUSY_HERE)
+MAC_MODULES = $(strip zlib lua png jpeg efd efd_qi crypto vorbis kissfft online dsp audio text archive json \
+    $(BUSY_HERE) mods hooks)
 EFD_OBJ = $(EFD_SRC:%=$(OUT)/native/game_%.o)
 MAC_OV_zlib = $(ZLIB_OBJ)
 MAC_OV_lua = $(OUT)/native/ov_lua.o $(OUT)/native/lua_glue.o $(LUA_OBJ)
@@ -64,6 +67,10 @@ MAC_OV_audio = $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native
 MAC_OV_text = $(TEXT_OBJ)
 MAC_OV_archive = $(ARCHIVE_OBJ)
 MAC_OV_json = $(JSON_OBJ)
+MAC_OV_scene = $(OUT)/native/scene_glue.o
+MAC_OV_drawing = $(OUT)/native/drawing_glue.o
+MAC_OV_effects = $(OUT)/native/effects_glue.o
+MAC_OV_loops = $(OUT)/native/loops_glue.o
 MAC_OV_mods = $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o) $(LZMA_OBJ)
 MAC_OV_ALL = $(sort $(foreach m,$(MAC_MODULES),$(MAC_OV_$(m))))
 # (the archive after the objects that call it)
@@ -116,7 +123,7 @@ $(MACDIR)/mac-link.sh: mac/mac-link.sh
 $(MACDIR)/libz.a: $(ZLIBNG)/lib/libz.a
 	@mkdir -p $(MACDIR)
 	cp $< $@
-$(MACDIR)/modules.txt: mac/mac.mk
+$(MACDIR)/modules.txt: mac/mac.mk Makefile $(BUSY_HERE:%=$(TARGET)/names/overrides/%.list)
 	@mkdir -p $(MACDIR)
 	echo $(MAC_MODULES) > $@
 # The thunks' prototypes (the Darwin layer's functions, the C library's and OpenGL's), read here by clang's AST and

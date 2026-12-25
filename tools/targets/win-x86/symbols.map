@@ -1873,3 +1873,15 @@ detection_marked           0x010630d0  custom    void(void *self@edi, void *answ
 detection_notes_left       0x01061cf0  stdcall   void(void *self, const void *answer)  # ret 8; 0x1061b40
 shared_text_find           0x0149b5d0  custom    const char *(void *table@eax, const char *text, uint32_t length)  # ret 8; 0x149b480
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+mesh_stream_find           0x010c7310  custom    uint8_t(void *mesh [eax], void *const *name, uint32_t number, uint32_t *stream, uint32_t *element)  # ret 0x10
+highway_gather             0x010b5260  thiscall  void(void *highway)  # slot 15 of its vtable
+camera_planes              0x01577050  custom    void(void *world [eax], float *planes [esi], const float *view [edi])
+highway_sort               0x010b4e40  thiscall  void(void *highway, uint32_t *const *meshes, int32_t first, int32_t last)  # ret 0xc
+timed_run                  0x010d0500  stdcall   void(void *timed, float time, void *fades, uint32_t which)  # ret 0x10
+timed_whole                0x01ee14a0  data      uint8_t  # 0x10d05d2
+timed_fade                 0x01da5c18  data      double  # 0x10d05f1
+two_refs_set               0x010b65b0  custom    void *(void **to [edi], void *const *from)  # ret 4
+keyed_ref                  0x010c1ed0  custom    void *(uint32_t key [eax], void *owner [edx])
+highway_sphere_out         0x010affd0  thiscall  uint8_t(void *highway, void *object)  # ret 4
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end

@@ -894,6 +894,23 @@ comes out the same in floats as by way of the x87's doubles, so those are done f
 second number before it stores, the sum stays in doubles. The powers of two behind the half tones are asked for once,
 not twice for each half tone of every block. The look-up of the engine's shared strings is in the same file.
 `LP_NATIVE_DETECT=0` turns it all off, and `=check` compares.
+**What the game does around the note highway** (`win-x86/shims/win32_highway.c`, on Linux, not released): seven small
+functions that every frame of a song calls, some of them for each mesh or each object.
+
+- **Searches**: the stream of a mesh that has the data of a name, the counted reference a tree has for a key, and what
+  is on at a time (in a list of things with a beginning and an end, from the last to the first).
+- **The highway's meshes in order**, from far to near. It is the engine's own quicksort, so that meshes as far away as
+  each other come out as they did.
+- **Two counted references copied**, with the same atomic steps, but not through two imports of the game's.
+- **Whether an object is out of the picture.** The game works out the six planes of the picture again for each object.
+  Here they are kept until the camera or its lens changes by a bit.
+- **What of the highway's scene is in the picture.** The walk from the top of its scene fetches ahead by the trail of the
+  walks above. At its end the properties of the meshes it found are fetched, as the game asks for them next: many short
+  lists, side by side, each a step behind the one before.
+
+`LP_NATIVE_HIGHWAY=0` turns them off. `=check` compares the search of a stream, the order of the meshes and the objects
+out of the picture; the others call methods or change counts, which can't be done twice, so with it they are the game's
+own. `LP_TRAIL=0` leaves out what is fetched ahead.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

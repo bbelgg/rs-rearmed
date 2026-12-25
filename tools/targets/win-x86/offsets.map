@@ -1021,3 +1021,26 @@ shader_after_mesh_slot           16      # +0x40 (0x176b284)
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
 shared_text_lock                 0x180c  # 0x149b5e6
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+stream_elements_used             0x2c    # 0x10c7336
+stream_ref_names                 0x8     # 0x10c7344
+gatherer_camera                  0x24    # 0x10b5269
+gatherer_roots                   0x30    # 0x10b5296
+gatherer_planes                  0x44    # 0x10b5281
+camera_view                      0x114   # 0x10b526e
+view_begin_slot                  6       # +0x18 (0x10b5291)
+view_end_slot                    7       # +0x1c (0x10b52be)
+highway_depths                   0xbc    # 0x10b4e78
+timed_wait                       0x84    # 0x10d050a
+timed_ready                      0x88    # 0x10d0555
+timed_rows                       0x18    # 0x10d063b
+timed_begin                      0x4     # 0x10d06a0
+timed_end                        0x8     # 0x10d06ac
+timed_fade_at                    0x28    # 0x10d05ec
+timed_run_slot                   4       # +0x10 (0x10d06e1)
+keyed_root                       0x14    # 0x10c1ed6
+keyed_less                       0x8     # 0x10c1efb
+keyed_more                       0xc     # 0x10c1f00
+keyed_key                        0x10    # 0x10c1ef4
+keyed_refs                       0x14    # 0x10c1f10
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end

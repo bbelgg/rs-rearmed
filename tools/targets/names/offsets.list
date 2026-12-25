@@ -1031,3 +1031,26 @@ shader_after_mesh_slot           # a shader: (shader, call), after the mesh
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
 shared_text_lock                         # the engine's table of shared strings (efd_string_table): its lock
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+stream_elements_used             # a mesh's stream: how many elements each of its entries has
+stream_ref_names                 # a mesh's hold on a stream: its elements' names, {name, number} each
+gatherer_camera                  # the gatherer: its camera
+gatherer_roots                   # the gatherer: the list of what is at the top of its scene
+gatherer_planes                  # the gatherer: the planes of its picture
+camera_view                      # a camera: how it looks, thirteen numbers
+view_begin_slot                  # a view: (view), before anything is gathered
+view_end_slot                    # a view: (view), when all is gathered
+highway_depths                   # the highway: how far away each of its meshes is
+timed_wait                       # what is on at a time: how long until it starts; under 0: it has
+timed_ready                      # what is on at a time: a byte, it is ready
+timed_rows                       # what is on at a time: four rows of lists, each {first, end, room}
+timed_begin                      # a thing with a time: when it begins
+timed_end                        # a thing with a time: when it ends
+timed_fade_at                    # what fades it: when it is gone
+timed_run_slot                   # a thing with a time: (thing, whose, time, how much)
+keyed_root                       # whoever keeps references by key: the root of their tree
+keyed_less                       # a place in that tree: the ones with a smaller key
+keyed_more                       # a place in that tree: the ones with a larger key
+keyed_key                        # a place in that tree: its key
+keyed_refs                       # a place in that tree: two references
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end

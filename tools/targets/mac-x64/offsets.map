@@ -1014,3 +1014,26 @@ shader_after_mesh_slot           unsupported  not looked for: the native drawing
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
 shared_text_lock                 unsupported  not looked for: the native sums are Learn & Play's
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+stream_elements_used             unsupported  not looked for: the native highway is Learn & Play's
+stream_ref_names                 unsupported  not looked for: the native highway is Learn & Play's
+gatherer_camera                  unsupported  not looked for: the native highway is Learn & Play's
+gatherer_roots                   unsupported  not looked for: the native highway is Learn & Play's
+gatherer_planes                  unsupported  not looked for: the native highway is Learn & Play's
+camera_view                      unsupported  not looked for: the native highway is Learn & Play's
+view_begin_slot                  unsupported  not looked for: the native highway is Learn & Play's
+view_end_slot                    unsupported  not looked for: the native highway is Learn & Play's
+highway_depths                   unsupported  not looked for: the native highway is Learn & Play's
+timed_wait                       unsupported  not looked for: the native highway is Learn & Play's
+timed_ready                      unsupported  not looked for: the native highway is Learn & Play's
+timed_rows                       unsupported  not looked for: the native highway is Learn & Play's
+timed_begin                      unsupported  not looked for: the native highway is Learn & Play's
+timed_end                        unsupported  not looked for: the native highway is Learn & Play's
+timed_fade_at                    unsupported  not looked for: the native highway is Learn & Play's
+timed_run_slot                   unsupported  not looked for: the native highway is Learn & Play's
+keyed_root                       unsupported  not looked for: the native highway is Learn & Play's
+keyed_less                       unsupported  not looked for: the native highway is Learn & Play's
+keyed_more                       unsupported  not looked for: the native highway is Learn & Play's
+keyed_key                        unsupported  not looked for: the native highway is Learn & Play's
+keyed_refs                       unsupported  not looked for: the native highway is Learn & Play's
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end

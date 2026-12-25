@@ -233,3 +233,14 @@ detection_notes_left wrap
 # The engine's shared strings, looked up (in the same file, under the same switch).
 shared_text_find wrap
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+# What the game thread does around the note highway (win32_highway.c). The original for LP_NATIVE_HIGHWAY=0, and on the
+# Mac and iOS.
+mesh_stream_find wrap
+highway_gather wrap
+highway_sort wrap
+timed_run wrap
+two_refs_set wrap
+keyed_ref wrap
+highway_sphere_out wrap
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end

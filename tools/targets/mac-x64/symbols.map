@@ -1830,3 +1830,15 @@ detection_marked           unsupported  not looked for: the native sums are Lear
 detection_notes_left       unsupported  not looked for: the native sums are Learn & Play's
 shared_text_find           unsupported  not looked for: the native sums are Learn & Play's
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+mesh_stream_find           unsupported  not looked for: the native highway is Learn & Play's
+highway_gather             unsupported  not looked for: the native highway is Learn & Play's
+camera_planes              unsupported  not looked for: the native highway is Learn & Play's
+highway_sort               unsupported  not looked for: the native highway is Learn & Play's
+timed_run                  unsupported  not looked for: the native highway is Learn & Play's
+timed_whole                unsupported  not looked for: the native highway is Learn & Play's
+timed_fade                 unsupported  not looked for: the native highway is Learn & Play's
+two_refs_set               unsupported  not looked for: the native highway is Learn & Play's
+keyed_ref                  unsupported  not looked for: the native highway is Learn & Play's
+highway_sphere_out         unsupported  not looked for: the native highway is Learn & Play's
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end

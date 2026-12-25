@@ -792,3 +792,15 @@ detection_marked          # (this, answer): how many of the last second's blocks
 detection_notes_left      # (this, answer): what is left of each of 128 notes
 shared_text_find          # (table, text, length): the engine's own of a text, or none
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+mesh_stream_find          # (mesh, where a name is, its number, stream, element): which of the mesh's streams has it
+highway_gather            # (highway): what of its scene is in the picture
+camera_planes             # (where a camera stands, planes, view): the planes that bound its picture
+highway_sort              # (highway, meshes, first, last): its meshes from far to near
+timed_run                 # (timed, time, what fades it, which list): what is on at this time runs
+timed_whole               # data: nothing fades, and the first list is taken
+timed_fade                # data: how long fading takes
+two_refs_set              # (to, from): two counted references copied
+keyed_ref                 # (key, owner): the first of the two references its tree has for the key, or 0
+highway_sphere_out        # (highway, object): its sphere is out of the highway's picture
+# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end

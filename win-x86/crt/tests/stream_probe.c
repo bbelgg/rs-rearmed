@@ -8,6 +8,7 @@
 // Where Microsoft's and Wine's pair differ, the native functions do as Microsoft's (seen in what they say, not told
 // here). STREAM_SEED=N: that round alone, and what it says.
 #include <pthread.h>
+#include <sched.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -137,12 +138,15 @@ static uint32_t step(rc_ctx *c, int f, uint32_t self, uint32_t a0, uint32_t a1, 
   request q = {f, self, {a0, a1, a2}, 0, 0};
   uint32_t esp = (uint32_t)c->r[4], seh = ld(c->fs);
   const char *n = fns[f].name;
+  uint32_t no = rc32_call(c, rc32_image_export(rc32_image_base("msvcr100.dll"), "_errno"), 0, 0, 0, 0, 0);
+  st(no, 0);
   say("\n%.*s %x(%x, %x, %x):", (int)strcspn(n + 1, "@") + 1, n, self - at, a0, a1, a2);
   uint32_t counts = fns[f].result == 'b' ? 0xff : fns[f].result == 'h' ? 0xffff : ~0u;
   if (w32_guest_try(c, go, &q, 0)) say(" threw");
   else if (fns[f].result == 'q') say(" = %x %x", q.hi, q.lo);
   else if (fns[f].result != 'v') say(" = %x", q.lo & counts);
   if ((uint32_t)c->r[4] != esp || ld(c->fs) != seh) say(" stack");
+  if (ld(no) && strict) say(" errno %u", ld(no));
   memory();
   return q.lo;
 }
@@ -344,6 +348,39 @@ static void round_of(rc_ctx *c, uint32_t n) {
   say("\nusers %d", (int)(users() - before));
   step(c, SB_DTOR, b, 0, 0, 0), step(c, SB_DTOR, b2, 0, 0, 0);
 }
+// The constructors and the destructor as a program's class calls them that has these for bases: its tables say where
+// the ios is, further on than in an object of msvcp100's own, and what lies between is the program's
+static void as_bases(rc_ctx *c) {
+  static const uint32_t tables[] = {0, 0x70, 0, 0x60, 0, 0x50};
+  uint32_t t = at + OUT + 128, s = at + S1, b = at + B2;
+  memcpy(RC32_H(t), tables, sizeof tables);
+  step(c, SB_CTOR, b, 0, 0, 0);
+  st(b + 0xc, at + AREA2), st(b + 0x1c, at + AREA2), st(b + 0x2c, 9);
+  st(s, t), st(s + 0x10, t + 8);
+  step(c, IOS2_CTOR, s, b, 0, 0);
+  step(c, PUT_I, s + 0x10, 5, 0, 0);
+  step(c, IOS2_DTOR, s + 0x18, 0, 0, 0), step(c, IOS_DTOR, s + 0x70, 0, 0, 0);
+  st(s, t + 16);
+  step(c, OS_CTOR, s, b, 0, 0);
+  step(c, FLUSH, s, 0, 0, 0);
+  step(c, IOS_DTOR, s + 0x50, 0, 0, 0);
+  step(c, SB_DTOR, b, 0, 0, 0);
+}
+// The pair's own cerr: a stream over a file, whose buffer has its next characters in the FILE; it writes out each time,
+// and cout is tied to it
+static void own_stream(rc_ctx *c) {
+  uint32_t o = rc32_image_export(base, "?cerr@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A"), io, sb;
+  if (!o) return;
+  io = o + ld(ld(o) + 4), sb = ld(io + 0x38);
+  strcpy(RC32_H(at + TEXT), "(cerr)\n");
+  for (int k = 0; k < 6; k++) {
+    if (k == 1) w32_wr64(io + 0x20, 6);
+    step(c, k < 2 ? PUT_I : k == 2 ? PUT_D : k == 3 ? PUT : k == 4 ? WRITE : FLUSH, o, k < 2 ? 1234 : k == 3 ? ' ' :
+         k == 4 ? at + TEXT : 0, k == 4 ? 7 : k == 2 ? 0x40040000 : 0, 0);
+    for (uint32_t j = 0; j < 0x44; j += 4) say(" %x", ld(io + j));
+    for (uint32_t j = 0; j < 0x3c; j += 4) say(" %x", ld(sb + j));
+  }
+}
 static void small(rc_ctx *c) {  // the others, once a side
   nsaid = 0;
   fresh();
@@ -356,6 +393,7 @@ static void small(rc_ctx *c) {  // the others, once a side
   step(c, IOS_CTOR, at + 128, 0, 0, 0);
   step(c, CODECVT, at + 192, at + 256, 0, 0), step(c, DENORM_H, 0, 0, 0, 0), step(c, DENORM_Q, 0, 0, 0, 0);
   step(c, UNCAUGHT, 0, 0, 0, 0);
+  as_bases(c), own_stream(c);
   step(c, XLENGTH, 0, at + TEXT, 0, 0), step(c, XRANGE, 0, at + TEXT, 0, 0);
   step(c, NEW_HANDLER, 0, manip, 0, 0), step(c, NEW_HANDLER, 0, manip + 4, 0, 0), step(c, NEW_HANDLER, 0, 0, 0, 0);
   step(c, NEW_HANDLER, 0, 0, 0, 0);
@@ -407,6 +445,39 @@ static void locks(rc_ctx *c) {
   if (sum == THREADS * TURNS) return;
   fails++;
   fprintf(stderr, "FAIL streams: %u turns of %d under a lock\n", sum, THREADS * TURNS);
+}
+// set_new_handler on two threads at once, over and over: what msvcr100 is left with is what the last one set
+static int turn, turned;
+static void *sets(void *arg) {
+  rc_ctx *c = rc32_thread_ctx();
+  uint32_t h = (uintptr_t)arg & 1 ? manip : 0;
+  side = (uintptr_t)arg >> 1;
+  for (int k = 1; k <= TURNS; k++) {
+    while (__atomic_load_n(&turn, __ATOMIC_ACQUIRE) < k) sched_yield();
+    enter(c, NEW_HANDLER, 0, &h, 0);
+    __atomic_add_fetch(&turned, 1, __ATOMIC_ACQ_REL);
+  }
+  rc32_thread_end();
+  return 0;
+}
+static void new_handlers(rc_ctx *c, int by) {
+  pthread_t t[2];
+  uint32_t asks = rc32_image_export(rc32_image_base("msvcr100.dll"), "?_query_new_handler@@YAP6AHI@ZXZ"), bad = 0;
+  if (!asks) return;
+  turn = turned = 0;
+  for (uintptr_t k = 0; k < 2; k++) pthread_create(&t[k], 0, sets, (void *)(k + 2 * (uintptr_t)by));
+  side = by;
+  for (int k = 1; k <= TURNS; k++) {
+    __atomic_store_n(&turn, k, __ATOMIC_RELEASE);
+    while (__atomic_load_n(&turned, __ATOMIC_ACQUIRE) < 2 * k) sched_yield();
+    uint32_t set = rc32_call(c, asks, 0, 0, 0, 0, 0);
+    bad += !set != !quick(c, NEW_HANDLER, 0, 0, 0, 0);
+  }
+  for (int k = 0; k < 2; k++) pthread_join(t[k], 0);
+  if (!bad) return;
+  fails++;
+  fprintf(stderr, "FAIL streams: set_new_handler (%s): %u times of %d the two runtimes had another handler\n",
+          by ? "native" : "the pair's", bad, TURNS);
 }
 static void differ(uint32_t n) {
   if (!strcmp(said[0], said[1])) return;
@@ -492,6 +563,7 @@ int crt_stream_probe(rc_ctx *c, int verbose, int bench) {
     if (one) printf("%s\n----\n%s\n", said[0], said[1]);
   }
   locks(c);
+  new_handlers(c, 0), new_handlers(c, 1);
   if (bench) timed(c);
   if (verbose || fails)
     fprintf(stderr, "streams: %d functions by both sides, %u rounds (%s), %ld words compared in %.0f ms: "

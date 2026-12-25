@@ -706,6 +706,17 @@ wine:   read: "eofbit is set"
   1: nothing
   2: .?AVfailure@ios_base@std@@, state 4
   3: .?AVfailure@ios_base@std@@, state 3
+ms:   raised in it, 0: 9, state 0, width 2, locked 1, unlocked 0, 7
+ms:   raised in it, 1: 9, state 0, width 2, locked 1, unlocked 0, 7
+wine:   raised in it, 0: 9, state 0, width 0, locked 1, unlocked 0, 7
+wine:   raised in it, 1: 9, state 0, width 0, locked 1, unlocked 0, 7
+  raised in it, 2: 9, state 0, width 2, locked 1, unlocked 0, 7
+  raised in it, 3: 9, state 0, width 2, locked 2, unlocked 1, 7
+  raised in it, 4: 9, state 0, width 2, locked 1, unlocked 0, 7
+  raised in it, 5: 9, state 0, width 2, locked 0, unlocked 0, 7
+ms:   raised in it, 6: 9, state 0, width 2, locked 1, unlocked 0, 7
+wine:   raised in it, 6: 9, state 0, width 0, locked 1, unlocked 0, 7
+  raised in it, 7: 9, state 0, width 2, locked 1, unlocked 0, 7
 == C++, the rest
   locks taken twice, a container's proxy 0
   the new handler

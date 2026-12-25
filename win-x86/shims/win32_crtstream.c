@@ -113,11 +113,13 @@ static uint32_t vcall(rc_ctx *c, uint32_t o, int slot, const uint32_t *a, int n,
 }
 static uint32_t crt_export(const char *name) { return rc32_image_export(rc32_image_base("msvcr100.dll"), name); }
 
+static inline uint32_t ios_of(uint32_t s) { return s + ld(ld(s) + 4); }  // a stream's
+
 // --- what a virtual function throws --------------------------------------------------------------------------------
 // guarded(c, fn, arg, sb): fn runs under a frame on the guest's chain of handlers, as a try block's function has
 // one. 0: it has run; 1: it threw a C++ exception, which is caught, its object destroyed. An exception of another
-// kind goes on to who takes it, and sb, when there is one, is unlocked on its way past (what the original's sentry
-// does). passing(): so does every exception
+// kind goes on to who takes it. passing(): so does every exception; a C++ one unlocks sb on its way past, as the
+// original's sentry does (another kind leaves it locked there too)
 typedef struct { rc_ctx *c; uint32_t frame, sb; int catches; uint32_t object[3], type; } guard;  // (and what it caught)
 static uint32_t catcher;  // the handler's address for the guest
 static uint64_t on_exception(rc_ctx *c, uint32_t unused, const uint32_t *a) {  // (record, frame, context, ...)
@@ -125,7 +127,7 @@ static uint64_t on_exception(rc_ctx *c, uint32_t unused, const uint32_t *a) {  /
   guard *g;
   memcpy(&g, RC32_H(frame + 8), sizeof g);
   if (ld(rec + 4) & 6) {  // unwinding: a frame above has taken it
-    if (g->sb) vcall(c, g->sb, V_UNLOCK, 0, 0, 0);
+    if (g->sb && ld(rec) == 0xe06d7363u) vcall(c, g->sb, V_UNLOCK, 0, 0, 0);
     return 1;
   }
   uint32_t object = ld(rec + 24), type = ld(rec + 28);
@@ -412,7 +414,6 @@ FN(sb_xsgetn, "?xsgetn@" SB "MAE_JPAD_J@Z") {
 FN(sb_setbuf, "?setbuf@" SB "MAEPAV12@PAD_J@Z") { return done(c, self(c), 3); }
 
 // --- basic_ios -----------------------------------------------------------------------------------------------------
-static inline uint32_t ios_of(uint32_t s) { return s + ld(ld(s) + 4); }  // a stream's
 // Whether the functions below can do what is asked of a stream: it throws nothing by itself, nor the one tied to it,
 // and its locale is the one that new streams have
 static int plain(uint32_t s) {
@@ -486,9 +487,9 @@ FN(ios2_ctor, "??0" ISOS "QAE@" A_SB "@Z") {  // (streambuf, last)
   st(io, K.vt_iostream);
   return done(c, o, 2);
 }
-FN(ios2_dtor, "??1" ISOS "UAE@XZ") {  // (called with its ios, which goes after it, by the caller)
+FN(ios2_dtor, "??1" ISOS "UAE@XZ") {  // (called with where the ios is in one that is no base; that goes after it)
   if (!known(c)) return 0;
-  if (K.end_iostream) st(self(c), K.end_iostream);
+  if (K.end_iostream) st(ios_of(self(c) - 0x18), K.end_iostream);
   return done(c, (uint32_t)c->r[0], 0);
 }
 
@@ -715,7 +716,7 @@ FN(is_manip, "??5" IS "QAEAAV01@P6AAAV?$basic_ios@DU?$char_traits@D@std@@@1@AAV2
 }
 // The stream's characters one by one, each looked at once: `ch` is what is next (NONE at the end, for good), -2 when it
 // has yet to be looked at
-typedef struct { uint32_t io, sb, ch, flags; uint64_t top, v; int fail; } number;
+typedef struct { uint32_t io, sb, ch, flags; uint64_t top, v; int minus, fail, over; } number;
 static uint32_t next(rc_ctx *c, number *x) {
   if (x->ch == (uint32_t)-2) x->ch = peek(c, x->sb);
   return x->ch;
@@ -724,7 +725,8 @@ static void step(rc_ctx *c, number *x) { x->ch = take1(c, x->sb) == NONE ? NONE 
 static int digit(uint32_t ch) {
   return ch - '0' < 10 ? (int)(ch - '0') : (ch | 32) - 'a' < 6 ? (int)((ch | 32) - 'a') + 10 : 99;
 }
-static void get_number(rc_ctx *c, void *arg) {  // [+-] [0x] digits, of the base that the flags say; none: as in C
+// [+-] [0x] digits, of the base that the flags say; none: as in C. over: it is more than `top`
+static void get_number(rc_ctx *c, void *arg) {
   number *x = arg;
   uint32_t b = x->flags & BASE, base = b == OCT ? 8 : b == HEX ? 16 : b ? 10 : 0, minus = next(c, x) == '-';
   int any = 0, over = 0;
@@ -743,7 +745,7 @@ static void get_number(rc_ctx *c, void *arg) {  // [+-] [0x] digits, of the base
     v = v * base + d;
   }
   x->fail = !any || over;
-  x->v = minus ? 0 - v : v;
+  x->over = over, x->minus = minus, x->v = v;
 }
 static int is_space(uint32_t ch) { return ch == ' ' || ch - 9 < 5; }
 typedef struct { uint32_t io, sb, state; } spaces;
@@ -756,7 +758,7 @@ static void skip_spaces(rc_ctx *c, void *arg) {
   }
   if (ch == NONE) x->state = EOFBIT;
 }
-static int get_whole(rc_ctx *c, uint64_t top, int size) {
+static int get_whole(rc_ctx *c, uint64_t top, int size) {  // (read as an unsigned long, or of 64 bits, which has errno)
   uint32_t o = self(c), to = A(0);
   if (!known(c) || !plain(o)) return 0;
   uint32_t io = ios_of(o), sb = ld(io + IOS_BUFFER);
@@ -770,12 +772,15 @@ static int get_whole(rc_ctx *c, uint64_t top, int size) {
   if (!ok) {
     add_state(io, FAILBIT);
   } else {
-    number x = {io, sb, (uint32_t)-2, ld(io + IOS_FLAGS), top, 0, 0};
+    number x = {io, sb, (uint32_t)-2, ld(io + IOS_FLAGS), size == 8 ? top : 0xffffffffu};
     if (guarded(c, get_number, &x, sb)) {
       add_state(io, BADBIT);
     } else {
+      uint64_t v = x.minus ? 0 - x.v : x.v;
+      if (x.over) w32_crt_errno(c, W32_ERANGE);
+      x.fail |= x.v > top;
       add_state(io, (x.fail ? FAILBIT : 0) | (x.ch == NONE ? EOFBIT : 0));
-      if (!x.fail) memcpy(RC32_H(to), &x.v, (size_t)size);
+      if (!x.fail) memcpy(RC32_H(to), &v, (size_t)size);
     }
   }
   leave(c, o, 0);
@@ -853,8 +858,11 @@ static uint64_t on_no_memory(rc_ctx *c, uint32_t unused, const uint32_t *a) {
 FN(new_handler, "?set_new_handler@std@@YAP6AXXZP6AXXZ@Z") {
   uint32_t set = crt_export("?_set_new_handler@@YAP6AHI@ZP6AHI@Z@Z"), h = A(0);
   if (!set) return 0;
+  static pthread_mutex_t setting = PTHREAD_MUTEX_INITIALIZER;  // (the two are set together, as the export has it)
+  pthread_mutex_lock(&setting);
   uint32_t was = __atomic_exchange_n(&new_handler, h, __ATOMIC_ACQ_REL), a = h ? caller : 0;
   rc32_call(c, set, &a, 1, 0, 0, 0);
+  pthread_mutex_unlock(&setting);
   return done(c, was, 0);
 }
 

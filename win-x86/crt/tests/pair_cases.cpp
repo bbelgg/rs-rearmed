@@ -822,6 +822,57 @@ NOINLINE static void streams_that_throw() {
   }
 }
 
+// An exception that isn't C++'s, raised in the buffer: the stream doesn't take it, and the buffer is given back
+class Raises : public Text {
+ public:
+  int locks, unlocks;
+  Raises() : Text("12"), locks(0), unlocks(0) {}
+  void _Lock() { locks++, std::basic_streambuf<char, traits>::_Lock(); }
+  void _Unlock() { unlocks++, std::basic_streambuf<char, traits>::_Unlock(); }
+  int overflow(int) { return raises(0xe0004000u), -1; }
+  int underflow() { return raises(0xe0004000u), -1; }
+  int sync() { return raises(0xe0004000u), -1; }
+};
+class Raising : public std::basic_iostream<char, traits> {
+ public:
+  Raises text;
+  Raising() : std::basic_iostream<char, traits>(&text) { *text.pleft_at = 1; }
+  ostream &out() { return *this; }
+};
+static Raising *raising;
+static unsigned taken;
+static int use;
+NOINLINE static int uses() {
+  Raising &s = *raising;
+  if (use == 0) s.out() << 567u;
+  else if (use == 1) s.out() << 2.5;
+  else if (use == 2) s.out().write("abc", 3);
+  else if (use == 3) s.out().put('a').put('b');
+  else if (use == 4) s >> taken;
+  else if (use == 5) s.out().flush();
+  else s.out() << 5u;
+  return 0;
+}
+NOINLINE static int raised() {
+  __try {
+    return uses();
+  } __except (1) {
+    return 9;
+  }
+}
+NOINLINE static void streams_that_raise() {
+  for (use = 0; use < 8; use++) {
+    Raising s, tied;
+    raising = &s, taken = 7;
+    if (use == 6) s.flags |= UNITBUF;
+    if (use == 7) s.tied = &tied.out();
+    s.width = 2;
+    int r = raised();
+    say("  raised in it, %d: %d, state %d, width %d, locked %d, unlocked %d, %u", use, r, s.state, (int)s.width,
+        s.text.locks, s.text.unlocks, taken);
+  }
+}
+
 // --- the rest ---------------------------------------------------------------------------------------------------------
 static int asked;
 static void __cdecl no_memory() {
@@ -893,7 +944,7 @@ extern "C" __declspec(dllexport) void __cdecl pair_cases(int k) {
     case 2: types(); break;
     case 3: put_into_streams(), more_written(); break;
     case 4: take_from_streams(); break;
-    case 5: streams_that_throw(); break;
+    case 5: streams_that_throw(), streams_that_raise(); break;
     case 6: rest(); break;
     case 7: more_exceptions(); break;
     case 8: more_casts(); break;

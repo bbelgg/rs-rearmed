@@ -91,7 +91,7 @@ static inline int ret(rc_ctx *c, uint32_t v) {  // the result, and the export's 
 static int errno_of(uint32_t e) {
   switch (e) {
     case 2: case 3: case 15: case 18: case 53: case 67: case 161: return W32_ENOENT;
-    case 5: case 19: case 21: case 32: case 33: case 65: case 82: case 83: case 108: return 13;  // EACCES
+    case 5: case 19: case 21: case 31: case 32: case 33: case 65: case 82: case 83: case 108: return 13;  // EACCES
     case 4: return W32_EMFILE;
     case 6: return W32_EBADF;
     case 8: case 14: return 12;    // ENOMEM
@@ -103,8 +103,7 @@ static int errno_of(uint32_t e) {
 }
 static int last_errno(rc_ctx *c) { return errno_of(*w32_teb(c, RC32_TEB_LASTERR)); }
 static void io_errno(rc_ctx *c) {
-  int e = last_errno(c);
-  w32_crt_errno(c, e == 13 ? W32_EBADF : e);
+  w32_crt_errno(c, *w32_teb(c, RC32_TEB_LASTERR) == W32_ERROR_ACCESS_DENIED ? W32_EBADF : last_errno(c));
 }
 
 // --- streams ---------------------------------------------------------------------------------------------
@@ -355,6 +354,11 @@ static int64_t tell(rc_ctx *c, stream *s) {
     from = at - s->len - lines(s->buf, s->len) - s->zed;
   return from + s->pos + lines(s->buf, s->pos);
 }
+// ftell's: 32 bits of it, and none (with no errno) where the file's own place has the 32nd bit set
+static int32_t tell32(rc_ctx *c, stream *s) {
+  int64_t at = tell(c, s);
+  return at == -1 || (int32_t)where(s) < 0 ? -1 : (int32_t)at;
+}
 // again: rewind's, which is no seek to msvcr100
 static int seek(rc_ctx *c, stream *s, int64_t to, uint32_t whence, int again) {
   s->eof = 0;
@@ -492,10 +496,10 @@ static int opened(rc_ctx *c, uint32_t name, uint32_t mode, int wide, uint32_t in
   return ret(c, g ? 0 : errno_now(c));
 }
 
-// --- the exports ----------------------------------------------------------------------------------------- FILE_FN(id,
-// "export", file, mem, result) { the call; 1 when answered, 0 when the CRT is to answer }. For a check: which argument
-// is the FILE (-1: none), what is written ('n' nothing, 'r' as fread, 't' a text, 'p' a position) and which part of the
-// result counts ('i' eax, 'q' edx:eax, 'z' whether it is 0, 'v' none)
+// --- the exports -----------------------------------------------------------------------------------------
+// FILE_FN(id, "export", file, mem, result) { the call; 1 when answered, 0 when the CRT is to answer }. For a check: which
+// argument is the FILE (-1: none), what is written ('n' nothing, 'r' as fread, 't' a text, 'p' a position) and which part
+// of the result counts ('i' eax, 'q' edx:eax, 'z' whether it is 0, 'v' none)
 typedef struct { w32_crt_fn f; int file; char mem, result; } file_fn;
 static void both(rc_ctx *c, file_fn *f);
 static void translated(rc_ctx *c, file_fn *f) { w32_crt_translated(c, &f->f); }
@@ -528,7 +532,10 @@ static void both(rc_ctx *c, file_fn *f) {
   }
   uint32_t e0 = errno_now(c), file = A(f->file);
   rc_ctx before = *c;
-  f->f.native(c);
+  if (!f->f.native(c)) {  // refused: the CRT says so, once
+    translated(c, f);
+    return;
+  }
   rc_ctx nat = *c;
   uint32_t r = (uint32_t)c->r[0], e = errno_now(c);
   size_t n = f->mem == 'r' ? (size_t)r * a1 : f->mem == 't' && r ? strlen(w32_crt_s(a0)) + 1 : f->mem == 'p' && !r ? 8 : 0;
@@ -580,11 +587,18 @@ FILE_FN(fclose, "fclose", 0, 'n', 'i') {
   RET(r);
 }
 
+// What the CRT refuses once it has the FILE's lock, which in its own is behind the FILE: behind one made here is the next
+// one. So it refuses it for its own standard input
+static int refused(rc_ctx *c, int k) {
+  stream *s = lock_of(A(k));
+  if (s) unlock(s), w32_wr32((uint32_t)c->r[4] + 4 + 4 * (uint32_t)k, iob);
+  return 0;
+}
 FILE_FN(fread, "fread", 3, 'r', 'i') {
   uint32_t p = A(0), size = A(1), n = A(2);
   if (!size || !n) return ret(c, 0);
   uint64_t all = (uint64_t)size * n;
-  if (!p || all > 0xffffffffu) return 0;
+  if (!p || all > 0xffffffffu) return refused(c, 3);
   STREAM(3);
   RET(in_n(c, s, RC32_H(p), (size_t)all) / size);
 }
@@ -592,7 +606,7 @@ FILE_FN(fwrite, "fwrite", 3, 'n', 'i') {
   uint32_t p = A(0), size = A(1), n = A(2);
   if (!size || !n) return ret(c, 0);
   uint64_t all = (uint64_t)size * n;
-  if (!p || all > 0xffffffffu) return 0;
+  if (!p || all > 0xffffffffu) return refused(c, 3);
   STREAM(3);
   RET(out(c, s, RC32_H(p), (size_t)all) / size);
 }
@@ -670,9 +684,11 @@ FILE_FN(vfprintf, "vfprintf", 0, 'n', 'i') { return print(c, A(0), A(1), A(2)); 
 FILE_FN(printf, "printf", -1, 'n', 'i') { return print(c, iob + 32, A(0), (uint32_t)c->r[4] + 8); }
 
 FILE_FN(fseek, "fseek", 0, 'n', 'i') {
-  if (A(2) > 2) return 0;
+  uint32_t to = A(1), whence = A(2);
+  if (whence > 2) return 0;
   STREAM(0);
-  RET(seek(c, s, (int32_t)A(1), A(2), 0));
+  if (whence == 1) to += (uint32_t)tell32(c, s), whence = 0;  // (so not past 2 GB)
+  RET(seek(c, s, (int32_t)to, whence, 0));
 }
 FILE_FN(fseeki64, "_fseeki64", 0, 'n', 'i') {
   if (A(3) > 2) return 0;
@@ -687,9 +703,7 @@ FILE_FN(rewind, "rewind", 0, 'n', 'v') {
 }
 FILE_FN(ftell, "ftell", 0, 'n', 'i') {
   STREAM(0);
-  int64_t at = tell(c, s);
-  if (at > 0x7fffffff) w32_crt_errno(c, W32_EINVAL), at = -1;
-  RET(at);
+  RET(tell32(c, s));
 }
 FILE_FN(ftelli64, "_ftelli64", 0, 'n', 'q') {
   STREAM(0);
@@ -731,7 +745,10 @@ void w32_crtfile_flush(void) {
   if (files) flush_all(rc32_thread_ctx(), 0);
 }
 FILE_FN(fflush, "fflush", 0, 'n', 'i') {
-  if (!A(0)) return flush_all(c, 1), 0;  // and then the CRT's own
+  if (!A(0)) {  // and the CRT's own
+    int r = flush_all(c, 1);
+    return ret(c, crt_call(c, "fflush", (uint32_t[]){0}, 1) | (uint32_t)r);
+  }
   STREAM(0);
   RET(s->used ? flush1(c, s) : 0);
 }
@@ -838,10 +855,6 @@ FILE_FN(fstat, "_fstat64i32", -1, 'n', 'v') {
     w32_crt_errno(c, W32_EBADF);
     RET(-1);
   }
-  if (x.st_size > 0x7fffffff) {
-    w32_crt_errno(c, 132);  // EOVERFLOW
-    RET(-1);
-  }
   memset(RC32_H(A(1)), 0, 48);
   put_stat(A(1), &x, 0, mode_bits(&x), x.st_size, 0);
   RET(0);
@@ -855,10 +868,7 @@ static int look(rc_ctx *c, const char *name, uint32_t b, int wide) {
     w32_crt_errno(c, W32_ENOENT);
     return w32_crt_i(c, (uint32_t)-1);
   }
-  if (!wide && x.st_size > 0x7fffffff) {
-    w32_crt_errno(c, 132);  // EOVERFLOW
-    return w32_crt_i(c, (uint32_t)-1);
-  }
+  if (!wide && x.st_size > 0xffffffffll) return w32_crt_i(c, (uint32_t)-1);  // (and no errno)
   if (root) {  // a drive has no date and no size of its own: the first of 1980, as the clock on the wall had it
     struct tm t = {.tm_year = 80, .tm_mday = 1, .tm_isdst = -1};
     x.st_atime = x.st_mtime = mktime(&t);

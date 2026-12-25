@@ -371,6 +371,7 @@ int w32_file_done(uint32_t h) { return w32_handle_close(h); }
 int64_t w32_file_get(rc_ctx *c, uint32_t h, void *buf, uint32_t n) {  // what is there, up to n; 0 at the end; -1
   w32_obj *o = w32_handle_get(h, H_FILE);
   if (!o) return w32_set_error(c, W32_ERROR_INVALID_HANDLE), -1;
+  if (o->u.file.console && o->u.file.fd == 0) return 0;  // (as in ReadFile)
   uint64_t t0 = LP_FRAME_ON() ? lp_frame_now() : 0;
   uint32_t got = 0;
   while (got < n) {
@@ -552,8 +553,7 @@ static void k_GetFileInformationByHandle(rc_ctx *c) {
   w32_wr32(b + 48, (uint32_t)st.st_ino);
   w32_ret(c, 1, 2);
 }
-// ntdll's NtQueryInformationFile (handle, status block, buffer, its size, class), for the two classes Wine's _fstat
-// asks
+// ntdll's NtQueryInformationFile (handle, status block, buffer, its size, class), for the two classes Wine's _fstat asks
 static void n_NtQueryInformationFile(rc_ctx *c) {
   struct stat st;
   w32_obj *o = w32_handle_get(w32_arg(c, 0), H_FILE);

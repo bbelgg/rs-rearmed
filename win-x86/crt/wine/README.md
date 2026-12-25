@@ -89,7 +89,8 @@ Files:
 - `errno` stays 0 when no more files can be open.
 - `fgets` with room for one byte returns nothing, not an empty text.
 - `fputc` of a line end writes out what was waiting.
-- A seek that fails keeps what had been read. `_getcwd` leaves a buffer that is too small as it was.
+- A seek that fails keeps what had been read. `fflush` of every stream says 0 when one can't be written.
+  `errno` is 22, not 13, for a folder renamed into itself. `_getcwd` leaves a buffer that is too small as it was.
 - `_stat` of a drive's root has a size and today's date. It finds `.` and a path that starts with `\\?\`, but no file or folder with a separator after its name.
 
 Texts and numbers:

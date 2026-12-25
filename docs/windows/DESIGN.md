@@ -690,10 +690,12 @@ are native. The other three are data and stay the DLL's: `_BADOFF`, a 64-bit -1,
 - **A stream belongs to who opened it.** A `FILE` of msvcr100's own is an index into its private table, which nothing else can
   read, so the whole of stdio came at once. A stream made here is the host's, on the seam's file, so the files a mod serves
   come through it too. One that msvcr100 made (an encoding, a mode it refuses) is handed to it by every function.
+  What waits in a native one is written at the process's end, also after an `_exit`, where msvcr100 would lose it.
 - **They answer as Microsoft's**, over Wine's pair too, where that differs ([its list](../../win-x86/crt/wine/README.md)):
-  the position `ftell` gives in a text whose lines don't all end in CR LF, the smaller read after a seek, `errno`.
+  the position `ftell` gives in a text whose lines don't all end in CR LF, the smaller read after a seek, `errno`, and
+  32-bit answers past 2 GB from `ftell`, `fseek` from the current place and `_fstat64i32`.
 - `file_probe` makes the same random calls on two copies of a file, one by each side, and compares the results and the
-  files. 583,000 calls beside Microsoft's functions and 256,000 beside Wine's: none differs, but for what is known of Wine's.
+  files. 199,000 calls beside Microsoft's functions and 177,000 beside Wine's: none differs, but for what is known of Wine's.
 - 4 MB of text by `fgets` takes 22 ms, not 56. `fprintf` of a number and a word takes 250 ns, not 790.
 - **`LP_NATIVE_FILES=0`** turns them off. **`LP_NATIVE_FILES=check`** has msvcr100 read each file that is only read as well,
   and logs any difference. On the Mac, iPhone and iPad they are off until somebody has played with them there.

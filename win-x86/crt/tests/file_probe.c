@@ -8,14 +8,17 @@
 // Microsoft's. What differs that way isn't asked of Wine's: `wine` below.
 #include <fcntl.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "rc32.h"
+#include "rc_file.h"
 #include "win32_shims.h"
 
 int crt_file_probe(rc_ctx *c, int verbose, int bench);
@@ -357,6 +360,184 @@ static void misuse(rc_ctx *c) {
   free(p);
 }
 
+// Arguments the CRT refuses, for which it calls the invalid parameter handler, with a FILE that isn't its own: the same
+// answer, the stream as it was, and nothing written into the FILE beside it (the CRT takes a lock that is behind its
+// own FILEs: win32_crtfile.c, refused())
+static __thread int refusals;
+// (by itself it ends the process)
+static uint64_t on_invalid(rc_ctx *c, uint32_t self, const uint32_t *a) { return refusals++, 0; }
+static void refused(rc_ctx *c) {
+  static const struct { int q; uint32_t a[4]; int file; } e[] = {
+      {READ, {0, 1, 3}, 3}, {WRITE, {0, 1, 3}, 3}, {READ, {1, 0x10000, 0x10000}, 3}, {WRITE, {1, 0x10000, 0x10001}, 3},
+      {READ, {0, 0, 3}, 3}, {WRITE, {0, 3, 0}, 3}, {GETS, {0, 10}, 2}, {GETS, {1, 0}, 2}, {GETS, {1, 0xffffffffu}, 2},
+      {PUTS, {0}, 1}, {PRINTF, {0, 0}, 0}, {VPRINTF, {0, 0, 1}, 0}, {SEEK, {0, 3, 7}, 0}, {SEEK64, {0, 3, 0, 3}, 0},
+      {SETVBUF, {0, 0, 0, 1}, 0}, {SETVBUF, {0, 0, 7, 100}, 0}, {GETPOS, {0, 0}, 0}, {SETPOS, {0, 0}, 0}};
+  if (wine) return;  // (it doesn't look at most of these)
+  rc_fn set_handler = rc32_image_translated("msvcr100.dll", "_set_invalid_parameter_handler");
+  uint32_t mine = w32_hostfn_new("invalid parameter", W32_CDECL, 5, on_invalid, 0), was = run(c, set_handler, 1, &mine);
+  place *p = place_new(101);
+  for (size_t k = 0; k < sizeof e / sizeof e[0]; k++) {
+    uint32_t r[2], err[2], at[2], next[2];
+    int n[2], touched = 0;
+    char path[4096];
+    for (int w = 0; w < 2; w++) {
+      make(p->name[w], 9, 1, 300);
+      uint32_t f = open_by(c, w, 0, p->name[w], "rb", p->pos[0]), a[4];
+      snprintf(path, sizeof path, "%s.next", p->name[w]);
+      next[w] = open_by(c, w, 0, path, "wb", p->pos[0]);
+      DO(w, GETC, f);
+      uint8_t seen[32];
+      memcpy(seen, RC32_H(next[w]), 32);
+      for (int j = 0; j < 4; j++) a[j] = j == e[k].file ? f : e[k].a[j] == 1 && !j ? p->buf[w] : e[k].a[j];
+      if (e[k].q == VPRINTF) a[2] = p->buf[w];
+      w32_wr32(err_at, 99), refusals = 0;
+      r[w] = run(c, side[w][e[k].q], fns[e[k].q].args, (uint32_t[8]){a[0], a[1], a[2], a[3]});
+      err[w] = w32_rd32(err_at), n[w] = refusals;
+      if (w) touched = memcmp(seen, RC32_H(next[w]), 32) != 0;
+      at[w] = DO(w, TELL, f) | DO(w, ISERR, f) << 16;
+      DO(w, CLOSE, f), DO(w, CLOSE, next[w]);
+      unlink(w32_path(path, path, sizeof path));
+    }
+    calls++;
+    if (r[0] != r[1] || err[0] != err[1] || n[0] != n[1] || at[0] != at[1] || touched)
+      FAIL("refused %zu, %s: %d, errno %u, the handler called %d times, then at %x%s; the CRT's %d, %u, %d, %x", k, fns[e[k].q].name,
+           (int)r[1], err[1], n[1], at[1], touched ? ", and another FILE changed" : "", (int)r[0], err[0], n[0], at[0]);
+  }
+  run(c, set_handler, 1, &was);
+  free(p);
+}
+
+// The console by its name: its input reads as empty, whatever the host's has. And fflush of every stream with a disk that
+// is full, and fflush of one that is read
+static void others(rc_ctx *c) {
+  place *p = place_new(102);
+  int in = dup(0), pipes[2];
+  if (!pipe(pipes)) {
+    if (write(pipes[1], "typed\n", 6) != 6) FAIL("a pipe");
+    dup2(pipes[0], 0), close(pipes[0]), close(pipes[1]);
+  }
+  uint32_t r[2][4], e[2];
+  for (int w = 0; w < 2; w++) {
+    uint32_t f = open_by(c, w, 0, "CONIN$", "r", p->pos[0]);
+    w32_wr32(err_at, 99);
+    r[w][0] = f != 0, r[w][1] = f ? DO(w, GETC, f) : 0, r[w][2] = f ? DO(w, ISEOF, f) != 0 : 0, e[w] = w32_rd32(err_at);
+    r[w][3] = f ? DO(w, CLOSE, f) : 0;
+  }
+  if (memcmp(r[0], r[1], sizeof r[0]) || e[0] != e[1])
+    FAIL("CONIN$: opened %d, fgetc %d, feof %d, fclose %d, errno %u; the CRT's %d, %d, %d, %d, %u", r[1][0], (int)r[1][1], r[1][2],
+         (int)r[1][3], e[1], r[0][0], (int)r[0][1], r[0][2], (int)r[0][3], e[0]);
+  dup2(in, 0), close(in);
+
+  struct rlimit was, none;
+  getrlimit(RLIMIT_FSIZE, &was), none = was, none.rlim_cur = 0;
+  signal(SIGXFSZ, SIG_IGN);
+  for (int w = 0; w < 2; w++) {
+    uint32_t f = open_by(c, w, 0, p->name[w], "wb", p->pos[0]);
+    setrlimit(RLIMIT_FSIZE, &none);
+    r[w][0] = DO(w, WRITE, text("some text"), 1, 9, f);
+    w32_wr32(err_at, 99);
+    r[w][1] = DO(w, FLUSH, 0);
+    r[w][2] = w32_rd32(err_at) << 1 | (DO(w, ISERR, f) != 0);
+    setrlimit(RLIMIT_FSIZE, &was);
+    r[w][3] = DO(w, FLUSH, 0);
+    DO(w, CLOSE, f);
+  }
+  if (!wine && memcmp(r[0], r[1], sizeof r[0]))  // (Wine's fflush of all says 0)
+    FAIL("a full disk: fwrite %d, fflush of all %d, errno and ferror %d, fflush again %d; the CRT's %d, %d, %d, %d", (int)r[1][0], (int)r[1][1],
+         (int)r[1][2], (int)r[1][3], (int)r[0][0], (int)r[0][1], (int)r[0][2], (int)r[0][3]);
+
+  for (int both = 0; both < 2 && !wine; both++) {
+    for (int w = 0; w < 2; w++) {
+      make(p->name[w], 9, 0, 9000);
+      uint32_t f = open_by(c, w, 0, p->name[w], both ? "r+b" : "rb", p->pos[0]);
+      DO(w, GETC, f);
+      r[w][0] = DO(w, FLUSH, both ? f : 0), r[w][1] = DO(w, TELL, f);
+      r[w][2] = DO(w, FLUSH, f) | DO(w, TELL, f) << 8, r[w][3] = DO(w, GETC, f);
+      DO(w, CLOSE, f);
+    }
+    calls += 4;
+    if (memcmp(r[0], r[1], sizeof r[0]))
+      FAIL("fflush of one that is read: %d, at %d, %x, then %d; the CRT's %d, %d, %x, %d", (int)r[1][0], (int)r[1][1], (int)r[1][2],
+           (int)r[1][3], (int)r[0][0], (int)r[0][1], (int)r[0][2], (int)r[0][3]);
+  }
+  calls += 7;
+  free(p);
+}
+
+// How many streams there can be. And one stream written by several threads while another flushes them all, a line of two
+// parts under _lock_file: every line is whole. And the process's end, which writes what waits, but for a stream that a
+// thread is still in
+#define LINES 4000
+static uint32_t shared, held;
+static int held_now;
+static void *writer(void *arg) {
+  rc_ctx *c = rc32_thread_ctx();
+  err_at = run(c, f_errno, 0, 0);
+  char half[2][128];
+  for (int k = 0; k < LINES; k++) {
+    snprintf(half[0], 64, "%d %d ", (int)(uintptr_t)arg, k), snprintf(half[1], 64, "%d %d\n", (int)(uintptr_t)arg, k);
+    if (side[1][LOCK]) {
+      DO(1, LOCK, shared);
+      DO(1, PUTS, text(half[0]), shared), DO(1, PUTS, text(half[1]), shared);
+      DO(1, UNLOCK, shared);
+    } else DO(1, PUTS, text(strcat(half[0], half[1])), shared);  // (Wine's list hasn't the lock)
+    if (k % 100 == 0) DO(1, FLUSH, 0);
+  }
+  rc32_thread_end();
+  return 0;
+}
+static void *holder(void *arg) {
+  rc_ctx *c = rc32_thread_ctx();
+  if (side[1][LOCK]) DO(1, LOCK, held);
+  __atomic_store_n(&held_now, 1, __ATOMIC_RELEASE);
+  while (__atomic_load_n(&held_now, __ATOMIC_ACQUIRE) == 1) usleep(100);
+  if (side[1][LOCK]) DO(1, UNLOCK, held);
+  rc32_thread_end();
+  return 0;
+}
+static void together(rc_ctx *c) {
+  place *p = place_new(103);
+  static uint32_t all[2][600];
+  uint32_t e[2];
+  int n[2] = {0, 0};
+  make(p->name[0], 9, 1, 10);
+  for (int w = 0; w < 2 && !wine; w++) {
+    do w32_wr32(err_at, 99);
+    while (n[w] < 600 && (all[w][n[w]] = DO(w, OPEN, text(p->name[0]), text("rb"))) && ++n[w]);
+    e[w] = w32_rd32(err_at);
+    for (int k = 0; k < n[w]; k++) DO(w, CLOSE, all[w][k]);
+  }
+  if (!wine && (n[0] != n[1] || e[0] != e[1])) FAIL("%d streams at once, then errno %u; the CRT's %d, %u", n[1], e[1], n[0], e[0]);
+
+  pthread_t t[4];
+  shared = open_by(c, 1, 0, p->name[1], "w", p->pos[0]);
+  for (uintptr_t k = 0; k < 4; k++) pthread_create(&t[k], 0, writer, (void *)k);
+  for (int k = 0; k < 4; k++) pthread_join(t[k], 0);
+  DO(1, CLOSE, shared);
+  long size;
+  char *d = whole(p->name[1], &size), *l = d;
+  int next[4] = {0}, bad = 0, lines = 0, a[4], len;
+  d[size > 0 ? size : 0] = 0;
+  for (; sscanf(l, "%d %d %d %d\r\n%n", &a[0], &a[1], &a[2], &a[3], &len) == 4; l += len, lines++)
+    if (a[0] != a[2] || a[1] != a[3] || a[0] < 0 || a[0] > 3 || next[a[0]]++ != a[1]) bad++;
+  if (bad || lines != 4 * LINES || *l) FAIL("one stream by four threads: %d lines of %d, %d wrong", lines, 4 * LINES, bad);
+  free(d);
+
+  held = open_by(c, 1, 0, p->name[0], "wb", p->pos[0]);
+  uint32_t f = open_by(c, 1, 0, p->name[1], "wb", p->pos[0]);
+  DO(1, WRITE, text("some text"), 1, 9, f);
+  pthread_create(&t[0], 0, holder, 0);
+  while (!__atomic_load_n(&held_now, __ATOMIC_ACQUIRE)) usleep(100);
+  w32_crtfile_flush();
+  free(whole(p->name[1], &size));
+  __atomic_store_n(&held_now, 2, __ATOMIC_RELEASE);
+  pthread_join(t[0], 0);
+  DO(1, CLOSE, f), DO(1, CLOSE, held);
+  if (size != 9) FAIL("at the process's end: %ld bytes of 9 on the disk", size);
+  calls += n[1] + 4 * LINES + 9;
+  free(p);
+}
+
 // Names as the seam has them: the bytes on the disk for the narrow functions, UTF-16 for the wide ones; and streams
 // that are the CRT's own handed to the native functions
 static void names(rc_ctx *c) {
@@ -436,6 +617,144 @@ static void odd_names(rc_ctx *c) {
   }
 }
 
+// A file that a mod serves (rc_file.h) and that isn't on the disk, given out in short pieces
+#define SERVED 20000
+static int mine(const char *path) {
+  const char *e = strrchr(path, '/');
+  return e && !strcmp(e, "/served.txt");
+}
+static int served_stat(void *user, const char *path, rc_file_info *info) {
+  if (!mine(path)) return 0;
+  *info = (rc_file_info){SERVED, 1200000000};
+  return 1;
+}
+static void *served_open(void *user, const char *path, rc_file_info *info) {
+  return served_stat(user, path, info) ? user : 0;
+}
+static int64_t served_read(void *user, void *file, void *buf, uint64_t n, int64_t off) {
+  if (off >= SERVED) return 0;
+  if (n > (uint64_t)(SERVED - off)) n = (uint64_t)(SERVED - off);
+  if (n > 700) n = 700;
+  for (uint64_t k = 0; k < n; k++) {
+    int64_t at = (off + (int64_t)k) % 61;
+    ((char *)buf)[k] = at == 59 ? '\r' : at == 60 ? '\n' : (char)('A' + (off + (int64_t)k) / 61 % 26);
+  }
+  return (int64_t)n;
+}
+static void served_close(void *user, void *file) {}
+static void served_list(void *user, const char *dir, rc_file_add add, void *ctx) {
+  if (strlen(dir) > 5 && !strcmp(dir + strlen(dir) - 5, "probe")) add(ctx, "served.txt");
+}
+static void served(rc_ctx *c) {
+  static char it[] = "it";
+  static const rc_file_provider p = {served_open, served_read, served_close, served_stat, served_list, 0, it};
+  place *q = place_new(104);
+  uint32_t r[2][10], b[2] = {q->buf[0], q->buf[1]};
+  rc_file_provide(&p);
+  for (int w = 0; w < 2; w++) {
+    memset(RC32_H(b[w]), 0, ROOM);
+    memset(r[w], 0, sizeof r[w]);
+    r[w][0] = DO(w, STAT, text("C:\\probe\\served.txt"), b[w] + 19000);
+    uint32_t f = open_by(c, w, 0, "C:\\probe\\served.txt", "r", q->pos[0]);
+    if (!f) continue;
+    r[w][1] = DO(w, FSTAT, DO(w, FILENO, f), b[w] + 19100);
+    for (int k = 0; k < 100; k++) r[w][2] += DO(w, GETS, b[w] + 64 * (uint32_t)k, 64, f) != 0;
+    r[w][3] = DO(w, TELL, f), r[w][4] = DO(w, SEEK, f, 122, 0);
+    r[w][5] = DO(w, READ, b[w] + 7000, 1, 9000, f), r[w][6] = DO(w, TELL, f);
+    r[w][7] = DO(w, SEEK, f, (uint32_t)-10, 2), r[w][8] = DO(w, READ, b[w] + 17000, 1, 100, f);
+    r[w][9] = DO(w, CLOSE, f);
+  }
+  calls += 110;
+  if (r[1][2] != 100 || r[1][5] != 9000 || r[1][8] != 10 || (!wine && memcmp(r[0], r[1], sizeof r[0])) ||
+      memcmp(RC32_H(b[0]), RC32_H(b[1]), wine ? 19000 : 19100 + 48)) {
+    FAIL("a file that a mod serves");
+    for (int k = 0; k < 10; k++) fprintf(stderr, " %d/%d", (int)r[1][k], (int)r[0][k]);
+    for (uint32_t k = 0; k < 19148; k++)
+      if (((uint8_t *)RC32_H(b[0]))[k] != ((uint8_t *)RC32_H(b[1]))[k]) fprintf(stderr, " %u", k), k += 500;
+    fputc('\n', stderr);
+  }
+  free(q);
+}
+
+// Beyond what 31 bits hold, in a file that is mostly a hole
+static void large(rc_ctx *c) {
+  place *p = place_new(105);
+  static const int64_t to[] = {0x7ffffff0, 0x7ffffffe, 0xfffffff0, 5000000000};
+  for (int k = 0; k < 4 * 2; k++) {
+    int64_t r[2][12] = {{0}};
+    uint32_t e[2][4];
+    for (int w = 0; w < 2; w++) {
+      char host[4096];
+      unlink(w32_path(p->name[w], host, sizeof host));
+      uint32_t f = open_by(c, w, 0, p->name[w], k % 2 ? "w+" : "w+b", p->pos[0]), b = p->buf[w], at = 0;
+#define NOTE(v) r[w][at++] = (v)
+#define ERR(k) e[w][k] = w32_rd32(err_at), w32_wr32(err_at, 99)
+      w32_wr32(err_at, 99);
+      NOTE(DO(w, SEEK64, f, (uint32_t)to[k / 2], (uint32_t)(to[k / 2] >> 32), 0));
+      NOTE(DO(w, WRITE, text("some text"), 1, 9, f)), NOTE(DO(w, FLUSH, f));
+      NOTE(DO(w, TELL64, f)), NOTE((uint32_t)c->r[2]), ERR(0), NOTE(DO(w, TELL, f)), ERR(1);
+      NOTE(DO(w, FSTAT, DO(w, FILENO, f), b)), ERR(2);
+      NOTE(DO(w, SEEK, f, (uint32_t)-5, 1)), ERR(3), NOTE(DO(w, TELL64, f)), NOTE((uint32_t)c->r[2]), NOTE(DO(w, GETC, f));
+      DO(w, CLOSE, f);
+      w32_wr32(err_at, 99);
+      NOTE(DO(w, STAT32, text(p->name[w]), b) << 8 ^ DO(w, STAT, text(p->name[w]), b));
+      e[w][3] ^= w32_rd32(err_at) << 16;
+      unlink(host);
+    }
+    calls += 12;
+    if (memcmp(r[0], r[1], sizeof r[0]) || memcmp(e[0], e[1], sizeof e[0])) {
+      FAIL("a large file, %lld%s", (long long)to[k / 2], k % 2 ? " in text" : "");
+      for (int j = 0; j < 12; j++) fprintf(stderr, " %lld/%lld", (long long)r[1][j], (long long)r[0][j]);
+      for (int j = 0; j < 4; j++) fprintf(stderr, " errno %x/%x", e[1][j], e[0][j]);
+      fputc('\n', stderr);
+    }
+  }
+  free(p);
+}
+
+// remove, rename and _mkdir where they are refused, each side in a folder of its own
+static void by_name(rc_ctx *c) {
+  static const char *const ops[][3] = {{"_mkdir", "d"}, {"_mkdir", "d"}, {"_mkdir", "no\\d"}, {"_mkdir", "f"}, {"_mkdir", ""},
+      {"_mkdir", "d\\e\\"}, {"rename", "f", "g"}, {"rename", "f", "h"}, {"rename", "g", "ro"}, {"rename", "g", "d"}, {"rename", "d", "x"},
+      {"rename", "g", "no\\g"}, {"rename", "g", "G"}, {"rename", "g", "g"}, {"rename", "", "g"}, {"rename", "x", "x\\e\\y"},
+      {"remove", "x"}, {"remove", "f"}, {"remove", "no\\f"}, {"remove", "g\\f"}, {"remove", ""}, {"remove", "*"}, {"remove", "g"},
+      {"_mkdir", "g\\f"}, {"remove", "ro"}};
+  char win[2][64], host[4096], p[4200], a[2][200];
+  uint32_t there[2];
+  for (int w = 0; w < 2; w++) {
+    snprintf(win[w], 64, "C:\\probe\\by%d", w);
+    mkdir(w32_path(win[w], host, sizeof host), 0755);
+    snprintf(p, sizeof p, "%s/f", host), close(open(p, O_CREAT | O_WRONLY, 0644));
+    snprintf(p, sizeof p, "%s/ro", host), close(open(p, O_CREAT | O_WRONLY, 0444));
+  }
+  static const char *const all[] = {"f", "g", "G", "h", "d", "x", "ro", "d/e", "x/e"};
+  for (size_t k = 0; k < sizeof ops / sizeof ops[0]; k++) {
+    uint32_t r[2], e[2];
+    for (int w = 0; w < 2; w++) {
+      uint32_t g = rc32_image_export(rc32_image_base("msvcr100.dll"), ops[k][0]);
+      for (int j = 0; j < 2; j++) {
+        const char *n = ops[k][j + 1];
+        snprintf(a[j], sizeof a[j], "%s%s%s", n && *n ? win[w] : "", n && *n ? "\\" : "", n ? n : "");
+      }
+      w32_wr32(err_at, 99);
+      rc_fn f = w ? rc32_lookup(g) : rc32_image_translated("msvcr100.dll", ops[k][0]);
+      r[w] = run(c, f, 2, (uint32_t[2]){text(a[0]), text(a[1])});
+      e[w] = w32_rd32(err_at);
+      there[w] = 0;
+      w32_path(win[w], host, sizeof host);
+      for (int j = 0; j < 9; j++) {
+        snprintf(p, sizeof p, "%s/%s", host, all[j]);
+        there[w] = there[w] << 1 | !access(p, F_OK);
+      }
+    }
+    calls++;
+    if (wine && k == 15) e[0] = e[1];  // (a folder into itself: Wine's says EINVAL)
+    if (r[0] != r[1] || e[0] != e[1] || there[0] != there[1])
+      FAIL("%s \"%s\" %s: %d, errno %u, %x there; the CRT's %d, %u, %x", ops[k][0], ops[k][1], ops[k][2] ? ops[k][2] : "", (int)r[1], e[1], there[1],
+           (int)r[0], e[0], there[0]);
+  }
+}
+
 static double now_ns(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -492,13 +811,16 @@ int crt_file_probe(rc_ctx *c, int verbose, int bench) {
   uint32_t f = DO(0, OPEN, text("C:\\probe\\t.bin"), text("rb")), b = w32_heap_alloc(16);
   wine = !DO(0, GETS, b, 1, f);
   DO(0, CLOSE, f);
-  misuse(c), names(c), odd_names(c);
+  misuse(c), refused(c), others(c), together(c), names(c), odd_names(c);
   const char *n = getenv("FILE_ROUNDS");
   if (n) rounds = atol(n);
   if ((n = getenv("FILE_ONE"))) shown = atol(n), rounds = shown + 1;
   pthread_t t[4];
   for (uintptr_t k = 0; k < 4; k++) pthread_create(&t[k], 0, some, (void *)k);
   for (int k = 0; k < 4; k++) pthread_join(t[k], 0);
+  if (!wine) large(c);
+  by_name(c);
+  served(c);
   if (bench) timed(c);
   if (verbose || fails)
     fprintf(stderr, "files: %d functions by both sides (%s pair), %ld calls each: %ld wrong\n", NF, wine ? "Wine's" : "Microsoft's",

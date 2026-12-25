@@ -2146,6 +2146,30 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     that take the time, and it is there to be safe.
   - Played after it, unseen: the start, a song, its pause menu and the way out, with gcc's build and clang's. On an
     arm64 PC nobody has built with it yet.
+- **2026-12-25, the three together: Learn & Play takes half of the processor it did, about as much as the Mac game**
+  (not released). The recompiler's faster C, the native drawing and the native functions of the engine, each measured by
+  itself above, in one program.
+  - **What it takes** in a song on an Intel Core i7-4790S: 81% of a core, 166 in 1.24.0; its own thread 46, 83 before,
+    and the Mac game's 47. Four runs each of five programs, in turns
+    ([Performance](details/PERFORMANCE.md#measured-runs)).
+  - **Native against translated**, on the joined translation: 12 million checks of the walks through the scene, 282,000
+    of the loops, 66,776 of the spectra, 30,000 of the JSON objects, 226,697 of the look-ups in archives, 6,000 calls of
+    the sound effects and 60,000 made-up draws on x86-64. The same on arm64 under qemu-user, with 20,000 draws. No
+    difference, once two things on arm64 were put right:
+    - the program's own files had let the compiler make one instruction of a product and a sum, which rounds once. The
+      native expander of the sound engine differed from the game's in most calls for that. They are built as the game's
+      code is now;
+    - the check of the spectra's window had taken one NaN in place of another for a difference.
+  - **In the game**, with a recorded guitar in a made-up cable, on the Bazzite PC: the menus, a song in its venue with
+    the pause menu and the Riff Repeater, a lesson and its video, a Guitarcade game played by that guitar, and the Tone
+    Designer. Once as the setup built it, with rearmed-mods 0.23.0 loaded; once with every native part compared with the
+    game's own: 67 million calls of the scene's, 17 million of the drawing's, 8 million of the loops', 131,000 spectra,
+    524,000 of the sound effects' and 65,000 look-ups, none different. And a song for four players.
+  - **The pictures and the saves** are as 1.24.0's on the same routes. The save after a whole song with nothing plugged
+    in differs in its times and in the venue, which the game draws by lot. With the recorded guitar the two differ in
+    single notes too, hit or missed, as two runs of one program do.
+  - **The setup's build** with this alone took 27 min 12 s and 27 min 56 s on an i7-7700 with gcc 15, and 31 min 43 s
+    and 33 min 21 s with 1.24.0 ([Performance](details/PERFORMANCE.md#learn--plays-build)).
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

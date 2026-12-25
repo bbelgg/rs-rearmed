@@ -22,8 +22,8 @@ it gives there. Figures from outside the project are marked as such. The other e
 ## Summary
 
 The Mac edition's [measured runs](../../mac/details/PERFORMANCE.md#measured-runs) give CPU by thread, frame times and
-memory. On Linux both games have been measured in one song, on one PC ([a table](#learn--plays-route)). What else has been
-measured:
+memory. On Linux both games have such figures for one song on one PC ([Measured runs](#measured-runs)), and Learn &
+Play's CPU has been measured on another ([its route](#learn--plays-route)). What else has been measured:
 
 - the guitar's delay through the game: through PipeWire, PipeWire's PulseAudio service and exclusive mode, on two
   machines;
@@ -33,9 +33,9 @@ measured:
 |---|---|---|
 | Interface input to output | 22.7 ms | From the interface's input to its output through the game: its Pro Audio profile, the lean input queue, PipeWire at 128 frames ([Audio latency](#audio-latency)). |
 | The game alone | 15.6 ms | Between made-up PipeWire devices, at 128 frames and at 64. |
-| Frame rate | 60 a second, held | In a song, with `RS_FPS=60`. Without it, one frame per refresh of the display. |
-| CPU | Learn & Play 117% of a core, the Mac game 79% | In a song on an Intel Core i7-4790S of 2014. Learn & Play took 159% in 1.24.0 ([both games](#learn--plays-route)). |
-| Memory | 672 MB | Learn & Play, in that song. The Mac game: 663 MB. |
+| Frame rate | 60 a second, 99% of the frames within 18 ms | In a song at `RS_FPS=60`, both games, on an Intel Core i7-4790S ([Measured runs](#measured-runs)). Without it, one frame per refresh of the display. |
+| CPU | Learn & Play 81% of a core, the Mac game 79% | The same runs; 166 and 84% in 1.24.0. Not released. |
+| Memory | Learn & Play 717 MB, the Mac game 778 MB | The same runs; 679 and 667 MB in 1.24.0. |
 | GPU | 36% busy | The Tone Designer at 1920x1080 and 60 fps. 72% at a 150% render scale, 99% at 200% ([Renderer](#renderer)). |
 
 - **Against the Mac edition**: 23.3 ms on Linux on the Pro Audio profile, and 22.9 ms on the Mac, within a
@@ -78,11 +78,39 @@ measured:
 
 ## Measured runs
 
-Not measured yet. No run of the Mac's bench has been made on Linux: a song at pinned settings, three runs of each
-edition, CPU by thread, frame intervals, memory and the GPU ([Mac](../../mac/details/PERFORMANCE.md#measured-runs)). It
-needs `tools/perf` to read a Linux process, and it needs frame times. The program has no log of its own for them. The
-Mac's `RS_GL_FRAMETIMES` is written by the Mac shell and the Mac's OpenGL hooks (`shims/platform/src/rsp_shell.m`,
-`shims/opengl/src/nsgl_hook.m`), which the Linux build doesn't compile.
+**Both games in the same song** (2026-12-25), 1.24.0 and what comes after it (not released). In the song's venue, the
+mean of four runs, with the least and the most in brackets:
+
+| | The Mac game, 1.24.0 | now | Learn & Play, 1.24.0 | with its SSE alone | now |
+|---|---|---|---|---|---|
+| Its own thread | 50.9 (49.8 to 52.0) | 47.3 (46.0 to 48.7) | 83.1 (81.5 to 85.6) | 79.4 (78.2 to 81.0) | **45.7** (44.2 to 47.4) |
+| The sound engine (Wwise) | 6.9 | 6.5 | 38.6 | 15.1 | 11.5 (11.1 to 11.6) |
+| The note detection | 2.7 | 2.7 | 24.5 | 8.6 | 4.3 (4.2 to 4.5) |
+| The driver's thread, and others | 23.3 | 22.1 | 19.3 | 19.4 | 19.1 |
+| **The whole game** | 83.8 (82.1 to 86.5) | 78.6 (76.3 to 80.3) | 165.5 (164.4 to 166.6) | 122.6 (121.2 to 124.9) | **80.7** (79.7 to 83.0) |
+| 99% of the frames within | 17.9 ms | 17.8 ms | 18.3 ms | 17.9 ms | 17.6 ms |
+| The longest frame of the four runs | 22.2 ms | 25.5 ms | 21.2 ms | 27.7 ms | 26.0 ms |
+| The processor's power | 24.2 W | 23.3 W | 29.2 W | 26.7 W | 24.4 W |
+| Memory | 667 MB | 778 MB | 679 MB | 682 MB | 717 MB |
+| The first picture after the start | 0.23 s | 0.23 s | 0.44 s | 0.43 s | 0.37 s |
+| The longest standstill of the start | 0.30 s | 0.26 s | 0.26 s | 0.25 s | 0.19 s |
+
+- The first five rows are in percent of one core of an Intel Core i7-4790S held at 3.2 GHz, a PC of 2014, with its own
+  graphics (HD 4600) and Ubuntu 24.04. gcc 13.
+- One of the game's songs with a made-up guitar, at 800x600 and 60 frames a second (`RS_FPS=60`), from 45 to 85 s into
+  the song. The five programs took turns, in one order twice and twice in the reverse. The graphics chip was 78 to 79%
+  busy in all.
+- **Learn & Play takes half of what it did**, and no more of its own thread than the Mac game, whose code runs as it is.
+  What is behind it: [its route](#learn--plays-route).
+- The largest difference left between the two games is the sound engine: 11.5% of a core against 6.5.
+- In the stretch before, the room and the way into the venue, Learn & Play took 75% now, and 156 to 157 in 1.24.0; the
+  Mac game 71 to 73, and 75 to 77.
+
+No run of the Mac's bench has been made on Linux: a song at pinned settings, three runs of each edition, CPU by thread,
+frame intervals, memory and the GPU ([Mac](../../mac/details/PERFORMANCE.md#measured-runs)). It needs `tools/perf` to
+read a Linux process, and it needs frame times. The program has no log of its own for them: the runs above had a small
+addition that isn't in the repository. The Mac's `RS_GL_FRAMETIMES` is written by the Mac shell and the Mac's OpenGL
+hooks (`shims/platform/src/rsp_shell.m`, `shims/opengl/src/nsgl_hook.m`), which the Linux build doesn't compile.
 
 **Frame pacing**, as the shell does it (`linux/src/shell.c`):
 
@@ -96,8 +124,25 @@ Mac's `RS_GL_FRAMETIMES` is written by the Mac shell and the Mac's OpenGL hooks 
 
 ## Where the CPU goes
 
-Not measured yet: no profiler has been run on the Linux build. Not all that runs here is what runs on the Mac
-edition, and a profile would show it:
+**Learn & Play's own thread in a song**, by a profile of 15 s in the venue with the program of the [last
+column](#measured-runs), in points of a core. Beside it, one of the program with its SSE alone:
+
+| | With the SSE alone | Now |
+|---|---|---|
+| The game's own code and Microsoft's, translated | 49 | 21 |
+| of that, loads and compares with memory: most of it is waiting for the game's data | 23 | 9 |
+| of that, x87 | 9 | 2 |
+| What is native of its engine: the drawing of its meshes 4.1, the walks through its scene 2.8, the rest 0.6 | none | 7.5 |
+| The Direct3D layer, the way into it, its lock, and copies | 16 | 5 |
+| Mesa's driver, and the renderer's library | 9 | 8 |
+| The kernel, imports and the rest | 5 | 4 |
+
+- **The largest cost is still the wait for the game's data**, now spread over hundreds of functions. None of those that
+  are translated takes more than 0.8% of the thread, and the largest native one takes 2.8%.
+- **The next is the driver**, 16% of the thread. Fewer or cheaper calls of OpenGL's would lessen that, not faster code.
+
+The Mac game's own thread has no such table here. Not all that runs here is what runs on the Mac edition, and a profile
+of it would show it:
 
 - **The game's code is the original's**, as built for the Mac. Nothing is translated, and there are no memory-order
   fences. The Mac edition's translated code fences its accesses, except in the functions it relaxes
@@ -1146,30 +1191,8 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
   - What each part took there in 1.24.0: D3DCompiler_42 6 minutes, d3dx9_42 3 and bink2w32 1. Native code is in their
     place now. msvcr100 and msvcp100 took 3.6 more on 2026-12-24, with three jobs. The AppImage has Wine's in their
     place, translated already.
-- **Both games in a song** (2026-12-25): 1.24.0's, and with all that isn't released yet. In percent of one core, at 60
-  frames a second:
-
-  | | Learn & Play, 1.24.0 | now | The Mac game, 1.24.0 | now |
-  |---|---|---|---|---|
-  | **The whole game** | **159** | **117** | **78** | **79** |
-  | Its own thread | 76 | 75 | 46 | 47 |
-  | The sound engine (Wwise) | 39 | 15 | 7 | 7 |
-  | The note detection | 24 | 9 | 3 | 3 |
-  | The graphics driver's thread | 12 | 12 | 13 | 13 |
-  | The rest | 8 | 7 | 9 | 9 |
-  | The processor's power | 29.6 W | 27.7 W | 23.7 W | 23.9 W |
-  | Memory | 680 MB | 672 MB | 664 MB | 663 MB |
-  | 99% of the frames came within | 18.4 ms | 18.1 ms | 17.9 ms | 17.9 ms |
-
-  - An Intel Core i7-4790S of 2014, held at 3.2 GHz, with its HD Graphics 4600 and Ubuntu 24.04; gcc 13. Four runs of
-    each, taking turns, and their means: 45 s of a song, from ten seconds in, at 800x600 without a screen, with a
-    made-up guitar and the sound to nowhere. All have a few lines more that log the frames, which aren't in this
-    repository. The graphics chip was busy for 79% of the time in each.
-  - Runs of one program were up to 6 points apart. So nothing can be said of the smaller differences: the Mac game takes
-    what it took, and so does Learn & Play's own thread.
-  - Learn & Play takes 26% less than it did. That is its sound engine and its note detection.
-  - From the program's start to a title that takes keys Learn & Play took 2.5 s, and 2.8 in 1.24.0.
-- Its guitar delay in a game is not measured.
+- Its guitar delay in a game is not measured. Its frames, memory and CPU beside the Mac game's are under [Measured
+  runs](#measured-runs), with everything below together.
 - **The instructions that do it.** On x86-64 each of the game's SSE instructions ran as four operations in C. Now each
   is the processor's own ([the recompiler's SSE](../../recompiler/README.md#sse)). This change alone, on another PC
   (2026-12-24):
@@ -1203,7 +1226,9 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
     of them ran in the same song, the thread's own time counted for each. The figures are of six runs of 45 s in the
     venue, the middle ones of eight in an earlier series. The standard error is 0.2 to 0.4.
   - gcc 13 where nothing else is said. The new C also compiles in about a fifth less of the processor's time (57 s instead
-    of 69 for three large files), and its translation takes a twelfth more.
+    of 69 for three large files), and its translation takes a twelfth more. With this
+    alone a whole build by the setup's own steps took 27 min 12 s and 27 min 56 s on an Intel Core i7-7700 with gcc 15,
+    where 1.24.0's took 31 min 43 s and 33 min 21 s. What made it a third of that is [below](#learn--plays-build).
   - Tried, and left out, as nothing showed: three registers passed to a function in the processor's own (0.4 points
     more), functions of up to 32 instructions in place instead of 16 (0.0), and the functions that run often put
     together by the compiler (0.3).
@@ -1429,7 +1454,8 @@ of the driver's), `RS_AUDIO_RT=0` (an ordinary audio engine thread, as the origi
 
 ## Opportunities, by expected payoff
 
-Nothing on the CPU has been measured, so the order rests on the latency figures and the code.
+The order rests on the latency figures and the code. Both games' CPU in a song came later ([Measured
+runs](#measured-runs)).
 
 1. **Measured runs on Linux.** `tools/perf` able to read a Linux process, and frame times from the shell or MangoHud.
    Then CPU, frames and memory can be set beside the Mac edition's. What the CPU's opportunities are waits for it.

@@ -10,7 +10,8 @@ The figures come from these machines:
   45, on PipeWire, with a 12-channel USB mixer as its audio interface.
 - **A Steam Deck**, through the same mixer.
 - **The Linux Mint PC**, for PulseAudio: an Intel Core i7-4790S with its HD Graphics 4600, with the Real Tone cable.
-- **An Intel Core i7-4790S** of 2014 with its HD Graphics 4600 and Ubuntu 24.04, for both games' use of the processor.
+- **An Intel Core i7-4790S** of 2014 with its HD Graphics 4600 and Ubuntu 24.04, for what both games take of the
+  processor and of memory, and for their frames.
 - **A Raspberry Pi 5**, for its graphics alone: 64-bit Raspberry Pi OS 12, Mesa 24.2.8.
 
 Another PC, interface or sound system will give other figures.
@@ -25,8 +26,9 @@ Another PC, interface or sound system will give other figures.
 | A Steam Deck | **21.1 ms** | Through the same mixer, with the settings under [A Steam Deck](#a-steam-deck). From the mixer's input to its output, by test clicks, which read about 2 ms more than a guitar does. |
 | Start | 5 s to the title | The Bazzite PC, with the intro screens skipped. 17 s without. |
 | Picture | 36% of the graphics card | The Bazzite PC's Radeon graphics at 1080p and 60 fps, in the Tone Designer. |
-| CPU | the Mac game **79% of a core**, Learn & Play **117%** (not released; 159% in 1.24.0) | In a song at 60 fps, on the Core i7-4790S ([CPU and memory](#cpu-and-memory)). |
-| Memory | 670 MB, either game | The same. |
+| CPU | Learn & Play **81% of a core**, 166% in 1.24.0. The Mac game **79%**, 84% in 1.24.0 (not released) | In a song at 60 fps, on the Core i7-4790S, a PC of 2014 ([CPU and memory](#cpu-and-memory)). |
+| Frame times | 99% of the frames within 18 ms | Both games, in the same runs. |
+| Memory | Learn & Play 717 MB, the Mac game 778 MB | In the same runs. |
 
 ## Audio latency
 
@@ -110,15 +112,20 @@ filtering** in Settings and switches brings the sharper 16x back, for about a fi
 
 ## CPU and memory
 
-**Learn & Play** on x86-64 takes about a quarter less of the processor than in 1.24.0 (not released). Its sound engine and
-its note detection take about a third of what they took. **The Mac game** takes what it did, and less than Learn & Play.
-Both held 60 frames a second in a song on a PC of 2014, on its own graphics at 800x600.
-On another PC, its busiest functions made native took another 10 points of a core off, of 119. After the sign-in it no
-longer stands still for a second, and 1,949 songs are ready in 6 s instead of 12 (not released). [How it was
-measured](details/PERFORMANCE.md#learn--plays-route).
+In a song at 60 frames a second, on the Core i7-4790S at 3.2 GHz (not released):
 
-Not measured yet on Linux: a long run of either game. What is known of where the CPU goes:
-[Where the CPU goes](details/PERFORMANCE.md#where-the-cpu-goes).
+| | 1.24.0 | Now |
+|---|---|---|
+| Learn & Play | 166% of a core, 679 MB | **81%**, 717 MB |
+| The Mac game | 84%, 667 MB | **79%**, 778 MB |
+
+Learn & Play takes half of what it did, and about as much as the Mac game. Its sound engine and its note detection use
+the processor's vector instructions, the game is translated into faster code, and the busiest of its engine is native.
+After the sign-in it no longer stands still for a second, and 1,949 songs are ready in 6 s instead of 12. [How it was
+measured](details/PERFORMANCE.md#measured-runs).
+
+Not measured yet on Linux: a long run of either game, and their use of the processor on arm64. What is known of where
+the CPU goes: [Where the CPU goes](details/PERFORMANCE.md#where-the-cpu-goes).
 
 ## Start-up and first play
 

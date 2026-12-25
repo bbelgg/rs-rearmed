@@ -102,8 +102,8 @@ empties this file. -->
   nothing in the game reaches any more, isn't built either, and the Mac game on arm64 Linux is built without it too. For
   developers, **Build the old online code too** under Advanced builds all of it.
 
-- **Learn & Play on an x86-64 Linux PC needs a third less of the processor.** Its sound and its note detection use the
-  processor's vector instructions, as on arm64, and the rest of the game is translated into faster code.
+- **Learn & Play on an x86-64 Linux PC needs half as much of the processor.** In a song it now takes about as much as the
+  Mac game: 81% of one core on a PC with an Intel Core i7-4790S, and 166% before.
 
 - **The Mac game needs a little less of the processor on Linux.** Its memory is in larger pieces, which the processor
   finds its way in sooner. It takes effect with the next start.
@@ -152,10 +152,6 @@ empties this file. -->
 
 - **Vivid colours on Linux.** The same **HDR** setting has the Mac's **Vivid**: a more saturated picture on a
   wide-colour screen, on a Wayland desktop with colour management.
-
-- **Learn & Play on Linux needs less of the processor for its picture.**
-  In a song the game's main thread is done in about a quarter less time, measured on a PC with an Intel Core i7-4790S.
-  The same **Install Again** brings this.
 
 - **A large song library is ready sooner on Linux.** With 1,949 songs on a PC from 2014, the Mac game had them in 2.3
   seconds instead of 6.3, and Learn & Play in 6.1 instead of 9.

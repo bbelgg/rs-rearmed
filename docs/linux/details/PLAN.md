@@ -153,6 +153,11 @@ What the edition does today. What has not been tested or done is under [Open iss
     look-ups in archives ([Learn & Play design](../../windows/DESIGN.md#libraries)). On x86-64 they take 10 points of a
     core off ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). On arm64 they pass the same tests under qemu-user.
     Nobody has timed them or played with them there.
+  - **The engine's drawing** is native too, on x86-64 and arm64 (not released; [Learn & Play
+    design](../../windows/DESIGN.md#native-drawing)).
+  - **All of it together** takes half of 1.24.0's processor time in a song on x86-64, about as much as the Mac game
+    ([PERFORMANCE](PERFORMANCE.md#measured-runs)). arm64 passes the tests under qemu-user; nobody has played or timed it
+    there.
 - **Both games' memory is on huge pages** where the system has them (not released, [DESIGN](../DESIGN.md#huge-pages)). It
   takes 3 points of a core off the Mac game, for about 100 MB. Not measured on arm64.
 - **arm64, Learn & Play**, a beta (new in 1.24.0): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on

@@ -503,6 +503,9 @@ To do before a release, and after it, with no promise of when:
   - To do: more room at small periods, measured for the delay it may add where the input follows the output's buffer
     (implicit feedback).
   - Until then, the advice at 32 is Lower guitar latency off.
+- **The Vulkan renderer** (being built, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
+  been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). Not yet: HDR,
+  NVIDIA's own driver, arm64 PCs, Steam's overlay, and a player's own evening with it.
 - **Song Stems on Linux** ([Decisions](#decisions)). Its helper and the GPU routes are on
   rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`). What was left on them is in
   [the Log](../LOG.md#log) (2026-12-10).
@@ -613,8 +616,9 @@ reach.
   game needs a few hundred functions, most of them libc's, linked into an ELF program.
 - **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
 - **No Objective-C runtime**: the engine's four functions become native.
-- **OpenGL on Mesa, and no Vulkan backend on either CPU.** Mesa's OpenGL is not going away as Apple's is, and a
-  Vulkan backend would be the Metal core written again. Zink is the way out where a driver lacks the compatibility
+- **OpenGL on Mesa, on both CPUs.** Mesa's OpenGL is not going away as Apple's is. A Vulkan renderer is the Metal core
+  written again. It is being built, and both games can be tried on it ([how it
+  works](../DESIGN.md#the-vulkan-renderer), not released). Zink is the way out where a driver lacks the compatibility
   profile.
 - **CoreAudio's device model as the audio seam**, as the iPhone and iPad app has it (`ios/compat`). So the audio policy
   stays one source for every host.

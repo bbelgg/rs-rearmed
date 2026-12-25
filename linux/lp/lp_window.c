@@ -7,8 +7,12 @@
 // (rs_gfx_create_current), which lp_show fits to the window (letterboxed) with the Linux shell's passes, sharpens,
 // grades and swaps. The context goes between threads as d3d9_ctx_egl.c has it.
 //
-// Its strong definitions replace the D3D9 layer's and win32_user32.c's weak ones: d3d9_platform_context, _resize and
-// _windowed, lp_screen_size and lp_window_style.
+// With the Vulkan renderer (being built; src/renderer.c says when it is chosen) the window has no OpenGL, and the renderer
+// shows each frame in it by itself: what lp_show does is its own then, no context has to be handed between threads, and the
+// wait for the screen comes at the end of Present, outside the device's lock (d3d9_platform_presented).
+//
+// Its strong definitions replace the D3D9 layer's and win32_user32.c's weak ones: d3d9_platform_context, _resize,
+// _windowed and _presented, lp_screen_size and lp_window_style.
 //
 // env, as on the Mac: RS_FULLSCREEN, RS_WINDOW_ANY_SHAPE, RS_METAL_RETINA, RS_METAL_SCALE, RS_FPS, RS_REARMED=0,
 // LP_OFFSCREEN=1 (no window; also the way on without a display), LP_WINDOW_SCRIPT, RS_GL_SNAPSHOT_DIR and
@@ -31,6 +35,7 @@
 #include "rs_gfx.h"
 #include "rsl.h"
 #include "rsl_sdl.h"
+#include "rsl_vk.h"
 #include "rsp_fps.h"
 #include "rsp_scale.h"
 #include "win32_shims.h"
@@ -116,6 +121,7 @@ static const char *g_settle_why;
 static _Atomic int g_pw, g_ph;    // the window's size in pixels, which lp_show draws to
 static _Atomic int g_hidden;      // hidden, minimised or covered
 static _Atomic int g_fast;        // its swaps don't wait for the display
+static _Atomic int g_vk;          // the Vulkan renderer draws, and shows its frames in the window itself
 static _Atomic uint64_t g_period; // ns a refresh
 
 // Any shape (RS_WINDOW_ANY_SHAPE, on unless 0), as lp_window.m: the game draws at its back buffer's shape, and a
@@ -136,6 +142,7 @@ static void set_hidden(int hidden) {
   if (atomic_exchange(&g_hidden, hidden) == hidden) return;
   if (!hidden) atomic_store(&g_fast, 0);  // measured again
   pace();
+  if (atomic_load(&g_vk)) rsl_vk_state(!rsp_fps(), hidden);
   fprintf(stderr, "lp: the window is %s\n", hidden ? "hidden" : "visible");
 }
 
@@ -235,6 +242,7 @@ static void quit(void) {
 // The end of the process with the game's threads still running, as at its ExitProcess (w32_host_exit): the renderer's
 // shader cache is saved, and no library's or DLL's clean-up runs under those threads.
 static void leave(int status) {
+  rsl_renderer_ended();
   rs_gfx_flush_cache(2.0);
   fflush(0);
   w32_input_script_end();
@@ -262,6 +270,7 @@ static int x11_error(void *display) {
 static void x11_lost(void *display, void *arg) {
   (void)display, (void)arg;
   atomic_store(&g_display_lost, 1);
+  if (atomic_load(&g_vk)) rsl_vk_gone();
 }
 static void watch_display(void) {
   static int once;
@@ -409,35 +418,45 @@ typedef struct {
   int cw, ch;  // the content size it has, in points
 } make_ask;
 
+static void script_main(void *p) {  // LP_WINDOW_SCRIPT, once: its seconds count from a window that can be drawn in
+  (void)p;
+  if (!g_nsteps) window_script();
+}
+
 static void make_main(void *p) {
   make_ask *a = p;
   int first = !g_win;
   if (first) {
     const char *title = branded() ? "Rocksmith 2014 Learn & Play Re-ARMed " LP_VERSION : "Rocksmith 2014 Learn & Play";
-    rsl_gl_attributes();
-    SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
     if (retina()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    // (RS_HDR: a window an HDR picture fits in, where there can be one: hdr_window.c)
-    g_win = rsl_hdr_asked() ? rsl_hdr_create_window(title, 640, 360, flags, &g_glctx) : SDL_CreateWindow(title, 640, 360, flags);
+    if (atomic_load(&g_vk) && !(g_win = rsl_vk_window(title, 640, 360, flags))) atomic_store(&g_vk, 0), rsl_renderer_ended();
+    if (!atomic_load(&g_vk)) {
+      rsl_gl_attributes();
+      flags |= SDL_WINDOW_OPENGL;
+      g_win = rsl_hdr_asked() ? rsl_hdr_create_window(title, 640, 360, flags, &g_glctx) : SDL_CreateWindow(title, 640, 360, flags);
+    }
     if (!g_win) {
       fprintf(stderr, "lp: no window: %s\n", SDL_GetError());
       return;
     }
     SDL_SetWindowMinimumSize(g_win, 320, 180);
-    if (!g_glctx) g_glctx = SDL_GL_CreateContext(g_win);
-    if (!g_glctx) {
-      fprintf(stderr, "lp: no OpenGL context: %s\n", SDL_GetError());
-      SDL_DestroyWindow(g_win);
-      g_win = NULL;
-      return;
+    if (!atomic_load(&g_vk)) {
+      if (!g_glctx) g_glctx = SDL_GL_CreateContext(g_win);
+      if (!g_glctx) {
+        fprintf(stderr, "lp: no OpenGL context: %s\n", SDL_GetError());
+        SDL_DestroyWindow(g_win);
+        g_win = NULL;
+        return;
+      }
+      rsl_log_graphics();
+      SDL_GL_MakeCurrent(g_win, NULL);  // the game's thread takes it
     }
-    rsl_log_graphics();
-    SDL_GL_MakeCurrent(g_win, NULL);  // the game's thread takes it
     rsl_place_window(g_win);
     set_refresh();
     watch_display();
     // (the screen saver stays off while the window is open: SDL's default, as the Mac's NoDisplaySleep assertion)
-    window_script();
+    if (!atomic_load(&g_vk)) script_main(NULL);
   }
   g_hwnd = a->hwnd;
   g_bw = a->w;
@@ -445,12 +464,20 @@ static void make_main(void *p) {
   if (a->full) go_full();
   else go_window(1);
   bring_front();
-  if (first) rsl_hdr_start(g_win);
+  if (first && !atomic_load(&g_vk)) rsl_hdr_start(g_win);
   int pw = 0, ph = 0;
   SDL_GetWindowSizeInPixels(g_win, &pw, &ph);
   atomic_store(&g_pw, pw);
   atomic_store(&g_ph, ph);
+  rsl_vk_size(pw, ph);
   SDL_GetWindowSize(g_win, &a->cw, &a->ch);
+}
+
+static void unmake_main(void *p) {  // the Vulkan window it can't be drawn in: make_main makes OpenGL's then
+  (void)p;
+  SDL_DestroyWindow(g_win);
+  g_win = NULL;
+  g_full = g_native = 0;
 }
 
 // RS_FPS: Present keeps the rate (with no window too), and the swap doesn't wait for the display.
@@ -476,6 +503,7 @@ static int take_context(void) {
 }
 
 static void lp_show(void *user, unsigned tex, int w, int h);
+static void vk_presented(void);
 
 rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h) {
   if (any_shape()) lp_game_shape(w, h);  // the game's thread, before its first frame
@@ -487,19 +515,35 @@ rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h) {
   make_ask a = {hwnd, w, h, lp_initial_full(g_force, g_windowed, w, h, dw, dh), 0, 0};
   SDL_RunOnMainThread(make_main, &a, true);
   rs_gfx_context *ctx = NULL;
-  if (g_win && take_context()) {
+  if (g_win && atomic_load(&g_vk)) {
+    ctx = rsl_vk_context(g_win, w, h, vk_presented);
+    if (ctx) {
+      w32_input_script();
+      SDL_RunOnMainThread(script_main, NULL, true);
+      rsl_vk_state(!rsp_fps(), atomic_load(&g_hidden));
+      rsl_renderer_begun();
+      static int said;
+      if (rsl_hdr_asked() && !said++) fprintf(stderr, "lp: HDR: not with the Vulkan renderer; the ordinary picture\n");
+    } else {  // (the log has said why)
+      rsl_renderer_ended();
+      atomic_store(&g_vk, 0);
+      SDL_RunOnMainThread(unmake_main, NULL, true);
+      SDL_RunOnMainThread(make_main, &a, true);
+    }
+  }
+  if (!ctx && g_win && take_context()) {
     w32_input_script();
     if (rsl_hdr_on()) rsl_hdr_gl_start();  // (before the game's first texture)
     ctx = rs_gfx_create_current(w, h, lp_show, NULL);
     if (ctx && !g_wcgl) g_wcgl = rs_gfx_cgl(ctx);
-  } else if (g_win) {
+  } else if (!ctx && g_win) {
     fprintf(stderr, "lp: the window's OpenGL context can't be made current here: %s\n", SDL_GetError());
   }
   if (g_win && !ctx) w32_ctx_park(W32_PARK_BLOCK);  // (the hand-over's, held for it: the offscreen one has its own)
   fprintf(stderr, "lp: window for HWND 0x%x: %s %dx%d points, back buffer %dx%d (desktop %dx%d at %d%%%s): %s\n", hwnd,
           a.full ? "full screen" : "windowed", a.cw, a.ch, w, h, dw, dh, (int)lround(rsp_metal_scale() * 100),
           g_force < 0 ? "" : g_force ? ", RS_FULLSCREEN=1" : ", RS_FULLSCREEN=0",
-          ctx ? "OpenGL window" : "no window context, offscreen");
+          !ctx ? "no window context, offscreen" : atomic_load(&g_vk) ? "Vulkan window" : "OpenGL window");
   return ctx ? ctx : rs_gfx_create_offscreen(w, h);
 }
 
@@ -527,7 +571,23 @@ static void snapshot(void) {
     return;
   }
   snprintf(path, sizeof path, "%s/frame_%06lu.ppm", dir, n);
-  rsl_save_picture(g_win, path);
+  if (atomic_load(&g_vk)) rsl_vk_save_picture(rs_gfx_current(), path);
+  else rsl_save_picture(g_win, path);
+}
+
+// --- Present on the Vulkan renderer ---
+// Inside it, the device locked, the frame on its way: a mod's colour grade for the next one, and a picture
+static void vk_presented(void) {
+  rsl_vk_grade(rs_gfx_current());
+  snapshot();
+}
+
+// At its end, the device let go: the wait for the screen, before the game reads its keys and its clock (vk_window.c). A
+// screen that doesn't give the pace (no one sees the window) leaves it to d3d9_present_wait.
+void d3d9_platform_presented(rs_gfx_context *ctx) {
+  if (!atomic_load(&g_vk) || atomic_load(&g_display_lost)) return;
+  int alone = !rsl_vk_wait(ctx, atomic_load(&g_period));
+  if (atomic_exchange(&g_fast, alone) != alone) pace();
 }
 
 static void lp_show(void *user, unsigned tex, int w, int h) {
@@ -649,6 +709,7 @@ static void event(const SDL_Event *e) {
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
       atomic_store(&g_pw, e->window.data1);
       atomic_store(&g_ph, e->window.data2);
+      rsl_vk_size(e->window.data1, e->window.data2);
       break;
     case SDL_EVENT_WINDOW_RESIZED:
       if (!g_full && !g_native && now_s() >= g_ignore_until) {
@@ -705,11 +766,24 @@ static void event(const SDL_Event *e) {
 }
 
 // --- the main thread ----------------------------------------------------------------------------------------------
+static void *gfx_function(const char *name) { return dlsym(RTLD_DEFAULT, name); }  // (libRSOpenGL is linked)
+
 void lp_window_init(void) {
   // RS_GL_MTENGINE=1 (Adv Display Settings' Multithreaded GL Engine): Mesa's own thread, read as the context is made
   const char *mt = getenv("RS_GL_MTENGINE");
   if (mt && !strcmp(mt, "1")) setenv("mesa_glthread", "true", 0);
   rsl_sdl_tag = "lp:";
+  // The renderer, before the first context is made. (With one in the environment libRSOpenGL has tried it already, as it
+  // was loaded, and the log has why not: it isn't asked again.)
+  char home[4096];
+  lp_host_home(home, sizeof home);
+  const char *env = getenv("RS_GL_BACKEND");
+  if (!strcmp(rsl_renderer(home), "vulkan")) {
+    rsl_renderer_opens();
+    if ((env && *env ? rs_gfx_backend() : rs_gfx_select(RS_GFX_VULKAN)) == RS_GFX_VULKAN && rsl_vk_chosen(gfx_function))
+      atomic_store(&g_vk, 1);
+    else rsl_renderer_ended();
+  }
   // EGL on X11 and Wayland alike, which libRSSystemGL asks for the current context (linux/gl/system_gl.c)
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");  // (stage 3's launcher names Learn & Play's own)

@@ -178,9 +178,11 @@ int main(int argc, char **argv, char **envp) {
            : log_only ? "logs every socket that is not local to the kernel's log, and refuses nothing"
                       : "is on: no socket but a local one (unix, netlink), here and in every program started from here");
   }
-  // The renderer's library on OpenGL (its Metal backend is the Mac's), and the Cg library's cache of program
-  // pairs out of the Mac's ~/Library.
-  setenv("RS_GL_BACKEND", "gl", 1);
+  // The renderer's library on OpenGL (its Metal backend is the Mac's), or on Vulkan for a game in a window where that is
+  // chosen (renderer.c), and the Cg library's cache of program pairs out of the Mac's ~/Library.
+  const char *renderer = run ? rsl_renderer(home) : "gl";
+  setenv("RS_GL_BACKEND", renderer, 1);
+  if (!strcmp(renderer, "vulkan")) rsl_renderer_opens();  // (the renderer's library opens it as it is loaded, with the image)
   setenv_default("RS_CG_PAIR_CACHE", "0");
   // The time zone by its file's name, where the environment has none: glibc then keeps what it read, where it would look
   // at the file again (a system call, through the filter) at each localtime and mktime. The song list makes several for
@@ -259,6 +261,7 @@ int main(int argc, char **argv, char **envp) {
 #endif
     rsl_shell_options opt = {run, width, height, frames, survey, picture, picture_frame, picture_every, keys};
     int status = rsl_shell_run(&opt);
+    rsl_renderer_ended();
     if (count) rsl_report_calls(stdout);
     fflush(NULL);
     _exit(status);

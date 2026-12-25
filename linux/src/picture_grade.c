@@ -45,6 +45,15 @@ int rs_picture_grade(const float *cube, int size) {
   return 0;
 }
 
+int rsl_picture_grade_take(float **cube, int *size) {
+  pthread_mutex_lock(&g_lock);
+  int changed = g_pending_new;
+  *cube = g_pending, *size = g_pending_size;
+  g_pending = NULL, g_pending_new = 0;
+  pthread_mutex_unlock(&g_lock);
+  return changed;
+}
+
 // --- on the frame's thread, with the context current ---
 static int g_ready = -1;  // the program: -1 not made yet, 0 not to be had, 1 there
 static GLuint g_program, g_cube_tex;

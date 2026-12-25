@@ -244,7 +244,8 @@ int main(int argc, char **argv) {
     const char *corpus_dir = 0;
     for (int k = 1; k < argc; k++)
         if (!strcmp(argv[k], "--corpus") && k + 1 < argc) corpus_dir = argv[++k];
-    printf("backend %s\n", rs_gfx_backend() == RS_GFX_METAL ? "metal" : "gl");
+    static const char *const backends[] = {"gl", "metal", "vulkan"};
+    printf("backend %s\n", backends[rs_gfx_backend()]);
     if (rc32_mem_init()) return 1;
     uint32_t stack = rc32_alloc(1 << 20);
     c->r[4] = stack + (1 << 20) - 64;
@@ -504,11 +505,11 @@ int main(int argc, char **argv) {
     // allows after the plain lock), a DISCARD, a NOOVERWRITE; and each draw's upload goes the way its
     // locks allow (unsynchronized, or glBufferSubData from a plain lock until a DISCARD), with
     // glBufferSubData always where the layer says so (LP_D3D9_UNSYNC=0, Mesa's own thread), and none
-    // at the draws with LP_D3D9_EAGER=1 (d3d9_resource.c).
+    // at the draws with LP_D3D9_EAGER=1, nor on Vulkan, which reads the guest copy itself (d3d9_resource.c).
     {
 #ifdef __linux__
         const char *unsync_env = getenv("LP_D3D9_UNSYNC"), *eager_env = getenv("LP_D3D9_EAGER");
-        int unsync = d3d9_buffer_unsync(), lazy = !(eager_env && *eager_env == '1');
+        int unsync = d3d9_buffer_unsync(), lazy = !(eager_env && *eager_env == '1') && rs_gfx_backend() == RS_GFX_GL;
         if (unsync_env && *unsync_env == '0') check(!unsync, "LP_D3D9_UNSYNC=0: uploads with glBufferSubData");
         if (unsync_env && *unsync_env == '1') check(unsync, "LP_D3D9_UNSYNC=1: uploads unsynchronized");
         printf("dynamic buffers' uploads at draws: %s\n", unsync ? "unsynchronized" : "with glBufferSubData");
@@ -822,6 +823,9 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
         d3d9_dev_lock(b->dev);
         d3d9_buffer_fill(b, 64, quad, 64, 0, 0, 64);
 #ifdef __linux__
+        if (!b->shared)  // (Vulkan reads the guest's copy: nothing is ever aside)
+#endif
+#ifdef __linux__
         b->aside_lo = 0, b->aside_hi = ROOM;  // (so that a lock brings all of it back)
 #endif
         d3d9_dev_unlock(b->dev);
@@ -873,7 +877,7 @@ static void owed(uint32_t dev, uint32_t rts) {
     SENT();
 #ifdef __linux__
     const char *f = getenv("LP_D3D9_FILL"), *e = getenv("LP_D3D9_EAGER");
-    int owing = !(f && (*f == '0' || *f == 'a')) && !(e && *e == '1');
+    int owing = !(f && (*f == '0' || *f == 'a')) && !(e && *e == '1') && !b->shared;  // (Vulkan reads the guest's copy)
     check(took == owing, "written again: %s", owing ? "what draws read goes" : "all of it goes");
     uint64_t bytes = d3d9_buffer_uploads[0][1] + d3d9_buffer_uploads[1][1];
 #endif

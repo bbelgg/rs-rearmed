@@ -4,16 +4,24 @@
 #pragma once
 #include <OpenGL/CGLTypes.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef enum { RS_GFX_GL = 0, RS_GFX_METAL = 1 } rs_gfx_backend_t;
+typedef enum { RS_GFX_GL = 0, RS_GFX_METAL = 1, RS_GFX_VULKAN = 2 } rs_gfx_backend_t;
 
-// RS_GL_BACKEND=gl|metal, read once when libRSOpenGL loads (default metal; on Linux, which has no Metal, gl).
+// RS_GL_BACKEND=gl|metal|vulkan, read once when libRSOpenGL loads (default metal; on Linux, which has no Metal, gl).
+// Vulkan is Linux's alone: a library of its own (src/vk/), opened only when it is asked for. Without it, or without a
+// graphics card it can use, the backend is gl, and the log has a line that says why.
 rs_gfx_backend_t rs_gfx_backend(void);
+#ifdef __linux__
+// The choice made again, by a program that reads its settings after libRSOpenGL has loaded: only while no context has
+// been made. Returns the backend in force from then on (gl when Vulkan is asked for and can't be had).
+rs_gfx_backend_t rs_gfx_select(rs_gfx_backend_t backend);
+#endif
 
 typedef struct rs_gfx_context rs_gfx_context;
 
@@ -27,13 +35,65 @@ rs_gfx_context *rs_gfx_create_layer(void *layer, int w, int h);
 // libRSSystemGL answers as a foreign one). Its default framebuffer is w x h RGBA8 with depth 24 / stencil 8, its
 // colour a texture, and present calls `show` with the context current, the texture and its size, in place of a flush,
 // for the caller to draw it into the window and swap. Current on return. Destroying it leaves the caller's context as
-// it is, current. NULL on Metal, or with no context current.
+// it is, current. NULL on Metal, or with no context current. With Vulkan chosen the backend becomes gl here, with a line
+// in the log: this window is OpenGL's, and Vulkan's is rs_gfx_create_window's.
 rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void *user, unsigned tex, int w, int h), void *user);
 // Such a context's caller draws its frame into a texture of its own (Learn & Play's Direct3D 9 back buffer), TEX of w x h
 // with nothing in it yet, and that into the default framebuffer at present: with HDR on (RS_HDR; libRSSystemGL's
 // rs_system_gl_hdr) TEX and the default framebuffer hold half floats, values above 1 among them. Multisampling goes by
 // it too, in an offscreen context as well: TEX's samples don't wait for a clear (linux/gl/picture_gl.c, fill_twin).
 void rs_gfx_back_texture(rs_gfx_context *ctx, unsigned tex, int w, int h);
+
+// --- A window the renderer shows its frames in itself: Vulkan's way. OpenGL has rs_gfx_create_current.
+// What the renderer asks of the program's window (SDL's calls stay in the program), on the thread that calls the renderer.
+typedef struct {
+    void *user;  // the window's: a second context with the same one shows in the same window
+    // the instance extensions a surface on it needs (VK_KHR_surface, ...); NULL: none to be had
+    const char *const *(*extensions)(void *user, unsigned *n);
+    // a new surface (VkSurfaceKHR) of INSTANCE (VkInstance) on it; 0: not now
+    int (*surface)(void *user, void *instance, uint64_t *surface);
+    void (*size)(void *user, int *w, int *h);  // its size in pixels; 0 x 0 while it has none
+    // or NULL: a frame is done, shown or not, on the thread that presents: the place for a picture (rs_gfx_read_shown)
+    void (*presented)(void *user);
+} rs_gfx_window;
+// A context whose frames are shown in WIN. Framebuffer 0 is W x H, and present fits it into the window, whatever size
+// that has by then: with the render scale's filters, black bars where the shape is another, and RS_METAL_SHARPEN.
+// Current on return. NULL when it can't be had: the log has one line that says why, and the backend is gl from then on,
+// for the program to make its window again. NULL on OpenGL and Metal.
+rs_gfx_context *rs_gfx_create_window(const rs_gfx_window *win, int w, int h);
+// How its frames are shown from the next one on, from any thread. VSYNC: each waits for the screen's refresh, else the
+// newest is shown. HIDDEN: no one can see the window: frames are drawn and not handed to the desktop, which may hold
+// the caller until the window is seen again.
+void rs_gfx_window_state(rs_gfx_context *ctx, int vsync, int hidden);
+// The game's picture is done, before anything that is drawn over it at the window's own size (the mods' overlay): from
+// here to the end of the frame framebuffer 0 is W x H, with the picture scaled to it and sharpened. (A frame without
+// this call is fitted and sharpened as it is presented.)
+void rs_gfx_scene_end(rs_gfx_context *ctx, int w, int h);
+// A present of the texture TEX (GL_TEXTURE_2D, one level, a colour format) in place of framebuffer 0, for a caller that
+// has its picture in one: nothing is copied. TOP_DOWN: its first row is the picture's top, as Direct3D has it, and not
+// the bottom. 0: nothing done (another kind of texture, a frame rs_gfx_scene_end was called for, OpenGL's window): the
+// caller draws it into framebuffer 0 and calls rs_gfx_present.
+int rs_gfx_present_texture(rs_gfx_context *ctx, unsigned tex, int top_down);
+// A colour grade over all of the frame, as rs_picture_grade has it (linux/src/picture_grade.c): SIZE cubed RGBA floats,
+// red fastest; NULL takes it away. On the thread that presents, before the present it is for. 0, or -1.
+int rs_gfx_grade(rs_gfx_context *ctx, const float *cube, int size);
+// The frame presented last, as shown: rows from the top, 3 bytes a pixel, for the caller to free; NULL: none. On the
+// thread that presents, before it draws the next frame.
+unsigned char *rs_gfx_read_shown(rs_gfx_context *ctx, int *w, int *h);
+
+typedef struct {
+    uint64_t sent, seen;  // the number of the frame handed to the desktop last, and of the last one known to be shown
+    uint64_t seen_at;     // when that one came on the screen (CLOCK_MONOTONIC, ns); 0: before this call, so not known
+    int told;             // the driver tells when a frame is on the screen (VK_KHR_present_wait); else SEEN is what the
+                          // graphics card has finished
+    int stalled;          // the desktop takes no frames: the window can't be seen
+} rs_gfx_screen;
+// The wait for the screen: after a present, on its thread, before the game begins its next frame, so that what the game
+// reads then, its keys and its clock, is as new as it can be; and outside any lock of the caller's. Until the frame
+// presented last is on the screen (BEHIND 0), or the one before it (1: the processor and the graphics card have a refresh
+// each), or the one before that (2: and one to spare, for a PC that is late now and then); at most LIMIT_NS. OUT may be
+// NULL.
+void rs_gfx_wait(rs_gfx_context *ctx, int behind, uint64_t limit_ns, rs_gfx_screen *out);
 #endif
 void rs_gfx_destroy(rs_gfx_context *ctx);
 
@@ -98,6 +158,15 @@ double rs_gfx_warm_line(char *buf, size_t n, int done, int total, double prev);
 int rs_gfx_flush_cache(double max_seconds);
 // The CGLContextObj the game and CGL calls see: the real one on GL, a token on Metal.
 CGLContextObj rs_gfx_cgl(rs_gfx_context *ctx);
+
+#ifdef __linux__
+// The contents of a GL buffer of the current context stay in the caller's own memory, all SIZE bytes of it at MEM: a draw
+// reads them there, as they are when it is issued. After writing there the caller says so before a draw reads it, by
+// glBufferSubData of those very bytes (its data is MEM + its offset), which then copies nothing. It stays so until the
+// buffer is deleted or gets another size; glBufferData with no data and the same size leaves it so.
+// 1: taken (Vulkan). 0: the buffer is as it was, and GL's calls copy as ever (OpenGL).
+int rs_gfx_buffer_memory(unsigned buffer, const void *mem, size_t size);
+#endif
 
 // The program glUseProgram last bound in the calling thread's current context
 // (0 for none), tracked by libRSOpenGL's wrappers on both backends, so no GL

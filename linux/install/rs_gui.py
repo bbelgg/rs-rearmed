@@ -302,7 +302,7 @@ class SettingsPage(Gtk.Dialog):
         value = values.get(o.key, "")
         there = rs_settings.available(o, self.lp)
         text = rs_settings.brief(o, self.lp) + ("" if there else " " + rs_settings.SOON)
-        tip = "%s in %s" % (o.key, rs_settings.options_file(self.home))
+        tip = rs_settings.where(o, self.home)
         more = rs_settings.detail(o, self.lp)
         info = self.info(more, tip) if more != rs_settings.brief(o, self.lp) else None
         kind = rs_settings.kind(o, self.lp)

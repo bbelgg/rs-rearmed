@@ -118,7 +118,7 @@ SUITES = {
                       " && {py} linux/install/test_rs_mods.py"
                       " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
                       " && {py} linux/install/test_rs_gui.py && {py} linux/install/test_mac_build_linux.py"
-                      " && {py} linux/install/test_rs_mac.py"),
+                      " && {py} linux/install/test_rs_mac.py && {py} linux/install/test_rs_shaders.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
@@ -127,7 +127,8 @@ RECOMP = ("hooks", "inner64", "inner32", "hand32", "spill32", "x87", "sse", "dro
 # How the Linux edition's build and game run are made: on x86-64 Linux, where neither scope.py nor check.py goes.
 LINUX_BUILD = ("the AppImage's make check, which links both games' programs, on x86-64 Linux (tools/release/linux.sh, "
                "the Release workflow's Linux job, or the Tests workflow's for a push's last commit); by hand, with a "
-               "graphics driver, make -C linux check-gl, check-d3d9 and lp-check")
+               "graphics driver, make -C linux check-gl, check-d3d9 and lp-check, and check-vulkan for the Vulkan "
+               "renderer, which no AppImage has yet")
 LINUX_RUN = ("an unattended run on x86-64 Linux of each game the change reaches, Learn & Play for win-x86/ and "
              "linux/lp/ (docs/linux/TESTING.md, Unattended runs)")
 # And the arm64 build's and its run's: the arm64 AppImage's make check has no game, so the checks that need one are by
@@ -221,13 +222,17 @@ RULES = {
     "linux/install/test_rs_mac.py": rule(suites=["linux"]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
+    # (a recording of a game's OpenGL calls drawn again, a developer's tool: make -C linux glreplay)
+    "linux/gl/test/": rule(build=[LINUX], suites=["linux"]),
+    "linux/gl/gen_glrec.py": rule(build=[LINUX], suites=["linux"]),
     # (and the 64-bit runtime's, which arm64's make check alone builds)
     "linux/test/rt64_test.c": rule(build=[LINUX_ARM64]),
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "video_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "test_downloads.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
-                 "install/test_lp_build_linux.py", "install/test_rs_gui.py", "install/test_rs_mods.py")},
+                 "install/test_lp_build_linux.py", "install/test_rs_gui.py", "install/test_rs_mods.py",
+                 "install/test_rs_shaders.py", "record_pipelines.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
@@ -403,12 +408,23 @@ RULES = {
     "tools/targets/names/overrides/win32.list": rule(LP_GAME, build=LP_GAME, run=LP_GAME,
                                                      suites=["targets", "lp.install"]),
     "tools/metal/": rule(BOTH, run=BOTH, suites=["ct.msl", "lp.shaders"]),
+    "tools/metal/extract_scaleform.py": rule(BOTH, build=[LINUX], run=BOTH, suites=["ct.msl", "lp.shaders", "linux"]),
     "shims/opengl/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.opengl", "ct.msl", "lp.d3d9"]),
     # (Linux's libRSOpenGL: the OpenGL backend and its generated tables, without Metal; its offscreen test)
     **{"shims/opengl/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.opengl", "ct.msl", "lp.d3d9"])
        for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h", "src/rs_scene.c", "src/rs_scene.h", "src/rs_tex_who.h",
                  "src/rs_hash.h", "src/rsmtl_gfx.h", "tools/gen-gl-api.py", "tools/gen-gl-enums.py",
                  "game-gl-imports.txt", "extra-gl-imports.txt", "test/gfx_offscreen_test.c")},
+    # (the Vulkan renderer, being built and in no release: make -C linux check-vulkan, by hand, which no other build
+    # stands in for; the header libRSOpenGL includes on Linux; what of the Metal core the renderer compiles too, as C)
+    "shims/opengl/src/vk/": rule(build=[LINUX], suites=["linux"]),
+    "shims/opengl/src/vk/rsvk.h": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
+    **{"shims/opengl/src/metal/" + f: rule(BOTH, build=ALL, run=BOTH, suites=["ct.opengl", "ct.msl", "lp.d3d9"])
+       for f in ("mtl_state.m", "mtl_extras.m", "mtl_texlog.m")},
+    **{"shims/opengl/test/" + f: rule(build=[LINUX], suites=["linux"])
+       for f in ("vk_poor.c", "vk_poor_card.c", "vk_select_test.c", "vk_trouble_test.c", "vk_window_test.c")},
+    "shims/opengl/test/metal_core_test.c": rule(BOTH, build=ALL, run=BOTH,
+                                                suites=["ct.opengl", "ct.msl", "lp.d3d9", "linux"]),
     # (the context over a window's own, which Learn & Play's window on Linux makes: make -C linux check-gl's alone)
     "shims/opengl/test/gfx_current_test.c": rule(build=[LINUX], suites=["linux"]),
     "shims/coreaudio/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.audio", "lp.audio"]),
@@ -430,6 +446,8 @@ RULES = {
     # (the mathematics of an HDR picture: Linux's so far, whose make check-hdr runs its test too)
     "shims/platform/include/rsp_hdr.h": rule([LINUX], build=[LINUX], run=[LINUX], suites=["ct.platform", "linux"]),
     "shims/platform/test/rsp_hdr_test.c": rule(build=[LINUX], suites=["ct.platform", "linux"]),
+    # (the overlay's test, which the Vulkan renderer's checks run too)
+    "shims/platform/test/rsp_overlay_test.c": rule(BOTH, build=ALL, run=BOTH, suites=["ct.platform", "linux"]),
     # (rs_overlay.h and rs_render.h are a mod's headers: the hooks tests compile with them)
     "shims/include/": rule(ALL, build=ALL, run=ALL, suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
     "shims/include/interpose.h": rule(BOTH, build=BOTH, run=BOTH,
@@ -461,7 +479,9 @@ RULES = {
     # (and the Mac game's two: what Linux's program builds of them, linux/Makefile: Cg whole, the AES and the online
     # stub of the game libraries, and the tests its make check runs)
     "shims/cg/src/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.cg"]),
-    "shims/cg/tests/render_test.c": rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.cg"]),
+    **{"shims/cg/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.cg", "linux"])
+       # (the last two: what takes the games' shaders out of their files for Linux's Vulkan renderer, and Metal's corpus)
+       for f in ("tests/render_test.c", "tests/corpus_load.c", "tools/extract_corpus.py")},
     **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game"])
        for f in ("include/rs_names.h", "include/rs_online.h", "src/crypto_game.c", "src/online_stub.cpp")},
     # (and Learn & Play's encryption is the Mac app's source too: win-x86/shims/win32_crypto.c)
@@ -514,6 +534,8 @@ RULES = {
     "win-x86/crt/wine/lp_crt.c": rule(build=[LINUX], suites=["lp.crt"]),
     "win-x86/crt/tests/": rule(build=[LINUX], suites=["lp.crt"]),
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
+    **{"win-x86/shaders/" + f: rule([LP], build=[LINUX], run=[LP], suites=["lp.shaders", "linux"])
+       for f in ("lp_shaders.c", "programs.tsv")},
     "win-x86/shims/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.shims"]),
     # (the audio layer: make -C linux check-lp-audio builds it, on the Linux edition's sound (linux/lp/lp_audio.c), and
     # runs its test, win-x86/shims/audio/tests/test_audio.c, with no sound system and on a made-up one. Its host on

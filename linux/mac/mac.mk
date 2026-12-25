@@ -102,7 +102,7 @@ $(OUT)/native/game_%.o: $(GAME)/src/%.cpp $(GAME)/src/efd_internal.h $(GAME)/inc
 	@mkdir -p $(OUT)/native
 	$(CXX) -std=c++17 -O2 -g -fPIE -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -Wno-invalid-offsetof \
 	    -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(GAME)/include -I../shims/include -c -o $@ $<
-MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/src/video.o $(OUT)/native/mods.o \
+MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/src/video.o $(OUT)/src/renderer.o $(OUT)/native/mods.o \
     $(OUT)/native/native_common.o $(LAYER_OBJ) $(SHELL_OBJ) $(OUT)/native/netguard.o $(OUT)/native/compat.o $(RT64_OBJ) \
     $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_mods.o $(OUT)/native/rc_file.o \
     $(ASSET_OBJ) $(OUT)/native/rc_target.o $(OUT)/native/rc_ov.o $(MAC_OV_OBJ)

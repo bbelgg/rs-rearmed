@@ -1,10 +1,11 @@
-// Metal core tests: one GL call sequence per case, run through an rs_gfx
+// Metal core tests, and on Linux the Vulkan core's: one GL call sequence per case, run through an rs_gfx
 // offscreen context on the backend RS_GL_BACKEND selects, with its own checks.
 //
 //   metal_core_test <case> [--dump FILE]   run on the current backend; FILE gets
 //                                          the case's pixels (and other dumps)
-//   metal_core_test --compare <case>       run <case> on gl and on metal (child
-//                                          processes) and compare the dumps
+//   metal_core_test --compare <case>       run <case> on gl and on metal (vulkan on
+//                                          Linux), child processes, and compare the
+//                                          dumps
 //   metal_core_test --list                 case names
 //
 // Output ends with "N passed, M failed". Geometry sits on pixel boundaries (or
@@ -33,6 +34,12 @@
 extern char **environ;
 
 enum { W = 64, H = 64 };
+
+#ifdef __linux__
+static const char kCore[] = "vulkan";  // the core beside OpenGL that this system's libRSOpenGL has
+#else
+static const char kCore[] = "metal";
+#endif
 
 static int passed, failed;
 static const char *g_backend;
@@ -1242,6 +1249,517 @@ static void case_mipmaps(void) {
     glok("mipmaps");
 }
 
+#ifdef __linux__
+// GL_TEXTURE_LOD_BIAS as the Mac game sets it, no round number, and others: between a black level and a white one, where a
+// bias a little off shows. (Linux's alone for now: not tried on a Mac.)
+static void case_lod_bias(void) {
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    GLuint p = program(kVStex, kFStex, "pos", "tc", NULL);
+    glUniform1i(glGetUniformLocation(p, "tex"), 0);
+    static const struct {
+        float bias;
+        int grey;
+    } t[] = {{0, 0}, {-0.26f, 66}, {0.37f, 94}, {-1.6f, 102}};
+    static unsigned char lv[64 * 64 * 4];
+    for (int i = 0; i < 4; i++) {
+        GLuint tex;
+        glGenTextures(1, &tex);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        for (int l = 0, s = 64; s >= 1; l++, s /= 2) {  // black, white, black, ...
+            memset(lv, l & 1 ? 255 : 0, sizeof lv);
+            glTexImage2D(GL_TEXTURE_2D, l, GL_RGB, s, s, 0, GL_RGBA, GL_UNSIGNED_BYTE, lv);
+        }
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, t[i].bias);
+        draw_tex_rect(i * 16, 0, i * 16 + 16, 16);  // 4 texels a pixel: level 2 and the bias
+    }
+    snap();
+    for (int i = 0; i < 4; i++)
+        check_px(i * 16 + 8, 8, t[i].grey, t[i].grey, t[i].grey, 255, "LOD bias");
+    glok("lod bias");
+}
+#endif
+
+#ifdef __linux__
+// A shader that is no GLSL. A renderer may find out after the link has said yes (Vulkan's and Metal's do): the program then
+// draws nothing, says so afterwards, and leaves the next one alone. (Linux's alone for now, as above.)
+static void case_bad_shader(void) {
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    GLuint good = program(kVS, kFScolor, "pos", NULL);
+    uniform4(good, "color", 0, 0, 1, 1);
+    static const char *const fs = "#version 120\nvoid main() { gl_FragColor = no_such_thing; }\n";
+    GLuint bad = glCreateProgram(), v = shader(GL_VERTEX_SHADER, kVS), f = glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(f, 1, &fs, NULL);
+    glCompileShader(f);
+    glAttachShader(bad, v);
+    glAttachShader(bad, f);
+    glBindAttribLocation(bad, 0, "pos");
+    glLinkProgram(bad);
+    glUseProgram(bad);  // (OpenGL refuses, and the good one stays: it draws the background)
+    draw_rect(0, 0, 32, 64);
+    GLint linked = 1;
+    glGetProgramiv(bad, GL_LINK_STATUS, &linked);
+    check(!linked, "a shader that is no GLSL: the program says so after its first draw");
+    while (glGetError())
+        ;
+    glUseProgram(good);
+    uniform4(good, "color", 0, 1, 0, 1);
+    draw_rect(32, 0, 64, 64);
+    snap();
+    check_px(16, 32, 0, 0, 255, 255, "it draws nothing");
+    check_px(48, 32, 0, 255, 0, 255, "the next program draws");
+    glok("bad shader");
+}
+#endif
+
+#ifdef __linux__
+// Depth and stencil of a renderbuffer, read back in the frame that clears and draws them, and in later ones that add to them.
+// (A renderer may keep them in a form nobody can read until somebody asks. Linux's alone for now, as above.)
+static void case_depth_read(void) {
+    GLuint color, ds;
+    make_fbo(&color, &ds, W, H);
+    GLuint p = program(kVSz, kFScolor, "pos", NULL);
+    uniform4(p, "color", 0, 1, 0, 1);
+    glClearColor(0, 0, 0, 1);
+    glClearDepth(0.75);
+    glClearStencil(7);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    static const float z[3] = {-0.5f, 0.0f, 0.25f};
+    for (int i = 0; i < 3; i++) {
+        float r[8], v[12], d[4] = {0};
+        unsigned char st = 0;
+        rect(r, i * 16, 0, i * 16 + 16, 64);
+        for (int k = 0; k < 4; k++) {
+            v[k * 3] = r[k * 2];
+            v[k * 3 + 1] = r[k * 2 + 1];
+            v[k * 3 + 2] = z[i];
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, v);
+        glEnableVertexAttribArray(0);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        for (int k = 0; k < 4; k++)
+            glReadPixels(k * 16 + 8, 8, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, d + k);
+        glReadPixels(60, 60, 1, 1, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, &st);
+        for (int k = 0; k < 4; k++) {
+            float want = k <= i ? z[k] * 0.5f + 0.5f : 0.75f;
+            check(fabsf(d[k] - want) < 0.001f, "frame %d, depth %d: %.3f, not %.3f", i, k, want, d[k]);
+        }
+        check(st == 7, "frame %d, stencil: 7, not %d", i, st);
+        glFlush();
+    }
+    glDisable(GL_DEPTH_TEST);
+    snap();
+    check_px(40, 32, 0, 255, 0, 255, "drawn");
+    check_px(56, 32, 0, 0, 0, 255, "not drawn");
+    glok("depth read");
+}
+#endif
+
+#ifdef __linux__
+// What a renderer may spare itself, as a chip that draws in tiles wants it told (the Vulkan core: vk_rules.c). Each of these
+// comes out wrong where it spares too much. (Linux's alone for now, as above.)
+static GLuint small_fbo(GLuint *tex) {  // 16 x 16, colour alone, left bound
+    GLuint f;
+    *tex = texture_rgba(16, 16, NULL, GL_NEAREST);
+    glGenFramebuffers(1, &f);
+    glBindFramebuffer(GL_FRAMEBUFFER, f);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *tex, 0);
+    return f;
+}
+
+static void color_of(GLuint p, float r, float g, float b, float a) {
+    glUseProgram(p);
+    uniform4(p, "color", r, g, b, a);
+}
+
+static void strip(float l, float b, float r, float t) {  // attribute 0
+    const float v[8] = {l, b, r, b, l, t, r, t};
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof v, v, GL_STREAM_DRAW);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+// A second pass over pictures that have something in them: some of its draws cover everything, and others only look like it
+static void case_covering(void) {
+    enum { N = 16 };
+    static const char vsm[] = "#version 120\nuniform vec4 m[5];\nuniform vec4 fix;\nattribute vec4 p;\nvoid main() {\n"
+                              "  const vec4 k1 = vec4(1.0, -1.0, 0.0, 5e-1);  // half\n"
+                              "  vec4 o0 = vec4(0.0, 0.0, 0.0, 1.0);\n  vec4 r[2];\n"
+                              "  o0.x = (vec4(dot(p, m[1]))).x;\n  o0.y = (vec4(dot(p, m[int(2.0)]))).y;\n"
+                              "  r[1] = (p).zzzz * m[3] + (-k1.zzzz);\n  o0.z = r[1].z;\n"
+                              "  gl_Position = o0;\n  gl_Position.x = o0.x + fix.x * o0.w;\n"
+                              "  gl_Position.y = fix.y * o0.w - o0.y / k1.x;\n}\n",
+                      fsd[] = "#version 120\nuniform vec4 color;\nvoid main() {\n"
+                              "  if (gl_FragCoord.x < 8.0) discard;\n  gl_FragColor = color;\n}\n";
+    GLuint tex[N], fbo[N];
+    GLuint plain = program(kVS, kFScolor, "pos", NULL), leaves = program(kVS, fsd, "pos", NULL),
+           moved = program(vsm, kFScolor, "p", NULL), show = program(kVStex, kFStex, "pos", "tc", NULL);
+    glGenBuffers(1, &g_vbo);
+    glEnableVertexAttribArray(0);
+    glViewport(0, 0, 16, 16);
+    for (int i = 0; i < N; i++) {
+        fbo[i] = small_fbo(&tex[i]);
+        glClearColor(0, 0, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        color_of(plain, 1, 0, 0, 1);
+        strip(0.75f, -1, 1, 1);  // the last two columns
+    }
+    for (int i = 0; i < N; i++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo[i]);
+        GLuint p = i == 9 ? leaves : i == 12 || i == 13 ? moved : plain;
+        color_of(p, 0, 1, 0, 0.25f);
+        const float one = i == 13 ? 0.5f : 1;  // (of x alone, after a draw with the same program that covers all)
+        if (p == moved) {
+            const float m[20] = {9, 9, 9, 9, one, 0, 0, -0.125f, 0, 1, 0, 0.125f, 0, 0, 1, 0, 9, 9, 9, 9};
+            glUniform4fv(glGetUniformLocation(p, "m"), 5, m);
+            uniform4(p, "fix", 0.125f, 0.125f, 2, -1);
+        }
+        static const float tri[12] = {-1, -1, 1, 1, 1, -1, 1, 1, -1, -1, -1, 1}, half[12] = {-1, -1, 1, 1, 1, -1, 1, -1, -1, -1, 1, 1},
+                           fan[8] = {-1, -1, 1, -1, 1, 1, -1, 1}, large[6] = {-1, -1, 3, -1, -1, 3};
+        const float *v = i == 1 ? tri : i == 2 ? fan : i == 3 ? large : i == 14 ? half : NULL;
+        if (i == 5) {
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(0, 0, 16, 15);
+        }
+        if (i == 6)
+            glColorMask(GL_TRUE, GL_TRUE, GL_FALSE, GL_TRUE);
+        if (i == 7) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE);
+        }
+        if (i == 8) {
+            glEnable(GL_ALPHA_TEST);
+            glAlphaFunc(GL_GREATER, 0.5f);
+        }
+        if (i == 10 || i == 11) {
+            glEnable(GL_CULL_FACE);
+            glCullFace(i == 10 ? GL_FRONT : GL_BACK);  // (a strip from the left is counter-clockwise: the front)
+        }
+        if (v) {
+            glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+            glBufferData(GL_ARRAY_BUFFER, 48, v == tri || v == half ? v : NULL, GL_STREAM_DRAW);
+            if (v == fan || v == large)
+                glBufferSubData(GL_ARRAY_BUFFER, 0, v == fan ? sizeof fan : sizeof large, v);
+            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
+            glDrawArrays(v == fan ? GL_TRIANGLE_FAN : GL_TRIANGLES, 0, v == fan ? 4 : v == large ? 3 : 6);
+        } else if (i == 15) {  // behind everything
+            GLuint far = program(kVSz, kFScolor, "pos", NULL);
+            const float z[12] = {-1, -1, 2, 1, -1, 2, -1, 1, 2, 1, 1, 2};
+            color_of(far, 0, 1, 0, 1);
+            glBufferData(GL_ARRAY_BUFFER, sizeof z, z, GL_STREAM_DRAW);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, 0);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        } else {
+            strip(-1, -1, i == 4 ? 0.875f : 1, 1);
+        }
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_BLEND);
+        glDisable(GL_ALPHA_TEST);
+        glDisable(GL_CULL_FACE);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, W, H);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(show);
+    glUniform1i(glGetUniformLocation(show, "tex"), 0);
+    for (int i = 0; i < N; i++) {
+        glBindTexture(GL_TEXTURE_2D, tex[i]);
+        draw_tex_rect(i % 4 * 16, i / 4 * 16, i % 4 * 16 + 16, i / 4 * 16 + 16);
+    }
+    snap();
+    for (int i = 0; i < N; i++) {
+        static const char *const what[N] = {"a strip", "two triangles", "a fan", "one large triangle", "a column short", "a scissor",
+                                            "a colour left out", "blended", "the alpha test", "discard", "the front culled",
+                                            "the back culled", "constants that don't halve it", "constants that do",
+                                            "one triangle twice", "too far away"};
+        // (the pixels at the left, in the last column, and in it at the top)
+        const int x = i % 4 * 16, y = i / 4 * 16;
+        const int all = i <= 3 || i == 11 || i == 12, none = i == 8 || i == 10 || i == 15;
+        if (all || none) {
+            check_px(x + 2, y + 8, 0, all * 255, none * 255, all ? 64 : 255, what[i]);
+            check_px(x + 15, y + 15, none * 255, all * 255, 0, all ? 64 : 255, what[i]);
+        }
+        if (i == 4)
+            check_px(x + 15, y + 8, 255, 0, 0, 255, what[i]);
+        if (i == 5)
+            check_px(x + 2, y + 15, 0, 0, 255, 255, what[i]);
+        if (i == 6)
+            check_px(x + 2, y + 8, 0, 255, 255, 64, what[i]);
+        if (i == 7)
+            check_px(x + 2, y + 8, 0, 255, 255, 255, what[i]);
+        if (i == 9)
+            check_px(x + 2, y + 8, 0, 0, 255, 255, what[i]);
+        if (i == 13)
+            check_px(x + 1, y + 1, 0, 0, 255, 255, what[i]);
+        if (i == 14)
+            check_px(x + 1, y + 12, 0, 0, 255, 255, what[i]);
+    }
+    // One whose vertex shader has got another text since it was linked, by which it would cover all: it draws as it was
+    static const char *const twice = "#version 120\nattribute vec2 pos;\nvoid main() { gl_Position = vec4(pos * 2.0, 0.0, 1.0); }\n";
+    GLuint old = glCreateProgram(), vs = shader(GL_VERTEX_SHADER, kVS), t, f = small_fbo(&t);
+    glAttachShader(old, vs);
+    glAttachShader(old, shader(GL_FRAGMENT_SHADER, kFScolor));
+    glBindAttribLocation(old, 0, "pos");
+    glLinkProgram(old);
+    glShaderSource(vs, 1, &twice, NULL);
+    glViewport(0, 0, 16, 16);
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, f);
+    color_of(old, 0, 1, 0, 1);
+    glDisableVertexAttribArray(1);
+    strip(-1, -1, 0.5f, 1);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, W, H);
+    glUseProgram(show);
+    glBindTexture(GL_TEXTURE_2D, t);
+    draw_tex_rect(0, 0, 64, 64);
+    snap();
+    check_px(8, 32, 0, 255, 0, 255, "drawn by the text it was linked from");
+    check_px(56, 32, 0, 0, 255, 255, "what was there");
+    glDeleteFramebuffers(1, &f);
+    glDeleteTextures(1, &t);
+    glDeleteFramebuffers(N, fbo);
+    glDeleteTextures(N, tex);
+    glok("covering");
+}
+
+static void draw_rect_z(int x0, int y0, int x1, int y1, float z) {
+    float r[8], v[12];
+    rect(r, x0, y0, x1, y1);
+    for (int k = 0; k < 4; k++) {
+        v[k * 3] = r[k * 2];
+        v[k * 3 + 1] = r[k * 2 + 1];
+        v[k * 3 + 2] = z;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof v, v, GL_STREAM_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, 0);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+// Passes that go back and forth between targets in one frame, as the games' do: a clear long before the draws it is for,
+// depth that some of the passes leave alone, a clear in the middle of one. And then frames that keep something from one
+// to the next, after many that didn't.
+static void case_frame_rules(void) {
+    GLuint ca, da, cb, tex;
+    glGenBuffers(1, &g_vbo);
+    glEnableVertexAttribArray(0);
+    GLuint a = make_fbo(&ca, &da, W, H), b = small_fbo(&cb), other = small_fbo(&tex);
+    GLuint p = program(kVSz, kFScolor, "pos", NULL), show = program(kVStex, kFStex, "pos", "tc", NULL);
+    glUniform1i(glGetUniformLocation(show, "tex"), 0);
+    glDepthFunc(GL_LESS);
+    // (1) clears alone, with other targets between: they count where something is drawn next, and for who only looks
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glClearColor(1, 0, 0, 1);
+    glClearDepth(0.75);
+    glClearStencil(3);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, b);
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, other);  // (cleared twice, and drawn into in between: only the last is seen)
+    glViewport(0, 0, 16, 16);
+    glClear(GL_COLOR_BUFFER_BIT);
+    color_of(p, 1, 1, 1, 1);
+    draw_rect_z(0, 0, 64, 32, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glViewport(0, 0, W, H);
+    glEnable(GL_DEPTH_TEST);
+    color_of(p, 0, 1, 0, 1);
+    draw_rect_z(0, 0, 16, 16, 0.25f);  // depth 0.625: in front of the clear
+    draw_rect_z(16, 0, 32, 16, 0.75f);  // 0.875: behind it
+    glDisable(GL_DEPTH_TEST);
+    glBindFramebuffer(GL_FRAMEBUFFER, other);
+    glClearColor(0, 1, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    // (2) a pass that leaves the depth alone, then one that goes by it, and by the stencil of the clear
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glUseProgram(show);
+    glBindTexture(GL_TEXTURE_2D, cb);
+    draw_tex_rect(32, 0, 48, 16);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glBindFramebuffer(GL_FRAMEBUFFER, b);  // (nothing of it: the next pass is the same one still)
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    draw_tex_rect(48, 0, 64, 16);
+    glBindFramebuffer(GL_FRAMEBUFFER, other);
+    color_of(p, 1, 1, 1, 1);
+    draw_rect_z(0, 0, 8, 8, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_STENCIL_TEST);
+    glStencilFunc(GL_EQUAL, 3, 0xFF);
+    color_of(p, 1, 1, 0, 1);
+    draw_rect_z(0, 8, 32, 24, 0.375f);  // 0.6875: behind (1)'s first, in front of the clear
+    glDisable(GL_STENCIL_TEST);
+    // (3) the depth cleared in the middle of a pass, after draws without it, and once more after draws with it
+    glBindFramebuffer(GL_FRAMEBUFFER, other);
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glDisable(GL_DEPTH_TEST);
+    color_of(p, 0, 0, 1, 1);
+    draw_rect_z(0, 32, 64, 48, 0);
+    glEnable(GL_DEPTH_TEST);
+    glClearDepth(0.5);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    color_of(p, 1, 0, 1, 1);
+    draw_rect_z(0, 32, 16, 48, -0.25f);  // 0.375
+    draw_rect_z(16, 32, 32, 48, 0.25f);  // 0.625
+    glClearDepth(1);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    draw_rect_z(32, 32, 48, 48, 0.25f);
+    snap();
+    check_px(8, 4, 0, 255, 0, 255, "drawn in front of a clear long before");
+    check_px(24, 4, 255, 0, 0, 255, "behind it");
+    check_px(40, 8, 0, 0, 255, 255, "a target that was only cleared");
+    check_px(56, 8, 0, 255, 255, 255, "a second clear over what was drawn");
+    check_px(8, 12, 0, 255, 0, 255, "the depth of two passes before");
+    check_px(24, 20, 255, 255, 0, 255, "and of its clear, with the stencil's");
+    check_px(8, 40, 255, 0, 255, 255, "depth cleared in the middle of a pass");
+    check_px(24, 40, 0, 0, 255, 255, "behind that clear");
+    check_px(40, 40, 255, 0, 255, 255, "and cleared again");
+    check_px(60, 60, 255, 0, 0, 255, "the first clear");
+    // (4) seventy frames that begin with a clear, then frames that go on with the depth of the last. What the first of those
+    // has isn't looked at: a renderer may have guessed that nobody would need it. The next ones have to be right.
+    for (int i = 0; i < 74; i++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, a);
+        if (i < 70 || i == 72) {
+            glClearDepth(1);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+            color_of(p, 0, 1, 0, 1);
+            draw_rect_z(0, 0, 32, 32, 0);
+        } else {
+            color_of(p, 1, 0, 0, 1);
+            draw_rect_z(0, 0, 64, 64, 0.5f);
+        }
+        rs_gfx_present(rs_gfx_current());
+    }
+    snap();
+    check_px(8, 8, 0, 255, 0, 255, "the depth of the frame before");
+    check_px(48, 48, 255, 0, 0, 255, "nothing of it there");
+    // (5) the same colours over many frames, never cleared
+    for (int i = 0; i < 80; i++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, b);
+        glViewport(0, 0, 16, 16);
+        glDisable(GL_DEPTH_TEST);
+        color_of(p, 1, 1, 0, 1);
+        draw_rect_z(0, 0, 8, 64, 0);
+        rs_gfx_present(rs_gfx_current());
+    }
+    glViewport(0, 0, W, H);
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glUseProgram(show);
+    glBindTexture(GL_TEXTURE_2D, cb);
+    draw_tex_rect(0, 0, 64, 64);
+    snap();
+    check_px(4, 32, 255, 255, 0, 255, "drawn over and over");
+    check_px(40, 32, 0, 0, 255, 255, "kept for 80 frames");
+    // (6) two passes on one target with a copy of it between them: the second draw's own half shows what the first left
+    glBindFramebuffer(GL_FRAMEBUFFER, b);
+    glViewport(0, 0, 16, 16);
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    color_of(p, 1, 0, 0, 1);
+    glDisableVertexAttribArray(1);
+    draw_rect_z(0, 0, 32, 64, 0);
+    glUseProgram(show);
+    draw_tex_rect(32, 0, 64, 64);
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glViewport(0, 0, W, H);
+    draw_tex_rect(0, 0, 64, 64);
+    snap();
+    check_px(8, 32, 255, 0, 0, 255, "the first draw's half");
+    check_px(40, 32, 255, 0, 0, 255, "a picture of it in the other half");
+    check_px(56, 32, 0, 0, 255, 255, "and of the clear");
+    // (7) the depth cleared alone, later the colours alone, and only then a draw that goes by both
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    glDisableVertexAttribArray(1);
+    glEnable(GL_DEPTH_TEST);
+    glClearDepth(0.25);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    color_of(p, 1, 1, 1, 1);
+    draw_rect_z(0, 0, 8, 8, -1);
+    glBindFramebuffer(GL_FRAMEBUFFER, other);
+    for (int i = 0; i < 2; i++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, a);
+        glClearDepth(0.625);
+        glClearColor(0, 0, 1, 1);
+        glClear(i ? GL_COLOR_BUFFER_BIT : GL_DEPTH_BUFFER_BIT);
+        glBindFramebuffer(GL_FRAMEBUFFER, other);
+        draw_rect_z(0, 0, 8, 8, -1);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, a);
+    color_of(p, 0, 1, 0, 1);
+    draw_rect_z(0, 0, 32, 64, 0);
+    draw_rect_z(32, 0, 64, 64, 0.5f);  // 0.75
+    snap();
+    check_px(8, 32, 0, 255, 0, 255, "in front of a depth cleared two passes before");
+    check_px(48, 32, 0, 0, 255, 255, "behind it, and the colours cleared one pass before");
+    glDisable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &a);
+    glDeleteFramebuffers(1, &b);
+    glDeleteFramebuffers(1, &other);
+    glDeleteRenderbuffers(1, &da);
+    glDeleteTextures(1, &ca);
+    glDeleteTextures(1, &cb);
+    glDeleteTextures(1, &tex);
+    glok("frame rules");
+}
+
+// Between two passes on one target a pass whose only draw is left out (a mod hides it by its texture: rs_render.h): the two
+// can't become one that takes the first's and the second's textures for neighbours. The Vulkan core's validation layer
+// speaks where they do, as the last texture is then drawn with before it is ready to be.
+struct rs_tex_rule *rs_render_match(int w, int h, uint64_t hash);
+int rs_render_hide(struct rs_tex_rule *rule, int on);
+uint64_t rs_render_hash(const void *data, size_t bytes);
+
+static void case_draw_left_out(void) {
+    enum { S = 24 };
+    static const char fs[] = "#version 120\nuniform sampler2D tex;\nuniform sampler2D also;\nvarying vec2 v_tc;\n"
+                             "void main() { gl_FragColor = texture2D(tex, v_tc) * 0.5 + texture2D(also, v_tc) * 0.5; }\n";
+    static const unsigned char of[4][4] = {{255, 0, 0, 255}, {0, 0, 255, 255}, {0, 255, 0, 255}, {251, 7, 13, 255}};
+    unsigned char px[S * S * 4];
+    GLuint t[4], cb;
+    struct rs_tex_rule *rule = NULL;
+    for (int k = 3; k >= 0; k--) {
+        for (int i = 0; i < S * S * 4; i++)
+            px[i] = of[k][i & 3];
+        if (k == 3 && (rule = rs_render_match(S, S, rs_render_hash(px, sizeof px))))  // (before its texture is there)
+            check(!rs_render_hide(rule, 1), "the last texture is hidden");
+        t[k] = texture_rgba(S, S, px, GL_NEAREST);
+    }
+    GLuint p = program(kVStex, fs, "pos", "tc", NULL), other = small_fbo(&cb);
+    glUniform1i(glGetUniformLocation(p, "tex"), 0);
+    glUniform1i(glGetUniformLocation(p, "also"), 1);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    for (int k = 0; k < 3; k++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, k == 1 ? other : 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, k == 1 ? t[3] : t[k]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, t[k]);
+        draw_tex_rect(k == 2 ? 32 : 0, 0, k == 2 ? 64 : 32, 64);
+    }
+    snap();
+    check_px(16, 32, 255, 0, 0, 255, "the pass before it");
+    check_px(48, 32, 0, 255, 0, 255, "the pass after it");
+    if (rule)
+        rs_render_hide(rule, 0);
+    glok("a draw left out");
+}
+#endif
+
 static void case_alpha_test(void) {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -1650,6 +2168,24 @@ static void case_queries(void) {
         glGetIntegerv(q[i], v);
         GLenum e = glGetError();
         check(e == 0, "glGetIntegerv(0x%04x)", q[i]);
+#ifdef __linux__
+        // Mesa has limits of its own. The core's are the Metal core's, those of Apple's OpenGL: here at least as much as
+        // the games have there.
+        static const struct {
+            GLenum name;
+            int least;
+        } kLeast[] = {{GL_MAX_TEXTURE_IMAGE_UNITS, 16}, {GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, 16},
+                      {GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS, 16}, {GL_MAX_VERTEX_UNIFORM_COMPONENTS, 4096},
+                      {GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, 4096}};
+        int own = 0;
+        for (size_t k = 0; k < sizeof kLeast / sizeof *kLeast; k++)
+            if (kLeast[k].name == q[i]) {
+                check(v[0] >= kLeast[k].least, "limit 0x%04x is %d, less than %d", q[i], v[0], kLeast[k].least);
+                own = 1;
+            }
+        if (own)
+            continue;
+#endif
         for (int k = 0; k < 4; k++)
             dump_int(v[k]);
         // Booleans of names differ: GL's offscreen framebuffer 0 is an FBO.
@@ -1666,10 +2202,14 @@ static void case_queries(void) {
     check(f[0] == 0.5f, "GL_DEPTH_CLEAR_VALUE");
     glGetFloatv(GL_ALPHA_TEST_REF, f);
     check(f[0] == 0.5f, "GL_ALPHA_TEST_REF");
-    // What Apple's legacy context doesn't have.
+    // What Apple's legacy context doesn't have (and Mesa's does).
     GLint v = 0;
     glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &v);
-    dump_int((int)glGetError());
+    int unknown = (int)glGetError();
+#ifdef __linux__
+    unknown = 0;
+#endif
+    dump_int(unknown);
     const char *ext = (const char *)glGetString(GL_EXTENSIONS);
     check(ext && strstr(ext, "GL_EXT_bgra") && strstr(ext, "GL_EXT_texture_compression_s3tc") &&
               !strstr(ext, "GL_ARB_get_program_binary"),
@@ -2130,7 +2670,7 @@ static void case_pbo_bounds(void) {
     // Transfers past the end of the buffer: Metal only. Apple's GL does not always reject them; it then
     // runs them on a worker thread, which reads or writes out of range (seen: a crash in libGLImage's
     // storeVecColor under glReadPixels).
-    int metal = !strcmp(g_backend, "metal");
+    int metal = strcmp(g_backend, "gl") != 0;  // (or Vulkan)
     if (metal) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, (void *)0);
         check(glGetError() != 0, "texture image past the end of the unpack buffer fails");
@@ -2183,7 +2723,7 @@ static void case_pbo_bounds(void) {
 // Draws one after another in one pass, each after one call that changes something the pipeline key is made
 // of (the Metal core keeps the last draw's key until a change marks it): every draw must show its change.
 static void case_key_reuse(void) {
-    int metal = !strcmp(g_backend, "metal");
+    int metal = strcmp(g_backend, "gl") != 0;  // (or Vulkan)
     glClearColor(0.5f, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     GLuint p = program(kVScol, kFSvcol, "pos", "col", NULL);
@@ -2326,7 +2866,7 @@ static void case_key_reuse(void) {
 
 // GL_R11F_G11F_B10F: client floats, half floats and packed texels in and out.
 static void case_packed_float(void) {
-    int metal = !strcmp(g_backend, "metal");
+    int metal = strcmp(g_backend, "gl") != 0;  // (or Vulkan)
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     GLuint p = program(kVStex, kFStex, "pos", "tc", NULL);
@@ -2561,6 +3101,14 @@ static const test_case kCases[] = {
     {"luminance", case_luminance, 0},
     {"texture_1d", case_texture_1d, 0},
     {"mipmaps", case_mipmaps, 2},
+#ifdef __linux__
+    {"lod_bias", case_lod_bias, 1},
+    {"bad_shader", case_bad_shader, 0},
+    {"depth_read", case_depth_read, 0},
+    {"covering", case_covering, 1},
+    {"frame_rules", case_frame_rules, 0},
+    {"draw_left_out", case_draw_left_out, 0},
+#endif
     {"alpha_test", case_alpha_test, 2},
     {"polygon_mode", case_polygon_mode, 0},
     {"subdata_in_flight", case_subdata_in_flight, 0},
@@ -2596,7 +3144,7 @@ static const test_case *find_case(const char *name) {
 }
 
 static int run_case(const test_case *c, const char *dump_path) {
-    g_backend = rs_gfx_backend() == RS_GFX_METAL ? "metal" : "gl";
+    g_backend = rs_gfx_backend() == RS_GFX_GL ? "gl" : kCore;
     rs_gfx_context *ctx = rs_gfx_create_offscreen(W, H);
     check(ctx != NULL, "rs_gfx_create_offscreen");
     if (ctx) {
@@ -2664,10 +3212,10 @@ static int compare(const char *self, const test_case *c) {
     g_backend = "compare";
     char pg[256], pm[256];
     snprintf(pg, sizeof pg, "metal_core_%s.gl.bin", c->name);
-    snprintf(pm, sizeof pm, "metal_core_%s.metal.bin", c->name);
-    int rg = spawn(self, "gl", c->name, pg), rm = spawn(self, "metal", c->name, pm);
+    snprintf(pm, sizeof pm, "metal_core_%s.%s.bin", c->name, kCore);
+    int rg = spawn(self, "gl", c->name, pg), rm = spawn(self, kCore, c->name, pm);
     check(rg == 0, "%s passes on gl (exit %d)", c->name, rg);
-    check(rm == 0, "%s passes on metal (exit %d)", c->name, rm);
+    check(rm == 0, "%s passes on %s (exit %d)", c->name, kCore, rm);
     size_t ng = 0, nm = 0;
     unsigned char *g = read_file(pg, &ng), *m = read_file(pm, &nm);
     check(g && m && ng == nm && ng > 0, "dumps exist and have the same size (%zu, %zu)", ng, nm);
@@ -2685,10 +3233,10 @@ static int compare(const char *self, const test_case *c) {
         }
         if (bad) {
             size_t pxi = first / 4;
-            printf("first difference at byte %zu (pixel %zu,%zu of a %dx%d snap): gl %d metal %d\n", first,
-                   pxi % W, (pxi / W) % H, W, H, g[first], m[first]);
+            printf("first difference at byte %zu (pixel %zu,%zu of a %dx%d snap): gl %d %s %d\n", first,
+                   pxi % W, (pxi / W) % H, W, H, g[first], kCore, m[first]);
         }
-        check(!bad, "gl and metal dumps match within %d (%zu bytes differ, max %d)", c->tol, bad, maxd);
+        check(!bad, "gl and %s dumps match within %d (%zu bytes differ, max %d)", kCore, c->tol, bad, maxd);
         if (!bad) {
             remove(pg);
             remove(pm);
@@ -2717,7 +3265,7 @@ static double cpu_ms(void) {
 }
 
 static int bench(int frames, int draws, int subdata) {
-    g_backend = rs_gfx_backend() == RS_GFX_METAL ? "metal" : "gl";
+    g_backend = rs_gfx_backend() == RS_GFX_GL ? "gl" : kCore;
     rs_gfx_context *ctx = rs_gfx_create_offscreen(1280, 720);
     if (!ctx)
         return 1;

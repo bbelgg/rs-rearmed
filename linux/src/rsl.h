@@ -93,6 +93,9 @@ int rsl_hdr_test_picture(const char *save, const rsl_shell_options *opt);
 // rs_picture_grade is the call mods make (by dlsym: it is exported, as the overlay's calls are).
 int rs_picture_grade(const float *cube, int size);
 void rsl_picture_grade_run(int width, int height);
+// The cube given since the last look, for a renderer that grades its own picture (vk_window.c): 1 when there was a change;
+// *CUBE is the caller's to free, NULL when the grade was taken away.
+int rsl_picture_grade_take(float **cube, int *size);
 // rs_window_screen is another (shell.c): the game's window starts on the screen that holds the point (x, y) of the
 // desktop, in the desktop's own coordinates (pixels on X11; logical pixels on Wayland, and in a Wayland session when
 // SDL goes through Xwayland too). A mod asks from its constructor, before the window is made: 1 then, 0 once it is
@@ -123,8 +126,20 @@ int rsl_audio_exclusive_wanted(void);
 void rsl_audio_exclusive_ini(const char *path);
 void *rsl_gl_lib_fn(const char *name);  // a function of libRSSystemGL's, once the renderer's library is loaded, or NULL
 int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
+// The same of the Vulkan renderer's, where that draws (vk_window.c): 0 when it doesn't; *TAKEN: the switch is one it takes at once
+int rsl_vk_switch(const char *name, const char *value, int *taken);
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);
+// The mods' overlay through the renderer's OpenGL calls, which FIND finds, in place of the system's (overlay_gl.c). 0: not all there
+int rsl_overlay_through(void *(*find)(const char *name));
+
+// --- the renderer (renderer.c) ---
+// Which one this start draws with, as RS_GL_BACKEND has it: "gl" or "vulkan", from the environment, the setting and the crash
+// count in HOME.
+const char *rsl_renderer(const char *home);
+void rsl_renderer_opens(void);  // Vulkan is about to be opened: this session's mark
+void rsl_renderer_begun(void);  // the game's window is drawn with it
+void rsl_renderer_ended(void);  // and the game ends as it should; or it wasn't, and OpenGL draws
 
 // --- sound: rsl_audio.h (the backends, and the choice of one: rsl_audio_choose) ---
 

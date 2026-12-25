@@ -78,7 +78,8 @@ Every item in full: [Next work](details/PLAN.md#next-work).
   code.
 - **On x86-64 the game's code runs as it is**, not translated, so fixes and mods stay one source with the Mac's.
 - **A Darwin layer of our own**, not an existing macOS layer for Linux. The game needs a few hundred functions.
-- **OpenGL on Mesa, and no Vulkan backend.** A Vulkan backend would mean writing the renderer again.
+- **OpenGL on Mesa.** A Vulkan renderer is being built beside it, as a trial ([how it
+  works](DESIGN.md#the-vulkan-renderer)). It is in no release. OpenGL stays the default and the way back.
 - **An AppImage built on Ubuntu 22.04**, with a `Makefile` of its own, not the Mac's CMake. It runs on any
   distribution with glibc 2.35 or newer.
 - **Offline.** The game can't go online, and mods load only while their network access is blocked too.

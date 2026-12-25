@@ -100,6 +100,7 @@ typedef struct {
     uint32_t took_lo, took_hi;    // and what draws read of it lies in [took_lo, took_hi)
     int from_before;              // it was asked for before
     uint8_t *sent;                // LP_D3D9_FILL=check: for each byte whether a fill left it out
+    int shared;  // the renderer reads the guest copy itself, at the draw: an Unlock says what changed, no draw uploads
 #endif
 } d3d9_buffer;
 
@@ -247,7 +248,7 @@ typedef struct d3d9_program {
 
 struct d3d9_device {
     d3d9_obj o;
-    pthread_mutex_t mu;        // the device's lock (not on Linux: hand)
+    pthread_mutex_t mu;        // the device's lock (on Linux with OpenGL: hand)
     rs_gfx_context *ctx;
 #ifdef __linux__
     struct d3d9_hand *hand;    // who holds ctx, and so the device (linux/lp/d3d9_ctx_egl.c)
@@ -379,5 +380,8 @@ uint32_t d3d9_level_size(uint32_t fmt, uint32_t w, uint32_t h);
 rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h);
 void d3d9_platform_resize(uint32_t hwnd, int w, int h);
 void d3d9_platform_windowed(int windowed);
+#ifdef __linux__
+void d3d9_platform_presented(rs_gfx_context *ctx);
+#endif
 
 #endif

@@ -239,6 +239,20 @@ class Scope(unittest.TestCase):
             if r is not scope.NOTHING:
                 self.assertTrue("linux" in r["editions"] or "linux" in r["suites"], p)
 
+    def test_the_vulkan_renderer_calls_for_a_linux_build(self):
+        """No release has it yet, so no edition and no game run; but nothing else would show that it stopped compiling."""
+        for path in ("shims/opengl/src/vk/vk_host.c", "shims/opengl/src/vk/vk_host.h", "shims/opengl/test/vk_poor.c"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux", "linux-arm64"], []), path)
+            self.assertIn("check-vulkan", scope.owed(s)[0]["how"])
+        # (what of the Metal core it compiles, by linux/Makefile's list)
+        with open(os.path.join(scope.ROOT, "linux", "Makefile")) as f:
+            metal = re.search(r"^VK_MTL = (.*)$", f.read(), re.M).group(1).split()
+        self.assertIn("mtl_state", metal)
+        for name in metal:
+            s = scope.scope(["shims/opengl/src/metal/%s.m" % name])
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp"], self.EVERY, ["mac", "lp"]), name)
+
     def test_what_the_appimage_carries_for_the_games_builds_calls_for_linux(self):
         """The files each game's build on the player's PC reads, which the AppImage carries (the KIT lists of
         linux/install), reach Linux; and but for the version and Learn & Play's install steps, its builds and runs."""

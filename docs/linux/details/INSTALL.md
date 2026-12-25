@@ -319,6 +319,7 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 |---|---|
 | `all` | A C and C++ compiler, `make`, Python 3, `curl`, `patch` and `xz`. The sources of zlib-ng, FFmpeg, libpng and libjpeg-turbo are downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
 | `gl` | OpenGL's and EGL's headers |
+| `vulkan` (being built, not released) | Vulkan's headers, the Vulkan Memory Allocator's, and glslang's libraries |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
 
 `linux/install/Containerfile` lists Ubuntu's packages for all of them. An image-based system such as Bazzite or
@@ -331,6 +332,7 @@ on the host.
 | `CFLAGS` | `-O2 -g` | the compiler's flags |
 | `PYTHON` | `python3` | the Python the build's generators run with |
 | `RC_IMAGE` | `build/steamless/Rocksmith2014_x64_decrypted` | the game's decrypted code, for `make check`'s run of the game's initializers (skipped without it) |
+| `VULKAN` | | `1`: `appimage` and `appdir` carry the Vulkan renderer (being built, not released). For `container-build.sh` too, in a container of its own with what that takes |
 | `CONTAINER_ENGINE` | podman, else docker | the container tool of `container-build.sh` and `build-from-git.sh` |
 
 ### 4. Set up and play
@@ -473,6 +475,7 @@ In the table, `…` is `~/.local/share/rs-rearmed`. Where `$XDG_DATA_HOME` is se
 | `…/mods/` | mods loaded at startup |
 | `…/settings.env` | if you switched any off: the built-in mods switched off ([Settings and switches](#settings-and-switches)) |
 | `…/options.env` | if you set any: every other switch set ([Settings and switches](#settings-and-switches)) |
+| `…/renderer` | if you chose one: what the game draws with, `opengl` or `vulkan` (being built, not released). With Vulkan also `vulkan-session`, while the game runs, `vulkan-stopped`, from a game whose graphics card was lost or full to the next start, `renderer-fallback.txt`, after two crashes in a row, and `cache/vulkan/`: the game's shaders, taken from its files at the first start with Vulkan, as they came and as the graphics card takes them. Learn & Play has all of these in `learn-play/`. `cache/` can be deleted: the next start makes it again ([Settings and switches](#settings-and-switches)) |
 | `…/guitar-input.ini` | if you made one: the guitar input's channel and gain ([Guitar input](#guitar-input)) |
 | `…/input-level-calibrated` | made by the game's first calibration. The level saved in your profile counts from then on. Delete it to start over ([Guitar input](#guitar-input)). |
 | `…/dlc-fetched.json` | the DLC already fetched from Steam, or found to have nothing to fetch. The next setup or refresh skips them. |
@@ -571,7 +574,8 @@ New, off by default, and for both games. Its picture has been measured, not yet 
 
 **What it needs**: a Wayland desktop with colour management (color-management-v1), and a screen with HDR turned on in
 that desktop's settings. The log's `HDR` lines say what the desktop offers, what the window has, and the reason when the
-picture stays the ordinary one. HDR turned on or off while the game runs is followed.
+picture stays the ordinary one. HDR turned on or off while the game runs is followed. The Vulkan renderer (not
+released) has no HDR.
 
 | Desktop | HDR here |
 |---|---|
@@ -844,6 +848,8 @@ source).
 - **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
+- **Renderer**: OpenGL, or Vulkan as a trial (being built, not released). It is on the page only where the build has the
+  Vulkan renderer. Its choice is in a file of its own, `renderer`, as the Mac's is.
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files.
 
 Under each option is one line: what it is for, and whether to use it. The ⓘ after it has the whole description. It
@@ -949,6 +955,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_FULLSCREEN=1`, or `0` | the game's setting | Full screen, or a window, at every start. |
 | `RS_FPS=N` | the display's rate | A fixed frame rate, a whole number from 1 to 1000, with vsync off. |
 | `RS_WAIT_FIRST=0` | on | For a comparison (not released): the wait for the screen, and how many finished pictures wait there, as the graphics driver and SDL have them. The keys and the notes on the screen are then older on X11, with Mesa 25 and earlier ([DESIGN.md](../DESIGN.md#screen-and-window)). |
+| `RS_GL_BACKEND=vulkan`, or `gl` | the **Renderer** setting, else OpenGL | What the game draws with (being built, not released). Where Vulkan can't run, the game draws with OpenGL in the same start, and `logs/last-run.log` says why (`[rs-gl] renderer:`). After two games in a row that ended in a crash, the setting goes back to OpenGL. The first time a screen comes up it can stutter, as its shaders are made then. Not with Vulkan yet: mods' note and highway colours ([DESIGN.md](../DESIGN.md#the-vulkan-renderer)). |
 | `RS_GL_MTENGINE=1` | off | Mesa's multithreaded OpenGL: the game's drawing calls carried out on a thread of the driver's. |
 | `RS_AUDIO_BACKEND=NAME` | the first that is running | The sound system: `pipewire`, `jack`, `pulse` or `alsa` ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_EXCLUSIVE=1` | off, or `ExclusiveMode` in `Rocksmith.ini` | Exclusive mode: the game takes its sound cards through ALSA ([Audio latency](#audio-latency)). |
@@ -984,7 +991,6 @@ Each row below is a switch set away from its default, and what that does on Linu
 **Not in the Linux build**:
 
 - `RS_METAL_COLORS` (the Metal renderer's colour choice), but for its `vivid`, which counts as `RS_HDR=vivid`;
-- `RS_GL_BACKEND` (OpenGL is the only renderer);
 - `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's device scan);
 - `RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input and cables);
 - `RS_D3D9_DISPLAY` (Learn & Play's).
@@ -1030,6 +1036,8 @@ of the Mac game's. It also has the switches its program reads on Linux:
   as for the Mac game ([Three and four players](#three-and-four-players)). The first start after a change of Players
   makes the menus again, which takes some seconds.
 - **Multithreaded GL engine** (`RS_GL_MTENGINE`) and **Performance overlay** (MangoHud), as on the Mac game's page.
+- **Renderer**, as on the Mac game's page (being built, not released). Each game has its own choice: Learn & Play's is
+  `learn-play/renderer`.
 - **Latency buffer** (`RS_LATENCY_BUFFER`), as on the Mac game's page. Each start writes it into
   `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty is the game's own setting, which you can
   also change in its Audio settings.

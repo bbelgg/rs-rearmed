@@ -34,6 +34,9 @@ extern void glBindFramebuffer(GLenum target, GLuint fb);
 #ifndef GL_UNPACK_CLIENT_STORAGE_APPLE
 #define GL_UNPACK_CLIENT_STORAGE_APPLE 0x85B2
 #endif
+#ifdef RSP_OVERLAY_GL  // a program's own way to the calls, in place of their names (linux/src/overlay_gl.h)
+#include RSP_OVERLAY_GL
+#endif
 
 // ---------------------------------------------------------------------------
 // Registration

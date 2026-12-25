@@ -1,0 +1,210 @@
+// A Linux program's window drawn by the Vulkan renderer: rsl_vk.h.
+//
+// When a frame may begin. The wait for the screen comes after a frame is presented and before the game begins the next one,
+// so what the game reads as it begins, its keys and its song's clock, is as new as it can be. While the game makes a frame,
+// one finished picture waits for the screen and no more, as with the Mac's three drawables: a frame is on the screen two
+// refreshes after the game began it, and its notes keep their place against the music.
+//
+// With low-latency presentation (RS_METAL_DRAWABLES=2) none waits, as with the Mac's two drawables: the game begins a frame
+// as the last one is on the screen, and each is there a refresh sooner. The processor and the graphics card have that one
+// refresh together then. A PC that can't keep to either gets its queue back: where frames come late one picture more waits
+// for a while (rsl_more_waits, the rule OpenGL's frames have too: frame_wait.c). And where frames take longer than a refresh, they are kept from beginning in pairs
+// (rsl_even_start).
+#include "rsl_vk.h"
+
+#include <SDL3/SDL_vulkan.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "rsl.h"
+#include "rsl_sdl.h"
+
+rsl_gfx_calls rsl_gfx;
+
+static _Atomic int g_w, g_h, g_vsync = 1, g_hidden, g_gone;
+static _Atomic(rs_gfx_context *) g_ctx;
+static void (*_Atomic g_presented)(void);
+
+// --- the renderer, and its way back to OpenGL ---
+int rsl_vk_chosen(void *(*find)(const char *name)) {
+#define X(name) \
+  if (!(rsl_gfx.name = (__typeof__(rsl_gfx.name))find("rs_gfx_" #name))) return 0;
+  RSL_GFX_CALLS(X)
+#undef X
+  return rsl_gfx.backend() == RS_GFX_VULKAN;
+}
+
+SDL_Window *rsl_vk_window(const char *title, int w, int h, SDL_WindowFlags flags) {
+  SDL_Window *window = SDL_CreateWindow(title, w, h, flags | SDL_WINDOW_VULKAN);
+  if (!window) {
+    fprintf(stderr, "[rs-gl] renderer: OpenGL (Vulkan was chosen, but there is no window for it: %s)\n", SDL_GetError());
+    rsl_gfx.select(RS_GFX_GL);
+  }
+  return window;
+}
+
+// --- what the renderer asks of the window ---
+static const char *const *extensions(void *user, unsigned *n) {
+  (void)user;
+  Uint32 count = 0;
+  const char *const *list = SDL_Vulkan_GetInstanceExtensions(&count);
+  *n = count;
+  return list;
+}
+
+typedef struct {
+  SDL_Window *window;
+  VkInstance instance;
+  VkSurfaceKHR surface;
+  int ok;
+} surface_ask;
+static void surface_main(void *p) {
+  surface_ask *a = p;
+  a->ok = SDL_Vulkan_CreateSurface(a->window, a->instance, NULL, &a->surface);
+  if (!a->ok) fprintf(stderr, "%s the window has no Vulkan surface: %s\n", rsl_sdl_tag, SDL_GetError());
+}
+static int surface(void *user, void *instance, uint64_t *out) {
+  surface_ask a = {user, (VkInstance)instance, 0, 0};
+  if (atomic_load(&g_gone) || !SDL_RunOnMainThread(surface_main, &a, true) || !a.ok) return 0;
+  _Static_assert(sizeof a.surface == sizeof *out, "a surface is 64 bits");
+  memcpy(out, &a.surface, sizeof *out);
+  return 1;
+}
+
+static void size(void *user, int *w, int *h) {
+  (void)user;
+  *w = atomic_load(&g_w), *h = atomic_load(&g_h);
+}
+static void presented(void *user) {
+  (void)user;
+  void (*told)(void) = atomic_load(&g_presented);
+  if (told) told();
+}
+
+rs_gfx_context *rsl_vk_context(SDL_Window *window, int w, int h, void (*told)(void)) {
+  rs_gfx_window win = {window, extensions, surface, size, presented};
+  atomic_store(&g_presented, told);
+  if (!atomic_load(&g_w)) rsl_vk_size(w, h);
+  rs_gfx_context *c = rsl_gfx.create_window(&win, w, h);
+  if (!c) return NULL;
+  const char *driver = SDL_GetCurrentVideoDriver();
+  fprintf(stderr, "%s graphics: the Vulkan renderer; the window through %s\n", rsl_sdl_tag, driver ? driver : "?");
+  atomic_store(&g_ctx, c);
+  rsl_gfx.window_state(c, atomic_load(&g_vsync), atomic_load(&g_hidden));
+  return c;
+}
+
+void rsl_vk_size(int w, int h) { atomic_store(&g_w, w), atomic_store(&g_h, h); }
+
+void rsl_vk_gone(void) {
+  atomic_store(&g_gone, 1);
+  rsl_vk_state(atomic_load(&g_vsync), 1);
+}
+
+void rsl_vk_state(int vsync, int hidden) {
+  hidden |= atomic_load(&g_gone);
+  atomic_store(&g_vsync, vsync), atomic_store(&g_hidden, hidden);
+  rs_gfx_context *c = atomic_load(&g_ctx);
+  if (c) rsl_gfx.window_state(c, vsync, hidden);
+}
+
+int rsl_vk_switch(const char *name, const char *value, int *taken) {
+  if (!atomic_load(&g_ctx)) return 0;
+  *taken = rsl_gfx.set_switch(name, value);
+  return 1;
+}
+
+// --- frames that begin evenly ---
+// Two frames are on their way at a time, and each begins as the last but one comes on the screen. Where the graphics card
+// needs longer than a refresh for one, they begin in pairs: on a 120 Hz screen one 25 ms after the one before it, the next 8
+// ms after that, though each is shown for 17. The game moves its notes by the time between the beginnings, so they jerk. So
+// a frame begins no sooner after the last than nine tenths of what frames have taken lately. The card hasn't come to it by
+// then, so it is on the screen no later. And as it is a tenth less, frames are quicker again once the card is. Where the
+// wait was over early (after two fifths of that time, sooner than in a pair) it is by a quarter: a load is behind us.
+int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period) {
+  if (period <= 0 || !last || now <= last) return now;
+  if (!*usual) *usual = period;
+  int64_t at = now, soonest = last + ((now - last) * 5 < *usual * 2 ? *usual * 3 / 4 : *usual * 9 / 10);
+  if (*usual > period * 11 / 10 && soonest > now) at = soonest;
+  int64_t took = at - last < *usual * 2 ? at - last : *usual * 2;  // (a stop is no measure)
+  *usual += (took - *usual) / 8;
+  return at;
+}
+
+// --- the wait ---
+int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
+  static rsl_queue_rule rule;
+  static int most;  // so many can wait: one on Wayland, as with OpenGL there (SDL's swap has one wait)
+  static int64_t begun, last;  // the game's frame began, and the one before was over: the end of the last call
+  static int quick, fast;
+  static int64_t usual;
+  int64_t drawn = (int64_t)SDL_GetTicksNS(), period = (int64_t)period_ns;
+  if (!atomic_load(&g_vsync) || atomic_load(&g_hidden) || !c) {
+    begun = last = drawn;
+    rule.last = usual = 0;
+    quick = fast = 0;
+    return 0;
+  }
+  if (!most) {
+    const char *driver = SDL_GetCurrentVideoDriver();
+    most = driver && !strcmp(driver, "wayland") ? 1 : 2;
+  }
+  int asked = rsl_low_latency() ? 0 : 1, waiting = asked + rule.more < most ? asked + rule.more : most;
+  rs_gfx_screen s;
+  int64_t limit = period * 6 > 100000000 ? period * 6 : 100000000;
+  rsl_gfx.wait(c, waiting, (uint64_t)limit, &s);
+  int64_t now = (int64_t)SDL_GetTicksNS();
+  if (!s.stalled && !fast && asked) {  // (with low latency one is on its way at a time)
+    int64_t at = rsl_even_start(&usual, last, now, period);
+    if (at > now) {
+      SDL_DelayPrecise((Uint64)(at - now));
+      now = (int64_t)SDL_GetTicksNS();
+    }
+  }
+  int64_t frame = now - last;
+  // A screen that holds no frame (no display, an X server of its own) is told by frames that come faster than its rate
+  quick = !s.stalled && period > 0 && frame < period * 8 / 10 ? quick + 1 : 0;
+  if (quick >= 30 && !fast) {
+    fast = 1;
+    fprintf(stderr, "%s the window's frames don't wait for the display: the game keeps to %.0f Hz itself\n", rsl_sdl_tag,
+            1e9 / (double)period);
+  }
+  if (s.stalled || fast) {
+    rule.last = usual = 0;  // (a window no one sees: no frame of the rules')
+  } else {
+    int was = rule.more;
+    if (rsl_more_waits(&rule, asked, most, begun, drawn, now, period) != was)
+      fprintf(stderr, "%s frames %s: %d wait%s for the screen from here\n", rsl_sdl_tag,
+              rule.more > was ? "come late" : "keep to the screen again", asked + rule.more, asked + rule.more == 1 ? "s" : "");
+  }
+  begun = last = now;
+  return !s.stalled && !fast;
+}
+
+// --- a mod's colour grade, and pictures ---
+void rsl_vk_grade(rs_gfx_context *c) {
+  float *cube;
+  int size;
+  if (!rsl_picture_grade_take(&cube, &size)) return;
+  if (rsl_gfx.grade(c, cube, size))
+    fprintf(stderr, "%s picture grade: not to be had: the frame is left alone\n", rsl_sdl_tag);
+  free(cube);
+}
+
+void rsl_vk_save_picture(rs_gfx_context *c, const char *path) {
+  int w = 0, h = 0;
+  unsigned char *rgb = rsl_gfx.read_shown(c, &w, &h);
+  FILE *f = rgb ? fopen(path, "wb") : NULL;
+  if (!f) {
+    fprintf(stderr, "%s the frame could not be saved to %s\n", rsl_sdl_tag, path);
+    free(rgb);
+    return;
+  }
+  fprintf(f, "P6\n%d %d\n255\n", w, h);
+  fwrite(rgb, 3, (size_t)w * (size_t)h, f);
+  fclose(f);
+  free(rgb);
+  fprintf(stderr, "%s frame saved: %s (%d x %d)\n", rsl_sdl_tag, path, w, h);
+}

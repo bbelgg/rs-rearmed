@@ -304,8 +304,14 @@ static void k_GetCurrentProcessId(rc_ctx *c) { w32_ret(c, *w32_teb(c, RC32_TEB_P
 __attribute__((weak)) int rs_gfx_flush_cache(double max_seconds);  // libRSOpenGL; not in the tests
 __attribute__((weak)) void w32_crtfile_flush(void) {}              // the native C runtime's streams (win32_crtfile.c)
 __attribute__((weak)) void w32_input_script_end(void) {}           // the log a script reads (win32_input.c)
+#ifdef __linux__
+__attribute__((weak)) void rsl_renderer_ended(void);  // linux/src/renderer.c: the game ends as it should; not in the tests
+#endif
 _Noreturn void w32_host_exit(int code) {
   w32_crtfile_flush();
+#ifdef __linux__
+  if (rsl_renderer_ended) rsl_renderer_ended();
+#endif
   if (rs_gfx_flush_cache) rs_gfx_flush_cache(2.0);
   fflush(0);
   w32_input_script_end();

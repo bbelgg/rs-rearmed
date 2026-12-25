@@ -71,6 +71,15 @@ keyboard and the mouse (`linux/src/shell.c`). The packaged build (`make -C linux
 copy of that library beside the program, for systems that have none. The Mac and Learn & Play builds do not use
 it.
 
+## glslang and the Vulkan Memory Allocator (Linux's Vulkan renderer; being built, in no release)
+
+`libRSVulkan.so` has both compiled in. Neither is stored in this repo: `linux/install/Containerfile` takes a fixed release
+of each, checked against its SHA-256, and a package with the renderer (`VULKAN=1`) has their licences in its `licenses`
+folder. glslang 16.7.0 (https://github.com/KhronosGroup/glslang): 3-clause and 2-clause BSD, MIT, Apache 2.0, and a
+generated parser under the GPL with Bison's exception. The Vulkan Memory Allocator 3.5.0
+(https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator): MIT, Copyright (c) 2017-2026 Advanced Micro Devices,
+Inc. Vulkan's own headers are used to build it, and none of them is in the result.
+
 ## AppImage runtime (the Linux AppImage)
 
 Copyright (c) 2004-23 probonopd. MIT licence (https://github.com/AppImage/type2-runtime/blob/main/LICENSE; that

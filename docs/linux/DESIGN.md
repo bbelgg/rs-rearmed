@@ -835,7 +835,8 @@ tells them.
 
 The game draws OpenGL 2.1 with Cg programs (Gamebryo) and GLSL 1.20 (Scaleform). Everything goes through
 `libRSOpenGL` (`shims/opengl`, built as `libRSOpenGL.so`) on its OpenGL backend. `main.c` sets `RS_GL_BACKEND=gl`, as
-Metal is the Mac's alone. The layers, and what the game needs from GL, are in [METAL.md](../mac/METAL.md#layers).
+Metal is the Mac's alone, or `vulkan` where that is chosen ([below](#the-vulkan-renderer), not released). The layers,
+and what the game needs from GL, are in [METAL.md](../mac/METAL.md#layers).
 
 - **`libRSSystemGL.so`** (`linux/gl/system_gl.c`) is the system's OpenGL, in the shape that backend expects Apple's
   framework to have. `rs_linux.h` sends `libRSOpenGL`'s `dlopen` of `OpenGL.framework` to it.
@@ -939,8 +940,155 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
 
 ### Shader corpus
 
-Not applicable: the corpus and its warm-up are for Metal ([METAL.md](../mac/METAL.md#shader-translation)). On OpenGL,
-the driver compiles the game's programs as it loads them.
+The corpus and its warm-up are for Metal ([METAL.md](../mac/METAL.md#shader-translation)). On OpenGL, the driver compiles
+the game's programs as it loads them. The Vulkan renderer (not released) takes the shaders from the game's files at the
+first start with it ([below](#the-vulkan-renderer)).
+
+### The Vulkan renderer
+
+Being built, and in no release: the games draw with OpenGL unless Vulkan is chosen, as a trial. This is what there is of
+it so far.
+
+- **A library of its own, `libRSVulkan.so`** (`shims/opengl/src/vk`, `make -C linux vulkan`), in the place the Metal core
+  has on the Mac. `libRSOpenGL` opens it when `RS_GL_BACKEND=vulkan` asks for it and at no other time. It hands over one
+  table with its function for each OpenGL call (`rsvk.h`), and everything above that table stays as it is.
+- **The graphics card is checked first** (`vk_host.c`). It needs Vulkan 1.1, dynamic rendering, synchronization2 and
+  timeline semaphores. Each is asked for by name, never by the driver's version. A software driver is never taken by
+  itself.
+- **Without a card, a driver or the library, the backend is OpenGL**, and the log says why:
+
+  ```
+  [rs-gl] renderer: OpenGL (Vulkan was chosen, but there is no libvulkan.so.1 on this system)
+  ```
+
+  A program that knows OpenGL's window alone ends there too, with that line.
+- **Which renderer a start draws with** (`linux/src/renderer.c`, for both games): `RS_GL_BACKEND=gl` or `vulkan` in the
+  environment, else the home's file `renderer` (`opengl` or `vulkan`), else OpenGL.
+  - Where anything of Vulkan is missing, OpenGL's window opens in the same start, with that one line in the log.
+  - A start with Vulkan leaves a mark in the home, `vulkan-session`, before anything of Vulkan is opened, as a broken
+    driver may crash there, and until the game ends as it should. After two in a row
+    that didn't, the file says `opengl` again. The log says so, and `renderer-fallback.txt` says when. The Mac app does
+    the same with Metal.
+- **A program can choose again** after it has read its settings, before it makes its first context (`rs_gfx_select`).
+- **What draws through it stays as it is.** The Cg library gives it GLSL, as on the Mac. Learn & Play's Direct3D 9 layer
+  sees that the renderer isn't OpenGL and sends its uploads the plain way: a draw takes what it reads as it is issued, so
+  nothing ever waits for the graphics card to be done with a buffer.
+- **The core is written after the Metal core**, with the same function names where the logic is the same. Three of the
+  Metal core's files are compiled as they are, as C. Recordings of both games, drawn again by it, look as OpenGL's do,
+  from the title to the note highway.
+- **A draw that samples the picture it draws into** (the tuner's glow) samples a copy of it, as on the Mac.
+- **Anti-aliasing** (`RS_METAL_MSAA`, off by default as on OpenGL) has the Metal core's rules: a pass of the 3D scene draws
+  into twins of its targets with 2, 4 or 8 samples, which become the game's own pictures as the pass ends. It and
+  `RS_METAL_ANISO` can change while the game runs.
+- **A call of the game's records no Vulkan command.** It adds to a list of the frame (`vk_pass.c`): passes with their
+  draws, and copies. When the frame is shown, flushed or read back, the list goes to a thread of the renderer's own
+  (`vk_record.c`), which makes commands of it and gives them to the graphics card. The game's thread goes on with the
+  next frame, at most two ahead of the card.
+  - Uploads go in front of everything, unless the frame has already used what they replace. All barriers go in one call
+    before a pass.
+  - A chip that draws in tiles (the Raspberry Pi's, Apple's, a phone's) brings each picture from memory into its tiles as
+    a pass begins and writes it back as it ends, unless it is told not to. The whole list knows what is needed
+    (`vk_rules.c`): nothing is stored that is replaced before anybody looks at it, nothing is loaded that is cleared or
+    drawn over whole, and depth that no draw of a pass uses is left alone. A highway frame of Learn & Play moves 65 MB of
+    pictures at 1080p that way instead of 165, and one of the Mac game 49 instead of 132.
+  - Whether a draw covers its whole target is worked out from its vertices and the text of its vertex shader
+    (`vk_cover.c`).
+  - One rule guesses about the next frame: depth is dropped at a frame's end once 60 frames in a row have begun by
+    clearing it. If a later one needs it after all, the log says so, that one picture is wrong, and that depth is kept
+    from then on.
+- **Memory** (`vk_mem.cpp`, the Vulkan Memory Allocator) is asked of the driver in pieces of 64 MB at most. The recordings
+  of both games need 270 to 530 MB of it. When it runs out, what has been deleted is waited for and given back. Then the
+  game goes on without what there is no room for: a texture is black, or anti-aliasing is off.
+- **When the graphics card is lost**, or stops answering for 10 seconds, the pictures are gone and the game ends
+  (`vk_stop.c`). After either trouble the next start draws with OpenGL, and the log says why:
+
+  ```
+  [rs-gl] renderer: OpenGL (Vulkan was chosen, but the last game drawn with it had to stop: the graphics card was lost)
+  ```
+
+  The start after that is Vulkan's again. What carries the word is a file in the game's part of the home, `vulkan-stopped`,
+  removed as it is read.
+- **The CPU never reads the GPU's memory.** Every buffer has a copy of its own on the CPU's side. One that is written
+  once gets a copy in the GPU's memory too. Of one that changes, the part a draw reads goes into the frame's own memory
+  (`vk_ring.c`), once however many draws read it. Vertices that don't sit on 4 bytes are spread out on the way.
+  - Learn & Play's Direct3D layer keeps every buffer's contents itself, as the game writes into them. The renderer reads
+    them there (`rs_gfx_buffer_memory`) and has no copy of its own.
+- **Depth** that is no texture (Learn & Play's scene has it so) is made for drawing alone, as AMD's driver compresses it
+  better then. Neither game reads it back. If somebody does, it becomes one that can be read.
+- **Textures** keep the format the game gives them. S3TC is asked for format by format, as the Raspberry Pi 5 samples it
+  and yet says no to the feature. A card that can't sample it gets the textures unpacked, 4 to 8 times as large, and the
+  log says so.
+- **Shaders**: a pass over the words (`vk_glsl.c`) makes GLSL for Vulkan of the games' GLSL 1.20, and Khronos's glslang
+  makes SPIR-V of that. Each shader is converted once, alone: its varyings have fixed places by their names, and the pass
+  writes down the place of every uniform.
+  - Linking a program takes the pass alone. The SPIR-V, some 5 ms a shader, comes from up to 8 helper threads
+    (`vk_cache.c`), and the first draw with the program waits for it. That is nearly always at once: both games link a
+    program in the frame they draw it in. So the helpers have the same priority as other threads, and glslang, whose first
+    use takes 300 ms, is made ready ahead by a helper with nothing to do.
+  - Each shader's SPIR-V is kept in a file, in `cache/vulkan` of the home, or of its `learn-play` for Learn & Play
+    (`RS_METAL_CACHE_DIR` moves it, `RS_METAL_CACHE=0` keeps nothing), so it is made once. A file that is cut off, damaged or another version's isn't
+    used: that shader is made again. What nobody has used for 90 days goes.
+- **Pipelines** (a pair of shaders with the state they are drawn with) take 3 to 6 ms each to make, 30 at worst. So the
+  ones a run will need are made as it starts, by the same helpers (`vk_ready.c`), and the first draw finds them. Culling,
+  depth and stencil are no part of one where the card has extended dynamic state 1.
+  - `known_pipelines.tsv`, built in, lists the pipelines both games were seen to draw with: the hashes of two shaders and
+    the state, nothing of a game's. `linux/record_pipelines.py` adds what new runs drew with.
+  - The shaders themselves come from the player's own files. The first start with Vulkan chosen takes them out, in three
+    seconds or less (`linux/install/rs_shaders.py`, with the Mac's tools for its Metal corpus), into `shaders.glsl` in the
+    renderer's cache folder. A start does so again when the game's files or this version have changed.
+  - What a run draws with that the list hasn't got is noted in `pipelines.txt` there, and is ready in the next run.
+  - A pipeline that is still missing at a draw is made there and then. `RS_METAL_CACHE_STATS=1` has the log name it.
+- **The window** (`vk_present.c`, `rs_gfx_create_window`). The program makes the window, with SDL. The renderer asks it for
+  a surface and its size, and shows the frames in it by itself.
+  - A frame's end: its list goes to the graphics card first, so that the card is at work before anything waits for the
+    desktop. Then the lists' thread fetches the window's next image, draws the picture into it in one last pass, and
+    presents it.
+  - That pass turns the picture upright, fits it into the window, sharpens it and puts a mod's colour grade over it
+    (`vk_present_pass.c`), with the filters of the OpenGL shell. The two pictures are at most 2 of 255 apart, and 5 with
+    all of it at once.
+  - The game's picture can be scaled and sharpened before that, for the mods' overlay to be drawn over it at the window's
+    size (`rs_gfx_scene_end`), as the Mac game's shell has it.
+  - A caller that has its picture in a texture can have that shown, with no copy (`rs_gfx_present_texture`). Learn &
+    Play's Direct3D layer does, with its back buffer, while no mod draws over it.
+  - The wait for the screen is a call of its own (`rs_gfx_wait`): until the frame just presented is on the screen, or the
+    one before it. Where the driver tells when a frame is there (`VK_KHR_present_wait`, or its second version), it goes by
+    that. Else it goes by the graphics card, and by the next free image of the window. (Mesa before 26.2.6 calls such a
+    wait in an X11 window a lost graphics card when its time is up. It is taken for what it is.)
+  - Without vertical sync the newest frame is shown (`MAILBOX`), or each at once where the desktop hasn't that.
+  - A frame goes to the desktop as soon as it is made, with one before it at most still waiting for the screen. On
+    Wayland without its fifo protocol a present itself waits for the one before it, behind a window no one sees for good.
+    The first presents show that. From then on the last frame has to be on the screen before the next is handed over.
+  - A window no one can see gets no frames. Where the program isn't told, the wait has a limit, and frames are left out
+    until the desktop takes one again.
+  - A swapchain that no longer fits, a lost surface, or a present that fails cost a few frames and not the run: the
+    renderer makes the swapchain again, or asks for a new surface.
+- **The games in it** (`linux/src/vk_window.c`, for both):
+  - SDL makes the window, with no OpenGL. So the mods' overlay draws with the renderer's OpenGL calls in place of the
+    system's (`overlay_gl.c`), and Learn & Play has no context to hand from thread to thread.
+  - The wait for the screen comes after a frame is presented and before the game begins the next one. So the game
+    reads its keys and its song's clock as late as it can. One finished picture waits for the screen while the game makes
+    the next, and no more: a frame is on the screen two refreshes after the game began it.
+  - With low-latency presentation (`RS_METAL_DRAWABLES=2`) none waits, and a frame is there a refresh sooner. The
+    processor and the graphics card have one refresh together then.
+  - Where more than three frames of a second come late, one more waits, for ten seconds and then longer each time
+    (`rsl_more_waits`): one again with low-latency presentation, and two without it, but for Wayland. The log says when.
+  - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one
+    another on a 120 Hz screen, and the notes would jerk by that. So a frame begins no sooner after the last one than nine
+    tenths of what frames have taken lately (`rsl_even_start`). The card isn't free before that, so no picture is later.
+  - Learn & Play's wait is at the end of Present, outside the device's lock. With `RS_FPS`, the clock's wait comes before
+    the keys too.
+  - Frames that come faster than the screen's rate, as with no display, aren't held by it: the program keeps the rate
+    itself, as with OpenGL.
+- **The render API for mods** (note and highway colours) is the Metal core's, with the same rules and hashes
+  (`vk_render.c`).
+- **Not yet**: HDR.
+
+Its switches: `RS_VK_DEVICE=<part of a card's name>`; `RS_VK_FRAME_LOG=1`, a line a second in the log with the frames and
+how long after its beginning each is on the screen; for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer),
+`RS_VK_LESS=1` (as a card with the least it needs), `RS_VK_ONE_THREAD=1` (all of it on the game's thread) and
+`RS_VK_POISON=1` (whatever a pass is told to drop is painted) and `RS_VK_READY_FIRST=1` (no draw before all known pipelines
+are made). `RS_METAL_PASS_TIMES=FILE` lists a frame's passes, as on
+the Mac: the graphics card's time for each, and the megabytes it loads and stores.
 
 ## Libraries
 

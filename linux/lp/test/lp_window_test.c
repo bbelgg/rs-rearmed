@@ -15,6 +15,8 @@
 //     is asked to quit by its WM_CLOSE, its thread goes on presenting, and the process is not ended by Xlib;
 //   - with "rate": the screen goes from 60 to 40 Hz under the window while the swaps wait for nothing (SDL's offscreen
 //     driver), and Present keeps to the new rate once the frames have been measured against it;
+//   - all of it with the Vulkan renderer as well (RS_GL_BACKEND=vulkan), whose window has no context to hand over: a second
+//     device has one of its own that shows in the same window;
 //   - with "pictures" (a real window: xvfb-run), the pictures: the back buffer's four colours at their places,
 //     letterboxed in a window of another shape with black bars, a Reset's new size taking the window's, and each
 //     frame presented after a hand-over.
@@ -54,6 +56,8 @@
 void d3d9_platform_windowed(int windowed);
 rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h);
 void d3d9_platform_resize(uint32_t hwnd, int w, int h);
+void d3d9_platform_presented(rs_gfx_context *ctx);
+void rsl_renderer_ended(void);
 void w32_input_key(int mac_keycode, int down, uint32_t ch);
 
 static _Atomic int passed, failed;
@@ -67,6 +71,8 @@ static void check(int ok, const char *what) {
 }
 
 // --- what lp_window.c calls that the game's program has elsewhere ---
+static char g_dir[64];
+void lp_host_home(char *home, size_t n) { snprintf(home, n, "%s", g_dir); }
 static _Atomic int asked_w, asked_h;
 static _Atomic uint64_t fixed_ns, hidden_ns;
 static _Atomic int own_pace;  // (how often Present was given back to the swaps)
@@ -133,7 +139,6 @@ static void keys(void) {
 }
 
 // --- the game's thread ---
-static char g_dir[64];
 static int g_pictures;
 static int g_frame;
 
@@ -176,6 +181,7 @@ static int is(const unsigned char *p, int r, int g, int b) {
 static void frame(rs_gfx_context *c, int bw, int bh, int ww, int wh, const char *what) {
   draw(bw, bh);
   rs_gfx_present(c);
+  d3d9_platform_presented(c);
   g_frame++;
   int w = 0, h = 0;
   unsigned char *px = picture(g_frame, &w, &h);
@@ -225,12 +231,17 @@ void d3d9_ctx_owner(d3d9_device *d);  // d3d9_ctx_egl.c: this thread presents, a
 static rs_gfx_context *g_c;
 static _Atomic int g_step;
 
-// A frame of DEV's, presented as Present does: the device locked, this thread its presenter
+// A frame of DEV's, presented as Present does: the device locked, this thread its presenter. (Two devices' presents come
+// one after the other, as the frames are counted: with OpenGL the context's hand-over has it so, with Vulkan this does.)
 static void present(d3d9_device *dev, rs_gfx_context *c, int ww, int wh, const char *what) {
+  static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
+  int vk = rs_gfx_backend() == RS_GFX_VULKAN;
+  if (vk) pthread_mutex_lock(&one);
   lpt_lock(dev);
   d3d9_ctx_owner(dev);
   frame(c, 800, 600, ww, wh, what);
   lpt_unlock(dev);
+  if (vk) pthread_mutex_unlock(&one);
 }
 
 // A thread that made no device presents the game's: SDL's record of it doesn't name the window
@@ -246,7 +257,8 @@ static void *presenter(void *arg) {
 static void *second(void *arg) {
   (void)arg;
   rs_gfx_context *c2 = d3d9_platform_context(0x10010, 800, 600);
-  check(c2 && rs_gfx_cgl(c2) == rs_gfx_cgl(g_c), "a second device made on another thread: over the window's context");
+  check(c2 && (rs_gfx_backend() == RS_GFX_VULKAN ? c2 != g_c : rs_gfx_cgl(c2) == rs_gfx_cgl(g_c)),
+        "a second device made on another thread: over the window's context");
   if (c2) {
     d3d9_device *d2 = lpt_device(c2);
     present(d2, c2, 800, 600, "a Present of the second device, from its thread");
@@ -355,6 +367,7 @@ static void *game(void *arg) {
   pthread_mutex_unlock(&post_mu);
   hand_overs(c);
 out:
+  rsl_renderer_ended();
   rmdir(g_dir);
   printf("%d passed, %d failed\n", passed, failed);
   fflush(0);

@@ -55,7 +55,8 @@ HOST_PART = "lp-host.o"  # the program's part the AppImage carries, which the tr
 MICROSOFTS = "microsoft"  # what LINKED says of Microsoft's C runtime (LP_MSCRT=1); lp_driver.OURS: of ours
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD_DIR put it elsewhere (build_dir)
-LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
+VULKAN = "libRSVulkan.so"  # the Vulkan renderer, only in a build that has it (make -C linux appdir VULKAN=1)
+LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", VULKAN, "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
 KEEPS = 500 << 20  # what stays after a build, measured with gcc on x86-64: image/ 147 MB, build/ 364 MB
 
 # The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, or arm64 Linux on
@@ -444,8 +445,12 @@ def library_files(host, names=LIBRARIES):
 def libraries(host, dest, names=LIBRARIES):
     """The AppImage's libraries the program runs with, beside it in DEST: an AppImage's own folder is another at each
     start, and is gone when it ends."""
-    for p in library_files(host, names):
+    files = library_files(host, names)
+    for p in files:
         put(p, dest)
+    # (the Vulkan renderer goes with the libRSOpenGL.so it was built with: none stays from another build)
+    if VULKAN not in [os.path.basename(p) for p in files] and os.path.exists(os.path.join(dest, VULKAN)):
+        os.unlink(os.path.join(dest, VULKAN))
 
 
 def libraries_key(host, names=LIBRARIES):
@@ -814,6 +819,11 @@ def start_game(args, home, lp, execve, run_child):
     if not env.get("LP_LOG_TO"):
         r.run_log(os.path.join(lp, "logs"), NAME)
     program = os.path.join(lp, "image", PROGRAM)
+    import rs_shaders
+    note = rs_shaders.before_start(env, lp, "learn-play", os.path.join(lp, "image", "lp_game.exe"), os.path.join(lp, "game"),
+                                   os.path.dirname(host) if host else None, lambda: r.starting(NAME))
+    if note:
+        notes.append(note)
     # The Performance overlay (RS_METAL_HUD=1) is MangoHud around the program, as for the Mac game
     argv = r.with_hud([program] + list(args.rest), env, notes, on=setting("RS_METAL_HUD") == "1")
     # What else the Mac game's start does around its program: the latency buffer in the game's Rocksmith.ini, and for

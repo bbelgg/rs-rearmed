@@ -1,10 +1,11 @@
-// Offscreen context through rs_gfx.h, same GL calls on either backend
-// (RS_GL_BACKEND=gl|metal): clear framebuffer 0, draw a triangle with a GLSL
+// Offscreen context through rs_gfx.h, same GL calls on every backend
+// (RS_GL_BACKEND=gl|metal, vulkan on Linux): clear framebuffer 0, draw a triangle with a GLSL
 // 1.20 program from a VBO, read the pixels back and check them exactly. Then
 // rs_gl_current_program across binds, links, deletes and context switches,
 // framebuffer 0 after deleting the bound framebuffer, the render API for mods, and (off the Mac) a draw that
 // samples the texture it draws into, in a core profile and in the legacy one, and draws that leave that texture
-// bound to a unit they don't sample (GLSL, an ARB fragment program, fixed function).
+// bound to a unit they don't sample (GLSL, an ARB fragment program, fixed function). On Linux also buffers whose contents
+// stay in the caller's memory (rs_gfx_buffer_memory).
 //
 //   gfx_offscreen_test        prints "N passed, 0 failed"
 #include "gl_api.h"
@@ -25,6 +26,7 @@
 #define GL_FLOAT 0x1406
 #define GL_ARRAY_BUFFER 0x8892
 #define GL_STATIC_DRAW 0x88E4
+#define GL_DYNAMIC_DRAW 0x88E8
 #define GL_VERTEX_SHADER 0x8B31
 #define GL_FRAGMENT_SHADER 0x8B30
 #define GL_COMPILE_STATUS 0x8B81
@@ -763,8 +765,82 @@ static void own_target_core(rs_gfx_context *ctx) {
 #endif
 }
 
+#ifndef __APPLE__
+// A buffer whose contents stay in the caller's memory (rs_gfx_buffer_memory), as Learn & Play's Direct3D layer keeps them.
+// The same calls on OpenGL, which takes none of it and copies: both draw what the memory had when the draw was issued.
+static void tri_at(GLfloat *v, float x) {  // a triangle over all rows in the middle of a quarter
+    const GLfloat t[] = {x + 0.05f, -1.0f, x + 0.45f, -1.0f, x + 0.25f, 3.0f};
+    memcpy(v, t, sizeof t);
+}
+static void bar(int quarter, int there, const char *what) {
+    unsigned char p[4] = {0};
+    glReadPixels(W / 8 + quarter * W / 4, 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
+    check(there ? px_eq(p, 255, 0, 0, 255) : px_eq(p, 0, 0, 0, 255), what);
+}
+static void buffer_memory(void) {
+    static GLfloat mem[24], other[6], was[24];
+    GLuint buf, p = glCreateProgram(), vs = shader(GL_VERTEX_SHADER, kVS), fs = shader(GL_FRAGMENT_SHADER, kFS);
+    glAttachShader(p, vs);
+    glAttachShader(p, fs);
+    glBindAttribLocation(p, 0, "pos");
+    glLinkProgram(p);
+    glUseProgram(p);
+    glUniform4fv(glGetUniformLocation(p, "color"), 1, (const GLfloat[]){1.0f, 0.0f, 0.0f, 1.0f});
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    rs_gfx_resize(rs_gfx_current(), W, H);
+    glViewport(0, 0, W, H);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glGenBuffers(1, &buf);
+    glBindBuffer(GL_ARRAY_BUFFER, buf);
+    glBufferData(GL_ARRAY_BUFFER, sizeof mem, NULL, GL_DYNAMIC_DRAW);
+    check(!rs_gfx_buffer_memory(buf, mem, sizeof mem - 4), "buffer memory: of another size, refused");
+    check(!rs_gfx_buffer_memory(0, mem, sizeof mem), "buffer memory: of no buffer, refused");
+    int taken = rs_gfx_buffer_memory(buf, mem, sizeof mem);
+    check(taken == (rs_gfx_backend() == RS_GFX_VULKAN), "buffer memory: taken by the renderer that can");
+    glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, (const void *)0);
+    glEnableVertexAttribArray(0);
+
+    tri_at(mem, -1.0f);  // written, said, drawn; then written over with nothing said, as the next Lock may
+    glBufferSubData(GL_ARRAY_BUFFER, 0, 24, mem);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    tri_at(mem, 0.5f);
+    tri_at(mem + 6, -0.5f);  // and the next one appended
+    glBufferSubData(GL_ARRAY_BUFFER, 24, 24, mem + 6);
+    glDrawArrays(GL_TRIANGLES, 3, 3);
+    bar(0, 1, "buffer memory: a draw has what was there when it was issued");
+    bar(1, 1, "buffer memory: a part that was written");
+    bar(3, 0, "buffer memory: and not what came later");
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBufferData(GL_ARRAY_BUFFER, sizeof mem, NULL, GL_DYNAMIC_DRAW);  // as a DISCARD does
+    tri_at(mem + 12, 0.0f);
+    glBufferSubData(GL_ARRAY_BUFFER, 48, 24, mem + 12);
+    glDrawArrays(GL_TRIANGLES, 6, 3);
+    bar(2, 1, "buffer memory: kept with new storage of the same size");
+
+    // bytes from elsewhere go into the buffer, and the caller's memory is never written
+    glClear(GL_COLOR_BUFFER_BIT);
+    memcpy(was, mem, sizeof mem);
+    tri_at(other, 0.5f);
+    glBufferSubData(GL_ARRAY_BUFFER, 72, 24, other);
+    glDrawArrays(GL_TRIANGLES, 9, 3);
+    glDrawArrays(GL_TRIANGLES, 6, 3);
+    bar(3, 1, "buffer memory: bytes from elsewhere");
+    bar(2, 1, "buffer memory: and what was there before");
+    check(!memcmp(was, mem, sizeof mem), "buffer memory: the caller's memory is as it was");
+
+    glDeleteBuffers(1, &buf);
+    glDeleteProgram(p);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    check(glGetError() == 0, "buffer memory: no GL error");
+}
+#endif
+
 int main(void) {
-    const char *be = rs_gfx_backend() == RS_GFX_METAL ? "metal" : "gl";
+    static const char *const names[] = {"gl", "metal", "vulkan"};
+    const char *be = names[rs_gfx_backend()];
     printf("backend %s\n", be);
     rs_gfx_context *ctx = rs_gfx_create_offscreen(W, H);
     check(ctx != NULL, "rs_gfx_create_offscreen");
@@ -861,8 +937,14 @@ int main(void) {
     delete_bound_framebuffer();
     current_program(ctx);
     render_api();
-    own_target_core(ctx);
-    own_target();
+#ifndef __APPLE__
+    buffer_memory();
+#endif
+    // (its barriers are Mesa's and libRSSystemGL's: the Vulkan core has metal_core_test.c's case_own_target, as Metal's has)
+    if (rs_gfx_backend() != RS_GFX_VULKAN) {
+        own_target_core(ctx);
+        own_target();
+    }
 
     // Untracked: bound all the same, and nobody is told which.
     rs_gl_untrack_programs();

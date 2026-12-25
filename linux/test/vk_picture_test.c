@@ -1,0 +1,227 @@
+// A made-up picture taken from the game's framebuffer 0 to the window by either renderer, as the two programs do it, and
+// saved: OpenGL's by the shell's own passes (src/upscale.c, src/picture_grade.c), Vulkan's by the renderer's
+// (shims/opengl/src/vk/vk_present_pass.c). check_vulkan.sh compares the two.
+//
+//   vk_picture_test game W H OUT.ppm         the Mac game's window (src/shell.c): RS_METAL_SCALE, RS_METAL_UPSCALE,
+//                                            RS_METAL_SHARPEN, and with GRADE=1 a mod's colour grade
+//   vk_picture_test fit BW BH W H OUT.ppm    Learn & Play's (lp/lp_window.c): a BW x BH back buffer in a W x H window
+//   vk_picture_test compare A.ppm B.ppm MOST SHARE
+//                                            whether no channel is further apart than MOST, and at most SHARE percent of the
+//                                            pixels by more than 1
+//   vk_picture_test pace                     frames that begin evenly (src/vk_window.c: rsl_even_start), against a desktop and
+//                                            a graphics card made up here, in a time of their own
+#include <OpenGL/gl.h>
+#include <OpenGL/glext.h>
+#include <SDL3/SDL.h>
+#include <dlfcn.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lp_screen.h"
+#include "rsl.h"
+#include "rsl_sdl.h"
+#include "rsl_vk.h"
+
+static void *function(const char *name) { return dlsym(RTLD_DEFAULT, name); }
+
+// Fine lines, slopes and colours that differ from pixel to pixel, drawn into framebuffer 0's W x H
+static void picture(int w, int h) {
+  static const char *vs = "#version 120\nattribute vec2 p;\nvarying vec2 v;\nvoid main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }\n",
+                    *fs = "#version 120\nuniform sampler2D t;\nvarying vec2 v;\nvoid main() { gl_FragColor = texture2D(t, v); }\n";
+  unsigned char *px = malloc((size_t)w * (size_t)h * 4), *q = px;
+  unsigned seed = 1;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++, q += 4) {
+      seed = seed * 1103515245u + 12345u;
+      int line = x % 16 == 0 || y % 12 == 0 || (x + y) % 23 == 0, noise = x > w / 2 && y > h / 2, any = (int)(seed >> 8 & 0xffffff);
+      q[0] = (unsigned char)(line ? 255 : noise ? any >> 8 : x * 255 / w);
+      q[1] = (unsigned char)(line ? 240 : noise ? any >> 12 : y * 255 / h);
+      q[2] = (unsigned char)(line ? 200 : noise ? any >> 16 : (x + y) * 255 / (w + h));
+      q[3] = 255;
+    }
+  GLuint tex, vbo, s[2] = {glCreateShader(GL_VERTEX_SHADER), glCreateShader(GL_FRAGMENT_SHADER)}, p = glCreateProgram();
+  glShaderSource(s[0], 1, &vs, NULL), glShaderSource(s[1], 1, &fs, NULL);
+  for (int i = 0; i < 2; i++) glCompileShader(s[i]), glAttachShader(p, s[i]);
+  glBindAttribLocation(p, 0, "p");
+  glLinkProgram(p);
+  glUseProgram(p);
+  glActiveTexture(GL_TEXTURE0);
+  glUniform1i(glGetUniformLocation(p, "t"), 0);
+  glGenTextures(1, &tex);
+  glBindTexture(GL_TEXTURE_2D, tex);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  static const float corner[6] = {-1, -1, 3, -1, -1, 3};
+  glGenBuffers(1, &vbo);
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBufferData(GL_ARRAY_BUFFER, sizeof corner, corner, GL_STATIC_DRAW);
+  glEnableVertexAttribArray(0);
+  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, NULL);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glViewport(0, 0, w, h);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+  free(px);
+}
+
+static void grade(void) {
+  enum { N = 17 };
+  static float cube[N * N * N * 4];
+  float *q = cube;
+  for (int b = 0; b < N; b++)
+    for (int g = 0; g < N; g++)
+      for (int r = 0; r < N; r++, q += 4) {
+        float c[3] = {(float)r / (N - 1), (float)g / (N - 1), (float)b / (N - 1)};
+        q[0] = powf(c[0], 0.8f) * 0.9f + 0.1f * c[1], q[1] = c[1] * 0.7f + 0.2f * c[2] + 0.05f, q[2] = c[2] * c[2], q[3] = 1;
+      }
+  rs_picture_grade(cube, N);
+}
+
+static SDL_Window *g_win;
+static const char *g_out;
+static int g_ww, g_wh;
+static void show(void *user, unsigned tex, int w, int h) {  // (lp_window.c: lp_show's drawing)
+  (void)user;
+  int r[4];
+  lp_letterbox(w, h, g_ww, g_wh, r);
+  void (*bind)(GLenum, GLuint) = (void (*)(GLenum, GLuint))SDL_GL_GetProcAddress("glBindFramebuffer");
+  void (*clear_color)(float, float, float, float) = (void (*)(float, float, float, float))SDL_GL_GetProcAddress("glClearColor");
+  void (*clear)(GLbitfield) = (void (*)(GLbitfield))SDL_GL_GetProcAddress("glClear");
+  bind(GL_FRAMEBUFFER, 0);
+  clear_color(0, 0, 0, 1);
+  clear(GL_COLOR_BUFFER_BIT);
+  rsl_fit_run(tex, w, h, r, g_ww, g_wh);
+  rsl_sharpen_run(g_ww, g_wh);
+  rsl_picture_grade_run(g_ww, g_wh);
+  rsl_save_picture(g_win, g_out);
+}
+
+static unsigned char *load(const char *path, int *w, int *h) {
+  FILE *f = fopen(path, "rb");
+  unsigned char *px = NULL;
+  if (f && fscanf(f, "P6 %d %d 255", w, h) == 2 && fgetc(f) != EOF && *w > 0 && *h > 0) {
+    size_t n = (size_t)*w * (size_t)*h * 3;
+    px = malloc(n);
+    if (px && fread(px, 1, n, f) != n) free(px), px = NULL;
+  }
+  if (f) fclose(f);
+  return px;
+}
+
+static int compare(char **argv) {
+  int w = 0, h = 0, w2 = 0, h2 = 0, most = 0;
+  unsigned char *a = load(argv[2], &w, &h), *b = load(argv[3], &w2, &h2);
+  if (!a || !b || w != w2 || h != h2) return printf("%dx%d and %dx%d\n", w, h, w2, h2), 1;
+  size_t n = (size_t)w * (size_t)h, off = 0;
+  for (size_t i = 0; i < n; i++) {
+    int d = 0;
+    for (int k = 0; k < 3; k++) d = abs(a[i * 3 + k] - b[i * 3 + k]) > d ? abs(a[i * 3 + k] - b[i * 3 + k]) : d;
+    most = d > most ? d : most;
+    off += d > 1;
+  }
+  double share = 100.0 * (double)off / (double)n;
+  printf("%dx%d: at most %d of 255 apart, %.4f%% of the pixels by more than 1\n", w, h, most, share);
+  return most > atoi(argv[4]) || share > atof(argv[5]);
+}
+
+// --- frames that begin evenly ---
+// The card draws one frame after the other. Each is on the screen with the first refresh 3 ms after it is done and after the
+// one before it, and the game begins a frame as the last but one is there, or when the rule says.
+typedef struct {
+  int64_t now, usual, card_free, shown[2], last_step;
+  double fps, uneven;  // of a play: frames a second, and how much the time between two beginnings changes, in ms
+} game;
+static void play(game *g, int hz, double cpu, double gpu, int rule, double seconds) {
+  const int64_t period = 1000000000 / hz, end = g->now + (int64_t)(seconds * 1e9);
+  double steps = 0, time = 0;
+  int n = 0;
+  while (g->now < end) {
+    int64_t c = (int64_t)(cpu * 1e6 * (1 + rand() % 100 / 1000.0)), k = (int64_t)(gpu * 1e6 * (1 + rand() % 100 / 1000.0));
+    int64_t drawn = g->now + c, done = g->card_free = (drawn > g->card_free ? drawn : g->card_free) + k;
+    int64_t at = (done + 3000000 + period - 1) / period * period;
+    if (at <= g->shown[0]) at = g->shown[0] + period;
+    int64_t next = g->shown[0] > drawn ? g->shown[0] : drawn;
+    g->shown[1] = g->shown[0], g->shown[0] = at;
+    if (rule) next = rsl_even_start(&g->usual, g->now, next, period);
+    int64_t step = next - g->now;
+    if (g->last_step) steps += fabs((double)(step - g->last_step)) / 1e6;
+    g->last_step = step, g->now = next, time += (double)step / 1e9, n++;
+  }
+  g->fps = n / time, g->uneven = steps / n;
+}
+static int pace(void) {
+  static const struct {
+    int hz;
+    double cpu, gpu;
+  } slow[] = {{120, 5.5, 14.4}, {120, 5.8, 10.3}, {120, 6, 20}, {60, 8, 19}, {60, 8, 22}, {144, 4, 8}}, quick[] = {{120, 4, 5}, {60, 6, 9}, {60, 8, 14}};
+  int failed = 0;
+  for (size_t i = 0; i < sizeof slow / sizeof *slow; i++) {
+    game a = {.now = 1000000000}, b = a;
+    play(&a, slow[i].hz, slow[i].cpu, slow[i].gpu, 0, 30), play(&b, slow[i].hz, slow[i].cpu, slow[i].gpu, 1, 30);
+    int ok = b.uneven < 5 && b.uneven < a.uneven / 2 && b.fps > a.fps * 0.97;
+    failed += !ok;
+    printf("%s %d Hz, a card that takes %.1f ms: a frame begins %.1f ms off the last one's step, %.1f without; %.1f frames a second, %.1f without\n",
+           ok ? "ok  " : "FAIL", slow[i].hz, slow[i].gpu, b.uneven, a.uneven, b.fps, a.fps);
+  }
+  for (size_t i = 0; i < sizeof quick / sizeof *quick; i++) {  // where frames keep to the screen it does nothing
+    game a = {.now = 1000000000}, b = a;
+    srand(1), play(&a, quick[i].hz, quick[i].cpu, quick[i].gpu, 0, 10), srand(1), play(&b, quick[i].hz, quick[i].cpu, quick[i].gpu, 1, 10);
+    int ok = a.now == b.now && b.fps > quick[i].hz * 0.995;
+    // and it is over in half a second once a card that was slow is quick again
+    play(&b, quick[i].hz, 6, 25, 1, 5), play(&b, quick[i].hz, quick[i].cpu, quick[i].gpu, 1, 0.5), play(&b, quick[i].hz, quick[i].cpu, quick[i].gpu, 1, 5);
+    ok &= b.fps > quick[i].hz * 0.995;
+    failed += !ok;
+    printf("%s %d Hz, a card that takes %.1f ms: %.1f frames a second as without it, and after a slow stretch %.1f\n", ok ? "ok  " : "FAIL", quick[i].hz,
+           quick[i].gpu, a.fps, b.fps);
+  }
+  printf("frames that begin evenly: %d failed\n", failed);
+  return failed != 0;
+}
+
+int main(int argc, char **argv) {
+  if (argc == 6 && !strcmp(argv[1], "compare")) return compare(argv);
+  if (argc == 2 && !strcmp(argv[1], "pace")) return pace();
+  int fit = argc == 7 && !strcmp(argv[1], "fit"), bw = 0, bh = 0;
+  if (!fit && (argc != 5 || strcmp(argv[1], "game"))) return 2;
+  if (fit) bw = atoi(argv[2]), bh = atoi(argv[3]);
+  g_ww = atoi(argv[argc - 3]), g_wh = atoi(argv[argc - 2]), g_out = argv[argc - 1];
+  SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
+  if (!SDL_Init(SDL_INIT_VIDEO)) return printf("no video: %s\n", SDL_GetError()), 1;
+  int ew = (int)lround(g_ww * rsl_render_scale()), eh = (int)lround(g_wh * rsl_render_scale());
+  const char *g = getenv("GRADE");
+  if (g && *g == '1') grade();
+  if (rsl_vk_chosen(function)) {
+    g_win = rsl_vk_window("vk_picture_test", g_ww, g_wh, 0);
+    rs_gfx_context *c = g_win ? rsl_vk_context(g_win, g_ww, g_wh, NULL) : NULL;
+    if (!c) return 1;
+    rsl_gfx.resize(c, fit ? bw : ew, fit ? bh : eh);
+    picture(fit ? bw : ew, fit ? bh : eh);
+    if (!fit) rsl_gfx.scene_end(c, g_ww, g_wh);
+    rsl_vk_grade(c);
+    rsl_gfx.present(c);
+    rsl_vk_save_picture(c, g_out);
+    rs_gfx_destroy(c);
+    return 0;
+  }
+  rsl_gl_attributes();
+  g_win = SDL_CreateWindow("vk_picture_test", g_ww, g_wh, SDL_WINDOW_OPENGL);
+  SDL_GLContext c = g_win ? SDL_GL_CreateContext(g_win) : NULL;
+  if (!c || !SDL_GL_MakeCurrent(g_win, c)) return printf("no OpenGL: %s\n", SDL_GetError()), 1;
+  if (fit) {
+    rs_gfx_context *over = rs_gfx_create_current(bw, bh, show, NULL);
+    if (!over) return 1;
+    picture(bw, bh);
+    rs_gfx_present(over);
+    return 0;
+  }
+  if (rsl_render_scale() > 1) rsl_supersample_begin(g_ww, g_wh);
+  picture(ew, eh);
+  if (rsl_render_scale() < 1) rsl_upscale_run(g_ww, g_wh);
+  else if (rsl_render_scale() > 1) rsl_supersample_end(g_ww, g_wh);
+  rsl_sharpen_run(g_ww, g_wh);
+  rsl_picture_grade_run(g_ww, g_wh);
+  rsl_save_picture(g_win, g_out);
+  return 0;
+}

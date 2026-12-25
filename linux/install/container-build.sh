@@ -25,6 +25,8 @@
 # none (linux/Makefile appdir); a release leaves it out until THIRD_PARTY_NOTICES.md names what it holds.
 # MAC_GAME=0 (or empty; aarch64): the AppImage is made without the Mac game's part (linux/Makefile appdir), and sets up
 # Learn & Play alone. The checks have the Mac game's (mac-check, with no game) either way, as make check runs them.
+# VULKAN=1: with the Vulkan renderer (being built, in no release), and what it takes in a container image of its own
+# (linux/Makefile appdir, Containerfile). x86_64 has been built so far.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
@@ -35,11 +37,14 @@ x86_64) image=localhost/rs-rearmed-linux-build out=build/linux-release platform=
 aarch64) image=localhost/rs-rearmed-linux-build-arm64 out=build/linux-release-aarch64 platform="--platform linux/arm64" ;;
 *) echo "container-build: x86_64 or aarch64, not $arch" >&2; exit 2 ;;
 esac
+# (glslang is linked in, from its static libraries)
+vulkan=
+[ "${VULKAN:-}" != 1 ] || { image=$image-vulkan vulkan=1; }
 host=$(uname -m)
 [ "$host" != arm64 ] || host=aarch64  # (a Mac's name for it, whose engine's Linux is arm64)
 emulated=
 [ "$host" = "$arch" ] || emulated=1
-"$engine" build $platform -t "$image" -f "$root/linux/install/Containerfile" "$root/linux/install"
+"$engine" build $platform ${vulkan:+--build-arg VULKAN=1} -t "$image" -f "$root/linux/install/Containerfile" "$root/linux/install"
 # The files the build makes are the caller's. Where the container's root is the caller already (podman, rootless
 # Docker), the tree is root's in the container and the build runs as root; where it is the real root (Docker), the
 # tree is the caller's there, and the build runs as the caller.
@@ -65,6 +70,7 @@ fi
 "$engine" run --rm $platform --security-opt label=disable $as_caller -v "$root":/src "$@" -w /src/linux "$image" \
     make OUT=../$out APP_BUILD="$build" LP_SYSROOT="${LP_SYSROOT:-}" ${RS_LP_SEED:+RS_LP_SEED=/lp-seed.bin} \
     LP_CRT="$crt" ${emulated:+EMULATED=1} \
+    ${vulkan:+VULKAN=1 VK_LIBS="-lglslang -lglslang-default-resource-limits"} \
     MAC_GAME="${MAC_GAME-1}" all gl check appimage
 if [ -f "$root/$out/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin" ]; then
     echo "with the seed: Learn & Play's setup can make its code image"

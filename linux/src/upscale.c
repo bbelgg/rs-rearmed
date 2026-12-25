@@ -357,11 +357,13 @@ void rsl_after_swap(int vsync) {
 // starts, as their rows say.
 int rsl_live_switch(const char *name, const char *value) {
   const char *v = value ? value : "";
+  int taken;
   if (!name) return 0;
   if (!strcmp(name, "RS_METAL_DRAWABLES")) {
     rsl_set_low_latency(atoi(v) == 2);
     return 1;
   }
+  if (rsl_vk_switch(name, v, &taken)) return taken;  // (the Vulkan renderer sharpens, smooths and filters by itself)
   if (!strcmp(name, "RS_METAL_SHARPEN")) {
     rsl_set_sharpen(v);
     return 1;

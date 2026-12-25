@@ -34,8 +34,8 @@ import rs_settings
 PROGRAM = mac_driver.PROGRAM
 HOST_PART = "mac-host.o"
 LINKED = rs_lp.LINKED  # in image/: what the program was linked with (relink_needed)
-LIBRARIES = ("libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and
-#   libRSAudio*
+LIBRARIES = ("libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", rs_lp.VULKAN, "libCg.so", "libRSBink.so",
+             "libSDL3.so.0")  # and libRSAudio*
 HOST = "mac-game"  # the AppImage's usr/lib/rs-rearmed/mac-game, the repository's build/linux/mac-game
 RELINK_LOG = "relink.log"  # in logs/: the last start's relink, which runs before last-run.log is opened
 

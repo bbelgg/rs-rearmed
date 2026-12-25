@@ -325,7 +325,17 @@ LINUX_ONLY = (
            "which then builds the game again.",
            toggle(False), STARTUP, True, "yes"),
 )
-ALL_OPTIONS = OPTIONS + LINUX_ONLY
+# The renderer (being built, not released): the one choice with a file of its own, <home>/renderer, as on the Mac. Both programs
+# read it there (linux/src/renderer.c), Learn & Play's in learn-play/, and set it back to OpenGL when two games in a row drawn
+# with Vulkan ended in a crash. On the page only where this build has the renderer (has_vulkan).
+RENDERER = Option(
+    "renderer", "Renderer",
+    "What the game draws with. Vulkan is a trial, and is meant to look the same as OpenGL. It needs a graphics driver with "
+    "Vulkan: where it can't run, the game draws with OpenGL, and its log says why. The first start with it takes a few "
+    "seconds longer, as it takes the shaders out of the game's files. HDR needs OpenGL. After two crashes in a row the "
+    "game goes back to OpenGL by itself.",
+    choice(("OpenGL (default)", ""), ("Vulkan (trial)", "vulkan")), PICTURE, False, "yes")
+ALL_OPTIONS = OPTIONS + LINUX_ONLY + (RENDERER,)
 # What the setup reads, not the game: a build made on this PC, Learn & Play's and on arm64 the Mac game's. The Mac game's
 # page on x86-64 leaves them out, as nothing is built there (BUILDS_MAC_GAME).
 BUILD_OPTIONS = ("RS_BUILD_ONLINE",)
@@ -442,6 +452,7 @@ LINUX_BRIEF = {
     "RS_HDR": "Lights brighter than white on an HDR screen, with HDR turned on in a Wayland desktop.",
     "RS_HDR_WHITE": "Brightness of text and menus in nits, 50 to 1000. Empty: as the desktop shows white.",
     "RS_HDR_PEAK": "The most light in the picture, in nits, 100 to 10000. Empty: as the screen reports.",
+    "renderer": "Vulkan is a trial. Where it can't run, the game uses OpenGL.",
     "RS_MODS_PLAYERS": "Beta: up to four players on one screen, each with their own input and profile. 2 turns it off.",
     "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
     "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
@@ -464,7 +475,7 @@ LINUX_ORDER = (
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
-    "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
+    "RS_METAL_DRAWABLES", "renderer", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
@@ -595,9 +606,18 @@ LP_CHOICES = {
 }
 
 
+def has_vulkan():
+    """This build has the Vulkan renderer: libRSVulkan.so beside the program (rs_install.program's places)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    named = os.environ.get("RS_REARMED_BIN")
+    places = [os.path.dirname(named)] if named else []
+    places += [os.path.join(here, "..", "..", "lib", "rs-rearmed"), os.path.join(here, "..", "..", "build", "linux")]
+    return any(os.path.isfile(os.path.join(p, "libRSVulkan.so")) for p in places)
+
+
 def lp_options():
     """The options Learn & Play's page offers, in the list's order."""
-    return [o for o in ALL_OPTIONS if o.key in LP_OFFERED]
+    return [o for o in ALL_OPTIONS if o.key in LP_OFFERED or (o is RENDERER and has_vulkan())]
 
 
 def kind(option, lp=False):
@@ -786,7 +806,8 @@ def shown(lp=False, builds=None):
     if lp:
         return lp_options()
     builds = BUILDS_MAC_GAME if builds is None else builds
-    return [o for o in ALL_OPTIONS if o.linux != "no" and (builds or o.key not in BUILD_OPTIONS)]
+    return [o for o in ALL_OPTIONS if o.linux != "no" and (builds or o.key not in BUILD_OPTIONS)
+            and (o is not RENDERER or has_vulkan())]
 
 
 def available(option, lp=False):
@@ -822,6 +843,15 @@ def settings_file(home):
 
 def options_file(home):
     return os.path.join(home, "options.env")
+
+
+def renderer_file(home):
+    return os.path.join(home, RENDERER.key)
+
+
+def where(option, home):
+    """Where an option is kept, for the page: its switch and options.env, or the renderer's own file."""
+    return renderer_file(home) if option is RENDERER else "%s in %s" % (option.key, options_file(home))
 
 
 def _lines(path):
@@ -884,7 +914,10 @@ def read_options(home):
             continue
         if OPTION[key].kind[0] == "toggle" and value not in ("0", "1"):
             continue
-        out[key] = value
+        if key != RENDERER.key:  # (it has a file of its own)
+            out[key] = value
+    if _lines(renderer_file(home))[:1] and _lines(renderer_file(home))[0].strip().lower() == "vulkan":
+        out[RENDERER.key] = "vulkan"
     for key in old:
         out.setdefault(key, "1")
     return out
@@ -894,6 +927,11 @@ def save_options(home, values):
     """The whole file: the options set to something other than their default, or no file."""
     path = options_file(home)
     values = {k: v for k, v in values.items() if k in OPTION and v != ""}
+    # (OpenGL, the default, is written where the file was there before: a start that went back to it wrote it too)
+    vulkan = values.pop(RENDERER.key, "") == "vulkan"
+    if vulkan or os.path.exists(renderer_file(home)):
+        os.makedirs(home, exist_ok=True)
+        _write(renderer_file(home), "vulkan\n" if vulkan else "opengl\n")
     if not values:
         if os.path.exists(path):
             os.unlink(path)
@@ -927,7 +965,8 @@ def start_environment(home, env):
     env, notes = dict(env), []
     from_settings = [(k, "0" if k in read_mods_off(home) else None) for k in MOD_KEYS]
     for name, pairs in (("settings", [(k, v) for k, v in from_settings if v is not None]),
-                        ("options", [(o.key, read_options(home)[o.key]) for o in ALL_OPTIONS if o.key in read_options(home)])):
+                        ("options", [(o.key, read_options(home)[o.key]) for o in ALL_OPTIONS
+                                     if o is not RENDERER and o.key in read_options(home)])):  # (the program reads that)
         for key, value in pairs:
             if env.get(key) and env[key] != value:
                 notes.append("[%s] %s=%s not used: the environment has %s=%s" % (name, key, value, key, env[key]))

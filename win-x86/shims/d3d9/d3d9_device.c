@@ -41,6 +41,12 @@ __attribute__((weak)) void d3d9_platform_windowed(int windowed) { (void)windowed
 // display settings follow a full-screen one (win32_overrides.c).
 __attribute__((weak)) void d3d9_game_device(int w, int h, int windowed) { (void)w, (void)h, (void)windowed; }
 
+#ifdef __linux__
+// At the end of Present, the device let go: where the window waits for the screen by itself, on the Vulkan renderer
+// (linux/lp/lp_window.c). OpenGL's swap has waited inside it.
+__attribute__((weak)) void d3d9_platform_presented(rs_gfx_context *ctx) { (void)ctx; }
+#endif
+
 static d3d9_device *dev_of(uint32_t g) { return (d3d9_device *)d3d9_obj_get(g, D3D9K_DEVICE); }
 
 // On Linux the context is EGL's, current on one thread at a time: it passes between the threads that call the device,
@@ -1026,6 +1032,20 @@ static void frame_pool_turn(void) {
 static void frame_pool_turn(void) {}
 #endif
 
+static void show_back_buffer(d3d9_device *d) {
+#ifdef __linux__
+    // (the Vulkan renderer shows it as it is, with nothing of the mods' to draw over it)
+    if (d->backbuffer && !rsp_overlay_active() && rs_gfx_present_texture(d->ctx, d->backbuffer->tex, 1)) return;
+#endif
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, d->width, d->height);
+    // back buffer row 0 is the top: draw it flipped onto framebuffer 0 (row 0 at the bottom)
+    static const float dst[4] = {-1, -1, 1, 1}, src[4] = {0, 1, 1, 0};
+    if (d->backbuffer) d3d9_dev_blit(d, d->backbuffer->tex, dst, src, 0);
+    if (rsp_overlay_active()) rsp_overlay_run((int)d->width, (int)d->height);
+    rs_gfx_present(d->ctx);
+}
+
 uint32_t d3d9_dev_present(d3d9_device *d) {
     w32_input_frame();
     d3d9_ft_mark_t ft = d3d9_ft_mark();
@@ -1036,19 +1056,16 @@ uint32_t d3d9_dev_present(d3d9_device *d) {
 #ifdef __linux__
     d3d9_ctx_owner(d);
 #endif
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, d->width, d->height);
-    // back buffer row 0 is the top: draw it flipped onto framebuffer 0 (row 0 at the bottom)
-    static const float dst[4] = {-1, -1, 1, 1}, src[4] = {0, 1, 1, 0};
-    if (d->backbuffer) d3d9_dev_blit(d, d->backbuffer->tex, dst, src, 0);
-    if (rsp_overlay_active()) rsp_overlay_run((int)d->width, (int)d->height);
-    rs_gfx_present(d->ctx);
+    show_back_buffer(d);
     d->fbo_dirty = 1;
     d->dirty = D3D9D_ALL;
     d3d9_dev_unlock(d);
     if (t0) lp_frame_event(LPF_PRESENT, lp_frame_now() - t0, 0);
     if (ft) ft('F', ft0, mach_absolute_time(), 0, 0);
     frame_pool_turn();
+#ifdef __linux__
+    d3d9_platform_presented(d->ctx);
+#endif
     d3d9_present_wait();
     return D3D_OK;
 }

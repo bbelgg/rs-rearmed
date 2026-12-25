@@ -1747,6 +1747,11 @@ def start_game(args, home):
     if exe is None:  # arm64: the program built here
         import rs_mac
         exe = rs_mac.program(home)
+    import rs_shaders
+    note = rs_shaders.before_start(env, home, "mac", image, game, os.path.dirname(program()) if runs_as_is() else None,
+                                   lambda: starting(game_name()))
+    if note:
+        notes.append(note)
     notes.insert(0, "[steam] Steam's folder: %s (%s; %s)" % (tilde(steam), STEAM_NAMES[steam_kind(steam)], why))
     run_log(os.path.join(home, "logs"))
     argv = with_hud([exe, "--image", image, "--run", game] + list(args.rest), env, notes)

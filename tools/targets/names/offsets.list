@@ -108,6 +108,7 @@ siq_bufs         # SoundInput queue: slot buffer pointers (5)
 siq_filled       # SoundInput queue: int32 filled flags (5)
 siq_slot_size    # SoundInput queue: u16 slot size (bytes)
 siq_read_off     # SoundInput queue: u16 read offset
+siq_write_idx    # SoundInput queue: u16 write index
 siq_read_idx     # SoundInput queue: u16 read index
 siq_empty        # SoundInput queue: u8 reader found the slot empty
 siq_lock         # SoundInput queue: pthread mutex

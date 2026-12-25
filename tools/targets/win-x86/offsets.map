@@ -58,6 +58,7 @@ siq_bufs                          unsupported  Mac-only: the 5-slot queue; see i
 siq_filled                        unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_slot_size                     unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_read_off                      unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
+siq_write_idx                     unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_read_idx                      unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_empty                         unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_lock                          unsupported  Mac-only (pthread mutex)

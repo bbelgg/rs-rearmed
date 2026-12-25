@@ -694,7 +694,7 @@ json_bool_value                  0x8     # 0x13fbac3
 profile_members                  0x38    # 0x1416bd7: std::vector of 0x18-byte strings
 json_list_array                  0xc     # 0xfb0f2a
 # --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
 object_flags                   0x20    # 0x155ee37: bit 9, nothing below it is updated
 object_parent                  0x24    # 0x1583c19
 object_local                   0x4c    # 0x1583c25
@@ -719,7 +719,18 @@ gatherer_view                  0x28    # 0x10b5393
 gatherer_list                  0xa8    # 0x10b53ae: the places, how many are used, how many there are, how many more to make
 object_class_slot              0x2     # 0x10b52fa
 object_gathered_slot           0x23    # 0x10b538b
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+property_kind_slot             unsupported  not looked for: the native scene calls what uses it
+object_drawn_slot              unsupported  not looked for: the native scene calls what uses it
+gatherer_planes                0x64    # 0x10b522d; the second at 0x74
+mesh_modifiers                 0x11c   # 0x16422d7
+mesh_modifiers_on              0x145   # 0x16422e8
+modifier_submits               unsupported  not looked for: the native scene calls what uses it
+modifier_completes             unsupported  not looked for: the native scene calls what uses it
+modifier_submit_slot           unsupported  not looked for: the native scene calls what uses it
+modifier_complete_slot         unsupported  not looked for: the native scene calls what uses it
+update_tasks                   unsupported  not looked for: the native scene calls what uses it
+update_modifiers               unsupported  not looked for: the native scene calls what uses it
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
 crowd_sprites                  0x1e0cc # 0x138a96e
 sprite_size                    0x20    # 0x138a95e

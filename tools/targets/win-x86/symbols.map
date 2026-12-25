@@ -1679,7 +1679,7 @@ json_key_release           unsupported  json_key_free here
 json_parse                 unsupported  not asked for: the Mac game's test's (linux/test/json_test.c)
 json_tables_make           unsupported  the same
 # --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
 node_update                0x0155ee30   thiscall  void(void *node, const void *process)  # ret 4; slot 26 of the nodes' vtables (0x1d5ee68): object_animate, object_place, then each child's slot 26 and its sphere with the node's
 object_animate             0x01561fd0   custom    void(void *object@edi, float time, bool properties)  # ret 8; the properties' list (+0xb8), slot 19 of each with controllers; then the object's controllers, slot 20
 object_place               0x01583c10   thiscall  void(void *object)  # slot 31: transform_times of the local and the parent's world, then the collision object's slot 19
@@ -1699,7 +1699,12 @@ class_drawn                0x1e733fc    data      void *  # NiRenderObject's rec
 class_on_screen            0x1e74f40    data      void *  # NiMeshScreenElements'; 0x10b5360
 class_node                 0x1e732d4    data      void *  # NiNode's; 0x10b5325
 class_faces_you            0x1e73434    data      void *  # NiBillboardNode's; 0x10b5418
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+object_property            unsupported  no counterpart found: its callers look through the list themselves
+node_gathered              unsupported  not looked for: little of the game's time
+node_drawn                 unsupported  not looked for: little of the game's time
+mesh_modifiers_step        unsupported  not looked for: little of the game's time
+mesh_tasks_go              unsupported  not looked for: mesh_modifiers_begin is called whole
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
 steam_connection           0x1ed91e8    data      void *  # 0x145b1f0
 steam_request_known        0x01448360   thiscall  bool(void *steam, int number)  # ret 4; slot 28 of 0x1d5d5cc

@@ -668,7 +668,7 @@ json_key_release          # (key): a reference less, its new count; the last tak
 json_parse                # (&out, 0, const char **text): a value of its text (linux/test/json_test.c)
 json_tables_make          # (): the tables of interned keys and numbers, at the start (the same)
 # --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
 object_update             # (object, process): the same of an object that is no node and no mesh
 mesh_update               # (mesh, process): and of a mesh
 mesh_sphere               # (mesh): its sphere in the world
@@ -680,7 +680,8 @@ class_drawn               # data: the engine's record of the class of all that i
 class_on_screen           # data: of what lies flat on the screen
 class_node                # data: of the nodes
 class_faces_you           # data: of the nodes that turn to the camera
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+mesh_tasks_go             # (tasks, step, which): what the modifiers have handed in for a step is begun
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
 steam_connection          # data: the connection with Steam
 steam_request_known       # (connection, number): there is such a request

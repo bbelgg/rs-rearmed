@@ -687,32 +687,43 @@ json_bool_value                  0xc     # 0x1000f3677
 profile_members                  0x70    # 0x1000a0c1e: std::vector of 0x20-byte strings
 json_list_array                  unsupported  not looked for: the native JSON is Learn & Play's
 # --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
-object_flags                   unsupported  not looked for: the native scene is Learn & Play's
-object_parent                  unsupported  not looked for: the native scene is Learn & Play's
-object_local                   unsupported  not looked for: the native scene is Learn & Play's
-object_properties              unsupported  not looked for: the native scene is Learn & Play's
-object_collision               unsupported  not looked for: the native scene is Learn & Play's
-list_item_value                unsupported  not looked for: the native scene is Learn & Play's
-node_children                  unsupported  not looked for: the native scene is Learn & Play's
-node_children_used             unsupported  not looked for: the native scene is Learn & Play's
-mesh_model_sphere              unsupported  not looked for: the native scene is Learn & Play's
-mesh_sphere_fixed              unsupported  not looked for: the native scene is Learn & Play's
-update_time                    unsupported  not looked for: the native scene is Learn & Play's
-update_animate                 unsupported  not looked for: the native scene is Learn & Play's
-object_update_slot             unsupported  not looked for: the native scene is Learn & Play's
-object_place_slot              unsupported  not looked for: the native scene is Learn & Play's
-object_sphere_slot             unsupported  not looked for: the native scene is Learn & Play's
-property_animate_slot          unsupported  not looked for: the native scene is Learn & Play's
-controller_step_slot           unsupported  not looked for: the native scene is Learn & Play's
-collision_follow_slot          unsupported  not looked for: the native scene is Learn & Play's
-object_sphere_tested           unsupported  not looked for: the native scene is Learn & Play's
-class_parent                   unsupported  not looked for: the native scene is Learn & Play's
-gatherer_view                  unsupported  not looked for: the native scene is Learn & Play's
-gatherer_list                  unsupported  not looked for: the native scene is Learn & Play's
-object_class_slot              unsupported  not looked for: the native scene is Learn & Play's
-object_gathered_slot           unsupported  not looked for: the native scene is Learn & Play's
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
+object_flags                   0x3c    # 0x10088a2a3; bit 9 (0x100e87b24), nothing below it is updated
+object_parent                  0x40    # 0x100f11814
+object_local                   0x78    # 0x100f1186b
+object_properties              0xf0    # 0x100e3b5f8
+object_collision               0x108   # 0x100f11ad9
+list_item_value                0x10    # 0x100e3b623
+node_children                  0x130   # 0x100e87b80
+node_children_used             0x13a   # 0x100e87b60
+mesh_model_sphere              0x154   # 0x100f219d9
+mesh_sphere_fixed              0x1e0   # 0x100f219c4
+update_time                    0x18    # 0x100e87b37
+update_animate                 0x1c    # 0x100e87b30
+object_update_slot             0x1b    # 0x100e87b9b
+object_place_slot              0x20    # 0x100e87b51
+object_sphere_slot             0x21    # 0x100f211bd
+property_animate_slot          0x14    # 0x100e3b618
+controller_step_slot           0x15    # 0x100e3b64b
+collision_follow_slot          0x14    # 0x100f11ae9
+object_sphere_tested           0x48    # 0x10088a2e2
+class_parent                   0x8     # 0x10088a295
+gatherer_view                  0x48    # 0x10088a3cc
+gatherer_list                  0xf8    # 0x10088a3ae: the places, how many are used (+8), how many there are, how many more to make
+object_class_slot              0x3     # 0x10088a272
+object_gathered_slot           0x24    # 0x10088a3c5
+property_kind_slot             0x13    # 0x100e3b1e2
+object_drawn_slot              0x25    # 0x100e88d5a
+gatherer_planes                0xa8    # 0x10088a2f9, 0x10088a34d
+mesh_modifiers                 0x190   # 0x100f21213
+mesh_modifiers_on              0x1e1   # 0x100f21200
+modifier_submits               0x20    # 0x100f21367
+modifier_completes             0x30    # 0x100f21229
+modifier_submit_slot           0x19    # 0x100f213a2
+modifier_complete_slot         0x1a    # 0x100f2125e
+update_tasks                   0x10    # 0x100f212f4
+update_modifiers               0x1d    # 0x100f21306
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
 crowd_sprites                  unsupported  not looked for: the native loops are Learn & Play's
 sprite_size                    unsupported  not looked for: the native loops are Learn & Play's
@@ -821,12 +832,12 @@ streams_indices                  unsupported  not looked for: the native drawing
 object_users                     unsupported  not looked for: the native drawing is Learn & Play's
 object_free_slot                 unsupported  not looked for: the native drawing is Learn & Play's
 object_name                      unsupported  not looked for: the native drawing is Learn & Play's
-object_controllers               unsupported  not looked for: the native drawing is Learn & Play's
+object_controllers               0x28    # 0x100e3b638
 object_extras                    unsupported  not looked for: the native drawing is Learn & Play's
 object_extras_used               unsupported  not looked for: the native drawing is Learn & Play's
-object_sphere                    unsupported  not looked for: the native drawing is Learn & Play's
-object_world                     unsupported  not looked for: the native drawing is Learn & Play's
-controller_next                  unsupported  not looked for: the native drawing is Learn & Play's
+object_sphere                    0x50    # 0x100f21a8d
+object_world                     0xb0    # 0x100f11a6a
+controller_next                  0x48    # 0x100e3b651
 controller_ready_slot            unsupported  not looked for: the native drawing is Learn & Play's
 extra_name                       unsupported  not looked for: the native drawing is Learn & Play's
 extra_float                      unsupported  not looked for: the native drawing is Learn & Play's
@@ -844,7 +855,7 @@ mesh_streams                     unsupported  not looked for: the native drawing
 mesh_streams_used                unsupported  not looked for: the native drawing is Learn & Play's
 mesh_instances                   unsupported  not looked for: the native drawing is Learn & Play's
 mesh_instanced                   unsupported  not looked for: the native drawing is Learn & Play's
-mesh_modifiers_used              unsupported  not looked for: the native drawing is Learn & Play's
+mesh_modifiers_used              0x1e2   # 0x100f211e8
 mesh_primitives                  unsupported  not looked for: the native drawing is Learn & Play's
 mesh_parts                       unsupported  not looked for: the native drawing is Learn & Play's
 stream_ref_parts                 unsupported  not looked for: the native drawing is Learn & Play's

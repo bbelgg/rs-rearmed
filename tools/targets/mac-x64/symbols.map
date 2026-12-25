@@ -1636,27 +1636,32 @@ json_key_release           0x1000f56f0  sysv  int(void *key)  # the count after 
 json_parse                 0x1001052c0  sysv  void(void **out, void *zero, const char **text)  # the parser's entry (the mid point seven_native_json); the text goes on past the value, out has it with a reference
 json_tables_make           0x1000f5110  sysv  void(void)  # 0x1002a848c, at the start: the tables of keys and of numbers (0x1000f8b70), with their locks
 # --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
-node_update                unsupported  not looked for: the native scene is Learn & Play's
-object_animate             unsupported  not looked for: the native scene is Learn & Play's
-object_place               unsupported  not looked for: the native scene is Learn & Play's
-transform_times            unsupported  not looked for: the native scene is Learn & Play's
-matrix3_times              unsupported  not looked for: the native scene is Learn & Play's
-sphere_moved               unsupported  not looked for: the native scene is Learn & Play's
-sphere_with                unsupported  not looked for: the native scene is Learn & Play's
-object_update              unsupported  not looked for: the native scene is Learn & Play's
-mesh_update                unsupported  not looked for: the native scene is Learn & Play's
-mesh_sphere                unsupported  not looked for: the native scene is Learn & Play's
-mesh_modifiers_end         unsupported  not looked for: the native scene is Learn & Play's
-mesh_modifiers_begin       unsupported  not looked for: the native scene is Learn & Play's
-near_zero                  unsupported  not looked for: the native scene is Learn & Play's
-scene_gather               unsupported  not looked for: the native scene is Learn & Play's
-sphere_outside             unsupported  not looked for: the native scene is Learn & Play's
-class_drawn                unsupported  not looked for: the native scene is Learn & Play's
-class_on_screen            unsupported  not looked for: the native scene is Learn & Play's
-class_node                 unsupported  not looked for: the native scene is Learn & Play's
-class_faces_you            unsupported  not looked for: the native scene is Learn & Play's
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
+node_update                0x100e87b10  sysv  void(void *node, const void *process)  # slot 27 of the nodes' vtables (0x101843f88): object_animate, slot 32, then each child's slot 27 and its sphere with the node's
+object_animate             0x100e3b5e0  sysv  void(void *object, bool properties, float time)  # the properties' list (+0xf0), slot 20 of each with controllers; then the object's controllers, slot 21
+object_place               0x100f11810  sysv  void(void *object)  # slot 32: the local transform times the parent's world, then the collision object's slot 20
+transform_times            unsupported  inlined there: object_place 0x100f11810
+matrix3_times              unsupported  inlined there: object_place 0x100f11810
+sphere_moved               unsupported  inlined there: mesh_sphere 0x100f219c0
+sphere_with                0x100f11c30  sysv  void(void *sphere, const void *other)  # each a word, then its four floats at +4
+object_update              0x100e3b540  sysv  void(void *object, const void *process)  # slot 27 of what is no node and no mesh (0x1018414c8 and 14 more); object_animate inlined
+mesh_update                0x100f21170  sysv  void(void *mesh, const void *process)  # slot 27 of the meshes' vtables (0x1018496f0, 0x101849b78, 0x1017f3848)
+mesh_sphere                0x100f219c0  sysv  void(void *mesh)  # slot 33 of the same: the model's sphere moved
+mesh_modifiers_end         0x100f211d0  sysv  void(void *mesh)  # slot 26 of each modifier in use (+0x190, +0x1e1) that has the step 0x8010 or 0x8020 in its second list
+mesh_modifiers_begin       0x100f212e0  sysv  void(void *mesh, const void *process)  # slot 25 of each that has them in its first, then mesh_tasks_go
+near_zero                  0x1018c63d0  data  float  # 1e-6; 0x100f11cbf
+scene_gather               0x10088a250  sysv  void(void *gatherer, void *object)  # the object's class (slot 3), then into the list at +0xf8 or on to its children
+sphere_outside             unsupported  inlined there: scene_gather 0x10088a2ed
+class_drawn                0x10191d410  data  void *  # NiRenderObject's record: its name, its parent's; 0x10088a27e
+class_on_screen            0x10191e660  data  void *  # NiMeshScreenElements'; 0x10088a2bc
+class_node                 0x10191bb10  data  void *  # NiNode's; 0x10088a3f1
+class_faces_you            0x10191b3b8  data  void *  # NiBillboardNode's; 0x10088a425
+object_property            0x100e3b1b0  sysv  void *(const void *object, int kind)  # the first in the list (+0xf0) whose slot 19 answers the kind
+node_gathered              0x100e88cc0  sysv  void(void *node, void *view)  # slot 36 of the nodes: the same of each child, unless the node is hidden
+node_drawn                 0x100e88d20  sysv  void(void *node)  # slot 37 of the nodes: the same
+mesh_modifiers_step        0x100f20e20  sysv  void(void *mesh, const void *step)  # slot 26 of each modifier in use that has the step's two (+4, +6) in its lists; 0x8000: any
+mesh_tasks_go              0x100f86dc0  sysv  void(void *tasks, uint32_t step, uint32_t which)  # 0x100f2145e, 0x100f21491
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
 steam_connection           unsupported  not looked for: the native loops are Learn & Play's
 steam_request_known        unsupported  not looked for: the native loops are Learn & Play's

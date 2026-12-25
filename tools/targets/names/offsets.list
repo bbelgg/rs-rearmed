@@ -704,7 +704,7 @@ json_bool_value                          # JSON bool: the byte
 profile_members                          # the database: the vector of the names of what a profile's save writes
 json_list_array                          # what json_list_has is asked of: its array
 # --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
 object_flags                        # a scene's object: its flags, 16 bits
 object_parent                       # a scene's object: the node it is in
 object_local                        # a scene's object: where it stands in its parent, a transform (a turn of nine floats, a place, a size)
@@ -729,7 +729,18 @@ gatherer_view                       # what gathers the meshes to draw: what each
 gatherer_list                       # what gathers the meshes to draw: its list
 object_class_slot                   # a scene's object: (object), its class's record
 object_gathered_slot                # a scene's object: (object, view), it will be drawn
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+property_kind_slot                  # what kind of property it is: (property), a number
+object_drawn_slot                   # a scene's object: (object), it is drawn now
+gatherer_planes                     # what gathers the meshes to draw: two planes, four floats each, and one to spare in the Mac's
+mesh_modifiers                      # a mesh: what changes its streams, pointers
+mesh_modifiers_on                   # a mesh: a byte, a bit for each of those in use
+modifier_submits                    # what changes a mesh: the steps it begins something at: 16 bits each, a pointer, how many at +0xc
+modifier_completes                  # what changes a mesh: the steps it has to be done at, laid out the same
+modifier_submit_slot                # what changes a mesh: (it, mesh, step, tasks) -> bool, it begins
+modifier_complete_slot              # what changes a mesh: (it, mesh, step), it finishes
+update_tasks                        # an update of the scene: who does what the modifiers begin
+update_modifiers                    # an update of the scene: a byte, the modifiers begin
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
 crowd_sprites                       # the crowd: its sprites in the order they are drawn
 sprite_size                         # one of those

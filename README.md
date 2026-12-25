@@ -120,7 +120,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | A fix for the white loading screen; no crash in Learn a Song's long songs (four alternate arrangements) | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet |
 | A fix for the original game's rare crash as a menu opens or closes | ✅ | ⚠️ run on Linux, not on a Mac yet | ✅ x86-64; ⚠️ on arm64 the Mac game played with it, the crash itself not tried |
 | ENUMERATE: new songs without a restart | ✅ | ✅ | ⚠️ not tried on Linux |
-| EXIT GAME in the main menu | ✅ | ✅ | ✅ Learn & Play; ⚠️ not tried in the Mac game on Linux |
+| EXIT GAME in the main menu | ✅ | ✅ | ✅ |
 | Scroll bars you can drag from anywhere on the bar, in Learn a Song, the Tone Designer and the game's other lists, and a bar for lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ | ⚠️ not tried on Linux |
 | Scrolling lists with the trackpad and the mouse wheel | ✅ | ✅ the same rows for the same swipe | ⚠️ the mouse wheel reaches the game; a touchpad not checked |
 | **Install and offline** | | | |

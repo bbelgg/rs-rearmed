@@ -1172,9 +1172,12 @@ at 3.2 GHz, ext4), the runs in turns:
 
 ## A long run
 
-Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
+Not measured for half an hour yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 ([Mac](../../mac/details/PERFORMANCE.md#a-long-run)), reads macOS's process tables. What there is:
 
+- **Memory over 14 songs in 17 minutes**, each game once, offscreen at 1280 x 720 (2026-12-25): Learn & Play stayed at 667
+  to 679 MB, and the Mac game levelled off at about 650 MB. The open files grew by about one a song in both, as in
+  1.24.0.
 - **Sound**: a player's three quarters of an hour of songs on the Pro Audio profile with the lean input queue. The
   queue's log had no empty reads, and nothing was heard ([LOG.md](../LOG.md), 2026-11-28).
 - **The FFT setups**, read from the code, not measured. The built-in fix that keeps one FFT setup of each size

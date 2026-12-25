@@ -52,7 +52,8 @@ static void own_back(void) {
 }
 
 static void ask(void) {
-  g_dirty = 0, g_other = 0;
+  g_dirty = 0;
+  g_other = 0;
   memcpy(&g_has[0], &g_own, sizeof g_own);
   for (int p = 0; p < PLAYERS; p++) {
     for (int s = 0; s < SETS; s++) {

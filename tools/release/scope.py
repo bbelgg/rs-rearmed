@@ -98,7 +98,7 @@ SUITES = {
     "lp.online":     ("Learn & Play's online layer", "cmd", "make -C win-x86/online test OUT={out}"),
     "lp.screen":     ("Learn & Play's window rules", "cmd",
                       "cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c"
-                      " -o {out}/lp_screen_test && {out}/lp_screen_test"),
+                      " -o {out}/lp_screen_test -lm && {out}/lp_screen_test"),
     "lp.d3d9":       ("Learn & Play's D3D9 layer on both backends", "cmd",
                       "cmake --build {cmake} --target opengl && win-x86/test/d3d9_test.sh {cmake} {out}"),
     "ct.audio":      ("guitar input", "ctest", r"^audio\."),

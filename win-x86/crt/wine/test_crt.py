@@ -47,6 +47,8 @@ class Lists(unittest.TestCase):
 
     def test_the_native_functions_names(self):
         """Every export that a native function replaces or asks for (win32_crt*.c): it is bound to it by its name."""
+        # Microsoft's alone: neither the game nor Wine's msvcp100 imports them, and win32_crteh.c looks before it binds
+        theirs = {"??1exception@std@@UAE@XZ", "__CxxFrameHandler2", "__CxxFrameHandler3"}
         asked = set()
         for path in glob.glob(os.path.join(ROOT, "win-x86/shims/win32_crt*.c")):
             with open(path) as f:
@@ -56,7 +58,7 @@ class Lists(unittest.TestCase):
             asked |= {a or b for a, b in re.findall(r'\bCRT_ROW\((\w+)\)|\.name = "([^"]+)"', text)}
         for name in ("malloc", "_errno", "isalpha", "sprintf_s"):
             self.assertIn(name, asked)
-        self.assertEqual(sorted(asked - self.names("msvcr100")), [])
+        self.assertEqual(sorted(asked - self.names("msvcr100")), sorted(theirs))
 
 
 class Cut(unittest.TestCase):

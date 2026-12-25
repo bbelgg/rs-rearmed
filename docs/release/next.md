@@ -15,5 +15,7 @@ empties this file. -->
 - **Companion feed.** Stream overlays and other programs on your computer can follow the song and the notes you hit. It is
   off until you turn it on in the settings.
 - **For mod authors:** a [guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/MODS.md) and a template. A mod can now
-  follow songs and notes, read a song's chart, take hotkeys, draw text and have settings, with the same code in both
-  games.
+  follow songs and notes, take hotkeys, draw text and have settings, with the same code in both games.
+- **For mod authors: the highway and the arrangements.** A mod can change the highway's look and speed, what each note looks
+  like, and draw on it. It can also choose arrangements, and change a song's notes, judging, difficulty and speed. Mastery
+  and scores of a song altered that way aren't saved.

@@ -812,6 +812,15 @@ The app as it is installed, from its bundle:
 - With one test cable (`tone:40`) and both on Real Tone Cable, it stayed grey.
 - The swap itself was not pressed.
 
+#### Mods on the highway
+
+As on the Mac ([Mac testing](../mac/TESTING.md#mods-on-the-highway)). What differs here:
+
+- Brannan Street Blues has no notes before 16 s, so begin there.
+- Its Alternate Lead is one the game keeps locked. A mod that takes the first arrangement but one gets it, and PLAY then
+  opens UPLAY ARRANGEMENT. Take Rhythm.
+- Its cover is `album_noteblue_256.dds`, in `songs.psarc`.
+
 ### iPhone and iPad
 
 Experimental, not released. `ios/check.sh` (`ios.compile`) builds both editions' apps for both SDKs, and checks the

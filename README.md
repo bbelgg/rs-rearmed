@@ -153,7 +153,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ its Linux build (`rearmed-mods.so`, from 0.22.0): all its mods except ToneHost and Song Stems, which are Mac-only for now |
 | Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
 | **For mod authors** | | | |
-| Hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 23 of the Mac's 28 hook points for mods | ✅ the Mac's hook points; the render API on OpenGL |
+| Hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 24 of the Mac's 28 hook points for mods | ✅ the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
 | Edits of files inside the game's archives, shared by mods (`rc_asset.h`, new in 1.25.0) | ✅ | ✅ | ⚠️ the same code, not yet run |

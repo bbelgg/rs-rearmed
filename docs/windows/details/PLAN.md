@@ -119,17 +119,16 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 **Mods**
 
-- **Loading and hook points**: 23 of the Mac's 28 hook points for mods. The latest released is `si_io`, a guitar
+- **Loading and hook points**: 24 of the Mac's 28 hook points for mods. The latest released is `si_io`, a guitar
   input's buffers before the game has them (new in 1.18.0). The Mac game's CoreAudio input function has no counterpart
   here, so the capture stream runs the hooks. The overlay API, the render API, the `mods/` folder and one mod ABI with
   the Mac ([DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)): `rearmed-mods.dylib` runs as the same file. No mod code
   runs without the network guard.
-  - **The five not here**: `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces. The other
-    four are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This game has them in place,
-    or they are not found yet. The other three of the seven, `mp_options_select`, `mp_main_select` and `mp_main_back`,
-    are here.
-  - **For a third and a fourth player** (new in 1.24.0) there are 164 more, and 125 of them have an address here. The
-    other 39 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
+  - **The four not here** are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This
+    game has them in place, or they are not found yet. The other three of the seven, `mp_options_select`,
+    `mp_main_select` and `mp_main_back`, are here.
+  - **For a third and a fourth player** (new in 1.24.0) there are 165 more, and 128 of them have an address here. The
+    other 37 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
     names of that shape, edits or mid points (`string_colour_at`'s by the mid points `colours_player1` to `19`).
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
 - **Edits and mid points, and 7-string charts**: as the Mac edition, with this game's tables
@@ -345,8 +344,8 @@ Being looked into, with no promise of if or when:
     - players 3 and 4's profiles written back by the game's save code. What they choose is kept in `players.txt` in
       this edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
   - **In the tables** (`tools/targets/win-x86`): the functions were found by matching them with the Mac's, and the
-    evidence is with each name. 125 of the 164 hook points of a song have an address.
-    - 13 of those are this game's own shapes of a Mac function: an entity's id where the Mac passes its address, a
+    evidence is with each name. 128 of the 165 hook points of a song have an address.
+    - 14 of those are this game's own shapes of a Mac function: an entity's id where the Mac passes its address, a
       string by value, a value last on the stack. Among them are `scene_add_id`, `song_camera_id`,
       `notification_show_by_value` and `tone_knob_moved`. The Mac's table has them `unsupported`.
     - The other 39 are `unsupported` here, inlined or in another shape. Those names, the edits or mid points do their

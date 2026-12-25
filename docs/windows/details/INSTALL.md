@@ -635,8 +635,8 @@ device `xcrun devicectl list devices` lists is used, and a locked one refuses th
 - Mods:
   - Mods built without `rc_mod.h` are left out, with a line in the log.
   - While a mod hooks `input_sink` or `set_app_focus`, input reaches the game a frame later.
-  - 23 of the Mac's 28 hook points for mods, the overlay API and `OV_VCALL` are there. The five missing are
-    `input_mode_is_cable`, `cables_can_swap`, `input_list`, `play_detect_input` and `detect_for_input`.
+  - 24 of the Mac's 28 hook points for mods, the overlay API and `OV_VCALL` are there. The four missing are
+    `cables_can_swap`, `input_list`, `play_detect_input` and `detect_for_input`.
   - A mod can't yet use what else the Mac app exports beyond `rc_mod.h`, such as `ov_fn`. The mod then fails to load,
     with the reason in the log.
   - A mod can't yet change an event's arguments in `input_sink`. It can keep the event from the game.

@@ -859,25 +859,25 @@ What differs here, part by part:
 
 **Hook points.** `rc_hook_add_name` works as on the Mac. The hooks run on a view of the call, the Mac's SysV one, made
 from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 28 hook points
-for mods (`tools/targets/names/hooks.list`), 23 work here:
+for mods (`tools/targets/names/hooks.list`), 24 work here:
 
 - Twenty are functions of this game, some of them in this game's own shape, adapted in `symbols.map`.
-- Three have no function here, and the platform layer runs them instead. `input_sink` and `set_app_focus` are
+- Four have no function here, and the platform layer runs them instead. `input_mode_is_cable` (new in 1.25.0) is
+  inlined into a caller the built-in fix replaces, so the fix's own code runs the hooks. `input_sink` and `set_app_focus` are
   `win32_input.c`'s, as the game has window messages and an inlined tick. They have the Mac's values: macOS key codes,
   the character, and the pointer from the bottom left. `si_io` is the capture stream's, as the game reads its input
   through PortAudio ([Audio](#audio); new in 1.18.0). It has the Mac's arguments: a buffer a hook may change in place,
   on the device's I/O thread.
 
-The other five are `unsupported`. A hook on one gives -1 and a log line.
+The other four are `unsupported`. A hook on one gives -1 and a log line. `cables_can_swap`, `input_list`,
+`play_detect_input` and `detect_for_input` came with the Mac's work on inputs and players. They are in place in this
+game, or not found.
 
-- `input_mode_is_cable` is inlined into its caller, and the built-in fix replaces that caller.
-- `cables_can_swap`, `input_list`, `play_detect_input` and `detect_for_input` came with the Mac's work on inputs and
-  players. They are in place in this game, or not found.
-
-The list has 164 more, for a third and a fourth player (new in 1.24.0). 125 of them have an address here
-([the others](#a-third-and-a-fourth-player-in-this-edition)). The six for what a song does (`note_judged`,
-`song_play_*`, new in 1.25.0) are here as in the Mac game. So are the events, keys, settings and companion feed made
-from them ([Mac design](../mac/DESIGN.md#what-the-game-is-doing)).
+The list has 165 more, for a third and a fourth player (new in 1.24.0). 128 of them have an address here
+([the others](#a-third-and-a-fourth-player-in-this-edition)). The 31 for what a song does and how it is
+played (new in 1.25.0) are all here. So are the events, keys, settings and companion feed made from them ([Mac
+design](../mac/DESIGN.md#what-the-game-is-doing)), and the control of the highway ([Mac
+design](../mac/DESIGN.md#control-of-the-highway)).
 
 **What differs, with the call the same:**
 

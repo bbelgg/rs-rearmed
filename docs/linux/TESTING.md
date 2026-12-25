@@ -1196,6 +1196,11 @@ play haven't been measured on Linux.
 - **Computer use**: no run with screen-control tools is recorded on Linux. Scripted keys and pictures are the way so
   far.
 
+#### Mods on the highway
+
+Not run on Linux yet. Do it as on the Mac ([Mac testing](../mac/TESTING.md#mods-on-the-highway)), in the Mac game and in
+Learn & Play. `rs_render.h`'s drawing in the scene has its own path here, for OpenGL, so look at that first.
+
 ### iPhone and iPad
 
 Not applicable. The iPhone and iPad app is the Mac and Learn & Play editions' build. `ios/check.sh` (`ios.compile`)

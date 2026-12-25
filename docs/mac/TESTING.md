@@ -136,9 +136,13 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_players_tuner`: the tuner's turn of players 3 and 4, with Calibrate in it and its page made theirs, with four
     playing.
   - `test_players_song`: their arrangements in Nonstop Play, picked again for another path, and whose guitar is made.
+  - `test_highway`: the highway, its notes, judging, levels, saving, camera and colours for mods, over made-up song games.
+  - `test_chart`: charts made there, read, changed and written, and thousands of broken ones; the edits as a song loads.
+  - `test_choice64`, `test_choice32`: inputs, profiles, arrangements and variants, with either game's layout.
+  - `test_scene64`, `test_scene32`: a mod's own drawing in the scene, from the game's pipeline to the renderer.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
     needs its spare slot leaves the other's alone.
-  - It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs.
+  - It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs, and the sample mods.
 - **Edits and mid points**: `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`).
   See [The recompiler](#the-recompiler).
 - **A library beside the image**: `recomp.library` (`tools/ws7/recomp/library/test_library.py`). It is arm64 Linux's
@@ -1232,6 +1236,23 @@ The hook tests play jumps both ways at 30, 60 and 120 fps. Two more checks:
 
 To switch songs: Esc and Down to EXIT (four times from RESUME with Bass first, five with Lead first), Return, then Esc
 on the song's page. In these runs the search was clear, so `/` and the next search term were enough.
+
+#### Mods on the highway
+
+How the calls of [docs/MODS.md](../MODS.md) are checked in the game. A stand-in can't show that a name in the tables is
+the right one, so a change to one of these names needs such a run.
+
+- Use a throwaway mod that takes one call after another by the song's time, for about seven seconds each, and logs what
+  it counted: notes asked for, places, judged, levels. Take a picture about two seconds into each. Notes made before a
+  change may still have the old look.
+- [The sample mods](../../tools/mods/samples/README.md) each show one of the calls.
+- Play one song to its end, or `rc_game_seek` close to it, with a mod that alters it. The song's page has to show the
+  mastery it had before. With no mod it changes.
+- A highway call that is asked for but never made shows in the log as a count of 0, and nothing else says so.
+- An arrangement the game keeps locked can be chosen. At PLAY the game then has a page of its own (Uplay), and Return
+  goes back to the song's page.
+- For an edit of an archive, change the colours of a song's cover (`gfxassets/album_art/album_*_256.dds`): the song's page
+  shows it.
 
 ### iPhone and iPad
 

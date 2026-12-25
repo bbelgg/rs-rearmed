@@ -1270,12 +1270,12 @@ What a mod has:
 
 - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points are
   listed in `tools/targets/names/hooks.list`:
-  - 28 are there for mods. Learn & Play has 23 of them.
+  - 28 are there for mods. Learn & Play has 24 of them.
   - 6 are for what a song does and how it is played (`note_judged`, `song_play_*`), in both games. Mods get the same as
     events ([below](#what-the-game-is-doing)).
-  - 164 are for three and four players, a beta, and free to change. This game has 151 of them. The other 13 are
+  - 165 are for three and four players, a beta, and free to change. This game has 151 of them. The other 14 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
-    which the same `players*.c` hook there. Learn & Play has 125 of the 164.
+    which the same `players*.c` hook there. Learn & Play has 128 of the 165.
 
   `rc_hook_add` with a game address keeps working. `rc_target()` returns `mac-x64`.
 - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables
@@ -1345,6 +1345,44 @@ Nothing of it hooks the game until a mod, or the companion feed, asks for someth
   choices are in `settings.txt`, in its own folder: `<home>/mods-data/<mod>/` (`rc_mod_dir`).
 - **The companion feed** (`feed.c`, `RS_FEED=1`). The events as lines of JSON on a unix socket in the home
   ([its format](../MODS.md#the-companion-feed)). It has a thread of its own, so a slow reader never holds the game up.
+
+### Control of the highway
+
+New in 1.25.0, in the same folder and by the same rule: nothing is hooked until a mod asks. The game's functions and
+fields are named in `tools/targets` ("What a song does and how it is played").
+
+- **One owner.** `highway.c` hooks each function once and asks the mods in turn, so no mod sees another's hooks. A change
+  starts from the game's own value each time.
+- **Speed and length** (`highway_seconds`, `highway_point`). The seconds shown set both how fast notes come and how early
+  they appear. The far end is a place along the highway, so length is a factor on it.
+- **Shape.** Every note, tail end and beat line gets its place from `highway_point`. What a mod adds there bends them
+  all.
+- **Notes** (`highway_make_note`, `highway_place_note`, `note_is_hit`). A changed note is a copy of the chart's. The game
+  keeps the pointer, so the copy lives as long as the song.
+- **Levels** (`highway_spawn`, `level_core`, `level_copy`). The game takes notes from the level its table has for each
+  phrase. A mod's level is written there, and the game's own is put back while the game works out or saves levels.
+- **An altered song** (`rc_play_altered`). `level_save`, `level_save_phrases`, `song_stats_save` and
+  `score_attack_save` are skipped, so nothing of it reaches the profile. `RS_MODS_SAVE_ALTERED=1` saves it anyway, for
+  tests.
+- **Camera and places on the screen** (`highway_view.c`). Each part of a song is told its camera once. The place, turn
+  and frustum are changed as the game sets the frustum, which it does every frame.
+- **Parts** (`highway_parts.c`). The guitar's pieces are the scene's, lent to a player (`guitar_piece_on`), and are shown
+  or hidden there. Chord names, fret numbers and the like are never made while they are hidden.
+- **Colours** (`highway_colours.c`). The game has one table of string colours for everybody, and asks it with a player.
+  The table is filled with that player's just before, and the game's own are back as the frame ends. Learn & Play reads
+  it in place in 19 spots, where mid points say whose turn it is.
+- **Charts** (`chart_sng.c`, `chart_edit.c`). The arrangement is read into plain arrays as the game is about to parse
+  it, changed by the mods, checked, and written again in the game's own format. So the game allocates and links
+  everything itself. A change that doesn't pass the check is dropped, with a line that names the mod.
+- **Speed and loops** (`play_speed.c`). The speed is the sound engine's time stretch, which Riff Repeater uses.
+- **Inputs, profiles and arrangements** (`player_choice.c`). The game's own functions do the work, on its thread. An input
+  is given by name between songs only. A profile's option is changed only if the profile has it already. A song's
+  arrangements are those on its page, and a choice is written where the page and the session keep it. A variant is an
+  arrangement with a mod's edit, which runs as it loads.
+- **Drawing on the highway** (`scene_draw.c`, `shims/opengl/src/rs_scene.c`). The mod's quads are drawn within the game's
+  own drawing of each highway, by its camera ([Metal](METAL.md)).
+- **Players 3 and 4 as a mod** (`tools/mods/players`). The same source as the built-in feature, built as a library with
+  only the public headers. It shows that the interface is enough for a mod of that size. No release has it.
 
 ## Installer and build
 

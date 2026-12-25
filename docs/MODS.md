@@ -3,8 +3,8 @@
 A mod is a library of native code that RS Re-ARMed loads into the game as it starts. It is written in C, or any language
 that can build a C library. One source works in both games, on the Mac and on Linux.
 
-New in 1.25.0: songs and notes, hotkeys, settings, edits of files in the archives, drawing text, a mod's own folder, the
-order of hooks, `RC_MOD_NEEDS` and the companion feed.
+New in 1.25.0: songs and notes, the highway, charts, hotkeys, settings, edits of files in the archives, drawing text, a
+mod's own folder, the order of hooks, `RC_MOD_NEEDS` and the companion feed.
 
 ## Start from the template
 
@@ -38,22 +38,62 @@ headers say how each call behaves.
 | To | Use | Header |
 |---|---|---|
 | Know the menu, the song, its time, and the notes hit and missed | `rc_game_on`, `rc_game_get` | `rc_game.h` |
-| Read the notes of the song | `rc_game_on` with `RC_GAME_CHART`, then `rc_chart_get` in the event | `rc_game.h` |
+| Read a player's notes in time order | `rc_game_on` with `RC_GAME_CHART`, then `rc_chart_get` in the event | `rc_game.h` |
 | Move to another place in the song | `rc_game_seek` | `rc_game.h` |
+| Know who plays: instrument, tuning, level, hits | `rc_player_follow`, `rc_player_get` | `rc_player.h` |
+| Change the highway: speed, length, shape, camera, colours, or hide its parts | `rc_highway_on`, `rc_highway_on_spot`, `rc_highway_on_camera`, `rc_highway_on_colours` | `rc_highway.h` |
+| Leave out, change, hide, move or judge notes | `rc_note_on_spawn`, `rc_note_on_look`, `rc_note_on_judge` | `rc_notes.h` |
+| Set the difficulty level, the song's speed, or a loop | `rc_play_on_level`, `rc_play_speed`, `rc_play_loop` | `rc_play.h` |
+| Read or change a whole arrangement: notes, chords, phrases, tones | `rc_chart_keep` with `rc_chart_of`, `rc_chart_on_load` | `rc_chart.h` |
+| Know the inputs, and give a player another | `rc_inputs`, `rc_input_choose` | `rc_input.h` |
+| Read or change an option of a player's profile | `rc_profile_number`, `rc_profile_set_number` | `rc_profile.h` |
+| Know a song's arrangements, choose one, or offer a variant | `rc_arrangement_on_page`, `rc_arrangement_choose` | `rc_arrangement.h` |
+| Take the place of a built-in feature | `rc_feature_replace` | `rc_feature.h` |
 | Take a hotkey, or press a key | `rc_key_on`, `rc_key_send` | `rc_keys.h` |
 | Give the player settings | `rc_setting_add` | `rc_settings.h` |
-| Change a file in `cache.psarc`, or a movie (`.gfx`) in `static.psarc` | `rc_asset_edit` | `rc_asset.h` |
+| Change a file in any of the game's archives, but not a song's in `dlc/` | `rc_asset_edit` | `rc_asset.h`, `rc_asset_help.h` |
 | Give the game a file of your own | `rc_file_provide` | `rc_file.h` |
 | Draw text, pictures and rectangles over the game | `rs_overlay_register` | `rs_overlay.h` |
 | Replace or hide a texture | `rs_render_match` | `rs_render.h` |
+| Draw on the highway, at places of the game's world | `rs_scene_on_draw` | `rs_render.h` |
 | Keep files of your own | `rc_mod_dir` | `rc_hook.h` |
 | Run code around a function of the game | `rc_hook_add_name` | `rc_hook.h` |
-| Change something inside a function | `rc_edit_enable`, `rc_mid_add_name` | `rc_mid.h` |
+| Change something inside a function | `rc_edit_enable`, `rc_mid_add_name`, `rc_mid_add_order` | `rc_mid.h` |
 
 Take the first that does the job. The ones near the top are the same in every edition. A hook point needs more care: you
 deal with the game's own arguments and memory ([how hooks work](recompiler/README.md#hook-points)). The names of the
 hook points, edits and mid points are in [`tools/targets/names`](../tools/targets/names): `hooks.list`, `edits.list` and
 `mids.list`.
+
+## The highway and the arrangements
+
+A mod gives a function, and the game's thread calls it: once a frame for a highway, and for each note as it appears,
+moves and is judged. This mod makes Player 2's notes come twice as fast, and shows notes only when they are near:
+
+```c
+#include "rc_highway.h"
+#include "rc_mod.h"
+#include "rc_notes.h"
+
+RC_MOD_NEEDS(2, "1.25.0");
+
+static void faster(rc_highway *h, void *user) { if (h->player == 1) h->seconds /= 2; }
+static void near(const rc_live *n, rc_look *l, void *user) { l->hide = n->kind != RC_LIVE_BEAT && n->at > 0.3f; }
+__attribute__((constructor)) static void init(void) {
+  rc_highway_on(faster, NULL);
+  rc_note_on_look(near, NULL);
+}
+```
+
+Save it as `my.c`, and build it with `tools/mod-template/build.sh --install my.c`. There are more in
+[the sample mods](../tools/mods/samples/README.md).
+
+- Your function starts from the game's own values each time. Stop changing one, and it is the game's again.
+- With two mods, the second gets what the first made.
+- An edit of a chart (`rc_chart_on_load`) is made once, as the song loads. Two players on one arrangement share a chart.
+- **An altered song isn't saved.** These alter a song: leaving out, changing or judging notes, changing when they can
+  be hit, setting the level, slowing the song, looping and editing the chart. Its mastery and scores are then not
+  written to the player's profile. If your mod makes a song easier or harder another way, call `rc_play_alter`.
 
 ## The rules
 
@@ -62,8 +102,9 @@ hook points, edits and mid points are in [`tools/targets/names`](../tools/target
 - **Say what you need.** Put `RC_MOD_NEEDS(2, "1.25.0")` in your mod: the interface's level (`RC_MOD_API` in
   `rc_hook.h`) and the release that brought it. An older RS Re-ARMed then doesn't load the mod, and its log says which
   release to get. 1.24.0 and before don't know this. There, a mod with newer calls fails with a load error.
-- **Know your thread.** Events, keys and settings come on the game's thread, where you may call the game. The overlay
-  draws on another. There, read the state with `rc_game_get`, and don't call the game.
+- **Know your thread.** Events, keys, settings, and the highway's and the notes' functions come on the game's thread,
+  where you may call the game. The overlay and `rs_scene_on_draw` draw on another. There, read the state with
+  `rc_game_get`, and don't call the game.
 - **Hotkeys rest while the player may be typing.** That is in a text entry and in a song search. A click in a song
   list may have opened the search, so it counts too. Escape or another screen ends it. In Learn & Play, Shift opens the
   search. A hotkey with Shift still works there until the player types.
@@ -94,6 +135,7 @@ your mod's name.
 | `RS_LOAD_MODS=0` | Loads no mods. Also in the settings |
 | `RS_MODS_PATH=PATH` | Loads another folder of mods, or one library |
 | `RS_MODS_TIME=1` | Logs how long each mod takes in a frame, every 10 seconds. Also in the settings |
+| `RS_MODS_SAVE_ALTERED=1` | Saves an altered song too. For tests, with a profile you can lose |
 | `RC_HOOK_TRACE=NAME,NAME` | Logs the first calls of these hook points |
 | `RS_FILE_LOG=1` | Logs the files a mod gives the game. Also in the settings |
 
@@ -126,8 +168,8 @@ Each line is a JSON object. `event` says what it is:
 | `notes` | The counts of hits and misses went up | |
 
 All but `hello` also have `menu`, `song` (the song's key), `time` (seconds, -1 without a song), `hits` and `misses` (-1
-where the game keeps none). Players and tones are counted from 0. `string` is counted from 0, the lowest of the six, and
-is -1 for a chord. On a guitar with more, the seventh is 6 and the eighth 7. `frets` has six numbers from the lowest
-string, -1 for one that isn't played. `at` is the note's time, and `played` when it was hit (for a miss, the note's time). `counted` is
-false for a note the game leaves out of its counts. `tone` is the tone's slot. Skip an event or a field you don't know:
-later releases may add some.
+where the game keeps none). Players and tones are counted from 0. `string` is counted from 0, the lowest of the six,
+and is -1 for a chord. On a guitar with more, the seventh is 6 and the eighth 7. `frets` has eight numbers, one for
+each string from the lowest, -1 for one that isn't played. `at` is the note's time, and `played` when it was hit (for a
+miss, the note's time). `counted` is false for a note the game leaves out of its counts. `tone` is the tone's slot.
+Skip an event or a field you don't know: later releases may add some.

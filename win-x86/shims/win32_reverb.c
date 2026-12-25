@@ -527,8 +527,10 @@ void RC_WFN(mix_ramp)(rc_ctx *c);
 void RC_FN(mix_ramp)(rc_ctx *c) { method(c, "a channel mixed in", RC_WFN(mix_ramp), ramp_run, ramp_writes, 4); }
 
 // --- the convolution reverb: a spectrum times another, onto a third -----------------------------------------------
-// (sum, one, other, how many complex numbers); it goes in twos. (The game's has a second way, for a processor without
-// SSE3, which comes to the same.)
+// (sum, one, other, how many complex numbers), in twos. The game's has two ways. With SSE3, and for whole eights
+// alone, it takes one product from the other. For the rest, and for a processor without SSE3 (`this` says), it changes
+// the sign first, with a product of its own, and there a number next to nothing comes to nothing: the sound engine's
+// thread has it so (FTZ), and a large number of the other spectrum no longer makes something of it.
 static int spectrum_writes(uint32_t self, const uint32_t *a, piece *to) {
   (void)self;
   to[0] = (piece){a[0], 2 * ((a[3] + 1) & ~1u)};
@@ -543,15 +545,30 @@ static inline WITH_SSE3 v4 added(v4 a, v4 b) { return (v4)_mm_addsub_ps((__m128)
 static inline v4 added(v4 a, v4 b) { return a + signs(b, (i4){MINUS, 0, MINUS, 0}); }
 #endif
 static WITH_SSE3 int spectrum_run(uint32_t self, const uint32_t *a) {
-  (void)self;
   const uint32_t n = 2 * ((a[3] + 1) & ~1u), bytes = 4 * n;
   if (a[3] >> 24 || !apart(a[0], bytes, a[1], bytes) || !apart(a[0], bytes, a[2], bytes)) return 0;
-  float *sum = f32(a[0]);
+  float *restrict sum = f32(a[0]);
   const float *one = f32(a[1]), *other = f32(a[2]);
-  for (uint32_t k = 0; k < n; k += 4) {
-    const v4 x = load(one + k), y = load(other + k);
-    store(sum + k, added(PICK(x, x, 0, 0, 2, 2) * y, PICK(x, x, 1, 1, 3, 3) * PICK(y, y, 1, 0, 3, 2)) + load(sum + k));
+  const uint32_t eights = *(const uint8_t *)RC32_H(self) ? 2 * (a[3] & ~7u) : 0;
+#define TWO(at)                                                                                        \
+  do {                                                                                                 \
+    const v4 x = load(one + (at)), y = load(other + (at));                                             \
+    const v4 crossed = PICK(x, x, 1, 1, 3, 3) * PICK(y, y, 1, 0, 3, 2);                                \
+    store(sum + (at), added(PICK(x, x, 0, 0, 2, 2) * y, crossed) + load(sum + (at)));                  \
+  } while (0)
+  size_t k = 0;
+  for (; k < eights; k += 16) {
+    TWO(k);
+    TWO(k + 4);
+    TWO(k + 8);
+    TWO(k + 12);
   }
+  for (; k < n; k += 4) {
+    const v4 x = load(one + k), y = load(other + k);
+    const v4 turned = PICK(x, x, 1, 1, 3, 3) * (v4){-1, 1, -1, 1};
+    store(sum + k, turned * PICK(y, y, 1, 0, 3, 2) + PICK(x, x, 0, 0, 2, 2) * y + load(sum + k));
+  }
+#undef TWO
   return 1;
 }
 void RC_WFN(fft_complex_mac)(rc_ctx *c);

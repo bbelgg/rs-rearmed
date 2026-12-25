@@ -191,7 +191,8 @@ The rows marked "below" check this:
   - `sound_compare`: the peak limiter, the swept delay, the equaliser's filter and the level shaper, the same way, over
     several blocks, and with the numbers next to nothing made 0 or not, as the sound engine's thread has them.
   - `reverb_compare`: the reverbs, the filter and the mixer's ramp, on objects made up as the game lays them out, with
-    delay lines of any length and places near their ends, and all of the memory afterwards. `COMPARE_ONLY` names one.
+    delay lines of any length and places near their ends, denormals kept and dropped (the sound thread drops them), and
+    all of the memory afterwards. `COMPARE_ONLY` names one.
   - `highway_compare`: what the game does around the note highway, on made-up meshes, scenes, lists, trees and cameras,
     some of which change on the way: the answers, every call of a method in its order, and all of the memory afterwards.
     Then the time of each. `HIGHWAY_NO_TIMES=1` leaves the times out.

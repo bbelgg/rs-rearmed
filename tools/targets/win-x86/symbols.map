@@ -1733,6 +1733,11 @@ sound_filter               0x01ab4100  cdecl     void(unsigned samples, const fl
 sound_expander             0x01a08300  thiscall  void(void *self, void *buffer, const float *asked)  # Wwise's: ret 8; threshold, ratio, two times; 0x1a08280
 sound_power_made           0x1ed2598   data      uint32_t  # the guard of the next, a static: bit 0; 0x1a08533
 sound_power_scale          0x1ed2594   data      float  # 2^23 log2(10); 0x1a08553
+peak_limiter_linked        unsupported  not looked for: the native limiter is the Mac game's (overrides/src/effects_glue.c)
+dc_filter                  unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
+dc_filter_gain             unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
+delay_swap                 unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
+la_expf                    unsupported  Mac-only (the import of expf): sound_expander has its own
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8

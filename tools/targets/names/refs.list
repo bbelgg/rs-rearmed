@@ -700,6 +700,7 @@ sound_filter              # (samples, in, out, filter): a sound through a filter
 sound_expander            # (this, buffer, {threshold, ratio, two times}): an expander over all channels
 sound_power_made          # whether the next is there
 sound_power_scale         # what the quick power of ten multiplies by
+la_expf                   # the Mac's import of expf (overrides/src/effects_glue.c)
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pool_refill           # (pool, thread's list): eight blocks more in the list

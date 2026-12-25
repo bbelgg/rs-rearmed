@@ -429,18 +429,18 @@ NiFrkParticleEffectModel_QueryInterface_const                    0x100a54010  sy
 compressor_gain                                                  0x100a64504  sysv  -
 fft_work                                                         0x100a64e0c  sysv  -
 fft_bfly_generic                                                 0x100a660a4  sysv  -
-fft_complex_mac                                                  0x100a68f36  sysv  -
-expander_gain                                                    0x100a6a27c  sysv  -
+fft_complex_mac                                                  0x100a68f36  sysv  void(const uint8_t *sse3, float *sum, const float *a, const float *b, uint32_t n)
+expander_gain                                                    0x100a6a27c  sysv  void(void *self, void *sound, const float *asked)  # threshold, ratio, two times; Learn & Play's sound_expander
 ak_buffer_zero_pad                                               0x100a6c5dc  sysv  -
-delay_network_wide                                               0x100a77182  sysv  -
+delay_network_wide                                               0x100a77182  sysv  void(void *self, void *sound)
 meter_peak_rms                                                   0x100a7f880  sysv  -
-parametric_eq_biquad                                             0x100a9a508  sysv  -
-peak_limiter_follower                                            0x100a9ae44  sysv  -
-biquad_block                                                     0x100aa2940  sysv  -
-biquad_scalar                                                    0x100aa2ca0  sysv  -
-roomverb_allpass                                                 0x100aa3914  sysv  -
-roomverb_early_reflections                                       0x100aa4208  sysv  -
-roomverb_fdn                                                     0x100aa4a60  sysv  -
+parametric_eq_biquad                                             0x100a9a508  sysv  void(void *sound, const float *k, float *memory, uint32_t channels)
+peak_limiter_follower                                            0x100a9ae44  sysv  void(void *self, void *sound)  # each channel by itself
+biquad_block                                                     0x100aa2940  sysv  void(void *self, float *p, uint32_t n)
+biquad_scalar                                                    0x100aa2ca0  sysv  void(void *self, float *p, uint32_t n)
+roomverb_allpass                                                 0x100aa3914  sysv  void(void *self, float *p, uint32_t n)
+roomverb_early_reflections                                       0x100aa4208  sysv  void(void *self, const float *in, float *left, float *right, uint32_t n)
+roomverb_fdn                                                     0x100aa4a60  sysv  void(void *self, const float *in, uint32_t n, float *out)
 roomverb_fdn_lr                                                  0x100aa4e70  sysv  -
 ak_sink_ring_alloc                                               0x100aa75b0  sysv  void(void *sink, uint32_t frames)
 ak_sink_ring_init                                                0x100aa7be0  sysv  -
@@ -450,14 +450,14 @@ ak_set_rtpc_name                                                 0x100ab1b20  sy
 ak_post_event_name                                               0x100ab2c60  sysv  uint32_t(const char *event, uint64_t game_object, ...)
 ak_render_loop                                                   0x100ab7200  sysv  void(void *engine)
 ak_lengine_thread                                                0x100b049b0  sysv  -
-mix_stereo_ramp                                                  0x100b08550  sysv  -
+mix_stereo_ramp                                                  0x100b08550  sysv  void(const void *frames, const void *voice, void *sound)
 vorbis_huffman_decode                                            0x100b2e350  sysv  -
 vorbis_codebook_decode_vq                                        0x100b2e570  sysv  -
 vorbis_bits_look                                                 0x100b2f480  sysv  -
 vorbis_bits_adv                                                  0x100b2f510  sysv  -
-level_shaper                                                     0x100b3bbf0  sysv  -
+level_shaper                                                     0x100b3bbf0  sysv  void *(void *self, const float *in, float *out, uint64_t n)  # returns what follows self, 0x498 bytes on
 biquad_direct                                                    0x100b3c90a  sysv  -
-biquad_cascade                                                   0x100b3cbe0  sysv  -
+biquad_cascade                                                   0x100b3cbe0  sysv  void *(void *self, const float *in, float *out, uint64_t n)  # returns what follows self, 0xc0 bytes on
 jpeg_CreateDecompress                                            0x100b40bf0  sysv  void(j_decompress_ptr, int, size_t)
 jpeg_finish_decompress                                           0x100b41030  sysv  boolean(j_decompress_ptr)
 jpeg_read_header                                                 0x100b41100  sysv  int(j_decompress_ptr, boolean)
@@ -1685,12 +1685,17 @@ note_levels                0x100226860  sysv  void(void *detector, const void *b
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_list_grow           unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
-# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): begin
-sound_filter               unsupported  not looked for: the native effects are Learn & Play's
-sound_expander             unsupported  not looked for: the native effects are Learn & Play's
-sound_power_made           unsupported  not looked for: the native effects are Learn & Play's
-sound_power_scale          unsupported  not looked for: the native effects are Learn & Play's
-# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
+# --- The sound engine's effects, natively (overrides/src/effects_glue.c; Learn & Play's are win-x86/shims/win32_effects.c): begin
+sound_filter               unsupported  another filter there: this game's are biquad_block and parametric_eq_biquad
+sound_expander             unsupported  it is expander_gain here (overrides/src/effects_glue.c)
+sound_power_made           unsupported  expander_gain has its scale as a number of its own
+sound_power_scale          unsupported  expander_gain has its scale as a number of its own
+peak_limiter_linked        0x100a9b382  sysv    void(void *self, void *sound)  # one gain for all channels; peak_limiter_follower's fields
+dc_filter                  0x100a6f48e  sysv    void(void *self, float *p, uint32_t n)  # y = x - x1 + k y1
+dc_filter_gain             0x100a6f4e2  sysv    void(void *self, float *p, uint32_t n, float gain)  # the same of the sound times a gain
+delay_swap                 0x100aa3c22  sysv    void(void *self, float *p, uint32_t n)  # a delay line: size, +8 the line, +0x10 the place
+la_expf                    0x1017ea500  data    void *  # the import of expf, asked by expander_gain at 0x100a6a2d5
+# --- The sound engine's effects, natively (overrides/src/effects_glue.c; Learn & Play's are win-x86/shims/win32_effects.c): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             unsupported  not looked for: the native allocator is Learn & Play's
 efd_heap_free              unsupported  not looked for: the native allocator is Learn & Play's

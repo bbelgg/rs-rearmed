@@ -257,8 +257,8 @@ static void names(uint64_t round) {
 }
 
 // --- an entity, its class and its values ---
-static uint32_t vtables[4];  // a value's, the entity's, an event's and its handlers', the events'
-static uint32_t ring;
+static uint32_t vtables[5];  // a value's, the entity's, an event's and its handlers', the events', a part's
+static uint32_t ring, asked_by, busy;  // of the event handed out: its handlers, who asked, the count that is up
 static void log_call(uint32_t which, uint32_t self, const uint32_t *a, int n) {
   if (nlogged[way] == 40) return;
   const int k = nlogged[way]++;
@@ -301,18 +301,31 @@ static uint64_t m_copy(rc_ctx *c, uint32_t self, const uint32_t *a) {  // (the s
 }
 static uint64_t m_kind(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, log_call(7, self, a, 0);
+  // (a handler and a kind that hand out events of their own leave the count as it was: here they don't, to see that it
+  // is read again)
+  if (change == 3) wr(busy, rd(busy) + 5), wr(asked_by + 8, asked_by);  // (and the first who asked is known already)
   return answer;
 }
 static uint64_t m_handle(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, log_call(8, self, a, 4);
   if (change == 1) wr(memory + OUT, rd(memory + OUT) + 1);  // (the id changes under way)
   if (change == 2) wr(rd(ring), ring);                      // (no handlers after the first any more)
+  if (change == 3) wr(busy, rd(busy) + 1), wr(rd(ring) + 8, memory + VALUES + 0x20 * (rd(busy) % NVALUES));
+  const uint32_t first = rd(asked_by + 8);
+  if (change == 4 && first != asked_by) {  // (the first who asked is somebody else now, and the next is another too)
+    wr(first + 0x10, rd(first + 0x10) + 1);
+    wr(first + 0xc, 0);
+  }
   return rnd();
 }
 static uint64_t m_catch_up(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, log_call(9, self, a, 0);
   if (change == 2) wr(self + RC_OFF(events_busy), 3);
   return 77;
+}
+static uint64_t m_part(rc_ctx *c, uint32_t self, const uint32_t *a) {  // (somebody more, or less, holds the part)
+  (void)c, log_call(10, self, a, 0);
+  return rnd();
 }
 static uint64_t m_none(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, (void)a, (void)self;
@@ -322,7 +335,7 @@ static uint64_t m_none(rc_ctx *c, uint32_t self, const uint32_t *a) {
 static void methods(void) {
   const uint32_t none = w32_hostfn_new("none", W32_THISCALL, 0, m_none, 0);
 #define CELL(name, words) w32_hostfn_new(#name, W32_THISCALL, words, name, 0)
-  for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < 5; k++) {
     vtables[k] = w32_galloc(4 * 64);
     for (uint32_t s = 0; s < 64; s++) wr(vtables[k] + 4 * s, none);
   }
@@ -335,6 +348,7 @@ static void methods(void) {
   wr(vtables[3] + 4 * RC_SLOT(events_catch_up), CELL(m_catch_up, 0));
   wr(vtables[0] + 4 * RC_SLOT(entity_property_changed), CELL(m_changed_other, 2));
   wr(vtables[1] + 4 * RC_SLOT(entity_property_changed), CELL(m_changed, 2));
+  wr(vtables[4] + 4, CELL(m_part, 0)), wr(vtables[4] + 8, CELL(m_part, 0));
 }
 
 // --- a box with a point: numbers of every kind; the point in the box, or a part of it ---
@@ -389,9 +403,13 @@ static void events(uint64_t round) {
     for (int r = 0; r < 8; r++) in[r] = rnd();
     in[ECX] = self;
     wr(id, to_look_for(&ids[other], style, &high)), wr(id + 4, high);
-    answer = to_look_for(&kinds, style, &high), change = below(3) ? 0 : 1 + below(2);
+    answer = to_look_for(&kinds, style, &high), change = below(3) ? 0 : 1 + below(4);
     const uint32_t node = node_of(self + RC_OFF(events_by_kind), answer);
-    ring = node ? node + 0x14 : id;
+    ring = node ? node + 0x14 : id, busy = self + RC_OFF(events_busy), asked_by = memory + TEXTS;
+    wr(asked_by + 8, asked_by);
+    for (uint32_t i = 0; i < ids[other].n; i++)
+      if (rd(ids[other].node[i] + 16) == rd(id) && rd(ids[other].node[i] + 20) == rd(id + 4))
+        asked_by = ids[other].node[i] + 0x18;
     both_ways(HAND_OUT, RC_FN(events_hand_out), in,
               (uint32_t[]){below(12) ? event : 0, id, (rnd() & ~0xffu) | other * 5}, 3, 3, ANY_ECX_EDX, 0, 0, round);
     memcpy(RC32_H(memory), before, SMALL);
@@ -407,10 +425,22 @@ static void entities(uint64_t round) {
   wr(entity, vtables[1]);
   wr(entity + RC_OFF(entity_class), below(30) ? class : 0);
   wr(entity + 0x60, 0);  // (nobody reads its messages)
-  // (the values that are kept somewhere else: there are none)
-  wr(class + 0xb4 + 4, 0), wr(class + 0xb4 + 8, class + 0xb4), wr(class + 0xb4 + 12, class + 0xb4);
   const uint32_t values = memory + VALUES, whats = memory + WHATS;
   for (uint32_t k = 0; k < NVALUES; k++) wr(values + 0x20 * k, vtables[0]);
+  // The values that are kept somewhere else, in a part of the entity: none, or one for all of the properties, as they
+  // all have the empty name here. The class says by that name which part it is, and the value is 8 bytes into the part.
+  const uint32_t parts = class + 0xb4, known = memory + TEXTS, which = known + 0x40, own_part = known + 0x80;
+  const uint32_t of_entity = entity + 0x38;
+  const int elsewhere = (int)below(2);
+  wr(parts + 4, elsewhere ? known : 0), wr(parts + 8, elsewhere ? known : parts);
+  wr(parts + 12, elsewhere ? known : parts);
+  wr(known + 4, parts), wr(known + 8, 0), wr(known + 12, 0), wr(known + 16, 0);
+  wr(known + 16 + 0x10, known + 16), wr(known + 16 + 0x14, known + 16 + 0x10), wr(known + 0x28, which);
+  wr(which + 0x20, a_number(style));
+  wr(of_entity + 4, own_part), wr(of_entity + 8, own_part), wr(of_entity + 12, own_part);
+  wr(own_part + 4, of_entity), wr(own_part + 8, 0), wr(own_part + 12, 0), wr(own_part + 16, rd(which + 0x20));
+  const uint32_t part = values + 0x20 * below(NVALUES - 1) + 0x18;
+  wr(own_part + 20, part), wr(part, vtables[4]);
   a_tree(&of_class, class + RC_OFF(entity_properties_map), below(3) ? below(12) : below(NWHATS), 1, style, 1);
   a_tree(&own, entity + RC_OFF(entity_values_map), below(3) ? below(12) : below(NWHATS), 1, style, 1);
   for (uint32_t k = 0; k < of_class.n; k++) {
@@ -441,11 +471,13 @@ static void entities(uint64_t round) {
     const int kind = of_class.n ? OF_TYPE + (int)below(KINDS - OF_TYPE) : OF_TYPE;
     // (a value that is kept somewhere else and isn't there is no value: the game never gets, or sets, one; and it is
     // the class that knows where)
-    if (kind >= GET || !rd(entity + RC_OFF(entity_class)))
+    if ((kind >= GET && !elsewhere) || !rd(entity + RC_OFF(entity_class)))
       for (uint32_t i = 0; i < of_class.n; i++) {
         const uint32_t flags = whats + 0x80 * i + RC_OFF(entity_property_flags);
         wr(flags, rd(flags) & ~0x18u);
       }
+    else if (kind > OF_TYPE)  // (the others get their flags back)
+      wr(w + RC_OFF(entity_property_flags), rd(w + RC_OFF(entity_property_flags)) ^ (rnd() & 0x18));
     switch (kind) {
       case OF_TYPE:
         in[ECX] = entity;
@@ -504,6 +536,7 @@ static void times(void) {
   static uint32_t in[KINDS][ORDER][8], a[KINDS][ORDER][3], entities[TIMED];
   const uint32_t things = rc32_alloc(TIMED * 0x100 + 0x10000), whats = rc32_alloc(8 * 64 * 0x80), vt = w32_galloc(128);
   for (uint32_t s = 0; s < 32; s++) wr(vt + 4 * s, 0x14e4650);
+  wr(vt + 4 * RC_SLOT(entity_value_set_two), 0x137ff90);  // (it does nothing)
   next_place = 0;
   uint32_t classes[8];
   for (uint32_t k = 0; k < 8; k++) {
@@ -552,18 +585,42 @@ static void times(void) {
     in[VALUE][k][EDX] = w, a[VALUE][k][0] = entity_at;
     in[CURRENT][k][EAX] = w, a[CURRENT][k][0] = entity_at;
     in[PUT][k][ESI] = entity_at, in[PUT][k][EDI] = key, in[PUT][k][ECX] = 1, a[PUT][k][0] = number + 4096;
+    in[SET_TWO][k][EDI] = entity_at, in[SET_TWO][k][ECX] = 1, a[SET_TWO][k][0] = key;
     in[SET][k][EDI] = entity_at, in[SET][k][ECX] = 1, a[SET][k][0] = key, a[SET][k][1] = number + 4096;
   }
   wr(number + 4096, 0x3f800000);
   fill(number + 8192, 32, 1), fill(number, 1000, 1);
   for (uint32_t k = 0; k < ORDER; k++) in[BOX][k][ECX] = number + 8192, a[BOX][k][0] = number + 12 * below(300);
+  // Events of one kind (the game's own 0x110aa90 says which) for one of 200 ids, each asked for by one to three; four
+  // handlers, which do nothing (0x196e0a0)
+  static tree by_id, kinds, asked;
+  const uint32_t self = w32_galloc(0x100), event = w32_galloc(8), event_vt = w32_galloc(128);
+  memset(RC32_H(self), 0, 0x100);
+  wr(event, event_vt), wr(event_vt + 4 * RC_SLOT(event_kind), 0x110aa90);
+  wr(event_vt + 4 * RC_SLOT(event_handle), 0x196e0a0);
+  wide_at = rc32_alloc(200 * 64 + 64);
+  a_tree(&by_id, self + RC_OFF(events_by_id), 200, 2, 0, 1);
+  wide_at = 0;
+  for (uint32_t k = 0; k < by_id.n; k++) a_tree(&asked, by_id.node[k] + 0x18, 1 + below(3), 1, 0, 1);
+  a_tree(&kinds, self + RC_OFF(events_by_kind), 30, 1, 1, 1);  // (numbers below 1000: the greatest is made this kind)
+  wr(kinds.node[kinds.n - 1] + 16, 0x2004);
+  uint32_t last = kinds.node[kinds.n - 1] + 0x14;
+  for (int k = 0; k < 4; k++) {
+    const uint32_t place = block(), handler = block();
+    wr(handler, event_vt), wr(place + 8, handler), wr(last, place), wr(place + 4, last);
+    last = place;
+  }
+  wr(last, kinds.node[kinds.n - 1] + 0x14), wr(kinds.node[kinds.n - 1] + 0x18, last);
+  for (uint32_t k = 0; k < ORDER; k++)
+    in[HAND_OUT][k][ECX] = self, a[HAND_OUT][k][0] = event, a[HAND_OUT][k][1] = by_id.node[below(by_id.n)] + 16;
   static const struct { int kind, n; rc_fn f; } each[] = {
       {FIND, 0, RC_FN(entity_property_find)},   {KEPT_AT, 1, RC_FN(numbered_kept)},
       {IDS, 0, RC_FN(scene_things_find)},       {NAMES, 2, RC_FN(named_find)},
       {VALUE, 1, RC_FN(entity_property_value)}, {CURRENT, 1, RC_FN(entity_property_current)},
       {PLACE, 0, RC_FN(numbered_place)},        {OF_TYPE, 3, RC_FN(entity_property_of_type)},
       {GET, 1, RC_FN(entity_property_get)},     {BOX, 1, RC_FN(box_with_point)},
-      {PUT, 1, RC_FN(entity_property_put)},     {SET, 2, RC_FN(entity_property_set)}};
+      {PUT, 1, RC_FN(entity_property_put)},     {SET, 2, RC_FN(entity_property_set)},
+      {SET_TWO, 3, RC_FN(entity_property_set_two)}, {HAND_OUT, 3, RC_FN(events_hand_out)}};
   for (uint32_t k = 0; k < sizeof each / sizeof *each; k++) {
     double t[2] = {1e9, 1e9};
     for (int turn = 0; turn < 6; turn++) {

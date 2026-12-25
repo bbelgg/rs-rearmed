@@ -1993,6 +1993,26 @@ class Menu(Base):
                                                          self.home), read(entry))
             os.unlink(entry)
 
+    def test_a_start_that_would_set_up_beside_another_setup_does_nothing(self):
+        """The first start in a terminal is a setup: one at a time (one_setup), and the other's log stays."""
+        args = argparse.Namespace(home=self.home, steam=None)
+        log = write(os.path.join(self.home, "logs", "installer.log"), "the setup that runs\n")
+
+        def held(a):
+            with self.assertRaisesRegex(rs_install.Failure, "Another setup or refresh is running"):
+                rs_install.no_setup(a.home)
+        with mock.patch.object(rs_install, "on_terminal", return_value=True), \
+                mock.patch.object(rs_install, "setup", side_effect=held) as setup, \
+                mock.patch.object(rs_install, "add_entry"), mock.patch.object(rs_install, "run", return_value=0) as run:
+            with rs_install.one_setup(self.home), \
+                    self.assertRaisesRegex(rs_install.Failure, "Another setup or refresh is running"):
+                rs_install.start(args)
+            setup.assert_not_called(), run.assert_not_called()
+            self.assertEqual((os.listdir(os.path.dirname(log)).count("previous-installer.log"), read(log)),
+                             (0, "the setup that runs\n"))
+            self.assertEqual(rs_install.start(args), 0)
+            self.assertEqual((setup.call_count, run.call_count), (1, 1))
+
     def test_opened_from_the_desktop_with_nothing_to_show_the_setup_in_it_says_what_it_needs(self):
         """From the desktop without GTK for Python or zenity the first setup doesn't start, and says what it needs: not
         a download of 7 GB that nobody sees, with Steam's steps unseen. Without a display it runs as before, into its

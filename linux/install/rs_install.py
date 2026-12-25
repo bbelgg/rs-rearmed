@@ -2228,7 +2228,7 @@ def start(args):
                           "or open RS Re-ARMed from a terminal.", 2)
         if on_terminal() or not shutil.which("zenity"):
             args.game, args.no_download, args.no_dlc, args.progress_lines = None, False, False, False
-            with Logged(home, "setup"), home_variable():
+            with one_setup(home), Logged(home, "setup"), home_variable():
                 setup(args)
         else:
             code, said = setup_in_window(argv, home=home)

@@ -155,7 +155,7 @@ What the edition does today. What has not been tested or done is under [Open iss
     Nobody has timed them or played with them there.
   - **The engine's drawing** is native too, on x86-64 and arm64 (not released; [Learn & Play
     design](../../windows/DESIGN.md#native-drawing)).
-  - **All of it together** takes half of 1.24.0's processor time in a song on x86-64, about as much as the Mac game
+  - **All of it together** takes less than half of 1.24.0's processor time in a song on x86-64, less than the Mac game
     ([PERFORMANCE](PERFORMANCE.md#measured-runs)). arm64 passes the tests under qemu-user; nobody has played or timed it
     there.
 - **Both games' memory is on huge pages** where the system has them (not released, [DESIGN](../DESIGN.md#huge-pages)). It
@@ -423,6 +423,9 @@ To do before a release, and after it, with no promise of when:
     branch with the signing job off and nothing published (2026-12-10).
   - 1.23.0 is the first release made with them. Its AppImage, downloaded from the release's page, is still to be
     played.
+- **A large library ready sooner** (not released). What is done is in
+  [PERFORMANCE.md](PERFORMANCE.md#start-up-and-first-play). Owed: a run on an arm64 PC, and the time a frame may take for
+  the mounting (16 ms) measured again on a Steam Deck.
 - **One case-insensitive file lookup.** The iPhone and iPad app's (`ci_path` in `tools/ws7/recomp/runtime/rc_file.c`,
   on iOS alone) and this edition's (`dw_path` in `linux/darwin/dw_file.c`) do the same job in two ways. Both turn the
   game's spelling of a path into the disk's.

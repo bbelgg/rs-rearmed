@@ -193,7 +193,7 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
    the next step come from PyPI.
 3. **The build.** The code is translated to C, compiled with the PC's clang, else its gcc, and linked with the
    AppImage's part of the program.
-   - The first build takes the longest: 10 to 12 minutes on a 4-core PC ([figures](PERFORMANCE.md#learn--plays-build);
+   - The first build takes the longest: about 8 minutes on a 4-core PC ([figures](PERFORMANCE.md#learn--plays-build);
      not released, with 1.24.0 about 40 on a 6-core PC).
    - It needs about 2 GB. About 500 MB of that stays: the program, and what later builds and relinks use.
    - **Close**, then **Stop and Close**, ends it. The next Install goes on from there.

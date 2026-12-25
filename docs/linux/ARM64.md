@@ -80,9 +80,10 @@ How it is made:
 - **The imports** are bound from x86-64's table (`darwin-imports.tsv`), in its order, through `rc_image_bind`. The image
   sits at its own address, so `rc_slide` is 0, as on x86-64.
 - **The built-in fixes** come as in the Mac's translated build. The override modules (zlib, crypto, online, audio,
-  json, mods, hooks, and from the next version lua, png, jpeg, efd, efd_qi, dsp, vorbis and kissfft) are linked natively
-  and left out of the translation ([Libraries](#libraries)). The game's own JSON functions stay translated
-  beside the native ones, which call them for what they don't know. The edits and mid points are written into the translation.
+  mods, hooks, and from the next version lua, png, jpeg, efd, efd_qi, dsp, vorbis, kissfft, text, archive and json) are
+  linked natively and left out of the translation ([Libraries](#libraries)). The game's own JSON functions stay
+  translated beside the native ones, which call them for what they don't know. The edits and mid points are written into
+  the translation.
 - **The videos** are played natively, by the same library as on x86-64 (not released; [Video](#video-bink)). In 1.24.0
   the game's own Bink library plays them, translated beside the game. That was checked on the M1.
 
@@ -727,10 +728,11 @@ The Mac game here has every native module the Mac app has (not released). libpng
 is the Mac app's. They go through the Mac's adapters (`overrides/gen`), and so do `efd`, `efd_qi` (the engine's
 foundation) and `dsp` (the note detection's window).
 
-- With Vorbis and Kiss FFT, 727 of the game's functions are native instead of 40. 767 more, which only those called, are
-  left out of the translation.
-- What they replace isn't in the program, so no switch puts it back as the game runs. `make -C linux mac
-  MAC_MODULES="zlib crypto online audio mods hooks"` leaves the others to the translation.
+- With Vorbis, Kiss FFT, the counting of strings, the look-up of files in the archives and the JSON, 743 of the game's
+  functions are native instead of 40. 767 more, which only those called, are left out of the translation.
+- What they replace isn't in the program, so no switch puts it back as the game runs, but for the JSON's twelve, whose
+  own functions stay beside them. `make -C linux mac MAC_MODULES="zlib crypto online audio mods hooks"` leaves the others
+  to the translation.
 - `efd_ds`, the engine's data stream, stays translated, as in the Mac app. The native one takes its memory from another
   place than the code that frees it.
 

@@ -26,9 +26,9 @@ Another PC, interface or sound system will give other figures.
 | A Steam Deck | **21.1 ms** | Through the same mixer, with the settings under [A Steam Deck](#a-steam-deck). From the mixer's input to its output, by test clicks, which read about 2 ms more than a guitar does. |
 | Start | 5 s to the title | The Bazzite PC, with the intro screens skipped. 17 s without. |
 | Picture | 36% of the graphics card | The Bazzite PC's Radeon graphics at 1080p and 60 fps, in the Tone Designer. |
-| CPU | Learn & Play **81% of a core**, 166% in 1.24.0. The Mac game **79%**, 84% in 1.24.0 (not released) | In a song at 60 fps, on the Core i7-4790S, a PC of 2014 ([CPU and memory](#cpu-and-memory)). |
+| CPU | Learn & Play **75% of a core**, 165% in 1.24.0. The Mac game **79%**, 83% in 1.24.0 (not released) | In a song at 60 fps, on the Core i7-4790S, a PC of 2014 ([CPU and memory](#cpu-and-memory)). |
 | Frame times | 99% of the frames within 18 ms | Both games, in the same runs. |
-| Memory | Learn & Play 717 MB, the Mac game 778 MB | In the same runs. |
+| Memory | Learn & Play 661 MB, the Mac game 767 MB | In the same runs. |
 
 ## Audio latency
 
@@ -116,13 +116,12 @@ In a song at 60 frames a second, on the Core i7-4790S at 3.2 GHz (not released):
 
 | | 1.24.0 | Now |
 |---|---|---|
-| Learn & Play | 166% of a core, 679 MB | **81%**, 717 MB |
-| The Mac game | 84%, 667 MB | **79%**, 778 MB |
+| Learn & Play | 165% of a core, 677 MB | **75%**, 661 MB |
+| The Mac game | 83%, 668 MB | **79%**, 767 MB |
 
-Learn & Play takes half of what it did, and about as much as the Mac game. Its sound engine and its note detection use
-the processor's vector instructions, the game is translated into faster code, and the busiest of its engine is native.
-After the sign-in it no longer stands still for a second, and 1,949 songs are ready in 6 s instead of 12. [How it was
-measured](details/PERFORMANCE.md#measured-runs).
+Learn & Play takes less than half of what it did, and a little less than the Mac game. Its sound engine and its note
+detection use the processor's vector instructions, the game is translated into faster code, and the busiest of its
+engine is native. [How it was measured](details/PERFORMANCE.md#measured-runs).
 
 Not measured yet on Linux: a long run of either game, and their use of the processor on arm64. What is known of where
 the CPU goes: [Where the CPU goes](details/PERFORMANCE.md#where-the-cpu-goes).
@@ -132,7 +131,8 @@ the CPU goes: [Where the CPU goes](details/PERFORMANCE.md#where-the-cpu-goes).
 | Step | Time |
 |---|---|
 | The title screen | 5 s with the intro screens skipped, 17 s without (the Bazzite PC) |
-| Loading 1,987 song archives | 9 s on a Steam Deck, the main menu at 33 fps meanwhile |
+| Loading 1,987 song archives, 1.24.0 | 9 s on a Steam Deck, the main menu at 33 fps meanwhile |
+| Loading 1,949 song archives, on the Core i7-4790S | 1.7 s in Learn & Play, 11.1 in 1.24.0; 1.2 s in the Mac game, 6.3 to 7.5 in 1.24.0 (not released) |
 | The game's code loaded and started | under 20 ms (the Bazzite PC) |
 
 There are no shaders to prepare before the first play. [More](details/PERFORMANCE.md#start-up-and-first-play).

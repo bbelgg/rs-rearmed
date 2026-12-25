@@ -39,8 +39,8 @@ Shared: the recompiler (`tools/ws7/recomp`, 64-bit and 32-bit PE front ends,
 [docs/recompiler](docs/recompiler/README.md)), whose runtime Linux compiles too; the renderer (`shims/opengl`,
 libRSOpenGL with its Metal backend; Learn & Play's D3D9 layer draws through it, and Linux has its OpenGL path); the
 shader corpus tools (`tools/metal`, the Mac and Learn & Play's); CoreAudio (`shims/coreaudio`; Linux takes its guitar
-input, `rs_audio_input.c`); the videos' library over FFmpeg (`shims/bink`: the Mac game's on the Mac, and Learn &
-Play's on Linux); the offline Steam behaviour (`shims/steam/src`, which Learn & Play's Steam face and Linux compile);
+input, `rs_audio_input.c`); the videos' library over FFmpeg (`shims/bink`: the Mac game's on the Mac, and both
+games' on Linux); the offline Steam behaviour (`shims/steam/src`, which Learn & Play's Steam face and Linux compile);
 the mod loader and its ABI (`tools/ws7/recomp/runtime/rc_mods.c`, `rc_mod.h`); the built-in fixes the games do the
 same way (`tools/ws7/recomp/overrides/mods/mods_shared.c`, `framerate.c`; Linux compiles every built-in fix of the
 Mac's); how the games' JSON is read natively (`overrides/mods/json_values.h`, Learn & Play's and Linux's); the

@@ -2136,11 +2136,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     29 million answers compared, none different.
   - Not run in the game on arm64 hardware, nor by a player.
 - **2026-12-24, Learn & Play's build in 10 to 12 minutes** (not released), from 25 with gcc and 18 with clang on a
-  4-core PC ([figures](details/PERFORMANCE.md#learn--plays-build), [design](DESIGN.md#installer-and-build)).
+  4-core PC, with all five DLLs still in it ([figures](details/PERFORMANCE.md#learn--plays-build),
+  [design](DESIGN.md#installer-and-build)).
   - The translator spent more than half its time in Capstone's Python module, which copies an instruction's parts again
     at every look. It now reads each instruction once. The C is the same, file by file.
-  - The game and the DLLs are built side by side, by the memory that is free, and the DLLs are begun while the setup
-    still gets the game.
+  - The game's files, and those of the DLLs where some are built too, are compiled side by side, by the memory that is
+    free.
   - The functions that take no time in the game are compiled at `-O1`. The first list was of all the functions that ran,
     22,000 of 50,000. Then the whole game was measured at `-O1`, and it was as fast. So the list is now of the 4,200
     that take the time, and it is there to be safe.
@@ -2170,6 +2171,38 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     single notes too, hit or missed, as two runs of one program do.
   - **The setup's build** with this alone took 27 min 12 s and 27 min 56 s on an i7-7700 with gcc 15, and 31 min 43 s
     and 33 min 21 s with 1.24.0 ([Performance](details/PERFORMANCE.md#learn--plays-build)).
+- **2026-12-25, all of these days' work in one build** (not released). The open libraries of both games, the core's
+  changes, the folders' names kept, the Mac game's JSON, the picture's age and the shorter build were each made on a tree
+  of their own. They are one tree now.
+  - **What it gives**, both games in one song on an i7-4790S: Learn & Play 75% of a core, 165 in 1.24.0; the Mac game 79,
+    83 in 1.24.0 ([Performance](details/PERFORMANCE.md#measured-runs)). 1,949 songs are mounted in 1.7 s in Learn &
+    Play, 11.1 in 1.24.0, and in 1.2 s in the Mac game, 6.3 to 7.5 in 1.24.0
+    ([Performance](details/PERFORMANCE.md#start-up-and-first-play)). The setup builds Learn & Play in 7 min 15 s
+    on an i7-7700 with gcc, where 1.24.0's took 32 and 33 minutes
+    ([Performance](details/PERFORMANCE.md#learn--plays-build)).
+  - **What didn't fit together**, and is settled:
+    - The Mac game's program for arm64 no longer linked: how long a string is was native twice, once in `efd` and once in
+      the new `text`. The second stays, the faster one.
+    - Wine's C runtime was translated before the translator changed. It is translated again, and its sum is another.
+    - There is no DLL to build any more. So the progress of the setup counts the game's part alone.
+    - The time a frame may take for the songs' mounting is 16 ms in both games, as in 1.24.0. It had gone to 8 in the Mac
+      game for a while, before its JSON was native.
+  - **Held to the games' own code** on x86-64, on the translation made here: 12 million checks of the walks through the
+    scene, 282,000 of the loops, 66,776 of the spectra, 226,697 of the look-ups in archives, 30,040 of the JSON's
+    members, 6,000 calls of the sound effects, 20,000 made-up draws, 5.7 million of zlib and the encryption, and 838,458
+    of the pictures. None different. The Linux edition's suites pass on x86-64, and under emulation on arm64.
+  - **Played**, unseen and with the pictures looked at, on the Bazzite PC:
+    - each game's title, menus, a song and out again, a lesson's video and the Tone Designer; Learn & Play's credits;
+    - Learn & Play with every native part compared with the game's own, and a recorded guitar in a made-up cable: a song
+      in its venue, the pause menu, the Riff Repeater, a lesson and a Guitarcade game played by that guitar. 67 million
+      calls of the scene's, 17 million of the drawing's, 524,000 of the sound effects', 262,000 of the Vorbis decoder's,
+      none different. And once with every native part off;
+    - the Mac game with its JSON compared, 12 million answers, and its 7-Zip archives; none different;
+    - each game with rearmed-mods 0.23.0;
+    - the Mac game's arm64 program through a song, under emulation.
+
+    The saves are the same but for their times and the venue, which the games draw by lot.
+  - Nobody has played it on a screen yet, nor on arm64.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

@@ -96,24 +96,21 @@ empties this file. -->
   Install** as usual and allow about 25 minutes. On Linux a window says so at the first start: open the installer,
   choose the game and click **Install Again**. Until then the version you had still starts. Your saves are kept.
 
-- **Learn & Play on Linux is set up in less time, and needs no Microsoft library.** On an i7-7700 the build took
-  17 minutes, and 32 before. Nothing is downloaded from Microsoft any more, and five libraries fewer are translated and
-  compiled on your PC: this project's own code, FFmpeg's and Wine's do their work. The game's old online code, which
-  nothing in the game reaches any more, isn't built either, and the Mac game on arm64 Linux is built without it too. For
-  developers, **Build the old online code too** under Advanced builds all of it.
-
-- **Learn & Play on an x86-64 Linux PC needs half as much of the processor.** In a song it now takes about as much as the
-  Mac game: 81% of one core on a PC with an Intel Core i7-4790S, and 166% before.
-
-- **The Mac game needs a little less of the processor on Linux.** Its memory is in larger pieces, which the processor
-  finds its way in sooner. It takes effect with the next start.
-
-- **Learn & Play on Linux no longer stands still for a second after the sign-in.**
-  And with a large library its songs are ready sooner: 1,949 of them in 6 seconds instead of 12 on one PC. This too
-  comes with **Install Again**.
+- **Learn & Play on Linux is set up in a quarter of the time, and needs no Microsoft library.** On a PC with four cores
+  its build took 7 minutes in place of 32. Nothing is downloaded from Microsoft any more: this project's own
+  code, FFmpeg's and Wine's do that work. In both games the old online code, which nothing in the game reaches any more,
+  is no longer built either. For developers, **Build the old online code too** under Advanced builds it.
 
 - **Learn & Play's setup on Linux works with clang 14 to 16.** On a PC with one of these, such as Ubuntu 22.04 or Debian
   12 with its own clang, it stopped with an error while it compiled the game.
+
+- **Learn & Play on Linux needs less than half as much of the processor.** In a song, on a PC from 2014, it takes 75% of
+  one core, and 165% before. The Mac game takes 79%, and 83% before.
+
+- **A large song library is ready sooner on Linux, and the menus open faster.** With 1,949 songs on the same PC, the Mac
+  game had them in 1.2 seconds instead of 6.3, and Learn & Play in 1.7 instead of 11.1. Learn &
+  Play no longer stands still for a second after the sign-in. In the Mac game, Learn a Song stands still for 127 ms as it
+  opens, not 262, and for 54 ms as it closes, not 182. Lessons opens in 28 ms, not 253.
 
 - **On Linux both games now have the same current open libraries**, in the place of the old copies inside each: for
   unpacking, encryption, pictures, songs and videos. Nothing looks or sounds different, and what was fixed in them since
@@ -121,28 +118,35 @@ empties this file. -->
 - **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
   2012 is fixed here too. Both games start a little sooner: on an i7-7700 the title takes keys 0.3 seconds earlier.
 
-- **Learn & Play's credits no longer close the game**, nor does one of its lessons' videos.
+- **Both games on Linux: a newer picture on the screen**, with AMD or Intel graphics and Mesa 25 or older, as Ubuntu
+  24.04 and Linux Mint 22 have it. Where the game runs through X11, a frame is there one refresh sooner in a song of the
+  Mac game's, and two in Learn & Play (17 and 33 ms at 60 Hz). Learn & Play's menus answer your keys 30 ms sooner. With
+  Mesa 26 it was so already.
 
-- **The Mac game's videos on the Mac look as the game's own library shows them.** The picture drifted as a video went on,
-  and half a second of the sound near its start was missing.
+- **Learn & Play on Linux: the notes lie against the music as in the Mac game.** They reached the strike line later than
+  there, by up to 30 ms. When a note counts as hit stays as it was.
 
-- **The game no longer crashes now and then as a menu opens or closes**, for example after a song: a fault the original
-  game has too.
+- **Linux: look at the game's Display Lag Correction again**, if you have set it by eye (OPTIONS, VISUAL SETTINGS). The
+  notes come sooner than before: with Mesa 25 or older by about 17 ms in the Mac game and 40 to 50 ms in Learn & Play,
+  with Mesa 26 by up to 16 ms in Learn & Play alone. Lower the setting by as much. A new profile has 50, which is more
+  than most computer monitors need. Begin there with 10.
 
-- **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
-  `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.
+- **Both games on Linux: Note timing.** A new setting in **Settings and switches** moves the notes and the lyrics
+  against the music, in milliseconds, for a screen that shows the picture late or speakers that are a few milliseconds
+  late. Set the game's own **Display Lag Correction** first (OPTIONS, VISUAL SETTINGS). Note timing adds to it, and can
+  also bring the notes later. When a note counts as hit doesn't change.
+
+- **Learn & Play on Linux: no more small gaps in the sound in exclusive mode.** With some sound cards, a PC's built-in
+  one among them, the music and the guitar had a gap of a few milliseconds now and then, up to about one a second.
+
+- **Learn & Play on Linux: an even note highway with `ExclusiveMode=0`.** With that line in the game's `Rocksmith.ini`,
+  one frame in six showed the notes a little too far or too short.
 
 - **Linux: both games run at full speed on GNOME 48 (Debian 13).** With vertical sync on, they ran at half the
   display's rate there on some graphics, about 30 frames a second at 60 Hz.
 
-- **Learn & Play: no more grey highway after resizing the window at the start.** In Windowed mode, a window resized
-  about two seconds after the start could leave the whole run without most of its shaders: a grey highway and amps, and
-  a menu room with parts missing. The new size now waits a moment. On the Mac and on Linux.
-
-- **Linux on a Raspberry Pi: a song's picture takes about a quarter less time.** The graphics chip no longer loads and
-  stores pictures that nobody looks at, and textures have the game's own filtering there by default. **Texture filtering**
-  in Settings and switches brings the sharper 16x back. Choose 1280x720 in the game's Visual Settings: a Raspberry Pi
-  5's graphics then draw a song in Learn & Play at about 40 frames a second.
+- **Low-latency presentation on Linux does more on a Wayland desktop.** With it on, a frame is on the screen up to a
+  refresh sooner, if your PC has time to spare. Where it can't keep up, it is as without the setting for a while.
 
 - **HDR on Linux, in both games.** On an HDR screen or projector, stage lamps and other lights can be brighter than
   white, while text and menus stay as they were. It is off by default: set **HDR** to **Auto HDR** or **Real glow** in
@@ -153,15 +157,15 @@ empties this file. -->
 - **Vivid colours on Linux.** The same **HDR** setting has the Mac's **Vivid**: a more saturated picture on a
   wide-colour screen, on a Wayland desktop with colour management.
 
-- **A large song library is ready sooner on Linux.** With 1,949 songs on a PC from 2014, the Mac game had them in 2.3
-  seconds instead of 6.3, and Learn & Play in 6.1 instead of 9.
+- **Linux on a Raspberry Pi: a song's picture takes about a quarter less time.** The graphics chip no longer loads and
+  stores pictures that nobody looks at, and textures have the game's own filtering there by default. **Texture filtering**
+  in Settings and switches brings the sharper 16x back. Choose 1280x720 in the game's Visual Settings: a Raspberry Pi
+  5's graphics then draw a song in Learn & Play at about 40 frames a second.
 
-- **An accented letter in a profile stays (Linux, the Mac game).** A letter past plain English in a player's profile, as in a
-  name or a tone's title, was left out of the save, and out of what was read back from a Mac's save.
+- **Learn & Play's credits no longer close the game**, nor does one of its lessons' videos.
 
-- **The menus open faster with a large song library (Linux, the Mac game).** With about 2,000 songs on one PC, Learn a
-  Song stands still for 127 ms as it opens, not 262, and for 54 ms as it closes, not 182. Lessons opens at once: 28 ms,
-  not 253.
+- **The game no longer crashes now and then as a menu opens or closes**, for example after a song: a fault the original
+  game has too.
 
 - **Learn & Play on Linux: the notes lie against the music as in the Mac game.** They reached the strike line later than
   there, by up to 30 ms. When a note counts as hit stays as it was.
@@ -182,3 +186,15 @@ empties this file. -->
   one frame in six showed the notes a little too far or too short.
 - **Low-latency presentation on Linux does more on a Wayland desktop.** With it on, a frame is on the screen up to a
   refresh sooner, if your PC has time to spare. Where it can't keep up, it is as without the setting for a while.
+- **Learn & Play: no more grey highway after resizing the window at the start.** In Windowed mode, a window resized
+  about two seconds after the start could leave the whole run without most of its shaders: a grey highway and amps, and
+  a menu room with parts missing. The new size now waits a moment. On the Mac and on Linux.
+
+- **An accented letter in a profile stays (Linux, the Mac game).** A letter past plain English in a player's profile, as
+  in a name or a tone's title, was left out of the save, and out of what was read back from a Mac's save.
+
+- **The Mac game's videos on the Mac look as the game's own library shows them.** The picture drifted as a video went on,
+  and half a second of the sound near its start was missing.
+
+- **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
+  `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.

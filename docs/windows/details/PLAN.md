@@ -204,7 +204,7 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   - This loop waits for each archive's file to be closed, by a thread of the game's. The Mac's waits on the game's own
     queue of packages (`dlc_package` and `dlc_package_queue`, not matched here).
   - A frame of the mounting took 87 ms, 50 of them the loop's budget.
-  - On Linux, with the look-ups in archives native (not released), 1,949 of this game's own take 6.2 to 6.5 s
+  - On Linux, with the look-ups in archives native and more (not released), 1,949 of this game's own take 1.7 s
     ([Linux performance](../../linux/details/PERFORMANCE.md#learn--plays-route)).
 - **What started the purple tuner** was not found. The loop it grew in is gone: the glow's blur no longer reads its own
   last frame. But what first put purple into the glow's texture, at its right edge, is not known. It happened at a

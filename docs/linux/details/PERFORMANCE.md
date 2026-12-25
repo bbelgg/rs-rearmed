@@ -34,8 +34,8 @@ Play's CPU has been measured on another ([its route](#learn--plays-route)). What
 | Interface input to output | 22.7 ms | From the interface's input to its output through the game: its Pro Audio profile, the lean input queue, PipeWire at 128 frames ([Audio latency](#audio-latency)). |
 | The game alone | 15.6 ms | Between made-up PipeWire devices, at 128 frames and at 64. |
 | Frame rate | 60 a second, 99% of the frames within 18 ms | In a song at `RS_FPS=60`, both games, on an Intel Core i7-4790S ([Measured runs](#measured-runs)). Without it, one frame per refresh of the display. |
-| CPU | Learn & Play 81% of a core, the Mac game 79% | The same runs; 166 and 84% in 1.24.0. Not released. |
-| Memory | Learn & Play 717 MB, the Mac game 778 MB | The same runs; 679 and 667 MB in 1.24.0. |
+| CPU | Learn & Play 75% of a core, the Mac game 79% | The same runs; 165 and 83% in 1.24.0. Not released. |
+| Memory | Learn & Play 661 MB, the Mac game 767 MB | The same runs; 677 and 668 MB in 1.24.0. |
 | GPU | 36% busy | The Tone Designer at 1920x1080 and 60 fps. 72% at a 150% render scale, 99% at 200% ([Renderer](#renderer)). |
 
 - **Against the Mac edition**: 23.3 ms on Linux on the Pro Audio profile, and 22.9 ms on the Mac, within a
@@ -81,30 +81,31 @@ Play's CPU has been measured on another ([its route](#learn--plays-route)). What
 **Both games in the same song** (2026-12-25), 1.24.0 and what comes after it (not released). In the song's venue, the
 mean of four runs, with the least and the most in brackets:
 
-| | The Mac game, 1.24.0 | now | Learn & Play, 1.24.0 | with its SSE alone | now |
-|---|---|---|---|---|---|
-| Its own thread | 50.9 (49.8 to 52.0) | 47.3 (46.0 to 48.7) | 83.1 (81.5 to 85.6) | 79.4 (78.2 to 81.0) | **45.7** (44.2 to 47.4) |
-| The sound engine (Wwise) | 6.9 | 6.5 | 38.6 | 15.1 | 11.5 (11.1 to 11.6) |
-| The note detection | 2.7 | 2.7 | 24.5 | 8.6 | 4.3 (4.2 to 4.5) |
-| The driver's thread, and others | 23.3 | 22.1 | 19.3 | 19.4 | 19.1 |
-| **The whole game** | 83.8 (82.1 to 86.5) | 78.6 (76.3 to 80.3) | 165.5 (164.4 to 166.6) | 122.6 (121.2 to 124.9) | **80.7** (79.7 to 83.0) |
-| 99% of the frames within | 17.9 ms | 17.8 ms | 18.3 ms | 17.9 ms | 17.6 ms |
-| The longest frame of the four runs | 22.2 ms | 25.5 ms | 21.2 ms | 27.7 ms | 26.0 ms |
-| The processor's power | 24.2 W | 23.3 W | 29.2 W | 26.7 W | 24.4 W |
-| Memory | 667 MB | 778 MB | 679 MB | 682 MB | 717 MB |
-| The first picture after the start | 0.23 s | 0.23 s | 0.44 s | 0.43 s | 0.37 s |
-| The longest standstill of the start | 0.30 s | 0.26 s | 0.26 s | 0.25 s | 0.19 s |
+| | The Mac game, 1.24.0 | now | Learn & Play, 1.24.0 | now |
+|---|---|---|---|---|
+| Its own thread | 50.5 (49.9 to 51.7) | 47.5 (45.7 to 48.6) | 81.2 (79.7 to 82.8) | **43.4** (42.4 to 44.2) |
+| The sound engine (Wwise) | 6.7 | 6.4 | 39.4 | 10.5 (10.4 to 10.8) |
+| The note detection | 2.8 | 2.7 | 24.3 | 4.1 (4.0 to 4.2) |
+| The driver's thread, and others | 22.9 | 22.4 | 20.1 | 16.9 |
+| **The whole game** | 82.9 (81.8 to 85.3) | 79.0 (76.7 to 80.7) | 165.1 (162.3 to 166.6) | **74.9** (73.5 to 75.6) |
+| 99% of the frames within | 17.9 ms | 17.8 ms | 18.3 ms | 17.5 ms |
+| The longest frame of the four runs | 22.0 ms | 23.1 ms | 26.9 ms | 20.2 ms |
+| The processor's power | 23.7 W | 23.7 W | 28.8 W | 23.1 W |
+| Memory | 668 MB | 767 MB | 677 MB | 661 MB |
+| The first picture after the start | 0.23 s | 0.23 s | 0.42 s | 0.36 s |
+| The longest standstill of the start | 0.30 s | 0.26 s | 0.25 s | 0.19 s |
 
 - The first five rows are in percent of one core of an Intel Core i7-4790S held at 3.2 GHz, a PC of 2014, with its own
   graphics (HD 4600) and Ubuntu 24.04. gcc 13.
 - One of the game's songs with a made-up guitar, at 800x600 and 60 frames a second (`RS_FPS=60`), from 45 to 85 s into
-  the song. The five programs took turns, in one order twice and twice in the reverse. The graphics chip was 78 to 79%
-  busy in all.
-- **Learn & Play takes half of what it did**, and no more of its own thread than the Mac game, whose code runs as it is.
-  What is behind it: [its route](#learn--plays-route).
-- The largest difference left between the two games is the sound engine: 11.5% of a core against 6.5.
-- In the stretch before, the room and the way into the venue, Learn & Play took 75% now, and 156 to 157 in 1.24.0; the
-  Mac game 71 to 73, and 75 to 77.
+  the song. The programs took turns, in one order twice and twice in the reverse. The graphics chip was 78 to 79% busy
+  in all.
+- **Learn & Play takes less than half of what it did**, and a little less than the Mac game, whose code runs as it is.
+  What is behind it: [its route](#learn--plays-route). Its SSE alone, in a series of the same day, brought it from 166
+  to 123.
+- The largest difference left between the two games is the sound engine: 10.5% of a core against 6.4.
+- In the stretch before, the room and the way into the venue, Learn & Play took 68 to 72% now, and 151 to 158 in 1.24.0;
+  the Mac game 69 to 76, and 72 to 79.
 
 No run of the Mac's bench has been made on Linux: a song at pinned settings, three runs of each edition, CPU by thread,
 frame intervals, memory and the GPU ([Mac](../../mac/details/PERFORMANCE.md#measured-runs)). It needs `tools/perf` to
@@ -1154,10 +1155,12 @@ at 3.2 GHz, ext4), the runs in turns:
 | Before | 6.36, 6.30, 6.29 s | 9.13, 8.84, 10.55, 8.84 s |
 | A folder's names kept | 3.68, 3.65, 3.72, 4.92, 3.59 s | 6.89, 6.64, 6.60, 6.60 s |
 | And strings counted natively | 3.30, 3.17 s | 6.08, 6.19, 5.93, 6.30 s |
-| And a file looked for in all archives natively | 2.27, 2.26, 2.62, 2.35 s | not yet |
+| And a file looked for in all archives natively | 2.27, 2.26, 2.62, 2.35 s | |
 | The Mac game with all three switched off | 6.30 s | |
+| **All that isn't released together**, with the JSON of both games | **1.18, 1.19 s** | **1.71, 1.63, 1.68, 1.70 s** |
+| 1.24.0, in turns with that | 7.47, 6.25 s | 11.12, 11.14 s |
 
-- All of Learn & Play's runs had one more change in them, a trial of a faster sort of its JSON.
+- Learn & Play's runs in the first rows had one more change in them, a trial of a faster sort of its JSON.
 - **A folder's names kept** ([Design](../DESIGN.md#platform)). Both games ask for songs in small letters, and for files
   that aren't there. Each of these questions read the whole folder. The song folder was read 4,400 times in either game,
   and smaller folders 12,000 times in the Mac game and 41,000 times in Learn & Play.
@@ -1165,8 +1168,9 @@ at 3.2 GHz, ext4), the runs in turns:
   one character at every character, and the game counts from the first one each time.
 - **A file looked for in all archives natively** ([Design](../DESIGN.md#libraries)). For each file the Mac game opened, it
   copied and sorted the set of all archives, and each archive made the MD5 of the same path.
-- The Mac game now mounts more songs in each frame, 30 to 36 where it was 8. So a frame takes longer meanwhile: 23 to 25
-  frames a second, where it was 38.
+- **The room meanwhile**, with all of it: 47 frames a second in the Mac game (39 in 1.24.0) and 44 in Learn &
+  Play (25). A budget of 11 or 8 ms had the songs in later (1.5 and 1.8 s, 2.1 and 2.8 s), and the longest frames were no
+  shorter. So 16 ms stays.
 
 ## A long run
 
@@ -1185,9 +1189,8 @@ Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 
 Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
 
-- **Its first build** took about 40 minutes with gcc on the Bazzite PC in 1.24.0. It takes half as long now (not
-  released): 17 minutes in place of 32 to 33 on an i7-7700 ([below](#learn--plays-build)). On the Bazzite PC the whole of
-  it wasn't timed again on a quiet PC. By the same share it would be about 21 minutes.
+- **Its first build** took about 40 minutes with gcc on the Bazzite PC in 1.24.0. It takes a quarter of that now (not
+  released): 7 minutes in place of 32 to 33 on an i7-7700 ([below](#learn--plays-build)).
   - What each part took there in 1.24.0: D3DCompiler_42 6 minutes, d3dx9_42 3 and bink2w32 1. Native code is in their
     place now. msvcr100 and msvcp100 took 3.6 more on 2026-12-24, with three jobs. The AppImage has Wine's in their
     place, translated already.
@@ -1228,7 +1231,7 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
   - gcc 13 where nothing else is said. The new C also compiles in about a fifth less of the processor's time (57 s instead
     of 69 for three large files), and its translation takes a twelfth more. With this
     alone a whole build by the setup's own steps took 27 min 12 s and 27 min 56 s on an Intel Core i7-7700 with gcc 15,
-    where 1.24.0's took 31 min 43 s and 33 min 21 s. What made it a third of that is [below](#learn--plays-build).
+    where 1.24.0's took 31 min 43 s and 33 min 21 s. What made it a quarter of that is [below](#learn--plays-build).
   - Tried, and left out, as nothing showed: three registers passed to a function in the processor's own (0.4 points
     more), functions of up to 32 instructions in place instead of 16 (0.0), and the functions that run often put
     together by the compiler (0.3).
@@ -1269,6 +1272,9 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
   | The longest frame after the sign-in | 1.06 to 1.07 s | 0.12 to 0.14 s | 0.13 s | 0.12 to 0.14 s |
   | The next longest | 0.31 to 0.32 s | 0.10 s | 0.09 to 0.10 s | 0.10 s |
   | The archives mounted | 11.5 to 13.2 s | 9.3 to 9.5 s | 7.8 to 8.1 s | 6.2 to 6.5 s |
+
+  With everything else that isn't released it is 1.7 s ([above](#start-up-and-first-play)). Learn a Song then opens in
+  130 ms, 319 in 1.24.0, and closes in 60, 148 in 1.24.0 (the longest frame).
 
   - Three runs of each of the first three, taking turns, then four of the third (7.6 to 8.0 s) and of the last. The 13.2
     s was the very first run.
@@ -1316,10 +1322,10 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 
 | Patch | On each call | Where |
 |---|---|---|
-| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the Vorbis decoder's, Kiss FFT's, the built-in fixes' |
+| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the Vorbis decoder's, Kiss FFT's, the JSON's, those that count strings and look for a file, the built-in fixes' |
 | A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 185 (28 for mods, 151 for a third and a fourth player, 2 for the 7-Zip archives, 4 for the lock on the menus' sound parameters), with a hook on them or not |
 | A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
-| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 373 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
+| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 389 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
 | An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
 | An edit longer than its range | a jump to the new instructions in a stub, and a jump back | 153 (`linux/patch-edits.tsv`), all with a jump |
 
@@ -1362,38 +1368,53 @@ On a file system without clones the copy is a real one of 7.7 GB. Its time is no
 
 ### Learn & Play's build
 
-The setup's own driver, from nothing, on an i7-7700 (4 cores, 8 threads) with Ubuntu 26.04, 16 GB of memory, gcc 15.2
-and clang 21.1 (2026-12-24). *Before* and *after* [what keeps the build short](../DESIGN.md#installer-and-build) (not
-released), both without [what the game can't reach](../../windows/DESIGN.md#what-the-build-leaves-out):
+The setup's own driver, from nothing (2026-12-24 and 25), 1.24.0's and what comes after it (not released):
 
-| | gcc, before | gcc, after | clang, before | clang, after |
+| The whole build | 1.24.0 | Now |
+|---|---|---|
+| An i7-7700 (4 cores, 8 threads) with Ubuntu 26.04 and 16 GB of memory, gcc 15.2 | 31 min 43 s, 33 min 21 s | **7 min 15 s** |
+| The same PC, clang 21.1 | not measured | **6 min 40 s** |
+| An i7-4790S (4 cores, 8 threads) held at 3.2 GHz, Ubuntu 24.04, gcc 13.3 | not measured | **8 min 34 s** |
+
+**What made it shorter**, step by step, on the i7-7700 with gcc: [what the game can't
+reach](../../windows/DESIGN.md#what-the-build-leaves-out) is left out; then Crypto++ too, and there is no DLL to
+translate, as three of the five have native code in their place and the AppImage brings the C runtime's two, from Wine,
+translated and compiled; and last, [the short ways](../DESIGN.md#installer-and-build) with that:
+
+| | 1.24.0 | Without the dead code | And without the DLLs | With the short ways: now |
 |---|---|---|---|---|
-| **The whole build** | **25 min 18 s, 25 min 16 s** | **10 min 43 s, 10 min 46 s** | **18 min 6 s, 18 min 9 s** | **9 min 42 s, 9 min 46 s** |
-| Of it the translation of the game | 6 min 13 s | 3 min 29 s | 5 min 48 s | 3 min 28 s |
-| CPU time | 1 h 21 min | 1 h 10 min | 1 h 8 min | 1 h 2 min |
-| Memory taken at the most | 2.9 GB | 3.9 GB | 3.8 GB | 2.7 GB |
-| The largest process | 1.6 GB | 1.5 GB | 1.6 GB | 0.7 GB |
-| The program | 102.7 MB | 99.4 MB | 97.2 MB | 96.7 MB |
+| Functions translated: the game | 61,770 | 49,642 | 47,609 | 47,609 |
+| Functions translated: the DLLs | 16,040, five | 14,865, five | none | none |
+| The generated C | 1,131 MB | 863 MB | 630 MB | 630 MB |
+| Translating | 12 min 1 s, 13 min 14 s | 10 min 5 s, 10 min 6 s | 5 min 57 s, 5 min 57 s | 2 min 11 s |
+| Compiling | 19 min 42 s, 20 min 6 s | 15 min 12 s | 10 min 45 s, 10 min 43 s | 5 min 3 s |
+| **The whole build** | **31 min 43 s, 33 min 21 s** | **25 min 18 s** | **16 min 42 s, 16 min 40 s** | **7 min 15 s** |
+| CPU time | 1 h 46 min, 1 h 49 min | 1 h 21 min | 58 min, 58 min | 41 min |
+| The largest process | 1.5 GB | 1.6 GB | 1.5 GB | 0.7 GB |
+| Memory taken at the most | not measured | 2.9 GB | not measured | 3.0 GB |
+| The program | 128.8 MB | 102.7 MB | 81.2 MB | 65.2 MB |
+| The build folder at the end | 1.4 GB | 1.1 GB | 0.90 GB, 0.21 GB of it kept | 0.85 GB |
 
-- **On an older PC**, the Ubuntu 24.04 one (i7-4790S, 4 cores, held at 3.2 GHz) with gcc 13.3: 30 min 16 s before, 12
-  min 2 s after.
-- **Which compiler**: where a PC has both, the setup takes clang, as before. It is a minute sooner and takes a third less
-  memory, and the game runs as fast.
-- **A PC with 8 GB**: 10 min 59 s with gcc, on the same PC, the build being told that 5 GB of memory are free, as on
-  such a PC with its desktop. It took 2.7 GB at the most. The build as it was would run two compiles at a time there;
-  its time isn't measured.
-- **A PC with 4 GB**: 20 min 42 s with gcc 14, in a virtual PC on the same machine with four of its eight threads, no
-  swap, 2.6 GB of memory free and other work beside it. 0.9 GB stayed free at the least, and the system ended nothing.
+- The first three took four to five jobs at a time, by the free memory, and now it is as many as fit.
+- **Which compiler**: where a PC has both, the setup takes clang, as before. It is half a minute
+  sooner and takes 1.9 GB of memory at the most, 3.0 with gcc, and the game runs as fast.
+- **On PCs with less memory**, measured with the DLLs still in the build, so it takes less now:
+  - 8 GB: 10 min 59 s with gcc, on the same PC, the build being told that 5 GB of memory are free, as on such a PC with
+    its desktop, where the whole of its memory gave 10 min 43 s. It took 2.7 GB at the most.
+  - 4 GB: 20 min 42 s with gcc 14, in a virtual PC on the same machine with four of its eight threads, no swap, 2.6 GB of
+    memory free and other work beside it. 0.9 GB stayed free at the least, and the system ended nothing.
 - **Before the build** the setup copies the game, 25 s (5.6 GB, an SSD), and makes the code image, 1 min 40 s on the
-  Bazzite PC.
+  Bazzite PC. Of that, the unpacking in front takes 79 s, as before, and the image 21 s of processor time, 255 before.
 - **Memory for a compile**: about 100 MB, and 120 bytes for each byte of C with gcc, 80 with clang. Most files have 3 to
-  4 MB of C. gcc took 1.5 GB for the largest, of 8.6 MB.
-- **The translator** reads each instruction once ([recompiler](../../recompiler/README.md)). With four workers on this
-  PC, other work beside them: the game 508 s before and 189 s after, `D3DCompiler_42.dll` 172 and 43 s.
-- **The code image**: 255 s of processor time before, 21 s after, on the Bazzite PC. The unpacking in front of it takes
-  79 s, as before.
+  4 MB of C.
 - **On arm64** the setup takes the same ways. Its compile hasn't been timed there. Three of the game's C files took gcc
   11.4 for arm64 0.54 of `-O2`'s time at `-O1`.
+- `RS_BUILD_ONLINE=1` builds the game's dead code in, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` the three DLLs, and
+  `LP_MSCRT=1` Microsoft's C runtime.
+- **The memory of the running game**, at Learn a Song's list, on the Bazzite PC, two runs of each of the first two:
+  600 and 605 MB in 1.24.0, 551 and 573 MB without the dead code. The program's own pages are 4 to 10 MB of that. The
+  rest is the game's data, where two runs of the same program also differed by 24 MB, so not all of it need come from
+  this.
 
 What `-O1` costs the game, on the Ubuntu 24.04 PC (i7-4790S at a fixed 3.2 GHz, gcc 13.3), with *all* of the game and its
 DLLs at `-O1`, not only what takes no time (two runs each, in turn):
@@ -1408,33 +1429,6 @@ DLLs at `-O1`, not only what takes no time (two runs each, in turn):
 
 So a function that ought to be on the list and isn't costs next to nothing. The list keeps the busy ones at `-O2`
 anyway: they are an eighth of the C, and nobody has measured `-O1` with clang or on arm64.
-
-**What the build no longer has in it.** The same PC and gcc, the build being as it was before the above, with four to five
-jobs. The columns: 1.24.0's code; without
-[what the game can't reach](../../windows/DESIGN.md#what-the-build-leaves-out); and without Crypto++ too, and with no
-DLL to translate. Three of the five have native code in their place, and the AppImage brings the C runtime's two, from
-Wine, translated and compiled:
-
-| | 1.24.0 | Without the dead code | All of it now |
-|---|---|---|---|
-| Functions translated: the game | 61,770 | 49,642 | 47,609 |
-| Functions translated: the DLLs | 16,040, five | 14,865, five | none |
-| The generated C | 1,131 MB | 863 MB | 630 MB |
-| Translating | 12 min 1 s, 13 min 14 s | 10 min 5 s, 10 min 6 s | 5 min 57 s, 5 min 57 s |
-| Compiling | 19 min 42 s, 20 min 6 s | 15 min 12 s | 10 min 45 s, 10 min 43 s |
-| **The whole build** | **31 min 43 s, 33 min 21 s** | **25 min 18 s** | **16 min 42 s, 16 min 40 s** |
-| CPU time | 1 h 46 min, 1 h 49 min | 1 h 21 min | 58 min, 58 min |
-| The program | 128.8 MB | 102.7 MB | 81.2 MB |
-| The build folder at the end | 1.4 GB | 1.1 GB | 0.90 GB, 0.21 GB of it kept |
-
-- The first and the last column were done twice. So was the middle one's translation, and its compile once.
-- `RS_BUILD_ONLINE=1` builds the game's dead code in, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` the three DLLs, and
-  `LP_MSCRT=1` Microsoft's C runtime.
-- The largest process finds the game's functions, with 1.5 to 1.6 GB in each.
-- **The memory of the running game**, at Learn a Song's list, on the Bazzite PC, two runs of each of the first two:
-  600 and 605 MB in 1.24.0, 551 and 573 MB without the dead code. The program's own pages are 4 to 10 MB of that. The
-  rest is the game's data, where two runs of the same program also differed by 24 MB, so not all of it need come from
-  this.
 
 ## Build options
 

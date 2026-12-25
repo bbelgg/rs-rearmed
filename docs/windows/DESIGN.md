@@ -903,7 +903,7 @@ design](../mac/DESIGN.md#control-of-the-highway)).
   - `seven_string` (731 edits: the game's arrays for six strings grown to eight);
   - `seven_line` (7 edits: the section string mask's bits of strings 6 and 7);
   - `plain_packages` (2 edits, and a mid point on the song file's decrypt).
-- 162 mid points of the Seven-String Guitar.
+- 163 mid points of the Seven-String Guitar.
 - Two groups the Mac has not: `seven_glow` (3 edits) and `seven_barre` (1). These are the `Entity_SetScale` calls of
   the fret range glow and the barre markers. This game's edits inject them with the scale that a mid point at the
   same address put in `ecx` (`seven_frg*_scale`, `seven_pubbc_scale`). So the mod switches them on only with those

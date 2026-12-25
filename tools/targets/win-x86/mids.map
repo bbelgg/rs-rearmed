@@ -43,6 +43,7 @@ seven_cbrgb    0x013292d0 (int player@ecx, uint8_t string@[esp+0x8])  # CBRGB Rn
 seven_cbstr    0x011194f0 (int player@eax, uint8_t string@ecx)  # CBSTR Rnd_GuitarString_GetStateColor entry (Steam 0x598120; the string lines): the colour pointers of kinds 1 / 2
 seven_cbget    none Learn & Play reads those kinds in three getters of their own: seven_cbuv, seven_cbrgb, seven_cbstr
 seven_cbgetv   none Learn & Play reads those kinds in three getters of their own: seven_cbuv, seven_cbrgb, seven_cbstr
+seven_cbglow   0x010c5094 (int entry@eax, int string@edx, void *renderer@ebx)  # CBGLOW the string renderer's update 0x10c4eb0, the glow of a string that is lit (kind 3, Player 1's colour mode for every guitar): eax = mode * 28 * 8 + string (6 columns without the edits), about to be the index in the colour pointers; the string in edx stays, as its brightness is read by it next (0x10c50c3)
 
 # grid
 seven_f1          0x01111284  (void *grid@edi)  # F1 Rnd_FretBars_ApplyTransforms, after the bars' world ends are written: the shift and scale of this run

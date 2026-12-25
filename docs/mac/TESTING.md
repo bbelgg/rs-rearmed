@@ -131,6 +131,7 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_players_tuner`: the tuner's turn of players 3 and 4, with Calibrate in it and its page made theirs, with four
     playing.
   - `test_players_song`: their arrangements in Nonstop Play, picked again for another path, and whose guitar is made.
+  - `test_players_camera`: the order of what is see-through in the optimized view.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
     needs its spare slot leaves the other's alone.
   - It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs.

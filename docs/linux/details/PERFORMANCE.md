@@ -893,9 +893,9 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 | Patch | On each call | Where |
 |---|---|---|
 | An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the built-in fixes' |
-| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 179 (28 for mods, 151 for a third and a fourth player), with a hook on them or not |
+| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 180 (28 for mods, 152 for a third and a fourth player), with a hook on them or not |
 | A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
-| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 371 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
+| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 372 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
 | An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
 | An edit longer than its range | a jump to the new instructions in a stub, and a jump back | 153 (`linux/patch-edits.tsv`), all with a jump |
 

@@ -345,7 +345,7 @@ Being looked into, with no promise of if or when:
     - players 3 and 4's profiles written back by the game's save code. What they choose is kept in `players.txt` in
       this edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
   - **In the tables** (`tools/targets/win-x86`): the functions were found by matching them with the Mac's, and the
-    evidence is with each name. 125 of the 164 hook points of a song have an address.
+    evidence is with each name. 125 of the 165 hook points of a song have an address.
     - 13 of those are this game's own shapes of a Mac function: an entity's id where the Mac passes its address, a
       string by value, a value last on the stack. Among them are `scene_add_id`, `song_camera_id`,
       `notification_show_by_value` and `tone_knob_moved`. The Mac's table has them `unsupported`.

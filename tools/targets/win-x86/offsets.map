@@ -605,6 +605,7 @@ renderer_target                    0x734       # 0x17515f0 (scene_clip), 0x174f1
 renderer_target_main               0x730       # 0x174f1a1: its viewport takes renderer_width there
 renderer_width                     0x154       # 0x174f1a9, 0x174de34
 renderer_height                    0x158       # 0x174f1b3, 0x174de3e
+renderer_view                      unsupported  the Mac's: renderer_camera has nothing to put right here
 target_colour_slot                 0x18        # +0x60: 0x1751621
 target_width_slot                  0x12        # +0x48: 0x1751635, 0x174f15f
 target_height_slot                 0x13        # +0x4c: 0x1751657, 0x174f181

@@ -810,6 +810,7 @@ int main(int argc, char **argv) {
   fprintf(stderr, "lp: %d native msvcr100 heap overrides\n", w32_crtheap_register());
   fprintf(stderr, "lp: %d native msvcr100 exception overrides\n", w32_crteh_register());
   fprintf(stderr, "lp: %d native msvcr100 start-up overrides\n", w32_crtstart_register(&msvcr100_rc32_mod));
+  fprintf(stderr, "lp: %d native msvcp100 overrides\n", w32_crtstream_register());
 #ifdef __linux__
   log_libraries();
 #endif

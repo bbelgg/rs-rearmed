@@ -13,8 +13,9 @@ user has can be put into such a folder by hand; --pair ms compares it with its o
 pair_answers.txt has what the probe says, recorded once: a line that begins with "ms: " only with Microsoft's pair, one
 with "wine: " only with Wine's, and the others with both. OUT/said.txt is what it said this time. It runs twice, the
 second time with the native functions on top (said-native.txt), which mustn't change a line, but for those where they
-answer as Microsoft's and Wine's doesn't: "ms, native: " and "wine alone: ". Then once more for a runtime error, which has
-to get its message box.
+answer as Microsoft's and Wine's doesn't: "ms, native: " and "wine alone: ", the sections of NATIVE, and with Wine's pair a
+word that then reads as Microsoft's, as a number's digits do. Then once more for a runtime error, which has to get its
+message box.
 
 The C++ cases need clang, lld-link and a Python with capstone (PY names another), and are left out, with a line that
 says so, where one is missing. CC: the C compiler (cc; on the Mac clang). JOBS: how many at once (2). RUN: what to start
@@ -46,7 +47,8 @@ SOURCES = [os.path.join(RUNTIME, f + ".c") for f in (
                *([] if MAC else ["rc_folder"]))] + \
           [os.path.join(SHIMS, "win32_%s.c" % f) for f in (
                "dispatch", "kernel32", "kfile", "ksync", "ntdll", "user32", "misc", "guestobj", "heap", "heap_old", "crtmath",
-               "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc", "crteh", "crtstart")]
+               "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc", "crteh", "crtstart",
+               "crtstream")]
 # the translated C's flags, as in every build of it (gen_image.py, write_ninja): x86's order of memory accesses among them
 TRANSLATED = ["-O2", "-w", "-fPIE", "-fno-strict-aliasing", "-ffp-contract=off", "-DRC_MO_TSO"]
 LIMIT = 300      # seconds that a run may take
@@ -144,7 +146,7 @@ def build(folder, out, built=None):
             modules.append(src[:-2] + ".o")
             jobs.append((src, src[:-2] + ".o", [*TRANSLATED, "-I" + c]))
     own = []
-    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c", "start_probe.c")] + \
+    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c", "start_probe.c", "stream_probe.c")] + \
             ([] if MAC else [os.path.join(COMPAT, "compat.c")]):
         own.append(os.path.join(out, "obj", os.path.basename(src)[:-2] + ".o"))
         flags = ["-O1", "-g", "-w", *(first if "compat.c" not in src else [])]
@@ -187,11 +189,28 @@ def sections(text):
     return out
 
 
-def compare(said, wanted, what):
-    """The number of sections that differ; what differs is printed."""
+def as_either(lines, right, also):
+    """Whether the lines are `right`'s, but for words that are those of the line `also` has in that place."""
+    other = {}
+    for kind, a0, a1, b0, b1 in difflib.SequenceMatcher(None, right, also, autojunk=False).get_opcodes():
+        if kind == "replace" and a1 - a0 == b1 - b0:
+            other.update(zip(range(a0, a1), also[b0:b1]))
+    if len(lines) != len(right):
+        return False
+    for i, line in enumerate(lines):
+        a, b, c = line.split(), right[i].split(), other.get(i, right[i]).split()
+        if line != right[i] and (len(a) != len(b) or len(b) != len(c) or any(x not in (y, z) for x, y, z in zip(a, b, c))):
+            return False
+    return True
+
+
+def compare(said, wanted, what, also=None):
+    """The number of sections that differ; what differs is printed. `also`: the other pair's lines, as good in a word."""
     bad = 0
     for name in wanted:
         if name in said and said[name] == wanted[name]:
+            continue
+        if also and name in said and as_either(said[name], wanted[name], also.get(name, [])):
             continue
         bad += 1
         print("%s, %s: it differs" % (what, name[3:]))
@@ -256,7 +275,7 @@ def main():
             wanted.update({k: ms[k] for k in wanted if k[3:] in NATIVE and k in ms})
         what = "with the native functions" if native else "alone"
         code, text, log = start([probe, folder, *([dll] if dll else []), *native], os.path.join(out, "said" + "".join(native)))
-        bad += compare(sections(text), wanted, what)
+        bad += compare(sections(text), wanted, what, ms if native else None)
         if code:
             bad += 1
             print("%s, it ended with %d:\n%s" % (what, code, "".join(log.splitlines(True)[-20:])))

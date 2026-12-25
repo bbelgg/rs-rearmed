@@ -1039,6 +1039,8 @@ static void cs_delete(uint32_t cs) {
   }
   pthread_mutex_unlock(&cs_mu);
 }
+void w32_cs_init(uint32_t cs) { cs_init(cs); }
+void w32_cs_delete(uint32_t cs) { cs_delete(cs); }
 static void k_InitializeCriticalSection(rc_ctx *c) { cs_init(w32_arg(c, 0)); w32_ret(c, 0, 1); }
 static void k_InitializeCriticalSectionAndSpinCount(rc_ctx *c) { cs_init(w32_arg(c, 0)); w32_ret(c, 1, 2); }
 static void k_InitializeCriticalSectionEx(rc_ctx *c) { cs_init(w32_arg(c, 0)); w32_ret(c, 1, 3); }

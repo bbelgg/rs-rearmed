@@ -646,6 +646,26 @@ image. The dispatcher under them, Windows' own part, is the recompiler's (`runti
 - `pair.py` compares them, by some 190 lines that a test program says and five ways to end it. `LP_NATIVE_EH=0` turns
   them off, and `=check` runs msvcr100's casts and comparisons of types beside them. On the Mac, iPhone and iPad they are
   off until somebody has played with them there.
+**Native streams** (`win-x86/shims/win32_crtstream.c`, not released). The game imports 48 names from msvcp100: the
+base classes of the C++ streams of characters, and a few small functions. 45 of them are functions, and all of those
+are native. The other three are data and stay the DLL's: `_BADOFF`, a 64-bit -1, and the tables of `basic_ios` and
+`basic_ostream`, which hold the address of a destructor each.
+
+- The game has the rest of the stream classes compiled in, its string buffer too. So the objects keep msvcp100's
+  layout, lock and locale, and the calls go through the objects' own tables, in the same order. What isn't exported is
+  learned from the DLL's own constructors, once: so it doesn't matter whose DLL it is, and either side can go on with
+  an object of the other's.
+- An exception in the game's own buffer ends in the stream's state, as in Microsoft's. For that the native code has a
+  handler of its own on the guest's chain.
+- These go to the translated export, before anything was done: a stream with `exceptions()` set, one with a locale or
+  with callbacks of its own, hexadecimal floats, doubles of 1e30 and up or with more than 30 digits, and every call
+  once the program sets a locale other than "C". The digits of a double are always msvcr100's `_snprintf`'s.
+- `stream_probe` (`win-x86/crt/tests`) makes the calls both ways, over a buffer that has room, has none, fails or
+  throws. It compares the calls it gets, the results, the registers and the memory. Where a buffer fails, Wine's
+  msvcp100 sets no state and catches nothing; the native functions do as Microsoft's does with either.
+- `LP_NATIVE_STREAMS=0` turns them off, `=check` makes what can be made twice both ways. In a song the game calls few
+  of them: `uncaught_exception`, about a thousand times, and one stream. On the Mac, iPhone and iPad they are off
+  until somebody has run them there.
 
 **Native encryption** (`win-x86/shims/win32_crypto.c`, on Linux, not released). The game asks three things of its
 Crypto++, and nothing else of the game reaches that library: a song's file decrypted (AES-CTR), an archive's table

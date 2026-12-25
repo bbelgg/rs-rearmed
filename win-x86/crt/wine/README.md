@@ -98,6 +98,10 @@ Texts and numbers:
 - `fprintf` of a whole number with both a `0` flag and a precision, of a character or `%p` with a precision, and a
   negative precision given with `*`.
 - Hexadecimal floats in streams.
+- A stream's `<<` and `put` don't notice when the buffer has no room (no `badbit`), a number's text ends at the first
+  character that fails, and an exception from the buffer comes out of the call. A seek clears `eofbit` first. On Linux
+  the game's streams don't meet these: what it takes of them is native (`win-x86/shims/win32_crtstream.c`), after
+  Microsoft's.
 - `setlocale` takes `.65001` (UTF-8), which Microsoft's refuses.
 - `swscanf_s` where the text ends before the first number: 0, not -1. `sscanf` and its like go past blanks for `%%`.
 

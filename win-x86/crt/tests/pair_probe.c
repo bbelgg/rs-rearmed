@@ -3,6 +3,7 @@
 // compared with what it said of Microsoft's pair, once, on a copy a user has (pair_answers.txt, pair.py).
 //
 //   pair_probe CRT [cases.dll] [-native]
+//   pair_probe CRT -streams
 //   pair_probe CRT -purecall
 //   pair_probe CRT cases.dll [-native] -ends 1..5 | -bench
 //
@@ -10,8 +11,9 @@
 // are in it are taken (win-x86/crt/wine/lp_crt.c), as in the game. cases.dll: the C++ cases
 // (pair_cases.cpp), when their translation is. -native: the native functions on top, as in the game. They mustn't change a
 // line but for the ones that are marked (pair.py), heap_probe.c has blocks go back and forth between them and the pair's
-// own, and start_probe.c asks the start-up's functions of both. -purecall: a call of a pure virtual function, which ends
-// a program with a message box. -ends: an exception that ends it (pair_cases_eh.h, ends).
+// own, and start_probe.c, eh_probe.c and stream_probe.c make calls both ways (-streams: that alone, for longer).
+// -purecall: a call of a pure virtual function, which ends a program with a message box. -ends: an exception that ends it
+// (pair_cases_eh.h, ends).
 //
 // A section starts with "== its name". What is asked for is in the export lists of Wine's pair, so that the pair that is
 // tested is the one that is packed.
@@ -31,6 +33,7 @@
 #include "audio/audio.h"
 #include "rc32.h"
 #include "steam/steam32.h"
+#include "win32_crt.h"
 #include "win32_shims.h"
 
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
@@ -42,6 +45,7 @@ extern rc32_module cases_rc32_mod;
 int crt_heap_probe(rc_ctx *c, int verbose, int bench);  // heap_probe.c
 int crt_eh_probe(rc_ctx *c);                            // eh_probe.c
 int crt_start_probe(rc_ctx *c, int verbose, int bench);  // start_probe.c
+int crt_stream_probe(rc_ctx *c, int verbose, int bench);  // stream_probe.c
 int lp_frame_on, lp_frame_calls;
 void lp_frame_event(int kind, uint64_t ns, uint64_t amount) {}
 void lp_frame_call(const char *name, uint64_t ns) {}
@@ -647,9 +651,10 @@ static rc32_image *pair_add(rc32_module *m, const char *dir, const char *dll) {
 
 int main(int argc, char **argv) {
   const char *dir = 0, *cases_dll = 0;
-  int native = 0, heap_fns = 0, start_fns = 0, purecall = 0, ends = 0, bench = 0, eh_fns = 0;
+  int native = 0, heap_fns = 0, start_fns = 0, stream_fns = 0, purecall = 0, streams = 0, ends = 0, bench = 0, eh_fns = 0;
   for (int k = 1; k < argc; k++) {
     if (!strcmp(argv[k], "-native")) native = 1;
+    else if (!strcmp(argv[k], "-streams")) native = streams = 1;
     else if (!strcmp(argv[k], "-purecall")) purecall = 1;
     else if (!strcmp(argv[k], "-bench")) bench = 1;
     else if (!strcmp(argv[k], "-ends") && k + 1 < argc) ends = atoi(argv[++k]);
@@ -657,7 +662,7 @@ int main(int argc, char **argv) {
     else cases_dll = argv[k];
   }
   if (!dir) {
-    fprintf(stderr, "usage: pair_probe CRT [cases.dll] [-native | -purecall]\n");
+    fprintf(stderr, "usage: pair_probe CRT [cases.dll] [-native | -streams | -purecall]\n");
     return 2;
   }
   char root[] = "/tmp/pair_probe_XXXXXX", p[1200];  // the drives C: and the game's folder, made here and removed after
@@ -679,18 +684,21 @@ int main(int argc, char **argv) {
     setenv("LP_NATIVE_HEAP", "1", 0);
     setenv("LP_NATIVE_CRT", "1", 0);
     setenv("LP_NATIVE_START", "1", 0);
+    setenv("LP_NATIVE_STREAMS", "1", 0);
     heap_fns = w32_crtheap_register();
     fprintf(stderr, "pair_probe: native: %d math, %d memory, %d formatting, %d strings and numbers, %d heap, %d exceptions\n",
             w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod),
             w32_crt_register(&msvcr100_rc32_mod), heap_fns, eh_fns = w32_crteh_register());
     start_fns = w32_crtstart_register(&msvcr100_rc32_mod);
-    fprintf(stderr, "pair_probe: native: %d of the start-up\n", start_fns);
+    stream_fns = w32_crtstream_register();
+    fprintf(stderr, "pair_probe: native: %d of the start-up, %d of msvcp100\n", start_fns, stream_fns);
   }
   if (rc32_images_bind()) return 2;
   crt = rc32_image_base("msvcr100.dll");
   C = rc32_thread_ctx();
   if (rc32_images_init(C)) return 2;
   call("_set_invalid_parameter_handler", 1, w32_hostfn_new("the invalid parameter handler", W32_CDECL, 5, on_refused, 0));
+  if (streams) return crt_stream_probe(C, 1, 1);
   if (purecall) {
     snprintf(p, sizeof p, "rm -rf '%s'", root);
     if (system(p)) return 2;
@@ -733,6 +741,8 @@ int main(int argc, char **argv) {
     sections[k].run();
     if (!k && start_fns) missing += crt_start_probe(C, 1, getenv("BENCH") != 0);  // (before a locale is set)
   }
+  // the locale is "C" again, but the native functions are off for good once there was another one (win32_crt.h)
+  if (native) __atomic_fetch_and(&w32_crt_special, ~1, __ATOMIC_RELAXED);
 #ifdef WITH_CASES
   if (cases_dll) {
     static const char *const names[] = {"C++ exceptions", "structured exceptions", "types", "streams, written",
@@ -755,6 +765,7 @@ int main(int argc, char **argv) {
 #endif
   if (heap_fns) missing += crt_heap_probe(C, 1, 0);
   if (eh_fns) missing += crt_eh_probe(C);
+  if (stream_fns) missing += crt_stream_probe(C, 1, 0);
   say("== the end\n");
   snprintf(p, sizeof p, "rm -rf '%s'", root);
   if (system(p)) return 2;

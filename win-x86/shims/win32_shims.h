@@ -162,6 +162,9 @@ int w32_crt_register(const rc32_module *msvcr100);
 // guest's memory is there. LP_NATIVE_START=0 leaves them out, =check asks the translated ones beside
 int w32_crtstart_register(const rc32_module *msvcr100);
 rc_fn w32_crtmath_fn(const char *name);
+// msvcp100's: the streams' base classes and the rest of what the game takes from it (win32_crtstream.c);
+// LP_NATIVE_STREAMS=0 leaves them out
+int w32_crtstream_register(void);
 // The same texts for the built-in fixes that make them natively (win32_json.c): each -1 when the CRT is to make it
 int w32_crt_plain(void);  // 1: the formatting is native, in the "C" locale
 int w32_crt_format(char *t, size_t n, uint32_t fmt, uint32_t ap);  // no terminating 0; its length, up to n
@@ -196,6 +199,8 @@ void w32_cs_enter(rc_ctx *c, uint32_t cs);
 int w32_cs_try(rc_ctx *c, uint32_t cs);  // entered, or 0 when another thread is in it
 void w32_cs_leave(uint32_t cs);
 extern __thread uint32_t w32_cs_last;  // the last one the calling thread entered
+void w32_cs_init(uint32_t cs);  // InitializeCriticalSection, DeleteCriticalSection
+void w32_cs_delete(uint32_t cs);
 
 // Events from host code (win32_kernel32.c), for host threads that stand in for a Windows driver
 // (the CoreAudio I/O thread of the WASAPI face, win-x86/shims/audio): SetEvent / ResetEvent /

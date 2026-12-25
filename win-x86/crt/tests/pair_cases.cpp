@@ -672,6 +672,55 @@ NOINLINE static void put_into_streams() {
   s.clear(0);
   say("  \"%s\"", s.all());
 }
+// What was found where a number's text is half way between two (its digits are printf's), and a stream that another is
+// tied to: each use of the one writes the other out
+class Counts : public Text {
+ public:
+  int syncs, locks;
+  Counts(const char *s) : Text(s), syncs(0), locks(0) {}
+  void _Lock() { locks++, std::basic_streambuf<char, traits>::_Lock(); }
+  int sync() { return syncs++, 0; }
+};
+class Other_stream : public std::basic_iostream<char, traits> {
+ public:
+  Counts text;
+  Other_stream(const char *s = "") : std::basic_iostream<char, traits>(&text), text(s) {}
+  ostream &out() { return *this; }
+};
+NOINLINE static void more_written() {
+  static const double d[] = {1234565, 0.1234565, 2.5,    1.0000005, 999999.5, 9.9999995, 0.00001234565,
+                             1e-5,    0.0001,    1e21,   5e-324,    123456789012.5};
+  for (int precision = 1; precision < 18; precision += 5) {
+    Stream s;
+    s.precision = precision;
+    for (int k = 0; k < 12; k++) (s.out() << d[k]).put(' ');
+    s.flags = SKIPWS | DEC | FIXED;
+    for (int k = 0; k < 12; k++) if (d[k] > 1e-6 && d[k] < 1e15) (s.out() << d[k]).put(' ');
+    say("  to %d digits: \"%s\"", precision, s.all());
+  }
+  Stream s;
+  s.fill = '_';
+  s.flags = OCT | SHOWBASE | INTERNAL, s.width = 9;
+  (s.out() << 64u).put('|');
+  s.flags = DEC | SHOWPOS | SHOWBASE | LEFT, s.width = 9;
+  (s.out() << 64u).put('|');
+  s.flags = HEX | SHOWBASE | INTERNAL, s.width = 9;
+  (s.out() << 0u).put('|');
+  s.flags = DEC, s.width = -5;
+  s.out() << 7u << "|";
+  say("  \"%s\", width %d", s.all(), (int)s.width);
+  Other_stream first, then("12 13");
+  then.tied = &first.out();
+  unsigned a = 0, b = 0;
+  then >> a >> b;
+  then.out() << 5u;
+  first.flags |= UNITBUF;
+  first.out() << 5u << 2.5;
+  first.out().put('x').write("yz", 2);
+  say("  tied: %u %u, written out %d and %d times, locked %d and %d", a, b, first.text.syncs, then.text.syncs,
+      first.text.locks, then.text.locks);
+  state("the second", then);
+}
 NOINLINE static void take_from_streams() {
   static const char *const t[] = {
       "12 34 56", "  7,8", "abc", "65536 1", "4294967296 5", "18446744073709551616", "0x1f 0X2G", "-1 -5 -9", "", "+3 077 08",
@@ -709,6 +758,22 @@ NOINLINE static void take_from_streams() {
   r.seekg(55, 0);
   state("sought past the end", r);
   say("  at %d, nowhere is %d", (int)r.tellg().off, (int)std::_BADOFF);
+  static const char *const odd[] = {"0x", "0xg", "-", "+ 5", "--5", "00x5", "-65535", "-65536", "-4294967295", "-4294967296",
+                                    "0777777 7", "000000000000000000000000000000000000000000000000000000000012 1", "\t\r\n\v\f 9",
+                                    "5\xa0" "6", "1e5"};
+  for (int k = 0; k < 15; k++)
+    for (int f = 0; f < 3; f++) {
+      Stream s(odd[k]), t(odd[k]);
+      unsigned short a = 7;
+      unsigned b = 8;
+      s.flags = t.flags = SKIPWS | (f == 0 ? DEC : f == 1 ? HEX : 0);
+      s >> a, t >> b;
+      say("  %d, %d: %u/%d %u/%d", k, f, a, s.state, b, t.state);
+    }
+  Stream n(" 5");
+  n.flags = DEC;
+  n >> x;
+  say("  without skipping %d", n.state);
 }
 NOINLINE static void streams_that_throw() {
   Stream s;
@@ -739,6 +804,21 @@ NOINLINE static void streams_that_throw() {
     say("  no");
   } catch (std::exception &e) {
     say("  read: \"%s\"", e.what());
+  }
+  for (int k = 0; k < 4; k++) {  // a stream with a failure in it, or no room, asked to throw
+    Stream f("5");
+    f.state = k < 2 ? BADBIT : 0;
+    if (k > 1) *f.text.pleft_at = 0, *f.text.gleft_at = 0, f.text.end = f.text.all;
+    f.except = BADBIT | FAILBIT;
+    try {
+      if (k == 0) f.out() << 5u;
+      else if (k == 1) f.seekg(0, 0);
+      else if (k == 2) f.out().write("abc", 3);
+      else f >> v;
+      say("  %d: nothing", k);
+    } catch (std::exception &e) {
+      say("  %d: %s, state %d", k, type_of(&e), f.state);
+    }
   }
 }
 
@@ -811,7 +891,7 @@ extern "C" __declspec(dllexport) void __cdecl pair_cases(int k) {
     case 0: exceptions(); break;
     case 1: structured(); break;
     case 2: types(); break;
-    case 3: put_into_streams(); break;
+    case 3: put_into_streams(), more_written(); break;
     case 4: take_from_streams(); break;
     case 5: streams_that_throw(); break;
     case 6: rest(); break;

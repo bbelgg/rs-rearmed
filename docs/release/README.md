@@ -19,6 +19,9 @@ Some changes mean that a player of Learn & Play on Linux has to build the game a
 tables, runtime headers or list of built-in fixes. Say so in the change's entry. The player's relink refuses the old
 build, and the start says so in a window.
 
+A change that breaks the versions of a mod players have needs that mod's oldest working version set, so the game starts
+without the older ones and says so ([AGENTS.md](../../AGENTS.md#a-change-that-breaks-a-mods-older-versions)).
+
 In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), mark an entry that isn't out yet with
 `(not released)` or `(after 1.12.0, not released)`. The release turns it into `(new in 1.13.0)`.
 

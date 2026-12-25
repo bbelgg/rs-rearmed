@@ -1259,6 +1259,21 @@ from the copy's `static.psarc.original`, with a "Re-ARMed" tag on the title logo
 - One source and one arm64 dylib serve this edition and Learn & Play
   ([recompiler](../recompiler/README.md#overrides-and-hook-points)).
 
+**A mod that a change here breaks** is left out, before any of it runs, and the game starts without it. Shared by the
+three editions.
+
+- `tools/installer/mods.json` says which: a mod's `oldest` is the oldest version that works, and `since` the RS Re-ARMed
+  release the change is in. With neither, every version works. Its `others` are mods the installers don't install, but
+  know (RS Companion).
+- The programs have the list compiled in (`rc_mods_known.inc`, made by `tools/installer/mods_known.py`).
+- The loader knows a mod by the version text in it, or by its file's name. A library that doesn't say its version counts
+  as too old. The log has `[rc] mod not loaded: FILE: NAME VERSION doesn't work with this RS Re-ARMed, …`.
+- The Mac's two apps then ask, before the game has a window (`rc_mods_tell.h`): **Update or Remove…** opens the
+  installer, **Play Without It** starts the game. With no answer in a minute the game starts.
+- The installer asks at its start, when it is opened again and after a build: update, remove, or later
+  ([Installer and build](#installer-and-build)).
+- When a change needs it is in [AGENTS.md](../../AGENTS.md#a-change-that-breaks-a-mods-older-versions).
+
 What a mod has:
 
 - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points are
@@ -1355,6 +1370,10 @@ choose the game ─┬─ Rocksmith 2014 for Mac → the game in Steam, else Ste
   - A game older than the release needs (`needs` in `mod.json`) is told to update first, and one on a drive that isn't
     connected to connect it. A running game, or the mod's own app open, stops the install before the download.
   - What the start's checks offer waits while a page is open.
+  - **Remove** moves the mod's library to the Trash, from both games. Its settings and its own app stay.
+  - A mod the game starts without ([Mods](#mods)) is asked about on its own, one question each: **Update** when its
+    newest release works and fits this Mac, else **Open Its Page**; **Remove**; **Later**. A game built before `since`
+    still runs the mod, so the question comes after Build & Install. A release that is too old itself isn't installed.
   - What a mod's release has to hold to is in [AGENTS.md](../../AGENTS.md#what-the-installer-takes-of-a-mods-release).
 - **The game from Steam's console** (`tools/play-native/gamefiles.py`, shared with Learn & Play). Neither edition needs
   its game installed in Steam. `mac-game` takes the first of these that it finds:

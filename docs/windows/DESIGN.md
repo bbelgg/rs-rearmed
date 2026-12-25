@@ -746,6 +746,8 @@ What differs, fix by fix:
     and log lines, and the same `rc_mod.h`. `rc_target()` returns `win-x86`.
   - A library without `rc_mod_abi` is left out, with a log line. Built for the Mac edition alone, it would misread
     this game's memory.
+  - A mod that a change here breaks is left out, and the player asked to update or remove it, as in the Mac edition
+    ([Mac design](../mac/DESIGN.md#mods)).
   - The network guard is in the process whenever mods load ([Online services](#online-services)).
   - With mods, the installed app changes its working directory to `LP_GAME_DIR` before it loads them, as the Mac
     edition runs in its game folder. So a mod finds its settings there.

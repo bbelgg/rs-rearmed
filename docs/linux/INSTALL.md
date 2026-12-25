@@ -158,8 +158,11 @@ Mods are optional extras from other projects. They aren't part of RS Re-ARMed, a
 3. Click **Open** to set it up. In Re-ARMed Mods, most mods are off until you turn them on.
 
 If you have both games, the mod goes into both. Its app is added to the applications menu. When a mod has a new
-version, the installer offers it at its next start. To take a mod out, open its app and click **Remove** (or
-**Remove Mods**). Its app stays in the menu until you delete it ([Uninstall](#update-and-uninstall)).
+version, the installer offers it at its next start. To take a mod out, click **Remove** beside it. Its settings are kept,
+and its app stays in the menu until you delete it ([Uninstall](#update-and-uninstall)).
+
+A new version of RS Re-ARMed may not work with an old version of a mod. The game then starts without the mod and tells
+you. Open the installer to update or remove it.
 
 You can also put mods in `~/.local/share/rs-rearmed/mods/` yourself, as `.so` files (for Learn & Play, in
 `learn-play/mods/` there). They load at every start.

@@ -26,5 +26,15 @@
       "bundle_id": "io.github.innuendo486.rearmed-songbridge",
       "app_linux": "rearmed-songbridge/Re-ARMed_Song_Bridge.AppImage"
     }
+  ],
+  "others": [
+    {
+      "id": "rs-companion",
+      "name": "RS Companion",
+      "text": "Follows the song and its tone changes for the RS Companion app.",
+      "page": "https://github.com/glebb/rs-mac-companion",
+      "library": "librscompanion",
+      "version_tag": "rs-companion-version:"
+    }
   ]
 }

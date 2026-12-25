@@ -150,6 +150,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **Third-party mods** (not released): the installer's Third-party mods… page installs and updates rearmed-mods and
   songbridge from their signed releases, for this edition and Learn & Play
   ([DESIGN.md](../DESIGN.md#installer-and-build)). The game hasn't been run yet with mods installed from it.
+  A mod that a later release breaks is left out, and the game and the installer say so ([Mods](../DESIGN.md#mods)). No
+  mod is on that list yet, so no game run has shown the question.
 - **Where the game files are kept**: for a game on another drive, the installer's Game files choice keeps the copy on
   that drive as clones, or on this Mac as a real copy. An install or a refresh moves a copy that is in the other
   place (`place()` in `gamefiles.py`, shared with Learn & Play).

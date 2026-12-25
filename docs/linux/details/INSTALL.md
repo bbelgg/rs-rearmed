@@ -337,7 +337,7 @@ python3 linux/install/rs_install.py status    # what is set up, and where
 python3 linux/install/rs_install.py run -- --size 1920x1080   # the game, with arguments for rs-rearmed
 python3 linux/install/rs_install.py installer # the installer's window
 python3 linux/install/rs_install.py menu      # RS Re-ARMed in the applications menu
-python3 linux/install/rs_install.py mods      # the third-party mods; `mods --install NAME` installs or updates one
+python3 linux/install/rs_install.py mods      # the third-party mods; `mods --install NAME` installs or updates one, `mods --remove NAME` takes it out
 python3 linux/install/rs_install.py machine   # what this machine has of what the game needs, for a report
 ```
 
@@ -855,6 +855,8 @@ network calls refused; the network guard in the program; the Uplay sign-in promp
 **Mods**:
 
 - Every `.so` in `~/.local/share/rs-rearmed/mods/` is loaded at startup, in name order. They survive a new version.
+  One that is known to be too old for this version is left out, and the start says so
+  ([design](../DESIGN.md#built-in-fixes-and-mods)).
   `RS_LOAD_MODS=0` starts without them. `RS_MODS_PATH` loads another folder or one library.
 - A mod is a shared library built against `tools/ws7/recomp/runtime/rc_mod.h`. It has the same names and hook points
   as on the Mac, but needs a Linux build of its own: a Mac `.dylib` doesn't load here. `linux/test/mods/test_mod.c`

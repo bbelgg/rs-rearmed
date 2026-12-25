@@ -197,7 +197,7 @@ and no test of this repository builds or runs them: a change here can break one 
 ### What the installer takes of a mod's release
 
 The Third-party mods page of the Mac installer (`tools/installer/ThirdPartyMods.swift`) and of the Linux one
-(`linux/install/rs_mods.py`) installs and updates the mods listed in `tools/installer/mods.json`: rearmed-mods and
+(`linux/install/rs_mods.py`) installs, updates and removes the mods listed in `tools/installer/mods.json`: rearmed-mods and
 songbridge. Here the dependency runs the other way:
 the installer rests on what those projects release, from rearmed-mods 0.23.1 and songbridge 0.5.1.
 
@@ -216,6 +216,23 @@ the installer rests on what those projects release, from rearmed-mods 0.23.1 and
 
 Installers in use can't be changed: whatever changes here has to keep working with both mods' newest releases, and
 whatever a mod changes has to keep working with the installers already out.
+
+### A change that breaks a mod's older versions
+
+When the maintainer has decided that a release breaks versions of a mod that players have, the players have to be told, and
+the game has to start. In the same piece of work, in that mod's entry of `tools/installer/mods.json` (RS Companion is
+under `others`):
+
+1. set `oldest` to the first version of the mod that works, and `since` to the RS Re-ARMed release the change is in
+   (both, or neither);
+2. run `tools/installer/mods_known.py`, which makes the programs' copy of the list (`rc_mods_known.inc`);
+3. have that version of the mod released before ours, with `needs` that the older RS Re-ARMed fails if it doesn't work
+   there. Until it is, the installers can only offer to remove the mod.
+
+The game then leaves older versions out and says so, and the installers offer the update or the removal
+([design](docs/mac/DESIGN.md#mods)). Leave `oldest` where it is afterwards, or raise it: the change stays in later
+releases. RS Companion's library has no version text yet, so any `oldest` of it leaves out every version, until one has
+`rs-companion-version:` and its version in it.
 
 ### When a change touches any of that
 

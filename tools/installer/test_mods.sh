@@ -3,8 +3,8 @@
 #   tools/installer/test_mods.sh
 # It builds the installer in a scratch folder with a mods.json of its own: two made-up mods with keys made for the
 # test, whose pages are file:// folders holding releases as the mods' own release tools make them. The mods' apps
-# are small scripts that answer --install --home DIR. Then it runs --mods-status, --mods-updates and --mods-install
-# against homes made for each case. No network, no game, nothing outside the scratch folder; about a minute.
+# are small scripts that answer --install --home DIR. Then it runs --mods-status, --mods-updates, --mods-broken,
+# --mods-install and --mods-remove against homes made for each case. No network, no game, nothing outside the scratch folder; about a minute.
 #   RS_TEST_KEEP=1    keep the scratch folder (its path is printed)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -43,7 +43,8 @@ swiftc -o "$work/sign" "$repo/tools/release/sign.swift"
 sign() { "$work/sign" "$@"; }
 tree="$work/tree"
 apps="$work/Applications"   # in /Applications' place
-mkdir -p "$tree/tools/installer"
+trash="$work/Trash"
+mkdir -p "$tree/tools/installer" "$trash"
 cp "$repo/VERSION" "$tree/"
 cp "$here/build.sh" "$here/RSReARMedInstaller.swift" "$here/ThirdPartyMods.swift" "$here/make-icon.swift" "$tree/tools/installer/"
 grep -qx 'let gameProcesses = "Rocksmith2014|rs2014_lp"' "$here/ThirdPartyMods.swift" \
@@ -51,9 +52,10 @@ grep -qx 'let gameProcesses = "Rocksmith2014|rs2014_lp"' "$here/ThirdPartyMods.s
 game_process="rsmodstest$$"
 swift_file="$tree/tools/installer/ThirdPartyMods.swift"
 sed -i '' -e "s|^let systemApplications = \".*\"\$|let systemApplications = \"$apps\"|" \
+    -e "s|^let trashFolder = \"\"|let trashFolder = \"$trash\"|" \
     -e "s/^let gameProcesses = \".*\"\$/let gameProcesses = \"$game_process\"/" "$swift_file"
-grep -qF "let systemApplications = \"$apps\"" "$swift_file" && grep -qF "let gameProcesses = \"$game_process\"" "$swift_file" \
-    || { echo "error: no systemApplications or gameProcesses line in ThirdPartyMods.swift" >&2; exit 1; }
+grep -qF "let systemApplications = \"$apps\"" "$swift_file" && grep -qF "let trashFolder = \"$trash\"" "$swift_file" && grep -qF "let gameProcesses = \"$game_process\"" "$swift_file" \
+    || { echo "error: no systemApplications, trashFolder or gameProcesses line in ThirdPartyMods.swift" >&2; exit 1; }
 one=$(sign keygen "$work/one.key")
 two=$(sign keygen "$work/two.key")
 python3 -I - "$tree/tools/installer/mods.json" "$work" "$one" "$two" <<'PY'
@@ -66,6 +68,7 @@ json.dump({"format": 1, "mods": mods}, open(out, "w"))
 PY
 RS_LP_SEED= "$tree/tools/installer/build.sh" > "$work/build.log" 2>&1 || { cat "$work/build.log" >&2; exit 1; }
 program="$tree/tools/installer/$name.app/Contents/MacOS/$name"
+resources="$tree/tools/installer/$name.app/Contents/Resources"
 
 # app DIR ID NAME VERSION: DIR/NAME.app, a mod's app that installs its library as the real ones do: into each game
 # there, but over no newer one. With $home/refuse there it refuses, as the real ones do while the game runs.
@@ -241,6 +244,79 @@ else
 fi
 chmod u+w "$apps"
 
+# --- a mod the game starts without -----------------------------------------------------------------------------
+# listed ONE-OLDEST TWO-OLDEST: the installer again with a list where versions before those don't work with RS Re-ARMed
+# 1.24.0 or later ("-": all do), and with a mod it only knows, "known", of which nothing before 5.0.0 does.
+listed() {
+    python3 -I - "$tree/tools/installer/mods.json" "$resources/mods.json" "$@" <<'PY'
+import json, sys
+source, out, *oldest = sys.argv[1:]
+d = json.load(open(source))
+for m, v in zip(d["mods"], oldest):
+    if v != "-":
+        m.update(oldest=v, since="1.24.0")
+d["others"] = [{"id": "known", "name": "Known Mod", "text": "A test.", "page": "https://example.invalid/known",
+                "library": "known", "version_tag": "known-version:", "oldest": "5.0.0", "since": "1.24.0"}]
+json.dump(d, open(out, "w"))
+PY
+}
+fails="The installed version doesn't work with RS Re-ARMed 1.24.0 or later, so the game starts without it."
+listed 2.0.0 1.5.0
+
+home broken 1.24.0 1.24.0
+has one 1.9.0; has one 2.0.0 /learn-play
+app "$user/Applications" one "Mod One" 1.9.0
+run --mods-status
+want "a mod that no longer works says so, with its update" 0 \
+    "one [Update] 1.9.0 installed in Rocksmith 2014 for Mac, 2.0.0 installed in Rocksmith 2014 Learn & Play, 2.0.0 available. $fails"
+run --mods-broken
+want "and is asked about at the start" 0 "" "$said" "one 2.0.0"
+run --mods-updates
+want "once" 0 "" "$said" ""
+run --mods-install one
+want "the update mends it" 0 "" "$(lib one)" 2.0.0
+run --mods-broken
+want "and nothing is asked then" 0 "" "$said" ""
+
+home brokenuntagged 1.24.0
+mkdir -p "$home/mods"; echo x > "$home/mods/one.dylib"
+run --mods-broken
+want "a library that doesn't say its version is an old one" 0 "" "$said" "one 2.0.0"
+
+home brokenlater 1.23.0
+has one 1.9.0
+run --mods-broken
+want "a game from before the change still runs the mod" 0 "" "$said" ""
+
+home nomend 1.24.0
+has two 0.9.0; has known 4.0.0
+run --mods-status
+want "with no version that works there is none to install" 0 \
+    "two [] 0.9.0 installed. $fails No version that works is out yet."
+want "a mod the installer only knows is shown" 0 "known [] 4.0.0 installed. $fails"
+run --mods-broken
+want "and both can be removed" 0 "" "$said" "two -
+known -"
+mv "$home/mods/two.dylib" "$home/two-away"
+run --mods-status
+want "nor is it offered to who doesn't have it" 0 "two [] Not installed. Its newest version (1.0.0) doesn't work with RS Re-ARMed 1.24.0 or later."
+mv "$home/two-away" "$home/mods/two.dylib"
+run --mods-install two
+want "the newest is not installed" 3 "" "$(lib two)" 0.9.0
+has known 5.0.0
+run --mods-status
+want "a version of it that works isn't shown" 0 "one [Install]" "$(grep -c '^known' <<< "$said")" 0
+
+home remove 1.24.0 1.24.0
+has one 1.9.0; has one 1.9.0 /learn-play; has two 1.0.0
+echo kept > "$home/mods/one.settings"
+run --mods-remove one
+want "Remove takes it out of both games, and nothing else" 0 "" "$(lib one)" none "$(lib one /learn-play)" none "$(lib two)" 1.0.0 \
+    "$(cat "$home/mods/one.settings")" kept "$(cat "$trash"/* | tr '\0' '\n' | grep -c '^one-version:1.9.0$')" 2
+run --mods-remove none
+want "there is no such mod" 1 "no such mod"
+cp "$tree/tools/installer/mods.json" "$resources/mods.json"
+
 # --- what is refused --------------------------------------------------------------------------------------------
 # before CASE: a home with 1.0.0 installed. unchanged: what of it is there now.
 before() { home "$1" 1.24.0; has one 1.0.0; app "$user/Applications" one "Mod One" 1.0.0; }
@@ -257,6 +333,8 @@ cc -o "$work/$game_process" "$work/game.c"
 for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x "$game_process" > /dev/null && break; sleep 0.2; done
 run --mods-install one
 want "while the game runs nothing is installed" 1 "The game is running" "$(unchanged)" "1.0.0 1.0.0"
+run --mods-remove one
+want "or removed" 1 "The game is running" "$(unchanged)" "1.0.0 1.0.0"
 kill "$fake_game"; wait "$fake_game" 2> /dev/null || true; fake_game=
 
 before old

@@ -1705,6 +1705,9 @@ def run(args):
     processor_check()
     home = home_folder(args.home)
     must_be_set_up(home)
+    import rs_mods
+    if rs_mods.told_too_old(home):
+        return installer(args)
     with one_game(home):
         start_game(args, home)
 
@@ -2305,6 +2308,7 @@ def main(argv=None):
     p = sub.add_parser("mods")  # the third-party mods (rs_mods.py), without the window
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--install", metavar="NAME")
+    p.add_argument("--remove", metavar="NAME")
     sub.add_parser("menu")
     sub.add_parser("machine")
     a = ap.parse_args(argv)

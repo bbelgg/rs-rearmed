@@ -626,7 +626,7 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - an AppImage without the program's part, and which game the commands and the start take
 - **`test_rs_mods.py`** (ctest `linux.mods`) checks the third-party mods on made-up releases, with keys of its own and
   shell scripts for the mods' AppImages: installs, updates, what stays, and what is refused (a wrong signature, a changed
-  download, a running game, a game too old). It needs OpenSSL 3, and skips without it. The Mac's is
+  download, a running game, a game too old). Also a mod the game starts without, what the start says of it, and Remove. It needs OpenSSL 3, and skips without it. The Mac's is
   `tools/installer/test_mods.sh`.
 - **`test_rs_gui.py`** (not in ctest) builds the installer's window for real in a made-up home. It checks the page of
   each game, what it writes and where, the setup's steps as its output comes, the drop-down lists, and the third-party

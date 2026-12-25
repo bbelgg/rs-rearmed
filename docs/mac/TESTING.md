@@ -73,12 +73,16 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - It needs `swiftc`. It needs no game and no network.
 - **Third-party mods in the installer**: `installer.mods` (`tools/installer/test_mods.sh`). Shared. The installer is
   built with a `mods.json` of made-up mods, whose pages are `file://` folders. It is run without its window
-  (`--mods-status`, `--mods-updates`, `--mods-install ID`), in homes made for each case.
+  (`--mods-status`, `--mods-updates`, `--mods-broken`, `--mods-install ID`, `--mods-remove ID`), in homes made for each
+  case.
   - Installed: into both games; an update, over the app in `/Applications` too; into the one game that lacks it.
   - Left alone: the latest version, a newer library or app, and an old release put in the newest one's place.
   - Refused, with the mod and its app as they were: the game running or too old, a later macOS, another key's
     signature, a changed `mod.json` or download, another mod's `mod.json`, no network, and the mod's app saying no.
-  - The `mods.json` that ships has its fields, GitHub pages and keys.
+  - A mod that a list says is too old: what the page and the start say of it, its update, and one with no version that
+    works. Remove, from both games.
+  - The `mods.json` that ships has its fields, GitHub pages and keys. `installer.mods_known`
+    (`tools/installer/test_mods_known.py`) holds the programs' copy of the list to it.
   - It needs `swiftc`. It needs no game and no network.
 - **Release tools**: `release.tools` (`tools/release/test_release.py`). Shared. The rules that say what a change calls
   for (every file of the repository has one), and a release's edits and notes, on a made-up tree
@@ -100,8 +104,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
       instruction of its own, which is the game's code there. These two need capstone, in the build's venv.
 - **Hook points and mods**: `recomp.hooks` (`make -C tools/ws7/recomp/test/hooks test OUT=DIR`). Shared.
   - `test_hooks64`, `test_hooks32`: one mod dylib in the 64-bit and the 32-bit runtime, for each convention. What a
-    hook reads, changes, sets and calls; adapted calls; refusals; names by run-time lookup; the mods folder; the cost
-    of a point without hooks.
+    hook reads, changes, sets and calls; adapted calls; refusals; names by run-time lookup; the mods folder, and the
+    libraries left out of it as too old (`mods_known_test.inc`); the cost of a point without hooks.
   - `test_files`: the files a mod serves (`rc_file.h`), as descriptors, as a `FILE` and in a folder's listing.
   - `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's
     whole-millisecond frame times from 30 to 360 Hz.

@@ -1194,6 +1194,9 @@ What differs from the Mac:
 - Every `.so` in `<home>/mods/` is loaded at startup with `dlopen`, in name order. `RS_MODS_PATH` names another folder
   or one library. `RS_LOAD_MODS=0` loads none.
 - Each is logged as `[rc] mod loaded: NAME`.
+- One that is too old for this version is left out, by the Mac's rule and list ([Mac design](../mac/DESIGN.md#mods)). The
+  start asks before the game's program runs (`told_too_old` in `install/rs_mods.py`), for either game: **Update or
+  Remove…** opens the installer's window. From a terminal, or without GTK, it says so and the game starts.
 - They load only with the network guard's system-call filter in force
   ([No filter, no mods](#online-services)).
 - They load after the hook points are written, and before the image's initializers run. While they load, the game's
@@ -1322,7 +1325,10 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - The mod's app may be open during an update: its file is replaced by a rename, and the open one goes on.
   - `needs` is compared with this AppImage's version: both games start with it.
   - An update is offered in the window's box, not in a dialog, once the box says nothing else.
-  - `rs_install.py mods` and `mods --install NAME` do the same from a terminal.
+  - A mod the game starts without is asked about in a dialog, at the window's start and after an install.
+  - **Remove** puts the library in the desktop's trash (`gio trash`). Where there is none, it stays beside itself as
+    `NAME.so.removed`, which the game doesn't load.
+  - `rs_install.py mods`, `mods --install NAME` and `mods --remove NAME` do the same from a terminal.
 - **The container build** (`install/container-build.sh`, podman or docker). It uses Ubuntu 22.04, with SDL 3 built
   from its source (checked against its SHA-256), and the headers of ALSA, PipeWire, PulseAudio, JACK, OpenGL and EGL.
   So the AppImage runs on glibc 2.35 and newer. It writes `build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage`,

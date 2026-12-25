@@ -48,7 +48,8 @@ SUITES = {
     "bank_players":  ("players 3 and 4 in the sound banks", "cmd", "{py} tools/play-native/test_bank_players.py"),
     "settings":      ("settings.env", "cmd", "{py} tools/play-native/test_settings.py"),
     "update":        ("the installer replacing itself with a newer release", "cmd", "tools/installer/test_update.sh"),
-    "mods":          ("the installer's third-party mods page", "cmd", "tools/installer/test_mods.sh"),
+    "mods":          ("the installer's third-party mods page", "cmd",
+                      "{py} tools/installer/test_mods_known.py && tools/installer/test_mods.sh"),
     "logo":          ("the title logo without Pillow", "cmd", "{py} tools/loadscreen/test_logo.py"),
     "latency":       ("the cable's delay measure", "cmd", "{py} tools/latency/test_loop_test.py"),
     "decrypt":       ("the Mac image's decryption", "cmd", "{py} tools/steamless/test_decrypt.py"),
@@ -275,6 +276,10 @@ RULES = {
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
                  "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
                  "overrides/src/zlib_glue.h")},
+    # (the mods the loader leaves out, made of tools/installer/mods.json by mods_known.py)
+    "tools/ws7/recomp/runtime/rc_mods_known.inc": rule(ALL, build=ALL, run=ALL, suites=("mods", "hooks")),
+    # (the Mac apps' word to the player about one of those; Linux's is linux/install/rs_mods.py's)
+    "tools/ws7/recomp/app/rc_mods_tell.h": rule(BOTH, build=BOTH, run=BOTH),
     # (the built-in fixes: their sources also name the mid points the Linux design counts as theirs,
     # linux/test_import_census.py)
     "tools/ws7/recomp/overrides/mods/": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "linux")),

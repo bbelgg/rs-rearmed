@@ -117,6 +117,37 @@ def alert(parent, title, text, kind=Gtk.MessageType.ERROR):
     d.destroy()
 
 
+def question(parent, title, text, buttons):
+    """The button of BUTTONS the player chose, the last when the window was closed."""
+    d = Gtk.MessageDialog(transient_for=parent, modal=True, message_type=Gtk.MessageType.WARNING, text=title)
+    d.format_secondary_text(text)
+    for i, b in reversed(list(enumerate(buttons))):  # (the first is the rightmost, where the desktop has its own)
+        d.add_button(b, i)
+    d.set_default_response(0)
+    answer = d.run()
+    d.destroy()
+    return buttons[answer] if 0 <= answer < len(buttons) else buttons[-1]
+
+
+def ask(title, text, first, second, seconds):
+    """A question at the game's start, in a window of its own: whether the player chose FIRST. With no answer in SECONDS
+    it is SECOND's: a player at a controller, or a run with nobody there."""
+    if not Gtk.init_check(sys.argv[:1])[0]:
+        return False
+    d = Gtk.MessageDialog(message_type=Gtk.MessageType.WARNING, text=title, title="RS Re-ARMed")
+    d.format_secondary_text(text)
+    d.add_button(second, Gtk.ResponseType.CANCEL)
+    d.add_button(first, Gtk.ResponseType.OK)
+    d.set_default_response(Gtk.ResponseType.OK)
+    timer = GLib.timeout_add(int(seconds * 1000), lambda: d.response(Gtk.ResponseType.NONE) or True)
+    answer = d.run()
+    GLib.source_remove(timer)
+    d.destroy()
+    while Gtk.events_pending():  # (the window goes before the game's comes)
+        Gtk.main_iteration()
+    return answer == Gtk.ResponseType.OK
+
+
 # --- Settings and switches ------------------------------------------------------------------------------------
 
 class SettingsPage(Gtk.Dialog):
@@ -404,7 +435,7 @@ class ModsPage(Gtk.Dialog):
         box.pack_start(styled(label("Third-party mods"), "rs-sheet-title"), False, False, 0)
         box.pack_start(label("These are third-party mods, not part of RS Re-ARMed. The game works without them. Each has "
                              "its own releases and support.", dim=True, wrap=True), False, False, 0)
-        self.rows = [ModRow(m) for m in rs_mods.mods()]
+        self.rows = [ModRow(m) for m in rs_mods.shown(home)]
         for row in self.rows:
             line = Gtk.Separator()
             line.set_margin_top(10)
@@ -415,15 +446,15 @@ class ModsPage(Gtk.Dialog):
             row.status = styled(label("", wrap=True), "rs-step")
             box.pack_start(row.status, False, False, 0)
             buttons = Gtk.Box(spacing=8)
-            row.action, row.open, row.more, row.cancel = (
-                Gtk.Button(label=t) for t in ("Install", "Open", "Read more on GitHub", "Cancel"))
+            row.action, row.open, row.remove, row.more, row.cancel = (
+                Gtk.Button(label=t) for t in ("Install", "Open", "Remove", "Read more on GitHub", "Cancel"))
             row.spinner = Gtk.Spinner()
-            for b, clicked in ((row.action, self.act), (row.open, self.open_app), (row.more, self.read_more),
-                               (row.cancel, self.cancel)):
+            for b, clicked in ((row.action, self.act), (row.open, self.open_app), (row.remove, self.remove),
+                               (row.more, self.read_more), (row.cancel, self.cancel)):
                 b.connect("clicked", lambda _, clicked=clicked, row=row: clicked(row))
                 b.get_accessible().set_description(row.mod["name"])
             row.more.set_tooltip_text(row.mod["page"])
-            for w in (row.action, row.open, row.more, row.cancel, row.spinner):
+            for w in (row.action, row.open, row.remove, row.more, row.cancel, row.spinner):
                 w.set_no_show_all(w is not row.more)
                 buttons.pack_start(w, False, False, 0)
             box.pack_start(buttons, False, False, 0)
@@ -440,7 +471,7 @@ class ModsPage(Gtk.Dialog):
             row.release = next((r for m, r in update if m["id"] == row.mod["id"] and rs_mods.update_fits(m, home, r)), None)
             if row.release:
                 self.queue.append(row)
-            elif ask:
+            elif ask and rs_mods.installable(row.mod):
                 threading.Thread(target=self.look_up, args=(row,), daemon=True).start()
         self.show_all()
         self.show_rows()
@@ -480,12 +511,14 @@ class ModsPage(Gtk.Dialog):
         else:
             row.status.set_text("\n".join(t for t in (s.text, row.said) if t))
         style = row.status.get_style_context()
-        (style.add_class if not busy and (s.blocked or row.failed) else style.remove_class)("rs-warning")
+        (style.add_class if not busy and (s.blocked or s.broken or row.failed) else style.remove_class)("rs-warning")
         row.action.set_label(s.action or "Install")
         row.action.set_visible(bool(s.action))
         row.action.set_sensitive(self.busy is None and not s.blocked)
         row.open.set_visible(os.path.isfile(rs_mods.app(row.mod)))
         row.open.set_sensitive(not busy)
+        row.remove.set_visible(any(v is not None for _, v in rs_mods.games(row.mod, self.home)))
+        row.remove.set_sensitive(self.busy is None)
         row.cancel.set_visible(busy)
         row.cancel.set_sensitive(not self.placing and not self.stopping)
         row.spinner.set_visible(busy)
@@ -536,6 +569,17 @@ class ModsPage(Gtk.Dialog):
     def open_app(self, row):
         if not rs_mods.open_app(row.mod, self.home):
             alert(self, "%s could not be opened" % row.mod["name"], "Get it again from its page on GitHub.")
+
+    def remove(self, row):
+        if question(self, "Remove %s?" % row.mod["name"], "The game starts without it. Its settings are kept.",
+                    ["Remove", "Cancel"]) != "Remove":
+            return
+        try:
+            rs_mods.remove(row.mod, self.home)
+            row.said, row.failed = "Removed.", False
+        except rs_mods.Refused as e:
+            row.said, row.failed = str(e), True
+        self.show_row(row)
 
     def read_more(self, row):
         self.get_transient_for().open_uri(row.mod["page"])
@@ -792,6 +836,43 @@ class Installer(Gtk.Window):
             if found:
                 GLib.idle_add(lambda: got() and False)
         threading.Thread(target=ask, daemon=True).start()
+
+    def ask_broken(self):
+        """The installed mods the game starts without: asked at the window's start and after an install, one question for
+        each. What is to be updated is then updated on the page."""
+        def look():
+            found = rs_mods.broken(self.home)
+            if found:
+                GLib.idle_add(lambda: self.offer_broken(found) and False)
+        threading.Thread(target=look, daemon=True).start()
+
+    def offer_broken(self, found):
+        if self.child is not None:  # (a setup runs: its end asks again)
+            return
+        if any(isinstance(w, Gtk.Dialog) and w.get_visible() for w in Gtk.Window.list_toplevels()):
+            GLib.timeout_add(500, lambda: self.offer_broken(found) and False)  # (a page is open: after it)
+            return
+        updates = []
+        for mod, release in found:
+            if not rs_mods.is_broken(mod, self.home):
+                continue
+            act = "Update" if release else "Open Its Page"
+            said = question(self, "%s needs an update" % mod["name"],
+                            "The installed version doesn't work with this version of RS Re-ARMed, so the game starts "
+                            "without it. " + ("Update it to %s, or remove it." % release["version"] if release else
+                                              "Look for a newer version on its page, or remove it."),
+                            [act, "Remove", "Later"])
+            if said == "Update":
+                updates.append((mod, release))
+            elif said == "Open Its Page":
+                self.open_uri(mod["page"])
+            elif said == "Remove":
+                try:
+                    rs_mods.remove(mod, self.home)
+                except rs_mods.Refused as e:
+                    alert(self, "%s was not removed" % mod["name"], str(e))
+        if updates:
+            self.show_mods(updates)
 
     def offer_mods(self):
         """The box offers them until the player answers, when nothing runs and it isn't saying something else."""
@@ -1149,6 +1230,7 @@ class Installer(Gtk.Window):
                 self.result_action = self.start_game
             if self.what != "install" or not self.suggest_usb_steady(then=done):
                 done()
+            self.ask_broken()
         self.update_buttons()
 
     # --- the rest
@@ -1243,6 +1325,7 @@ def main(argv=None):
     if not a.screenshot or os.environ.get("RS_UPDATE_URL"):  # (a test's picture: only a test's answer)
         win.ask_release()
     if not a.screenshot:
+        win.ask_broken()
         win.ask_mods()
     if a.page in ("settings", "advanced", "info"):
         page = win.settings_page()

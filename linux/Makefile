@@ -79,7 +79,7 @@ $(OUT)/native/rc_mid.o: $(RUNTIME)/rc_mid.c $(OUT)/target/rc_target_names.h
 $(OUT)/native/rc_file.o: $(RUNTIME)/rc_file.c $(RUNTIME)/rc_file.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
-$(OUT)/native/rc_mods.o: $(RUNTIME)/rc_mods.c $(OUT)/target/rc_target_names.h
+$(OUT)/native/rc_mods.o: $(RUNTIME)/rc_mods.c $(RUNTIME)/rc_mods_known.inc $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/target/mids.inc: gen_mids.py patch-sites.tsv $(TARGET)/mac-x64/mids.map

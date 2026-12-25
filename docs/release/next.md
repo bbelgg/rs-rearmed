@@ -9,4 +9,6 @@ empties this file. -->
 - **The installer can install mods for you.** Click **Third-party mods…** to get Re-ARMed Mods or Re-ARMed Song
   Bridge, for the Mac game and Learn & Play, on the Mac and on Linux. They are optional extras from
   other projects, and nothing is installed unless you ask. When a mod you have gets a new version, the installer offers
-  it.
+  it. **Remove** takes a mod out again.
+- **The game starts without a mod that no longer works.** If a new version of RS Re-ARMed doesn't work with a mod you
+  have, the game leaves it out and tells you. The installer then offers to update or remove it.

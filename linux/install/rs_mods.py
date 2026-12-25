@@ -59,6 +59,19 @@ def mods():
         return []
 
 
+def others():
+    """The mods the list only knows, which nothing here installs: for the ones that no longer work."""
+    try:
+        with open(list_file(), encoding="utf-8") as f:
+            return json.load(f).get("others", [])
+    except (OSError, ValueError):
+        return []
+
+
+def installable(mod):
+    return "public_key" in mod
+
+
 def text(mod):
     return mod.get("text_linux") or mod["text"]
 
@@ -229,8 +242,99 @@ def games(mod, home):
 
 
 def app(mod):
-    """Where the mod's app keeps itself for the applications menu (its --menu)."""
-    return os.path.join(rs_install.data_folder(), mod["app_linux"])
+    """Where the mod's app keeps itself for the applications menu (its --menu); a mod the list only knows has none."""
+    return os.path.join(rs_install.data_folder(), mod["app_linux"]) if mod.get("app_linux") else ""
+
+
+# --- a mod that this RS Re-ARMed breaks ----------------------------------------------------------------------
+#
+# A mod's "oldest" in mods.json is the oldest version that works from RS Re-ARMed "since" on (tools/installer/
+# mods_known.py). The game starts without an older one (rc_mods.c); its start (told_too_old) and the installer's window
+# ask the player to update or remove it.
+
+def is_too_old(mod, version):
+    """"": the library doesn't say its version, so it is an old one."""
+    return bool(mod.get("oldest")) and (not version or rs_install.version_is_newer(mod["oldest"], version))
+
+
+def is_broken(mod, home):
+    return any(v is not None and is_too_old(mod, v) for _, v in games(mod, home))
+
+
+def shown(home):
+    """The page's mods: the ones it installs, and another one only when the game starts without it."""
+    return mods() + [m for m in others() if is_broken(m, home)]
+
+
+def broken(home):
+    """[(mod, the release that mends it, or None)] of the installed mods the game starts without. With none, nothing is
+    asked of the network."""
+    out = []
+    for mod in shown(home):
+        if is_broken(mod, home):
+            release = None
+            if installable(mod):
+                try:
+                    release = latest(mod)
+                except Exception:  # noqa: BLE001  (whatever it is: the page says why, and the mod can be removed)
+                    pass
+            out.append((mod, release if release and update_fits(mod, home, release) else None))
+    return out
+
+
+def too_old_in(folder, env=None):
+    """The names of the mods in the edition's FOLDER that its game starts without."""
+    env = os.environ if env is None else env
+    if env.get("RS_LOAD_MODS") == "0" or env.get("RS_MODS_PATH"):
+        return []
+    out = []
+    for mod in mods() + others():
+        v = library_version(os.path.join(folder, "mods", mod["library"] + ".so"), mod["version_tag"])
+        if v is not None and is_too_old(mod, v):
+            out.append(" ".join(t for t in (mod["name"], v) if t))
+    return out
+
+
+def told_too_old(folder, ask=None):
+    """The start's word to the player before a game that leaves a mod out. True: the player goes to the installer's window
+    instead. From a terminal the word is in it, and the game starts. (The Mac's: rc_mods_tell.h.)"""
+    names = too_old_in(folder)
+    if not names:
+        return False
+    one = len(names) == 1
+    title = "%s %s with this version of RS Re-ARMed" % (", ".join(names), "doesn't work" if one else "don't work")
+    said = "The game starts without %s. Update or remove %s in the RS Re-ARMed installer." % (("it",) * 2 if one else
+                                                                                             ("them",) * 2)
+    if rs_install.on_terminal() or not rs_install.have_window():
+        rs_install.tell("%s. %s" % (title, said), error=False)
+        return False
+    if ask is None:
+        import rs_gui
+        ask = rs_gui.ask
+    return ask(title, said, "Update or Remove…", "Play Without It" if one else "Play Without Them", 60)
+
+
+def trashed(path):
+    """PATH in the desktop's trash; where there is none for it, beside itself under a name no game loads."""
+    try:
+        if subprocess.run(["gio", "trash", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, timeout=20).returncode == 0 and not os.path.lexists(path):
+            return
+    except (OSError, subprocess.SubprocessError):
+        pass
+    os.replace(path, path + ".removed")
+
+
+def remove(mod, home):
+    """The mod's library out of every game that has it. Its settings and its own app stay."""
+    refuse_running()
+    for folder in (home, os.path.join(home, "learn-play")):
+        path = os.path.join(folder, "mods", mod["library"] + ".so")
+        if os.path.lexists(path):
+            try:
+                trashed(path)
+            except OSError as e:
+                raise Refused("%s could not be removed: %s." % (path, e.strerror or e))
 
 
 def app_env(unpack_in, **more):
@@ -285,10 +389,11 @@ def _app_version(path, _mtime, _size):
 # --- what the page says of a mod -----------------------------------------------------------------------------
 
 class Status:
-    """TEXT; ACTION, the button: "", "Install", "Update" or "Get the App"; BLOCKED: the text says what comes first."""
+    """TEXT; ACTION, the button: "", "Install", "Update" or "Get the App"; BLOCKED: the text says what comes first;
+    BROKEN: the game starts without the version that is installed."""
 
-    def __init__(self, text, action="", blocked=False):
-        self.text, self.action, self.blocked = text, action, blocked
+    def __init__(self, text, action="", blocked=False, broken=False):
+        self.text, self.action, self.blocked, self.broken = text, action, blocked, broken
 
 
 def status(mod, home, release=None, problem=None):
@@ -309,9 +414,20 @@ def status(mod, home, release=None, problem=None):
     else:
         said = ", ".join(["%s installed in %s" % (known(v), GAME_NAMES[g]) for g, v in have]
                          + ["not in %s" % GAME_NAMES[g] for g in lack])
+    # (said of the installed version, before what there is to do about it)
+    fails = ""
+    if any(is_too_old(mod, v) for _, v in have):
+        fails = " The installed version doesn't work with RS Re-ARMed %s or later, so the game starts without it." % mod["since"]
+    if not installable(mod):
+        return Status(said + "." + fails, broken=bool(fails))
     if release is None:
-        return Status("%s. %s" % (said, problem or "Looking for its newest version…"))
+        return Status("%s.%s %s" % (said, fails, problem or "Looking for its newest version…"), broken=bool(fails))
     new = release["version"]
+    # The mod's project has yet to release a version that works. (A newer one someone has got elsewhere is as below.)
+    if is_too_old(mod, new) and not any(newer_than(v, new) for _, v in have):
+        return Status(said + "." + (fails + " No version that works is out yet." if fails else
+                                    " Its newest version (%s) doesn't work with RS Re-ARMed %s or later."
+                                    % (new, mod["since"])), broken=bool(fails))
     # (a library newer than the release, which someone built or got elsewhere, stays: the mod's app leaves it too)
     old = [g for g, v in have if not v or newer_than(new, v)]
     newer = any(v and newer_than(v, new) for _, v in have)
@@ -328,22 +444,23 @@ def status(mod, home, release=None, problem=None):
         said += ", but its app is version %s" % old_app
     else:
         said += ", the latest version"
-    said += "."
+    said += "." + fails
     ours, needs = rs_install.version(build=False), the_file(release)["needs"]
     for g in old + lack if action else ():
         # (this installer's version, which is what both games start with: the menu's copy is made this one)
         if g in needs and is_version(ours) and newer_than(needs[g], ours):
             return Status("%s It needs RS Re-ARMed %s or later, and this is %s. Get the new version first." % (
-                said, needs[g], ours), action, True)
-    return Status(said, action)
+                said, needs[g], ours), action, True, bool(fails))
+    return Status(said, action, broken=bool(fails))
 
 
 def updates(home):
     """[(mod, release)] of the mods that are installed and have a newer release this PC can take: what the window offers
-    at its start. Without a mod installed nothing is asked of the network."""
+    at its start. Without a mod installed nothing is asked of the network. Those the game starts without are asked about
+    on their own (broken)."""
     found = []
     for mod in mods():
-        if any(v is not None for _, v in games(mod, home)):
+        if any(v is not None for _, v in games(mod, home)) and not is_broken(mod, home):
             try:
                 release = latest(mod)
             except Exception:  # noqa: BLE001  (whatever it is: nothing to offer, and the page says why)
@@ -449,11 +566,24 @@ def open_app(mod, home):
 # --- without the window --------------------------------------------------------------------------------------
 
 def command(args, out):
-    """`mods` and `mods --install ID`. 0: done, or nothing to do; 1: refused, with the reason."""
+    """`mods`, `mods --install ID` and `mods --remove ID`. 0: done, or nothing to do; 1: refused, with the reason."""
     home = rs_install.home_folder(args.home)
-    listed = mods()
+    if args.remove is not None:
+        known = [m for m in mods() + others() if any(v is not None for _, v in games(m, home))]
+        mod = next((m for m in known if m["id"] == args.remove), None)
+        if mod is None:
+            raise rs_install.Failure("There is no mod %s installed. There is: %s"
+                                     % (args.remove, ", ".join(m["id"] for m in known) or "none"))
+        try:
+            remove(mod, home)
+        except Refused as e:
+            raise rs_install.Failure("%s: %s" % (mod["name"], e))
+        out.write("%s: removed. The game starts without it.\n" % mod["name"])
+        return 0
+    listed = shown(home) if args.install is None else mods()
     if args.install is None:
-        out.write("Third-party mods, not part of RS Re-ARMed. Install one: mods --install NAME\n")
+        out.write("Third-party mods, not part of RS Re-ARMed. Install one: mods --install NAME. Remove one: "
+                  "mods --remove NAME\n")
     elif args.install not in [m["id"] for m in listed]:
         raise rs_install.Failure("There is no mod %s here. There is: %s" % (args.install,
                                                                          ", ".join(m["id"] for m in listed)))
@@ -462,7 +592,7 @@ def command(args, out):
             continue
         release = problem = None
         try:
-            release = latest(mod)
+            release = latest(mod) if installable(mod) else None
         except Refused as e:
             problem = str(e)
         s = status(mod, home, release, problem)

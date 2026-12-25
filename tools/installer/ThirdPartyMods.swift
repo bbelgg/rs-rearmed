@@ -2,6 +2,9 @@
 // their own releases. Nothing here runs unless the player asks for it, but for one question at the start: whether a
 // mod that is installed has a newer release.
 //
+// A mod's "oldest" in mods.json is the oldest version that works from RS Re-ARMed "since" on (mods_known.py). The game
+// starts without an older one (rc_mods.c), and the installer asks at its start and after a build: update, or remove.
+//
 // A mod's release has mod.json (its version, and each download's name, size and SHA-256) and mod.json.sig, the mod's
 // signature of it. The download is the mod's own app, which puts its library into the games' mods folders itself:
 // APP --install --home DIR. AGENTS.md ("What the installer takes of a mod's release") has what the mods hold to.
@@ -12,6 +15,7 @@ import CryptoKit
 // (each of these is one line, which tools/installer/test_mods.sh replaces in the copy it builds)
 let systemApplications = "/Applications"
 let gameProcesses = "Rocksmith2014|rs2014_lp"
+let trashFolder = ""  // the Trash; the test's is a folder of its own
 
 let userApplications = NSHomeDirectory() + "/Applications"
 
@@ -27,19 +31,47 @@ struct ThirdPartyMod: Decodable {
     let versionTag: String  // what stands before the version in the library
     let app: String
     let bundleID: String
+    let oldest: String?     // the oldest version that works with RS Re-ARMed `since` and later (nil: all do)
+    let since: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, text, page, library, app
+        case id, name, text, page, library, app, oldest, since
         case publicKey = "public_key", versionTag = "version_tag", bundleID = "bundle_id"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        text = try c.decode(String.self, forKey: .text)
+        page = try c.decode(String.self, forKey: .page)
+        library = try c.decode(String.self, forKey: .library)
+        versionTag = try c.decode(String.self, forKey: .versionTag)
+        // (the list's "others" have none of these: they are known, and not installed from here)
+        publicKey = try c.decodeIfPresent(String.self, forKey: .publicKey) ?? ""
+        app = try c.decodeIfPresent(String.self, forKey: .app) ?? ""
+        bundleID = try c.decodeIfPresent(String.self, forKey: .bundleID) ?? ""
+        oldest = try c.decodeIfPresent(String.self, forKey: .oldest)
+        since = try c.decodeIfPresent(String.self, forKey: .since)
+    }
+
+    var installable: Bool { !publicKey.isEmpty }
+
+    // The version doesn't work with RS Re-ARMed from `since` on. "": the library doesn't say, so it is an old one.
+    func isTooOld(_ version: String) -> Bool {
+        guard let oldest = oldest else { return false }
+        return version.isEmpty || versionIsNewer(oldest, than: version)
     }
 }
 
-let thirdPartyMods: [ThirdPartyMod] = {
-    struct List: Decodable { let mods: [ThirdPartyMod] }
-    guard let url = Bundle.main.url(forResource: "mods", withExtension: "json"), let data = try? Data(contentsOf: url)
-    else { return [] }
-    return (try? JSONDecoder().decode(List.self, from: data))?.mods ?? []
+private let modsList: (mods: [ThirdPartyMod], others: [ThirdPartyMod]) = {
+    struct List: Decodable { let mods: [ThirdPartyMod]; let others: [ThirdPartyMod]? }
+    guard let url = Bundle.main.url(forResource: "mods", withExtension: "json"), let data = try? Data(contentsOf: url),
+          let list = try? JSONDecoder().decode(List.self, from: data) else { return ([], []) }
+    return (list.mods, list.others ?? [])
 }()
+let thirdPartyMods = modsList.mods
+let otherMods = modsList.others
 
 // mod.json, as far as a Mac needs it.
 struct ModRelease: Decodable {
@@ -93,7 +125,17 @@ struct ModdedGame {
 
     var name: String { game == "learnplay" ? gameLP : gameMac }
     var needsKey: String { game == "learnplay" ? "learn-play" : "mac" }
+
+    // The game starts without the mod it has. (A game built by an installer older than the change still runs it.)
+    func isBroken(_ mod: ThirdPartyMod) -> Bool {
+        guard let have = self.mod, let since = mod.since, mod.isTooOld(have) else { return false }
+        return version.map { !versionIsNewer(since, than: $0) } ?? true
+    }
 }
+
+func modLibraryPath(_ mod: ThirdPartyMod, _ home: String) -> String { "\(home)/mods/\(mod.library).dylib" }
+
+func isBroken(_ mod: ThirdPartyMod) -> Bool { moddedGames(mod).contains { $0.isBroken(mod) } }
 
 func appVersion(_ app: String) -> String? {
     NSDictionary(contentsOfFile: app + "/Contents/Info.plist")?["CFBundleShortVersionString"] as? String
@@ -117,7 +159,7 @@ func moddedGames(_ mod: ThirdPartyMod) -> [ModdedGame] {
         let drive = gameCopyDriveMissing(game)
         guard drive != nil || FileManager.default.fileExists(atPath: home + "/game") else { return nil }
         return ModdedGame(game: game, version: appVersion(app),
-                          mod: libraryVersion("\(home)/mods/\(mod.library).dylib", tag: mod.versionTag), drive: drive)
+                          mod: libraryVersion(modLibraryPath(mod, home), tag: mod.versionTag), drive: drive)
     }
 }
 
@@ -139,7 +181,7 @@ struct ModStatus {
 }
 
 // RELEASE: the mod's newest (nil: not known, for the reason PROBLEM, or not asked yet).
-func modStatus(_ games: [ModdedGame], app: String?, release: ModRelease?, problem: String?) -> ModStatus {
+func modStatus(_ mod: ThirdPartyMod, _ games: [ModdedGame], app: String?, release: ModRelease?, problem: String?) -> ModStatus {
     guard !games.isEmpty else {
         return ModStatus(text: "Install the game first, with Build & Install.", action: .none)
     }
@@ -155,10 +197,20 @@ func modStatus(_ games: [ModdedGame], app: String?, release: ModRelease?, proble
         installed = have.map { "\(known($0.mod!)) installed in \($0.name)" }.joined(separator: ", ")
             + lack.map { ", not in \($0.name)" }.joined()
     }
+    // (said of the installed version, before what there is to do about it)
+    let broken = !games.contains { $0.isBroken(mod) } ? ""
+        : " The installed version doesn't work with RS Re-ARMed \(mod.since!) or later, so the game starts without it."
+    guard mod.installable else { return ModStatus(text: installed + "." + broken, action: .none) }
     guard let release = release, let file = release.file else {
-        return ModStatus(text: installed + ". " + (problem ?? "Looking for its newest version…"), action: .none)
+        return ModStatus(text: installed + "." + broken + " " + (problem ?? "Looking for its newest version…"), action: .none)
     }
     let new = release.version
+    // The mod's project has yet to release a version that works. (A newer one someone has got elsewhere is as below.)
+    if mod.isTooOld(new), !have.contains(where: { versionIsNewer($0.mod!, than: new) }) {
+        return ModStatus(text: installed + "." + (broken.isEmpty
+            ? " Its newest version (\(new)) doesn't work with RS Re-ARMed \(mod.since!) or later."
+            : broken + " No version that works is out yet."), action: .none)
+    }
     // (a library newer than the release, which someone built or got elsewhere, stays: the mod's app leaves it too)
     let old = have.filter { $0.mod!.isEmpty || versionIsNewer(new, than: $0.mod!) }
     let newer = have.contains { !$0.mod!.isEmpty && versionIsNewer($0.mod!, than: new) }
@@ -172,7 +224,7 @@ func modStatus(_ games: [ModdedGame], app: String?, release: ModRelease?, proble
     else if newer { text += ", newer than the latest release (\(new))" }
     else if let oldApp = oldApp { text += ", but its app is version \(oldApp)" }
     else { text += ", the latest version" }
-    text += "."
+    text += "." + broken
     guard action != .none else { return ModStatus(text: text, action: action) }
     if let g = games.first(where: { $0.drive != nil }) {
         return ModStatus(text: text + " Connect the drive \(g.drive!) first: \(g.name) is on it.", action: action, blocked: true)
@@ -199,17 +251,27 @@ func macOSVersion() -> String {
 
 // The mods that are installed and have a newer release this Mac can take: what the installer offers at its start.
 // Without a mod installed nothing is asked of the network.
+// Those the game starts without are asked about on their own (brokenMods).
 func modUpdates() -> [(mod: ThirdPartyMod, release: ModRelease)] {
     thirdPartyMods.compactMap { mod in
-        guard moddedGames(mod).contains(where: { $0.mod != nil }), let release = try? latestModRelease(mod),
+        guard moddedGames(mod).contains(where: { $0.mod != nil }), !isBroken(mod), let release = try? latestModRelease(mod),
               modUpdateFits(mod, release) else { return nil }
         return (mod, release)
     }
 }
 
 func modUpdateFits(_ mod: ThirdPartyMod, _ release: ModRelease) -> Bool {
-    let status = modStatus(moddedGames(mod), app: modApp(mod), release: release, problem: nil)
+    let status = modStatus(mod, moddedGames(mod), app: modApp(mod), release: release, problem: nil)
     return status.action == .update && !status.blocked
+}
+
+// The installed mods the game starts without, each with the release that mends it, when there is one this Mac can take.
+// With none, nothing is asked of the network.
+func brokenMods() -> [(mod: ThirdPartyMod, release: ModRelease?)] {
+    (thirdPartyMods + otherMods).filter(isBroken).map { mod in
+        guard mod.installable, let release = try? latestModRelease(mod), modUpdateFits(mod, release) else { return (mod, nil) }
+        return (mod, release)
+    }
 }
 
 // MARK: - Installing
@@ -327,13 +389,47 @@ func installMod(_ mod: ThirdPartyMod, _ release: ModRelease, download: ModDownlo
     return run.output
 }
 
+// MARK: - Removing
+
+// The mod's library in the Trash, from every game that has it. Its settings and its own app stay.
+func removeMod(_ mod: ThirdPartyMod) throws {
+    if gameIsRunning() { throw UpdateError("The game is running. Quit it and try again.") }
+    for home in [nativeHome, lpHome] {
+        let library = URL(fileURLWithPath: modLibraryPath(mod, home))
+        guard FileManager.default.fileExists(atPath: library.path) else { continue }
+        do {
+            if trashFolder.isEmpty {
+                try FileManager.default.trashItem(at: library, resultingItemURL: nil)
+            } else {
+                try FileManager.default.moveItem(atPath: library.path, toPath: "\(trashFolder)/\(UUID().uuidString)")
+            }
+        } catch {
+            throw UpdateError("\((library.path as NSString).abbreviatingWithTildeInPath) could not be moved to the Trash: "
+                + error.localizedDescription)
+        }
+    }
+}
+
 // MARK: - Without the window
 
 // --mods-status and --mods-install ID, for tools/installer/test_mods.sh: what the page would say and do. 0: done;
-// 3: nothing to do; 1: refused, with the reason. --mods-updates: what the start would offer.
+// 3: nothing to do; 1: refused, with the reason. --mods-updates: what the start would offer; --mods-broken: what it
+// would ask to update or remove; --mods-remove ID: the page's Remove.
 func modsCommand(_ a: [String]) -> Int32? {
     if a.contains("--mods-updates") {
         for u in modUpdates() { print("\(u.mod.id) \(u.release.version)") }
+        return 0
+    }
+    if a.contains("--mods-broken") {
+        for b in brokenMods() { print("\(b.mod.id) \(b.release?.version ?? "-")") }
+        return 0
+    }
+    if let i = a.firstIndex(of: "--mods-remove") {
+        guard i + 1 < a.count, let mod = (thirdPartyMods + otherMods).first(where: { $0.id == a[i + 1] }) else {
+            print("refused: no such mod")
+            return 1
+        }
+        do { try removeMod(mod) } catch { print("refused: \(error.localizedDescription)"); return 1 }
         return 0
     }
     let install = a.firstIndex(of: "--mods-install")
@@ -345,7 +441,7 @@ func modsCommand(_ a: [String]) -> Int32? {
         }
         do {
             let release = try latestModRelease(mod)
-            let status = modStatus(moddedGames(mod), app: modApp(mod), release: release, problem: nil)
+            let status = modStatus(mod, moddedGames(mod), app: modApp(mod), release: release, problem: nil)
             if status.action == .none { print(status.text); return 3 }
             if status.blocked { print("refused: \(status.text)"); return 1 }
             print(try installMod(mod, release))
@@ -355,15 +451,18 @@ func modsCommand(_ a: [String]) -> Int32? {
             return 1
         }
     }
-    for mod in thirdPartyMods {
+    for mod in modsToShow() {
         var release: ModRelease?
         var problem: String?
-        do { release = try latestModRelease(mod) } catch { problem = error.localizedDescription }
-        let s = modStatus(moddedGames(mod), app: modApp(mod), release: release, problem: problem)
+        if mod.installable { do { release = try latestModRelease(mod) } catch { problem = error.localizedDescription } }
+        let s = modStatus(mod, moddedGames(mod), app: modApp(mod), release: release, problem: problem)
         print("\(mod.id) [\(s.action.rawValue)\(s.blocked ? ", blocked" : "")] \(s.text)")
     }
     return 0
 }
+
+// The page's mods: the ones it installs, and another one only when the game starts without it.
+func modsToShow() -> [ThirdPartyMod] { thirdPartyMods + otherMods.filter(isBroken) }
 
 // MARK: - The page
 
@@ -376,6 +475,7 @@ final class ThirdPartyModsSheet: NSObject {
         let status = NSTextField(wrappingLabelWithString: "")
         let action = NSButton(title: "Install", target: nil, action: nil)
         let open = NSButton(title: "Open", target: nil, action: nil)
+        let remove = NSButton(title: "Remove", target: nil, action: nil)
         let more = NSButton(title: "Read more on GitHub", target: nil, action: nil)
         let spinner = NSProgressIndicator()
         let cancel = NSButton(title: "Cancel", target: nil, action: nil)
@@ -384,7 +484,7 @@ final class ThirdPartyModsSheet: NSObject {
         var said: (text: String, good: Bool)?  // how the last install ended
         init(_ mod: ThirdPartyMod) { self.mod = mod }
     }
-    private let rows = thirdPartyMods.map { Row($0) }
+    private let rows = modsToShow().map { Row($0) }
     private let done = NSButton(title: "Done", target: nil, action: nil)
     private var queue: [Row] = []
     private var busy: Row?
@@ -438,7 +538,7 @@ final class ThirdPartyModsSheet: NSObject {
             row.status.font = .systemFont(ofSize: 12, weight: .medium)
             fixWidth(row.status)
             stack.addArrangedSubview(row.status)
-            for (b, sel) in [(row.action, #selector(act(_:))), (row.open, #selector(openApp(_:))),
+            for (b, sel) in [(row.action, #selector(act(_:))), (row.open, #selector(openApp(_:))), (row.remove, #selector(removed(_:))),
                              (row.more, #selector(readMore(_:))), (row.cancel, #selector(cancelled(_:)))] {
                 b.bezelStyle = .rounded
                 b.target = self
@@ -450,7 +550,7 @@ final class ThirdPartyModsSheet: NSObject {
             row.spinner.style = .spinning
             row.spinner.controlSize = .small
             row.spinner.isDisplayedWhenStopped = false
-            let buttons = NSStackView(views: [row.action, row.open, row.more, row.cancel, row.spinner])
+            let buttons = NSStackView(views: [row.action, row.open, row.remove, row.more, row.cancel, row.spinner])
             buttons.orientation = .horizontal
             buttons.spacing = 8
             stack.addArrangedSubview(buttons)
@@ -490,7 +590,7 @@ final class ThirdPartyModsSheet: NSObject {
             } else if let u = update.first(where: { $0.mod.id == row.mod.id }) {
                 row.release = u.release
                 queue.append(row)
-            } else {
+            } else if row.mod.installable {
                 let mod = row.mod
                 Task {
                     switch await Task.detached(operation: { Result { try latestModRelease(mod) } }).value {
@@ -507,7 +607,8 @@ final class ThirdPartyModsSheet: NSObject {
 
     private func show(_ row: Row) {
         let app = modApp(row.mod)
-        let s = modStatus(moddedGames(row.mod), app: app, release: row.release, problem: row.problem)
+        let games = moddedGames(row.mod)
+        let s = modStatus(row.mod, games, app: app, release: row.release, problem: row.problem)
         if busy === row {
             let size = row.release?.file.map { ByteCountFormatter.string(fromByteCount: Int64($0.size), countStyle: .file) } ?? ""
             row.status.stringValue = placing ? "Installing \(row.release?.version ?? "")…"
@@ -516,7 +617,8 @@ final class ThirdPartyModsSheet: NSObject {
             row.spinner.startAnimation(nil)
         } else {
             row.status.stringValue = [s.text, row.said?.text ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
-            row.status.textColor = s.blocked || row.said?.good == false ? .systemOrange : .labelColor
+            row.status.textColor = s.blocked || row.said?.good == false
+                || games.contains { $0.isBroken(row.mod) } ? .systemOrange : .labelColor
             row.spinner.stopAnimation(nil)
         }
         row.action.title = s.action.rawValue
@@ -525,6 +627,8 @@ final class ThirdPartyModsSheet: NSObject {
         row.action.isEnabled = busy == nil && !s.blocked
         row.open.isHidden = app == nil
         row.open.isEnabled = busy !== row
+        row.remove.isHidden = !games.contains { $0.mod != nil }
+        row.remove.isEnabled = busy == nil
         row.cancel.isHidden = busy !== row
         row.cancel.isEnabled = !placing && download?.cancelled == false
         done.isEnabled = busy == nil
@@ -583,6 +687,19 @@ final class ThirdPartyModsSheet: NSObject {
     @objc private func openApp(_ sender: NSButton) {
         guard let app = modApp(rows[sender.tag].mod) else { return }
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: app), configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    @objc private func removed(_ sender: NSButton) {
+        let row = rows[sender.tag]
+        guard showAlert(title: "Remove \(row.mod.name)?", message: "The game starts without it. Its settings are kept.",
+                        buttons: ["Remove", "Cancel"]) == "Remove" else { return }
+        do {
+            try removeMod(row.mod)
+            row.said = ("Removed. It is in the Trash.", true)
+        } catch {
+            row.said = (error.localizedDescription, false)
+        }
+        show(row)
     }
 
     @objc private func readMore(_ sender: NSButton) {

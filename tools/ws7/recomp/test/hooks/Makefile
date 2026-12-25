@@ -74,10 +74,12 @@ $(OUT)/probe_mod.$(SO): probe_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
 $(OUT)/files_mod.$(SO): files_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
-$(OUT)/test_hooks64: test_hooks.c $(HOOK64) $(MID64) $(COMPAT) $(runtime)/rc_hook.c $(runtime)/rc_mods.c $(runtime)/rc_mid.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
-	$(CC) $(CFLAGS) test_hooks.c $(HOOK64) $(runtime)/rc_mods.c $(MID64) -o $@ $(LDLIBS)
-$(OUT)/test_hooks32: test_hooks.c $(HOOK32) $(MID32) $(COMPAT) $(OUT)/target/rc_target_names.h $(wildcard $(runtime)/*.c) $(wildcard $(runtime)/rc*.h) | $(OUT)
-	$(CC) $(CFLAGS) -DRC_GUEST32 -I$(OUT)/target test_hooks.c $(HOOK32) $(runtime)/rc_mods.c $(MID32) $(runtime)/rc32_hook.c \
+# (the mods it knows are the test's own)
+KNOWN := -DRC_MODS_KNOWN='"$(CURDIR)/mods_known_test.inc"'
+$(OUT)/test_hooks64: test_hooks.c mods_known_test.inc $(HOOK64) $(MID64) $(COMPAT) $(runtime)/rc_hook.c $(runtime)/rc_mods.c $(runtime)/rc_mid.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	$(CC) $(CFLAGS) $(KNOWN) test_hooks.c $(HOOK64) $(runtime)/rc_mods.c $(MID64) -o $@ $(LDLIBS)
+$(OUT)/test_hooks32: test_hooks.c mods_known_test.inc $(HOOK32) $(MID32) $(COMPAT) $(OUT)/target/rc_target_names.h $(wildcard $(runtime)/*.c) $(wildcard $(runtime)/rc*.h) | $(OUT)
+	$(CC) $(CFLAGS) -DRC_GUEST32 -I$(OUT)/target $(KNOWN) test_hooks.c $(HOOK32) $(runtime)/rc_mods.c $(MID32) $(runtime)/rc32_hook.c \
 	    $(runtime)/rc32_mem.c $(runtime)/rc32_teb.c -o $@ $(LDLIBS)
 $(OUT)/test_files: test_files.c $(runtime)/rc_file.c $(runtime)/rc_file.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) test_files.c $(runtime)/rc_file.c -o $@ $(LDLIBS)

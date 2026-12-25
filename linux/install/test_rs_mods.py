@@ -473,6 +473,111 @@ class Mods(unittest.TestCase):
             with mock.patch.object(rs_mods.subprocess, "run", run):
                 self.refused(words)
 
+    # --- a mod the game starts without
+
+    def too_old(self, one=None, two=None):
+        """The list with the oldest versions that work, and with a mod it only knows."""
+        for m, oldest in zip(self.list, (one, two)):
+            if oldest:
+                m.update(oldest=oldest, since="1.24.0")
+        known = {"id": "known", "name": "Known Mod", "text": "It.", "page": "https://example.invalid/known",
+                 "library": "known", "version_tag": "known-version:", "oldest": "5.0.0", "since": "1.24.0"}
+        with open(os.path.join(self.tmp, "mods.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "mods": self.list, "others": [known]}, f)
+
+    FAILS = "The installed version doesn't work with RS Re-ARMed 1.24.0 or later, so the game starts without it."
+
+    def found(self):
+        return [(m["id"], r and r["version"]) for m, r in rs_mods.broken(self.home)]
+
+    def test_a_mod_that_no_longer_works(self):
+        self.too_old(one="2.0.0")
+        self.game("1.9.0")
+        self.game("2.0.0", lp=True)
+        self.release("2.0.0")
+        s = rs_mods.status(self.one, self.home, rs_mods.latest(self.one))
+        self.assertEqual((s.action, s.blocked, s.broken), ("Update", False, True))
+        self.assertTrue(s.text.endswith("2.0.0 available. " + self.FAILS), s.text)
+        self.assertEqual(self.found(), [("one", "2.0.0")])
+        self.assertEqual(rs_mods.updates(self.home), [])  # (asked about once)
+        rs_mods.install(self.one, self.home, rs_mods.latest(self.one))
+        self.assertEqual(self.found(), [])
+        self.game("")
+        self.assertEqual(self.found(), [("one", "2.0.0")])  # (it doesn't say its version)
+
+    def test_no_version_that_works(self):
+        self.too_old(one="3.0.0")
+        self.game("1.9.0")
+        self.game("4.0.0", mod="known")
+        self.release("2.0.0")
+        s = rs_mods.status(self.one, self.home, rs_mods.latest(self.one))
+        self.assertEqual((s.action, s.broken), ("", True))
+        self.assertIn(self.FAILS + " No version that works is out yet.", s.text)
+        os.unlink(os.path.join(self.home, "mods", "one.so"))
+        s = rs_mods.status(self.one, self.home, rs_mods.latest(self.one))
+        self.assertEqual((s.action, s.broken), ("", False))
+        self.assertIn("Not installed. Its newest version (2.0.0) doesn't work with RS Re-ARMed 1.24.0 or later.", s.text)
+        self.game("1.9.0")
+        self.assertEqual(self.found(), [("one", None), ("known", None)])
+        self.assertIn("known: 4.0.0 installed. %s\n" % self.FAILS, self.command())
+        self.game("5.0.0", mod="known")
+        self.assertEqual([m["id"] for m in rs_mods.shown(self.home)], ["one", "two"])
+
+    def test_remove(self):
+        self.too_old()
+        self.game("1.0.0")
+        self.game("1.0.0", lp=True)
+        self.game("1.0.0", mod="two")
+        self.running = {"learn-play"}
+        with self.assertRaisesRegex(rs_install.Failure, "The game is running"):
+            self.command(remove="one")
+        self.assertEqual(self.lib(), "1.0.0")
+        self.running = set()
+        with mock.patch.object(rs_mods.subprocess, "run", side_effect=FileNotFoundError):  # (a desktop with no trash)
+            self.assertIn("Mod One: removed.", self.command(remove="one"))
+        self.assertEqual((self.lib(), self.lib(lp=True), self.lib(mod="two")), (None, None, "1.0.0"))
+        self.assertEqual(sorted(os.listdir(os.path.join(self.home, "mods"))), ["one.so.removed", "two.so"])
+        with self.assertRaisesRegex(rs_install.Failure, "There is no mod one installed. There is: two"):
+            self.command(remove="one")
+
+    def test_the_starts_word(self):
+        self.too_old(one="2.0.0")
+        self.game("2.0.0")
+        asked = []
+
+        def told(answer=True, terminal=False, window=True):
+            with mock.patch.object(rs_install, "on_terminal", return_value=terminal), \
+                    mock.patch.object(rs_install, "have_window", return_value=window), \
+                    mock.patch.object(rs_install, "tell") as tell:
+                got = rs_mods.told_too_old(self.home, lambda *a: asked.append(a) or answer)
+            return got, tell.call_count
+        self.assertEqual((told(), asked), ((False, 0), []))
+        self.game("1.9.0")
+        self.game("4.0.0", mod="known")
+        self.assertEqual(told(), (True, 0))
+        self.assertEqual(asked[0][0], "Mod One 1.9.0, Known Mod 4.0.0 don't work with this version of RS Re-ARMed")
+        self.assertEqual(told(answer=False), (False, 0))
+        self.assertEqual(len(asked), 2)
+        self.assertEqual((told(terminal=True), told(window=False)), ((False, 1), (False, 1)))  # (said, not asked)
+        for name, value in (("RS_LOAD_MODS", "0"), ("RS_MODS_PATH", "/elsewhere")):
+            with mock.patch.dict(os.environ, {name: value}):
+                self.assertEqual(told(), (False, 0))
+        self.assertEqual(len(asked), 2)
+
+    def test_a_start_goes_to_the_installer_instead(self):
+        args = types.SimpleNamespace(home=self.home)
+        with mock.patch.object(rs_mods, "told_too_old", return_value=True) as told, \
+                mock.patch.object(rs_install, "processor_check"), mock.patch.object(rs_install, "must_be_set_up"), \
+                mock.patch.object(rs_install, "installer", return_value=7), \
+                mock.patch.object(rs_install, "start_game", side_effect=AssertionError):
+            self.assertEqual(rs_install.run(args), 7)
+            import rs_lp
+            with mock.patch.object(rs_lp, "installed", return_value=True), \
+                    mock.patch.object(rs_lp, "rsi", return_value=rs_install), \
+                    mock.patch.object(rs_lp, "start_game", side_effect=AssertionError):
+                self.assertEqual(rs_lp.run(args), 7)
+        self.assertEqual([c[0][0] for c in told.call_args_list], [self.home, os.path.join(self.home, "learn-play")])
+
     # --- how the app is started
 
     def test_the_apps_environment(self):
@@ -494,9 +599,9 @@ class Mods(unittest.TestCase):
 
     # --- the command
 
-    def command(self, install=None):
+    def command(self, install=None, remove=None):
         out = io.StringIO()
-        rs_mods.command(types.SimpleNamespace(home=self.home, install=install), out)
+        rs_mods.command(types.SimpleNamespace(home=self.home, install=install, remove=remove), out)
         return out.getvalue()
 
     def test_the_command(self):

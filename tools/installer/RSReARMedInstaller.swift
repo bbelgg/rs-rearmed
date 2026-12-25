@@ -2162,6 +2162,44 @@ class InstallerWindow: NSWindow {
         openThirdPartyMods(ThirdPartyModsSheet(update: updates))
     }
 
+    // The installed mods the game starts without: asked at the start, after a build, and when the game sent the player
+    // here (rc_mods_tell.h). One question for each; what is to be updated is then updated on the page.
+    func offerBrokenMods(_ found: [(mod: ThirdPartyMod, release: ModRelease?)]) {
+        guard attachedSheet == nil, !runner.isRunning, !selfUpdating else { return }
+        var updates: [(mod: ThirdPartyMod, release: ModRelease)] = []
+        for (mod, release) in found where isBroken(mod) {
+            let act = release == nil ? "Open Its Page" : "Update"
+            switch showAlert(title: "\(mod.name) needs an update",
+                             message: "The installed version doesn't work with this version of RS Re-ARMed, so the game "
+                                 + "starts without it. " + (release.map { "Update it to \($0.version), or remove it." }
+                                     ?? "Look for a newer version on its page, or remove it."),
+                             buttons: [act, "Remove", "Later"]) {
+            case "Update":
+                updates.append((mod, release!))
+            case "Open Its Page":
+                if let url = URL(string: mod.page) { NSWorkspace.shared.open(url) }
+            case "Remove":
+                do { try removeMod(mod) } catch {
+                    _ = showAlert(title: "\(mod.name) was not removed", message: error.localizedDescription, buttons: ["OK"])
+                }
+            default:
+                break
+            }
+        }
+        if !updates.isEmpty { openThirdPartyMods(ThirdPartyModsSheet(update: updates)) }
+    }
+
+    private var askingBroken = false
+    func checkBrokenMods() {
+        guard !askingBroken else { return }
+        askingBroken = true
+        Task {
+            let found = await Task.detached { brokenMods() }.value
+            askingBroken = false
+            if !found.isEmpty { offerWhenFree { [weak self] in self?.offerBrokenMods(found) } }
+        }
+    }
+
     @objc func browseGameDir() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
@@ -2356,6 +2394,7 @@ class InstallerWindow: NSWindow {
         updateUI()
         // The installer may be behind other windows by now: the Dock icon says it is done.
         NSApp.requestUserAttention(.informationalRequest)
+        if !runner.failed { checkBrokenMods() }
     }
 
     // The window after a run that did not happen (RS_INSTALLER_PREVIEW): for looking at it.
@@ -3336,9 +3375,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 window.showUpdate(update)
                 window.offerWhenFree { self.window.offerUpdate() }
             }
+            window.checkBrokenMods()
             let mods = await Task.detached { modUpdates() }.value
             window.offerWhenFree { self.window.offerModUpdates(mods) }
         }
+    }
+
+    // Opened again while it runs, as the game does when it starts without a mod.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        window?.checkBrokenMods()
+        return true
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

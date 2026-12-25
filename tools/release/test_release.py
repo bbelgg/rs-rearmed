@@ -134,6 +134,10 @@ class Scope(unittest.TestCase):
         # (the guard's rules: the Mac's guard is built by the install, Learn & Play's and Linux's with the game)
         s = scope.scope(["tools/ws8/netguard/netguard_rules.h"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], self.LP_GAME, self.EVERY))
+        # (the mods it leaves out: every program has the list, and the mods suite holds it to mods.json)
+        s = scope.scope(["tools/ws7/recomp/runtime/rc_mods_known.inc"])
+        self.assertEqual((s["build"], s["run"]), (self.EVERY, self.EVERY))
+        self.assertIn("mods", s["suites"])
         # (the Mac game's own: the Mac app and Linux, not Learn & Play)
         for path in ("shims/game/src/crypto_aes.c", "shims/cg/src/cg_shim.cpp",
                      "tools/ws7/recomp/app/seam_platform.c", "tools/targets/mac-x64/mids.map"):

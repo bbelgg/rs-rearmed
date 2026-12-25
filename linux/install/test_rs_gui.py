@@ -763,6 +763,73 @@ class ThirdPartyMods(unittest.TestCase):
         self.win.child = mock.Mock()
         self.win.update_buttons()
         self.assertFalse(self.win.mods.get_sensitive())
+
+    def broken(self, installed="1.0.0"):
+        """The first mod INSTALLED, where nothing before 2.0.0 works; the answers to the questions about it."""
+        listed = [dict(m, oldest="2.0.0", since="1.24.0") if m["id"] == self.first else m for m in rs_mods.mods()]
+        patch = mock.patch.object(rs_mods, "mods", lambda: listed)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.library(listed[0], installed)
+        return listed[0]
+
+    def answered(self, *answers):
+        asked = mock.patch.object(rs_gui, "question", side_effect=answers)
+        self.addCleanup(asked.stop)
+        return asked.start()
+
+    def test_a_mod_the_game_starts_without_is_updated(self):
+        self.broken()
+        self.newest = {self.first: "2.0.0"}
+        asked = self.answered("Update")
+        with mock.patch.object(rs_gui.ModsPage, "run_page", lambda page: self.until(lambda: page.busy is None)):
+            self.win.ask_broken()
+            self.until(lambda: self.installs)
+        self.assertEqual(self.installs, [(self.first, "2.0.0")])
+        self.assertEqual(asked.call_args[0][3], ["Update", "Remove", "Later"])
+        self.assertIn("Update it to 2.0.0, or remove it.", asked.call_args[0][2])
+        self.assertEqual(rs_mods.broken(self.home), [])
+
+    def test_or_removed_where_no_version_works(self):
+        mod = self.broken()
+        self.newest = {self.first: "1.5.0"}
+        asked = self.answered("Open Its Page", "Remove", "Later")
+        found = rs_mods.broken(self.home)
+        with mock.patch.object(self.win, "open_uri") as opened, mock.patch.object(rs_mods, "trashed", os.unlink):
+            self.win.offer_broken(found)
+            opened.assert_called_once_with(mod["page"])
+            self.win.offer_broken(found)
+            self.win.offer_broken(found)  # (removed: nothing is asked)
+        self.assertEqual(asked.call_args[0][3], ["Open Its Page", "Remove", "Later"])
+        self.assertEqual((asked.call_count, rs_mods.any_installed(self.home), self.installs), (2, False, []))
+
+    def test_the_pages_remove(self):
+        self.broken()
+        page = self.page()
+        one, two = page.rows
+        self.assertTrue(one.status.get_style_context().has_class("rs-warning"))
+        self.assertEqual((one.remove.get_visible(), two.remove.get_visible()), (True, False))
+        self.answered("Cancel", "Remove")
+        with mock.patch.object(rs_mods, "trashed", os.unlink):
+            one.remove.clicked()
+            self.assertTrue(rs_mods.any_installed(self.home))
+            one.remove.clicked()
+        self.assertEqual(one.status.get_text(), "Not installed. Not looked up.\nRemoved.")
+        self.assertFalse(one.remove.get_visible())
+
+    def test_the_starts_question(self):
+        def answer(response):
+            def press():
+                d = next((w for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.MessageDialog) and w.get_visible()), None)
+                if d is None:
+                    return True
+                d.response(response)
+                return False
+            GLib.timeout_add(20, press)
+            return rs_gui.ask("A mod", "doesn't work", "Update or Remove…", "Play Without", 30)
+        self.assertTrue(answer(Gtk.ResponseType.OK))
+        self.assertFalse(answer(Gtk.ResponseType.CANCEL))
+        self.assertFalse(rs_gui.ask("A mod", "doesn't work", "Update or Remove…", "Play Without", 0.05))  # (no answer)
         self.win.child = None
         self.win.update_buttons()
         self.assertTrue(self.win.mods.get_sensitive())

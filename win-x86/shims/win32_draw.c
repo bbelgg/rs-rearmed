@@ -1406,9 +1406,9 @@ static inline void back(rc_ctx *c, uint32_t eax, uint32_t words) {
   c->r[4] = (uint32_t)(esp + 4 + 4 * words);
 }
 #define ARG(k) rd((uint32_t)c->r[4] + 4 + 4 * (k))
-#define NATIVE(name, plans, words, call) \
+#define NATIVE_AS(fn, name, plans, words, call) \
   void RC_WFN(name)(rc_ctx * c); \
-  void RC_FN(name)(rc_ctx * c) { \
+  void fn(rc_ctx *c) { \
     run r; \
     if (!begin(&r, c, plans)) { \
       RC_WFN(name)(c); \
@@ -1418,6 +1418,22 @@ static inline void back(rc_ctx *c, uint32_t eax, uint32_t words) {
     int done = 1; \
     call; \
     if (ended(&r, c, done, RC_WFN(name), #name)) back(c, eax, words); \
+  }
+#define NATIVE(name, plans, words, call) NATIVE_AS(RC_FN(name), name, plans, words, call)
+// One constant goes into the engine's store and asks the device for nothing, so it isn't taken for it: another thread
+// may have it. (The check goes the way of the others.)
+#define NATIVE_CONSTANT(name) \
+  static void name##_held(rc_ctx *c); \
+  NATIVE_AS(name##_held, name, 1, 3, eax = 1; done = constant_put(&r, ECX, ARG(0), ARG(1))) \
+  void RC_FN(name)(rc_ctx * c) { \
+    run r; \
+    if (own_next || w32_native_mode(&w32_native_draw, 1) != W32_NATIVE) { \
+      name##_held(c); \
+      return; \
+    } \
+    r.p = 0, r.c = c; \
+    if (constant_put(&r, ECX, ARG(0), ARG(1))) back(c, 1, 3); \
+    else RC_WFN(name)(c); \
   }
 #define EAX (uint32_t)c->r[0]
 #define ECX (uint32_t)c->r[1]
@@ -1431,8 +1447,8 @@ NATIVE(pass_textures_set, 1, 1, eax = pass_textures(&r, ECX))
 NATIVE(pass_programs_set, 1, 1, pass_programs(&r, ECX, ARG(0)))
 NATIVE(constants_set, 1, 3, done = constants(&r, ECX, ARG(0), ARG(1), ARG(2)))
 NATIVE(constants_send, 1, 0, store_send(&r, ESI))
-NATIVE(vertex_constant_set, 1, 3, eax = 1; done = constant_put(&r, ECX, ARG(0), ARG(1)))
-NATIVE(pixel_constant_set, 1, 3, eax = 1; done = constant_put(&r, ECX, ARG(0), ARG(1)))
+NATIVE_CONSTANT(vertex_constant_set)
+NATIVE_CONSTANT(pixel_constant_set)
 NATIVE(renderer_place_set, 1, 1, done = ESI == rd(RC_ADDR(renderer)) && place(&r, ESI, EDI, (uint8_t)ARG(0) != 0))
 NATIVE(mesh_place_set, 1, 1, done = shader_place(&r, ECX, ARG(0)))
 // (the check runs the engine's own, and compares the ones above as it calls them)

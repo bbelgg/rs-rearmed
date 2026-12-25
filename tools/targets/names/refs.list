@@ -790,4 +790,5 @@ sound_ring_write          # (ring, samples, how many): into it
 detection_peak            # (this, lowest half tone, out, highest): the highest peak of a stretch of the second spectrum
 detection_marked          # (this, answer): how many of the last second's blocks have a mark, and since when
 detection_notes_left      # (this, answer): what is left of each of 128 notes
+shared_text_find          # (table, text, length): the engine's own of a text, or none
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end

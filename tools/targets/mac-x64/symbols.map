@@ -1828,4 +1828,5 @@ sound_ring_write           unsupported  not looked for: the native sums are Lear
 detection_peak             unsupported  not looked for: the native sums are Learn & Play's
 detection_marked           unsupported  not looked for: the native sums are Learn & Play's
 detection_notes_left       unsupported  not looked for: the native sums are Learn & Play's
+shared_text_find           unsupported  not looked for: the native sums are Learn & Play's
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end

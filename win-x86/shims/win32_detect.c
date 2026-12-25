@@ -18,6 +18,7 @@
 #include "rc32_x87.h"
 #include "win32_efd.h"
 #include "win32_native.h"
+#include "win32_shims.h"
 
 w32_native w32_native_detect = {"LP_NATIVE_DETECT", "note detection", -1};
 
@@ -33,7 +34,6 @@ static inline v4 load4(const float *p) {
   v4 v;
   return memcpy(&v, p, 16), v;
 }
-static inline void store4(float *p, v4 v) { memcpy(p, &v, 16); }
 static inline v4 all4(float x) { return (v4){x, x, x, x}; }
 static inline v4 pick(m4 which, v4 a, v4 b) { return (v4)((which & (m4)a) | (~which & (m4)b)); }
 static inline v4 size4(v4 a) { return (v4)((m4)a & (m4){INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}); }
@@ -189,7 +189,7 @@ static float tone(int k, int lower) {
   if (!__atomic_load_n(&made, __ATOMIC_ACQUIRE)) {
     for (int s = 0; s < 2; s++)
       for (int i = 0; i < TONES; i++) {
-        const float v = (float)octaves(i, s);  // (two threads at once write the same)
+        float v = (float)octaves(i, s);  // (two threads at once write the same)
         __atomic_store(&all[s][i], &v, __ATOMIC_RELAXED);
       }
     __atomic_store_n(&made, 1, __ATOMIC_RELEASE);
@@ -802,4 +802,51 @@ void RC_FN(detection_notes_left)(rc_ctx *c) {
   notes_left(c, a);
   w32_fence_read();
   w32_guest_ret(c, (uint32_t)c->r[0], 8);
+}
+
+// --- the engine's shared strings ------------------------------------------------------------------------------------
+// (No sum of the detection's, but as small a thing.) Every name the engine keeps is in one table once: 513 lists of
+// texts by a number made of the characters, under a lock whose owner and depth the game keeps after it. A text has its
+// length in the two bytes at -4
+enum { TEXT_LISTS = 513, TEXT_LIST = 12 };
+static uint32_t text_find(uint32_t table, uint32_t text, uint32_t length) {
+  const signed char *t = RC32_H(text);
+  uint32_t hash = 0, k = length & ~3u;
+  for (; k; k--) hash = hash * 33 + (uint32_t)*t++;
+  while (*t) hash = hash * 33 + (uint32_t)*t++;
+  const uint32_t list = table + TEXT_LIST * (hash % TEXT_LISTS), first = rd(list), n = (rd(list + 4) - first) >> 2;
+  for (k = 0; k < n; k++) {
+    const uint32_t one = rd(first + 4 * k);
+    uint16_t its;
+    if (one == text) return one;
+    if (!one || (memcpy(&its, RC32_H(one - 4), 2), its != length)) continue;
+    if (!strcmp((const char *)RC32_H(one), (const char *)RC32_H(text))) return one;
+  }
+  return 0;
+}
+// (table@eax, text, its length), ret 8: the table's own of the same text, or none
+void RC_WFN(shared_text_find)(rc_ctx *c);
+void RC_FN(shared_text_find)(rc_ctx *c) {
+  const int m = mode();
+  const uint32_t sp = (uint32_t)c->r[4], table = (uint32_t)c->r[0], text = rd(sp + 4), length = rd(sp + 8);
+  if (!m) {
+    RC_WFN(shared_text_find)(c);
+    return;
+  }
+  const uint32_t lock = table + RC_OFF(shared_text_lock);
+  w32_cs_enter(c, lock);
+  if (m == W32_BOTH) {  // (the game's own takes the lock once more)
+    const uint32_t found = text_find(table, text, length);
+    RC_WFN(shared_text_find)(c);
+    w32_native_checked(&w32_native_detect, "a shared text", (uint32_t)c->r[0] == found);
+    w32_cs_leave(lock);
+    return;
+  }
+  wr(lock + RC_OFF(cs_lock_depth), rd(lock + RC_OFF(cs_lock_depth)) + 1);
+  wr(lock + RC_OFF(cs_lock_owner), *w32_teb(c, RC32_TEB_TID));
+  const uint32_t found = text_find(table, text, length), depth = rd(lock + RC_OFF(cs_lock_depth)) - 1;
+  wr(lock + RC_OFF(cs_lock_depth), depth);
+  if (!depth) wr(lock + RC_OFF(cs_lock_owner), 0);
+  w32_cs_leave(lock);
+  w32_guest_ret(c, found, 8);
 }

@@ -1871,4 +1871,5 @@ sound_ring_write           0x0106b590  thiscall  int(void *ring, const float *sa
 detection_peak             0x010622d0  custom    void(void *self@ecx, int low@edx, void *out, int high)  # ret 8; {value, height, place}; 0x1060280, 0x1061f70, 0x1062a50, 0x1062e20
 detection_marked           0x010630d0  custom    void(void *self@edi, void *answer)  # ret 4; 0x105f000
 detection_notes_left       0x01061cf0  stdcall   void(void *self, const void *answer)  # ret 8; 0x1061b40
+shared_text_find           0x0149b5d0  custom    const char *(void *table@eax, const char *text, uint32_t length)  # ret 8; 0x149b480
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end

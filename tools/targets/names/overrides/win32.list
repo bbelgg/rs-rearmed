@@ -230,4 +230,6 @@ sound_ring_write wrap
 detection_peak wrap
 detection_marked wrap
 detection_notes_left wrap
+# The engine's shared strings, looked up (in the same file, under the same switch).
+shared_text_find wrap
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end

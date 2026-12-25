@@ -1028,3 +1028,6 @@ shader_after_pass_slot           # a shader: (shader, call), after a pass
 shader_next_pass_slot            # a shader: (shader), the next pass; how many are left
 shader_after_mesh_slot           # a shader: (shader, call), after the mesh
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+shared_text_lock                         # the engine's table of shared strings (efd_string_table): its lock
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end

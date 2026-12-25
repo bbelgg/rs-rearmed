@@ -152,6 +152,7 @@ the refused network calls are the same either way.
 
 - `symbols.map`: 1,443 of the 1,727 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
 - `symbols.map`: 1,449 of the 1,733 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,450 of the 1,734 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -891,7 +892,8 @@ that brings the samples from the sound's thread. This decides whether a player's
 game's to the last bit. The game stores nearly every step as a float. A single product, sum, quotient or root of floats
 comes out the same in floats as by way of the x87's doubles, so those are done four at a time. Where the game adds a
 second number before it stores, the sum stays in doubles. The powers of two behind the half tones are asked for once,
-not twice for each half tone of every block. `LP_NATIVE_DETECT=0` turns it off, and `=check` compares.
+not twice for each half tone of every block. The look-up of the engine's shared strings is in the same file.
+`LP_NATIVE_DETECT=0` turns it all off, and `=check` compares.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

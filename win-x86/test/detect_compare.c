@@ -22,8 +22,8 @@ static double cpu(void) {
   clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
   return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
 }
-static double took[8][2];
-static uint64_t calls[8];
+static double took[9][2];
+static uint64_t calls[9];
 
 // A call whose answer is a float in st(0): run() with the answer taken off the x87 stack
 static rc_fn float_fn;
@@ -175,8 +175,19 @@ static void a_block(uint64_t no) {
     object_made(n, hop < n ? hop : n);
   }
   w32_native_spectrum.mode = W32_NATIVE;  // (the spectra are not this test's: the same for both)
+  const float was = no % 8 ? *at(said + 0x6f4) : 0;
   if (no % 8 == 0 || below(2)) a_sound(at(rd(sound + 4)), rd(sound + 8));
+  else if (was > 1e-3f) {  // the same again, its highest place where the game asks whether a string was struck
+    const float by = (0.5f + 0.5f * (float)below(1000) / 1000) / was;
+    for (uint32_t k = 0; k < rd(sound + 8); k++) at(rd(sound + 4))[k] *= by;
+    *at(said + 0x6f4) = by * was;
+  }
   if (below(3)) state_made(below(3) ? 0 : 1 + (int)below(6));
+  if (!below(5)) {  // nothing new, and the last few times as much below that as the game asks for a note's beginning
+    const float below_that = -29.5f - 0.5f * (float)below(4);
+    for (uint32_t k = 0; k < rd(self + 0x414) / 2; k++) at(rd(self + 0x4e4 + 4))[k] = 1e30f;
+    for (uint32_t k = 0; k < rd(self + 0x1258); k++) at(rd(self + 0x1250))[k] = below_that;
+  }
   settings_made(*at(said + 0x6f4));
   memset(RC32_H(said), 0x55, SAID);
   const uint32_t bytes = room - memory;
@@ -315,6 +326,43 @@ static void notes_left(uint64_t no) {
   three_ways(7, 0x1061cf0, (uint32_t[8]){0}, (uint32_t[]){self, said}, 2, 2, 0, "what is left of the notes", no);
 }
 
+// The table of shared strings: 513 lists under a lock, texts with their lengths in front. The number of a text's list
+// is worked out here as well, or no text would ever be found
+static uint32_t text_made(uint32_t kind, uint32_t *length) {  // few of them, so that they come again
+  char t[64];
+  const uint32_t n = below(8) ? below(24) : 0;
+  for (uint32_t k = 0; k < n; k++) t[k] = kind % 3 ? (char)('a' + below(2)) : (char)(1 + below(255));
+  t[n] = 0;
+  const uint32_t g = given(72) + 4;
+  memcpy(RC32_H(g), t, n + 1), *length = n, wr(g - 4, n | (below(4) ? 0 : 0x10000));
+  return g;
+}
+static uint32_t list_of(uint32_t text) {
+  uint32_t h = 0;
+  for (const signed char *t = RC32_H(text); *t; t++) h = h * 33 + (uint32_t)*t;
+  return h % 513;
+}
+static void a_shared_text(uint64_t no) {
+  static uint32_t table, texts[400], lengths[400];
+  if (no % 256 == 0) {
+    room = memory, table = given(0x180c + 0x40);
+    memset(RC32_H(table), 0, 0x184c), wr(table + 0x180c + 4, 0xffffffff);
+    for (uint32_t k = 0; k < 400; k++) texts[k] = text_made(k, &lengths[k]);
+    for (uint32_t k = 0; k < 513; k++) wr(table + 12 * k, given(4 * 24)), wr(table + 12 * k + 4, rd(table + 12 * k));
+    for (uint32_t k = 0; k < 300; k++) {
+      const uint32_t list = table + 12 * (below(20) ? list_of(texts[k]) : below(513)), end = rd(list + 4);
+      if (end - rd(list) < 4 * 24) wr(end, below(12) ? texts[k] : 0), wr(list + 4, end + 4);
+    }
+    w32_native_detect.mode = W32_NATIVE;  // (the lock is made by its first use)
+    run(rc32_lookup(0x149b5d0), (uint32_t[8]){[EAX] = table}, (uint32_t[]){texts[0], lengths[0]}, 2, 2, KEPT, "", 0);
+  }
+  const uint32_t k = below(400), other = below(30) ? 0 : 1 + below(5);  // (a length that isn't the text's)
+  const uint32_t length = lengths[k] - (lengths[k] >= other ? other : 0);
+  wr(table + 0x180c + 0x1c, below(2));
+  three_ways(8, 0x149b5d0, (uint32_t[8]){[EAX] = table}, (uint32_t[]){texts[k], length}, 2, 2, 1, "a shared text",
+             no);
+}
+
 void compare_all(int rounds) {
   const uint32_t all = 1u << 20;
   memory = rc32_alloc(all + 16), memory = (memory + 15) & ~15u, before = malloc(all);
@@ -322,6 +370,7 @@ void compare_all(int rounds) {
   for (int r = 0; r < 20 * rounds; r++) an_angle((uint64_t)r), a_value((uint64_t)r);
   for (int r = 0; r < 20 * rounds; r++) a_tone((uint64_t)r);
   for (int r = 0; r < 2 * rounds; r++) a_ring((uint64_t)r), a_peak((uint64_t)r), marks((uint64_t)r);
+  for (int r = 0; r < 4 * rounds; r++) a_shared_text((uint64_t)r);
   for (int r = 0; r < 4 * rounds; r++) notes_left((uint64_t)r);
   for (int r = 0; r < rounds; r++) a_block((uint64_t)r);
   for (int r = 0; r < 100; r++) {
@@ -335,8 +384,8 @@ void compare_all(int rounds) {
   printf("an angle: the game's own %.1f ns, native %.1f; a value between places %.1f, %.1f; a half tone %.1f, %.1f\n",
          took[0][0] * 1e4, took[0][1] * 1e4, took[1][0] * 1e4, took[1][1] * 1e4, took[2][0] * 1e4, took[2][1] * 1e4);
   static const char *const k_small[] = {"samples out of a ring", "into it", "a stretch's peak", "the blocks marked",
-                                        "what is left of the notes"};
-  for (int k = 3; k < 8; k++)
+                                        "what is left of the notes", "a shared text"};
+  for (int k = 3; k < 9; k++)
     printf("%s: the game's own %.0f ns, native %.0f\n", k_small[k - 3], took[k][0] / (double)calls[k] * 1e9,
            took[k][1] / (double)calls[k] * 1e9);
   printf("a block (of any size, its spectra native in both): the game's own %.1f us, native %.1f\n",

@@ -121,18 +121,19 @@ static void a_stream(uint64_t no) {
 // that the walk below them ends there, and every one that is asked is written down. On the way things are hidden and
 // shown, and the list is cut and goes on elsewhere.
 void RC_FN(highway_gather)(rc_ctx *c);
-static uint32_t highway, camera, things[64], items[64], nthings;
+static uint32_t highway, camera, views[2], things[64], items[64], nthings;
 static uint64_t asked;
 static void a_change_of_the_list(uint32_t self) {
   (void)self;
   if (!nthings || dice(4)) return;
   const uint32_t k = dice(nthings), j = dice(nthings);
-  switch (dice(5)) {
+  switch (dice(6)) {
     case 0: *(uint8_t *)RC32_H(things[k] + RC_OFF(object_flags)) ^= 1; break;
     case 1: wr(items[k], 0); break;
     case 2: if (j > k) wr(items[k], items[j]); break;  // (never back, or it would go round)
     case 3: wr(items[k] + RC_OFF(list_item_value), things[j]); break;
     case 4: wr(highway + RC_OFF(gatherer_roots), items[k]); break;
+    case 5: wr(highway + RC_OFF(gatherer_view), views[dice(2)]); break;
   }
 }
 static uint64_t m_class(rc_ctx *c, uint32_t self, const uint32_t *a) { (void)c, (void)a, called(1, self, 0); return 0; }
@@ -165,9 +166,8 @@ static uint32_t a_property_list(uint32_t (*take)(uint32_t), uint32_t n) {
 }
 static void a_highway(uint32_t (*take)(uint32_t)) {
   highway = take(0xc0), camera = take(0x160);
-  const uint32_t view = take(0x20);
-  wr(view, view_class);
-  wr(highway + RC_OFF(gatherer_camera), camera), wr(highway + RC_OFF(gatherer_view), view);
+  for (int k = 0; k < 2; k++) wr(views[k] = take(0x20), view_class);
+  wr(highway + RC_OFF(gatherer_camera), camera), wr(highway + RC_OFF(gatherer_view), views[0]);
   fill(camera + RC_OFF(object_world), 13, 0);
   static const float looks[13] = {-0.5f, 0.5f, 0.4f, -0.4f, 1, 5000, 0, 0, 1, 1, 0, 1, 1};
   for (uint32_t k = 0; k < 13; k++) {
@@ -194,8 +194,9 @@ static void a_gathering(uint64_t no) {
   wr(list, meshes), wr(list + 4, n), wr(list + 8, 40);
   const uint32_t in[8] = {0x11111111, highway, 0x33333333, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777};
   change = below(3) ? a_change_of_the_list : 0;
+  w32_native_scene.mode = below(4) ? W32_NATIVE : W32_GAMES_OWN;  // (whichever walk is called for each)
   three_ways("what is in the picture", RC_FN(highway_gather), in, 0, 0, 0, 0, no);
-  change = 0, asked += ncalls[0];
+  change = 0, asked += ncalls[0], w32_native_scene.mode = W32_NATIVE;
 }
 
 // --- the meshes from far to near ------------------------------------------------------------------------------------
@@ -248,6 +249,9 @@ static void a_time(uint64_t no) {
   *(uint8_t *)RC32_H(timed + RC_OFF(timed_ready)) = 1;
   wr(clock, room(0xd0)), *(float *)RC32_H(rd(clock) + 0xc0) = 0.016f;
   if (!below(12)) *(float *)RC32_H(timed + RC_OFF(timed_wait)) = 1;  // it hasn't started: the game's own
+  // (a wait of nothing is still one. A clock that goes back keeps it from ending here, where nothing is to start)
+  if (!below(12)) wr(timed + RC_OFF(timed_wait), rnd() & 0x80000000), *(float *)RC32_H(rd(clock) + 0xc0) = -1;
+  if (!below(12)) *(uint8_t *)RC32_H(timed + RC_OFF(timed_ready)) = 0;  // and here nothing is there to be ready
   for (uint32_t row = 0; row < 4; row++) {
     const uint32_t lists = below(8), at = room(12 * lists + 12), places = timed + RC_OFF(timed_rows) + 12 * row;
     wr(places, at), wr(places + 4, at + 12 * lists), wr(places + 8, at + 12 * lists);
@@ -338,8 +342,11 @@ static void a_key(uint64_t no) {
   if (!below(5)) key += below(3) - 1;
   if (!below(20)) key = below(2) ? 0 : ~0u;
   const uint32_t in[8] = {key, 0x22222222, owner, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777};
+  // (and an object's end puts others in the tree, where the two were)
+  const uint32_t at = root ? root + RC_OFF(keyed_refs) : owner + 0x18;
+  refs[0] = refs[2] = at, refs[1] = refs[3] = at + 4, change = below(2) ? a_change_of_refs : 0;
   keys_found += three_ways("a key's reference", RC_FN(keyed_ref), in, 0, 0, 0, 0, no) != 0;
-  ended += ncalls[0];
+  change = 0, ended += ncalls[0];
 }
 
 // --- out of the picture ----------------------------------------------------------------------------------------------
@@ -518,7 +525,6 @@ static void times(void) {
     places[k] = places[j], places[j] = k;
   }
   wanted = anywhere(PLACE);
-  w32_native_scene.mode = W32_NATIVE, w32_trail_start();  // (as the game thread does)
   for (uint32_t k = 0; k < 8; k++) names[k] = 0x01f04000 + 4 * k;
   for (uint32_t few = 0; few < 2; few++) {
     nmeshes = few ? 32 : 3000;
@@ -535,7 +541,8 @@ static void times(void) {
 void compare_all(int rounds) {
   memory = rc32_alloc(ROOM), before = malloc(ROOM), after[0] = malloc(ROOM), after[1] = malloc(ROOM);
   if (!memory || !before || !after[0] || !after[1]) fprintf(stderr, "no memory\n"), exit(2);
-  w32_native_highway.mode = W32_NATIVE;
+  w32_native_highway.mode = w32_native_scene.mode = W32_NATIVE;
+  w32_trail_start();  // (as the game thread does)
   classes();
   static void (*const each[])(uint64_t) = {a_stream, a_gathering, a_sort, a_time, two_references, a_key, a_sphere};
   for (int r = 0; r < rounds; r++)

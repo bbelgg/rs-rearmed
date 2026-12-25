@@ -808,6 +808,7 @@ int main(int argc, char **argv) {
   fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
   fprintf(stderr, "lp: %d native msvcr100 string, number and calendar overrides\n", w32_crt_register(&msvcr100_rc32_mod));
   fprintf(stderr, "lp: %d native msvcr100 heap overrides\n", w32_crtheap_register());
+  fprintf(stderr, "lp: %d native msvcr100 exception overrides\n", w32_crteh_register());
 #ifdef __linux__
   log_libraries();
 #endif

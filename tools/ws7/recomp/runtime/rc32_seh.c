@@ -64,7 +64,9 @@ static uint32_t call_handler(rc_ctx *c, uint32_t handler, uint32_t rec, uint32_t
   st32(reg + 4, DISPATCH_FRAME);
   st32(c->fs + RC32_TEB_SEH, reg);
   c->r[4] = (cx - 64) & ~15u;
-  uint32_t a[4] = {rec, node, cx, 0};
+  st32(reg + 8, 0);
+  // reg + 8: the dispatcher's word, which msvcr100's _unwind_handler4 writes where one unwinding meets another
+  uint32_t a[4] = {rec, node, cx, reg + 8};
   uint32_t r = rc32_call(c, handler, a, 4, (uint32_t)c->r[1], (uint32_t)c->r[2], 0);
   st32(c->fs + RC32_TEB_SEH, ld32(reg));
   return r;

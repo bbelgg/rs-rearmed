@@ -562,8 +562,8 @@ the one into Learn a Song.
   released; where the functions below are).
 
 **Native strings, numbers and calendar** (`win-x86/shims/win32_crt*.c`, not released; on by default on Linux). The game
-imports 220 names from msvcr100. 129 of them now run this project's code: the 33 above, five more of the formatting's,
-the heap's 12 (below), and these 79, which work on their arguments alone.
+imports 220 names from msvcr100. 147 of them now run this project's code: the 33 above, five more of the formatting's,
+the heap's 12 and the exceptions' 18 (below), and these 79, which work on their arguments alone.
 
 | File | Functions |
 |---|---|
@@ -583,13 +583,13 @@ the heap's 12 (below), and these 79, which work on their arguments alone.
   the result, `errno` or the memory written.
 - **On the Mac, iPhone and iPad they are off** until somebody has run them there. `LP_NATIVE_CRT=1` turns them on.
 
-msvcr100 is still translated: of the 220 names, 91 are its own. They share state with the rest of it:
+msvcr100 is still translated: of the 220 names, 73 are its own. They share state with the rest of it:
 
 | Left to msvcr100 | Names | What native ones would take |
 |---|---|---|
 | files by handle (`FILE`: `fopen` to `printf`) | 27 | the whole of stdio at once, as msvcp100's file streams use it too |
 | files by name (`_stat64`, `_mkdir`, `rename`) | 8 | Windows' error codes made into `errno` and `_doserrno` |
-| exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
+| what ends the program (`terminate`, `_purecall`, `_invoke_watson`) | 3 | its message boxes and handlers |
 | the start, the exit lists, threads, locks | 23 | the CRT's start-up and its data for each thread |
 | the locale, `errno`, the environment, `strerror`, the rest | 12 | little each, and nothing gained while the rest stays |
 
@@ -603,6 +603,23 @@ msvcr100 is still translated: of the 220 names, 91 are its own. They share state
   `errno` or throws.
 - `heap_probe` checks them against the translated exports, block by block and on several threads.
 - `LP_NATIVE_HEAP=0` turns them off. On the Mac, iPhone and iPad they are off until somebody has played with them there.
+
+**Native exceptions and types** (`win-x86/shims/win32_crteh.c`, not released). Throwing, the handler of a frame with a
+`try` or a destructor, `__except` and `__finally`, `setjmp` and `longjmp`, `std::exception`'s own functions, `type_info`'s
+and `dynamic_cast` are this project's code: 18 of msvcr100's names. The tables they read are the compiler's, in the game's
+image. The dispatcher under them, Windows' own part, is the recompiler's (`runtime/rc32_seh.c`).
+
+- **They answer as Microsoft's do, over Wine's pair too.** Wine's differ where a caught exception is thrown again up to an
+  `__except` (Wine destroys the object twice), in what `uncaught_exception` says during a structured exception, and in
+  `dynamic_cast` (Wine finds a hidden base, and the first of several).
+- **Frames of both kinds mix**: msvcp100's handlers call these functions, msvcr100's own few frames still use its own.
+  Both keep what a `throw;` needs in the guest's memory.
+- **What still goes to the translated export**: a `dynamic_cast` of a reference that fails (it throws `std::bad_cast`), a
+  type's name the first time it is asked for, and `_XcptFilter` for what `signal` knows. `terminate`, `abort`,
+  `_purecall` and `_invoke_watson`, which end the program, are msvcr100's.
+- `pair.py` compares them, by some 190 lines that a test program says and five ways to end it. `LP_NATIVE_EH=0` turns
+  them off, and `=check` runs msvcr100's casts and comparisons of types beside them. On the Mac, iPhone and iPad they are
+  off until somebody has played with them there.
 
 **Native encryption** (`win-x86/shims/win32_crypto.c`, on Linux, not released). The game asks three things of its
 Crypto++, and nothing else of the game reaches that library: a song's file decrypted (AES-CTR), an archive's table

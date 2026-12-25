@@ -151,6 +151,7 @@ int w32_crtheap_register(void);  // malloc, new, _aligned_malloc and their like 
 // _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf, _scprintf (win32_crtfmt.c), with msvcr100's translated tree for
 // what they leave to the CRT; LP_NATIVE_FMT=0 leaves them out
 int w32_crtfmt_register(const rc32_module *msvcr100);
+int w32_crteh_register(void);    // C++ exceptions, __except, setjmp, dynamic_cast (win32_crteh.c); LP_NATIVE_EH=0 leaves them out
 // strings, characters, numbers from text, the calendar, sorting (win32_crt.c and win32_crtstr.c, num, time, misc);
 // LP_NATIVE_CRT=0 leaves them out, =check runs both and compares
 int w32_crt_register(const rc32_module *msvcr100);

@@ -45,11 +45,18 @@ SOURCES = [os.path.join(RUNTIME, f + ".c") for f in (
                *([] if MAC else ["rc_folder"]))] + \
           [os.path.join(SHIMS, "win32_%s.c" % f) for f in (
                "dispatch", "kernel32", "kfile", "ksync", "ntdll", "user32", "misc", "guestobj", "heap", "heap_old", "crtmath",
-               "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc")]
+               "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc", "crteh")]
 # the translated C's flags, as in every build of it (gen_image.py, write_ninja): x86's order of memory accesses among them
 TRANSLATED = ["-O2", "-w", "-fPIE", "-fno-strict-aliasing", "-ffp-contract=off", "-DRC_MO_TSO"]
 LIMIT = 300      # seconds that a run may take
 NO_CXX = ("heap", "files", "texts", "program", "names of several functions", "the end")    # the sections without the cases
+
+NATIVE = ("C++ exceptions", "structured exceptions", "C++ exceptions, more", "casts, more")
+
+# pair_cases_eh.h, ends: how the probe ended, what it said, and what the Windows layer was told
+ABORT = {"ms": (-11, "", ["UnhandledExceptionFilter: exception 0x40000015"]), "wine": (3, "", [])}
+ENDS = {1: ABORT, 2: (-6, "", ["unhandled exception 0xe06d7363"]), 3: ABORT, 4: ABORT,
+        5: (0, "a jump out of a destructor 11, uncaught 0", [])}
 
 
 def fail(what):
@@ -136,7 +143,7 @@ def build(folder, out, built=None):
             modules.append(src[:-2] + ".o")
             jobs.append((src, src[:-2] + ".o", [*TRANSLATED, "-I" + c]))
     own = []
-    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c")] + \
+    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c")] + \
             ([] if MAC else [os.path.join(COMPAT, "compat.c")]):
         own.append(os.path.join(out, "obj", os.path.basename(src)[:-2] + ".o"))
         flags = ["-O1", "-g", "-w", *(first if "compat.c" not in src else [])]
@@ -238,11 +245,13 @@ def main():
     if not dll:
         wanted = {k: v for k, v in wanted.items() if k[3:] in NO_CXX}
         print("the C++ cases were not run: " + why)
+    # what the native functions make themselves they make as Microsoft's do, over Wine's pair too
+    as_ms = {k: v for k, v in answers("ms").items() if k[3:] in NATIVE and k in wanted}
     bad = 0
     for native in ([], ["-native"]):
         what = "with the native functions" if native else "alone"
         code, text, log = start([probe, folder, *([dll] if dll else []), *native], os.path.join(out, "said" + "".join(native)))
-        bad += compare(sections(text), wanted, what)
+        bad += compare(sections(text), {**wanted, **as_ms} if native else wanted, what)
         if code:
             bad += 1
             print("%s, it ended with %d:\n%s" % (what, code, "".join(log.splitlines(True)[-20:])))
@@ -251,6 +260,16 @@ def main():
     if code in (0, 2) or not re.search(r"MessageBox.*R6025", log, re.S):
         bad += 1
         print("a pure virtual call: no message box with R6025, or no end (%d):\n%s" % (code, log[-2000:]))
+    # an exception that nothing may take: the end that Microsoft's pair makes of it, native over either pair. (Wine's alone
+    # lets some of them go by)
+    for k in range(1, 6) if dll else ():
+        for native in ([], ["-native"]):
+            code, text, log = start([probe, folder, dll, "-ends", str(k), *native], os.path.join(out, "ends"))
+            said = (code, text.strip(), re.findall(r"unhandled exception 0x\w+|UnhandledExceptionFilter: exception 0x\w+", log))
+            want = ENDS[k] if type(ENDS[k]) is tuple else ENDS[k][args.pair]
+            if said != want and (native or args.pair == "ms"):
+                bad += 1
+                print("the end %d, %s: %r, not %r" % (k, "native" if native else "alone", said, want))
     n = sum(len(v) for v in wanted.values())
     print("pair.py: %s" % ("%d parts differ" % bad if bad else "%d lines, twice: as Microsoft's pair, but for what is known" % n
                            if args.pair == "wine" else "%d lines, twice: as recorded" % n))

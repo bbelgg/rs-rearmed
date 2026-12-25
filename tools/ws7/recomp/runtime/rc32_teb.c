@@ -159,10 +159,10 @@ uint32_t rc32_call(rc_ctx *c, uint32_t g, const uint32_t *args, int nargs, uint3
   c->r[1] = ecx;
   c->r[2] = edx;
   rc_fn f = rc32_lookup(g);
-  if (!f) rc32_no_function(c, "rc32_call: no translated function", g);
   uint32_t ret_to = c->ret_to;  // guest code above is waiting for its own (an import called it, RtlUnwind)
   c->ret_to = 0;
-  f(c);
+  if (f) f(c);
+  else rc32_icall(c, g);  // a host function's cell (win32_crteh.c has one as a handler), or it says that there is none
   if (c->ret_to != RET_SENTINEL) rc_fail("rc32_call: the guest returned to another address", c->ret_to);
   c->ret_to = ret_to;
   c->r[4] = esp;

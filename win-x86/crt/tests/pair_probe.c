@@ -4,12 +4,13 @@
 //
 //   pair_probe CRT [cases.dll] [-native]
 //   pair_probe CRT -purecall
+//   pair_probe CRT cases.dll [-native] -ends 1..5 | -bench
 //
 // CRT: a folder with msvcr100.dll and msvcp100.dll, the ones whose translations are linked in; with lp-crt.o the two that
 // are in it are taken (win-x86/crt/wine/lp_crt.c), as in the game. cases.dll: the C++ cases
 // (pair_cases.cpp), when their translation is. -native: the native functions on top, as in the game. They mustn't change a
 // line, and heap_probe.c has blocks go back and forth between them and the pair's own. -purecall: a call of a pure virtual
-// function, which ends a program with a message box.
+// function, which ends a program with a message box. -ends: an exception that ends it (pair_cases_eh.h, ends).
 //
 // A section starts with "== its name". What is asked for is in the export lists of Wine's pair, so that the pair that is
 // tested is the one that is packed.
@@ -22,6 +23,7 @@
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "audio/audio.h"
@@ -36,6 +38,7 @@ extern rc32_module cases_rc32_mod;
 
 // --- what the runtimes don't ask of the Windows layer -----------------------------------------------------------------
 int crt_heap_probe(rc_ctx *c, int verbose, int bench);  // heap_probe.c
+int crt_eh_probe(rc_ctx *c);                            // eh_probe.c
 int lp_frame_on, lp_frame_calls;
 void lp_frame_event(int kind, uint64_t ns, uint64_t amount) {}
 void lp_frame_call(const char *name, uint64_t ns) {}
@@ -451,29 +454,29 @@ static void cxx(int k) {
   uint32_t a = (uint32_t)k;
   w32_guest_call(C, rc32_image_export(cases, "pair_cases"), W32_CDECL, 0, &a, 1, 0);
 }
-// Every kind of C++ work on six threads at once: each has the answer it had alone
-static int alone[6], wrong;
+// Every kind of C++ work on eight threads at once: each has the answer it had alone
+static int alone[8], wrong;
 static int work(rc_ctx *c, uint32_t k) {
   return (int)w32_guest_call(c, rc32_image_export(cases, "pair_work"), W32_CDECL, 0, &k, 1, 0);
 }
 static void *worker(void *arg) {
   rc_ctx *c = rc32_thread_ctx();
   for (uint32_t k = 0; k < 60; k++) {
-    uint32_t w = (k + (uint32_t)(uintptr_t)arg * 5) % 6;
+    uint32_t w = (k + (uint32_t)(uintptr_t)arg * 5) % 8;
     if (work(c, w) != alone[w]) __atomic_fetch_add(&wrong, 1, __ATOMIC_RELAXED);
   }
   rc32_thread_end();
   return 0;
 }
 static void at_once(void) {
-  pthread_t t[6];
+  pthread_t t[8];
   pthread_attr_t at;
   pthread_attr_init(&at);
   pthread_attr_setstacksize(&at, 16 << 20);
-  for (uint32_t k = 0; k < 6; k++) alone[k] = work(C, k);
-  for (uintptr_t k = 0; k < 6; k++) pthread_create(&t[k], &at, worker, (void *)k);
-  for (int k = 0; k < 6; k++) pthread_join(t[k], 0);
-  say("six threads of C++ at once: %d of 360 answers wrong\n", wrong);
+  for (uint32_t k = 0; k < 8; k++) alone[k] = work(C, k);
+  for (uintptr_t k = 0; k < 8; k++) pthread_create(&t[k], &at, worker, (void *)k);
+  for (int k = 0; k < 8; k++) pthread_join(t[k], 0);
+  say("eight threads of C++ at once: %d of 480 answers wrong\n", wrong);
 }
 #endif
 
@@ -511,10 +514,12 @@ static rc32_image *pair_add(rc32_module *m, const char *dir, const char *dll) {
 
 int main(int argc, char **argv) {
   const char *dir = 0, *cases_dll = 0;
-  int native = 0, heap_fns = 0, purecall = 0;
+  int native = 0, heap_fns = 0, purecall = 0, ends = 0, bench = 0, eh_fns = 0;
   for (int k = 1; k < argc; k++) {
     if (!strcmp(argv[k], "-native")) native = 1;
     else if (!strcmp(argv[k], "-purecall")) purecall = 1;
+    else if (!strcmp(argv[k], "-bench")) bench = 1;
+    else if (!strcmp(argv[k], "-ends") && k + 1 < argc) ends = atoi(argv[++k]);
     else if (!dir) dir = argv[k];
     else cases_dll = argv[k];
   }
@@ -541,9 +546,9 @@ int main(int argc, char **argv) {
     setenv("LP_NATIVE_HEAP", "1", 0);
     setenv("LP_NATIVE_CRT", "1", 0);
     heap_fns = w32_crtheap_register();
-    fprintf(stderr, "pair_probe: native: %d math, %d memory, %d formatting, %d strings and numbers, %d heap\n",
+    fprintf(stderr, "pair_probe: native: %d math, %d memory, %d formatting, %d strings and numbers, %d heap, %d exceptions\n",
             w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod),
-            w32_crt_register(&msvcr100_rc32_mod), heap_fns);
+            w32_crt_register(&msvcr100_rc32_mod), heap_fns, eh_fns = w32_crteh_register());
   }
   if (rc32_images_bind()) return 2;
   crt = rc32_image_base("msvcr100.dll");
@@ -557,6 +562,34 @@ int main(int argc, char **argv) {
     call("_purecall", 0);
     return 2;
   }
+#ifdef WITH_CASES
+  if (bench && cases_dll) {  // each kind of work of pair_cases.cpp, ns a round
+    static const struct { int k, rounds; const char *what; } w[] = {
+        {0, 200, "a throw and its catch"}, {1, 200, "a throw of an object, a destructor, a catch by its base"},
+        {6, 260, "a throw up a frame, and again"}, {2, 2000, "a cast across"}, {7, 2000, "a cast in a larger class"}};
+    cases = rc32_image_base("cases.dll");
+    for (int i = 0; i < 5; i++) {
+      double best = 1e18;
+      for (int k = 0; k < 40; k++) {
+        struct timespec a, b;
+        clock_gettime(CLOCK_MONOTONIC, &a), work(C, w[i].k), clock_gettime(CLOCK_MONOTONIC, &b);
+        double ns = ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / w[i].rounds;
+        if (ns < best) best = ns;
+      }
+      say("%s: %.0f ns\n", w[i].what, best);
+    }
+    snprintf(p, sizeof p, "rm -rf '%s'", root);
+    return system(p) != 0;
+  }
+  if (ends && cases_dll) {
+    snprintf(p, sizeof p, "rm -rf '%s'", root);
+    if (system(p)) return 2;
+    cases = rc32_image_base("cases.dll");
+    call("__set_app_type", 1, 2);
+    cxx(10 + ends);
+    return 0;
+  }
+#endif
   static const struct { const char *name; void (*run)(void); } sections[] = {
       {"heap", heap}, {"files", files}, {"texts", texts}, {"program", program}, {"names of several functions", merged}};
   for (int k = 0; k < 5; k++) {
@@ -566,17 +599,25 @@ int main(int argc, char **argv) {
 #ifdef WITH_CASES
   if (cases_dll) {
     static const char *const names[] = {"C++ exceptions", "structured exceptions", "types", "streams, written",
-                                        "streams, read", "streams that throw", "C++, the rest"};
+                                        "streams, read", "streams that throw", "C++, the rest", "C++ exceptions, more",
+                                        "casts, more"};
     cases = rc32_image_base("cases.dll");
-    for (int k = 0; k < 7; k++) {
+    for (int k = 0; k < 9; k++) {
       say("== %s\n", names[k]);
       cxx(k);
     }
+    // (Microsoft's, translated and alone, stops there: known by its longer list of exports)
+    say("== casts that are refused\n");
+    if (rc32_image_export(crt, "??_7exception@std@@6B@")) say("  left out\n");
+    else cxx(9);
+    say("== streams whose buffer throws\n");
+    cxx(10);
     say("== threads\n");
     at_once();
   }
 #endif
   if (heap_fns) missing += crt_heap_probe(C, 1, 0);
+  if (eh_fns) missing += crt_eh_probe(C);
   say("== the end\n");
   snprintf(p, sizeof p, "rm -rf '%s'", root);
   if (system(p)) return 2;

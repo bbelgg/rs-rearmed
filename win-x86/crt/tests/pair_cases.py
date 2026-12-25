@@ -34,7 +34,7 @@ def as_visual_cxx(text):
     frames, and where a catch or an __except block goes on, by these pushes (xlat/x86_32.py: cxx_scopes, seh_scopes)."""
     handlers = len(re.findall(r"\$\"?___ehhandler\$", text))
     text, a = re.subn(r"\tmovl\t(\$\"?___ehhandler\$\S+), (\S*\(%e\w\w\))", r"\tpushl\t\1\n\tpopl\t\2", text)
-    text, b = re.subn(r"\tmovl\t(\$\S*L__ehtable\$\S+), (%e[bcd]x)\n(?=\tmovl\t___security_cookie)",
+    text, b = re.subn(r"\tmovl\t(\$\S*L__ehtable\$\S+), (%e[abcd]x)\n(?=\tmovl\t___security_cookie)",
                       r"\tpushl\t$-2\n\tpushl\t\1\n\tpushl\t$__except_handler4\n\tleal\t4(%esp), %esp\n\tpopl\t\2\n"
                       r"\tleal\t4(%esp), %esp\n", text)
     if not a or a != handlers or b != text.count("$__except_handler4, "):

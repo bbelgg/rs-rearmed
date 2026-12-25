@@ -767,11 +767,13 @@ static void rest() {
       a.what() != other, c.what() != ours);
 }
 
+#include "pair_cases_eh.h"
+
 // --- what the probe calls ---------------------------------------------------------------------------------------------
 // a constant answer for each kind of work, to run on several threads at once
 NOINLINE static int work(int k) {
   int r = 0;
-  switch (k % 6) {
+  switch (k % 8) {
     case 0:
       for (int n = 0; n < 200; n++)
         try { throw n; } catch (int v) { r += v; }
@@ -795,6 +797,11 @@ NOINLINE static int work(int k) {
     case 5:
       for (int n = 0; n < 5000; n++) { char *p = new char[24 + (n & 255)]; p[0] = 1; r += p[0]; delete[] p; }
       break;
+    case 6:
+      for (int n = 0; n < 20; n++)
+        try { up_again(12, n % 5); } catch (Counted &o) { r += o.v; }
+      break;
+    case 7: r = casting(500); break;
   }
   return r;
 }
@@ -808,6 +815,11 @@ extern "C" __declspec(dllexport) void __cdecl pair_cases(int k) {
     case 4: take_from_streams(); break;
     case 5: streams_that_throw(); break;
     case 6: rest(); break;
+    case 7: more_exceptions(); break;
+    case 8: more_casts(); break;
+    case 9: refused(); break;
+    case 10: throwing_buffers(); break;
+    case 11: case 12: case 13: case 14: case 15: ends(k - 11); break;
   }
 }
 extern "C" int __stdcall start(void *, unsigned long, void *) { return 1; }

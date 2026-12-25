@@ -527,8 +527,335 @@ wine:   read: "eofbit is set"
   new: "bad allocation" .?AVbad_alloc@std@@ after 2
   a handler left 0
   "Unknown exception" "one" "one" "a text of ours" "a text of ours", copied 1 0
+== C++ exceptions, more
+kind 0
+  const Top * 4
+  const void *const & 0
+  none of the values
+  neither
+kind 1
+  Top * 0
+  Left *& 0
+  none of the values
+  neither
+kind 2
+  Top * 4
+  Left *& 1
+  none of the values
+  neither
+kind 3
+  int * 5
+  int *const & 5
+  volatile int * 5
+  neither
+kind 4
+  const void * 1
+  const void *const & 1
+  none of the values
+  neither
+kind 5
+  none of the pointers
+  RightOf & 13
+  LeftOf 1 11
+  neither
+kind 6
+  void * 0
+  const void *const & 0
+  none of the values
+  neither
+kind 7
+  none of the pointers
+  none of the references, uncaught 0
+  Hidden 1
+  neither
+kind 8
+  none of the pointers
+  exception & "a far one" .?AUFar@@
+  Error 21 "an error of ours"
+  Far, not named
+kind 9
+  Pad * 7
+  const void *const & 0
+  none of the values
+  neither
+kind 10
+  none of the pointers
+  Counted & 30, 1 alive
+  Counted 1030, 2 alive
+  Virtual 1030 60, 2 alive
+kind 11
+  none of the pointers
+  Counted & 31, 1 alive
+  Pad 6
+  Below 1031 62 6, 2 alive
+kind 12
+  none of the pointers
+  none of the references, uncaught 0
+  Colour 3
+  neither
+kind 13
+  none of the pointers
+  none of the references, uncaught 0
+  char 99
+  neither
+kind 14
+  none of the pointers
+  unsigned long long 5
+  unsigned long long 5
+  neither
+kind 15
+  none of the pointers
+  float 15
+  float 15
+  neither
+kind 16
+  none of the pointers
+  none of the references, uncaught 0
+  a function 1
+  neither
+kind 17
+  void * 1
+  const void *const & 1
+  none of the values
+  neither
+kind 18
+  none of the pointers
+  none of the references, uncaught 0
+  volatile int * 5
+  neither
+kind 19
+  none of the pointers
+  none of the references, uncaught 0
+  bool 1
+  neither
+kind 20
+  none of the pointers
+  exception & "Unknown exception" .?AVexception@std@@
+  exception "Unknown exception"
+  neither
+ms:   by reference alone 77
+wine:   by value 77
+  thrown by another DLL 78
+states 1000000 0
+catches in catches
+  the first is 50
+  the second is -60
+  the third is 70
+  the second again -60
+  the first again 51, 1 alive
+  the same object 1
+  asked at the end of 1: uncaught 1
+  still the same object 1
+  and once more 51, 1 alive
+  after it 0 alive
+up 30 frames, a new one every 0: 530, 1 alive
+up 30 frames, a new one every 1: 530, 1 alive
+up 30 frames, a new one every 2: 530, 1 alive
+up 30 frames, a new one every 3: 530, 1 alive
+a handler left in way 0: 1104, 0 alive
+a handler left in way 1: 1100, 0 alive
+a handler left in way 2: 2090, 0 alive
+a handler left in way 3: 2150, 0 alive
+a handler left in way 4: 103, 0 alive
+a handler left in way 5: 2210, 0 alive
+  part 1 made
+  part 2 made
+  part 2 gone
+  part 1 gone
+  a part threw 83, 0 alive
+  part 1 made
+  part 2 made
+  part 4 made
+  the whole gone
+  part 4 gone
+  part 2 gone
+  part 1 gone
+  the end of the block
+  beside it unwound, uncaught 1
+  thrown by a destructor 90, 1 alive
+  by one in a handler 91, 1 alive
+  by none while unwinding 6, 0 alive
+  a destructor's own: before 0, in a handler 0, after 0
+  a destructor's own: before 1, in a handler 1, after 1
+  the one that passed 5, 1 alive
+  a destructor's own: before 0, in a handler 0, after 0
+  0 alive
+  over a __finally unwound, uncaught 1
+through a __finally 146, 0 alive
+  over a __finally unwound, uncaught 1
+through a __finally 145, 0 alive
+  over a __finally unwound, uncaught 1
+through a __finally 145, 0 alive
+  over a __finally unwound, uncaught 0
+through a __finally 123, 0 alive
+a filter and a __finally with C++ in them 12, 0 alive
+  asked about 0xe0005001
+  the __finally raises
+  asked about 0xe0005002
+another exception in a __finally 2
+another in an __except block 1230
+a __except takes the object, 0 0 0 alive
+ms: and one thrown again, 0 alive, 0 after it
+wine: and one thrown again, -1 alive, 0 after it
+  filter 1: 0xe0001001 with 2, 0x55
+  finally, abnormal 1
+  the inner handler: 0xe0001001
+  filter 1: 0xe0001002 with 2, 0x55
+  filter 2: 0xe0001002 with 2, 0x55
+  finally, abnormal 1
+  the outer handler
+ms: structured ones in a handler 1680, 0 alive
+ms: a jump 20, 0 alive, uncaught 0
+ms: a jump 41, 0 alive, uncaught 0
+wine: structured ones in a handler 1680, -1 alive
+wine: a jump 20, -1 alive, uncaught 0
+wine: a jump 41, -1 alive, uncaught 0
+  a __finally jumped over, abnormal 1
+ms: a jump 9, 0 alive, uncaught 0
+wine: a jump 9, -1 alive, uncaught 0
+a jump that tells the frame 30756
+texts "Unknown exception" "Unknown exception" "Unknown exception" "" ""
+== casts, more
+ms:   R0: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R1 by R0: -1 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R1: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R0: 0 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R1 by R0: 0 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R1: 0 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+  R3 by R1's R0: 0 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R3 by R2's R0: 12 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R3 by R2: -1 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R3 by R2's R0: 0 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R3 by R2: 0 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+  V3 by R0: 28 -1 -1 -1, 0 12 0 -1, -1 -1 -1, -1 -1 -1
+  V3 by V2: 28 -1 -1 -1, 0 12 0 -1, -1 -1 -1, -1 -1 -1
+  V3: 28 -1 -1 -1, 0 12 0 -1, -1 -1 -1, -1 -1 -1
+  V4 by the shared R0: 44 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+ms:   V4 by R1's R0: 28 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+ms:   V4 by V1: -1 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+ms:   P1 by its hidden R1: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P1 by the R0 in it: -1 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P1: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P2 by V1: -1 -1 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+ms:   P2 by P1: -1 -1 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+ms:   P2 by the hidden R1: -1 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P2 by the R0 in P1: 0 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P2 by the shared R0: 32 -1 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+ms:   P3 by the R0 in P1: 12 12 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P3 by the R1 in P1: -1 12 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P3 by the hidden V2: -1 -1 -1 -1, -1 0 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P3 by P1: -1 -1 -1 -1, -1 -1 -1 -1, 12 -1 0, -1 -1 -1
+ms:   P3 by the R0 of V2: 32 -1 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+ms:   Q1 by R3: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+ms:   Q1 by V2: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+ms:   Q1 by the shared R0: 60 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+ms:   Q2 by Alone: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, 60 -1 -1
+ms:   Q2 by Q1: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 0
+ms:   Q2 by R2: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 0
+ms:   Alone: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   V4 by R1's R0: 44 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+wine:   V4 by V1: 44 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+wine:   P1 by its hidden R1: 0 0 -1 -1, -1 -1 -1 -1, 0 -1 -1, -1 -1 -1
+wine:   P1 by the R0 in it: 0 0 -1 -1, -1 -1 -1 -1, 0 -1 -1, -1 -1 -1
+wine:   P1: 0 0 -1 -1, -1 -1 -1 -1, 0 -1 -1, -1 -1 -1
+wine:   P2 by V1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by P1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by the hidden R1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by the R0 in P1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by the shared R0: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P3 by the R0 in P1: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by the R1 in P1: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by the hidden V2: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by P1: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by the R0 of V2: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   Q1 by R3: 0 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+wine:   Q1 by V2: 0 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+wine:   Q1 by the shared R0: 0 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+wine:   Q2 by Alone: 0 0 12 0, 28 40 28 -1, -1 -1 -1, 60 0 0
+wine:   Q2 by Q1: 0 0 12 0, 28 40 28 -1, -1 -1 -1, 60 0 0
+wine:   Q2 by R2: 0 0 12 0, 28 40 28 -1, -1 -1 -1, 60 0 0
+wine:   Alone: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, 0 -1 -1
+  nothing: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   N1 by R1: 0 0 -1 -1, 0 -1 -1 -1
+ms:   N1 by Alone: -1 -1 -1 12, -1 -1 -1 -1
+ms:   N1: 0 0 -1 -1, 0 -1 -1 -1
+ms:   N2 by R2: -1 0 24 -1, 0 0 -1 -1
+ms:   N2 by R1: -1 0 24 -1, 0 0 -1 -1
+ms:   N2 by Alone: -1 -1 -1 12, -1 -1 -1 -1
+ms:   N2 by R2's R0: 24 0 24 -1, 0 0 -1 -1
+ms:   N3 by Pad: -1 -1 -1 -1, -1 -1 0 40
+ms:   N3 by N2: -1 -1 -1 -1, -1 0 -1 -1
+ms:   N3 by R2: -1 -1 24 -1, -1 0 -1 -1
+ms:   N3 by Alone: -1 -1 -1 12, -1 -1 -1 -1
+ms:   N3 by R1's R0: 0 0 -1 -1, 0 0 -1 -1
+ms:   N3: -1 -1 -1 -1, -1 -1 0 40
+wine:   N1 by R1: 0 0 -1 12, 0 -1 -1 -1
+wine:   N1 by Alone: 0 0 -1 12, 0 -1 -1 -1
+wine:   N1: 0 0 -1 12, 0 -1 -1 -1
+wine:   N2 by R2: 0 0 24 12, 0 0 -1 -1
+wine:   N2 by R1: 0 0 24 12, 0 0 -1 -1
+wine:   N2 by Alone: 0 0 24 12, 0 0 -1 -1
+wine:   N2 by R2's R0: 0 0 24 12, 0 0 -1 -1
+wine:   N3 by Pad: 0 0 24 12, 0 0 0 40
+wine:   N3 by N2: 0 0 24 12, 0 0 0 40
+wine:   N3 by R2: 0 0 24 12, 0 0 0 40
+wine:   N3 by Alone: 0 0 24 12, 0 0 0 40
+wine:   N3 by R1's R0: 0 0 24 12, 0 0 0 40
+wine:   N3: 0 0 24 12, 0 0 0 40
+  with the table in the shared base 1 1 1 0
+  a type of another DLL's 1 1
+  by reference 1
+== casts that are refused
+ms:   left out
+wine:   "Bad dynamic_cast!" .?AVbad_cast@std@@
+wine:   0
+wine:   "Bad dynamic_cast!" .?AVbad_cast@std@@
+wine:   0
+== streams whose buffer throws
+  throws at 0, room 0
+ms:   0: no exception, state 4
+wine:   0: Counted 49, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: no exception, state 6
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 7, room 0
+ms:   0: Counted 49, state 4, 1 alive
+wine:   0: Counted 49, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: Error 66, state 4
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 0, room 2
+ms:   0: no exception, state 4
+wine:   0: Counted 51, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: no exception, state 6
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 7, room 2
+ms:   0: Counted 51, state 4, 1 alive
+wine:   0: Counted 51, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: Error 66, state 4
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 0, room 4
+ms:   0: no exception, state 4
+wine:   0: Counted 53, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: no exception, state 6
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 7, room 4
+ms:   0: Counted 53, state 4, 1 alive
+wine:   0: Counted 53, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: Error 66, state 4
+wine:   2: Error 66, state 0
+  3: int 67, state 0
 == threads
-six threads of C++ at once: 0 of 360 answers wrong
+eight threads of C++ at once: 0 of 480 answers wrong
 == the end
 a function of the exit list
 _cexit came back

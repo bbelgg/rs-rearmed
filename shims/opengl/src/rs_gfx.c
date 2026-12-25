@@ -22,6 +22,7 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -85,6 +86,10 @@ static const rs_core_gfx *core(void) {
     return b == RS_GFX_METAL ? &metal_core : NULL;
 }
 
+#ifdef __linux__
+int rs_gl_ctx_any(void);  // rsgl.c: a context has been made, so the backend stays
+#endif
+
 static const char kSystemGL[] = "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL";
 
 // --- The render API for mods (rs_render.h) ---------------------------------------------
@@ -122,6 +127,7 @@ RS_EXPORT int rs_render_api_version(void) {
     const rs_core_gfx *m = core();
     return (m ? m->render_match != NULL : gl_render_get() != NULL) ? RS_RENDER_API_VERSION : 0;
 }
+#ifndef __linux__
 RS_EXPORT rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
     const rs_core_gfx *m = core();
     const gl_render_api *gl = gl_render_get();
@@ -138,6 +144,94 @@ RS_EXPORT int rs_render_hide(rs_tex_rule *rule, int on) {
     const gl_render_api *gl = gl_render_get();
     return m && m->render_hide ? m->render_hide(rule, on) : gl ? gl->hide(rule, on) : -1;
 }
+#else
+// A mod takes its rules in its constructor, and the renderer can still change after that (rs_gfx_select: Learn & Play's
+// setting, read later; a window Vulkan can't have). So the handle a mod has is ours. It knows the rule in the renderer
+// that draws, and what the mod gave it last, which goes along to another renderer. Once a context of rs_gfx.h's is made
+// the renderer stays, and no copy of the pixels is kept (the Mac game's OpenGL window is SDL's: there the last one is).
+enum { MAX_RULES = 64 };  // as each renderer has
+struct rs_tex_rule {
+    int w, h;
+    uint64_t hash;
+    gl_render_api api;  // the renderer the rule is in,
+    rs_tex_rule *in;    // and its own there
+    int given, new_w, new_h, hide;
+    void *rgba;
+};
+static rs_tex_rule g_rules[MAX_RULES];
+static int g_nrules;
+static pthread_mutex_t g_rules_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static gl_render_api render_api(void) {
+    const rs_core_gfx *m = core();
+    const gl_render_api *gl = gl_render_get();
+    return m ? (gl_render_api){m->render_match, m->render_replace, m->render_hide} : gl ? *gl : (gl_render_api){0};
+}
+
+RS_EXPORT rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
+    rs_tex_rule *r = NULL;
+    pthread_mutex_lock(&g_rules_mu);
+    for (int i = 0; i < g_nrules && !r; i++)
+        if (g_rules[i].w == w && g_rules[i].h == h && g_rules[i].hash == hash)
+            r = &g_rules[i];
+    if (!r && g_nrules < MAX_RULES) {
+        gl_render_api api = render_api();
+        rs_tex_rule *in = api.match ? api.match(w, h, hash) : NULL;
+        if (in) {
+            r = &g_rules[g_nrules++];
+            *r = (rs_tex_rule){.w = w, .h = h, .hash = hash, .api = api, .in = in};
+        }
+    }
+    pthread_mutex_unlock(&g_rules_mu);
+    return r;
+}
+
+RS_EXPORT int rs_render_replace(rs_tex_rule *r, int w, int h, const void *rgba) {
+    if (!r)
+        return -1;
+    pthread_mutex_lock(&g_rules_mu);
+    int bad = r->in ? r->api.replace(r->in, w, h, rgba) : -1;
+    if (!bad) {
+        free(r->rgba);
+        r->rgba = NULL;
+        r->given = 0;
+        size_t n = (size_t)w * (size_t)h * 4;
+        if (rgba && !rs_gl_ctx_any() && (r->rgba = malloc(n))) {
+            memcpy(r->rgba, rgba, n);
+            r->given = 1, r->new_w = w, r->new_h = h;
+        }
+    }
+    pthread_mutex_unlock(&g_rules_mu);
+    return bad;
+}
+
+RS_EXPORT int rs_render_hide(rs_tex_rule *r, int on) {
+    if (!r)
+        return -1;
+    pthread_mutex_lock(&g_rules_mu);
+    int bad = r->in ? r->api.hide(r->in, on) : -1;
+    if (!bad)
+        r->hide = on != 0;
+    pthread_mutex_unlock(&g_rules_mu);
+    return bad;
+}
+
+// The backend has changed (rs_gfx_select): the mods' rules go to the one that draws now.
+void rs_render_moved(void) {
+    pthread_mutex_lock(&g_rules_mu);
+    gl_render_api api = render_api();
+    for (int i = 0; i < g_nrules; i++) {
+        rs_tex_rule *r = &g_rules[i];
+        r->api = api;
+        r->in = api.match ? api.match(r->w, r->h, r->hash) : NULL;
+        if (!r->in)
+            continue;
+        api.replace(r->in, r->new_w, r->new_h, r->given ? r->rgba : NULL);
+        api.hide(r->in, r->hide);
+    }
+    pthread_mutex_unlock(&g_rules_mu);
+}
+#endif
 RS_EXPORT uint64_t rs_render_hash(const void *data, size_t bytes) { return rs_hash(data, bytes); }
 
 // --- GL ----------------------------------------------------------------------------

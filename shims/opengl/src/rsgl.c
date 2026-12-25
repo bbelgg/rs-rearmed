@@ -452,6 +452,8 @@ static struct rs_pt_group *rs_pt_cur_group(void) {
 
 #if defined(__linux__) && !defined(RS_GL_SPY)
 static _Atomic int rs_ctx_made;  // a context has been made: the backend stays what it is (rs_gfx_select)
+int rs_gl_ctx_any(void) { return rs_ctx_made; }
+void rs_render_moved(void);  // rs_gfx.c: the mods' texture rules go along when it changes
 #endif
 
 // Called for every context created / destroyed (rs_gfx.c, nsgl_hook.m, CGL wrappers).
@@ -863,6 +865,7 @@ __attribute__((visibility("default"))) rs_gfx_backend_t rs_gfx_select(rs_gfx_bac
         rs_vk->close();
         rs_vk = NULL;
     }
+    rs_render_moved();
     return b;
 }
 #endif

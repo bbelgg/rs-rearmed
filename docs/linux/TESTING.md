@@ -298,7 +298,8 @@ What each test checks:
 - **The Vulkan renderer** (being built, not released): `make -C linux check-vulkan` (`linux/test/check_vulkan.sh`).
   - Each way back to OpenGL. `vk_poor.c` and `vk_poor_card.c` stand before the system's `libvulkan.so.1` for that. They
     hide what a poorer card lacks, give it the smallest limits and little memory, and lose it or let it hang
-    (`vk_trouble_test.c`).
+    (`vk_trouble_test.c`). `vk_select_test.c` makes a mod's texture rules before the renderer is chosen: what is drawn
+    after that has the mod's pixels.
   - The shaders kept on disk, with files that are cut off, damaged, old or in the wrong place, and a disk that is full.
   - The pipelines made before they are drawn with: none is made in play in a second run, and what happens with a damaged
     list, damaged shaders or no helper threads. `test_rs_shaders.py` of the [installer tests](#installer-tests) has the

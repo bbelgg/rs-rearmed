@@ -1088,7 +1088,9 @@ it so far.
   - Frames that come faster than the screen's rate, as with no display, aren't held by it: the program keeps the rate
     itself, as with OpenGL.
 - **The render API for mods** (note and highway colours) is the Metal core's, with the same rules and hashes
-  (`vk_render.c`).
+  (`vk_render.c`). A mod makes its rules as it loads. Learn & Play reads the Renderer setting after that, and OpenGL can
+  still take over as the window opens. So the rule a mod holds is `rs_gfx.c`'s, and goes along to the renderer that
+  draws.
 - **Not yet**: HDR.
 
 Its switches: `RS_VK_DEVICE=<part of a card's name>`; `RS_VK_FRAME_LOG=1`, a line a second in the log with the frames and

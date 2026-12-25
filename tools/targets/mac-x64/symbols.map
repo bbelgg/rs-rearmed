@@ -1863,7 +1863,7 @@ node_draw                  unsupported  not looked for: the native scene is Lear
 node_draw_sorted           unsupported  not looked for: the native scene is Learn & Play's
 scene_entries_visit        unsupported  not looked for: the native scene is Learn & Play's
 object_property            unsupported  not looked for: the native scene is Learn & Play's
-object_named_as               unsupported  not looked for: the native scene is Learn & Play's
+object_named_as            unsupported  not looked for: the native scene is Learn & Play's
 state_copy                 unsupported  not looked for: the native scene is Learn & Play's
 state_end                  unsupported  not looked for: the native scene is Learn & Play's
 object_state               unsupported  not looked for: the native scene is Learn & Play's

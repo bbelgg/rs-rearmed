@@ -673,6 +673,7 @@ static void node_noted(rc_ctx *c, uint32_t scene, uint32_t record, uint32_t node
     w32_wr32(record + RC_OFF(record_node), node);
     counted(node, 1);
   }
+  w32_fence_write();  // (the record, before the list has it; and that, before the scene says so)
   const uint32_t list = scene + RC_OFF(scene_changed_list), end = rd(list + 4);
   if (end == rd(list + 8)) {
     const uint64_t esp = c->r[4], edi = c->r[7];
@@ -685,6 +686,7 @@ static void node_noted(rc_ctx *c, uint32_t scene, uint32_t record, uint32_t node
     if (end) w32_wr32(end, record);
     w32_wr32(list + 4, rd(list + 4) + 4);
   }
+  w32_fence_write();
   *(uint8_t *)RC32_H(scene + RC_OFF(scene_has_changed)) = 1;
 }
 void RC_WFN(scene_node_new)(rc_ctx *c);

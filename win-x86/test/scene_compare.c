@@ -199,6 +199,7 @@ static uint64_t m_begin(rc_ctx *c, uint32_t self, const uint32_t *a) {
 static uint64_t m_ready(rc_ctx *c, uint32_t self, const uint32_t *a) {  // what animates a mesh, before it is drawn
   (void)c, (void)a, called(23, self, 0);
   if (!still && !dice(12)) wr(self + RC_OFF(controller_next), 0);
+  if (!still && !dice(4)) wr(rd(self + 0x3c) + RC_OFF(drawn_properties), dice(1000));  // (too late: they are handed on)
   return 0;
 }
 static uint64_t m_to_draw(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -221,6 +222,8 @@ static uint64_t m_end(rc_ctx *c, uint32_t self, const uint32_t *a) {
     else if (how == 1 && *used) --*used;
     else *(uint16_t *)RC32_H(a[1] + 4 + 2 * dice(2)) = (uint16_t[]){0x8000, 0x8010, 0x8020}[dice(3)];
   }
+  if (by_itself == 2 && !still && !dice(2))  // the mesh is drawn with other properties, or effects
+    wr(a[0] + (dice(2) ? RC_OFF(drawn_properties) : RC_OFF(object_effects)), dice(1000));
   return dice(2);
 }
 static uint64_t m_gathered(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -591,9 +594,8 @@ static const char *const other_name[OTHERS] = {"nodes told of a picture", "nodes
                                                "a mesh's modifiers ended", "a property looked for", "what has a name",
                                                "a class looked for", "entries visited", "a state copied",
                                                "a state ended", "an object's state", "a camera's planes",
-                                                   "a bone's matrix",
-                                               "a skin's bones", "shapes mixed", "a mesh drawn now", "an entry told",
-                                                   "a node kept"};
+                                               "a bone's matrix", "a skin's bones", "shapes mixed",
+                                               "a mesh drawn now", "an entry told", "a node kept"};
 static uint32_t grown;  // a list that may have gone into a block of the game's own, 0: none
 static uint32_t state_out;  // where the function has put a state, 0: it makes none
 static uint64_t other_checks[OTHERS], other_calls[OTHERS];
@@ -618,14 +620,15 @@ typedef struct { rc_fn f; uint32_t in[8], a[4]; int n, pops; } one_call;
 static void other_both(int which, rc_fn f, const uint32_t in[8], const uint32_t *a, int n, int pops, uint32_t eax,
                        uint64_t no) {
   const uint32_t all = ((scene_at - scene + 63) & ~63u) + 256, seed = rnd();
-  uint32_t r[2];
+  uint32_t r[2], held[2];  // held: how many of the engine's counted objects there are more, by its own count
   memcpy(was, RC32_H(scene), all);
   for (int s = 0; s < 2; s++) {
     if (s) memcpy(RC32_H(scene), was, all);
-    mutation = seed, ncalls = 0, given = first_given;
+    mutation = seed, ncalls = 0, given = first_given, held[s] = rd(RC_ADDR(refobjects));
     w32_native_scene.mode = s ? W32_NATIVE : W32_GAMES_OWN;
     r[s] = run(f, in, a, n, pops, KEPT, other_name[which], no) & eax;
     settle();
+    held[s] = rd(RC_ADDR(refobjects)) - held[s];
     if (s) break;
     memcpy(own, RC32_H(scene), all);
     void *x = own_calls;
@@ -635,6 +638,10 @@ static void other_both(int which, rc_fn f, const uint32_t in[8], const uint32_t 
   if (r[0] != r[1]) {
     differ(other_name[which], no);
     if (fails < 10) fprintf(stderr, "  the answer is %x, native %x\n", r[0], r[1]);
+  }
+  if (held[0] != held[1]) {
+    differ(other_name[which], no);
+    if (fails < 10) fprintf(stderr, "  %d counted objects more, native %d\n", (int)held[0], (int)held[1]);
   }
   if (ncalls != own_ncalls || memcmp(calls, own_calls, ncalls * sizeof *calls)) {
     differ(other_name[which], no);
@@ -674,8 +681,8 @@ static void modifiers_both(uint64_t no) {
   by_itself = 1;
   for (int k = 0, done = 0; k < 100 && done < 8; k++) {
     const uint32_t o = objects[below((uint32_t)nobjects)];
-    if ((rd(o) != vtable[MESH] &&
-        rd(o) != vtable[SCREEN]) || !*(uint8_t *)RC32_H(o + RC_OFF(mesh_modifiers_used))) continue;
+    if (rd(o) != vtable[MESH] && rd(o) != vtable[SCREEN]) continue;
+    if (!*(uint8_t *)RC32_H(o + RC_OFF(mesh_modifiers_used))) continue;
     if (below(20)) *(uint8_t *)RC32_H(o + RC_OFF(mesh_modifiers_running)) |= (uint8_t)rnd();
     for (int s = 0; s < 2; s++)
       *(uint16_t *)RC32_H(which + 4 + 2 * (uint32_t)s) = (uint16_t[]){0x8000, 0x8000, 0x8010, 0x8020, 0x8030,
@@ -774,13 +781,11 @@ static void entries_both(uint64_t no) {
 static void states_both(uint64_t no) {
   const uint32_t from = a_state(0), to = block(0x60), out = block(0x80), last = a_state(0);
   fill(to, 17, 2);
-  other_both(COPIED, RC_FN(state_copy), (uint32_t[8]){0, 0, 0, 0x44444444, 0, 0x55555555, 0x66666666,
-      below(30) ? to : from},
-             &from, 1, 1, ALL, no);
+  const uint32_t in[8] = {0, 0, 0, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777};
+  const uint32_t in_copy[8] = {0, 0, 0, 0x44444444, 0, 0x55555555, 0x66666666, below(30) ? to : from};
+  other_both(COPIED, RC_FN(state_copy), in_copy, &from, 1, 1, ALL, no);
   ending = last, put_back = rd(from + RC_OFF(state_properties) + 4 * below(15));
-  other_both(ENDED, RC_FN(state_end), (uint32_t[8]){0, 0, 0, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777}, &last,
-      1,
-             1, 0, no);
+  other_both(ENDED, RC_FN(state_end), in, &last, 1, 1, 0, no);
   ending = 0;
   const uint32_t above = a_state(0);
   for (int k = 0; k < 4; k++) {
@@ -793,9 +798,7 @@ static void states_both(uint64_t no) {
       if (rd(p) == property_vtable[j] && below(2))
         wr(above + RC_OFF(state_properties) + 4 * (uint32_t[]){0, 3, 8, 9, 11, 12, 5}[j], p);
     memset(RC32_H(out), 0, 0x80), state_out = out;
-    other_both(STATE, RC_FN(object_state), (uint32_t[8]){0, 0, 0, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777},
-        a, 4, 4,
-               ALL, no);
+    other_both(STATE, RC_FN(object_state), in, a, 4, 4, ALL, no);
     state_out = 0;
   }
 }
@@ -821,9 +824,17 @@ static void numbers_both(uint64_t no) {
         no);
     fill(room, 96, style);
     other_both(BONE, RC_FN(bone_matrix), (uint32_t[8]){0, out, f, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777},
-        &t, 1, 0, 0,
-               no);
+               &t, 1, 0, 0, no);
   }
+}
+// What a mesh is drawn from: two parts, each with a count of its own; how many primitives that makes is the first one's
+static void in_parts(uint32_t mesh) {
+  const uint32_t lists = block(4), list = block(12), data = block(0x30), what = block(8), parts = block(4),
+                 ranges = block(16);
+  wr(mesh + 0x100, lists), wr(mesh + 0x108, 1), wr(mesh + 0x148, below(6)), wr(lists, list);
+  wr(list, data), wr(list + 4, parts), wr(list + 8, what), wr(data + 0x18, ranges), wr(data + 0x2c, 1);
+  wr(what, rd(0x1f04e38)), wr(parts, 1);  // (the first part is the second range)
+  wr(ranges + 4, 1 + below(500)), wr(ranges + 12, 600 + below(500));
 }
 static one_call a_skin(uint32_t n, int style) {
   const uint32_t skin = block(0x320), mesh = block(0x150), stream = block(0x50), of = block(16),
@@ -831,9 +842,10 @@ static one_call a_skin(uint32_t n, int style) {
   wr(skin + RC_OFF(skin_bones), bones), wr(skin + RC_OFF(skin_bones_used), n);
   if (below(2)) wr(skin + RC_OFF(skin_bone_sizes), block(4 * (n + 1)));
   *(uint8_t *)RC32_H(skin + RC_OFF(skin_moved)) = (uint8_t)(below(8) ? 1 + below(255) : 0);
-  wr(mesh, vtable[MESH]), fill(mesh + RC_OFF(mesh_model_sphere), 4, style), wr(mesh + RC_OFF(mesh_bones), of), wr(of,
-      stream);
+  wr(mesh, vtable[MESH]), fill(mesh + RC_OFF(mesh_model_sphere), 4, style);
+  wr(mesh + RC_OFF(mesh_bones), of), wr(of, stream);
   wr(stream, vtable[STREAM]), *(uint8_t *)RC32_H(stream + RC_OFF(stream_locked)) = (uint8_t)below(2);
+  if (below(3)) in_parts(mesh);
   matrices = block(48 * (n + 1));
   for (uint32_t k = 0; k < n; k++) {
     const uint32_t bone = block(0xf0);
@@ -870,7 +882,8 @@ static one_call shapes(uint32_t n, uint32_t points, int style, int over) {
 }
 static void shapes_both(uint64_t no) {
   for (int j = 0; j < 3; j++) {
-    const one_call k = shapes(below(8) ? below(12) : 0, below(3) ? below(40) : below(3), (int)below(7), !below(4));
+    const uint32_t n = below(8) ? below(12) : below(4) ? 0 : 125 + below(4);  // (128: all the game has room for)
+    const one_call k = shapes(n, below(3) ? below(40) : below(3), (int)below(7), !below(4));
     other_both(SHAPES, k.f, k.in, k.a, k.n, k.pops, 0, no);
   }
 }
@@ -899,7 +912,9 @@ static void number_in(uint32_t n, uint32_t base, uint32_t number[2]) {  // one o
 }
 static void news_both(uint64_t no) {
   const uint32_t s = block(0x140), visitor = block(0x40), things = block(0x40), first = block(0x10),
-      room = 1 + below(4);
+                 room = 1 + below(4);
+  const uint32_t in_told[8] = {0, visitor, 0, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777};
+  const uint32_t in_kept[8] = {0, s, 0, 0x44444444, 0, 0x55555555, 0x66666666, 0x77777777};
   const uint32_t n = below(24), base = (uint32_t[]){0, 0x7ffffffe, 0xffffffb0u}[below(3)];
   alike = !below(3);
   wr(s, vtable[THE_SCENE]), wr(visitor + RC_OFF(entry_visitor_scene), s);
@@ -912,9 +927,7 @@ static void news_both(uint64_t no) {
     wr(o + 4, 1 + below(3));
     number_in(n, base, number);
     wr(first, below(8) ? o : 0), wr(things, first), wr(things + 4, first + below(6));
-    other_both(TOLD, RC_FN(scene_entry_new), (uint32_t[8]){0, visitor, 0, 0x44444444, 0, 0x55555555, 0x66666666,
-        0x77777777},
-               (uint32_t[]){number[0], number[1], things}, 3, 3, 0xff, no);
+    other_both(TOLD, RC_FN(scene_entry_new), in_told, (uint32_t[]){number[0], number[1], things}, 3, 3, 0xff, no);
     // (every float the same, or one of them not; and now and then a list that has no room yet)
     wr(s + RC_OFF(scene_changed_list), list), wr(s + RC_OFF(scene_changed_list) + 4, below(9) ? list + 4 * used : 0);
     wr(s + RC_OFF(scene_changed_list) + 8, list + 4 * room);
@@ -934,9 +947,7 @@ static void news_both(uint64_t no) {
       at = is == want ? 0 : rd(at + (is < want ? RC_OFF(tree_more) : RC_OFF(tree_less)));
     }
     wr(o + 4, 1 + below(3));
-    other_both(KEPT_OF, RC_FN(scene_node_new), (uint32_t[8]){0, s, 0, 0x44444444, 0, 0x55555555, 0x66666666,
-        0x77777777},
-               (uint32_t[]){o, number[0], number[1]}, 3, 3, 0, no);
+    other_both(KEPT_OF, RC_FN(scene_node_new), in_kept, (uint32_t[]){o, number[0], number[1]}, 3, 3, 0, no);
     grown = 0;
   }
 }
@@ -1049,8 +1060,8 @@ static void others_timed(void) {
   wr(visitor, vtable[VISITOR]), visitor_ends = 0;
   k[0] = (one_call){RC_FN(scene_entries_visit), {0, 0, 0, 0, 0, 0, 0, visitor}, {entries(400, 100)}, 1, 1};
   for (int cold = 0; cold < 2; cold++) other_time(other_name[VISITED], k, 1, cold);
-  for (n = 0; n < 200; n++) k[n] = (one_call){RC_FN(state_copy), {0, 0, 0, 0, 0, 0, 0, block(0x50)}, {a_state(1)}, 1,
-      1};
+  for (n = 0; n < 200; n++)
+    k[n] = (one_call){RC_FN(state_copy), {0, 0, 0, 0, 0, 0, 0, block(0x50)}, {a_state(1)}, 1, 1};
   for (int cold = 0; cold < 2; cold++) other_time(other_name[COPIED], k, n, cold);
   for (int j = 0; j < 200; j++) {  // copied and ended again, one after the other
     const uint32_t to = block(0x50);
@@ -1074,11 +1085,34 @@ static void others_timed(void) {
     k[n] = (one_call){RC_FN(scene_entry_new), {0, told}, {number[0], number[1], told}, 3, 3};
   }
   for (int cold = 0; cold < 2; cold++) other_time(other_name[TOLD], k, n, cold);
+  wr(s + RC_OFF(scene_records) + RC_OFF(tree_root), branch(0, 200, 0));
+  for (n = 0; n < 200; n++) {
+    const uint32_t o = objects[below((uint32_t)nobjects)];
+    uint32_t number[2], at = rd(s + RC_OFF(scene_records) + RC_OFF(tree_root));
+    number_of((uint32_t)n, 0, number);
+    const uint64_t want = (uint64_t)number[1] << 32 | number[0];
+    for (uint64_t is; (is = (uint64_t)rd(at + RC_OFF(tree_number) + 4) << 32 | rd(at + RC_OFF(tree_number))) != want;)
+      at = rd(at + (is < want ? RC_OFF(tree_more) : RC_OFF(tree_less)));
+    const uint32_t record = rd(at + RC_OFF(tree_value)), sphere = o + RC_OFF(object_sphere);
+    if (record) memcpy(RC32_H(record), RC32_H(sphere), 12), wr(record + 0x10, rd(sphere + 12));
+    wr(o + 4, 1u << 30);  // (each call lets go of it once)
+    k[n] = (one_call){RC_FN(scene_node_new), {0, s}, {o, number[0], number[1]}, 3, 3};
+  }
+  for (int cold = 0; cold < 2; cold++) other_time(other_name[KEPT_OF], k, n, cold);
+  const uint32_t renderer = block(0x40);
+  wr(renderer, vtable[RENDERER]);
+  n = 0;
+  for (int j = 0; j < nobjects; j++)
+    if (rd(objects[j]) == vtable[MESH] || rd(objects[j]) == vtable[SCREEN])
+      k[n++] = (one_call){RC_FN(mesh_draw_now), {0, objects[j]}, {renderer}, 1, 1};
+  for (int cold = 0; cold < 2; cold++) other_time(other_name[NOW], k, n, cold);
   const uint32_t room = block(4 * 96);
   a_camera(room, room + 64, 0), *(uint8_t *)RC32_H(room + 88) = 0;
-  k[0] = (one_call){RC_FN(frustum_planes), {room, 0, 0, 0, 0, 0, room + 128, room + 64}, {0}, 0, 0};
-  k[1] = (one_call){RC_FN(bone_matrix), {0, room + 128, room + 64}, {room}, 1, 0};
-  other_time(other_name[PLANES], k, 1, 0), other_time(other_name[BONE], k + 1, 1, 0);
+  for (n = 0; n < 200; n++) {
+    k[n] = (one_call){RC_FN(frustum_planes), {room, 0, 0, 0, 0, 0, room + 128, room + 64}, {0}, 0, 0};
+    k[200 + n] = (one_call){RC_FN(bone_matrix), {0, room + 128, room + 64}, {room}, 1, 0};
+  }
+  other_time(other_name[PLANES], k, 200, 0), other_time(other_name[BONE], k + 200, 200, 0);
   k[0] = a_skin(40, 0), k[0].a[2] = 1;
   for (int cold = 0; cold < 2; cold++) other_time(other_name[SKIN], k, 1, cold);
   k[0] = shapes(6, 200, 0, 0);

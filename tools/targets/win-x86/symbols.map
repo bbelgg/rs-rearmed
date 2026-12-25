@@ -1906,7 +1906,7 @@ node_draw                  0x0155fc40  thiscall  void(void *node)  # slot 36: sl
 node_draw_sorted           0x0155fc90  thiscall  void(void *node, void *list)  # ret 4; slot 37: slot 37 of each child that isn't hidden
 scene_entries_visit        0x0153c480  custom    bool(void *visitor@edi, void *entries)  # ret 4; 0x154ddd0 is one of the visitors' slot 0
 object_property            0x01560ec0  custom    void *(void *object@eax, uint32_t kind)  # ret 4; slot 18 of each property of the list at +0xb8
-object_named_as               0x01559d10  custom    void *(const uint32_t *name@ecx, void *object@eax)  # plain ret; the pointers at +0x18 in the order of their names' addresses
+object_named_as            0x01559d10  custom    void *(const uint32_t *name@ecx, void *object@eax)  # plain ret; the pointers at +0x18 in the order of their names' addresses
 state_copy                 0x01578e80  custom    void *(void *state@edi, const void *from)  # ret 4; vtable 0x1d6b2f8, fifteen properties from +0x8
 state_end                  0x01578f40  stdcall   void(void *state)  # ret 4
 object_state               0x015612c0  stdcall   void **(const void *object, void **out, void *above, bool of_its_own)  # ret 0x10; efd_alloc of 0x44, state_copy or state_defaults, then the object's properties in their places

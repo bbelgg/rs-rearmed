@@ -150,9 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,443 of the 1,727 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
-- `symbols.map`: 1,449 of the 1,733 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
-- `symbols.map`: 1,450 of the 1,734 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,540 of the 1,824 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -380,9 +378,9 @@ The D3D9 tests use it, on both backends.
 
 ### Native drawing
 
-New, on Linux (`win-x86/shims/win32_draw.c`, and `win32_render.c` for what asks nothing of Direct3D). Gamebryo's renderer hands each mesh's states, textures, constants and
-vertices to Direct3D. In a song, those functions of the engine and the layer below them took two fifths of the game
-thread's time. These are native now, and call the layer's functions where the engine calls the device's methods:
+New, on Linux (`win-x86/shims/win32_draw.c`, and `win32_render.c` for what asks nothing of Direct3D). Gamebryo's
+renderer hands each mesh's states, textures, constants and vertices to Direct3D. In a song, those functions of the
+engine and the layer below them took two fifths of the game thread's time. These are native now, and call the layer's functions where the engine calls the device's methods:
 
 | Function | What it does | What is saved |
 |---|---|---|
@@ -573,10 +571,9 @@ the one into Learn a Song.
   released; where the functions below are).
 
 **Native strings, numbers and calendar** (`win-x86/shims/win32_crt*.c`, not released; on by default on Linux). The game
-imports 220 names from msvcr100. 147 of them now run this project's code: the 33 above, five more of the formatting's,
-the heap's 12 and the exceptions' 18 (below), and these 79, which work on their arguments alone.
-imports 220 names from msvcr100. 162 of them now run this project's code: the 33 above, five more of the formatting's,
-the heap's 12 and the files' 33 (both below), and these 79, which work on their arguments alone.
+imports 220 names from msvcr100. 198 of them now run this project's code: the 33 above, five more of the formatting's,
+the heap's 12, the exceptions' 18, the files' 33 and the start-up's 18 (all below), and these 79, which work on their
+arguments alone.
 
 | File | Functions |
 |---|---|
@@ -596,30 +593,20 @@ the heap's 12 and the files' 33 (both below), and these 79, which work on their 
   the result, `errno` or the memory written.
 - **On the Mac, iPhone and iPad they are off** until somebody has run them there. `LP_NATIVE_CRT=1` turns them on.
 
-msvcr100 is still translated: of the 220 names, 73 are its own. They share state with the rest of it:
+msvcr100 is still translated: 22 of the 220 names are its own, and some rare calls of the native ones go to it. They share
+state with the rest of it:
 
 | Left to msvcr100 | Names | What native ones would take |
 |---|---|---|
-| files by handle (`FILE`: `fopen` to `printf`) | 27 | the whole of stdio at once, as msvcp100's file streams use it too |
-| files by name (`_stat64`, `_mkdir`, `rename`) | 8 | Windows' error codes made into `errno` and `_doserrno` |
-| what ends the program (`terminate`, `_purecall`, `_invoke_watson`) | 3 | its message boxes and handlers |
-msvcr100 is still translated: of the 220 names, 58 are its own. They share state with the rest of it:
-
-| Left to msvcr100 | Names | What native ones would take |
-|---|---|---|
+| what ends the program or a thread (`exit`, `_exit`, `_cexit`, `_onexit`, `_endthreadex`, `_amsg_exit`, `abort`, `terminate`, `_purecall`, `_invoke_watson`) | 10 | its exit list, its data of each thread, its message boxes and handlers |
+| `signal`, `__setusermatherr`, `__set_app_type`, `_configthreadlocale` | 4 | the tables that its exception filter and its math read |
 | `tmpnam`, `_getch` | 2 | little, and the game isn't known to call them |
-| exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
-| the start, the exit lists, threads, locks | 23 | the CRT's start-up and its data for each thread |
-| the locale, `errno`, the environment, `strerror`, the rest | 12 | little each, and nothing gained while the rest stays |
-| exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
-| the start, the exit lists, threads, locks | 23, and 7 of them native (below) | its exit list, and its data of each thread |
-| the locale, `errno`, the environment, `strerror`, the rest | 12, and all but `signal` native (below) | the table its exception filter reads |
+| data (`_acmdln`, `__argc`, `__argv`, `_fmode`, `_commode`, `_HUGE`) | 6 | nothing: its own code reads the same words |
 
-**The native start-up** (`win-x86/shims/win32_crtstart.c`, not released; on by default on Linux). 18 of those 91 names run
-this project's code after all: `_initterm`, `_initterm_e`, `__getmainargs`, `getenv`, `_errno`, `strerror`, `__sys_nerr`,
-`setlocale`, `localeconv`, `___mb_cur_max_func`, `_lock`, `_unlock`, `__dllonexit`, `_beginthreadex`, `clock`, `_clearfp` and
-`system`, and `swscanf_s` in `win32_crtnum.c`. msvcr100's own code runs beside them, so no state has two copies that could
-come apart:
+**The native start-up** (`win-x86/shims/win32_crtstart.c`, not released; on by default on Linux). 18 names:
+`_initterm`, `_initterm_e`, `__getmainargs`, `getenv`, `_errno`, `strerror`, `__sys_nerr`, `setlocale`, `localeconv`,
+`___mb_cur_max_func`, `_lock`, `_unlock`, `__dllonexit`, `_beginthreadex`, `clock`, `_clearfp` and `system`, and
+`swscanf_s` in `win32_crtnum.c`. msvcr100's own code runs beside them, so no state has two copies that could come apart:
 
 - **Some work on msvcr100's own.** `_errno` gives the address of its word, asked of it once a thread. `_lock` enters its
   critical sections. `__getmainargs` sets its `__argc` and `__argv`. `__dllonexit` works on its caller's list.
@@ -662,9 +649,10 @@ image. The dispatcher under them, Windows' own part, is the recompiler's (`runti
 - **What still goes to the translated export**: a `dynamic_cast` of a reference that fails (it throws `std::bad_cast`), a
   type's name the first time it is asked for, and `_XcptFilter` for what `signal` knows. `terminate`, `abort`,
   `_purecall` and `_invoke_watson`, which end the program, are msvcr100's.
-- `pair.py` compares them, by some 200 lines that a test program says and 13 exceptions, most of which end it. `LP_NATIVE_EH=0` turns
-  them off, and `=check` runs msvcr100's casts and comparisons of types beside them. On the Mac, iPhone and iPad they are
-  off until somebody has played with them there.
+- `pair.py` compares them, by some 200 lines that a test program says and 13 exceptions, most of which end it.
+  `LP_NATIVE_EH=0` turns them off, and `=check` runs msvcr100's casts and comparisons of types beside them. On the Mac,
+  iPhone and iPad they are off until somebody has played with them there.
+
 **Native streams** (`win-x86/shims/win32_crtstream.c`, not released). The game imports 48 names from msvcp100: the
 base classes of the C++ streams of characters, and a few small functions. 45 of them are functions, and all of those
 are native. The other three are data and stay the DLL's: `_BADOFF`, a 64-bit -1, and the tables of `basic_ios` and
@@ -685,6 +673,7 @@ are native. The other three are data and stay the DLL's: `_BADOFF`, a 64-bit -1,
 - `LP_NATIVE_STREAMS=0` turns them off, `=check` makes what can be made twice both ways. In a song the game calls few
   of them: `uncaught_exception`, about a thousand times, and one stream. On the Mac, iPhone and iPad they are off
   until somebody has run them there.
+
 **Native files** (`win-x86/shims/win32_crtfile.c`, not released; on by default on Linux). `fopen` to `printf`, and
 `_stat64`, `remove`, `rename`, `_mkdir` and `_getcwd`: 33 of the game's names, and those that msvcp100's file streams use.
 
@@ -894,6 +883,7 @@ in the same order again. `LP_NATIVE_SOUND=0` turns them off, and `=check` compar
   channels side by side.
 - A shaper, whose gain comes from a table by how loud the sound is. The Windows game calls the C runtime's `floor` for
   every sample.
+
 **The sound engine's reverbs** (`win-x86/shims/win32_reverb.c`, on Linux, not released): RoomVerb's feedback networks,
 early reflections, all-passes and delays, MatrixReverb's network of sixteen lines, the convolution reverb's product of
 two spectra, the filter of two poles (other effects use it too), and the mixer's loudness ramp. The game's code
@@ -904,6 +894,7 @@ for them is SSE already, and the sums are the same, in the same order. What is s
 - An early reflection gives its samples to the whole stretch at once, not four at a time in turn with the others.
 
 `LP_NATIVE_REVERB=0` turns them off, and `=check` compares.
+
 **The note detection's own sums** (`win-x86/shims/win32_detect.c`, on Linux, not released): what the detection makes of
 each block of the guitar's sound and its spectra. That is its level, whether a string was struck, how much of the
 spectrum is new, how strong each half tone is, the highest peak of a stretch, what is left of each note, and the ring
@@ -913,6 +904,7 @@ comes out the same in floats as by way of the x87's doubles, so those are done f
 second number before it stores, the sum stays in doubles. The powers of two behind the half tones are asked for once,
 not twice for each half tone of every block. The look-up of the engine's shared strings is in the same file.
 `LP_NATIVE_DETECT=0` turns it all off, and `=check` compares.
+
 **What the game does around the note highway** (`win-x86/shims/win32_highway.c`, on Linux, not released): seven small
 functions that every frame of a song calls, some of them for each mesh or each object.
 
@@ -930,6 +922,7 @@ functions that every frame of a song calls, some of them for each mesh or each o
 `LP_NATIVE_HIGHWAY=0` turns them off. `=check` compares the search of a stream, the order of the meshes and the objects
 out of the picture; the others call methods or change counts, which can't be done twice, so with it they are the game's
 own. `LP_TRAIL=0` leaves out what is fetched ahead.
+
 **The searches for the scene's things** (`win-x86/shims/win32_things.c`, on Linux, not released). Every frame the game
 sets and reads hundreds of the entities' properties by the hash of their name. Each time it goes down two sorted trees:
 what properties the entity's class has, and the values of the entity's own. The native ones do that in one go: a search
@@ -940,6 +933,7 @@ the game's own functions, called as the game calls them. Two more functions of t
 one that hands an event to everybody who asked for it, with the next handler fetched while the one before it works, and
 the one that grows the particles' box to hold a point, which the game does on the x87. `LP_NATIVE_THINGS=0` turns all of
 them off, and `=check` compares the searches and the box.
+
 **The particles, and two small functions** (`win-x86/shims/win32_glue.c`, on Linux, not released): the walk over an
 effect's emitters, how many particles each gives off in a frame, each particle's colour, size, turn and picture at its
 age, and the four corners of each sprite in the vertex buffer. The game does these sums on the x87. The native ones do

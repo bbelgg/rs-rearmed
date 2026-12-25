@@ -139,12 +139,12 @@ The rows marked "below" check this:
   - `-eh` checks C++ throw and catch, unwinding through inner frames, `__except`, and `setjmp` and `longjmp` on that
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
 - **CRT pair.** `pair_probe` runs `msvcr100` and `msvcp100` on the game's Win32 seam, without the game.
-  With the native functions on top, `file_probe` compares the native files with the translated ones over random calls (`FILE_ROUNDS`: how
-  many files each of four threads opens; `FILE_ONE`: one file's calls, each; `FILE_BENCH=1`: times).
+  With the native functions on top, `file_probe` compares the native files with the translated ones over random calls
+  (`FILE_ROUNDS`: how many files each of four threads opens; `FILE_ONE`: one file's calls, each; `FILE_BENCH=1`: times).
   - It asks for what the game imports: memory, files, texts and locales, start-up, threads, streams. `pair_cases.cpp` adds
     C++ as the game has it: exceptions, `__try`, `setjmp`, run-time types and streams, also on eight threads at once.
-    `pair_cases_eh.h` has the harder part of the exceptions and casts, and 13 exceptions that end a program or nearly do. What the
-    native functions make of these is compared with Microsoft's lines over Wine's pair too (not released).
+    `pair_cases_eh.h` has the harder part of the exceptions and casts, and 13 exceptions that end a program or nearly
+    do. What the native functions make of these is compared with Microsoft's lines over Wine's pair too (not released).
   - Each line it prints is compared with `pair_answers.txt`, which was recorded once from a user's copy of Microsoft's pair.
     A line that starts with `wine:` or `ms:` is a known difference.
   - Its files have names outside ASCII too, UTF-8 and not, found with `FindFirstFileA` as the game finds its songs.
@@ -202,10 +202,6 @@ The rows marked "below" check this:
   - `glue_compare`: the particles' sums, on made-up emitters, particles and sprites, some with numbers that are none, or
     written one over another. The memory afterwards, the generator of chance and what the game's functions were given
     are compared. Then two small functions, the same way.
-  - `detection_compare`: two of the game's own note detectors, one on the native spectra, given the same guitar: made-up
-    ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. The notes found and
-    the answers of the game's judge of a song's notes are compared, and then those of the game's own on samples a last
-    digit apart, for scale.
   - `detect_compare`: the note detection's sums, on numbers of every kind, and on whole blocks with a made-up past, with
     all of the memory afterwards.
   - `detection_compare`: two of the game's own note detectors, one on the native spectra and sums, given the same

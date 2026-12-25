@@ -3,12 +3,12 @@
 // engine_compare.h has how it is started.
 //
 // A sound is noise that swells and dies away, a tone, silence, clicks, numbers next to nothing, or any numbers at all
-// (NaN, infinities, denormals). A limiter has made-up settings, now and then impossible ones, and goes on from where
-// the last block left it, with the thread's setting for numbers next to nothing as the engine has it (they are 0) or
-// not. A delay has a line of any length, a sweep that is slow, still, or jumps about, and gains that move. A filter has
-// numbers that make one, or any, and any number of channels, now and then one over the other. A shaper has a made-up
-// table and settings, and is read outside of the table too. All of the memory has to be the same afterwards, to the
-// last bit but for which NaN a NaN is.
+// (NaN, infinities, denormals). A limiter has made-up settings, now and then impossible ones, any number of channels,
+// now and then one over the other, and goes on from where the last block left it, with the thread's setting for numbers
+// next to nothing as the engine has it (they are 0) or not. A delay has a line of any length, now and then a shorter
+// one than the delay, a sweep that is slow, still, or jumps about, and gains that move. A filter has numbers that make
+// one, or any, and channels as the limiter's. A shaper has a made-up table and settings, and is read outside of the
+// table too. All of the memory has to be the same afterwards, to the last bit but for which NaN a NaN is.
 #include "engine_compare.h"
 #include "rc_int.h"  // rc_ldmxcsr
 #include "win32_native.h"
@@ -94,7 +94,7 @@ static void a_limiter(int linked, uint64_t no) {
   *at(SELF + 0x40) = expf(-2.2f / (0.5f * (float)back));
   *(uint8_t *)RC32_H(SELF + 0x44) = below(3) != 0;
   *at(ASKED + 4) = -(float)below(40);
-  *at(ASKED + 8) = below(30) ? 1 + 0.1f * (float)below(300) : 0.1f * (float)below(20);
+  *at(ASKED + 8) = below(12) ? 1 + 0.1f * (float)below(300) : 0.1f * (float)below(20);  // (under 1 it makes louder)
   *(uint8_t *)RC32_H(ASKED + 0x1c) = (uint8_t)all;
   const int odd = below(4) ? 0 : 2 + (int)below(5);
   if (!below(10))
@@ -108,11 +108,13 @@ static void a_limiter(int linked, uint64_t no) {
     if (!below(30)) *at(f + 4) = -0.5f;
   }
   sound(at(memory + LINE), back * (channels + 1), odd);
+  // From one channel to the next: now and then one lies over the other
+  const uint32_t each = below(12) ? SAMPLES : below(below(3) ? 40 : SAMPLES);
   rc_ldmxcsr(C, below(3) ? 0x9f80 : 0x1f80);
   for (int more = 1 + (int)below(4); more; more--) {
     wr(BUFFER, memory + SOUND), wr(BUFFER + 4, mask);
     const uint32_t n = below(12) ? below(4) ? 1024 : 1 + below(SAMPLES) : 0;
-    *(uint16_t *)RC32_H(BUFFER + 12) = SAMPLES, *(uint16_t *)RC32_H(BUFFER + 14) = (uint16_t)n;
+    *(uint16_t *)RC32_H(BUFFER + 12) = (uint16_t)each, *(uint16_t *)RC32_H(BUFFER + 14) = (uint16_t)n;
     for (uint32_t i = 0; i < CHANNELS; i++) sound(at(memory + SOUND + 4 * SAMPLES * i), SAMPLES, odd);
     both_ways(!linked, (uint32_t[8]){[ECX] = SELF}, (uint32_t[]){BUFFER}, 1, 1, no);
     samples[!linked] += n * (uint64_t)channels;
@@ -124,7 +126,7 @@ static void a_swept_delay(uint64_t no) {
   const uint32_t sweep = memory + SOUND + 4 * SAMPLES;
   memset(RC32_H(memory), 0, ROOM);
   const uint32_t back = below(4) ? 8 + 4 * below(400) : 1 + below(1600);
-  const uint32_t size = below(4) ? 2 * back + 0x400 : back + below(2000);
+  const uint32_t size = below(7) ? below(4) ? 2 * back + 0x400 : back + below(2000) : 1 + below(back);  // (too short)
   const uint32_t depth = below(5) ? below(back + 1) : below(size + 2);
   wr(SELF, back), wr(SELF + 4, depth), wr(SELF + 8, size), wr(SELF + 0xc, memory + LINE);
   wr(SELF + 0x10, below(4) ? below(size) : size - 1 - below(size < 20 ? size : 20));
@@ -132,6 +134,8 @@ static void a_swept_delay(uint64_t no) {
   for (uint32_t k = 0; k < 6; k++) *at(SELF + 0x14 + 4 * k) = (float)(int32_t)rnd() / 2147483648.0f;
   if (below(2)) memcpy(at(SELF + 0x20), at(SELF + 0x14), 12);
   if (!below(8)) fill(SELF + 0x14, 6, 4);
+  if (!below(8)) *at(SELF + 0x14 + 4 * below(3)) = 0;
+  if (!below(8)) wr(SELF + 0x14 + 4 * below(3), 0x80000000), memcpy(at(SELF + 0x20), at(SELF + 0x14), 12);
   sound(at(memory + LINE), size, odd);
   rc_ldmxcsr(C, below(3) ? 0x9f80 : 0x1f80);
   for (int more = 1 + (int)below(3); more; more--) {
@@ -198,9 +202,23 @@ static void a_shaper_made(int odd) {
       wr(STATE + 4u * which[below(sizeof which)], odd_float(odd));
     }
 }
+// A level that is no number, or none that fits: read is the table's start. Or a whole number of gigabytes further on,
+// which is the table's start again, or nearly
+static void a_level_far(void) {
+  float *s = at(STATE);
+  if (below(2)) {
+    const uint32_t k = (const uint8_t[]){4, 5, 6, 0x16, 0x17}[below(5)];
+    wr(STATE + 4 * k, (const uint32_t[]){0x7f800000, 0xff800000, 0x7fc00000}[below(3)]);
+  } else {
+    const float far = (const float[]){0x1p31f, -0x1p31f, 0x1p30f, -0x1p30f, 0x1p40f, -0x1p60f}[below(6)];
+    s[2] = -1, s[4] = 2 * far / 255, s[5] = s[6] = 0, s[0x14] = 0, s[0x17] = 0;
+    wr(STATE + 16, rd(STATE + 16) + below(5) - 2);
+  }
+}
 static void a_shaper(uint64_t no) {
   const int odd = below(4) ? 0 : 2 + (int)below(5);
   a_shaper_made(odd);
+  if (!below(5)) a_level_far();
   const uint32_t in = memory + SOUND, out = below(3) ? in : in + 4 * SAMPLES;
   rc_ldmxcsr(C, below(3) ? 0x9f80 : 0x1f80);
   for (int more = 1 + (int)below(3); more; more--) {
@@ -212,7 +230,8 @@ static void a_shaper(uint64_t no) {
   rc_ldmxcsr(C, 0x1f80);
 }
 
-// What a sample of stereo takes in a song: loud, with the gain on its way, and quiet, with the gain at rest
+// What a sample of stereo takes in a song: loud, with the gain on its way, and quiet, with the gain at rest. And the
+// native one's worst: one channel silent, the other louder with every sample (`loud` 0)
 static void timed(int linked, float loud) {
   double t[2] = {0};
   enum { BLOCKS = 400 };
@@ -227,7 +246,10 @@ static void timed(int linked, float loud) {
     w32_native_sound.mode = s ? W32_NATIVE : W32_GAMES_OWN;
     rc_ldmxcsr(C, 0x9f80);
     for (int b = 0; b < BLOCKS; b++) {
-      for (uint32_t k = 0; k < 2 * SAMPLES; k++) at(memory + SOUND)[k] = loud * (float)(int32_t)rnd() / 2147483648.0f;
+      for (uint32_t k = 0; k < 2 * SAMPLES; k++)
+        at(memory + SOUND)[k] = loud > 0      ? loud * (float)(int32_t)rnd() / 2147483648.0f
+                                : k < SAMPLES ? 0
+                                              : (float)(k - SAMPLES) / SAMPLES;
       const double from = spent();
       run(rc32_lookup(where[!linked]), (uint32_t[8]){[ECX] = SELF}, (uint32_t[]){BUFFER}, 1, 1, KEPT, "timed", 0);
       t[s] += spent() - from;
@@ -235,7 +257,7 @@ static void timed(int linked, float loud) {
     rc_ldmxcsr(C, 0x1f80);
   }
   printf("%s, %s: 1,024 samples of stereo: the game's own %.0f ns, native %.0f\n", what[!linked],
-         loud < 0.1f ? "quiet" : "loud", t[0] * 1e9 / BLOCKS, t[1] * 1e9 / BLOCKS);
+         loud > 0.1f ? "loud" : loud > 0 ? "quiet" : "one channel rising", t[0] * 1e9 / BLOCKS, t[1] * 1e9 / BLOCKS);
 }
 
 // 1,024 samples through the swept delay and the shaper, and of stereo through a band
@@ -289,6 +311,6 @@ void compare_all(int rounds) {
   for (int k = 0; k < KINDS; k++)
     printf("%s: a sample of the made-up sounds: the game's own %.1f ns, native %.1f\n", what[k],
            took[k][0] * 1e9 / (double)samples[k], took[k][1] * 1e9 / (double)samples[k]);
-  for (int k = 0; k < 4; k++) timed(k < 2, k & 1 ? 0.01f : 1);
+  for (int k = 0; k < 6; k++) timed(k < 3, (const float[]){1, 0.01f, 0}[k % 3]);
   timed_others();
 }

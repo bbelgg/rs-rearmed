@@ -69,6 +69,7 @@ static inline __attribute__((always_inline)) uint32_t limited(const limiter *l, 
   for (uint32_t k = 0; k < n;) {
     uint32_t to = f.hold < l->back - at ? f.hold : l->back - at;
     to = to < n - k ? to : n - k;
+    to = to < 32 ? to : 32;  // (a sound that rises has the channels before it looked through again for each sample)
     if (linked && f.peak < 0) to = 0;  // (a peak no sound makes: there even a sample that is no number is louder)
     for (uint32_t i = 0; i < channels; i++) to = under(x + i * each + k, to, f.peak);
     f.hold -= to;
@@ -136,13 +137,14 @@ static void limiter_run(rc_ctx *c, void (*own)(rc_ctx *), int linked) {
   const uint32_t sp = (uint32_t)c->r[4], self = (uint32_t)c->r[1], buffer = rd(sp + 4), asked = rd(self + 8);
   const uint32_t channels = linked ? (uint32_t)__builtin_popcount(rd(self + 0x18) & 0x3ffff) : rd(self + 0x1c);
   const uint32_t at = rd(self + 0x30), back = rd(self + 0x24), n = *(const uint16_t *)RC32_H(buffer + 14);
-  if (!m || !channels || channels > CHANNELS || at >= back || back > 1u << 24 ||
-      !(rd(RC_ADDR(sound_power_made)) & 1)) {
+  const uint32_t each = *(const uint16_t *)RC32_H(buffer + 12);
+  if (!m || !channels || channels > CHANNELS || n > each || at >= back || back > 1u << 24 ||
+      !(rd(RC_ADDR(sound_power_made)) & 1)) {  // (n > each: one channel over the next)
     own(c);
     return;
   }
   w32_fence_read();
-  const uint32_t each = *(const uint16_t *)RC32_H(buffer + 12), mask = rd(buffer + 4);
+  const uint32_t mask = rd(buffer + 4);
   uint8_t *fresh = RC32_H(self + 0x44);
   const limiter l = {*f32(asked + 4), (float)((1 / (double)*f32(asked + 8) - 1) * 0.05), *f32(self + 0x3c),
                      *f32(self + 0x40), *f32(RC_ADDR(sound_power_scale)), back};
@@ -236,7 +238,7 @@ void RC_FN(sound_delay_swept)(rc_ctx *c) {
   const int m = w32_native_mode(&w32_native_sound, 1);
   const uint32_t sp = (uint32_t)c->r[4], self = (uint32_t)c->r[1], n = rd(sp + 8), line = rd(sp + 16);
   const uint32_t back = rd(self), depth = rd(self + 4), size = rd(self + 8), to = rd(self + 0x10);
-  if (!m || !size || size > 1u << 24 || to >= size || n > 1u << 24) {
+  if (!m || !size || size > 1u << 24 || back > size || to >= size || n > 1u << 24) {
     RC_WFN(sound_delay_swept)(c);
     return;
   }

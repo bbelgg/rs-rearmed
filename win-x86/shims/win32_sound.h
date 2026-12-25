@@ -1,5 +1,5 @@
-// What the sound engine's native effects share (win32_effects.c, win32_sound.c): the engine's quick logarithm and power,
-// as it does them on the x87 and in SSE, and a float's bits.
+// What the sound engine's native effects share (win32_effects.c, win32_sound.c): the engine's quick logarithm and
+// power, as it does them on the x87 and in SSE, and a float's bits.
 #ifndef WIN32_SOUND_H
 #define WIN32_SOUND_H
 #include <math.h>

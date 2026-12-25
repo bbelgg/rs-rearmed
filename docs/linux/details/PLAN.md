@@ -505,7 +505,8 @@ To do before a release, and after it, with no promise of when:
   - Until then, the advice at 32 is Lower guitar latency off.
 - **The Vulkan renderer** (being built, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
   been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). Not yet: HDR,
-  NVIDIA's own driver, arm64 PCs, Steam's overlay, and a player's own evening with it.
+  NVIDIA's own driver, arm64 PCs, Steam's overlay, anti-aliasing of Learn & Play's menus and texts in a frame that draws
+  no 3D stage, and a player's own evening with it.
   - A present that holds the game, on Wayland without `wp_fifo_v1`. Behind a window no one sees, the game stands still
     until the window is seen again, and reads none of its events. It takes `SDL_VIDEODRIVER=wayland`, as SDL goes
     through Xwayland there by itself. And one of these: a driver that doesn't tell when a frame is on the screen, a

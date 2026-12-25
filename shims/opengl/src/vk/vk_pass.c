@@ -24,6 +24,11 @@ void rsm_grow_(void **v, uint32_t *cap, size_t size) {
 // frames begin with a clear: storing them would be the largest thing a chip that draws in tiles does. One that doesn't
 // goes on without, once, and from then on they are kept.
 //
+// A first draw over all of a target is as good as a clear of its colours. Learn & Play clears its back buffer only
+// while it starts. After that each frame draws the finished stage over all of it, with the stage's depth still there,
+// and then the highway and the texts. As that pass begins its colours' samples are out of date, and the draw comes only
+// then: so the pass is noted (late), and takes its twins with that draw (vk_draw.c).
+//
 // RS_METAL_MSAA=N: 1 (off, the default on Linux), 2, 4 or 8. Framebuffer 0 has none, as on Linux's OpenGL
 // (linux/gl/picture_gl.c): what goes there is the finished scene, and texts.
 static _Atomic int rsm_msaa_asked = -1;  // as the process started, or as rsm_set_msaa last set it; -1 before it is read
@@ -61,35 +66,44 @@ static RSMImage *rsm_twin(RSMContext *ctx, RSMImage *im, int samples) {
     return im->twin = samples > 1 ? rsm_image_twin(ctx, im, samples) : NULL;
 }
 
-static bool rsm_twin_valid(RSMContext *ctx, RSMImage *im) {
-    if (im->twin_of && im->twin_of != ctx->frame + 1 && !im->twin_kept) {
-        im->twin_kept = true;
-        im->twin_of = 0;
-    }
-    return im->twin_of;
+// What was drawn into it last are an earlier frame's samples, and they weren't kept
+static bool rsm_twin_gone(const RSMContext *ctx, const RSMImage *im) {
+    return im->twin_of && im->twin_of != ctx->frame + 1 && !im->twin_kept;
+}
+
+// P, with nothing drawn in it yet, draws into the twins of its targets.
+void rsm_take_twins(RSMContext *ctx, rsm_pass *p) {
+    p->keep_ms = p->color->twin_kept || p->depth->twin_kept;
+    p->color_ms = p->color->twin;
+    p->depth_ms = p->depth->twin;
+    p->color_ms_view = rsm_image_attached(ctx, p->color_ms, 0, 0)->view;
+    p->depth_ms_view = rsm_image_attached(ctx, p->depth_ms, 0, 0)->view;
+    ctx->pass_samples = p->color_ms->samples;
+    p->color->twin_of = p->depth->twin_of = ctx->frame + 1;
 }
 
 // The pass about to begin draws into twins where it can: into *P.
 static void rsm_pass_twins(RSMContext *ctx, rsm_pass *p) {
     // (the shape was decided as the targets were bound; the count may have changed since)
     int n = ctx->pass_msaa_shape ? rsm_msaa_samples() : 1;
-    unsigned c = p->clear;
+    const unsigned c = p->clear, all = GL_DEPTH_BUFFER_BIT | (ctx->pass_has_stencil ? GL_STENCIL_BUFFER_BIT : 0);
+    if (ctx->pass_msaa_shape && c & GL_COLOR_BUFFER_BIT && (c & all) == all)
+        p->color->scene = true;
     ctx->pass_samples = 1;
     if (n > 1) {
         RSMImage *mc = rsm_twin(ctx, p->color, n), *md = rsm_twin(ctx, p->depth, n);
-        const unsigned all = GL_DEPTH_BUFFER_BIT | (ctx->pass_has_stencil ? GL_STENCIL_BUFFER_BIT : 0);
-        const bool colors = c & GL_COLOR_BUFFER_BIT || rsm_twin_valid(ctx, p->color),
-                   depth = (c & all) == all || rsm_twin_valid(ctx, p->depth);
+        const bool cleared = c & GL_COLOR_BUFFER_BIT, gone = (c & all) != all && rsm_twin_gone(ctx, p->depth);
+        p->missed = !cleared && rsm_twin_gone(ctx, p->color);  // (kept from now on, unless a draw covers it: below)
+        p->depth->twin_kept |= gone;
+        const bool colors = cleared || (p->color->twin_of && !p->missed),
+                   depth = (c & all) == all || (p->depth->twin_of && !gone);
         if (!mc || !md) {
             rsm_log("the graphics card has no memory left for MSAA: it is off");
             rsm_set_msaa("1");
         } else if (colors && depth) {
-            p->keep_ms = p->color->twin_kept || p->depth->twin_kept;
-            p->color_ms = mc;
-            p->depth_ms = md;
-            p->color_ms_view = rsm_image_attached(ctx, mc, 0, 0)->view;
-            p->depth_ms_view = rsm_image_attached(ctx, md, 0, 0)->view;
-            ctx->pass_samples = n;
+            rsm_take_twins(ctx, p);
+        } else if (depth && p->color->scene) {
+            p->late = true;
         }
     } else if (ctx->pass_msaa_shape) {
         rsm_twin(ctx, p->color, 1), rsm_twin(ctx, p->depth, 1);  // (switched off: their memory goes)
@@ -200,6 +214,11 @@ bool rsm_begin_pass(RSMContext *ctx) {
 void rsm_end_pass(RSMContext *ctx) {
     if (!ctx->in_pass && ctx->pending_clear)
         rsm_begin_pass(ctx);  // clears with no draw after them still happen
+    if (ctx->in_pass) {
+        const rsm_pass *p = &ctx->list.passes.v[ctx->list.passes.n - 1];
+        if (p->missed && !(p->covered && p->color->scene))  // (else the next draw over all of it brings them again)
+            p->color->twin_kept = true;
+    }
     ctx->in_pass = false;
 }
 

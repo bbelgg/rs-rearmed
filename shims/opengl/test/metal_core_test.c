@@ -3073,6 +3073,79 @@ static void case_msaa_switch(void) {
     glok("msaa switch");
 }
 
+#ifdef __linux__
+// Learn & Play's back buffer: cleared whole as the game starts, and then never again. Each frame another target has its
+// depth first (the stage's), then a draw covers the back buffer, the depth is cleared, and what comes over the stage is
+// drawn. With MSAA that has soft edges too, from the first frame without the clear on, and what the covering draw put
+// there is all there. ALONE: a target whose colours are cleared without its depth instead, in frames 0 and 3. After the
+// first it goes on without, once, and from then on its samples are kept for the next frame: frame 4 has them.
+// (Linux's alone for now: not tried on a Mac.)
+static void msaa_over_the_stage(int alone) {
+    const char *was = getenv("RS_METAL_MSAA");
+    GLuint stage, back, ds, tex;
+    GLuint fs = make_fbo(&stage, &ds, W, H), fb = make_fbo(&back, &tex, W, H);
+    glBindFramebuffer(GL_FRAMEBUFFER, fb);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, ds);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, ds);
+    GLuint p = program(kVS, kFScolor, "pos", NULL);
+    rs_gfx_set_switch("RS_METAL_MSAA", "4");
+    glClearColor(0, 0, 0, 1);
+    glClearDepth(1);
+    glDepthFunc(GL_LESS);
+    for (int i = 0; i < 5; i++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, fs);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        uniform4(p, "color", 1, 0, 0, 1);
+        draw_rect(0, 0, W, H);
+        glDisable(GL_DEPTH_TEST);
+        glBindFramebuffer(GL_FRAMEBUFFER, fb);
+        if (alone ? i == 0 || i == 3 : i < 2)
+            glClear(GL_COLOR_BUFFER_BIT | (alone ? 0 : GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
+        uniform4(p, "color", 0, 0, 1, 1);
+        draw_rect(0, 0, W, H);
+        glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        static const float slant[6] = {-1, -1, 1, -1, -1, 0.7f};
+        glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+        glBufferData(GL_ARRAY_BUFFER, sizeof slant, slant, GL_STREAM_DRAW);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
+        uniform4(p, "color", 0, 1, 0, 1);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glDisable(GL_DEPTH_TEST);
+        // (looked at here alone: the renderers' edges aren't the same, and OpenGL has no such switch here)
+        glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, g_px);
+        int soft = 0;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+                soft += px(x, y)[1] > 20 && px(x, y)[1] < 235;
+        check(soft > 20 || rs_gfx_backend() == RS_GFX_GL || (alone && (i == 1 || i == 2)),
+              "%s, frame %d: %d soft pixels at the edge", alone ? "colours cleared alone" : "covered", i, soft);
+        check_px(4, 4, 0, 255, 0, 255, "drawn over the stage");
+        check_px(W - 4, H - 4, 0, 0, 255, 255, "the stage");
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        rs_gfx_present(rs_gfx_current());
+    }
+    rs_gfx_set_switch("RS_METAL_MSAA", was ? was : "");
+    glBindFramebuffer(GL_FRAMEBUFFER, fb);
+    draw_rect(0, 0, W, H);
+    snap();
+    check_px(W - 4, H - 4, 0, 255, 0, 255, "drawn over all of it at last");
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &fs);
+    glDeleteFramebuffers(1, &fb);
+    glDeleteRenderbuffers(1, &ds);
+    glDeleteRenderbuffers(1, &tex);
+    glDeleteTextures(1, &stage);
+    glDeleteTextures(1, &back);
+    glok("msaa covered");
+}
+static void case_msaa_covered(void) {
+    msaa_over_the_stage(0);
+    msaa_over_the_stage(1);
+}
+#endif
+
 typedef struct {
     const char *name;
     void (*fn)(void);
@@ -3132,6 +3205,9 @@ static const test_case kCases[] = {
     {"packed_float", case_packed_float, 1},
     {"own_target", case_own_target, 0},
     {"msaa_switch", case_msaa_switch, 0},
+#ifdef __linux__
+    {"msaa_covered", case_msaa_covered, 0},
+#endif
     {"api", case_api, 0},
 };
 enum { N_CASES = sizeof kCases / sizeof kCases[0] };

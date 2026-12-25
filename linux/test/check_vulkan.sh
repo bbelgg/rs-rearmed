@@ -262,7 +262,7 @@ for c in "$@"; do
   never="can't sample S3TC" run "$c, a Pi's formats" "$log_has" "${lvp[@]}" "${poor[@]}" RS_POOR_FORMATS=pi RS_POOR_LIMITS=1 RS_VK_POISON=1 -- "$core" "${how[@]}"
   [[ $c == dxt || $c == pbo_bounds ]] &&
     run "$c, no S3TC" "can't sample S3TC" "${lvp[@]}" "${poor[@]}" RS_POOR_FORMATS=none -- "$core" "${how[@]}"
-  [[ $c == frame_rules || $c == covering || $c == own_target || $c == msaa_switch ]] &&
+  [[ $c == frame_rules || $c == covering || $c == own_target || $c == msaa_switch || $c == msaa_covered ]] &&
     run "$c, with MSAA, what is dropped painted" "$log_has" "${lvp[@]}" RS_VK_POISON=1 RS_METAL_MSAA=4 -- "$core" "${how[@]}"
   if [ "$c" = covering ]; then  # (and that it spares what it may: six of the sixteen draws cover all, and the last one)
     run "$c, counted" "" "${lvp[@]}" RS_GL_BACKEND=vulkan RS_METAL_PASS_TIMES="$out/vk/passes.txt" -- "$core" "$c"

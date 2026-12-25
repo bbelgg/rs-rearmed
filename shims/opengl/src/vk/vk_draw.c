@@ -590,6 +590,29 @@ static bool rsm_first_covers(RSMContext *ctx, RSMProgram *p, const rsm_prim *pr,
     return rsm_covers(ctx, p, mode, index, count);
 }
 
+// The pipeline: the last draw's, unless something its key is made of has changed since.
+static bool rsm_draw_pipeline(RSMContext *ctx, RSMProgram *p, const rsm_prim *pr) {
+    const unsigned key_bits = RSM_DIRTY_PIPELINE | RSM_DIRTY_VERTEX;
+    if (ctx->cur_pkey_valid && ctx->cur_prog_uid == p->uid && !(ctx->dirty & key_bits) && rsv.eds &&
+        ctx->cur_pkey.topology == pr->topology && ctx->cur_pkey.color_fmt == (uint32_t)ctx->pass_color_fmt &&
+        ctx->cur_pkey.depth_fmt == (uint32_t)ctx->pass_depth_fmt && ctx->cur_pkey.lines == rsm_lines(ctx, pr) &&
+        ctx->cur_pkey.samples == ctx->pass_samples)
+        return true;
+    rsm_pkey k;
+    rsm_build_pkey(ctx, p, pr, &k);
+    if (!ctx->cur_pkey_valid || memcmp(&k, &ctx->cur_pkey, sizeof k)) {
+        ctx->cur_pkey_valid = false;
+        ctx->cur_pipeline = rsm_pipeline(ctx, p, &k);
+        if (!ctx->cur_pipeline)
+            return false;
+        ctx->cur_pkey = k;
+        ctx->cur_pkey_valid = true;
+    }
+    ctx->cur_prog_uid = p->uid;
+    ctx->dirty &= ~key_bits;
+    return true;
+}
+
 static void rsm_draw(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, GLenum itype, const void *indices,
                      GLsizei instances, bool indexed) {
     rsm_prim pr;
@@ -636,25 +659,8 @@ static void rsm_draw(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, G
     if (got != RSM_T_SET)
         return;
 
-    // The pipeline: the last draw's, unless something its key is made of has changed since.
-    const unsigned key_bits = RSM_DIRTY_PIPELINE | RSM_DIRTY_VERTEX;
-    if (!ctx->cur_pkey_valid || ctx->cur_prog_uid != p->uid || ctx->dirty & key_bits || !rsv.eds ||
-        ctx->cur_pkey.topology != pr.topology || ctx->cur_pkey.color_fmt != (uint32_t)ctx->pass_color_fmt ||
-        ctx->cur_pkey.depth_fmt != (uint32_t)ctx->pass_depth_fmt || ctx->cur_pkey.lines != rsm_lines(ctx, &pr) ||
-        ctx->cur_pkey.samples != ctx->pass_samples) {
-        rsm_pkey k;
-        rsm_build_pkey(ctx, p, &pr, &k);
-        if (!ctx->cur_pkey_valid || memcmp(&k, &ctx->cur_pkey, sizeof k)) {
-            ctx->cur_pkey_valid = false;
-            ctx->cur_pipeline = rsm_pipeline(ctx, p, &k);
-            if (!ctx->cur_pipeline)
-                return;
-            ctx->cur_pkey = k;
-            ctx->cur_pkey_valid = true;
-        }
-        ctx->cur_prog_uid = p->uid;
-        ctx->dirty &= ~key_bits;
-    }
+    if (!rsm_draw_pipeline(ctx, p, &pr))
+        return;
 
     rsm_indices ix = {.count = (uint32_t)count};
     if (pr.convert) {
@@ -679,8 +685,16 @@ static void rsm_draw(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, G
         return;
     rsm_blocks(ctx, p);
     rsm_pass *pass = &ctx->list.passes.v[ctx->list.passes.n - 1];
-    if (!pass->count && !(pass->clear & GL_COLOR_BUFFER_BIT))
+    if (!pass->count && !(pass->clear & GL_COLOR_BUFFER_BIT)) {
         pass->covered = rsm_first_covers(ctx, p, &pr, mode, first, count, itype, isrc);
+        if (pass->covered && pass->late) {  // (its samples are as good as cleared then: vk_pass.c)
+            ctx->pass_samples = pass->color->twin->samples;
+            if (rsm_draw_pipeline(ctx, p, &pr))
+                rsm_take_twins(ctx, pass);
+            else if (ctx->pass_samples = 1, !rsm_draw_pipeline(ctx, p, &pr))
+                return;
+        }
+    }
 
     rsm_entry *e = rsm_new_entry(ctx, RSM_E_DRAW);
     e->indexed = indexed || pr.convert;

@@ -127,6 +127,7 @@ typedef struct RSMImage {
     struct RSMImage *twin; // with MSAA: the samples its passes draw (vk_pass.c)
     uint64_t twin_of;      // the frame, from 1, in which they were what was drawn into it last; 0: they aren't
     bool twin_kept;        // a frame went on with an earlier one's: they are kept from one to the next
+    bool scene;            // it has been cleared whole, with its depth, some time: MSAA is for it
 } RSMImage;
 enum { RSM_CONTENT = 1, RSM_STENCIL = 2 };  // of an image: its colours or its depth; its stencil
 enum { RSM_NEXT_NONE, RSM_NEXT_READ, RSM_NEXT_LOAD, RSM_NEXT_OVER };
@@ -411,6 +412,8 @@ typedef struct {
     VkImageView color_ms_view, depth_ms_view;
     bool color_whole, depth_whole;  // the pass is as large as the image (the level) it draws into
     bool keep_ms;                   // the samples are kept for the next frame
+    bool late;                      // it has no samples, but only for the colours': a draw over all of it brings them
+    bool missed;                    // the colours' were an earlier frame's, and gone
     int w, h;
     unsigned clear;  // GL_*_BUFFER_BIT: cleared as it begins, else loaded
     float clear_color[4], clear_depth;
@@ -648,6 +651,7 @@ void rsm_no_room(const char *what, ...) __attribute__((format(printf, 1, 2)));  
 
 // The list as the game's thread makes it (vk_pass.c).
 bool rsm_begin_pass(RSMContext *ctx);
+void rsm_take_twins(RSMContext *ctx, rsm_pass *p);  // MSAA for the open pass, before its first draw
 void rsm_end_pass(RSMContext *ctx);           // clears with no draw after them still happen
 void rsm_pass_targets(RSMContext *ctx);       // the draw framebuffer's attachments into ctx->pass_*
 void rsm_fb_changed(RSMContext *ctx);         // bound draw fb's attachments changed

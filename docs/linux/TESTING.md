@@ -304,9 +304,10 @@ What each test checks:
   - The pipelines made before they are drawn with: none is made in play in a second run, and what happens with a damaged
     list, damaged shaders or no helper threads. `test_rs_shaders.py` of the [installer tests](#installer-tests) has the
     shaders taken from the game's files, and checks the list built in.
-  - The Metal core's 45 test cases (`metal_core_test.c`), and five of Linux's own: a texture's LOD bias, a shader that is
-    no GLSL, depth read back, and two about what a pass needn't load or store. They are drawn on OpenGL and on Vulkan and
-    the pictures compared. `fbo_mipmap` runs on Vulkan alone, as Mesa's OpenGL fails it.
+  - The Metal core's 45 test cases (`metal_core_test.c`), and six of Linux's own: a texture's LOD bias, a shader that is
+    no GLSL, depth read back, two about what a pass needn't load or store, and anti-aliasing on a target that is drawn
+    over whole and not cleared. They are drawn on OpenGL and on Vulkan and the pictures compared. `fbo_mipmap` runs on
+    Vulkan alone, as Mesa's OpenGL fails it.
   - What draws through the renderer: an offscreen context's test, with the render API for mods in it, the Cg library's and
     Learn & Play's Direct3D 9 layer's, with anti-aliasing and without.
   - Its window has `vk_window_test.c`, on SDL's offscreen driver, and on X11 under `xvfb-run` where that is installed. It

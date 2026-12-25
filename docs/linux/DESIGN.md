@@ -979,7 +979,8 @@ it so far.
 - **A draw that samples the picture it draws into** (the tuner's glow) samples a copy of it, as on the Mac.
 - **Anti-aliasing** (`RS_METAL_MSAA`, off by default as on OpenGL) has the Metal core's rules: a pass of the 3D scene draws
   into twins of its targets with 2, 4 or 8 samples, which become the game's own pictures as the pass ends. It and
-  `RS_METAL_ANISO` can change while the game runs.
+  `RS_METAL_ANISO` can change while the game runs. Learn & Play's back buffer has it too, for the highway, the menus and
+  the texts: the game clears it only while it starts, and a first draw over all of it counts as a clear (`vk_pass.c`).
 - **A call of the game's records no Vulkan command.** It adds to a list of the frame (`vk_pass.c`): passes with their
   draws, and copies. When the frame is shown, flushed or read back, the list goes to a thread of the renderer's own
   (`vk_record.c`), which makes commands of it and gives them to the graphics card. The game's thread goes on with the

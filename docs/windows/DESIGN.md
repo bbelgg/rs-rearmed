@@ -590,7 +590,8 @@ arguments alone.
   parameter handler), a value of `strtod` close to a tie, elements `qsort` finds equal (their order is msvcr100's own
   algorithm's), an unusual format, and every call once the game sets a locale other than "C". It never does.
 - **`LP_NATIVE_CRT=0`** turns them off. **`LP_NATIVE_CRT=check`** runs both on each call, and logs any difference in
-  the result, `errno` or the memory written.
+  the result, `errno` or the memory written. Of `_strnicmp`'s result it compares the sign: Microsoft's answers -1, 0 or
+  1, as the native one does, and Wine's a difference.
 - **On the Mac, iPhone and iPad they are off** until somebody has run them there. `LP_NATIVE_CRT=1` turns them on.
 
 msvcr100 is still translated: 22 of the 220 names are its own, and some rare calls of the native ones go to it. They share

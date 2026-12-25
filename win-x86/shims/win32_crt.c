@@ -197,6 +197,12 @@ int w32_crt_compare(rc_ctx *c, w32_crt_fn *f, char *why, size_t whyn) {
           r = 0;
         }
         break;
+      case 'o':
+        if (((int)nv > 0) - ((int)nv < 0) != ((int)tv > 0) - ((int)tv < 0)) {
+          snprintf(why, whyn, "order %d, the CRT's %d", (int)nv, (int)tv);
+          r = 0;
+        }
+        break;
       case 'd': {
         double nd = nat.fpu.st[nat.fpu.top & 7], td = ST(0);
         if (memcmp(&nd, &td, 8) || nat.fpu.top != c->fpu.top || nat.fpu.tag != c->fpu.tag) {
@@ -239,12 +245,16 @@ void w32_crt_slow(rc_ctx *c, w32_crt_fn *f) {
   int r = w32_crt_compare(c, f, why, sizeof why);
   __atomic_fetch_add(r < 0 ? &f->passed : &f->calls, 1, __ATOMIC_RELAXED);
   long n = __atomic_add_fetch(&total, 1, __ATOMIC_RELAXED);
-  if (!r && __atomic_add_fetch(&bad, 1, __ATOMIC_RELAXED) <= 50)
+  // (the first ten of each function: one that often differs doesn't hide another)
+  if (!r && __atomic_add_fetch(&bad, 1, __ATOMIC_RELAXED) && __atomic_add_fetch(&f->differ, 1, __ATOMIC_RELAXED) <= 10)
     fprintf(stderr, "lp: LP_NATIVE_CRT=check: %s(0x%x, 0x%x, 0x%x, 0x%x): %s\n", f->name, a[0], a[1], a[2], a[3], why);
   if (n % 1000000 && n != 1000 && n != 250000) return;
   fprintf(stderr, "lp: LP_NATIVE_CRT=check: %ld calls, %ld differ; by function (left to the CRT):", n, bad);
   w32_crt_fn *g;
   for (int k = 0; (g = w32_crt_nth(k)); k++)
-    if (g->calls + g->passed) fprintf(stderr, " %s %ld (%ld)", g->name, g->calls + g->passed, g->passed);
+    if (g->calls + g->passed) {
+      fprintf(stderr, " %s %ld (%ld)", g->name, g->calls + g->passed, g->passed);
+      if (g->differ) fprintf(stderr, " [%ld differ]", g->differ);
+    }
   fprintf(stderr, "\n");
 }

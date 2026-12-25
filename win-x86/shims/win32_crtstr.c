@@ -93,7 +93,7 @@ CRT_FN(_stricmp, 'i', 0) {
   if (!A(0) || !A(1)) return 0;
   return w32_crt_i(c, icmp(RC32_H(A(0)), RC32_H(A(1)), 0xffffffffu));
 }
-CRT_FN(_strnicmp, 'i', 0) {
+CRT_FN(_strnicmp, 'o', 0) {
   if (!A(2)) return w32_crt_i(c, 0);
   if (!A(0) || !A(1) || A(2) > 0x7fffffff) return 0;
   return w32_crt_i(c, (uint32_t)sign((int)icmp(RC32_H(A(0)), RC32_H(A(1)), A(2))));  // (this one: -1, 0 or 1)

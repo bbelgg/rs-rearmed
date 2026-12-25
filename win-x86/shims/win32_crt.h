@@ -20,11 +20,12 @@ typedef struct w32_crt_fn {
   int (*native)(rc_ctx *c);
   // What it writes, by its arguments (into a[], the number of them), or 0 for nothing
   int (*writes)(rc_ctx *c, w32_crt_area *a);
-  // The result: 'i' eax, 'q' edx:eax, 'd' st(0), 'v' none, 't' a pointer to 36 bytes of the CRT's own (a struct tm)
+  // The result: 'i' eax, 'q' edx:eax, 'd' st(0), 'v' none, 't' a pointer to 36 bytes of the CRT's own (a struct tm),
+  // 'o' an order in eax: a check compares its sign, as Wine's msvcr100 answers a difference where Microsoft's answers 1
   char result;
   rc_fn entry;    // what the export runs
   rc_fn crt;      // the translated export, once looked up
-  long calls, passed;  // by a check (LP_NATIVE_CRT=check): calls compared, calls left to the CRT
+  long calls, passed, differ;  // by a check (LP_NATIVE_CRT=check): calls compared, left to the CRT, that differed
 } w32_crt_fn;
 
 void w32_crt_watch(const rc32_module *msvcr100);  // before any of the rest: the translated CRT, and its locale watched
@@ -58,7 +59,7 @@ static inline void w32_crt_ret(rc_ctx *c) {
 #define CRT_FN(name_, result_, writes_)                                                                 \
   static int n_##name_(rc_ctx *c);                                                                      \
   static void x_##name_(rc_ctx *c);                                                                     \
-  static w32_crt_fn f_##name_ = {#name_, n_##name_, writes_, result_, x_##name_, 0, 0, 0};              \
+  static w32_crt_fn f_##name_ = {#name_, n_##name_, writes_, result_, x_##name_, 0, 0, 0, 0};           \
   static void x_##name_(rc_ctx *c) {                                                                    \
     if (__builtin_expect(__atomic_load_n(&w32_crt_special, __ATOMIC_RELAXED), 0)) {                     \
       w32_crt_slow(c, &f_##name_);                                                                      \

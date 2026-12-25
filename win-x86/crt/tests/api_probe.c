@@ -488,7 +488,7 @@ int crt_api_probe(rc_ctx *c, int verbose, int bench, long times) {
         f->entry(c);
         const char *bad_at = 0;
         if (c->ret_to != SENT || (uint32_t)c->r[4] != esp0 - 4 * n - 256) bad_at = "it returned elsewhere";
-        else if (strchr("iq", f->result) && (uint32_t)c->r[0] != eax) bad_at = "another result through its entry";
+        else if (strchr("iqo", f->result) && (uint32_t)c->r[0] != eax) bad_at = "another result through its entry";
         else if (f->result == 'd' && memcmp(&st, &c->fpu.st[c->fpu.top & 7], 8)) bad_at = "another double there";
         else if (memcmp(after, all_bytes(), ALL)) bad_at = "other memory than the CRT's";
         if (bad_at) snprintf(why, sizeof why, "%s", bad_at), r = 0;

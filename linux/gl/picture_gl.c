@@ -14,9 +14,9 @@
 //   reads pixels, so whatever reads them later reads the resolved picture. As the Metal renderer has it, a twin
 //   keeps its samples between passes; one that is out of date (its texture was drawn to some other way) is used
 //   again only from a clear that covers all of what it holds, and until then the pass draws without
-//   multisampling. The game sees its own framebuffer: the binding it asks for is the one it set. Off unless asked
-//   for, unlike the Mac's 4: a GPU in a PC's processor pays for it, where Apple's does not (4x took a 1080p menu
-//   from about 165 frames a second to 80 on a Ryzen 5 PRO 4650GE's Radeon).
+//   multisampling (but on Learn & Play's back buffer: fill_twin). The game sees its own framebuffer: the binding it
+//   asks for is the one it set. Off unless asked for, unlike the Mac's 4: a GPU in a PC's processor pays for it, where
+//   Apple's does not (4x took a 1080p menu from about 165 frames a second to 80 on a Ryzen 5 PRO 4650GE's Radeon).
 //   Learn & Play's Direct3D 9 layer has one framebuffer, whose attachments it changes for each target, with a depth that
 //   is a renderbuffer: such a framebuffer's pass begins where the layer asks for its status, once they are in place, and
 //   the render size is the back buffer's (rs_system_gl_back_buffer).
@@ -350,6 +350,7 @@ static fbo_rec *fbo_of(GLuint f, int make) {
 // Learn & Play's back buffer, told as it is made (rs_gfx.c), and the framebuffer that shows it, which is never twinned
 static GLint g_back_w, g_back_h;
 static GLuint g_back_fbo;
+static GLuint g_back_tex;  // the texture the game draws it into (rs_system_gl_back_texture)
 EXPORT void rs_system_gl_back_buffer(unsigned fbo, int w, int h) {
   g_back_w = w, g_back_h = h, g_back_fbo = fbo;
   fbo_rec *r = fbo_of(fbo, 1);
@@ -484,9 +485,33 @@ static void outdate(GLuint f) {
   if ((t = depth_of(r, 0))) t->valid = 0;
 }
 
+// Learn & Play clears its back buffer whole only as it starts. From then on it clears the depth alone, and a draw
+// covers the colour. So the back buffer's twin doesn't wait for a clear where it is out of date (multisampling turned
+// on or changed as the game runs, a back buffer of another size, one drawn to some other way): it takes what the back
+// buffer holds, in all of its samples. F is bound, R what twinnable() took.
+static void fill_twin(GLuint f, fbo_rec *r) {
+  tex_rec *c = tex_of(r->color, 0), *d = depth_of(r, 0);
+  if (r->color != g_back_tex || (c->valid && d->valid) || !make_twin(f, r)) return;
+  MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
+  MESA_FN(blit, void (*)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum),
+          "glBlitFramebuffer");
+  MESA_FN(disable, void (*)(GLenum), "glDisable");
+  MESA_FN(enable, void (*)(GLenum), "glEnable");
+  bind_fb(GL_READ_FRAMEBUFFER, f);
+  bind_fb(GL_DRAW_FRAMEBUFFER, r->twin);
+  if (g_scissor) disable(GL_SCISSOR_TEST);  // (a blit is scissored)
+  blit(0, 0, c->w, c->h, 0, 0, c->w, c->h,
+       (c->valid ? 0 : GL_COLOR_BUFFER_BIT) |
+           (d->valid ? 0 : GL_DEPTH_BUFFER_BIT | (r->depth_stencil ? GL_STENCIL_BUFFER_BIT : 0)), GL_NEAREST);
+  if (g_scissor) enable(GL_SCISSOR_TEST);
+  bind_fb(GL_FRAMEBUFFER, f);
+  c->valid = d->valid = 1;
+}
+
 // The game's pass on F, which is bound: in its twin where that is up to date, else in its own
 static void begin_pass(GLuint f) {
   fbo_rec *r = twinnable(f);
+  if (r) fill_twin(f, r);
   int current = r && tex_of(r->color, 0)->valid && depth_of(r, 0)->valid;
   if (fbo_log() && r) {  // how the twinned passes go: in their twin at once, or not (yet)
     static unsigned long twin, plain;
@@ -1370,7 +1395,6 @@ static void make_float(GLuint texture, GLint w, GLint h) {
 
 // Learn & Play's back buffer, the texture its Direct3D 9 layer's Present shows (rs_gfx.c): it holds a lifted stage, so
 // its values are half floats
-static GLuint g_back_tex;
 EXPORT int rs_system_gl_back_format(void) { return rs_hdr_gl ? GL_RGBA16F : GL_RGBA8; }  // (what it is shown through)
 EXPORT void rs_system_gl_back_texture(unsigned texture, int w, int h) {
   g_back_tex = texture;

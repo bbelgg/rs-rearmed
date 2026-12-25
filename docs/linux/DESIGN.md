@@ -866,6 +866,11 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   for each target, and a depth that is a renderbuffer. So a pass there begins at `glCheckFramebufferStatus`, once they
   are in place, and the render size is its back buffer's (`rs_system_gl_back_buffer`).
 
+  A twin that is out of date waits for a clear that covers its target whole, and until then the target is drawn to
+  without MSAA. Learn & Play's back buffer, into which it draws the note highway, the menus and all text, is cleared so
+  only as the game starts. So its twin takes what the back buffer holds instead (`fill_twin`, not released): after MSAA
+  is changed in Adv Display Settings, and in a back buffer of another size.
+
   `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
 - **What a tile-based graphics chip need not move** (`linux/gl/tile_gl.c`, not released). Such a chip draws a pass in
   memory of its own. It reads every picture attached into that memory first and writes it back after, wanted or not.

@@ -490,7 +490,7 @@ RS_EXPORT rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void 
 }
 
 RS_EXPORT void rs_gfx_back_texture(rs_gfx_context *c, unsigned tex, int w, int h) {
-    if (!METAL && c && c->show && sys.back_texture)
+    if (!METAL && c && sys.back_texture)
         sys.back_texture(tex, w, h);
 }
 #endif

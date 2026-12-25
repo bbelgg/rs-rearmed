@@ -46,6 +46,7 @@ Each item in full: [Status](details/PLAN.md#status).
 | On a heavily loaded Mac, a song went back to its page a few seconds in | Not looked into. |
 | The fixes for the white loading screen and for Learn a Song's long songs | Built from the Mac edition's code; not run in this game yet. |
 | Sharpening, Low latency and the performance overlay | Built from the Mac edition's code; not run in this game yet. |
+| ANTI-ALIASING changed in the game's menu may leave the note highway, the menus and the text without it until the next start | Read in the code, not run on a Mac. Fixed on Linux (not released). |
 | Only the PC song archives (`*_p.psarc`) load | RS Re-ARMed has no converter. |
 | The DLC of an account that has only Learn & Play (new in 1.24.0) | Checked against Steam's caches. Not yet tried with such an account. |
 | If Steam gets a new build of the Windows game | The installer keeps downloading the supported build. A newer build needs a new RS Re-ARMed release. |

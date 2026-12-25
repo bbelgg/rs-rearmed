@@ -139,3 +139,6 @@ empties this file. -->
   looks.
 - **Vivid colours on Linux.** The same **HDR** setting has the Mac's **Vivid**: a more saturated picture on a
   wide-colour screen, on a Wayland desktop with colour management.
+
+- **Learn & Play on Linux: ANTI-ALIASING turned on in the game's menu smooths the whole picture at once.** Before, it
+  smoothed only the stage until the next start, and not the note highway, the menus and the text.

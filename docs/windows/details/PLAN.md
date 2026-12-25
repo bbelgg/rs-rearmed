@@ -183,6 +183,11 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   (`rc_fail: jump table at 0x12028b3e`). The translator found eight of the eleven cases of a switch whose index is
   masked and then added to. It finds all of them now (`xlat/jumptab.py`, not released). With the DLL translated so both
   videos decode to their ends on Linux, and the credits played in the game there. On a Mac neither has been played since.
+- **ANTI-ALIASING changed in play may not reach the back buffer** (read in the code, not run on a Mac). The game clears
+  its back buffer whole only as it starts. A twin of another sample count waits for such a clear (`rsm_begin_pass`,
+  `mtl_draw.m`), so what is drawn over the finished stage would have no anti-aliasing until the next start: the note
+  highway, the menus and the text. The same holds for a back buffer of another size. On Linux the twin takes what the
+  back buffer holds (`fill_twin`, `linux/gl/picture_gl.c`, not released).
 - **The white loading screen can still stay**, when the game's loading threads are much slower than the rest. With 10
   microseconds added to each `tolower`, 2 of 2 test starts on Linux never reached the title. The log had no
   `menu load:` line, so the built-in fix for that screen did not come into it. Starts pinned to one core were fine, and

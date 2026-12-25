@@ -597,9 +597,10 @@ Being looked into, with no promise of if or when:
     note highway, the searches for the scene's things and the particles (`LP_NATIVE_SOUND`, `_REVERB`, `_DETECT`,
     `_HIGHWAY`, `_THINGS`, `_GLUE`): on x86-64 Linux the menus, the tuner and a whole song with a recorded guitar, all
     of them on `=check`, logged no difference. Of the functions that `check` compares, two were never called there: the
-    filter's form that takes one sample at a time, and an emitter's step. Owed: a lesson, a video, the installed mods,
-    and each thread's time with `=1` and with `=0`; and `LP_TRAIL=0` beside it, as what is fetched ahead pays only where
-    the scene isn't in the caches. On arm64 Linux
+    filter's form that takes one sample at a time, and an emitter's step. With all of them, on a PC from 2014 and in the
+    same venue, a song takes 8 to 9% less of the processor: 8 to 10% less on the game thread, 12 to 15% on the
+    sound's, 16 to 18% on the note detection's. Owed: a lesson, a video, the installed mods; and a run with
+    `LP_TRAIL=0`, as what is fetched ahead pays only where the scene isn't in the caches. On arm64 Linux
     their comparison tests have run by emulation. The only differences are denormals: with those off, the translated
     game drops them there in the x87's loads and stores too, which a PC doesn't, and so where a sample is only moved. The
     native limiter and the reverb's plain delay keep them, as a PC does, so `=check` may name these two there. A song and

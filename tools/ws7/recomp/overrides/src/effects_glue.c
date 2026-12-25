@@ -12,19 +12,74 @@
 // translation of most is relaxed in the same way (names/relaxed.list); of peak_limiter_linked, dc_filter,
 // dc_filter_gain and delay_swap it isn't, and has a fence at every read and write.
 //
-// There is no `check` mode: a block is changed in place, with the effect's state, so both can't be asked in one call.
-// linux/test/effects_test.c compares them.
+// RS_NATIVE_EFFECTS=check runs both, one after the other from the same state, and compares every byte either may write
+// (the lines `parts` below); the sound goes on with the game's own.
 #include <math.h>
 
 #include "busy.h"
 #include "rc_sse.h"
 
 static busy_part effects = {"RS_NATIVE_EFFECTS", "the sound effects", -1};
-#define EFFECT_OR_GAMES(name, c)               \
-  if (busy_mode(&effects) == BUSY_OWN) {       \
-    BUSY_GAMES(name, c);                       \
-    return;                                    \
+// What a call may write, for `check`: a function of each effect fills it in
+typedef struct {
+  void *p;
+  size_t n;
+} effect_part;
+typedef int (*effect_parts)(const rc_ctx *c, effect_part *v);
+enum { PARTS = 8 };
+static _Thread_local int effect_inside;  // 1 + BUSY_OWN or BUSY_NATIVE: what a call within a compared one runs
+
+static __attribute__((noinline)) void effect_both(rc_ctx *c, const char *name, rc_fn native, effect_parts parts) {
+  static _Thread_local uint8_t *kept;
+  static _Thread_local size_t room;
+  effect_part v[PARTS];
+  busy_enter();
+  const int n = parts(c, v);
+  size_t all = 0, at = 0;
+  int same = 1;
+  for (int i = 0; i < n; i++) all += v[i].n;
+  if (room < 2 * all) free(kept), kept = malloc(room = 2 * all);
+  if (!kept) {  // (no memory to compare in: the game's own alone)
+    room = 0;
+    effect_inside = 1 + BUSY_OWN;
+    native(c);
+    effect_inside = 0;
+    return;
   }
+  const rc_ctx before = *c;
+  for (int i = 0; i < n; at += v[i++].n) memcpy(kept + at, v[i].p, v[i].n);
+  effect_inside = 1 + BUSY_NATIVE;
+  native(c);
+  for (int i = 0; i < n; at += v[i++].n) memcpy(kept + at, v[i].p, v[i].n);
+  at = 0;
+  for (int i = 0; i < n; at += v[i++].n) memcpy(v[i].p, kept + at, v[i].n);
+  *c = before;
+  effect_inside = 1 + BUSY_OWN;
+  native(c);
+  effect_inside = 0;
+  for (int i = 0; i < n; at += v[i++].n) same &= !memcmp(v[i].p, kept + at, v[i].n);
+  busy_leave();
+  busy_checked(&effects, name, same);
+}
+// The game's own where that is asked for, or both
+#define EFFECT_OR_GAMES(name, c)                                                     \
+  const int mode_ = effect_inside ? effect_inside - 1 : busy_mode(&effects);         \
+  if (mode_ == BUSY_OWN) {                                                           \
+    BUSY_GAMES(name, c);                                                             \
+    return;                                                                          \
+  }                                                                                  \
+  if (__builtin_expect(mode_ == BUSY_BOTH, 0)) return effect_both(c, #name, RC_FN(name), parts_##name)
+#define ARG0(c, T) ((T *)(uintptr_t)(c)->r[7])
+#define ARG1(c, T) ((T *)(uintptr_t)(c)->r[6])
+#define ARG2(c, T) ((T *)(uintptr_t)(c)->r[2])
+#define ARG3(c, T) ((T *)(uintptr_t)(c)->r[1])
+#define ARG_N(c, r_) ((size_t)(uint32_t)(c)->r[r_])
+#define PARTS_OF(name) static int parts_##name(const rc_ctx *c, effect_part *v)
+#define PARTS_ARE(...)                                      \
+  const effect_part all_[] = {__VA_ARGS__};                 \
+  _Static_assert(sizeof all_ <= PARTS * sizeof *v, "parts"); \
+  memcpy(v, all_, sizeof all_);                             \
+  return (int)(sizeof all_ / sizeof *all_)
 
 // --- sums: x is 0 for plain ones, EXACT for x86's NaN (the first operand's, else the second's, else the negative one)
 #define EXACT 1
@@ -66,6 +121,10 @@ typedef struct {
 } sound;
 _Static_assert(offsetof(sound, mask) == 8 && offsetof(sound, room) == 0x10 && offsetof(sound, n) == 0x12, "sound");
 
+static inline effect_part sound_part(const sound *s, size_t channels) {
+  return (effect_part){s->p, channels ? 4 * (s->room * (channels - 1) + s->n) : 0};
+}
+
 typedef struct {
   float x1, x2, y1, y2;
 } biquad_memory;
@@ -97,6 +156,9 @@ static void eq_two(float *p, float *q, uint32_t n, const float *k, biquad_memory
     p[i] = y[0], q[i] = y[1];
   }
   for (int c = 0; c < 2; c++) m[c] = (biquad_memory){x1[c], x2[c], y1[c], y2[c]};
+}
+PARTS_OF(parametric_eq_biquad) {
+  PARTS_ARE(sound_part(ARG0(c, sound), ARG_N(c, 1)), {ARG2(c, void), sizeof(biquad_memory) * ARG_N(c, 1)});
 }
 void RC_FN(parametric_eq_biquad)(rc_ctx *c) {
   EFFECT_OR_GAMES(parametric_eq_biquad, c);
@@ -177,6 +239,10 @@ static __attribute__((noinline, cold)) expander_made expander_exact(float x, flo
                                                                     float attack, float release, float threshold,
                                                                     float slope) {
   return expander_step(x, power, gain, keeps, attack, release, threshold, slope, EXACT);
+}
+PARTS_OF(expander_gain) {
+  expander *s = ARG0(c, expander);
+  PARTS_ARE({s, sizeof *s}, {s->was, sizeof *s->was * s->channels}, sound_part(ARG1(c, sound), s->channels));
 }
 void RC_FN(expander_gain)(rc_ctx *c) {
   EFFECT_OR_GAMES(expander_gain, c);
@@ -267,6 +333,12 @@ RC_AI v4 network_one_back(v4 y, float in, int e) {  // for the lines, the first 
   const v4 m = add4(all4(sum4(mul4(y, all4(-0.5f), e), e)), y, e);
   return add4(all4(in), SHUF(m, m, 1, 2, 3, 0), e);
 }
+PARTS_OF(roomverb_fdn) {
+  network *s = ARG0(c, network);
+  PARTS_ARE({s, sizeof *s}, {s->line[0].p, 4ull * s->line[0].size}, {s->line[1].p, 4ull * s->line[1].size},
+            {s->line[2].p, 4ull * s->line[2].size}, {s->line[3].p, 4ull * s->line[3].size},
+            {ARG3(c, float), 4 * ARG_N(c, 2)});
+}
 void RC_FN(roomverb_fdn)(rc_ctx *c) {
   EFFECT_OR_GAMES(roomverb_fdn, c);
   OV_ARGS_OF(roomverb_fdn, a, c);
@@ -349,6 +421,11 @@ static __attribute__((noinline, cold)) void reflections_exact(const reflections 
     ear[k] = all;
   }
 }
+PARTS_OF(roomverb_early_reflections) {
+  reflections *s = ARG0(c, reflections);
+  const size_t n = 4 * ARG_N(c, 8);
+  PARTS_ARE({s, sizeof *s}, {s->p, 4ull * s->size}, {ARG2(c, float), n}, {ARG3(c, float), n});
+}
 void RC_FN(roomverb_early_reflections)(rc_ctx *c) {
   EFFECT_OR_GAMES(roomverb_early_reflections, c);
   OV_ARGS_OF(roomverb_early_reflections, a, c);
@@ -409,6 +486,10 @@ _Static_assert(offsetof(allpass, at) == 0x10 && offsetof(allpass, gain) == 0x14,
 RC_AI float allpass_step(float x, const float was[2], float gain, int e) {
   return add(mul(sub(x, was[1], e), gain, e), was[0], e);
 }
+PARTS_OF(roomverb_allpass) {
+  allpass *s = ARG0(c, allpass);
+  PARTS_ARE({s, sizeof *s}, {s->p, 8ull * s->size}, {ARG1(c, float), 4 * ARG_N(c, 2)});
+}
 void RC_FN(roomverb_allpass)(rc_ctx *c) {
   EFFECT_OR_GAMES(roomverb_allpass, c);
   OV_ARGS_OF(roomverb_allpass, a, c);
@@ -468,6 +549,9 @@ RC_AI v4 biquad_four(const biquad *s, v4 x, v4 x1, v4 x2, v4 y1, v4 y2, int e) {
   const v4 f = add4(mul4(s->now[1], all4(x[2]), e), b, e);
   return add4(add4(f, add4(a, mul4(s->now[0], x, e), e), e), d, e);
 }
+PARTS_OF(biquad_scalar) {
+  PARTS_ARE({ARG0(c, biquad), sizeof(biquad)}, {ARG1(c, float), 4 * ARG_N(c, 2)});
+}
 void RC_FN(biquad_scalar)(rc_ctx *c) {
   EFFECT_OR_GAMES(biquad_scalar, c);
   OV_ARGS_OF(biquad_scalar, a, c);
@@ -478,6 +562,9 @@ void RC_FN(biquad_scalar)(rc_ctx *c) {
   biquad_ones(s, p, n);
   busy_leave();
   ov_ret_void(c);
+}
+PARTS_OF(biquad_block) {
+  PARTS_ARE({ARG0(c, biquad), sizeof(biquad)}, {ARG1(c, float), 4 * ARG_N(c, 2)});
 }
 void RC_FN(biquad_block)(rc_ctx *c) {
   EFFECT_OR_GAMES(biquad_block, c);
@@ -528,6 +615,9 @@ RC_AI float cascade_step(const cascade *s, const biquad_memory m[4], float x, fl
   }
   return x;
 }
+PARTS_OF(biquad_cascade) {
+  PARTS_ARE({ARG0(c, cascade), sizeof(cascade)}, {ARG2(c, float), 4 * ARG_N(c, 1)});
+}
 void RC_FN(biquad_cascade)(rc_ctx *c) {
   EFFECT_OR_GAMES(biquad_cascade, c);
   OV_ARGS_OF(biquad_cascade, a, c);
@@ -566,6 +656,9 @@ static void level_out(level_memory *m, float *p, uint32_t n) {
   }
   m->x1 = x1, m->y1 = y1;
 }
+PARTS_OF(dc_filter) {
+  PARTS_ARE({ARG0(c, level_memory), sizeof(level_memory)}, {ARG1(c, float), 4 * ARG_N(c, 2)});
+}
 void RC_FN(dc_filter)(rc_ctx *c) {
   EFFECT_OR_GAMES(dc_filter, c);
   OV_ARGS_OF(dc_filter, a, c);
@@ -576,6 +669,9 @@ void RC_FN(dc_filter)(rc_ctx *c) {
   level_out(m, p, n);
   busy_leave();
   ov_ret_void(c);
+}
+PARTS_OF(dc_filter_gain) {
+  PARTS_ARE({ARG0(c, level_memory), sizeof(level_memory)}, {ARG1(c, float), 4 * ARG_N(c, 2)});
 }
 void RC_FN(dc_filter_gain)(rc_ctx *c) {  // the sound with a gain first
   EFFECT_OR_GAMES(dc_filter_gain, c);
@@ -602,6 +698,10 @@ typedef struct {
   float *p;
   uint32_t at;
 } delay;
+PARTS_OF(delay_swap) {
+  delay *s = ARG0(c, delay);
+  PARTS_ARE({s, sizeof *s}, {s->p, 4ull * s->size}, {ARG1(c, float), 4 * ARG_N(c, 2)});
+}
 void RC_FN(delay_swap)(rc_ctx *c) {
   EFFECT_OR_GAMES(delay_swap, c);
   OV_ARGS_OF(delay_swap, a, c);
@@ -670,6 +770,11 @@ static void ramp_channel(const float *in, float *out, uint32_t n, float from, fl
     } while ((i += 8) < n);
   }
 }
+PARTS_OF(mix_stereo_ramp) {
+  const sound *out = ARG2(c, sound);
+  const uint32_t n = *ARG0(c, uint16_t), done = n ? (n + 7) & ~7u : 8;
+  PARTS_ARE({out->p, 4ull * done}, {out->p + out->room, 4ull * done});
+}
 void RC_FN(mix_stereo_ramp)(rc_ctx *c) {
   EFFECT_OR_GAMES(mix_stereo_ramp, c);
   OV_ARGS_OF(mix_stereo_ramp, a, c);
@@ -735,6 +840,9 @@ RC_AI float shaper_step(shaper *s, shaper_kept *k, float x, int e) {
 }
 static __attribute__((noinline, cold)) float shaper_exact(shaper *s, shaper_kept *k, float x) {
   return shaper_step(s, k, x, EXACT);
+}
+PARTS_OF(level_shaper) {
+  PARTS_ARE({ARG0(c, shaper), sizeof(shaper)}, {ARG2(c, float), 4 * ARG_N(c, 1)});
 }
 void RC_FN(level_shaper)(rc_ctx *c) {
   EFFECT_OR_GAMES(level_shaper, c);
@@ -810,6 +918,15 @@ static __attribute__((noinline, cold)) wide_made wide_exact(const wide *s, const
                                                             float each) {
   return wide_step(s, tap, was, x1, y1, left, right, dry, wet, each, EXACT);
 }
+PARTS_OF(delay_network_wide) {
+  wide *s = ARG0(c, wide);
+  const size_t before = s->delay ? (size_t)(s->delay_end - s->delay) : 0;
+  PARTS_ARE({s, sizeof *s}, sound_part(ARG1(c, sound), 2), {s->delay, 4 * before},
+            {s->line[0], (size_t)((char *)s->end[0] - (char *)s->line[0])},
+            {s->line[1], (size_t)((char *)s->end[1] - (char *)s->line[1])},
+            {s->line[2], (size_t)((char *)s->end[2] - (char *)s->line[2])},
+            {s->line[3], (size_t)((char *)s->end[3] - (char *)s->line[3])});
+}
 void RC_FN(delay_network_wide)(rc_ctx *c) {
   EFFECT_OR_GAMES(delay_network_wide, c);
   OV_ARGS_OF(delay_network_wide, a, c);
@@ -823,19 +940,17 @@ void RC_FN(delay_network_wide)(rc_ctx *c) {
     float dry = s->dry, wet = s->wet;
     const float dry_step = quo(sub(s->asked->dry, dry, EXACT), rooms, EXACT);
     const float wet_step = quo(sub(s->asked->wet, wet, EXACT), rooms, EXACT);
-    // (a gain that is a number after its first step is one after all of them, or grows out of range)
-    const int e = odd(dry + dry_step) || odd(wet + wet_step);
     float *p = b->p, *delay_at = s->delay_at, x1 = s->x1, y1 = s->y1, delayed = s->delayed;
     v4 was[4] = {s->was[0], s->was[1], s->was[2], s->was[3]};
     for (uint32_t i = 0; i < n; i++, p++) {
       v4 tap[4];
       for (int k = 0; k < 4; k++) tap[k] = (v4){*s->from[k][0], *s->from[k][1], *s->from[k][2], *s->from[k][3]};
       const float right = p[room], left = *p;
-      wide_made m;
-      if (!e) m = wide_step(s, tap, was, x1, y1, left, right, dry + dry_step, wet + wet_step, each, 0);
-      if (e || odd4i((v4i)(m.to[0] == m.to[0]) & (v4i)(m.to[1] == m.to[1]) & (v4i)(m.to[2] == m.to[2]) &
-                     (v4i)(m.to[3] == m.to[3])) || odd(m.left) || odd(m.right) || odd(m.first))
-        m = wide_exact(s, tap, was, x1, y1, left, right, add(dry, dry_step, EXACT), add(wet, wet_step, EXACT), each);
+      dry = add(dry, dry_step, EXACT), wet = add(wet, wet_step, EXACT);
+      wide_made m = wide_step(s, tap, was, x1, y1, left, right, dry, wet, each, 0);
+      if (odd4i((v4i)(m.to[0] == m.to[0]) & (v4i)(m.to[1] == m.to[1]) & (v4i)(m.to[2] == m.to[2]) &
+                (v4i)(m.to[3] == m.to[3])) || odd(m.left) || odd(m.right) || odd(m.first))
+        m = wide_exact(s, tap, was, x1, y1, left, right, dry, wet, each);
       *p = m.left;
       p[room] = m.right;
       for (int k = 0; k < 4; k++) {
@@ -851,7 +966,6 @@ void RC_FN(delay_network_wide)(rc_ctx *c) {
         now = *delay_at, *delay_at = m.first;
         if (++delay_at == s->delay_end) delay_at = s->delay;
       }
-      dry = add(dry, dry_step, EXACT), wet = add(wet, wet_step, EXACT);
       const v4 more = all4(add(mul(delayed, s->in_before, EXACT), mul(now, s->in, EXACT), EXACT));
       delayed = now;
       for (int k = 0; k < 4; k++) {
@@ -933,6 +1047,13 @@ static void limiter_begins(const float *p, uint32_t n, limiter_kept *k, int even
     k->peak = rc_maxf(k->peak, a);
   }
 }
+PARTS_OF(peak_limiter_follower) {
+  limiter *s = ARG0(c, limiter);
+  const sound *b = ARG1(c, sound);
+  const int low = !s->asked->low_too && (b->mask & 8);  // it has a line of its own, after the others
+  PARTS_ARE({s, sizeof *s}, {s->kept, sizeof *s->kept * s->channels}, {s->line, 4ull * s->ahead * (s->channels + low)},
+            sound_part(b, low ? (uint32_t)__builtin_popcount(b->mask) : s->channels));
+}
 void RC_FN(peak_limiter_follower)(rc_ctx *c) {  // each channel by itself
   EFFECT_OR_GAMES(peak_limiter_follower, c);
   OV_ARGS_OF(peak_limiter_follower, a, c);
@@ -978,6 +1099,12 @@ void RC_FN(peak_limiter_follower)(rc_ctx *c) {  // each channel by itself
   s->at = end;
   busy_leave();
   ov_ret_void(c);
+}
+PARTS_OF(peak_limiter_linked) {
+  limiter *s = ARG0(c, limiter);
+  const uint32_t channels = (uint32_t)__builtin_popcount(s->mask & 0x3ffff);
+  PARTS_ARE({s, sizeof *s}, {s->kept, sizeof *s->kept}, {s->line, 4ull * s->ahead * channels},
+            sound_part(ARG1(c, sound), channels));
 }
 void RC_FN(peak_limiter_linked)(rc_ctx *c) {  // one gain for all channels, by the loudest
   EFFECT_OR_GAMES(peak_limiter_linked, c);
@@ -1030,6 +1157,9 @@ RC_AI v4 spectrum_two(v4 x, v4 y, v4 sum, int way, int e) {
   }
   if (way == 1) return add4(add4(mul4(turned, mul4(im, sign, e), e), re, e), sum, e);
   return add4(add4(mul4(mul4(im, sign, e), turned, e), re, e), sum, e);
+}
+PARTS_OF(fft_complex_mac) {
+  PARTS_ARE({ARG1(c, float), 8 * ((ARG_N(c, 8) + 1) & ~(size_t)1)});
 }
 void RC_FN(fft_complex_mac)(rc_ctx *c) {
   EFFECT_OR_GAMES(fft_complex_mac, c);

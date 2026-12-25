@@ -14,6 +14,7 @@ static uint8_t made[ROOM] __attribute__((aligned(64))), one[ROOM] __attribute__(
     two[ROOM] __attribute__((aligned(64)));
 static size_t used, pointers[64];
 static int pointers_n, odd_one_in;  // 0: no odd numbers
+static int odd_sound;               // 1: they are in the sound alone, not in what the effect is set to
 
 static float some(void) {
   static const uint32_t odd[] = {0x7fc00001, 0xffc12345, 0x7f800000, 0xff800000, 0x7f800001, 0, 0x80000000, 1};
@@ -21,7 +22,14 @@ static float some(void) {
   if (odd_one_in && !((r >> 32) % (uint64_t)odd_one_in)) return rc_f32(odd[r & 7]);
   return (float)(r & 0xffffff) / (1 << 23) - 1;
 }
-static float between(float a, float b) { return a + (b - a) * (some() * 0.5f + 0.5f); }
+static float set(void) {
+  const int often = odd_one_in;
+  if (odd_sound) odd_one_in = 0;
+  const float f = some();
+  odd_one_in = often;
+  return f;
+}
+static float between(float a, float b) { return a + (b - a) * (set() * 0.5f + 0.5f); }
 
 // Memory of the case: a place for n bytes, all zero, at a multiple of 64
 static size_t room(size_t n) {
@@ -36,6 +44,11 @@ static size_t floats(size_t n) {
   for (size_t i = 0; i < n; i++) ((float *)(made + at))[i] = some();
   return at;
 }
+static size_t settings(size_t n) {
+  const size_t at = room(4 * n);
+  for (size_t i = 0; i < n; i++) ((float *)(made + at))[i] = set();
+  return at;
+}
 #define PUT(at, T, v) (*(T *)(made + (at)) = (v))
 static void pointer(size_t at, size_t to) {
   PUT(at, uint64_t, to);
@@ -46,7 +59,7 @@ static void begin(int t) {
   odd_one_in = 0;
   room(64);  // (a place of 0 is no pointer)
   static const int often[] = {0, 0, 0, 0, 2000, 300, 40, 6};
-  odd_one_in = often[busy_rnd(8)];
+  odd_one_in = often[busy_rnd(8)], odd_sound = (int)busy_rnd(2);
 }
 static void turn(uint8_t *m, int into) {
   for (int i = 0; i < pointers_n; i++) {
@@ -144,7 +157,7 @@ static void equalizer(int t) {
   begin(t);
   const uint32_t channels = busy_rnd(9), most = 8 * (1 + busy_rnd(32)), n = busy_rnd(4) ? most : busy_rnd(most + 1);
   // (a channel longer than the way to the next one overlaps it: then one after the other counts)
-  const size_t s = sound_made(channels, most, busy_rnd(16) ? n : most + 4), k = floats(5), m = floats(36);
+  const size_t s = sound_made(channels, most, busy_rnd(16) ? n : most + 4), k = settings(5), m = settings(36);
   BOTH(parametric_eq_biquad, t, 4, 0, AT(s), AT(k), AT(m), channels);
 }
 
@@ -185,7 +198,7 @@ static void reverb_network(int t) {
     PUT(s + 0x18 * l, uint32_t, size);
     pointer(s + 0x18 * l + 8, floats(size));
     PUT(s + 0x18 * l + 0x10, uint32_t, busy_rnd(2) ? 4 * busy_rnd((size + 3) / 4) : busy_rnd(size));
-    for (int k = 0; k < 3; k++) PUT(s + 0x60 + 12 * l + 4 * k, float, some());
+    for (int k = 0; k < 3; k++) PUT(s + 0x60 + 12 * l + 4 * k, float, set());
   }
   const size_t in = floats(n + 1), out = busy_rnd(16) ? floats(n + 1) : in;
   BOTH(roomverb_fdn, t, 4, 0, AT(s), AT(in), n, AT(out));
@@ -198,7 +211,7 @@ static void reverb_reflections(int t) {
   PUT(s, uint32_t, size);
   pointer(s + 8, floats(size));
   PUT(s + 0x10, uint32_t, 4 * busy_rnd(size / 4));
-  for (int i = 0; i < 128; i++) PUT(s + 0x14 + 4 * i, float, some());
+  for (int i = 0; i < 128; i++) PUT(s + 0x14 + 4 * i, float, set());
   for (int k = 0; k < 2; k++) {
     // The places go round one after the other: from the next one on, each is behind the one before
     const uint32_t count = 1 + busy_rnd(64), next = busy_rnd(count);
@@ -225,13 +238,13 @@ static void reverb_allpass(int t) {
   PUT(s, uint32_t, size);
   pointer(s + 8, floats(2 * size));
   PUT(s + 0x10, uint32_t, busy_rnd(size));
-  PUT(s + 0x14, float, some());
+  PUT(s + 0x14, float, set());
   BOTH(roomverb_allpass, t, 3, 0, AT(s), AT(floats(n + 1)), n);
 }
 
 static void filter(int t) {
   begin(t);
-  const size_t s = floats(0x2c), p = floats(140);
+  const size_t s = settings(0x2c), p = floats(140);
   const uint32_t n = busy_rnd(130), off = 4 * busy_rnd(4);
   if (t & 4) BOTH(biquad_scalar, t, 3, 0, AT(s), AT(p + off), n);
   else BOTH(biquad_block, t, 3, 0, AT(s), AT(p + off), n);
@@ -252,7 +265,7 @@ static void ramp(int t) {
 static void shaper(int t) {
   begin(t);
   // (its level goes out of the curve on either side, where it reads what is there)
-  const size_t s = floats(2 * 4096 + 0x498 / 4) + 4 * 4096, in = floats(65), out = floats(65);
+  const size_t s = settings(2 * 4096 + 0x498 / 4) + 4 * 4096, in = floats(65), out = floats(65);
   const uint32_t n = busy_rnd(65);
   PUT(s + 0x08, float, between(0, 0.1f));
   PUT(s + 0x10, float, between(0, 1));
@@ -267,7 +280,7 @@ static void shaper(int t) {
 
 static void network_of_sixteen(int t) {
   begin(t);
-  const size_t s = floats(0x260 / 4), asked = floats(8);
+  const size_t s = settings(0x260 / 4), asked = settings(8);
   const uint32_t most = 8 * (1 + busy_rnd(16)), n = busy_rnd(4) ? most : busy_rnd(most + 1);
   pointer(s + 0x18, asked);
   PUT(asked + 0x18, uint32_t, busy_rnd(8) ? 16 : busy_rnd(40));
@@ -330,8 +343,8 @@ static void spectra(int t) {
 static void filters_small(int t) {
   begin(t);
   const uint32_t n = busy_rnd(130), size = 1 + busy_rnd(200);
-  const size_t s = floats(0xc0 / 4), p = floats(130), out = busy_rnd(2) ? floats(130) : p, line = room(0x18);
-  gain_asked = some();
+  const size_t s = settings(0xc0 / 4), p = floats(130), out = busy_rnd(2) ? floats(130) : p, line = room(0x18);
+  gain_asked = set();
   PUT(line, uint32_t, size);
   pointer(line + 8, floats(size));
   PUT(line + 0x10, uint32_t, busy_rnd(size));

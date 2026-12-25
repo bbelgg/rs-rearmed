@@ -155,10 +155,10 @@ static void take(hand *h, pthread_mutex_t *mu) {
     // device's lock is taken again without the hand-over's, which the holder takes at that end.
     if (mu) pthread_mutex_unlock(mu);
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
+    clock_gettime(CLOCK_MONOTONIC, &ts);
     ts.tv_nsec += 100000000;
     if (ts.tv_nsec >= 1000000000) ts.tv_sec++, ts.tv_nsec -= 1000000000;
-    pthread_cond_timedwait(&h->cv, &h->m, &ts);
+    pthread_cond_clockwait(&h->cv, &h->m, CLOCK_MONOTONIC, &ts);
     double t = now_s() - t0;
     if (t >= said) {
       fprintf(stderr, "d3d9: a thread has waited %.0f s for the OpenGL context, which another thread holds\n", t);

@@ -44,3 +44,5 @@ empties this file. -->
   one frame in six showed the notes a little too far or too short.
 - **Learn & Play on Linux: no more small gaps in the sound in exclusive mode.** With some sound cards, a PC's built-in
   one among them, the music and the guitar had a gap of a few milliseconds now and then, up to about one a second.
+- **Learn & Play on Linux: a clock set back while you play no longer stops the sound.** With `ExclusiveMode=0`, the game
+  could go without sound for as long as the clock had been set back, an hour for a clock that was an hour ahead.

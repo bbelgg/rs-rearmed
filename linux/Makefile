@@ -510,8 +510,9 @@ endif
 
 # (the shared audio policy's header, with compat's Core Audio names: the layer answers its calls)
 $(OUT)/test/layer_test.o: ALL_CFLAGS += -Icompat -I$(POLICY)
+# (its own reading of the wall clock: a clock set back while the layer waits)
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=clock_gettime -o $@ $^ $(LIBS)
 
 # The layer's vector maths (darwin/dw_simd.c, dw_accelerate.c with PFFFT) on either architecture, against references
 # in doubles: SSE's and libmvec's on x86-64, NEON's and the C library's on arm64.

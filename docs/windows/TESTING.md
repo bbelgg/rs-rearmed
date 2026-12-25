@@ -57,7 +57,8 @@ The rows marked "below" check this:
 - **Kernel32 and input.**
   - Waits (`test_ksync`, run again with `LP_WAKE_ALL=1`): events, mutexes, semaphores, wait-any and wait-all,
     timeouts, `PulseEvent`, an idle waiter that other objects don't wake, a wait that keeps objects whose handles are
-    closed, and a short wait whose end the audio layer gives (not released).
+    closed, and a short wait whose end the audio layer gives (not released). On Linux also the PC's clock set back
+    during a wait and a contended critical section, which neither may last longer for (not released).
   - `CloseHandle` against the other handle calls (`test_close`, under the address sanitizer).
   - Files (`test_kfile`): paths per thread, finds, the overlay folder, moves, and a file a mod's provider serves.
   - The open-file limit from 256 (`test_nofile`, `rc_nofile.h`, shared with the Mac edition).

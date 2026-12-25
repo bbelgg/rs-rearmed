@@ -4,7 +4,8 @@
 // wait-all waits for all, a timeout times out, a wait keeps the objects it waits for when their
 // handles are closed, PulseEvent ends the waits there are and no later one. `test_ksync herd` runs with LP_WAKE_ALL=1 and expects the other threads to be
 // woken (the old behaviour, kept as a switch). On Linux, a wait that still blocks after 2 ms lets the D3D9 layer's
-// OpenGL context go (w32_ctx_park), and a shorter one doesn't.
+// OpenGL context go (w32_ctx_park), and a shorter one doesn't; and the PC's clock set back during a wait, or while a
+// critical section is contended, makes neither last longer.
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -125,6 +126,27 @@ static void pulse_waits(uint32_t h, struct one *w, int n, uint32_t ms) {
 static atomic_int parks;
 void w32_ctx_park(int how) {
   if (how == W32_PARK_BLOCK) atomic_fetch_add(&parks, 1);
+}
+// The wall clock is 3 s ahead at its next reading and right again after it (the Makefile's --wrap=clock_gettime): a
+// time worked out from that reading comes as late as if the clock had been set back by 3 s just then.
+static atomic_int set_back;
+int __real_clock_gettime(clockid_t clock, struct timespec *t);
+int __wrap_clock_gettime(clockid_t clock, struct timespec *t) {
+  int r = __real_clock_gettime(clock, t);
+  if (clock == CLOCK_REALTIME && atomic_exchange(&set_back, 0)) t->tv_sec += 3;
+  return r;
+}
+
+static uint32_t section;
+static atomic_int in_section;
+static void *holds(void *arg) {  // the section, until the thread that waits for it lets the context go: 2 s at most
+  rc_ctx *c = rc32_thread_ctx();
+  w32_cs_enter(c, section);
+  atomic_store(&in_section, 1);
+  for (int k = 0; k < 2000 && !atomic_load(&parks); k++) usleep(1000);
+  w32_cs_leave(section);
+  rc32_thread_end();
+  return arg;
 }
 #endif
 
@@ -314,6 +336,23 @@ int main(int argc, char **argv) {
   CHECK(atomic_load(&parks) == 0);
   CHECK(w32_wait_multiple(1, &parked, 0, 30) == TIMEOUT);
   CHECK(atomic_load(&parks) == 1);
+  // 15. the wall clock set back while a wait sleeps, and in the first 2 ms of a contended critical section
+  section = w32_galloc(24);
+  atomic_store(&set_back, 1);
+  t0 = now_ms();
+  CHECK(w32_wait_multiple(1, &never, 0, 100) == TIMEOUT);
+  took = now_ms() - t0;
+  printf("a wait of 100 ms with the clock set back 3 s in it: %.1f ms\n", took);
+  CHECK(took >= 99 && took < 1000);
+  atomic_store(&parks, 0);
+  pthread_create(&t, 0, holds, 0);
+  while (!atomic_load(&in_section)) usleep(1000);
+  atomic_store(&set_back, 1);
+  w32_cs_enter(rc32_thread_ctx(), section);
+  CHECK(atomic_load(&parks) == 1);  // while it was held
+  w32_cs_leave(section);
+  pthread_join(t, 0);
+  atomic_store(&set_back, 0);
 #endif
   printf("ok%s\n", herd ? " (LP_WAKE_ALL=1)" : "");
   return 0;

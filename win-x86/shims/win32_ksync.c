@@ -624,12 +624,19 @@ static uint32_t wait_tid(uint32_t tid, int n, const uint32_t *hs, int all, uint3
     if (wake == UINT64_MAX) {
       pthread_cond_wait(&w->cv, &w32_hlock);
     } else {
+#ifdef __linux__
+      // (on the steady clock: until a time of the wall clock's, one set back meanwhile would make the wait that much
+      // longer. macOS works out what is left as the wait begins)
+      struct timespec ts = {(time_t)(wake / 1000000000), (long)(wake % 1000000000)};
+      pthread_cond_clockwait(&w->cv, &w32_hlock, CLOCK_MONOTONIC, &ts);
+#else
       struct timespec ts;
       clock_gettime(CLOCK_REALTIME, &ts);
       uint64_t d = wake > now ? wake - now : 0, ns = (uint64_t)ts.tv_nsec + d % 1000000000;
       ts.tv_sec += (time_t)(d / 1000000000 + ns / 1000000000);
       ts.tv_nsec = (long)(ns % 1000000000);
       pthread_cond_timedwait(&w->cv, &w32_hlock, &ts);
+#endif
     }
     w32_wait_wakeups++;
   }
@@ -1041,10 +1048,10 @@ void w32_cs_enter(rc_ctx *c, uint32_t cs) {
   pthread_mutex_t *m = cs_mutex(cs);
   if (pthread_mutex_trylock(m)) {
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
+    clock_gettime(CLOCK_MONOTONIC, &ts);  // (as wait_tid's)
     ts.tv_nsec += (long)PARK_AFTER_NS;
     if (ts.tv_nsec >= 1000000000) ts.tv_sec++, ts.tv_nsec -= 1000000000;
-    if (pthread_mutex_timedlock(m, &ts)) {
+    if (pthread_mutex_clocklock(m, CLOCK_MONOTONIC, &ts)) {
       w32_ctx_park(W32_PARK_BLOCK);
       pthread_mutex_lock(m);
     }

@@ -18,6 +18,8 @@ else
 compat   := $(root)/linux/compat
 CFLAGS   += -pthread -I$(compat) -include $(compat)/rs_linux.h
 COMPAT   := $(OUT)/compat.o
+# (test_ksync has a reading of the clock of its own)
+WRAP     := -Wl,--wrap=clock_gettime
 endif
 
 RT := rc32_mem rc32_teb rc32_image rc32_seh rc_file
@@ -28,7 +30,7 @@ $(OUT)/win32_ksync.o: ../win32_ksync.c ../win32_handles.h ../win32_shims.h $(run
 $(OUT)/win32_guestobj.o: ../win32_guestobj.c ../win32_guestobj.h | $(OUT)
 	$(CC) $(CFLAGS) -w -c $< -o $@
 $(OUT)/test_ksync: test_ksync.c $(OUT)/win32_ksync.o $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $^ $(WRAP) -o $@
 $(OUT)/asan_ksync.o: ../win32_ksync.c ../win32_handles.h ../win32_shims.h $(runtime)/rc_file.h | $(OUT)
 	$(CC) $(CFLAGS) -fsanitize=address -g -w -c $< -o $@
 $(OUT)/test_close: test_close.c $(OUT)/asan_ksync.o $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)

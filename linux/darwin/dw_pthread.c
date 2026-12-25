@@ -103,25 +103,37 @@ int dw_pthread_cond_wait(pthread_cond_t *c, pthread_mutex_t *m) {
 }
 DW_FUNCTION("_pthread_cond_wait", dw_pthread_cond_wait);
 
-// The time is absolute and the struct is the same; the timeout's number is not (60 on Darwin, 110 here).
+// The struct is the same; the timeout's number is not (60 on Darwin, 110 here). The time is the wall clock's, and
+// Darwin works out what is left of it as the wait begins: a clock set back meanwhile doesn't make the wait longer.
+// glibc's own sleeps until the wall clock is there, so what is left is waited for on the steady clock here.
 int dw_pthread_cond_timedwait(pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *until) {
   make_cond(c);
   make_mutex(m);
-  return DW_ERR(pthread_cond_timedwait(c, m, until));
+  if (until->tv_nsec < 0 || until->tv_nsec >= 1000000000L) return 22;  // EINVAL
+  struct timespec wall, end;
+  clock_gettime(CLOCK_REALTIME, &wall);
+  clock_gettime(CLOCK_MONOTONIC, &end);
+  end.tv_sec += until->tv_sec - wall.tv_sec;
+  end.tv_nsec += until->tv_nsec - wall.tv_nsec;
+  if (end.tv_nsec < 0) end.tv_sec--, end.tv_nsec += 1000000000L;
+  if (end.tv_nsec >= 1000000000L) end.tv_sec++, end.tv_nsec -= 1000000000L;
+  if (end.tv_sec < 0) end.tv_sec = 0;  // (long past)
+  return DW_ERR(pthread_cond_clockwait(c, m, CLOCK_MONOTONIC, &end));
 }
 DW_FUNCTION("_pthread_cond_timedwait", dw_pthread_cond_timedwait);
 
-// Darwin's wait for at most a while, which RAD's Bink library uses: glibc's waits until a time, on the clock its
-// conditions keep by default (CLOCK_REALTIME: the game's conditions are made with no clock attribute).
+// Darwin's wait for at most a while, which RAD's Bink library uses. glibc's waits until a time: the steady clock's.
 int dw_pthread_cond_timedwait_relative_np(pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *wait) {
-  struct timespec until;
-  clock_gettime(CLOCK_REALTIME, &until);
+  make_cond(c);
+  make_mutex(m);
+  struct timespec end;
+  clock_gettime(CLOCK_MONOTONIC, &end);
   if (wait) {
-    until.tv_sec += wait->tv_sec;
-    until.tv_nsec += wait->tv_nsec;
-    while (until.tv_nsec >= 1000000000L) until.tv_sec++, until.tv_nsec -= 1000000000L;
+    end.tv_sec += wait->tv_sec;
+    end.tv_nsec += wait->tv_nsec;
+    while (end.tv_nsec >= 1000000000L) end.tv_sec++, end.tv_nsec -= 1000000000L;
   }
-  return dw_pthread_cond_timedwait(c, m, &until);
+  return DW_ERR(pthread_cond_clockwait(c, m, CLOCK_MONOTONIC, &end));
 }
 DW_FUNCTION("_pthread_cond_timedwait_relative_np", dw_pthread_cond_timedwait_relative_np);
 

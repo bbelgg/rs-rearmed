@@ -66,7 +66,8 @@ What each test checks:
 
 - **Darwin layer**: `make -C linux check` (`linux/test/layer_test.c`). It calls each of the layer's functions as the
   game calls it, with Darwin's layouts and numbers:
-  - `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc and the files
+  - `errno`, pthreads and Darwin's static initializers, a condition's timed waits with the PC's clock set back during
+    them (not released), threads, the rune table, Mach, `sysctl`, libc and the files
   - the network refused
   - CoreFoundation's strings and the display's modes
   - the audio devices and graph, silent, and with a made-up backend. It covers the cable's level control, a made-up

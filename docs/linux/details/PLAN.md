@@ -212,6 +212,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   no room for a piece of several slots. JACK runs the captures before the render in each callback, so the pieces don't
   swap places with the reads as PipeWire's did at 256 frames. A period above 128 frames has not been run. PipeWire's
   JACK library at 64 or 128 frames is not affected.
+- **A changed refresh rate on an X server, while a game runs.** A game takes its screen's new rate at once on Wayland,
+  and through Xwayland there (not released). On an X server without a Wayland desktop it doesn't: SDL 3.4.20 is told
+  nothing of a change of the rate alone, and goes on giving the old one (seen on Xvfb with `xrandr`; not tried on a real
+  Xorg). From 60 to 144 Hz the game is then mostly held at about 60 frames a second by its own wait, as it was on
+  Wayland. Starting the game again puts it right. A fix would ask the X server for that change itself (RandR's
+  `RRCrtcChangeNotify`).
 - **The game's own songs not listed for one player** (issue 18). The songs of the player's DLC were listed, and the
   game's own were not. The machines here list both (the song list against the Mac's, [the Log](../LOG.md#log),
   2026-12-08). The player's answer is still to come.

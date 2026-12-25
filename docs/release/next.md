@@ -38,3 +38,5 @@ empties this file. -->
   game alone, a start could, rarely, end after a few seconds.
 - **Linux: both games run at full speed on GNOME 48 (Debian 13).** With vertical sync on, they ran at half the
   display's rate there on some graphics, about 30 frames a second at 60 Hz.
+- **Linux: both games take a new refresh rate while they run**, on a Wayland desktop. Changed from 60 to 144 Hz in the
+  desktop's settings, the game was mostly held at about 60 frames a second until you started it again.

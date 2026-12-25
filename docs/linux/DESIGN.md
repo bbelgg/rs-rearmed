@@ -589,7 +589,9 @@ picture hitch once a second.
 - **The frame rate.** The swap waits for the display (interval 1). It doesn't when the game's vertical sync is off, or
   when `RS_FPS` fixes a rate on a clock of the shell's own (`rsp_fps_wait`, the shared `rsp_fps.h`). Where a swap
   doesn't wait, the loop keeps to the display's refresh rate itself, or 60 where the display doesn't say. That is the
-  case with no display, with a compositor that doesn't hold the swap, or with the game's vertical sync off.
+  case with no display, with a compositor that doesn't hold the swap, or with the game's vertical sync off. The
+  display's rate is read again as the window goes to another screen, and as its screen gets another rate (not released;
+  not on an X server without a Wayland desktop, [open](details/PLAN.md#open-issues)).
 - **Full resolution.** `RS_METAL_RETINA=1` asks SDL for every pixel of a scaled desktop's screen
   (`SDL_WINDOW_HIGH_PIXEL_DENSITY`). The engine is told the window's size in pixels, and the pointer's points are
   turned into them. Off, the desktop enlarges the game's points.

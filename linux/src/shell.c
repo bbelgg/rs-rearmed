@@ -225,7 +225,9 @@ int rsl_shell_run(const rsl_shell_options *opt) {
           if (in_fullscreen) rsl_screen_placed();  // (full screen the desktop chose is the first too)
           if (rsp_is_fullscreen() != in_fullscreen) rsp_set_display_mode(in_fullscreen, w, h);
           break;
-        case SDL_EVENT_WINDOW_DISPLAY_CHANGED: refresh = rsl_display_refresh(window); break;
+        // The window on another screen, or its screen at another rate (the desktop's settings, a laptop on battery)
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+        case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED: refresh = rsl_display_refresh(window); break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
           // F11 and Alt+Enter turn full screen over, as the Mac's keys for it do (rsp_is_fullscreen_toggle), and

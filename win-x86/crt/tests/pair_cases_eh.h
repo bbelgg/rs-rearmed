@@ -120,7 +120,7 @@ NOINLINE static void by_reference_alone() {
 
 // The word of the frame that says how far the function is: in a handler, and where the function goes on after it
 NOINLINE static int states(int k) {
-  volatile int *state = (volatile int *)__builtin_frame_address(0) - 1;
+  volatile int *state = (volatile int *)__builtin_frame_address(0) - 4;  // (below ebp: ebx, edi, esi, then the frame's own)
   int in = 0, after = 0, out = 0;
   try {
     Counted a(1);

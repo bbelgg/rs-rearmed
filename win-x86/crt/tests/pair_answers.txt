@@ -822,7 +822,7 @@ kind 20
 ms:   by reference alone 77
 wine:   by value 77
   thrown by another DLL 78
-states 1000000 0
+states 1040455 40455
 catches in catches
   the first is 50
   the second is -60
@@ -1001,11 +1001,11 @@ wine:   "Bad dynamic_cast!" .?AVbad_cast@std@@
 wine:   0
 == streams whose buffer throws
   throws at 0, room 0
-ms:   0: no exception, state 4
-wine:   0: Counted 49, state 0, 1 alive
+ms, native:   0: no exception, state 4
+wine alone:   0: Counted 49, state 0, 1 alive
   1: no exception, state 0
-ms:   2: no exception, state 6
-wine:   2: Error 66, state 0
+ms, native:   2: no exception, state 6
+wine alone:   2: Error 66, state 0
   3: int 67, state 0
   throws at 7, room 0
 ms:   0: Counted 49, state 4, 1 alive
@@ -1015,11 +1015,11 @@ ms:   2: Error 66, state 4
 wine:   2: Error 66, state 0
   3: int 67, state 0
   throws at 0, room 2
-ms:   0: no exception, state 4
-wine:   0: Counted 51, state 0, 1 alive
+ms, native:   0: no exception, state 4
+wine alone:   0: Counted 51, state 0, 1 alive
   1: no exception, state 0
-ms:   2: no exception, state 6
-wine:   2: Error 66, state 0
+ms, native:   2: no exception, state 6
+wine alone:   2: Error 66, state 0
   3: int 67, state 0
   throws at 7, room 2
 ms:   0: Counted 51, state 4, 1 alive
@@ -1029,11 +1029,11 @@ ms:   2: Error 66, state 4
 wine:   2: Error 66, state 0
   3: int 67, state 0
   throws at 0, room 4
-ms:   0: no exception, state 4
-wine:   0: Counted 53, state 0, 1 alive
+ms, native:   0: no exception, state 4
+wine alone:   0: Counted 53, state 0, 1 alive
   1: no exception, state 0
-ms:   2: no exception, state 6
-wine:   2: Error 66, state 0
+ms, native:   2: no exception, state 6
+wine alone:   2: Error 66, state 0
   3: int 67, state 0
   throws at 7, room 4
 ms:   0: Counted 53, state 4, 1 alive

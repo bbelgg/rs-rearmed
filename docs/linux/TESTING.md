@@ -312,7 +312,9 @@ What each test checks:
     draws, presents and reads back what was shown: upright, fitted, scaled, sharpened and graded, at sizes that change,
     hidden and seen again. Those pictures are drawn a second time to be read. So on X11 the test also asks the X server
     what is in the window (`seen`), and the two have to be the same. `vk_poor.c` makes the errors a window's calls can
-    come back with (`RS_POOR_WINDOW=present@60:lost,...`), and a card that is lost, or hangs, under the window.
+    come back with (`RS_POOR_WINDOW=present@60:lost,...`), and a card that is lost, or hangs, under the window. It also
+    has a made-up screen that no frame comes on for four seconds (`RS_POOR_SCREEN=1-5`), as with a window that something
+    covers and SDL says nothing of (`covered`). The program's frames have to go on meanwhile.
   - The picture's way into the window has `linux/test/vk_picture_test.c`. It draws one picture with the shell's passes of
     each renderer (the render scale, sharpening, a mod's grade, Learn & Play's back buffer in a window of another shape),
     and the test compares the two. Its `pace` holds the rule for frames that begin evenly, against a desktop and graphics

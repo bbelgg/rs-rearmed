@@ -90,7 +90,7 @@ typedef struct rsm_window {
     uint64_t sent, chain_first;  // frames handed to the desktop; the first of this chain's
     uint64_t seen, seen_at;      // the last known to be shown, and when
     bool stalled;                // the desktop takes no frames
-    uint64_t stalled_at;
+    uint64_t stalled_at;         // since when
     bool holds;                  // a present waits for the one before it
     int looked;                  // the presents looked at for that
     uint64_t in_them, frames_of_them, presented;  // the time in those calls, their frames', and the end of the last call
@@ -641,6 +641,13 @@ static turn_t *next_turn(rsm_window *w) {
     return t;
 }
 
+// The desktop takes no frames, from now on or still
+static void stall(rsm_window *w) {
+    if (!w->stalled)
+        w->stalled_at = now_ns();
+    w->stalled = true;
+}
+
 // The window's next image: its index, or -1 with no frame shown this time
 static int fetch(rsm_window *w, turn_t *t, uint64_t limit) {
     uint32_t i = 0;
@@ -648,7 +655,7 @@ static int fetch(rsm_window *w, turn_t *t, uint64_t limit) {
     VkResult r = vk.vkAcquireNextImageKHR(rsv.dev, w->chain, limit, t->got, VK_NULL_HANDLE, &i);
     atomic_store(&w->held, 0);
     if (r == VK_TIMEOUT || r == VK_NOT_READY) {
-        w->stalled = true;
+        stall(w);
         return -1;
     }
     result(w, r);
@@ -776,11 +783,9 @@ static void show_frame(rsm_window *w, const frame_t *f) {
         card_wait(w, before);  // (a slow card is no desktop that takes no frames)
         if (!wait_shown(w, before, w->stalled ? 0 : 100 * MS)) {
             // (should the word never come, though the window can be seen, a new chain begins anew: every two seconds)
-            if (!w->stalled)
-                w->stalled_at = now_ns();
-            else if (now_ns() - w->stalled_at > 2000 * MS)
+            if (w->stalled && now_ns() - w->stalled_at > 2000 * MS)
                 w->stale = true;
-            w->stalled = true;
+            stall(w);
             return;
         }
         w->stalled = false;
@@ -860,8 +865,8 @@ static void ask_job(RSMContext *ctx, void *arg) {
         if (told) {  // (the card first: while it draws, the time is up and nothing is stalled)
             uint64_t from = now_ns(), id = w->sent > behind ? w->sent - behind : 0, spent;
             if (card_done(w, id, q->limit) && (spent = now_ns() - from) < q->limit &&
-                !wait_shown(w, id, q->limit - spent))
-                w->stalled = w->mode == VK_PRESENT_MODE_FIFO_KHR;
+                !wait_shown(w, id, q->limit - spent) && w->mode == VK_PRESENT_MODE_FIFO_KHR)
+                stall(w);
         } else {
             // The driver can't say: as far as the card is with the frames, and then the wait for a free image, here and
             // not when the next frame is drawn

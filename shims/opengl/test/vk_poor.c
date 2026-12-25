@@ -15,14 +15,19 @@
 //                             device is lost, as Mesa's before 26.2.6 does in an X11 window
 //   RS_POOR_HOLDS=1           a present waits until the one before it is on the screen, however long that takes, as Mesa's
 //                             does on a Wayland desktop without the fifo protocol
+//   RS_POOR_SCREEN=<from>-<to>   a made-up screen of 60 Hz that the driver tells of (VK_KHR_present_wait, which Mesa's
+//                             software driver hasn't got). No frame comes on it from FROM to TO seconds after the
+//                             first, as with a window no one sees. The log has each swapchain's number
 //   ... and what vk_poor_card.c has: its limits, its memory, and one that goes away
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan_core.h>
 
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 void poor_limits(VkPhysicalDeviceLimits *l);  // (vk_poor_card.c)
 PFN_vkVoidFunction poor_card(const char *name, PFN_vkVoidFunction f);
@@ -39,7 +44,76 @@ static PFN_vkAcquireNextImageKHR r_acquire;
 static PFN_vkQueuePresentKHR r_present;
 static PFN_vkWaitForPresentKHR r_shown;
 static PFN_vkWaitForPresent2KHR r_shown2;
+static PFN_vkCreateDevice r_create;
 static VkDevice device;
+
+// --- the made-up screen (RS_POOR_SCREEN) ---
+static struct {
+    int on;
+    double from, to, first;  // (seconds; FIRST: the first present)
+    VkSwapchainKHR chain;    // the one its frames are of
+    double at[64];           // when a frame is on the screen, by its number
+    uint64_t last;           // the last frame's number
+    pthread_mutex_t mu;
+} screen = {.mu = PTHREAD_MUTEX_INITIALIZER};
+static double seconds(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+static void until(double at) {
+    double s = at - seconds();
+    struct timespec t = {(time_t)s, (long)((s - (double)(time_t)s) * 1e9)};
+    if (s > 0)
+        nanosleep(&t, NULL);
+}
+static int made_up(const char *name) {
+    return screen.on && (strstr(name, "VK_KHR_present_id") || strstr(name, "VK_KHR_present_wait"));
+}
+static uint64_t number(const VkPresentInfoKHR *pi) {
+    for (const VkBaseInStructure *s = pi->pNext; s; s = s->pNext)
+        if (s->sType == VK_STRUCTURE_TYPE_PRESENT_ID_KHR)
+            return ((const VkPresentIdKHR *)s)->pPresentIds[0];
+    return 0;
+}
+static void onto_screen(const VkPresentInfoKHR *pi) {
+    double now = seconds(), last;
+    uint64_t id = number(pi);
+    pthread_mutex_lock(&screen.mu);
+    screen.first = screen.first > 0 ? screen.first : now;
+    last = screen.last && screen.chain == pi->pSwapchains[0] ? screen.at[screen.last % 64] : 0;
+    pthread_mutex_unlock(&screen.mu);
+    if (getenv("RS_POOR_HOLDS") && last > now)
+        until(last), now = seconds();
+    double at = (last > now ? last : now) + 1 / 60.0;
+    at = at >= screen.first + screen.from && at < screen.first + screen.to ? screen.first + screen.to : at;
+    pthread_mutex_lock(&screen.mu);
+    screen.chain = pi->pSwapchains[0], screen.last = id, screen.at[id % 64] = at;
+    pthread_mutex_unlock(&screen.mu);
+}
+static VkResult on_screen(uint64_t id, uint64_t limit) {
+    pthread_mutex_lock(&screen.mu);
+    double at = screen.at[id % 64], end = seconds() + (double)limit / 1e9;
+    pthread_mutex_unlock(&screen.mu);
+    until(at < end ? at : end);
+    return at <= seconds() ? VK_SUCCESS : VK_TIMEOUT;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL create(VkPhysicalDevice d, const VkDeviceCreateInfo *ci,
+                                             const VkAllocationCallbacks *a, VkDevice *out) {
+    VkDeviceCreateInfo c = *ci;  // (the driver is asked for nothing it hasn't got)
+    const char *names[128];
+    c.enabledExtensionCount = 0, c.ppEnabledExtensionNames = names;
+    for (uint32_t i = 0; i < ci->enabledExtensionCount && i < 128; i++)
+        if (!made_up(ci->ppEnabledExtensionNames[i]))
+            names[c.enabledExtensionCount++] = ci->ppEnabledExtensionNames[i];
+    for (VkBaseOutStructure *s = (VkBaseOutStructure *)&c; screen.on && s->pNext;)
+        if (s->pNext->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR ||
+            s->pNext->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR)
+            s->pNext = s->pNext->pNext;
+        else
+            s = s->pNext;
+    return r_create(d, &c, a, out);
+}
 
 static int hidden(const char *name) {
     const char *l = getenv("RS_POOR_EXT"), *p = l ? strstr(l, name) : NULL;
@@ -70,12 +144,25 @@ static VKAPI_ATTR void VKAPI_CALL features(VkPhysicalDevice d, VkPhysicalDeviceF
     r_features(d, f);
     if (getenv("RS_POOR_FORMATS"))
         f->features.textureCompressionBC = 0;
+    for (VkBaseOutStructure *s = f->pNext; screen.on && s; s = s->pNext)
+        if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR)
+            ((VkPhysicalDevicePresentIdFeaturesKHR *)s)->presentId = VK_TRUE;
+        else if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR)
+            ((VkPhysicalDevicePresentWaitFeaturesKHR *)s)->presentWait = VK_TRUE;
 }
 static VKAPI_ATTR VkResult VKAPI_CALL ext(VkPhysicalDevice d, const char *layer, uint32_t *n,
                                           VkExtensionProperties *out) {
     static VkExtensionProperties all[1024];
-    uint32_t have = 1024, k = 0;
+    uint32_t have = 1022, k = 0, real_ones = 0;
     r_ext(d, layer, &have, all);
+    for (uint32_t i = 0; screen.on && i < have; i++)
+        if (!made_up(all[i].extensionName))
+            all[real_ones++] = all[i];
+    if (screen.on) {
+        all[real_ones++] = (VkExtensionProperties){VK_KHR_PRESENT_ID_EXTENSION_NAME, 1};
+        all[real_ones++] = (VkExtensionProperties){VK_KHR_PRESENT_WAIT_EXTENSION_NAME, 1};
+        have = real_ones;
+    }
     for (uint32_t i = 0; i < have; i++)
         if (!hidden(all[i].extensionName)) {
             if (out && k < *n)
@@ -115,6 +202,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL swapchain(VkDevice d, const VkSwapchainCre
                                                 VkSwapchainKHR *out) {
     static int n;
     VkResult r = trouble("swapchain", &n);
+    if (screen.on)
+        fprintf(stderr, "vk_poor: swapchain %d\n", n);
     return r < 0 ? r : r_swapchain(d, ci, a, out);
 }
 static VKAPI_ATTR VkResult VKAPI_CALL acquire(VkDevice d, VkSwapchainKHR s, uint64_t limit, VkSemaphore sem, VkFence f,
@@ -143,13 +232,16 @@ static void hold(const VkPresentInfoKHR *pi) {
 }
 static VKAPI_ATTR VkResult VKAPI_CALL present(VkQueue q, const VkPresentInfoKHR *pi) {
     static int n;
-    if (getenv("RS_POOR_HOLDS"))
+    VkPresentInfoKHR i = *pi;
+    if (screen.on)
+        onto_screen(pi), i.pNext = NULL, pi = &i;
+    else if (getenv("RS_POOR_HOLDS"))
         hold(pi);
     VkResult r = trouble("present", &n), done = r_present(q, pi);  // (its semaphore is waited for whatever it answers)
     return r ? r : done;
 }
 static VKAPI_ATTR VkResult VKAPI_CALL shown(VkDevice d, VkSwapchainKHR s, uint64_t id, uint64_t limit) {
-    VkResult r = r_shown(d, s, id, limit);
+    VkResult r = screen.on ? on_screen(id, limit) : r_shown(d, s, id, limit);
     return r == VK_TIMEOUT && getenv("RS_POOR_SHOWN") ? VK_ERROR_DEVICE_LOST : r;
 }
 static VKAPI_ATTR VkResult VKAPI_CALL shown2(VkDevice d, VkSwapchainKHR s, const VkPresentWait2InfoKHR *i) {
@@ -159,6 +251,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL shown2(VkDevice d, VkSwapchainKHR s, const
 static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL device_function(VkDevice d, const char *name) {
     PFN_vkVoidFunction f = r_device(d, name);
     device = d;
+    if (screen.on && !strcmp(name, "vkWaitForPresentKHR"))
+        return (PFN_vkVoidFunction)shown;
     if (f && !strcmp(name, "vkCreateSwapchainKHR"))
         return r_swapchain = (PFN_vkCreateSwapchainKHR)f, (PFN_vkVoidFunction)swapchain;
     if (f && !strcmp(name, "vkAcquireNextImageKHR"))
@@ -181,6 +275,8 @@ vkGetInstanceProcAddr(VkInstance i, const char *name) {
             fprintf(stderr, "vk_poor: RS_VK_REAL has to name the system's libvulkan.so.1\n");
             exit(2);
         }
+        const char *e = getenv("RS_POOR_SCREEN");
+        screen.on = e && sscanf(e, "%lf-%lf", &screen.from, &screen.to) == 2;
     }
     PFN_vkVoidFunction f = poor_card(name, real(i, name));  // (the window's part goes over that one's)
 #define WRAP(fn, keep, mine) \
@@ -193,7 +289,9 @@ vkGetInstanceProcAddr(VkInstance i, const char *name) {
     WRAP(vkGetPhysicalDeviceFormatProperties, r_format, format)
     WRAP(vkEnumerateDeviceExtensionProperties, r_ext, ext)
     WRAP(vkGetPhysicalDeviceFeatures2, r_features, features)
-    if (getenv("RS_POOR_WINDOW") || getenv("RS_POOR_SHOWN") || getenv("RS_POOR_HOLDS"))
+    if (screen.on)
+        WRAP(vkCreateDevice, r_create, create)
+    if (getenv("RS_POOR_WINDOW") || getenv("RS_POOR_SHOWN") || getenv("RS_POOR_HOLDS") || screen.on)
         WRAP(vkGetDeviceProcAddr, r_device, device_function)
     return f;
 }

@@ -11,6 +11,9 @@
 //   seen     what the X server has in the window, against the pictures read back (X11 alone; the other steps look at pictures
 //            that are drawn again for that)
 //   trouble  the errors a window's calls come back with (vk_poor.c makes them): frames go on after each
+//   covered  a window no one sees, which the program isn't told: no frame comes on the screen for some seconds
+//            (vk_poor.c has such a screen, RS_POOR_SCREEN). The program's frames go on meanwhile, and are shown again
+//            after. BEHIND=0: with low-latency presentation
 //   pace     200 frames with the wait for the screen, and what the driver says of them (needs a display)
 //   full     into full screen and back, minimised and back (needs a desktop)
 //   follow   FOLLOW seconds (20) of frames, for someone or a script to move the window, cover it, minimise it, or give it
@@ -460,6 +463,30 @@ static void trouble(rs_gfx_context *c) {
           (unsigned long long)s.sent);
 }
 
+static void covered(rs_gfx_context *c) {
+    const char *e = getenv("BEHIND");
+    int w, h, behind = e ? atoi(e) : 1, frames = 0, stalled = 0;
+    size(win, &w, &h);
+    rs_gfx_resize(c, w, h);
+    rs_gfx_screen s = {0};
+    uint64_t t0 = SDL_GetTicksNS(), last = t0, now, most = 0, sent = 0;
+    // (5.5 s, and until frames are shown again: a busy PC begins late. The first has the shaders to make)
+    for (; last - t0 < 5500000000ull || (s.sent < sent + 20 && last - t0 < 15000000000ull); last = now, frames++) {
+        quarters(w, h);
+        rs_gfx_present(c);
+        rs_gfx_wait(c, behind, 100000000, &s);
+        events();
+        if (s.stalled)
+            stalled++, sent = s.sent, SDL_Delay(16);
+        now = SDL_GetTicksNS();
+        most = frames && now - last > most ? now - last : most;
+    }
+    check(stalled > 10, "%d of %d frames while the desktop took none", stalled, frames);
+    check(most < 2500000000ull, "the longest frame %.0f ms", (double)most / 1e6);
+    check(!s.stalled && s.sent >= sent + 20, "seen again: %llu more handed to the desktop",
+          (unsigned long long)(s.sent - sent));
+}
+
 static void pace(rs_gfx_context *c) {
     int w, h;
     size(win, &w, &h);
@@ -588,7 +615,8 @@ int main(int argc, char **argv) {
         void (*run)(rs_gfx_context *);
         int alone;  // only when it is named
     } steps[] = {{"picture", picture, 0}, {"scene", scene, 0}, {"resize", resize, 0}, {"seen", seen, 1},
-                 {"trouble", trouble, 1}, {"pace", pace, 1},   {"full", full, 1},     {"follow", follow, 1}};
+                 {"trouble", trouble, 1}, {"covered", covered, 1}, {"pace", pace, 1}, {"full", full, 1},
+                 {"follow", follow, 1}};
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         printf("FAIL no video: %s\n", SDL_GetError());
         return 1;

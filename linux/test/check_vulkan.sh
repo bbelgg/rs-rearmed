@@ -180,6 +180,12 @@ if [ $# = 0 ]; then
            acquire@20:timeout,acquire@40:timeout*5,present@60:lost,acquire@100:lost swapchain@2:failed,present@30:out-of-date; do
     run "the window, and $t" " 0 failed" "${win[@]}" "${bad_driver[@]}" RS_POOR_WINDOW="$t" -- "$w" trouble
   done
+  # (a window no one sees for four seconds, which the program isn't told: a new swapchain every two seconds, and not one
+  # after the other)
+  covered=("${win[@]}" "${bad_driver[@]}" RS_POOR_SCREEN=1-5) never="vk_poor: swapchain 5"
+  run "the window, covered" " 0 failed" "${covered[@]}" -- "$w" covered
+  run "the window, covered, low latency" " 0 failed" "${covered[@]}" BEHIND=0 -- "$w" covered
+  never=
   ends "a card that is lost under the window" "the graphics card was lost" SDL_VIDEODRIVER=offscreen RS_POOR_LOST=61 -- "$w" trouble
   ends "a card that hangs under the window" "the graphics card has stopped answering" SDL_VIDEODRIVER=offscreen RS_POOR_STUCK=60 -- "$w" trouble
   run "a card that has no swapchain" "has no VK_KHR_swapchain)" "${win[@]}" "${bad_driver[@]}" RS_POOR_API=1.2 RS_POOR_EXT=VK_KHR_swapchain -- "$w" none

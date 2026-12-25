@@ -1059,7 +1059,8 @@ it so far.
     Wayland without its fifo protocol a present itself waits for the one before it, behind a window no one sees for good.
     The first presents show that. From then on the last frame has to be on the screen before the next is handed over.
   - A window no one can see gets no frames. Where the program isn't told, the wait has a limit, and frames are left out
-    until the desktop takes one again.
+    until the desktop takes one again. Every two seconds the renderer makes the swapchain again meanwhile, in case it is
+    only the word that doesn't come.
   - A swapchain that no longer fits, a lost surface, or a present that fails cost a few frames and not the run: the
     renderer makes the swapchain again, or asks for a new surface.
 - **The games in it** (`linux/src/vk_window.c`, for both):

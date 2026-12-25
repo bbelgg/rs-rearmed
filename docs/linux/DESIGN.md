@@ -1128,12 +1128,14 @@ alone are compiled as they are.
   go through two counters, and a futex each way. The render stays on the one thread, as Wwise's ring has one writer.
   With `RS_AUDIO_LOG=1`, the log has each five seconds' renders and their time, and how many the output went on without
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
-- **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=128`, 64, 32 or 16, an experiment, off by default). Wwise
+- **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=128`, 64 or 32, an experiment, off by default). Wwise
   renders 256 frames at a time, 5.3 ms, whatever the output's buffer is. The size is a constant all through its code.
-  The edit groups `wwise_block_128` to `wwise_block_16` (`tools/targets/mac-x64/edits.map`) make it that size wherever
+  The edit groups `wwise_block_128`, `_64` and `_32` (`tools/targets/mac-x64/edits.map`) make it that size wherever
   it stands: the ring, the voices, the modulators and envelopes, the look-ahead, the effects. Below 128 the guitar's
   input gets that size too, where the game asks for 128. `RS_AUDIO_ONE_CALLBACK` goes with it, and `RS_AUDIO_FRAMES`
-  says the output's buffer: a block smaller than that saves nothing, as several are then rendered at once.
+  says the output's buffer: a block smaller than that saves nothing, as several are then rendered at once. So there is
+  none below 32, the least the output takes. With the output at 64 frames in a made-up PipeWire (`latency_test.py`),
+  input to output is 13.0 ms with the game's block, 10.3 with 128 and 7.7 with 64; with 32 for both, 5.7 to 6.3.
 
   The cabinets need more than an edit. Their responses are stored as spectra of 256 frames, and the convolution plugin
   refuses another block, so the guitar would play without its cabinet. `overrides/src/audio_conv.c` does the same

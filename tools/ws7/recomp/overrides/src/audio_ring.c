@@ -46,7 +46,8 @@ static int before_ak_init(rc_ctx *c, void *user) {
 static uint32_t g_block = 256;
 uint32_t rs_audio_block_frames(void) { return g_block; }
 
-// RS_WWISE_BLOCK: 128, 64, 32 or 16 (1: 128); anything else is the game's own 256
+// RS_WWISE_BLOCK: 128, 64 or 32 (1: 128); anything else is the game's own 256. None smaller: the output's buffer is 32
+// frames at least, and so is PipeWire's as it comes, so a block of 16 would come two at a time and save nothing
 static void small_block(void) {
   const char *v = getenv("RS_WWISE_BLOCK");
   uint32_t n = v ? (uint32_t)strtoul(v, NULL, 10) : 0;
@@ -54,8 +55,8 @@ static void small_block(void) {
   if (!n || n == 256) return;
   char group[24];
   snprintf(group, sizeof group, "wwise_block_%u", n);
-  if ((n != 128 && n != 64 && n != 32 && n != 16) || rc_edit_enable(group)) {
-    rs_audio_log("RS_WWISE_BLOCK=%s: no such block (128, 64, 32 or 16): the sound engine renders its own 256 frames", v);
+  if ((n != 128 && n != 64 && n != 32) || rc_edit_enable(group)) {
+    rs_audio_log("RS_WWISE_BLOCK=%s: no such block (128, 64 or 32): the sound engine renders its own 256 frames", v);
     return;
   }
   g_block = n;

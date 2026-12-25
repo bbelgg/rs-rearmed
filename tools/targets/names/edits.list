@@ -18,4 +18,3 @@ archive_numbers
 wwise_block_128 # the sound engine renders 128 frames at a time in place of 256 (RS_WWISE_BLOCK=128; an experiment)
 wwise_block_64  # the sound engine renders 64 frames at a time in place of 256 (RS_WWISE_BLOCK=64; an experiment)
 wwise_block_32  # the sound engine renders 32 frames at a time in place of 256 (RS_WWISE_BLOCK=32; an experiment)
-wwise_block_16  # the sound engine renders 16 frames at a time in place of 256 (RS_WWISE_BLOCK=16; an experiment)

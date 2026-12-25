@@ -27,9 +27,11 @@ LPDIR = $(OUT)/learn-play
 LP_TGT = $(LPO)/target
 LP_SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
 # (as the seam's tests build it on Linux: the Darwin names it uses from compat/; -fno-omit-frame-pointer for the crash
-# report's frame chain, lp_host_fault)
-LP_CFLAGS = -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-comment -Wno-format-truncation \
-    -Wno-missing-field-initializers -Wno-unused-result -fno-strict-aliasing -pthread -D_GNU_SOURCE -DRC_GUEST32 \
+# report's frame chain, lp_host_fault; -ffp-contract=off, as the translated game has it: on arm64 a product and a sum
+# would become one instruction that rounds once, and what is native of the engine rounds twice, as the game does)
+LP_CFLAGS = -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -ffp-contract=off -Wall -Wno-unused-parameter -Wno-comment \
+    -Wno-format-truncation -Wno-missing-field-initializers -Wno-unused-result -fno-strict-aliasing -pthread \
+    -D_GNU_SOURCE -DRC_GUEST32 \
     -DLP_VERSION='"$(APP_VERSION)"' $(LP_SDL_CFLAGS) -Icompat -include compat/rs_linux.h -I$(LP_TGT) -I$(RUNTIME) \
     -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OVERRIDES)/mods -I$(LP)/app -I$(OGL)/src -I$(PLATFORM)/include -I../shims/include -Ilp -Isrc
 APP_VERSION ?= $(shell cat ../VERSION)

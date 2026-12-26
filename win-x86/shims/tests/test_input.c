@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "rc_button.h"
 #include "rc_hook.h"
@@ -172,6 +174,38 @@ int main(void) {
   for (int i = 0; i < 1100; i++) w32_input_mouse_move(i, 0, 0, 0);
   CHECK(nposted > 0);
   w32_input_frame();
+
+  // the log a script reads (LP_INPUT_SCRIPT with a wait in it) is whole when the process ends, the last line with it
+  for (int run = 0; run < 50; run++) {
+    char name[] = "/tmp/test_input.XXXXXX", line[64];
+    int fd = mkstemp(name), n = 0, status = 0;
+    CHECK(fd >= 0);
+    pid_t pid = fork();
+    if (!pid) {
+      dup2(fd, 2);
+      setenv("LP_INPUT_SCRIPT", "@no such line", 1);
+      w32_input_script();
+      for (int i = 0; i < 200; i++) fprintf(stderr, "line %d\n", i);
+      w32_input_script_end();
+      fprintf(stderr, "line 200\n");
+      w32_input_script_end();  // (a second thread's end)
+      _exit(0);
+    }
+    CHECK(pid > 0 && waitpid(pid, &status, 0) == pid && !status);
+    FILE *f = fdopen(fd, "r");
+    rewind(f);
+    while (fgets(line, sizeof line, f)) {
+      char want[64];
+      snprintf(want, sizeof want, "line %d\n", n);
+      if (!strncmp(line, "line", 4)) {
+        CHECK(!strcmp(line, want));
+        n++;
+      }
+    }
+    fclose(f);
+    unlink(name);
+    CHECK(n == 201);
+  }
   puts("test_input: ok");
   return 0;
 }

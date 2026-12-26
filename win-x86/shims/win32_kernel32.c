@@ -303,10 +303,12 @@ static void k_GetCurrentProcessId(rc_ctx *c) { w32_ret(c, *w32_teb(c, RC32_TEB_P
 // host's down under them, so the renderer's shader cache is saved here (exit would have done that).
 __attribute__((weak)) int rs_gfx_flush_cache(double max_seconds);  // libRSOpenGL; not in the tests
 __attribute__((weak)) void w32_crtfile_flush(void) {}              // the native C runtime's streams (win32_crtfile.c)
+__attribute__((weak)) void w32_input_script_end(void) {}           // the log a script reads (win32_input.c)
 _Noreturn void w32_host_exit(int code) {
   w32_crtfile_flush();
   if (rs_gfx_flush_cache) rs_gfx_flush_cache(2.0);
   fflush(0);
+  w32_input_script_end();
   _exit(code);
 }
 static void k_ExitProcess(rc_ctx *c) {
@@ -318,6 +320,7 @@ static void k_ExitProcess(rc_ctx *c) {
 static void k_TerminateProcess(rc_ctx *c) {
   if (w32_arg(c, 0) == 0xffffffffu) {
     fprintf(stderr, "w32: TerminateProcess(self, %u)\n", w32_arg(c, 1));
+    w32_input_script_end();
     _exit((int)w32_arg(c, 1));
   }
   w32_set_error(c, W32_ERROR_ACCESS_DENIED);

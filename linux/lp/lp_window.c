@@ -49,6 +49,7 @@ void w32_input_mouse_wheel(int32_t delta);
 void w32_input_mouse_button(int button, int down);
 void w32_input_view_height(int32_t h);
 void w32_input_script(void);
+void w32_input_script_end(void);
 void w32_input_release_all(void);
 void w32_input_focus(int active);
 void w32_post_input(uint32_t msg, uint32_t wp, uint32_t lp);
@@ -234,6 +235,7 @@ static void quit(void) {
 static void leave(int status) {
   rs_gfx_flush_cache(2.0);
   fflush(0);
+  w32_input_script_end();
   _exit(status);
 }
 static void on_library_exit(int status, void *arg) {

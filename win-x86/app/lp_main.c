@@ -559,6 +559,7 @@ static int installed_defaults(void) {
 static void on_fault(int sig, siginfo_t *si, void *uc) {
 #ifdef __linux__
   lp_host_fault(sig, si, uc, rc_mem);  // (the pc, the word at the stack pointer, the frame-pointer chain: addr2line)
+  w32_input_script_end();
   signal(sig, SIG_DFL);
 #else
   uint8_t *a = si->si_addr;
@@ -592,6 +593,7 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
     write(2, "\n", 1);
     rc_mods_in_stack(pcs, npcs);
   }
+  w32_input_script_end();
   signal(sig, SIG_DFL);
 #endif
 }

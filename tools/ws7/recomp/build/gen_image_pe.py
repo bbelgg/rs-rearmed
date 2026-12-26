@@ -94,7 +94,7 @@ _tr = None
 
 
 def _init(img, funcs, resume, flag_callees, data_code, wrappers, prefix="", inline_interlocked=False, inner=None,
-          hooks=(), not_relocs=(), likely=None):
+          hooks=(), not_relocs=(), likely=None, noret=None):
     global _tr
     from xlat.x86_32 import Translator32
     _tr = Translator32(img, functions=funcs, wrappers=wrappers, not_relocs=not_relocs)
@@ -108,6 +108,8 @@ def _init(img, funcs, resume, flag_callees, data_code, wrappers, prefix="", inli
     _tr.resume = resume
     _tr.flag_callees = flag_callees
     _tr.set_data_code(data_code)
+    if noret is not None:
+        _tr.set_noreturn_table(noret)
 
 
 def _work(batch):
@@ -399,8 +401,17 @@ def main():
                   for e in d.get("edits", [])}, {m[0]: (m[1], m[2], m[3]) for m in d.get("mids", [])})
     placed, table_errors, back = set(), [], []
     likely = likely_calls(args.target, args.likely) if args.likely or args.target and not P else {}
-    with mp.Pool(args.jobs, _init, (args.image, starts, resume, flag_callees, data_code, wrappers, P,
-                                    bool(args.target), inner, set(hooks) | skip | wrap, not_relocs, likely)) as pool:
+    setup = (args.image, starts, resume, flag_callees, data_code, wrappers, P, bool(args.target), inner,
+             set(hooks) | skip | wrap, not_relocs, likely)
+    # Which calls never return, decided once here, by a translator set up as the workers' are: answered by each
+    # worker as it goes, the answers on recursion cycles would depend on the order the batches reach the workers
+    # (as gen_image.py).
+    t1 = time.time()
+    _init(*setup)
+    noret = _tr.noreturn_table()
+    print("  no-return analysis: %d of %d functions, %.0fs" % (sum(noret.values()), len(noret), time.time() - t1),
+          file=sys.stderr, flush=True)
+    with mp.Pool(args.jobs, _init, setup + (noret,)) as pool:
         done, total = 0, len(todo)
         while todo:
             for res in pool.imap(_work, [todo[i:i + args.batch] for i in range(0, len(todo), args.batch)]):

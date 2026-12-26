@@ -16,7 +16,9 @@ dead left out. Checked, by the manifests and by test/x86/droprun.c running the s
   * one that an override module has beside its original (`wrap`) loses the original alone;
   * --hot's list of functions puts the others into files of their own, which are compiled with --cold-opt,
     and changes none of them; a list of another image changes nothing;
-  * a list that leaves out a function an override module defines, and one given for a DLL, are refused.
+  * a list that leaves out a function an override module defines, and one given for a DLL, are refused;
+  * whether a call returns is decided once, for every worker (Translator.noreturn_table): on a cycle of calls the answer
+    depends on the function asked about first, and the C would depend on the order the workers get theirs in.
 
 Usage (from tools/ws7/recomp): python3 -m test.x86.dropcases --out DIR [--jobs N]
 Skips (exit 0) when clang cannot target i386 PE.
@@ -180,6 +182,28 @@ DATA = [("pointers", """
 LIST = ("listed_called", "listed_below", "listed_jumped", "dead_pointed", "dead_below", "dead_start_does")
 EMPTY = ("dead_start",)
 
+# A cycle of calls: `spins` never returns, and `calls_spins` is taken to return when it is asked about by way of `spins`,
+# not to when it is asked about first. In address order `spins` comes first, so `calls_it`'s call returns.
+CYCLE = [
+    ("spins", """
+        call calls_spins
+    again:
+        jmp again
+        int3
+    """),
+    ("calls_spins", """
+        call spins
+        ret
+        int3
+    """),
+    ("calls_it", """
+        call calls_spins
+        add eax, 1
+        ret
+        int3
+    """),
+]
+
 
 def generate(dll, out, jobs, extra, ok=True):
     from test.x86 import difftest as D
@@ -315,6 +339,18 @@ def main():
         check("%s: said" % what, "4 of %d functions are hot" % len(files) in said, of == dll)
         for name, want in (("calls_listed", 0x215), ("loop", 0x14), ("calls_method", 0x88)):
             check("%s: %s run" % (what, name), run(split_exe, name)[:2], (0, "0x%x" % want))
+
+    # a cycle of calls, one worker and one function at a time and all of them at once
+    cycle, cat = os.path.join(args.out, "cycle.dll"), {}
+    build_pe(CYCLE, cycle, [], labels=cat)
+    said = []
+    for jobs, batch in ((1, 1), (1, 100), (4, 1)):
+        gen = os.path.join(args.out, "cycle%d_%d" % (jobs, batch))
+        r = generate(cycle, gen, jobs, ["--batch", str(batch)], ok=False)
+        check("a cycle of calls, translated", r.returncode, 0)
+        said.append(bodies(gen))
+    check("a cycle of calls: the same C", said[1:], said[:1] * 2)
+    check("a cycle of calls: the call returns", "no-return" in said[0].get(cat["calls_it"], "no-return"), False)
 
     # lists that can't be
     with open(skip + ".bad", "w") as f:

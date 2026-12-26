@@ -189,15 +189,33 @@ EXPORT CGLError CGLDestroyContext(CGLContextObj ctx) {
   return kCGLNoError;
 }
 
+// The shell may give its window another surface while its context is current: with no desktop, straight on the screen
+// (SDL's kmsdrm), a change to full screen does, in the next swap, and the first surface is gone. The one the context has
+// as it is let go is the one to take it up with again.
+static void keep_surface(void) {
+  EGLContext context = eglGetCurrentContext();
+  EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+  if (context == EGL_NO_CONTEXT || surface == EGL_NO_SURFACE) return;
+  pthread_mutex_lock(&g_list);
+  for (struct _CGLContextObject *c = g_contexts; c; c = c->next)
+    if (c->context == context && c->foreign) c->surface = surface;
+  pthread_mutex_unlock(&g_list);
+}
+
 EXPORT CGLError CGLSetCurrentContext(CGLContextObj ctx) {
   eglBindAPI(EGL_OPENGL_API);
+  keep_surface();
   if (!ctx) {
     EGLDisplay display = eglGetCurrentDisplay();
     if (display != EGL_NO_DISPLAY) eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     t_current = NULL;
     return kCGLNoError;
   }
-  if (!eglMakeCurrent(ctx->display, ctx->surface, ctx->surface, ctx->context)) return kCGLBadContext;
+  if (!eglMakeCurrent(ctx->display, ctx->surface, ctx->surface, ctx->context)) {
+    static int said;
+    if (!said++) fprintf(stderr, "opengl: a context can't be made current: EGL error 0x%x\n", eglGetError());
+    return kCGLBadContext;
+  }
   t_current = ctx;
   return kCGLNoError;
 }

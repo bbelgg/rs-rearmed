@@ -18,6 +18,11 @@
 // most (RS_AUDIO_ONE_CALLBACK, on where the Linux edition has it on, dw_audio_render_when_asked, and with ALSA; =0 off).
 // A wait that runs out is not tried again until the game writes, so a game that has stopped writing costs one wait.
 //
+// Mixing at the last moment (RS_AUDIO_LAST_MOMENT=1, a trial, off): nothing of the game's sound is kept ready. The game
+// is told of room only when the output asks for a piece, and its write is waited for as above, each time. What an input
+// gave by then goes to the game first, which is given a moment to take it. The other half of it is in the game's sound
+// engine (win-x86/shims/win32_lastmoment.c), which mixes that piece only then, with the guitar's sound of this moment.
+//
 // The graph runs while a render stream runs, and while a capture runs on a backend that hands its inputs over on the
 // output's thread (PulseAudio, ALSA, exclusive mode), so that the guitar is heard before the game's sound starts.
 #include <CoreAudio/AudioHardware.h>
@@ -75,6 +80,7 @@ static _Atomic uint32_t g_bus_ring[BUSES];  // an open stream's ring, for the ou
 static graph *g_graph;
 static int g_graph_on, g_renders, g_captures;  // (g_mu)
 
+#define TOOK 8  // the times a piece took that the log tells apart, each a quarter of a millisecond
 // The waits for the game's sound (RS_AUDIO_ONE_CALLBACK): each bus's stream's writes counted, a waiter woken by one
 static struct {
   _Atomic uint32_t writes;
@@ -82,8 +88,14 @@ static struct {
   uint32_t gave_up;   // the writes when a wait last ran out (the output's thread's)
   int given_up;
   _Atomic uint32_t missed;  // waits that ran out, since the stream started
+  // mixing at the last moment (the output's thread's, but for what the log has)
+  int late;                 // pieces that came too late since LATE_SINCE
+  int64_t late_since, spare_until, hold;  // until when one is kept ready, and for how long the next time
+  _Atomic int spare, say;   // one is kept ready; to be said
+  _Atomic uint32_t asks, took_in[TOOK];   // the pieces asked for and waited for, by how long each took
 } g_pace[BUSES];
 static int g_waits;  // set as the graph starts (g_mu)
+#define TOOK_NS 250000
 
 static int64_t now_ns(void) {
   struct timespec t;
@@ -97,6 +109,10 @@ static void written(wa_stream *s) {
   if (b < 0 || b >= BUSES) return;
   atomic_fetch_add(&g_pace[b].writes, 1);
   if (atomic_load(&g_pace[b].waiting)) syscall(SYS_futex, &g_pace[b].writes, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0);
+  if (atomic_load_explicit(&g_pace[b].say, memory_order_relaxed) && atomic_exchange(&g_pace[b].say, 0))
+    rs_audio_log(atomic_load(&g_pace[b].spare)
+                     ? "WASAPI render: late three times in ten seconds: one piece kept ready for a while"
+                     : "WASAPI render: each piece mixed as the output asks for it again");
 }
 
 // Until the ring has FRAMES, or DEADLINE: the game told there is room, and its write waited for
@@ -120,6 +136,86 @@ static void wait_for(int b, wa_stream *s, uint32_t frames, int64_t deadline) {
   }
 }
 
+// Mixing at the last moment: the game told of room, once, and its write waited for. Asked even where it is not waited
+// for, after a wait in vain: without an ask the game writes nothing
+//
+// On a computer that is too busy for it (LATE pieces too late within LATE_IN), the next piece is asked for as soon as
+// one is played, so that it has a whole period: a piece more of delay, for HOLD, and twice as long each time soon
+// after.
+#define LATE 3
+#define LATE_IN 10000000000   // ns
+#define HOLD 30000000000
+#define HOLD_MOST 480000000000
+static void inputs_taken(int64_t deadline);
+static void too_late(int b, int64_t now) {
+  atomic_fetch_add_explicit(&g_pace[b].missed, 1, memory_order_relaxed);
+  if (now - g_pace[b].late_since > LATE_IN) g_pace[b].late_since = now, g_pace[b].late = 0;
+  if (++g_pace[b].late < LATE || atomic_load(&g_pace[b].spare)) return;
+  int64_t since = now - g_pace[b].spare_until;  // (since it was last kept)
+  g_pace[b].hold = !g_pace[b].hold || since > 4 * g_pace[b].hold ? HOLD : 2 * g_pace[b].hold;
+  if (g_pace[b].hold > HOLD_MOST) g_pace[b].hold = HOLD_MOST;
+  g_pace[b].spare_until = now + g_pace[b].hold;
+  atomic_store(&g_pace[b].spare, 1), atomic_store(&g_pace[b].say, 1);
+}
+// After a request has been played: the next piece asked for already, while one is kept ready
+static void ask_ahead(int b, wa_stream *s, uint32_t frames) {
+  if (!atomic_load_explicit(&g_pace[b].spare, memory_order_relaxed)) return;
+  int64_t now = now_ns();
+  if (now > g_pace[b].spare_until) {
+    atomic_store(&g_pace[b].spare, 0), atomic_store(&g_pace[b].say, 1);
+    g_pace[b].late = 0;
+  } else if (wa_render_queued(s) < frames) {
+    wa_render_ask(s);
+  }
+}
+int lp_audio_keeps_one(void) {  // (for the test)
+  int n = 0;
+  for (int b = 0; b < BUSES; b++) n += atomic_load(&g_pace[b].spare);
+  return n;
+}
+static void ask_for(int b, wa_stream *s, uint32_t frames, int64_t deadline) {
+  if (wa_render_queued(s) >= frames) return;
+  const int64_t begun = now_ns();
+  uint32_t w = atomic_load(&g_pace[b].writes);
+  int vain = g_pace[b].given_up && w == g_pace[b].gave_up;
+  if (!vain) inputs_taken(deadline);
+  wa_render_ask(s);
+  if (vain) return;
+  atomic_fetch_add_explicit(&g_pace[b].asks, 1, memory_order_relaxed);
+  while (wa_render_queued(s) < frames) {
+    int64_t now = now_ns(), left = deadline - now;
+    if (left <= 0) {
+      g_pace[b].gave_up = w, g_pace[b].given_up = 1;
+      too_late(b, now);
+      return;
+    }
+    atomic_store(&g_pace[b].waiting, 1);
+    if (wa_render_queued(s) < frames && atomic_load(&g_pace[b].writes) == w) {
+      struct timespec t = {(time_t)(left / 1000000000), (long)(left % 1000000000)};
+      syscall(SYS_futex, &g_pace[b].writes, FUTEX_WAIT_PRIVATE, w, &t, NULL, 0);
+    }
+    atomic_store(&g_pace[b].waiting, 0);
+    uint32_t writes = atomic_load(&g_pace[b].writes);
+    if (writes != w && wa_render_queued(s) < frames) wa_render_ask(s);  // (a write of less than was asked for)
+    w = writes;
+  }
+  int64_t took = (now_ns() - begun) / TOOK_NS;
+  atomic_fetch_add_explicit(&g_pace[b].took_in[took < TOOK ? took : TOOK - 1], 1, memory_order_relaxed);
+}
+// (g_mu) How long the pieces took, as the stream stops
+static void took_said(int b) {
+  uint32_t asks = atomic_load(&g_pace[b].asks), n = 0;
+  if (!asks) return;
+  char text[160];
+  int at = 0;
+  for (int k = 0; k < TOOK - 1; k++) {
+    n += atomic_load(&g_pace[b].took_in[k]);
+    at += snprintf(text + at, sizeof text - (size_t)at, "%s%.2f ms %.2f %%", k ? ", " : "", (k + 1) * TOOK_NS / 1e6,
+                   100.0 * n / asks);
+  }
+  rs_audio_log("WASAPI render: of %u pieces asked for, there within %s", asks, text);
+}
+
 // The output's thread: bus B's stream's next FRAMES frames, as two channels
 static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32_t bus, uint32_t frames, buffer_list *data) {
   (void)flags, (void)when, (void)bus;
@@ -134,18 +230,20 @@ static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32
   }
   uint32_t ch = s->fmt.channels, most = s->period_frames && s->period_frames < PIECE ? s->period_frames : PIECE;
   int b = (int)(p - g_bus);
-  int64_t deadline = g_waits ? now_ns() + (int64_t)frames * 1000000000 / 48000 * 3 / 4 : 0;
+  int64_t deadline = g_waits || s->on_ask ? now_ns() + (int64_t)frames * 1000000000 / 48000 * 3 / 4 : 0;
   for (uint32_t done = 0; done < frames;) {
     uint32_t n = frames - done < most ? frames - done : most;
     const float *x = s->host_buf;
     float *o = out + (size_t)done * 2;
-    if (g_waits && atomic_load_explicit(&s->fed, memory_order_relaxed)) wait_for(b, s, n, deadline);
+    if (s->on_ask && atomic_load_explicit(&s->fed, memory_order_relaxed)) ask_for(b, s, n, deadline);
+    else if (g_waits && atomic_load_explicit(&s->fed, memory_order_relaxed)) wait_for(b, s, n, deadline);
     wa_stream_render_io(s, s->host_buf, n);
     if (ch == 2) memcpy(o, x, (size_t)n * 2 * sizeof(float));
     else
       for (uint32_t i = 0; i < n; i++) o[2 * i] = x[(size_t)i * ch], o[2 * i + 1] = x[(size_t)i * ch + (ch > 1)];
     done += n;
   }
+  if (s->on_ask) ask_ahead(b, s, frames < most ? frames : most);
   atomic_store(&p->busy, 0);
   return 0;
 }
@@ -158,7 +256,8 @@ static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32
 //
 //   here   what the guest is ahead of the device after a write (wa_render_ahead, measured: the stream's ring, the
 //          device's calls), and the pieces its engine keeps ready in its own sink behind that: REFILLS with the one being
-//          mixed, each of what it writes at a time.
+//          mixed, each of what it writes at a time. Mixing at the last moment it keeps none, and what it writes is what
+//          it has just mixed.
 //   there  its engine keeps a ring of REFILLS pieces of 256 full (linux/src/audio_glue.c, audio_ring.c), of which the
 //          output takes its buffer at a time: 256, or half the ring. A call that takes some has the next piece mixed, which
 //          then has the ring before it and this call. Rendering when it is asked (RS_AUDIO_ONE_CALLBACK), it is mixed before
@@ -207,6 +306,7 @@ double lp_audio_notes_early(unsigned refills) {
   if (before < 0) before = 0;
   if (before > held + asked) before = held + asked;
   double here = before + (double)(refills - 1) * piece;
+  if (wa_host_asks()) here = before - piece;  // (the piece written was mixed just then)
   double early = (there - here + (double)dw_audio_buffer_delay(theirs) - (double)dw_audio_buffer_delay(ours)) / 48000;
   mean = known ? mean + (early - mean) / 64 : early;  // (asked once a frame of the game's: about a second)
   known = 1;
@@ -277,7 +377,7 @@ static int entry_io(uint32_t device, const void *now, const void *input, const v
   const float *x = in->buffer.data;
   for (int k = 0; k < FANOUT; k++) {
     place *p = &e->fan[k];
-    atomic_store(&p->busy, 1);
+    atomic_fetch_add(&p->busy, 1);  // (counted: the output's thread looks at a place too, inputs_wait)
     wa_stream *s = atomic_load(&p->s);
     if (s && s->dev_ch == ch) {
       // what one piece brings is not stale input (wa_capture_available's trim): a piece and a period kept
@@ -290,15 +390,66 @@ static int entry_io(uint32_t device, const void *now, const void *input, const v
         done += n;
       }
     }
-    atomic_store(&p->busy, 0);
+    atomic_fetch_sub(&p->busy, 1);
   }
   return 0;
+}
+
+// Mixing at the last moment: what the inputs have given is with the game before it mixes. Its own thread takes it, a
+// moment after it is told; waited for, for half a millisecond at most, and not again while that thread takes nothing
+#define TAKE_MOST 500000  // ns
+static _Atomic uint32_t g_taken;
+static _Atomic int g_taking;
+static void taken(wa_stream *s) {
+  (void)s;
+  atomic_fetch_add(&g_taken, 1);
+  if (atomic_load(&g_taking)) syscall(SYS_futex, &g_taken, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0);
+}
+static int inputs_wait(void) {
+  int waits = 0;
+  for (int i = 0; i < DW_AUDIO_INPUTS && !waits; i++)
+    for (int k = 0; k < FANOUT && !waits; k++) {
+      place *p = &g_entries[i].fan[k];
+      if (!atomic_load(&p->s)) continue;
+      atomic_fetch_add(&p->busy, 1);
+      wa_stream *s = atomic_load(&p->s);
+      if (s) waits = wa_capture_waits(s);
+      atomic_fetch_sub(&p->busy, 1);
+    }
+  return waits;
+}
+static void inputs_taken(int64_t deadline) {
+  static uint32_t vain;
+  static int gave_up;
+  int64_t end = now_ns() + TAKE_MOST;
+  if (end > deadline) end = deadline;
+  for (;;) {
+    uint32_t t = atomic_load(&g_taken);
+    if ((gave_up && t == vain) || !inputs_wait()) return;
+    int64_t left = end - now_ns();
+    if (left <= 0) {
+      gave_up = 1, vain = t;
+      return;
+    }
+    atomic_store(&g_taking, 1);
+    if (atomic_load(&g_taken) == t && inputs_wait()) {
+      struct timespec d = {0, (long)left};
+      syscall(SYS_futex, &g_taken, FUTEX_WAIT_PRIVATE, t, &d, NULL, 0);
+    }
+    atomic_store(&g_taking, 0);
+  }
 }
 
 // --- the seam (wa_host.h) ---
 int wa_host_entries_budget(void) { return 0; }  // (the layer's 'dev#' is the list of entries already)
 int wa_host_applies_input(void) { return 1; }   // (the layer has applied the channel, the gain and the level)
 int wa_host_wakes_polls(void) { return 1; }
+int wa_host_asks(void) {
+  static _Atomic int on = -1;  // (read once: the engine's half asks for each piece)
+  int v = atomic_load_explicit(&on, memory_order_relaxed);
+  if (v < 0) atomic_store(&on, v = rs_audio_env_on("RS_AUDIO_LAST_MOMENT", 0));
+  return v;
+}
 uint32_t wa_host_capture_room(void) { return 4096; }  // (a PipeWire or JACK piece: up to a quantum of 4096)
 
 int wa_host_open(wa_stream *s) {
@@ -325,6 +476,7 @@ int wa_host_attach(wa_stream *s) {
       e->fan[k].used = 1;
       e->attached++;
       s->host_entry = (int)i + 1, s->host_slot = k + 1;
+      s->taken = wa_host_asks() ? taken : NULL;
       r = 0;
     } else if (k == FANOUT) {
       rs_audio_log("WASAPI capture: \"%s\": %d streams open on it already", s->ep.name, FANOUT);
@@ -338,6 +490,8 @@ int wa_host_attach(wa_stream *s) {
       atomic_store(&g_bus_ring[b], s->ring_frames);
       s->host_slot = b + 1;
       s->written = written;
+      s->on_ask = wa_host_asks();
+      if (s->on_ask) rs_audio_log("WASAPI render: \"%s\": each piece mixed as the output asks for it", s->ep.name);
       r = 0;
       if (s->fmt.channels > 2)
         rs_audio_log("WASAPI render: \"%s\": %u channels, of which the output plays the first two", s->ep.name,
@@ -364,8 +518,10 @@ int wa_host_start(wa_stream *s) {
       graph_update();  // (for the hand-over: a failed start of the output leaves the input to its own thread)
     }
   } else if (s->host_slot) {
-    g_pace[s->host_slot - 1].given_up = 0;
-    atomic_store(&g_pace[s->host_slot - 1].missed, 0);
+    int b = s->host_slot - 1;
+    g_pace[b].given_up = g_pace[b].late = 0, g_pace[b].spare_until = g_pace[b].hold = 0;
+    atomic_store(&g_pace[b].missed, 0), atomic_store(&g_pace[b].spare, 0), atomic_store(&g_pace[b].asks, 0);
+    for (int k = 0; k < TOOK; k++) atomic_store(&g_pace[b].took_in[k], 0);
     atomic_store(&g_bus[s->host_slot - 1].s, s);
     g_renders++;
     if ((r = graph_update()) != 0) {
@@ -397,6 +553,7 @@ void wa_host_stop(wa_stream *s) {
       uint32_t missed = atomic_load(&g_pace[s->host_slot - 1].missed);
       if (missed)
         rs_audio_log("WASAPI render: \"%s\": the output went on without the game's sound %u times", s->ep.name, missed);
+      took_said(s->host_slot - 1);
       g_renders--;
       graph_update();
     }

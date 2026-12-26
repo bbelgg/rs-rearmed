@@ -617,7 +617,12 @@ Being looked into, with no promise of if or when:
 - **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it. There it saved
   2.7 ms on made-up devices and 2.6 through an interface, with the render asked of the engine's thread with a deadline
   of three quarters of a period. The [Mac plan](../../mac/details/PLAN.md#next-work) has it too. Here the Windows
-  game's Wwise renders on its own thread into WASAPI's buffer (`win-x86/shims/audio`). Not looked into.
+  game's Wwise mixes on its own thread into its sink, and PortAudio's callback takes the pieces from there to WASAPI's
+  buffer.
+  - On Linux each piece is mixed as the output asks for it, with `RS_AUDIO_LAST_MOMENT=1` (a trial, off, not released;
+    [Linux design](../../linux/DESIGN.md#audio)). The game's side of it is in `win-x86/shims/win32_lastmoment.c`.
+  - On a Mac, the host (`wa_coreaudio.c`) would have to ask and wait on Core Audio's thread, as Linux's
+    `ask_for` does (`wa_host_asks`). Not tried. An app with the switch set does nothing.
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them. Their rows
   take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game starts.
   It would need what the Mac's presenter does (`rsp_live_switch`): the layer set again by the next present after a

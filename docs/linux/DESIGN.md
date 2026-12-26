@@ -1238,6 +1238,32 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
     and the output's buffer it asks for.
   - The notes and the lyrics are drawn as much sooner (`note_timing.c`). When a note counts as hit stays as it is.
     `RS_MODS_NOTE_SYNC=0` is the original, and `RS_MODS_LOG=1` logs the difference.
+- **Mixing at the last moment** (`RS_AUDIO_LAST_MOMENT=1`; a trial, off, not released). The guitar waits in this game
+  behind sound that is already finished.
+  - The game's own sink has 16 places. Its engine's thread keeps as many of them filled as the game's `LatencyBuffer`.
+    PortAudio's callback takes the next one, copies it into the stream's buffer and wakes the engine, which mixes one
+    more. The stream's buffer has a piece or two as well. So a piece is played three or four pieces after it was mixed,
+    with a guitar that old in it.
+  - On: the output's thread asks for each piece as it needs it (`ask_for` in `lp_audio.c`), and a chain of threads makes
+    it. The stream's event wakes the callback, the callback finds its place empty and wakes the engine, and the engine
+    reads the guitar's newest sound and mixes one piece. The output waits three quarters of the request's time at most.
+    A piece that comes later than that is played at the next request, and a gap goes out in its place.
+  - The game's side is four of its functions with a native one in front (`win-x86/shims/win32_lastmoment.c`; `wrap` in
+    `tools/targets/names/overrides/win32.list`): the sink's callback, its count of pieces to mix, the engine's render of
+    a piece, and the guitar's read. The game's own code does the work in each of them, so the sound is the game's.
+  - With no callback for 100 ms, or while the engine sleeps, the game's own rule holds again. After one wait in vain the
+    output waits no more until a piece has come.
+  - The guitar's sound of the same moment is given to the game first. Where the backend hands inputs over on the
+    output's thread, the request waits half a millisecond at most for the game to take it (`inputs_taken`).
+  - The game keeps the guitar's sound in a buffer that it trims only above 14 pieces. So what a slow moment left there
+    was heard late for the rest of the run. On, one piece is kept, and what more waited at every read of the last 85 ms
+    is dropped, with a crossfade over 5 ms at most. After a read that finds too little, a piece more is kept, until it
+    has gone unneeded for 22 seconds, and twice as long each time.
+  - A computer can be too busy for it. After three late pieces in ten seconds the output asks for the next piece as soon
+    as it has played one, so that one is ready and has a whole period to come: 2.7 ms more delay at 128 frames. That
+    lasts half a minute, and twice as long each time soon after.
+  - `RS_AUDIO_LOG=1` says how long the pieces took, how many were late, and what was given up of the guitar's buffer.
+  - It takes the place of `RS_AUDIO_ONE_CALLBACK` in this game, and works on every backend.
 - **Inputs**: each capture stream hangs off its entry's I/O procedure. The entry's channel, the settings' gain and the
   level are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
   backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs
@@ -1247,7 +1273,8 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
 - **Not here**:
   - the Mac's test input
   - WASAPI's notice of a new default output. The backends follow the desktop's default themselves.
-  - Lower guitar latency. The guitar's queue is the Mac game's, and Learn & Play's input is its own stream's ring.
+  - Lower guitar latency (`RS_AUDIO_INPUT_LEAN`). The guitar's queue is the Mac game's, and Learn & Play's input is its
+    own stream's ring. `RS_AUDIO_LAST_MOMENT` keeps that at one piece.
 
 ### Your own plug-in
 

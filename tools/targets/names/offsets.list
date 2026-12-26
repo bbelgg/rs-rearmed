@@ -1363,3 +1363,14 @@ draw_thing_owner                   # a thing of those lists: whose it is
 draw_thing_flags                   # a thing of those lists: u8, 1: on
 draw_owner_id                      # whose it is: the first word that is given with the question
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
+ak_sink_places                   # the sink: 16 places, each a pointer to a piece and a byte, 1 while it is ready
+ak_sink_play                     # the sink: u32 the place played next
+ak_sink_frame_bytes              # the sink: u16 bytes of a frame of its sound
+ak_mgr_wake                      # the audio manager: the event its thread waits for
+ak_buffer_most                   # an AkAudioBuffer: u16 the frames asked for
+guitar_frame_bytes               # the guitar input: u16 bytes of a frame
+guitar_data                      # the guitar input: its buffer, 0x4000 bytes, the oldest first
+guitar_waiting                   # the guitar input: u32 bytes waiting in it
+guitar_lock                      # the guitar input: its CRITICAL_SECTION
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end

@@ -142,9 +142,9 @@ audio_mono_to_stereo                                             unsupported  Ma
 ak_platform_settings                                             0x1ed2860  data      AkPlatformInitSettings  # Wwise's own copy: the 0xd0 bytes 0x1a4a5a0 copies from the argument, or fills through the defaults 0x1a454c0; the game's is 0x1f089e8
 ak_sink_ring_alloc                                               unsupported  Mac-only: the CoreAudio sink; the Windows Wwise build has its own sink
 ak_lengine_thread_id                                             unsupported  Mac-only type (pthread_t); the Windows LEngine thread is a Win32 thread
-ak_lengine_start_time                                            unsupported  Mac-only: the wake-up loop of the CoreAudio sink; Wwise renders from the PortAudio callback here (docs/windows/DESIGN.md)
-ak_render_loop                                                   unsupported  Mac-only: the wake-up loop of the CoreAudio sink; Wwise renders from the PortAudio callback here (docs/windows/DESIGN.md)
-ak_render_engine                                                 unsupported  Mac-only: the wake-up loop of the CoreAudio sink; Wwise renders from the PortAudio callback here (docs/windows/DESIGN.md)
+ak_lengine_start_time                                            unsupported  Mac-only: the wake-up loop of the CoreAudio sink; here the engine's thread waits on its manager's event, which the PortAudio callback signals (ak_sink_callback)
+ak_render_loop                                                   unsupported  Mac-only: the wake-up loop of the CoreAudio sink; here the engine's thread waits on its manager's event, which the PortAudio callback signals (ak_sink_callback)
+ak_render_engine                                                 unsupported  Mac-only: the wake-up loop of the CoreAudio sink; here the engine's thread waits on its manager's event, which the PortAudio callback signals (ak_sink_callback)
 la_vcosf                                                         unsupported  Mac-only (Accelerate vForce import pointer)
 dsp_two_pi                                                       unsupported  not needed: a constant of the Mac DSP kernels (overrides/src), with their functions unproved here
 dsp_two                                                          unsupported  not needed: a constant of the Mac DSP kernels (overrides/src), with their functions unproved here
@@ -460,7 +460,7 @@ fft_complex_mac                                                  0x01a03d60  thi
 dsp_fft                                                          unsupported  no counterpart: this build's FFT has a precomputed twiddle table and is split in 0x13f23e0 (radix-4 passes) and 0x13f2d50 (bit reversal, packing), both in relaxed.map; 0x13f3ab0 calls them where the Mac's 0x10010c150 calls dsp_fft
 
 # --- names/overrides/audio.list
-ak_lengine_thread                                                unsupported  Mac-only: the thread that waits on the CoreAudio sink's mach semaphore; Wwise renders from the PortAudio callback here (docs/windows/DESIGN.md)
+ak_lengine_thread                                                unsupported  Mac-only: the thread that waits on the CoreAudio sink's mach semaphore; here the engine's thread waits on its manager's event, which the PortAudio callback signals (ak_sink_callback)
 input_queue_read                                                 unsupported  no counterpart: the Windows input keeps a linear 0x4000-byte buffer (+0x40, fill +0x4040, CRITICAL_SECTION +0x404c, written by the PortAudio callback 0x17c4f20), not the Mac's 5-slot queue
 ak_sink_ring_init                                                unsupported  Mac-only: the CoreAudio sink; the Windows Wwise build has its own sink
 
@@ -2096,3 +2096,10 @@ cg_gl_set_parameter_pointer_at       unsupported  the native drawing is the Mac 
 cg_gl_set_texture_parameter_at       unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 cg_gl_setup_sampler_at               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
+ak_sink_callback           0x01a76840  cdecl     int(const void *in, void *out, unsigned long frames, const void *time, unsigned long flags, void *sink)  # given to Pa_OpenStream at 0x1a7701b; its end wakes the engine's thread (0x1a823b0)
+ak_sink_needed             0x01a76980  thiscall  int(void *sink, uint32_t *pieces)  # ret 4; the sink's method +0x20, asked at 0x1a4585a
+ak_render_piece            0x01a458b0  cdecl     void(void)  # 0x1a69ea4, in the loop over the pieces needed; the sink's methods +0x24 (sound, 0x1a769e0) and +0x28 (silence)
+guitar_source_fill         0x017c5220  thiscall  void(void *input, void *buffer)  # ret 4; what 0x17c4f20, the input's callback, left at +0x40
+ak_audio_mgr               0x1ed27a0  data      void *
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end

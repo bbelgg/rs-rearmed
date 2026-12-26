@@ -18,4 +18,7 @@ void lp_audio_use(void);
 // ready; NAN while no sound plays.
 double lp_audio_notes_early(unsigned refills);
 
+// Whether a piece of the game's sound is kept ready for now though RS_AUDIO_LAST_MOMENT=1 (a computer too busy for it).
+int lp_audio_keeps_one(void);
+
 #endif

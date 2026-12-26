@@ -621,7 +621,8 @@ check-d3d9: gl
 # linux/compat's Darwin names) on the Linux edition's sound: its host (lp/lp_audio.c) on the Darwin layer's Core Audio
 # and the backends, as the Mac game's program has them. Where the program has its sound (SDL 3 and ALSA to build with).
 # `make -C linux check-lp-audio` (run by check): the layer's test, test_audio, with no sound system, and on a made-up
-# one (lp/test/made_up_backend.c) with its inputs as they come and handed over.
+# one (lp/test/made_up_backend.c) with its inputs as they come and handed over, each without and with
+# RS_AUDIO_LAST_MOMENT.
 ifneq ($(AUDIO_CFLAGS),)
 LPA = $(LP)/shims/audio
 LPOUT = $(OUT)/lp
@@ -671,6 +672,8 @@ check-lp-audio: $(LPOUT)/test_audio $(LP_TEST_MODULES)
 	RS_AUDIO_LOG=1 $(LPOUT)/test_audio
 	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up
 	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up hand
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up last
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up hand last
 LP_AUDIO_CHECK = check-lp-audio
 endif
 

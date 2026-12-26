@@ -121,6 +121,9 @@ int64_t wa_render_ahead(wa_stream *s, uint32_t *piece);
 uint64_t wa_render_look(wa_stream *s, uint64_t now, uint64_t end);
 // The host's (wa_host.h): 1 where a polling guest's sleeps have that end, unless RS_AUDIO_WAKE says otherwise.
 int wa_host_wakes_polls(void);
+// The host's: 1 where it asks for each piece of the game's sound as the device needs it, and keeps none ready
+// (RS_AUDIO_LAST_MOMENT; win32_lastmoment.c is the rest of it, in the game's sound engine).
+int wa_host_asks(void);
 
 // Capture: frames waiting (after the stale-input trim when trim is set).
 uint32_t wa_capture_available(wa_stream *s, int trim);

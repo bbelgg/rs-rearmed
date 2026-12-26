@@ -1243,6 +1243,10 @@ What differs, fix by fix:
 - **The guitar's delay in the sound engine** (`RS_AUDIO_GUITAR_START`, `_LIMITERS`, `_GATE`, `RS_AUDIO_LAST_LIMITER`; a
   trial, off): the shared source, with this game's three functions. Its sound banks have the same numbers
   ([Mac design](../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)).
+- **Mixing at the last moment** (`RS_AUDIO_LAST_MOMENT`; a trial, off, on Linux alone). Each piece of sound is mixed as
+  the output asks for it, and none is kept ready ([Linux design](../linux/DESIGN.md#audio)). It is this game's alone, as
+  the Mac game's sink is another one. The Mac edition's host would have to ask for its pieces first
+  ([PLAN.md](details/PLAN.md#open-issues)).
 - **Skip Tuner in the Guitarcade**: the shared hook, with this game's mid point. The game makes the same test, and
   keeps its answer in a local, where the Mac's is in a register.
 - **Loading-screen fix**: the shared fix, with this game's points.

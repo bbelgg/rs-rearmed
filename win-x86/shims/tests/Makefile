@@ -7,7 +7,8 @@
 #                tests/test_crt (the native msvcr100 functions by msvcr100's rules, win32_crt*.c),
 #                tests/test_heap (the guest's heap, win32_heap.c), then the heap before it (LP_HEAP=old),
 #                tests/test_frames (the host frames a diagnostic follows, rc32_seh.c), tests/test_kernel32
-#                (what the C runtimes alone ask of kernel32 and ntdll) and
+#                (what the C runtimes alone ask of kernel32 and ntdll), on Linux tests/test_lastmoment (each
+#                piece of sound mixed as the output asks for it, win32_lastmoment.c), and
 #                tests/test_d3dx (the native D3DX on a made-up compiled effect, whole and damaged, under the
 #                address sanitizer)
 #
@@ -69,6 +70,15 @@ $(OUT)/test_kernel32: test_kernel32.c ../win32_kernel32.c ../win32_ntdll.c ../wi
     $(OUT)/win32_kfile.o $(OUT)/win32_ksync.o $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
 	$(CC) $(CFLAGS) -w $(filter %.c %.o,$^) -o $@
 ifneq ($(COMPAT),)
+targets  := $(root)/tools/targets
+$(OUT)/target/rc_target_names.h: $(targets)/targets.py \
+    $(wildcard $(targets)/win-x86/* $(targets)/names/* $(targets)/names/overrides/*)
+	@mkdir -p $(OUT)/target
+	python3 -I $(targets)/targets.py gen --target win-x86 $(OUT)/target >/dev/null
+LAST     := $(OUT)/test_lastmoment
+$(LAST): test_lastmoment.c ../win32_lastmoment.c ../win32_shims.h ../audio/wa_engine.h $(OUT)/target/rc_target_names.h \
+    $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
+	$(CC) $(CFLAGS) -I$(OUT)/target -I$(root)/shims/coreaudio $(filter %.c %.o,$^) -lm -o $@
 $(OUT)/compat.o: $(compat)/compat.c $(wildcard $(compat)/*.h $(compat)/*/*.h) | $(OUT)
 	$(CC) -O2 -Wall -Wextra -I$(compat) -c $< -o $@
 endif
@@ -76,7 +86,7 @@ $(OUT):
 	mkdir -p $@
 
 test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits \
-      $(OUT)/test_crt $(OUT)/test_d3dx $(OUT)/test_heap $(OUT)/test_frames $(OUT)/test_kernel32
+      $(OUT)/test_crt $(OUT)/test_d3dx $(OUT)/test_heap $(OUT)/test_frames $(OUT)/test_kernel32 $(LAST)
 	$(OUT)/test_ksync
 	$(OUT)/test_ksync herd
 	$(OUT)/test_nofile
@@ -90,6 +100,7 @@ test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $
 	LP_HEAP=old $(OUT)/test_heap
 	$(OUT)/test_frames
 	$(OUT)/test_kernel32
+	$(LAST)
 
 clean:
 	rm -rf $(OUT)

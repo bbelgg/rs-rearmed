@@ -68,6 +68,12 @@ struct wa_stream {
   // a capture's frames waiting that the stale-input trim leaves (the host's largest pieces); 0: two periods
   _Atomic uint32_t trim_floor;
   void (*written)(wa_stream *s);  // the host told of each of the guest's writes to a render stream (NULL: not)
+  void (*taken)(wa_stream *s);    // and of each piece the guest has taken from a capture
+  // a render stream whose host asks for each piece as the device needs it (wa_render_ask), with nothing kept ready:
+  // once the guest has written, it is told of room, and finds some, only when asked. What it had written by then is
+  // played first
+  int on_ask;
+  _Atomic int asked;
   // the host's own
 #ifdef __APPLE__
   AudioUnit unit;
@@ -109,6 +115,10 @@ void wa_stream_capture_io(wa_stream *s, const float *in, uint32_t frames);
 uint32_t wa_render_queued(wa_stream *s);
 // The guest told: its event signalled, or its callback (waveIn's) called
 void wa_stream_signal(wa_stream *s);
+// A render stream with on_ask: its guest asked for a piece now
+void wa_render_ask(wa_stream *s);
+// A capture's frames waiting for the guest, as they are, and whether that is a piece for it (nothing trimmed)
+int wa_capture_waits(wa_stream *s);
 // DEV as an endpoint of FLOW: 0 when it has no channels that way
 int wa_fill_endpoint(AudioObjectID dev, int flow, wa_endpoint *ep);
 

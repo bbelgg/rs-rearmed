@@ -1346,3 +1346,14 @@ draw_thing_owner                   0x38  # a thing of those lists: whose it is
 draw_thing_flags                   0x70  # a thing of those lists: u8, 1: on
 draw_owner_id                      0xa0  # whose it is: the first word that is given with the question
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
+ak_sink_places                   unsupported  Learn & Play's sound sink and guitar input
+ak_sink_play                     unsupported  Learn & Play's sound sink and guitar input
+ak_sink_frame_bytes              unsupported  Learn & Play's sound sink and guitar input
+ak_mgr_wake                      unsupported  Learn & Play's sound sink and guitar input
+ak_buffer_most                   unsupported  Learn & Play's sound sink and guitar input
+guitar_frame_bytes               unsupported  Learn & Play's sound sink and guitar input
+guitar_data                      unsupported  Learn & Play's sound sink and guitar input
+guitar_waiting                   unsupported  Learn & Play's sound sink and guitar input
+guitar_lock                      unsupported  Learn & Play's sound sink and guitar input
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end

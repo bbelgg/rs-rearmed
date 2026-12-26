@@ -125,6 +125,8 @@ $(LPO)/win32_spectrum.o: LP_CFLAGS += -I$(PFFFT)
 $(LPO)/pffft.o: $(PFFFT)/pffft.c $(PFFFT)/pffft.h
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 -O2 -g -fPIE -fvisibility=hidden -c -o $@ $<
+# (the sound engine's half of mixing at the last moment: the audio layer's headers)
+$(LPO)/win32_lastmoment.o: LP_CFLAGS += -I$(POLICY)
 # (its PNG and JPEG pictures are libpng's and libjpeg-turbo's, the Mac game's on Linux: linux/Makefile, PICTURES)
 $(LPO)/win32_png.o $(LPO)/win32_jpeg.o: LP_CFLAGS += -DLP_PICTURES $(PICTURES_CFLAGS)
 $(LPO)/win32_png.o $(LPO)/win32_jpeg.o: $(PICTURES)/lib/libpictures.a

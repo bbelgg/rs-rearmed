@@ -618,6 +618,7 @@ void lp_audio_test_more(void) {
   pthread_mutex_unlock(&g_caps_mu);
   atomic_fetch_add(&g_changes, 1);
   nap(1.5);
+  read_stream(in, 0.1, 0, &peak, &frames, &crossings);  // what it brought before, which waits to be read
   read_stream(in, 0.3, 0, &peak, &frames, &crossings);
   printf("made-up: the cable pulled out: %u frames\n", frames);
   CHECK(frames < 0.1 * 0.3 * 48000);

@@ -5,5 +5,6 @@
 #include <stdint.h>
 
 int w32_mesh_textures(uint32_t shader, uint32_t call);
+int w32_mesh_textures_plain(uint32_t shader, uint32_t call);
 
 #endif

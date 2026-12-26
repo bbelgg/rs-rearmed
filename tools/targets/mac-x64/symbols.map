@@ -1868,6 +1868,16 @@ timed_whole                unsupported  not looked for: the native highway is Le
 timed_fade                 unsupported  not looked for: the native highway is Learn & Play's
 two_refs_set               unsupported  not looked for: the native highway is Learn & Play's
 keyed_ref                  unsupported  not looked for: the native highway is Learn & Play's
+line_drawn                 unsupported  not looked for: the native note highway is Learn & Play's
+mesh_stream_open           unsupported  not looked for: the native note highway is Learn & Play's
+name_position              unsupported  not looked for: the native note highway is Learn & Play's
+named_next                 unsupported  not looked for: the native note highway is Learn & Play's
+beam_step                  unsupported  not looked for: the native note highway is Learn & Play's
+beam_turn                  unsupported  not looked for: the native note highway is Learn & Play's
+beam_turn_from             unsupported  not looked for: the native note highway is Learn & Play's
+beams_white                unsupported  not looked for: the native note highway is Learn & Play's
+beams_mixed                unsupported  not looked for: the native note highway is Learn & Play's
+beams_mix                  unsupported  not looked for: the native note highway is Learn & Play's
 highway_sphere_out         unsupported  not looked for: the native highway is Learn & Play's
 # --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
@@ -1880,6 +1890,7 @@ entity_property_set        unsupported  not looked for: the native searches are 
 entity_property_set_two    unsupported  not looked for: the native searches are Learn & Play's
 entity_property_get        unsupported  not looked for: the native searches are Learn & Play's
 numbered_place             unsupported  not looked for: the native searches are Learn & Play's
+by_object_place            unsupported  not looked for: the native searches are Learn & Play's
 named_find                 unsupported  not looked for: the native searches are Learn & Play's
 numbered_kept              unsupported  not looked for: the native searches are Learn & Play's
 events_hand_out            unsupported  not looked for: the native searches are Learn & Play's
@@ -1915,6 +1926,7 @@ scene_list_grow            unsupported  not looked for: the native scene is Lear
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
 mesh_textures_find         unsupported  not looked for: the native drawing is Learn & Play's
+mesh_textures_find_plain   unsupported  not looked for: the native drawing is Learn & Play's
 mesh_drawn                 unsupported  not looked for: the native drawing is Learn & Play's
 batch_of_one               unsupported  not looked for: the native drawing is Learn & Play's
 mesh_place_set             unsupported  not looked for: the native drawing is Learn & Play's
@@ -1951,6 +1963,17 @@ emitters_step              unsupported  not looked for: the native particles are
 emitter_begun              unsupported  not looked for: the native particles are Learn & Play's
 bytes_compared             unsupported  not looked for: the native particles are Learn & Play's
 steps_taken                unsupported  not looked for: the native particles are Learn & Play's
+particles_drawn            unsupported  not looked for: the native particles are Learn & Play's
+sprites_step               unsupported  not looked for: the native particles are Learn & Play's
+sprites_moved_step         unsupported  not looked for: the native particles are Learn & Play's
+effect_tracks              unsupported  not looked for: the native particles are Learn & Play's
+emitter_track              unsupported  not looked for: the native particles are Learn & Play's
+effect_track               unsupported  not looked for: the native particles are Learn & Play's
+drawer_grows               unsupported  not looked for: the native particles are Learn & Play's
+drawer_turns               unsupported  not looked for: the native particles are Learn & Play's
+root_table                 unsupported  not looked for: the native particles are Learn & Play's
+half_turn                  unsupported  not looked for: the native particles are Learn & Play's
+import_rand                unsupported  not looked for: the native particles are Learn & Play's
 # --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_constant_set            0x1010fe770  sysv  bool(void *program, void *constant, const void *value, uint32_t kind)  # a constant of a Cg program set: 1 four floats, 3 and 4 a matrix; its handle is looked up once (0x1010ff9c0)

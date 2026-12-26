@@ -1213,6 +1213,7 @@ static void step_place(run *r, uint32_t shader, uint32_t x) {
 // What the shaders that sample a mesh's own textures do first (win32_render.c)
 static void step_update(run *r, uint32_t shader, uint32_t x) {
   if (is(shader, RC_SLOT(shader_update), RC_ADDR(mesh_textures_find)) && w32_mesh_textures(shader, x)) return;
+  if (is(shader, RC_SLOT(shader_update), RC_ADDR(mesh_textures_find_plain)) && w32_mesh_textures_plain(shader, x)) return;
   step_maybe(r, shader, RC_SLOT(shader_update), x);
 }
 

@@ -349,6 +349,170 @@ static void a_key(uint64_t no) {
   change = 0, ended += ncalls[0];
 }
 
+// --- the walk over a map of names ------------------------------------------------------------------------------------
+void RC_FN(named_next)(rc_ctx *c);
+static uint64_t walked;
+// A map whose entries are in the rings that the game's own hash of their names gives
+static uint32_t a_name_map(uint32_t (*take)(uint32_t), uint32_t rings, uint32_t entries, uint32_t *first) {
+  const uint32_t map = take(12), all = take(4 * rings);
+  wr(map + 4, rings), wr(map + 8, all);
+  for (uint32_t k = 0; k < rings; k++) wr(all + 4 * k, 0);
+  for (uint32_t k = 0; k < entries; k++) {
+    const uint32_t n = below(24), name = take(n + 1), e = take(12);
+    uint8_t *t = RC32_H(name);
+    uint32_t hash = 0;
+    for (uint32_t j = 0; j < n; j++) t[j] = (uint8_t)(below(4) ? 'a' + below(26) : 1 + below(255));
+    t[n] = 0;
+    for (uint32_t j = 0; j < n; j++) hash = hash * 33 + (uint32_t)(int8_t)t[j];
+    const uint32_t ring = all + 4 * (hash % rings);
+    wr(e, rd(ring)), wr(e + 4, name), wr(e + 8, one_of_them()), wr(ring, e);
+  }
+  *first = 0;
+  for (uint32_t k = 0; k < rings && !*first; k++) *first = rd(all + 4 * k);
+  return map;
+}
+static uint32_t name_map, name_walk;
+static void a_change_of_the_map(uint32_t self) {  // the walk's entry has another reference now, or is the last
+  (void)self;
+  const uint32_t e = rd(name_walk);
+  if (dice(3) == 0) wr(e + 8, held[dice(6)]);
+  if (dice(6) == 0) wr(e, 0);
+}
+static void a_walk(uint64_t no) {
+  fresh();
+  counted();
+  uint32_t first;
+  name_map = a_name_map(room, 1 + below(40), below(30), &first), name_walk = room(4);
+  const uint32_t name = room(4), ref = room(4);
+  if (!first) return;
+  wr(name_walk, first), wr(ref, below(3) ? 0 : one_of_them());
+  change = a_change_of_the_map;
+  for (int k = 0; k < 40 && rd(name_walk); k++, walked++) {
+    if (!below(8)) {  // from anywhere in it, not where the last step has ended
+      const uint32_t at = rd(rd(name_map + 8) + 4 * below(rd(name_map + 4)));
+      if (at) wr(name_walk, at);
+    }
+    const uint32_t in[8] = {rnd(), rnd(), name, rnd(), 0, rnd(), rnd(), rnd()};
+    three_ways("a step of a walk over names", RC_FN(named_next), in, (uint32_t[]){name_map, name_walk, ref}, 3, 3,
+               ANY_ANSWER, no);
+    memcpy(RC32_H(memory), after[0], ROOM);
+    for (int j = 0; j < 6; j++) if ((int32_t)rd(held[j] + 4) < 1) wr(held[j] + 4, 1 + below(3));
+  }
+  change = 0;
+}
+
+// --- a beam of light ---------------------------------------------------------------------------------------------------
+void RC_FN(beam_step)(rc_ctx *c);
+#define BEAMS_WHITE 0x1ee0595u  // two bytes, and from 0x1ee059c on three floats
+static uint64_t beams;
+static float part_of(float most) { return most * ((float)rnd() / 4294967296.0f); }
+static uint32_t put_float(float f) { uint32_t u; return memcpy(&u, &f, 4), u; }
+static uint32_t a_beam(uint32_t (*take)(uint32_t), uint32_t *a) {
+  static const uint8_t numbers[9] = {0x80, 0x88, 0x90, 0x94, 0x98, 0x9c, 0xa0, 0xa4, 0xa8};
+  const uint32_t b = take(0xb0), light = take(0x80), hue = take(0x60), eye = take(12), colour = take(12), loud = take(0x80);
+  const float began = part_of(100), lasts = 0.5f + part_of(5), at = began + part_of(1.0f) * lasts;
+  fill(b, 0xb0 / 4, 0), fill(light, 0x20, 0), fill(hue, 0x18, 0), fill(eye, 3, 1), fill(colour, 3, 0);
+  *(uint8_t *)RC32_H(b + 0xc) = 1, *(uint8_t *)RC32_H(b + 0xd) = 1;
+  wr(b + 0x10, light), wr(b + 0x7c, hue);
+  for (int k = 0; k < 9; k++) wr(b + numbers[k], take(0x18)), wr(rd(b + numbers[k]) + 0x14, odd_float(0));
+  for (uint32_t k = 0x14; k < 0x38; k += 4) wr(b + k, odd_float(k < 0x20 ? 1 : 0));
+  wr(b + 0x38, put_float(began)), wr(b + 0x3c, put_float(began + part_of(1) * lasts)), wr(b + 0x40, put_float(began + lasts));
+  for (uint32_t k = 0x6c; k < 0x7c; k += 4) wr(b + k, put_float(part_of(200)));
+  for (uint32_t k = 0; k < 0x80; k += 4) wr(loud + k, put_float(part_of(120)));
+  a[0] = b, a[1] = put_float(at), a[2] = put_float(part_of(0.1f)), a[3] = put_float(part_of(1));
+  a[4] = put_float(part_of(1)), a[5] = colour, a[6] = loud;
+  return eye;
+}
+static void a_light(uint64_t no) {
+  fresh();
+  uint32_t a[7];
+  const uint32_t eye = a_beam(room, a), b = a[0];
+  if (!below(8)) a[1] = rd(b + 0x38 + 4 * below(3));  // just at its begin, its top or its end
+  if (!below(8)) a[1] = put_float(part_of(110));
+  if (!below(8)) wr(b + 0x3c, rd(b + 0x38 + 8 * below(2)));  // (no time to its top, or from there)
+  if (!below(12)) memcpy(RC32_H(b + 0x14), RC32_H(eye), 12);  // the eye is where it comes from
+  if (!below(12)) a[3] = 0;
+  if (!below(4)) {
+    const int odd = 3 + (int)below(4);
+    for (int k = 0; k < 2; k++) wr(b + 0x14 + 4 * below(9), odd_float(odd)), wr(b + 0x6c + 4 * below(4), odd_float(odd));
+    if (below(2)) wr(a[6] + 4 * below(0x20), odd_float(odd));
+    if (!below(4)) wr(b + 0x38 + 4 * below(4), odd_float(odd));
+    if (!below(4)) a[1 + below(2)] = odd_float(odd);
+    if (!below(4)) a[3] = odd_float(odd) & 0x7fffffff, a[4] = odd_float(odd);
+  }
+  // one that isn't on begins when its time has come, and one ends: both by calls of the engine's, which can't be made
+  // here; so it isn't on only outside of its time
+  float t, from, to;
+  memcpy(&t, &a[1], 4), memcpy(&from, RC32_H(b + 0x38), 4), memcpy(&to, RC32_H(b + 0x40), 4);
+  if (0 <= to && to <= t) *(uint8_t *)RC32_H(b + 0xd) = 0;
+  else if (!(0 <= from && from <= t && to > t) && !below(3)) *(uint8_t *)RC32_H(b + 0xd) = 0;
+  beams += *(uint8_t *)RC32_H(b + 0xd);
+  const uint32_t was = rd(BEAMS_WHITE & ~3u);
+  *(uint8_t *)RC32_H(BEAMS_WHITE) = !below(4), *(uint8_t *)RC32_H(BEAMS_WHITE + 1) = !below(4);
+  for (uint32_t k = 0; k < 3; k++) wr(0x1ee059c + 4 * k, odd_float(0));
+  const uint32_t in[8] = {eye, rnd(), rnd(), rnd(), 0, rnd(), rnd(), rnd()};
+  three_ways("a beam of light", RC_FN(beam_step), in, a, 7, 7, ANY_ANSWER, no);
+  wr(BEAMS_WHITE & ~3u, was);
+}
+
+// --- a line drawn through heights ----------------------------------------------------------------------------------------
+void RC_FN(line_drawn)(rc_ctx *c);
+#define STREAM_NAME 0x1f04dfcu
+static uint32_t line_data, line_each, stream_class, data_class, line_empty;
+static uint64_t m_ready(rc_ctx *c, uint32_t self, const uint32_t *a) { (void)c, called(10, self, a[0]); return !line_empty; }
+static uint64_t m_open(rc_ctx *c, uint32_t self, const uint32_t *a) { (void)c, called(11, self, a[0]); return line_data; }
+static uint64_t m_close(rc_ctx *c, uint32_t self, const uint32_t *a) { (void)c, called(12, self, (uint8_t)a[0]); return 5; }  // (a byte)
+static uint64_t m_each(rc_ctx *c, uint32_t self, const uint32_t *a) { (void)c, (void)a, called(13, self, 0); return line_each; }
+static void line_classes(void) {
+  stream_class = w32_galloc(0x60), data_class = w32_galloc(0x10);
+  wr(stream_class + 0x4c, w32_hostfn_new("ready", W32_THISCALL, 1, m_ready, 0));
+  wr(stream_class + 0x54, w32_hostfn_new("open", W32_THISCALL, 1, m_open, 0));
+  wr(stream_class + 0x58, w32_hostfn_new("close", W32_THISCALL, 1, m_close, 0));
+  wr(data_class + 8, w32_hostfn_new("each", W32_THISCALL, 0, m_each, 0));
+}
+// A mesh with a stream of places among others, and a line of some heights
+static uint32_t a_line(uint32_t (*take)(uint32_t), uint32_t count) {
+  const uint32_t line = take(0x20), mesh = a_mesh(take, 1 + below(3)), refs = rd(mesh + RC_OFF(mesh_streams));
+  const uint32_t heights = take(4 * count + 4), used = rd(mesh + RC_OFF(mesh_streams_used)), from = below(4);
+  // (a stream that can't be opened: the game writes at nowhere then, unless there is nothing to write)
+  line_empty = !count && !from && below(2);
+  line_each = 12 + 4 * below(4), line_data = take(line_each * 2 * (count + from) + 0x40);
+  for (uint32_t i = 0; i < used; i++) {
+    const uint32_t ref = rd(refs + 4 * i), stream = rd(ref), parts = take(0x20), elements = take(8 * 9);
+    wr(stream, stream_class), wr(stream + 0x10, data_class), wr(stream + 0x18, parts), wr(stream + 0x24, elements);
+    *(uint8_t *)RC32_H(stream + 0x3e) = below(4) != 0;
+    const uint32_t part = below(3), at = take(4);
+    wr(ref + 4, at), wr(at, part | rnd() << 16);
+    wr(parts + 8 * part, 2 * from), wr(parts + 8 * part + 4, 2 * count);
+    for (uint32_t k = 0; k < 9; k++) wr(elements + 8 * k, 4 * below(3)), wr(elements + 8 * k + 4, below(12) ? 0x30437 : 0x20437);
+  }
+  const uint32_t which = rd(refs + 4 * below(used)), n = rd(rd(which) + RC_OFF(stream_elements_used));
+  if (n) wr(rd(which + RC_OFF(stream_ref_names)), rd(STREAM_NAME)), wr(rd(which + RC_OFF(stream_ref_names)) + 4, 0);
+  fill(heights, (int)count + 1, below(4) ? 0 : 4);
+  wr(line + 8, heights), wr(line + 0xc, count), wr(line + 0x10, mesh), wr(line + 0x14, 1), wr(line + 0x18, odd_float(below(8) ? 0 : 4));
+  return line;
+}
+static uint32_t line_named(uint32_t line) {  // whether its mesh has the stream (the game reads from nowhere if not)
+  const uint32_t mesh = rd(line + 0x10), refs = rd(mesh + RC_OFF(mesh_streams));
+  for (uint32_t i = 0; i < rd(mesh + RC_OFF(mesh_streams_used)); i++) {
+    const uint32_t ref = rd(refs + 4 * i), names_ = rd(ref + RC_OFF(stream_ref_names));
+    for (uint32_t k = 0; k < rd(rd(ref) + RC_OFF(stream_elements_used)); k++)
+      if (rd(names_ + 8 * k) == rd(STREAM_NAME) && !rd(names_ + 8 * k + 4))
+        return rd(rd(rd(ref) + 0x24) + 8 * k + 4) == 0x30437;
+  }
+  return 0;
+}
+static uint64_t lines;
+static void line(uint64_t no) {
+  fresh();
+  const uint32_t was = rd(STREAM_NAME);
+  wr(STREAM_NAME, 0x01f04c00);
+  const uint32_t l = a_line(room, below(8) ? below(70) : 0);
+  const uint32_t in[8] = {rnd(), rnd(), rnd(), rnd(), 0, rnd(), rnd(), rnd()};
+  if (line_named(l)) three_ways("a line through heights", RC_FN(line_drawn), in, &l, 1, 1, ANY_ANSWER, no), lines++;
+  wr(STREAM_NAME, was);
+}
+
 // --- out of the picture ----------------------------------------------------------------------------------------------
 void RC_FN(highway_sphere_out)(rc_ctx *c);
 static uint64_t outs;
@@ -431,6 +595,20 @@ static void refs_frame(void) {  // two places that take two references each in t
     run(RC_FN(two_refs_set), (uint32_t[8]){[EDI] = wanted + 16}, &from, 1, 1, 0, "timed", 0);
   }
 }
+static uint32_t first_name, beam_eye[8], beam_args[8][7];
+static void walk_frame(void) {  // over all of a map
+  wr(wanted + 0x20, first_name);
+  while (rd(wanted + 0x20))
+    run(RC_FN(named_next), (uint32_t[8]){0, 0, wanted + 0x24}, (uint32_t[]){name_map, wanted + 0x20, wanted + 0x28}, 3, 3,
+        0, "timed", 0);
+}
+static void beams_frame(void) {
+  for (int k = 0; k < 80; k++) run(RC_FN(beam_step), (uint32_t[8]){beam_eye[k & 7]}, beam_args[k & 7], 7, 7, 0, "timed", 0);
+}
+static uint32_t timed_line;
+static void line_frame(void) {
+  for (int k = 0; k < 50; k++) run(RC_FN(line_drawn), (uint32_t[8]){0}, &timed_line, 1, 1, 0, "timed", 0);
+}
 static void sphere_frame(void) {  // the camera moves once a frame
   *(float *)RC32_H(camera + RC_OFF(object_world) + 36) += 0.01f;
   for (uint32_t k = 0; k < 100; k++)
@@ -501,6 +679,20 @@ static void more_times(void) {
   const double own4 = best(W32_GAMES_OWN, sphere_frame, 100), native4 = best(W32_NATIVE, sphere_frame, 100);
   printf("a sphere out of the picture or in it: the game's own %.1f ns, native %.1f, with the test's call\n", own4,
          native4);
+  name_map = a_name_map(anywhere, 37, 60, &first_name), wr(wanted + 0x28, 0);
+  const double own6 = best(W32_GAMES_OWN, walk_frame, 60), native6 = best(W32_NATIVE, walk_frame, 60);
+  printf("a step of a walk over 60 names: the game's own %.1f ns, native %.1f, with the test's call\n", own6, native6);
+  for (int k = 0; k < 8; k++) beam_eye[k] = a_beam(anywhere, beam_args[k]);
+  const double own7 = best(W32_GAMES_OWN, beams_frame, 80), native7 = best(W32_NATIVE, beams_frame, 80);
+  printf("a beam of light: the game's own %.1f ns, native %.1f, with the test's call\n", own7, native7);
+  const uint32_t was = rd(STREAM_NAME);
+  wr(STREAM_NAME, 0x01f04c00), dice_state = 1;
+  do timed_line = a_line(rc32_alloc, 200); while (!line_named(timed_line));
+  for (uint32_t k = 0; k < 200; k++) *(float *)RC32_H(rd(timed_line + 8) + 4 * k) = 0.004f * (float)k;
+  *(float *)RC32_H(timed_line + 0x18) = 0.02f;
+  const double own8 = best(W32_GAMES_OWN, line_frame, 50), native8 = best(W32_NATIVE, line_frame, 50);
+  printf("a line through 200 heights: the game's own %.2f us, native %.2f\n", own8 / 1000, native8 / 1000);
+  wr(STREAM_NAME, was);
   // four lists of 300 things, of which the first is on
   timed = anywhere(0xa0), wr(timed, 1), *(float *)RC32_H(timed + RC_OFF(timed_wait)) = -1;
   *(uint8_t *)RC32_H(timed + RC_OFF(timed_ready)) = 1;
@@ -543,12 +735,14 @@ void compare_all(int rounds) {
   if (!memory || !before || !after[0] || !after[1]) fprintf(stderr, "no memory\n"), exit(2);
   w32_native_highway.mode = w32_native_scene.mode = W32_NATIVE;
   w32_trail_start();  // (as the game thread does)
-  classes();
-  static void (*const each[])(uint64_t) = {a_stream, a_gathering, a_sort, a_time, two_references, a_key, a_sphere};
+  classes(), line_classes();
+  static void (*const each[])(uint64_t) = {a_stream, a_gathering, a_sort, a_time, two_references, a_key, a_sphere, a_walk, a_light, line};
   for (int r = 0; r < rounds; r++)
     for (size_t k = 0; k < sizeof each / sizeof *each; k++) each[k]((uint64_t)r);
   printf("%d of each: %llu streams found, %llu calls of a gathering, %llu things on, %llu keys found, %llu objects "
-         "ended, %llu spheres out\n", rounds, (unsigned long long)streams_found, (unsigned long long)asked,
-         (unsigned long long)ran, (unsigned long long)keys_found, (unsigned long long)ended, (unsigned long long)outs);
+         "ended, %llu spheres out, %llu steps over names, %llu beams, "
+         "%llu lines\n", rounds, (unsigned long long)streams_found, (unsigned long long)asked,
+         (unsigned long long)ran, (unsigned long long)keys_found, (unsigned long long)ended, (unsigned long long)outs,
+         (unsigned long long)walked, (unsigned long long)beams, (unsigned long long)lines);
   if (!getenv("HIGHWAY_NO_TIMES")) times();
 }

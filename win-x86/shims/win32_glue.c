@@ -8,6 +8,7 @@
 //
 // Memory order (arm64): the reads and writes are plain, with a fence before the first write, after the last read, and
 // around every call of the game's code, as in win32_scene.c.
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,6 +30,11 @@ static inline uint32_t bits_of(float f) {
 }
 static inline void wr(uint32_t g, uint32_t v) { w32_wr32(g, v); }
 static inline void wf(uint32_t g, float f) { memcpy(RC32_H(g), &f, 4); }
+static inline uint32_t rd16(uint32_t g) {
+  uint16_t v;
+  return memcpy(&v, RC32_H(g), 2), v;
+}
+static inline void wr16(uint32_t g, uint32_t v) { memcpy(RC32_H(g), &(uint16_t){(uint16_t)v}, 2); }
 static inline void enter(void) { w32_fence_write(); }
 static inline void leave(void) { w32_fence_read(); }
 static inline int mode(void) { return w32_native_mode(&w32_native_glue, 1); }
@@ -240,6 +246,134 @@ void RC_FN(sprites_job)(rc_ctx *c) {
   leave();
   w32_guest_ret(c, 0, 4);
 }
+
+// --- the sprites' steps ---------------------------------------------------------------------------------------------
+// 0x800 sprites, of which few are shown, and as many records of what moves one. A sprite goes through the pictures of
+// one animation, or of two at once while it goes over from the first to the second: there and back again, one picture
+// each time so much time has gone by. What is no such step (an animation ends, another takes its place, one is gone)
+// is the game's own, and then it does the whole of it: that is found out before anything is written.
+enum {
+  S_ANIMATION = 0xc,
+  S_TIME = 0x14,       // since the last picture
+  S_OVER = 0x18,       // how far it has gone over to the other
+  S_KIND = 0x1c,       // the picture, the other's; four bits each: which way, signed
+  A_READY = 8,
+  A_PICTURES = 0xc,
+  A_EACH = 0x10,       // how long a picture stays
+  A_STATE = 0x44,      // 3: another is to take its place
+  M_SHOWN = 0x1c,      // a record, its first word the sprite
+  M_ANIMATION = 0x24,  // the one the sprite goes over to
+  M_NEXT = 0x28,       // one that is to come
+  MOVED = 0x3c,
+  SPRITES = 0x800,
+};
+#define SPRITE_BACK 0x2000000u  // it goes back from the other to the first
+static inline void sprite_steps(uint32_t sprite, uint32_t animation, float time, int other) {
+  uint32_t kind = rd(sprite + S_KIND);
+  int32_t way = (int32_t)(kind << (other ? 8 : 12)) >> 28, at = (int8_t)(kind >> (other ? 8 : 0));
+  const float each = rf(animation + A_EACH);
+  float t = (float)((double)rf(sprite + S_TIME) + time);
+  while (t > each) {
+    const int32_t n = (int32_t)rd(animation + A_PICTURES);
+    t = (float)((double)t - each);
+    at += (int16_t)way;
+    if (at < 0 || at >= n) {
+      if (at > n) at = (int16_t)n;
+      way = -way, at += (int16_t)(2 * way);
+    }
+  }
+  wf(sprite + S_TIME, t);
+  *(uint8_t *)RC32_H(sprite + S_KIND + (uint32_t)other) = (uint8_t)at;
+  kind = rd(sprite + S_KIND);
+  const uint32_t way_at = other ? 20 : 16;
+  wr(sprite + S_KIND, kind ^ ((((uint32_t)way << way_at) ^ kind) & 0xfu << way_at));
+}
+// How many of the sprites there are, by number; -1: one of them is for the game's own
+static int sprites_there(uint32_t sprites, float time, uint16_t *there) {
+  int n = 0;
+  for (uint32_t k = 0; k < SPRITES; k++) {
+    const uint32_t s = sprites + SPRITE * k, kind = rd(s + S_KIND);
+    if (!(kind & SPRITE_SHOWN)) continue;
+    const uint32_t animation = rd(s + S_ANIMATION);
+    if (animation && (!rd(animation + A_READY) || rd(animation + A_STATE) == 3)) return -1;
+    if (kind & SPRITE_BETWEEN && kind & SPRITE_BACK && (float)((double)rf(s + S_OVER) - time) <= 0) return -1;
+    there[n++] = (uint16_t)k;
+  }
+  return n;
+}
+static void sprites_step(uint32_t sprites, float time, const uint16_t *there, int n) {
+  for (; n; n--) {
+    const uint32_t s = sprites + SPRITE * *there++, animation = rd(s + S_ANIMATION);
+    if (animation) sprite_steps(s, animation, time, 0);
+    const uint32_t kind = rd(s + S_KIND);
+    if (!(kind & SPRITE_BETWEEN)) continue;
+    if (kind & SPRITE_BACK) {
+      wf(s + S_OVER, (float)((double)rf(s + S_OVER) - time));
+    } else {
+      const float over = (float)((double)time + time + rf(s + S_OVER));
+      wf(s + S_OVER, over >= 1 ? 1 : over);
+      if (over >= 1) wr(s + S_KIND, kind & ~SPRITE_BETWEEN);
+    }
+  }
+}
+static int moved_there(uint32_t records, uint16_t *there) {
+  int n = 0;
+  for (uint32_t k = 0; k < SPRITES; k++) {
+    const uint32_t r = records + MOVED * k;
+    if (!*(const uint8_t *)RC32_H(r + M_SHOWN)) continue;
+    const uint32_t animation = rd(r + M_ANIMATION);
+    if (rd(r + M_NEXT)) return -1;
+    if (!animation) continue;
+    if (!rd(animation + A_READY) || !rd(animation + A_STATE) || !(rd(rd(r) + S_KIND) & SPRITE_BETWEEN)) return -1;
+    there[n++] = (uint16_t)k;
+  }
+  return n;
+}
+static void moved_step(uint32_t records, float time, const uint16_t *there, int n) {
+  for (; n; n--) {
+    const uint32_t r = records + MOVED * *there++;
+    sprite_steps(rd(r), rd(r + M_ANIMATION), time, 1);
+  }
+}
+// (all of them, how much time has gone by), the caller cleans up; sprites_step, and moved_step with the records
+static void all_step(rc_ctx *c, rc_fn own, int moved) {
+  const int m = mode();
+  const uint32_t sp = (uint32_t)c->r[4], all = rd(sp + 4);
+  const float time = rf(sp + 8);
+  uint16_t there[SPRITES];
+  const int n = !m ? -1 : moved ? moved_there(all, there) : sprites_there(all, time, there);
+  if (n < 0) {
+    own(c);
+    return;
+  }
+  if (m == W32_BOTH) {
+    float *kept = malloc(2 * SPRITE * (size_t)n + 1), *native = kept ? kept + SPRITE / 4 * n : 0;
+    block *wrote = kept ? malloc(sizeof *wrote * (size_t)n + 1) : 0;
+    if (wrote) {
+      for (int k = 0; k < n; k++)
+        wrote[k] = (block){moved ? rd(all + MOVED * there[k]) : all + SPRITE * there[k], SPRITE / 4};
+      keep(kept, wrote, n);
+      enter();
+      if (moved) moved_step(all, time, there, n);
+      else sprites_step(all, time, there, n);
+      leave();
+      keep(native, wrote, n), put_back(kept, wrote, n);
+    }
+    own(c);
+    if (wrote) w32_native_checked(&w32_native_glue, "the sprites' steps", as_kept(native, wrote, n));
+    free(wrote), free(kept);
+    return;
+  }
+  enter();
+  if (moved) moved_step(all, time, there, n);
+  else sprites_step(all, time, there, n);
+  leave();
+  w32_guest_ret(c, 0, 0);
+}
+void RC_WFN(sprites_step)(rc_ctx *c);
+void RC_FN(sprites_step)(rc_ctx *c) { all_step(c, RC_WFN(sprites_step), 0); }
+void RC_WFN(sprites_moved_step)(rc_ctx *c);
+void RC_FN(sprites_moved_step)(rc_ctx *c) { all_step(c, RC_WFN(sprites_moved_step), 1); }
 
 // --- the particles' steps -----------------------------------------------------------------------------------------
 // An emitter, its kind, and the particles it has given off, each with its kind's numbers. The offsets:
@@ -610,6 +744,243 @@ void RC_FN(emitters_step)(rc_ctx *c) {
   }
   leave();
   w32_guest_ret(c, 0, 0);
+}
+
+// The tracks of an effect: what moves each of its emitters, then those of the effects in it, each with its own, and
+// its own last. The game goes to each one's memory as it comes to it: here they are fetched ahead. The check leaves
+// this to the game, as no track can be played twice
+enum {
+  F_CLASS = 0x144,  // {..., +0xa0c how many effects are in it}
+  F_POOL = 0x148,
+  F_TRACK = 0x14c,
+  F_PARTS = 0x158,
+  E_TRACK = 0x358,
+  CLASS_PARTS = 0xa0c,
+};
+static inline void fetch(uint32_t g) { __builtin_prefetch(RC32_H(g)); }
+static void effect_tracks(rc_ctx *c, uint32_t effect, uint32_t time) {
+  uint32_t pool = rd(effect + F_POOL), link = rd(pool + POOL_FIRST), e;
+  wr(pool + POOL_AT, link);
+  while (link && (e = rd(link + LINK_EMITTER))) {
+    link = rd(link);
+    if (link) fetch(link), fetch(link + LINK_EMITTER);
+    const uint32_t track = rd(e + E_TRACK);
+    wr(pool + POOL_AT, link);
+    if (!track) continue;
+    ask(c, RC_ADDR(emitter_track), (uint32_t[]){track, time}, 2);
+    pool = rd(effect + F_POOL), link = rd(pool + POOL_AT);
+  }
+  const int32_t parts = (int32_t)rd(rd(effect + F_CLASS) + CLASS_PARTS);
+  for (int32_t k = 1; k < parts && k < 16; k++) {
+    const uint32_t part = rd(effect + F_PARTS + 4 * (uint32_t)k);
+    fetch(part + F_CLASS);
+  }
+  for (int32_t k = 0; k < (int32_t)rd(rd(effect + F_CLASS) + CLASS_PARTS); k++)
+    effect_tracks(c, rd(effect + F_PARTS + 4 * (uint32_t)k), time);
+  const uint32_t own = rd(effect + F_TRACK);
+  if (own) ask(c, RC_ADDR(effect_track), (uint32_t[]){own, time}, 2);
+}
+// (effect, how much time has gone by), the caller cleans up
+void RC_WFN(effect_tracks)(rc_ctx *c);
+void RC_FN(effect_tracks)(rc_ctx *c) {
+  const uint32_t sp = (uint32_t)c->r[4];
+  if (mode() != W32_NATIVE) {
+    RC_WFN(effect_tracks)(c);
+    return;
+  }
+  enter();
+  effect_tracks(c, rd(sp + 4), rd(sp + 8));
+  leave();
+  w32_guest_ret(c, 0, 0);
+}
+
+// --- an emitter's particles as pictures ---------------------------------------------------------------------------
+// Each particle is a flat square that lies across an axis, turned around it and as wide and high as its kind has it. Its
+// four corners go to the vertex buffer's streams: where, where in the sheet, and the colour. A drawer has the axis and
+// two more at right angles, how many squares and corners there are, and the box around all the particles.
+enum {
+  // a particle
+  P_AT = 0x20,          // where it is
+  P_GOES = 0x30,        // where to
+  P_TREMBLES = 0x60,    // how far from its place it is drawn; 0: where it is
+  P_AXES = 0x84,        // its own, kept from its first picture, where its kind has the flag for it
+  // a kind
+  K_WIDE = 0x88,        // and high
+  K_TURNED = 0x98,      // in degrees
+  K_TINT = 0xa8,        // four
+  K_SHEET = 0x12c,      // for each picture 0x120 bytes: +0x108 left, top, right, bottom
+  K_AXES = 0x1f8,       // 0x20: each particle keeps the axes that it had first
+  // what an emitter is drawn by
+  E_LOOK = 0x31c,
+  L_TINT = 0x12c,       // four
+  L_MORE = 0x13c,       // the emitter's E_MORE
+  L_PLACE = 0x118,      // {..., +0x28 the number of the place it is at}
+  // a drawer
+  D_PLACES = 4,         // {..., +4 what is nowhere, ..., +0x38 the end of a map: number, place}
+  D_SQUARES = 0x1c,     // of 16 bits, as the next
+  D_CORNERS = 0x1e,
+  D_BOX = 0x20,         // the least three, the most three
+  D_WIDE = 0x38,        // three axes of three: along its width, along its height, and the one it is turned around
+  D_HIGH = 0x44,
+  D_AXIS = 0x50,
+  DRAWER = 0x5c,
+  D_GROWS = 0x10,       // two of its class's functions: a point into the box,
+  D_TURNS = 0x1c,       // and the three axes
+};
+#define ACROSS_VIEW 0x80000u   // (among a kind's flags: how its squares lie)
+#define ALONG 0x4000000u
+#define KEEPS_AXES 0x20u
+#define SQUARE_PART 0.7070000171661377  // (0.707f)
+
+// The turn around an axis by an angle (0x111e6e0)
+static inline void turn_around(float *m, float angle, float x, float y, float z) {
+  const float c = (float)cos(angle), s = (float)sin(angle), t = (float)(1 - (double)c);
+  const float xy = (float)((double)x * y * t), xz = (float)((double)x * z * t), yz = (float)((double)y * z * t);
+  const float sx = (float)((double)s * x), sy = (float)((double)s * y), sz = (float)((double)s * z);
+  const float xx = (float)((double)x * x), yy = (float)((double)y * y), zz = (float)((double)z * z);
+  m[0] = (float)((double)xx * t + c), m[1] = (float)((double)sz + xy), m[2] = (float)((double)xz - sy);
+  m[3] = (float)((double)xy - sz), m[4] = (float)((double)yy * t + c), m[5] = (float)((double)sx + yz);
+  m[6] = (float)((double)sy + xz), m[7] = (float)((double)yz - sx), m[8] = (float)((double)zz * t + c);
+}
+// One long (0x111b020): the root out of the game's table, from the number's exponent and its first seven bits
+static inline void one_long(float *v) {
+  const float square = (float)((double)v[1] * v[1] + (double)v[0] * v[0] + (double)v[2] * v[2]);
+  float by = 0;
+  const uint32_t bits = bits_of(square);
+  if (bits) {
+    const uint16_t e = (uint16_t)((bits >> 23) - 0x7f);
+    const uint32_t part = (bits & 0x7fffff) | (e & 1u) << 23;
+    const uint32_t root = ((uint32_t)((int16_t)e >> 1) + 0x7f) << 23 | rd(rd(RC_ADDR(root_table)) + (part >> 16) * 4);
+    float r;
+    memcpy(&r, &root, 4), by = (float)(1 / (double)r);
+  }
+  for (int k = 0; k < 3; k++) v[k] = (float)((double)v[k] * by);
+}
+static inline void turned(float *to, const float *m, const float *v) {  // (the zero: -0 and 0 make 0)
+  for (int k = 0; k < 9; k += 3) *to++ = (float)((double)m[k] * v[0] + 0.0 + (double)m[k + 1] * v[1] + (double)m[k + 2] * v[2]);
+}
+static inline void three(float *to, uint32_t g) { to[0] = rf(g), to[1] = rf(g + 4), to[2] = rf(g + 8); }
+static inline void put_three(uint32_t g, const float *v) { wf(g, v[0]), wf(g + 4, v[1]), wf(g + 8, v[2]); }
+
+// The place with a number: a tree of {less, above, more, its number, the place, ..., +0x15 whether it is the end}
+static inline uint32_t place_of(uint32_t places, uint32_t no) {
+  const uint32_t end = rd(places + 0x38);
+  uint32_t best = end;
+  for (uint32_t n = rd(end + 4); !*(uint8_t *)RC32_H(n + 0x15);)
+    if (rd(n + 0xc) < no) n = rd(n + 8);
+    else best = n, n = rd(n);
+  return best == end || no < rd(best + 0xc) ? rd(places + 4) : rd(best + 0x10);
+}
+// (0x1478ed0; a box with nothing in it is one wide each way)
+static inline void box_grows(uint32_t box, const float *v) {
+  for (uint32_t k = 0; k < 3; k++) if (rf(box + 4 * k) > v[k]) wf(box + 4 * k, v[k]);
+  for (uint32_t k = 3; k < 6; k++) if (rf(box + 4 * k) < v[k - 3]) wf(box + 4 * k, v[k - 3]);
+  for (uint32_t k = 0; k < 3; k++) if ((float)((double)rf(box + 12 + 4 * k) - rf(box + 4 * k)) != 0) return;
+  for (uint32_t k = 3; k < 6; k++) wf(box + 4 * k, (float)(rf(box + 4 * k) + 1.0));
+}
+
+static void particles_drawn(rc_ctx *c, uint32_t e, uint32_t d, uint32_t places, uint32_t in_sheet, uint32_t colours) {
+  const uint32_t kind = rd(e + E_KIND), look = rd(e + E_LOOK), pool = rd(e + E_PARENT), sheet = rd(kind + K_SHEET);
+  const float wide = rf(kind + K_WIDE), high = rf(kind + K_WIDE + 4);
+  const float turn = (float)(rf(RC_ADDR(half_turn)) / 180.0 * rf(kind + K_TURNED));
+  const int along = !!(rd(kind + K_FLAGS) & ALONG);
+  const uint32_t rand = RC_ADDR(import_rand);
+  float tint[4], part[4] = {0, 0, 0, 0};
+  for (uint32_t k = 0; k < 4; k++) tint[k] = (float)((double)rf(look + L_TINT + 4 * k) * rf(kind + K_TINT + 4 * k));
+  wf(e + E_MORE, rf(look + L_MORE));
+  wr16(d + D_CORNERS, 0);
+  uint32_t p = rd(pool + POOL_FIRST), corners = 0, squares = rd16(d + D_SQUARES);
+  for (uint32_t next; p; p = next) {
+    next = rd(p);
+    if (next) __builtin_prefetch(RC32_H(next + 0x20)), __builtin_prefetch(RC32_H(next + 0x60));
+    const uint32_t picture = sheet + 0x120 * rd(p + P_PICTURE);
+    if (picture) for (uint32_t k = 0; k < 4; k++) part[k] = rf(picture + 0x108 + 4 * k);
+    float colour[4], at[3], m[9], w[3], h[3], axis[3];
+    for (uint32_t k = 0; k < 4; k++) colour[k] = (float)((double)tint[k] * rf(p + P_COLOUR + 4 * k));
+    three(at, p + P_AT);
+    if (along) {  // the axis from the place it is at, the height across that and the way the particle goes
+      const uint32_t place = place_of(rd(d + D_PLACES), rd(rd(look + L_PLACE) + 0x28)) + 0x80;
+      const float a[3] = {rf(place), rf(place + 12), rf(place + 24)};
+      float goes[3];
+      three(goes, p + P_GOES), one_long(goes);
+      const float across[3] = {(float)((double)a[2] * goes[1] - (double)a[1] * goes[2]),
+                               (float)((double)goes[2] * a[0] - (double)a[2] * goes[0]),
+                               (float)((double)goes[0] * a[1] - (double)a[0] * goes[1])};
+      put_three(d + D_WIDE, goes), put_three(d + D_HIGH, across), put_three(d + D_AXIS, a);
+    }
+    three(axis, d + D_AXIS), three(w, d + D_WIDE), three(h, d + D_HIGH);
+    turn_around(m, (float)((double)rf(p + P_ANGLE) + turn), axis[0], axis[1], axis[2]);
+    float across[3], up[3];
+    turned(across, m, h), turned(up, m, w);
+    const double half = rf(p + P_NOW) * 0.5;
+    const float by_width = (float)(wide * half), by_height = (float)(half * high);
+    for (int k = 0; k < 3; k++) across[k] = (float)((double)by_width * across[k]), up[k] = (float)((double)by_height * up[k]);
+    const float trembles = rf(p + P_TREMBLES);
+    if (!(trembles == 0)) {  // to one of the four sides
+      ask(c, rd(rand), 0, 0);
+      const int32_t side = (int32_t)c->r[0] % 4;
+      const float *to = side < 2 ? across : up;
+      float off[3] = {to[0], to[1], to[2]};
+      if (side != 0 && side != 2) off[0] = -off[0], off[1] = -off[1], off[2] = -off[2];
+      one_long(off);
+      for (int k = 0; k < 3; k++) at[k] = (float)((double)(float)((double)off[k] * trembles) + at[k]);
+    }
+    float corner_at[4][3];
+    for (int k = 0; k < 3; k++) {
+      const float u = across[k], v = up[k];
+      const float a0 = (float)((double)v - u), a1 = (float)((double)-v - u), a2 = (float)((double)u + v);
+      const float a3 = (float)((double)u - v);
+      corner_at[0][k] = (float)((double)(float)(a0 * SQUARE_PART) + at[k]);
+      corner_at[1][k] = (float)((double)(float)(a1 * SQUARE_PART) + at[k]);
+      corner_at[2][k] = (float)((double)(float)(a2 * SQUARE_PART) + at[k]);
+      corner_at[3][k] = (float)((double)(float)(a3 * SQUARE_PART) + at[k]);
+    }
+    for (uint32_t k = 0; k < 4; k++, corners = (uint16_t)(corners + 1)) {
+      put_three(places + 12 * corners, corner_at[k]);
+      corner(in_sheet + 8 * corners, part[k & 2], part[k & 1 ? 3 : 1]);
+      memcpy(RC32_H(colours + 16 * corners), colour, 16);
+    }
+    wr16(d + D_CORNERS, (uint16_t)corners), wr16(d + D_SQUARES, (uint16_t)++squares);
+    box_grows(d + D_BOX, at);
+  }
+  wr(pool + POOL_AT, 0);
+}
+// (colours@ecx, emitter@edx, drawer, places, places in the sheet), three words taken off
+void RC_WFN(particles_drawn)(rc_ctx *c);
+void RC_FN(particles_drawn)(rc_ctx *c) {
+  const int m = mode();
+  const uint32_t sp = (uint32_t)c->r[4], e = (uint32_t)c->r[2], colours = (uint32_t)c->r[1];
+  const uint32_t d = rd(sp + 4), places = rd(sp + 8), in_sheet = rd(sp + 12), kind = rd(e + E_KIND), class = rd(d);
+  int fits = m && !(rd(kind + K_FLAGS) & ACROSS_VIEW) && !(rd(kind + K_AXES) & KEEPS_AXES) &&
+             rd(class + D_GROWS) == RC_ADDR(drawer_grows) && rd(class + D_TURNS) == RC_ADDR(drawer_turns);
+  uint32_t n = 0;
+  if (fits && m == W32_BOTH)  // (what trembles asks for a number of chance, which can't be done twice)
+    for (uint32_t p = rd(rd(e + E_PARENT) + POOL_FIRST); p; p = rd(p), n++) fits &= rf(p + P_TREMBLES) == 0;
+  if (!fits || n > 0x4000) {
+    RC_WFN(particles_drawn)(c);
+    return;
+  }
+  if (m == W32_BOTH) {
+    const block wrote[6] = {{places, 48 * n / 4}, {in_sheet, 32 * n / 4}, {colours, 64 * n / 4}, {d, DRAWER / 4},
+                            {rd(e + E_PARENT) + POOL_AT, 1}, {e + E_MORE, 1}};
+    const size_t all = 36 * (size_t)n + DRAWER / 4 + 2;
+    float *kept = malloc(2 * 4 * all), *native = kept ? kept + all : 0;
+    if (kept) {
+      keep(kept, wrote, 6);
+      enter();
+      particles_drawn(c, e, d, places, in_sheet, colours);
+      leave();
+      keep(native, wrote, 6), put_back(kept, wrote, 6);
+    }
+    RC_WFN(particles_drawn)(c);
+    if (kept) w32_native_checked(&w32_native_glue, "an emitter's pictures", as_kept(native, wrote, 6));
+    free(kept);
+    return;
+  }
+  enter();
+  particles_drawn(c, e, d, places, in_sheet, colours);
+  leave();
+  w32_guest_ret(c, 0, 12);
 }
 
 // --- two small ones -----------------------------------------------------------------------------------------------

@@ -102,12 +102,12 @@ static uint32_t to_look_for(const tree *t, int style, uint32_t *high) {
 }
 
 // --- a call both ways, then with the check on --------------------------------------------------------------------
-enum { FIND, PLACE, KEPT_AT, IDS, NAMES, OF_TYPE, VALUE, CURRENT, GET, PUT, SET, SET_TWO, HAND_OUT, BOX, KINDS };
+enum { FIND, PLACE, KEPT_AT, IDS, NAMES, OF_TYPE, VALUE, CURRENT, GET, PUT, SET, SET_TWO, HAND_OUT, BOX, OBJECT, KINDS };
 static const char *const what[KINDS] = {
     "a property looked for", "a number's place", "what is kept under a number", "the entry of an id",
     "the entry of a name", "a property of a type", "an entity's value", "a value to read",
     "a property read", "a property put", "a property set", "one set by two words", "an event handed out",
-    "a box with a point"};
+    "a box with a point", "an object's place"};
 static uint64_t found[KINDS], calls[KINDS], made;
 
 // The methods' calls written down
@@ -168,6 +168,7 @@ void RC_FN(events_hand_out)(rc_ctx *c);
 void RC_FN(box_with_point)(rc_ctx *c);
 void RC_FN(numbered_place)(rc_ctx *c);
 void RC_FN(numbered_kept)(rc_ctx *c);
+void RC_FN(by_object_place)(rc_ctx *c);
 void RC_FN(scene_things_find)(rc_ctx *c);
 void RC_FN(named_find)(rc_ctx *c);
 void RC_FN(entity_property_put)(rc_ctx *c);
@@ -196,6 +197,22 @@ static void finds(uint64_t round) {
     wr(memory + OUT, to_look_for(&t, style, &high));
     const uint32_t key = rd(memory + OUT);
     both_ways(PLACE, RC_FN(numbered_place), in, 0, 0, 0, node_of(head, key) ? ALL_REGISTERS : KEPT, head, key, round);
+  }
+  // by the address of an object, which the game counts itself into and out of
+  a_tree(&t, head, how_many(), 1, 0, 0);
+  for (int k = 0; k < 4; k++) {
+    uint32_t in[8];
+    for (int r = 0; r < 8; r++) in[r] = rnd();
+    in[EAX] = head;
+    const uint32_t object = below(8) ? memory + OUT + 0x20 + 4 * below(8) : 0, place = memory + OUT;
+    for (uint32_t j = 0; j < 0x60; j += 4) wr(memory + OUT + j, 5);
+    if (t.n && below(4)) {  // one of the keys is its address, or one just beside it
+      uint32_t n = t.node[below(t.n)];
+      const uint32_t near = object + below(3) - 1, less = rd(n + 8), more = rd(n + 12);
+      if (!less && !more) wr(n + 16, near);
+    }
+    wr(place, object);
+    both_ways(OBJECT, RC_FN(by_object_place), in, &place, 1, 1, KEPT | 1u << EAX, 0, 0, round);
   }
   // the ids: some of them more than once, as the function may be a map's that holds a key more than once
   repeats = !below(3);
@@ -611,10 +628,11 @@ static void times(void) {
     last = place;
   }
   wr(last, kinds.node[kinds.n - 1] + 0x14), wr(kinds.node[kinds.n - 1] + 0x18, last);
+  for (uint32_t k = 0; k < ORDER; k++) in[OBJECT][k][EAX] = by_id.head, a[OBJECT][k][0] = event;
   for (uint32_t k = 0; k < ORDER; k++)
     in[HAND_OUT][k][ECX] = self, a[HAND_OUT][k][0] = event, a[HAND_OUT][k][1] = by_id.node[below(by_id.n)] + 16;
   static const struct { int kind, n; rc_fn f; } each[] = {
-      {FIND, 0, RC_FN(entity_property_find)},   {KEPT_AT, 1, RC_FN(numbered_kept)},
+      {FIND, 0, RC_FN(entity_property_find)},   {KEPT_AT, 1, RC_FN(numbered_kept)}, {OBJECT, 1, RC_FN(by_object_place)},
       {IDS, 0, RC_FN(scene_things_find)},       {NAMES, 2, RC_FN(named_find)},
       {VALUE, 1, RC_FN(entity_property_value)}, {CURRENT, 1, RC_FN(entity_property_current)},
       {PLACE, 0, RC_FN(numbered_place)},        {OF_TYPE, 3, RC_FN(entity_property_of_type)},

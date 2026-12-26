@@ -202,14 +202,14 @@ The rows marked "below" check this:
     delay lines of any length and places near their ends, denormals kept and dropped (the sound thread drops them), and
     all of the memory afterwards. `COMPARE_ONLY` names one.
   - `highway_compare`: what the game does around the note highway, on made-up meshes, scenes, lists, trees and cameras,
-    some of which change on the way: the answers, every call of a method in its order, and all of the memory afterwards.
-    Then the time of each. `HIGHWAY_NO_TIMES=1` leaves the times out.
+    some of which change on the way, and on beams of light and lines: the answers, every call of a method in its order,
+    and all of the memory afterwards. Then the time of each. `HIGHWAY_NO_TIMES=1` leaves the times out.
   - `things_compare`: searches in made-up trees of every size and shape, properties read and set on made-up entities,
     events handed out to made-up handlers, and boxes with numbers of every kind: the answers, the registers, every call
     of a method, and all of the memory afterwards.
   - `glue_compare`: the particles' sums, on made-up emitters, particles and sprites, some with numbers that are none, or
-    written one over another. The memory afterwards, the generator of chance and what the game's functions were given
-    are compared. Then two small functions, the same way.
+    written one over another, the sprites' steps and the tracks of made-up effects. The memory afterwards, the generator
+    of chance and what the game's functions were given are compared. Then two small functions, the same way.
   - `detect_compare`: the note detection's sums, on numbers of every kind, and on whole blocks with a made-up past, with
     all of the memory afterwards.
   - `detection_compare`: two of the game's own note detectors, one on the native spectra and sums, given the same
@@ -1195,9 +1195,9 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_SOUND=0`, `=1`, `=check` | The sound engine's peak limiter, swept delay, equaliser and level shaper, the same way (not released). |
 | `LP_NATIVE_REVERB=0`, `=1`, `=check` | The sound engine's reverbs, its filter of two poles and its mixer's loudness ramp, the same way (not released). |
 | `LP_NATIVE_DETECT=0`, `=1`, `=check` | The note detection's own sums, the same way (not released). |
-| `LP_NATIVE_HIGHWAY=0`, `=1`, `=check` | What the game does around the note highway, the same way (not released). `check` compares the three that change nothing the game shares ([DESIGN.md](DESIGN.md#libraries)). |
+| `LP_NATIVE_HIGHWAY=0`, `=1`, `=check` | What the game does around the note highway, the same way (not released). `check` compares the five whose changes can be taken back ([DESIGN.md](DESIGN.md#libraries)). |
 | `LP_NATIVE_THINGS=0`, `=1`, `=check` | The searches for the scene's things and its entities' properties, the same way (not released). With `check` a property set or read and an event handed out are the game's own, with the searches in them compared. |
-| `LP_NATIVE_GLUE=0`, `=1`, `=check` | The particles' sums and two small functions, the same way (not released). |
+| `LP_NATIVE_GLUE=0`, `=1`, `=check` | The particles' sums, the sprites' steps, the effects' tracks and two small functions, the same way (not released). |
 | `LP_NATIVE_TEXT=0`, `=check` | On Linux: the length and the characters of the game's small string counted by the game's own code, translated. `check` runs both and compares them. On the Mac, `=1` runs the native ones. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |

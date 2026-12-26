@@ -251,6 +251,7 @@ static w32_slot buffer_slots[14] = {[11] = {"Lock", 5, 0, m_lock, 0}, [12] = {"U
 // (win32_render.c first, its helpers under other names: both files have their own)
 extern w32_native native_draw;
 #define w32_mesh_textures t_mesh_textures
+#define w32_mesh_textures_plain t_mesh_textures_plain
 #define rd r_rd
 #define rd8 r_rd8
 #define rd16 r_rd16
@@ -368,9 +369,11 @@ static uint32_t rows_given, buffers_given;
 static uint32_t R, S, stages, samplers, names[24], extras[24], store, before_answer, caps;
 enum {
   SHADER_TABLE = 0x1d9b308, PASS_TABLE = 0x1d9ab10, VALUES_TABLE = 0x1d9db40, VS_TABLE = 0x1d9d488,
-  PS_TABLE = 0x1d9d420, LAYOUT_TABLE = 0x1d9b748, INTS_TABLE = 0x1d6a278, TEXTURED_TABLE = 0x1d9cf58
+  PS_TABLE = 0x1d9d420, LAYOUT_TABLE = 0x1d9b748, INTS_TABLE = 0x1d6a278, TEXTURED_TABLE = 0x1d9cf58,
+  PLAIN_TABLE = 0x1da2328
 };
-// Whether the shaders are of the class that samples the mesh's own textures: then what lights a mesh is a real record
+// Whether the shaders are of a class that samples the mesh's own textures (2: the plain one): then what lights a mesh is
+// a real record
 static int textured, timing;
 static uint32_t lights_there[2], property_table[3], cast_ways, maker, program_table;
 
@@ -517,7 +520,8 @@ static uint32_t made_map(void) {
   for (uint32_t k = 0; k < SAMPLER_STATES; k++)
     if (pick(4) == 0) *(uint8_t *)RC32_H(m + RC_OFF(map_has_sampler_saved) + k) = (uint8_t)(1u << pick(8));
   W(m, map_stage_count, pick(20)), W(m, map_stage_own_count, pick(20)), W(m, map_sampler_count, pick(20));
-  W(m, map_sampler_own_count, pick(20)), W(m, map_sampler_saved_count, pick(20));
+  W(m, map_sampler_own_count, pick(20));
+  W(m, map_sampler_saved_count, textured > 1 && (timing || pick(20)) ? 0 : pick(20));
   if (often()) w32_wr32(m + RC_OFF(map_stage) + 4 * TSS_TEXCOORDINDEX, rnd());
   return m;
 }
@@ -530,8 +534,9 @@ static uint32_t made_stage(uint32_t k) {
     W(s, stage_which, (pick(3) ? 1u : pick(16)) << 28 | kind << 24 | (kind ? pick(5) : pick(12) << 20));
   }
   if (pick(4) == 0 && !timing) {  // or one of a light's; (the engine reads from no light where a kind has too few)
-    uint32_t of = 7 + pick(10);
-    W16(s, stage_light, of << 8 | (seldom() && (of < 12 || of > 14) ? pick(5) : pick(2)));
+    // (the plain one asks for what is cast without a look whether there is any light)
+    uint32_t of = textured < 2 ? 7 + pick(10) : lights_there[0] ? 1 + pick(12) : 2 + pick(6);
+    W16(s, stage_light, of << 8 | (seldom() && (of < 12 || of > 14 || textured > 1) ? pick(5) : pick(2)));
     W(s, stage_which, (pick(5) ? 0 : 1u) << 28);
   }
   W(s, stage_number, seldom() ? pick(samplers) : k);
@@ -621,9 +626,10 @@ static uint32_t made_pass(void) {
   return p;
 }
 static uint32_t made_shader(void) {
-  uint32_t s = counted_object(0x80, textured  ? (uint32_t)TEXTURED_TABLE
-                                    : pick(3) ? (uint32_t)SHADER_TABLE
-                                              : shader_table[pick(2)]),
+  uint32_t s = counted_object(0x80, textured > 1 ? (uint32_t)PLAIN_TABLE
+                                    : textured   ? (uint32_t)TEXTURED_TABLE
+                                    : pick(3)    ? (uint32_t)SHADER_TABLE
+                                                 : shader_table[pick(2)]),
            n = seldom() ? 0 : 1 + pick(3),
            list = al(16);
   for (uint32_t k = 0; k < 3; k++) w32_wr32(list + 4 * k, made_pass());
@@ -890,7 +896,7 @@ static uint32_t call_one(rc_fn f, const uint32_t *regs, const uint32_t *a, int n
   X(batch_draw) \
   X(mesh_streams_set) X(properties_set) X(state_group_set) X(pass_textures_set) X(pass_programs_set) X(constants_set) \
       X(constants_send) X(mesh_textures_find) X(mesh_place_set) X(renderer_place_set) \
-      X(mesh_drawn) X(vertex_constant_set) X(pixel_constant_set)
+      X(mesh_textures_find_plain) X(mesh_drawn) X(vertex_constant_set) X(pixel_constant_set)
 #define X(name) \
   void RC_WFN(name)(rc_ctx * c); \
   static void own_##name(rc_ctx *c) { RC_WFN(name)(c); }
@@ -906,8 +912,8 @@ static const struct {
 #undef X
 };
 enum {
-  BATCH, STREAMS_, PROPERTIES, GROUP, TEXTURES, PROGRAMS, CONSTANTS, SEND, MESH_TEXTURES, PLACE, PLACE_TOO, ALONE,
-  A_VERTEX, A_PIXEL, FUNCTIONS
+  BATCH, STREAMS_, PROPERTIES, GROUP, TEXTURES, PROGRAMS, CONSTANTS, SEND, MESH_TEXTURES, PLACE, PLACE_TOO,
+  MESH_TEXTURES_PLAIN, ALONE, A_VERTEX, A_PIXEL, FUNCTIONS
 };
 static uint8_t *kept_arena[4], *kept_data[4];
 static void keep(int k) {
@@ -964,6 +970,7 @@ static void one(void) {
   if (f >= FUNCTIONS) f = BATCH;
   counts[f]++;
   textured = f == MESH_TEXTURES || ((f == BATCH || f == ALONE) && pick(3) == 0);
+  if (f == MESH_TEXTURES_PLAIN || (textured && f != MESH_TEXTURES && pick(3) == 0)) textured = 2;
   apart = (int)pick(2), buffers_given = 0;
   world();
   if (f == BATCH) {
@@ -971,10 +978,10 @@ static void one(void) {
     for (uint32_t j = 0; j < k; j++) w32_wr32(list + 4 * j, j && seldom() ? rd(list) : made_mesh());
     w32_wr32(batch_, list), w32_wr32(batch_ + 4, k);
     regs[ECX_] = made_shader(), a[0] = batch_;
-  } else if (f == STREAMS_ || f == MESH_TEXTURES || f == PLACE) {
+  } else if (f == STREAMS_ || f == MESH_TEXTURES || f == MESH_TEXTURES_PLAIN || f == PLACE) {
     uint32_t s = made_shader(), m = made_mesh();
     regs[ECX_] = s, a[0] = made_call(m);
-    if (f == MESH_TEXTURES)  // (a pass can have more stages in use than its list says it has room for: those are left)
+    if (textured)  // (a pass can have more stages in use than its list says it has room for: those are left)
       for (uint32_t k = 0; k < 3; k++) {
         uint32_t pass = rd(rd(s + RC_OFF(shader_passes)) + 4 * k);
         if (pass && seldom()) W(pass, pass_stages_room, pick(3));

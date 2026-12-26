@@ -43,6 +43,17 @@ static inline uint32_t find(uint32_t head, uint32_t key) {
   return head;
 }
 
+// The first node whose key isn't less, or the head
+static inline uint32_t not_less(uint32_t head, uint32_t key) {
+  uint32_t at = head;
+  for (uint32_t n = rd(head + ROOT); n;) {
+    const uint32_t less = rd(n + KEY) < key;
+    at = less ? at : n;
+    n = rd(n + LESS + 4 * less);
+  }
+  return at;
+}
+
 // The same, and at each step one in another tree too, for the same key: what is looked for there next is then on its
 // way from memory. That tree is only read, and nothing is answered from it.
 static inline uint32_t find_ahead(uint32_t head, uint32_t key, uint32_t next) {
@@ -324,6 +335,22 @@ void RC_FN(numbered_place)(rc_ctx *c) {
   const uint32_t head = (uint32_t)c->r[2], at = find(head, rd((uint32_t)c->r[6]));
   if (__builtin_expect(at == head, 0)) return place_apart(c);
   answer(c, at + KEY + 4, at, head, 0);
+}
+
+// The first entry whose key isn't less than an object's address, or the head. (The game takes the object at each step
+// and lets it go again, which changes nothing: whoever asks has it.) (head@eax, where the object is), ret 4
+void RC_WFN(by_object_place)(rc_ctx *c);
+APART object_apart(rc_ctx *c) {
+  if (mode() == W32_GAMES_OWN) return RC_WFN(by_object_place)(c);
+  const uint32_t head = (uint32_t)c->r[0], key = rd(rd((uint32_t)c->r[4] + 4)), at = not_less(head, key);
+  RC_WFN(by_object_place)(c);
+  w32_native_checked(&w32_native_things, "an object's place", (uint32_t)c->r[0] == at);
+}
+void RC_FN(by_object_place)(rc_ctx *c) {
+  NATIVE_ELSE(object_apart, c);
+  const uint32_t at = not_less((uint32_t)c->r[0], rd(rd((uint32_t)c->r[4] + 4)));
+  leave();
+  w32_guest_ret(c, at, 4);
 }
 
 // What an object keeps under a number, or 0

@@ -1097,6 +1097,8 @@ timed_begin                      # a thing with a time: when it begins
 timed_end                        # a thing with a time: when it ends
 timed_fade_at                    # what fades it: when it is gone
 timed_run_slot                   # a thing with a time: (thing, whose, time, how much)
+stream_close_slot                # a mesh's stream: (stream, how), done with its data
+stream_data_each_slot            # a stream's data: (data), how long one vertex is
 keyed_root                       # whoever keeps references by key: the root of their tree
 keyed_less                       # a place in that tree: the ones with a smaller key
 keyed_more                       # a place in that tree: the ones with a larger key

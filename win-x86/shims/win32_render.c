@@ -128,11 +128,19 @@ static uint32_t property_of(uint32_t mesh, uint32_t kind) {
   return 0;
 }
 
-// One of the mesh's own textures, by the numbers a shader gives them. 0: this is for the engine's own
-static int own_texture(uint32_t call, uint32_t st, uint32_t which, sampled *s) {
+// How a texture is sampled where one of the engine's records says so
+static inline void sampled_as(uint32_t use, sampled *s) {
+  const uint32_t f = rd16(use + RC_OFF(use_flags));
+  s->texture = rd(use + RC_OFF(use_texture)), s->sharp = rd16(use + RC_OFF(use_sharp));
+  s->clamp = f >> 12 & 3, s->filter = f >> 8 & 15;
+}
+
+// One of the mesh's own textures, by the numbers a shader gives them; PAIRS: this shader knows those of a pair. 0: this
+// is for the engine's own
+static int own_texture(uint32_t call, uint32_t st, uint32_t which, int pairs, sampled *s) {
   enum { FROM_BASE = 0, FROM_SHADERS = 1 << 24, FROM_MORE = 2 << 24, FROM_PAIR = 3 << 24, FROM_PAIR_TOO = 4 << 24 };
   const uint32_t from = which & 0x0f000000;
-  if (from == FROM_PAIR || from == FROM_PAIR_TOO) {
+  if (pairs && (from == FROM_PAIR || from == FROM_PAIR_TOO)) {
     enum { KIND = 14 };
     const uint32_t p = property_of(rd(call), KIND), made = p && p != NOT_KNOWN ? rd(p + RC_OFF(pair_made)) : 0;
     if (p == NOT_KNOWN) return 0;
@@ -154,10 +162,8 @@ static int own_texture(uint32_t call, uint32_t st, uint32_t which, sampled *s) {
     t = rd(rd(more + RC_OFF(more_list)) + 4 * k);
   }
   if (!t) return 1;
-  const uint32_t f = rd16(t + RC_OFF(use_flags));
-  s->texture = rd(t + RC_OFF(use_texture)), s->sharp = rd16(t + RC_OFF(use_sharp));
-  s->clamp = f >> 12 & 3, s->filter = f >> 8 & 15;
-  if (which >> 28 == 1) stage_coordinates(st, f);
+  sampled_as(t, s);
+  if (which >> 28 == 1) stage_coordinates(st, rd16(t + RC_OFF(use_flags)));
   return 1;
 }
 
@@ -183,7 +189,7 @@ static uint32_t light_of(uint32_t e, uint32_t kind, uint32_t n) {
 static int light_texture(uint32_t lights, uint32_t which, uint32_t light, sampled *s) {
   enum { AROUND = 8, SHADOW_CAST, LIGHT_CAST, FOG, SHADOWS_OF_5, SHADOWS_OF_6, SHADOWS_OF_7, NOISE };
   const uint32_t n = light & 0xff;
-  uint32_t x = 0, f;
+  uint32_t x = 0;
   if (!lights) return 1;
   switch (light >> 8) {
     case AROUND: x = rd(lights + RC_OFF(lights_around)); break;
@@ -199,9 +205,7 @@ static int light_texture(uint32_t lights, uint32_t which, uint32_t light, sample
       if (!shadows || rd(shadows + RC_OFF(shadows_map_of)) != RC_ADDR(shadow_map_of)) return 0;
       const uint32_t t = rd(shadows + RC_OFF(shadows_map));
       if (!t) return 0;
-      f = rd16(t + RC_OFF(use_flags));
-      s->texture = rd(t + RC_OFF(use_texture)), s->sharp = rd16(t + RC_OFF(use_sharp));
-      s->clamp = f >> 12 & 3, s->filter = f >> 8 & 15;
+      sampled_as(t, s);
       return 1;
     }
     case NOISE: {
@@ -209,7 +213,7 @@ static int light_texture(uint32_t lights, uint32_t which, uint32_t light, sample
       if ((int32_t)k < 0) return 0;
       const uint32_t t = rd(rd(rd(all + RC_OFF(makers_list)) + 4 * k) + RC_OFF(maker_noise));
       if (!t) return 1;
-      f = rd16(t + RC_OFF(use_flags));
+      const uint32_t f = rd16(t + RC_OFF(use_flags));
       s->texture = rd(t + RC_OFF(use_texture)), s->clamp = f >> 9 & 15, s->filter = f >> 2 & 0x7f;
       return 1;
     }
@@ -239,7 +243,7 @@ int w32_mesh_textures(uint32_t shader, uint32_t call) {
       const uint32_t which = rd(st + RC_OFF(stage_which)), light = rd16(st + RC_OFF(stage_light));
       sampled s = {0, 0, 0, 1};
       if (light ? !light_texture(rd(call + RC_OFF(draw_effects)), which, light, &s)
-                : which && !own_texture(call, st, which, &s))
+                : which && !own_texture(call, st, which, 1, &s))
         return 0;
       const uint32_t map = rd(st + RC_OFF(stage_map));
       const uint32_t clamps = (uint32_t)RC_ADDR(texture_clamps) + 8 * s.clamp,
@@ -255,21 +259,90 @@ int w32_mesh_textures(uint32_t shader, uint32_t call) {
   return 1;
 }
 
-void RC_WFN(mesh_textures_find)(rc_ctx *c);
-void RC_FN(mesh_textures_find)(rc_ctx *c) {
+// The same of the engine's other kind of shader that looks for a mesh's textures: a stage gets its texture and, where
+// one says so, the coordinates; how it is sampled matters only where a state has been saved (that is for the engine's
+// own, and rare). Its numbers for the lights are others, and it doesn't ask whether a light that casts a texture is on.
+static uint32_t nth_of(uint32_t e, uint32_t n) {
+  for (; e; e = rd(e))
+    if (!n--) return rd(e + 4);
+  return 0;
+}
+static int light_texture_plain(uint32_t lights, uint32_t which, uint32_t light, sampled *s) {
+  enum { ANY_OF_2 = 2, ANY_OF_4 = 4, OF_5, OF_7 = 7, AROUND, SHADOW_CAST, LIGHT_CAST, FOG };
+  const uint32_t n = light & 0xff, what = light >> 8;
+  if (what < ANY_OF_2 || what > FOG) return 1;
+  if (!lights) return what < AROUND;
+  if (what < AROUND) {
+    const uint32_t list = rd(lights + RC_OFF(lights_list));
+    uint32_t of = 0, left = n;
+    for (uint32_t e = list; e && !of; e = rd(e)) {
+      const uint32_t x = rd(e + 4);
+      if (!x) return 0;
+      if (rd8(x + RC_OFF(light_kind)) == what && (rd8(x + RC_OFF(light_on)) & 1) && !left--) of = x;
+    }
+    // (of the first three kinds: one that isn't there is one of the kinds with shadows of their own)
+    if (!of && what <= ANY_OF_4) of = light_of(list, what + 3, left);
+    const uint32_t shadows = of ? rd(of + RC_OFF(light_shadows)) : 0;
+    if (!shadows) return 1;
+    if (rd(shadows + RC_OFF(shadows_map_of)) != RC_ADDR(shadow_map_of)) return 0;
+    if (rd(shadows + RC_OFF(shadows_map))) sampled_as(rd(shadows + RC_OFF(shadows_map)), s);
+    return 1;
+  }
+  const uint32_t x = what == AROUND        ? rd(lights + RC_OFF(lights_around))
+                     : what == FOG         ? rd(lights + RC_OFF(lights_fog))
+                     : what == SHADOW_CAST ? nth_of(rd(lights + RC_OFF(lights_shadows_cast)), n)
+                                           : nth_of(rd(lights + RC_OFF(lights_cast)), n);
+  if (!x) return 1;
+  s->texture = rd(x + RC_OFF(cast_texture));
+  return which >> 28 != 1;  // (as above)
+}
+int w32_mesh_textures_plain(uint32_t shader, uint32_t call) {
+  const uint32_t passes = rd(shader + RC_OFF(shader_passes)), n = rd16(shader + RC_OFF(shader_passes_listed));
+  for (uint32_t k = 0; k < n; k++) {
+    const uint32_t pass = rd(passes + 4 * k);
+    if (!pass) continue;
+    const uint32_t room = rd(pass + RC_OFF(pass_stages_room)), used = rd16(pass + RC_OFF(pass_stages_used)),
+                   list = rd(pass + RC_OFF(pass_stages)), last = room < used ? room : used;
+    for (uint32_t j = 0; j < last; j++) ahead(rd(list + 4 * j));
+    for (uint32_t j = 0; j < last; j++) {
+      const uint32_t st = rd(list + 4 * j);
+      if (!st) continue;
+      const uint32_t map = rd(st + RC_OFF(stage_map));
+      if (!rd(st + RC_OFF(object_users)) || (map && rd(map + RC_OFF(map_sampler_saved_count)))) return 0;
+      const uint32_t which = rd(st + RC_OFF(stage_which)), light = rd16(st + RC_OFF(stage_light));
+      sampled s = {0, 0, 0, 1};
+      if (light ? !light_texture_plain(rd(call + RC_OFF(draw_effects)), which, light, &s)
+                : which && !own_texture(call, st, which, 0, &s))
+        return 0;
+      wr(st + RC_OFF(stage_texture), s.texture);
+    }
+  }
+  return 1;
+}
+
+// Either of the two, called as the game does
+static void textures_found(rc_ctx *c, int (*native)(uint32_t, uint32_t), rc_fn own, const char *name) {
   const int m = noting ? W32_GAMES_OWN : w32_native_mode(&w32_native_draw, 1);
   const uint32_t shader = (uint32_t)c->r[1], call = rd((uint32_t)c->r[4] + 4);
   if (m == W32_BOTH) {
     note_begin();
-    const int done = w32_mesh_textures(shader, call) && !changes.lost;
+    const int done = native(shader, call) && !changes.lost;
     note_undone();
-    RC_WFN(mesh_textures_find)(c);
-    if (done) w32_native_checked(&w32_native_draw, "mesh_textures_find", note_held());
-  } else if (m == W32_NATIVE && w32_mesh_textures(shader, call)) {
+    own(c);
+    if (done) w32_native_checked(&w32_native_draw, name, note_held());
+  } else if (m == W32_NATIVE && native(shader, call)) {
     w32_guest_ret(c, 0, 4);
   } else {
-    RC_WFN(mesh_textures_find)(c);
+    own(c);
   }
+}
+void RC_WFN(mesh_textures_find)(rc_ctx *c);
+void RC_FN(mesh_textures_find)(rc_ctx *c) {
+  textures_found(c, w32_mesh_textures, RC_WFN(mesh_textures_find), "mesh_textures_find");
+}
+void RC_WFN(mesh_textures_find_plain)(rc_ctx *c);
+void RC_FN(mesh_textures_find_plain)(rc_ctx *c) {
+  textures_found(c, w32_mesh_textures_plain, RC_WFN(mesh_textures_find_plain), "mesh_textures_find_plain");
 }
 
 // --- a mesh on its own --------------------------------------------------------------------------------------------

@@ -392,6 +392,7 @@ engine and the layer below them took two fifths of the game thread's time. These
 | `constants_send` | the constants gathered for a draw, to Direct3D | the calls |
 | `mesh_drawn` | one mesh, put into a batch of its own: what is seen is drawn so, mesh by mesh | the calls through tables |
 | `mesh_textures_find` | which of a mesh's or its lights' textures each stage of a shader samples, looked up for every mesh | two calls of Windows and two locked instructions a stage, by which the engine counted itself in and out of it |
+| `mesh_textures_find_plain` | the same for the engine's second kind of shader, which numbers the lights another way | the same |
 | `mesh_place_set`, `renderer_place_set` | the matrix of a mesh's place, and two directions turned into the mesh's own | the x87's stack; the sums are the same, in double precision |
 | `mesh_streams_set` | the vertices and indices, written to their buffers when they have changed | one of two copies: the bytes go from the mesh to OpenGL, not through the buffer's copy in the game's memory. And the vertices that no draw reads (below) |
 
@@ -926,7 +927,7 @@ second number before it stores, the sum stays in doubles. The powers of two behi
 not twice for each half tone of every block. The look-up of the engine's shared strings is in the same file.
 `LP_NATIVE_DETECT=0` turns it all off, and `=check` compares.
 
-**What the game does around the note highway** (`win-x86/shims/win32_highway.c`, on Linux, not released): seven small
+**What the game does around the note highway** (`win-x86/shims/win32_highway.c`, on Linux, not released): ten small
 functions that every frame of a song calls, some of them for each mesh or each object.
 
 - **Searches**: the stream of a mesh that has the data of a name, the counted reference a tree has for a key, and what
@@ -939,29 +940,46 @@ functions that every frame of a song calls, some of them for each mesh or each o
 - **What of the highway's scene is in the picture.** The walk from the top of its scene fetches ahead by the trail of the
   walks above. At its end the properties of the meshes it found are fetched, as the game asks for them next: many short
   lists, side by side, each a step behind the one before.
+- **A step over a map of names.** To go on from an entry, the game works out the hash of its name each time, to know
+  which ring of the map it is in. The native one remembers the ring where its last step ended and looks there first.
+- **The beams of light** over the stage: how far one is on its way, its colour, and how thick and how bright the music
+  makes it. The sums are the game's, in its order and precision. A beam that begins or ends is the game's own.
+- **A line through heights**, drawn as a band: its vertices, sixteen places at a time.
 
-`LP_NATIVE_HIGHWAY=0` turns them off. `=check` compares the search of a stream, the order of the meshes and the objects
-out of the picture; the others call methods or change counts, which can't be done twice, so with it they are the game's
-own. `LP_TRAIL=0` leaves out what is fetched ahead.
+`LP_NATIVE_HIGHWAY=0` turns them off. `=check` compares the search of a stream, the order of the meshes, the objects out
+of the picture, the step over a map and the beams; the others call methods or change counts, which can't be done twice,
+so with it they are the game's own. `LP_TRAIL=0` leaves out what is fetched ahead.
 
 **The searches for the scene's things** (`win-x86/shims/win32_things.c`, on Linux, not released). Every frame the game
 sets and reads hundreds of the entities' properties by the hash of their name. Each time it goes down two sorted trees:
 what properties the entity's class has, and the values of the entity's own. The native ones do that in one go: a search
 stops where the key is and has no branch for the processor to guess at each step, and while it goes down the first tree
-it already fetches its way down the second. The same goes for the shared searches by an id of two words, by a number
-and by a name. What a value does when it is set, who is told, a value that isn't there yet and a name nobody has are
-the game's own functions, called as the game calls them. Two more functions of the same thread are in that file: the
-one that hands an event to everybody who asked for it, with the next handler fetched while the one before it works, and
-the one that grows the particles' box to hold a point, which the game does on the x87. `LP_NATIVE_THINGS=0` turns all of
-them off, and `=check` compares the searches and the box.
+it already fetches its way down the second. The same goes for the shared searches by an id of two words, by a number and
+by a name. What a value does when it is set, who is told, a value that isn't there yet and a name nobody has are the
+game's own functions, called as the game calls them. Two more functions of the same thread are in that file: the one
+that hands an event to everybody who asked for it, with the next handler fetched while the one before it works, and the
+one that grows the particles' box to hold a point, which the game does on the x87. The search of a tree by an object's
+address is there too: the game counts itself into that object and out of it at every step. `LP_NATIVE_THINGS=0` turns
+all of them off, and `=check` compares the searches and the box.
 
 **The particles, and two small functions** (`win-x86/shims/win32_glue.c`, on Linux, not released): the walk over an
 effect's emitters, how many particles each gives off in a frame, each particle's colour, size, turn and picture at its
 age, and the four corners of each sprite in the vertex buffer. The game does these sums on the x87. The native ones do
 them in the same order and precision, and write in the same order, so the results are the same to the last bit. What
-moves a particle, and the functions an emitter may have of its own, are the game's, called as before. The small ones
+moves a particle, and the functions an emitter may have of its own, are the game's, called as before.
+
+- **Particles drawn as pictures** that lie across an axis: the turn of each, its four corners, their places in the sheet
+  and their colours, and the box around all of them. Two kinds that lie another way are the game's own.
+- **The sprites' steps** from picture to picture, and from one animation over to another. The native one first makes a
+  list of the few sprites of the 2,048 that are shown. Where one of them has more to do than a step, as when its
+  animation ends, the game's own does the whole of it.
+- **The tracks of an effect**, the walk over what moves its emitters and the effects in it, with the next emitter
+  fetched ahead.
+
+The two small ones
 compare two stretches of bytes, and take a group's steps in turn. `LP_NATIVE_GLUE=0` turns all of it off. `=check`
-compares the sums and the bytes, but not an emitter with functions of its own, nor a group: those can't be run twice.
+compares the sums and the bytes, but not an emitter with functions of its own, a particle that trembles by chance, an
+effect's tracks, nor a group: those can't be run twice.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

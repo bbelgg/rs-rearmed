@@ -38,6 +38,10 @@ void w32_crt_locale_call(rc_ctx *c);              // a call of setlocale that th
 extern int w32_crt_special;
 void w32_crt_slow(rc_ctx *c, w32_crt_fn *f);
 void w32_crt_translated(rc_ctx *c, w32_crt_fn *f);  // the call as it came, to the translated export
+// What a native function leaves: the same, but in the tests, where our own pair's functions (win32_crtown.c) are asked
+// beside another pair's (left_probe.c)
+void w32_crt_leave(rc_ctx *c, w32_crt_fn *f);
+extern rc_fn (*w32_crt_left)(const char *name);
 
 // The fences of a native call, once around it: win32_crtmath.c, "memory"
 #if defined(__aarch64__)
@@ -70,7 +74,7 @@ static inline void w32_crt_ret(rc_ctx *c) {
       W32_CRT_OUT();                                                                                    \
       w32_crt_ret(c);                                                                                   \
     } else {                                                                                            \
-      w32_crt_translated(c, &f_##name_);                                                                \
+      w32_crt_leave(c, &f_##name_);                                                                     \
     }                                                                                                   \
   }                                                                                                     \
   static int n_##name_(rc_ctx *c)

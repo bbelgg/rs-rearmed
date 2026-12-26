@@ -11,6 +11,7 @@
 
 #include "rc32_x87.h"
 #include "win32_crt.h"
+#include "win32_crtown.h"
 
 // --- integers --------------------------------------------------------------------------------------
 static inline int digit(int ch) {  // its value in any base, or 99
@@ -80,7 +81,7 @@ CRT_FN(_itoa_s, 'i', w_itoa) {
 // --- doubles ---------------------------------------------------------------------------------------
 // 10^k, k from -P10 to P10, as m * 2^e with m's top bit (bit 127) set: 10^0 multiplied and divided by ten, step by
 // step, so the last ones are off by some 2^-118 of themselves
-#define P10 330
+#define P10 360
 static struct { unsigned __int128 m; int e; } p10[2 * P10 + 1];
 static void p10_make(void) {
   unsigned __int128 top = (unsigned __int128)1 << 127, m = top;
@@ -102,31 +103,38 @@ static void p10_make(void) {
   }
 }
 
-// digits * 10^e10 as msvcr100 rounds it to a double (53 bits) or a float (24: the scanf family makes one of the text
-// itself), in *out; or 0 when the CRT is to say. `cut`: digits is not all of them (its 19 first), which leaves the
-// value unsure by one in the last
-static int to_real(uint64_t digits, int e10, int cut, int bits, double *out) {
-  if (!digits) { *out = 0; return 1; }
-  if (e10 < -P10 || e10 > P10) return 0;
+// digits * 10^e10, digits not 0, as v / 2^127 * 2^x with v's top bit set: x
+static int scaled(uint64_t digits, int e10, unsigned __int128 *out) {
   static int made;
   if (!__atomic_load_n(&made, __ATOMIC_ACQUIRE)) {
     p10_make();  // (two threads make the same)
     __atomic_store_n(&made, 1, __ATOMIC_RELEASE);
   }
-  int z = __builtin_clzll(digits), low = 128 - bits;
+  int z = __builtin_clzll(digits);
   uint64_t d = digits << z;
   unsigned __int128 m = p10[P10 + e10].m;
   // d * m: 192 bits, the top 128 kept
   unsigned __int128 lo = (unsigned __int128)d * (uint64_t)m, v = (unsigned __int128)d * (uint64_t)(m >> 64) + (lo >> 64);
   int e = p10[P10 + e10].e - z + 64;
   if (!(v >> 127)) v <<= 1, e--;
-  // v * 2^e, v in [2^127, 2^128): `bits` bits, and `low` below them
+  *out = v;
+  return e + 127;
+}
+
+// digits * 10^e10 as msvcr100 rounds it to a double (53 bits) or a float (24: the scanf family makes one of the text
+// itself), in *out; or 0 when the CRT is to say. `cut`: digits is not all of them (its 19 first), which leaves the
+// value unsure by one in the last
+static int to_real(uint64_t digits, int e10, int cut, int bits, double *out) {
+  if (!digits) { *out = 0; return 1; }
+  if (e10 < -330 || e10 > 330) return 0;
+  unsigned __int128 v;
+  int x = scaled(digits, e10, &v), low = 128 - bits;
+  // v / 2^127 * 2^x: `bits` bits, and `low` below them
   uint64_t top = (uint64_t)(v >> low);
   unsigned __int128 rest = v & (((unsigned __int128)1 << low) - 1), half = (unsigned __int128)1 << (low - 1);
   unsigned __int128 off = rest > half ? rest - half : half - rest;
   if (off < (unsigned __int128)(cut ? 9 : 1) << 66) return 0;  // near a tie: 2^-62 of the value, or a 19th digit's one
   if (rest > half) top++;
-  int x = e + 127;  // the value is about 2^x
   if (bits == 53 ? x < -1000 || x > 1000 : x < -120 || x > 120) return 0;
   uint64_t b = ((uint64_t)(x + 1023) << 52) + ((top - (1ull << (bits - 1))) << (53 - bits));
   memcpy(out, &b, 8);  // (a top of 2^bits carries into the exponent)
@@ -134,25 +142,28 @@ static int to_real(uint64_t digits, int e10, int cut, int bits, double *out) {
 }
 
 // The number at s (past the blanks and the sign: strtod's form, or the scanf family's, whose exponent is e or E
-// alone). Its end in *end, s when it is none; 0 when the CRT is to do the call
-static int number_at(const uint8_t *s, const uint8_t **end, int bits, double *out) {
+// alone). Its end in *end, s when it is none; 0 when the CRT is to do the call: it is longer than any that is meant
+typedef struct { uint64_t digits; int e10, cut; uint32_t more; int nmore; } decimal;  // (more: up to 6 past the 19)
+static int decimal_at(const uint8_t *s, const uint8_t **end, decimal *r) {
   const uint8_t *p = s;
   uint64_t v = 0;
-  int n = 0, e10 = 0, any = 0, cut = 0;
+  uint32_t more = 0;
+  int n = 0, e10 = 0, any = 0, cut = 0, m = 0;
+#define PAST (m < 6 ? more = more * 10 + (uint32_t)(*p - '0'), m++ : 0)
   for (; (unsigned)(*p - '0') < 10; p++, any = 1) {
     if (n < 19) { v = v * 10 + (uint64_t)(*p - '0'); if (v) n++; }
-    else { e10++; cut |= *p != '0'; }
+    else { e10++; cut |= *p != '0'; PAST; }
   }
   if (*p == '.') {
     p++;
     for (; (unsigned)(*p - '0') < 10; p++, any = 1) {
       if (n < 19) { v = v * 10 + (uint64_t)(*p - '0'); e10--; if (v) n++; }
-      else cut |= *p != '0';
+      else { cut |= *p != '0'; PAST; }
     }
   }
-  if (p - s > 2000) return 0;
+#undef PAST
   *end = s;
-  *out = 0;
+  *r = (decimal){0};
   if (!any) return 1;
   *end = p;
   if ((*p | 32) == 'e' || (*p | 32) == 'd') {
@@ -166,7 +177,12 @@ static int number_at(const uint8_t *s, const uint8_t **end, int bits, double *ou
       *end = q;
     }
   }
-  return to_real(v, e10, cut, bits, out);
+  *r = (decimal){v, e10, cut, more, m};
+  return p - s <= 2000;
+}
+static int number_at(const uint8_t *s, const uint8_t **end, int bits, double *out) {
+  decimal d;
+  return decimal_at(s, end, &d) && to_real(d.digits, d.e10, d.cut, bits, out);
 }
 static int strtod_at(rc_ctx *c, uint32_t end_at) {
   uint32_t g = A(0);
@@ -405,3 +421,265 @@ CRT_FN(swscanf_s, 'i', w_swscanf_s) {
 w32_crt_fn *const w32_crt_num[] = {CRT_ROW(atoi), CRT_ROW(_atoi64), CRT_ROW(strtol), CRT_ROW(strtoul), CRT_ROW(_strtoi64),
                                    CRT_ROW(_strtoui64), CRT_ROW(_itoa_s), CRT_ROW(strtod), CRT_ROW(atof), CRT_ROW(sscanf),
                                    CRT_ROW(sscanf_s), CRT_ROW(swscanf_s), 0};
+
+// --- what these leave to the pair, for our own (win32_crtown.c) -----------------------------------------------------------
+static void left_number(rc_ctx *c, const char *name, uint32_t end_at) {
+  c->r[2] = 0;
+  if (end_at) w32_wr32(end_at, A(0));
+  w32_own_back(c, w32_own_refuse(c, name, W32_EINVAL, 0));  // no text, or a base that is none
+}
+W32_LEFT(strtol) { left_number(c, "strtol", A(1)); }
+W32_LEFT(strtoul) { left_number(c, "strtoul", A(1)); }
+W32_LEFT(_strtoi64) { left_number(c, "_strtoi64", A(1)); }
+W32_LEFT(_strtoui64) { left_number(c, "_strtoui64", A(1)); }
+W32_LEFT(atoi) { left_number(c, "atoi", 0); }
+W32_LEFT(_atoi64) { left_number(c, "_atoi64", 0); }
+W32_LEFT(_itoa_s) {
+  uint32_t v = A(0), to = A(1), size = A(2), radix = A(3), n = 0;
+  int none = !to || !size || size > 0x7fffffff, neg = radix == 10 && (int32_t)v < 0;
+  int e = none || (size > 1u + neg && (radix < 2 || radix > 36)) ? W32_EINVAL : W32_ERANGE;
+  if (!none) {  // (what had room of the digits, the last ones first, is behind the 0)
+    char *d = w32_crt_s(to);
+    if (neg) v = 0 - v, d[n++] = '-';
+    if (e == W32_ERANGE && size > 1u + neg)
+      for (; v && n < size; v /= radix) d[n++] = "0123456789abcdefghijklmnopqrstuvwxyz"[v % radix];
+    *d = 0;
+  }
+  w32_own_back(c, w32_own_refuse(c, "_itoa_s", e, (uint32_t)e));
+}
+
+// d as msvcr100 rounds it to a double or a float, a tie in 80 bits towards zero, a number of fewer bits than a normal one
+// has from three quarters on up, and one past either end of the range: *over 1 (an infinity) or -1 (0)
+static double real_of(const decimal *d, int bits, int *over) {
+  *over = 0;
+  if (!d->digits) return 0;
+  int least = bits == 53 ? -1022 : -126;
+  if (d->e10 > P10) return *over = 1, __builtin_inf();
+  if (d->e10 < -P10) return *over = -1, 0;
+  unsigned __int128 v;
+  int x = scaled(d->digits, d->e10, &v);
+  if (d->more && d->e10 - d->nmore >= -P10) {
+    unsigned __int128 w, was = v;
+    int y = scaled(d->more, d->e10 - d->nmore, &w);
+    v += w >> (x - y);  // (59 bits further down, or more)
+    if (v < was) v = v >> 1 | (unsigned __int128)1 << 127, x++;
+  }
+  v += (unsigned __int128)1 << 47;  // 80 bits of them
+  if (!(v >> 127)) v = (unsigned __int128)1 << 127, x++;
+  v &= ~(unsigned __int128)0 << 48;
+  int keep = x < least ? bits - (least - x) : bits;
+  if (keep < 0) return *over = -1, 0;
+  int more = x < least;  // (rounded to a bit more, which is then cut off)
+  uint64_t top = (uint64_t)(v >> (128 - keep - more));
+  unsigned __int128 rest = v << (keep + more);
+  if (rest > (unsigned __int128)1 << 127) top++;
+  top >>= more;
+  if (!top) return *over = -1, 0;
+  if (x + (int)(!more && top >> keep) > (bits == 53 ? 1023 : 127)) return *over = 1, __builtin_inf();
+  return __builtin_ldexp((double)top, x + 1 - keep);  // (exact)
+}
+#define NO_END 1  // atof, which says nothing of the range either
+static void left_real(rc_ctx *c, const char *name, uint32_t end_at) {
+  uint32_t g = A(0);
+  double r = 0;
+  if (end_at > NO_END) w32_wr32(end_at, g);
+  if (!g) {
+    w32_own_refuse(c, name, W32_EINVAL, 0);
+  } else {
+    const uint8_t *s = RC32_H(g), *p = s, *e;
+    while (w32_crt_is(*p, CT_SPACE)) p++;
+    int neg = *p == '-', over;
+    if (*p == '-' || *p == '+') p++;
+    decimal d;
+    decimal_at(p, &e, &d);
+    r = real_of(&d, 53, &over);
+    if (e == p) e = s;
+    else if (neg && (over >= 0 || end_at == NO_END)) r = -r;
+    if (over && end_at != NO_END) w32_crt_errno(c, W32_ERANGE);
+    if (end_at > NO_END) w32_wr32(end_at, g + (uint32_t)(e - s));
+  }
+  rc87_push(c, r);
+  w32_crt_ret(c);
+}
+W32_LEFT(strtod) { left_real(c, "strtod", A(1)); }
+W32_LEFT(atof) { left_real(c, "atof", NO_END); }
+
+// The scanf family, all of it: (text, format, ...), narrow or wide ones
+static inline __attribute__((always_inline)) uint32_t scan_all(rc_ctx *c, const char *name, const int wide, const int sized) {
+#define FROM(p, k) (wide ? ((const uint16_t *)(p))[k] : ((const uint8_t *)(p))[k])
+#define T(k) FROM(p, k)
+#define F(k) FROM(f, k)
+#define PASS(q, n) ((q) += (n) << wide)
+#define BLANK(ch) ((ch) < 128 && w32_crt_is((int)(ch), CT_SPACE))
+#define NEXT (at += 4, w32_rd32(at - 4))
+  if (!A(0) || !A(1)) return w32_own_refuse(c, name, W32_EINVAL, 0xffffffffu);
+  const uint8_t *p = RC32_H(A(0)), *f = RC32_H(A(1)), *start = p;
+  uint32_t at = (uint32_t)c->r[4] + 12, count = 0;
+  int matched = 0, end = 0;  // end: the last look at the text was at its end
+  while (F(0)) {
+    if (BLANK(F(0))) {
+      while (BLANK(F(0))) PASS(f, 1);
+      while (BLANK(T(0))) PASS(p, 1);
+      continue;
+    }
+    if (F(0) != '%' || F(1) == '%') {
+      if (F(0) == '%') PASS(f, 1);
+      if (T(0) != F(0)) {
+        end = !T(0);
+        break;
+      }
+      PASS(f, 1), PASS(p, 1);
+      continue;
+    }
+    PASS(f, 1);
+    int skip = 0, h = 0, l = 0, ll = 0;
+    uint32_t width = 0;
+    if (F(0) == '*') skip = 1, PASS(f, 1);
+    int given = (unsigned)(F(0) - '0') < 10;
+    for (; (unsigned)(F(0) - '0') < 10; PASS(f, 1)) width = width * 10 + (F(0) - '0');
+    if (!given) width = 0xffffffffu;
+    for (;;) {
+      if (F(0) == 'h') h++, PASS(f, 1);
+      else if (F(0) == 'l' && F(1) == 'l') ll = 1, PASS(f, 2);
+      else if (F(0) == 'l' || F(0) == 'w' || F(0) == 'L') l = 1, PASS(f, 1);
+      else if (F(0) == 'I' && F(1) == '6' && F(2) == '4') ll = 1, PASS(f, 3);
+      else if (F(0) == 'I' && F(1) == '3' && F(2) == '2') PASS(f, 3);
+      else if (F(0) == 'I') PASS(f, 1);
+      else break;
+    }
+    unsigned ch = F(0);
+    if (ch) PASS(f, 1);
+    if (ch == 'n') {
+      if (!skip) {
+        uint32_t to = NEXT, n = (uint32_t)((p - start) >> wide);
+        memcpy(RC32_H(to), &n, h == 1 ? 2 : 4);
+      }
+      matched++;
+      continue;
+    }
+    unsigned kind = ch == 'C' || ch == 'S' ? ch + 32 : ch;
+    if (kind != 'c' && kind != '[')
+      while (BLANK(T(0))) PASS(p, 1);
+    if ((end = !T(0)) || !width) break;
+    if (!ch) {
+      if (sized) w32_own_refuse(c, name, W32_EINVAL, 0);
+      break;
+    }
+    if (kind == 'c' || kind == 's' || kind == '[') {
+      int to_wide = h ? 0 : l ? 1 : wide ^ (ch == 'C' || ch == 'S');
+      uint32_t to = 0, room = 0xffffffffu, n = 0, most = kind == 'c' && !given ? 1 : width;
+      uint8_t set[32] = {0};
+      const uint8_t *more = 0;  // a wide set: its text
+      int not = 0;
+      if (kind == '[') {
+        if (F(0) == '^') not = 1, PASS(f, 1);
+        more = f;
+        if (F(0) == ']') PASS(f, 1);
+        while (F(0) && F(0) != ']') PASS(f, 1);
+        if (!F(0)) break;
+        for (const uint8_t *q = more; q < f; PASS(q, 1)) {
+          unsigned lo = FROM(q, 0), hi = lo;
+          if (q + (2 << wide) < f && FROM(q, 1) == '-') hi = FROM(q, 2), PASS(q, 2);
+          if (hi < lo) { unsigned k = lo; lo = hi, hi = k; }
+          for (; lo <= hi && lo < 256; lo++) set[lo >> 3] |= (uint8_t)(1 << (lo & 7));
+        }
+        PASS(f, 1);
+      }
+      if (!skip) {
+        to = NEXT;
+        if (sized) room = NEXT;
+        if (!room || !to) {
+          if (to) memset(RC32_H(to), 0, (size_t)1 << to_wide);
+          w32_own_refuse(c, name, room ? W32_EINVAL : 12, 0);
+          break;
+        }
+      }
+      const uint8_t *from = p;
+      for (; n < most && T(0); n++, PASS(p, 1)) {
+        unsigned x = T(0);
+        if (kind == 's' && BLANK(x)) break;
+        if (kind == '[' && (x < 256 && set[x >> 3] >> (x & 7) & 1) == not) break;
+        if (!to) continue;
+        if (n + (kind != 'c') >= room) {  // it doesn't fit: nothing of it
+          memset(RC32_H(to), 0, (size_t)1 << to_wide);
+          w32_crt_errno(c, 12);
+          return count;
+        }
+        if (to_wide) *(uint16_t *)RC32_H(to + 2 * n) = (uint16_t)x;
+        else *(uint8_t *)RC32_H(to + n) = (uint8_t)x;
+      }
+      if (p == from) break;  // (a set that has none of the text)
+      if (to && kind != 'c') memset(RC32_H(to + (n << to_wide)), 0, (size_t)1 << to_wide);
+    } else if (strchr("eEfgG", (int)ch) && ch < 128) {
+      uint8_t t[1100];
+      uint32_t n = 0, dot = 0, digits = 0;
+      int neg = T(0) == '-', over;
+      if (T(0) == '-' || T(0) == '+') PASS(p, 1), width--;
+      while (width && ((unsigned)(T(0) - '0') < 10 || (T(0) == '.' && !dot))) {
+        if (T(0) == '.') dot = 1;
+        else digits++;
+        if (n < 1080) t[n++] = (uint8_t)T(0);
+        PASS(p, 1), width--;
+      }
+      if (digits && width && (T(0) | 32) == 'e') {
+        t[n++] = 'e';
+        PASS(p, 1), width--;
+        if (width && (T(0) == '-' || T(0) == '+')) t[n++] = (uint8_t)T(0), PASS(p, 1), width--;
+        for (; width && (unsigned)(T(0) - '0') < 10; PASS(p, 1), width--)
+          if (n < 1099) t[n++] = (uint8_t)T(0);
+      }
+      t[n] = 0;
+      if (!digits) {
+        end = !T(0);
+        break;
+      }
+      const uint8_t *e;
+      decimal d;
+      decimal_at(t, &e, &d);
+      l |= h > 0;
+      double r = real_of(&d, l ? 53 : 24, &over);
+      if (neg) r = -r;
+      float r4 = (float)r;
+      if (!skip) memcpy(RC32_H(NEXT), l ? (void *)&r : (void *)&r4, l ? 8 : 4);
+    } else {
+      uint32_t base = ch == 'd' || ch == 'u' ? 10 : ch == 'i' ? 0 : ch == 'x' || ch == 'X' || ch == 'p' ? 16 : ch == 'o' ? 8 : 99;
+      if (base == 99) {  // no conversion: the character itself
+        if (T(0) == ch) { PASS(p, 1); continue; }
+        if (sized) w32_own_refuse(c, name, W32_EINVAL, 0);
+        break;
+      }
+      int neg = T(0) == '-', n = 0, looked = 0, one = 0;
+      if (T(0) == '-' || T(0) == '+') PASS(p, 1), width--;
+      if ((base == 16 || !base) && ch != 'p' && width && T(0) == '0') {
+        if ((T(1) | 32) == 'x') PASS(p, 2), width -= width > 1 ? 2 : 1, base = 16, looked = 1;  // (whole, wide enough or not)
+        else if (!base) base = 8, one = width == 1;
+      }
+      if (!base) base = 10;
+      uint64_t v = 0;
+      for (unsigned d; width && T(0) < 128 && (d = (unsigned)digit((int)T(0))) < base; PASS(p, 1), width--, n++) v = v * base + d;
+      if (one && T(0)) PASS(p, 1);  // (a 0 that is all the width there is takes what follows it along)
+      if (!n) {
+        end = (width || looked) && !T(0);
+        break;
+      }
+      if (neg) v = 0 - v;
+      if (!skip) memcpy(RC32_H(NEXT), &v, ll && ch != 'p' ? 8 : h == 1 ? 2 : 4);
+    }
+    matched++;
+    if (!skip) count++;
+  }
+  return end && !matched ? 0xffffffffu : count;
+#undef FROM
+#undef T
+#undef F
+#undef PASS
+#undef BLANK
+#undef NEXT
+}
+W32_LEFT(sscanf) { w32_own_back(c, scan_all(c, "sscanf", 0, 0)); }
+W32_LEFT(sscanf_s) { w32_own_back(c, scan_all(c, "sscanf_s", 0, 1)); }
+W32_LEFT(swscanf_s) { w32_own_back(c, scan_all(c, "swscanf_s", 1, 1)); }
+const w32_own_row w32_own_num[] = {
+    W32_LEFT_ROW(strtol) W32_LEFT_ROW(strtoul) W32_LEFT_ROW(_strtoi64) W32_LEFT_ROW(_strtoui64) W32_LEFT_ROW(atoi)
+    W32_LEFT_ROW(_atoi64) W32_LEFT_ROW(_itoa_s) W32_LEFT_ROW(strtod) W32_LEFT_ROW(atof) W32_LEFT_ROW(sscanf)
+    W32_LEFT_ROW(sscanf_s) W32_LEFT_ROW(swscanf_s) {0, 0, 0}};

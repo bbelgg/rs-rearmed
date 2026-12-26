@@ -717,7 +717,7 @@ picture hitch once a second.
   for the setup to link with the translated game (`lp-link.sh`, with ALSA's library). The sound servers' modules are
   found beside the program, as this program's are. This program's zlib-ng, encryption, LZMA decoder, libpng,
   libjpeg-turbo, Vorbis decoder, Kiss FFT and PFFFT (for its note detection) are in it too (all but zlib-ng's
-  `compress2` not released). Beside it is `lp-crt.o`, the game's C runtime (not released; [Learn & Play
+  `compress2` not released), and so is the game's C runtime (not released; [Learn & Play
   design](../windows/DESIGN.md#libraries)).
 
 ## Renderer
@@ -1855,18 +1855,19 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     5. the code image, unpacked with the seed (`RS_LP_SEED` at the AppImage's build, never in git)
     6. the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`)
   - **The DLLs that something else stands in for** (`NATIVE` in `win-x86/install/lp_build.py`; new, not released) are
-    not downloaded or translated. They are Microsoft's C and C++ libraries, for which the AppImage has Wine's ready-made
-    ([Windows design](../windows/DESIGN.md#libraries)), and D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)) and
-    `bink2w32.dll` ([Video](#video-bink)), which are native. `LP_MSCRT=1`, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1`, set
+    not downloaded or translated: native code is in their place. They are Microsoft's C and C++ libraries ([Windows
+    design](../windows/DESIGN.md#libraries)), D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)) and
+    `bink2w32.dll` ([Video](#video-bink)). `LP_MSCRT=1`, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1`, set
     for the setup, put them in, to compare the two. The setup then has a step more, **Microsoft libraries**: from
     Steam's Common Redistributables, else from Microsoft, their cabinets read by `cab.py`.
-    - An AppImage built without `lp-crt.o` takes Microsoft's C runtime by itself.
     - Where a build has Microsoft's C runtime, a start with `LP_MSCRT=1` links it in again, and one with `LP_MSCRT=0`
-      Wine's.
+      leaves it out.
+    - A developer's AppImage can carry Wine's, compiled (`lp-crt.o`, [its page](../../win-x86/crt/wine/README.md)). Its
+      setup links that in.
     - The build's key says which are left out (`abi_key`). An earlier version, whose program has no native code for
       them, then asks for a build of its own.
   - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc. Else it downloads clang 23.1.8 into
-    `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with the AppImage's `lp-host.o` and `lp-crt.o`.
+    `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with the AppImage's `lp-host.o`.
   - **A build after an update** keeps what the update doesn't reach, for the Mac game on arm64 too.
     - The runtime's headers are compared as the PC's compiler has them (`kit_headers`, and `headers_changed` in
       `win-x86/install/lp_build.py`). When it has the same of both, the last build stands, and the start links it. A
@@ -1889,7 +1890,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs
     if there are any, and the AppImage's libraries and sound modules beside them.
   - **The start.** `run --learn-play` takes `learn-play/logs/running.lock`, as the Mac game's start takes its own. Then
-    it relinks the program, the link alone, when the AppImage's `lp-host.o` or `lp-crt.o` changed. If it can't, the
+    it relinks the program, the link alone, when the AppImage's `lp-host.o` changed. If it can't, the
     program linked before starts with the menus it had. When only the AppImage's libraries changed (`.linked` has each
     one's SHA-256), it puts them beside the program.
   - **A build folder** given with `RS_BUILD_DIR` is recorded in `learn-play/build-dir`, for the starts and setups after

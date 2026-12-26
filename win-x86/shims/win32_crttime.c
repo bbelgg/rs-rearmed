@@ -9,6 +9,7 @@
 
 #include "rc32_x87.h"
 #include "win32_crt.h"
+#include "win32_crtown.h"
 
 #define DAY 86400
 #define TIME_MAX_ 32535215999ll  // 3000-12-31 23:59:59, the last the CRT takes
@@ -206,3 +207,179 @@ w32_crt_fn *const w32_crt_time[] = {CRT_ROW(_gmtime64), CRT_ROW(_gmtime64_s), CR
                                     CRT_ROW(_localtime64_s), CRT_ROW(_mktime64), CRT_ROW(_mkgmtime64),
                                     CRT_ROW(_difftime64), CRT_ROW(_time64), CRT_ROW(_ftime64), CRT_ROW(_ftime64_s),
                                     CRT_ROW(strftime), 0};
+
+// --- what these leave to the pair, for our own (win32_crtown.c) -----------------------------------------------------------
+// A time before 1970 is one for UTC down to half a day before it, as a zone may put it there; and the end is the year 3000's
+// in the Pacific time, for UTC 13 hours after that
+#define HALF 43200
+#define LOCAL_END (TIME_MAX_ + 28800)
+#define UTC_END (LOCAL_END + 46800)
+static void split_as(int64_t t, int64_t here, crt_tm *r) {
+  split(here, r);
+  if (t < 0) r->wday = 4;  // (msvcr100's Thursday lasts a day and a half)
+}
+static int fills(rc_ctx *c, const char *name, uint32_t to, uint32_t at, int is_local) {  // errno's number, 0 when done
+  if (!to) return (int)w32_own_refuse(c, name, W32_EINVAL, W32_EINVAL);
+  memset(RC32_H(to), 0xff, sizeof(crt_tm));
+  if (!at) return (int)w32_own_refuse(c, name, W32_EINVAL, W32_EINVAL);
+  int64_t t = time_at(at);
+  int32_t west = 0;
+  if (is_local) zone(c, &west);
+  if (t < (is_local ? 0 : -HALF) || t > (is_local ? LOCAL_END : UTC_END)) return w32_crt_errno(c, W32_EINVAL), W32_EINVAL;
+  crt_tm r;
+  split_as(t, t - west, &r);
+  memcpy(RC32_H(to), &r, sizeof r);
+  return 0;
+}
+W32_LEFT(_gmtime64) { w32_own_back(c, fills(c, "_gmtime64", own_tm(), A(0), 0) ? 0 : own_tm()); }
+W32_LEFT(_gmtime64_s) { w32_own_back(c, (uint32_t)fills(c, "_gmtime64_s", A(0), A(1), 0)); }
+W32_LEFT(_localtime64) { w32_own_back(c, fills(c, "_localtime64", own_tm(), A(0), 1) ? 0 : own_tm()); }
+W32_LEFT(_localtime64_s) { w32_own_back(c, (uint32_t)fills(c, "_localtime64_s", A(0), A(1), 1)); }
+static void makes(rc_ctx *c, const char *name, int is_local) {
+  int64_t t = -1;
+  int32_t west = 0;
+  if (is_local) zone(c, &west);
+  if (!A(0)) {
+    w32_own_refuse(c, name, W32_EINVAL, 0);
+  } else {
+    crt_tm r;
+    memcpy(&r, RC32_H(A(0)), sizeof r);
+#define A_YEAR(y) ((y) >= 69 && (y) <= 1101)
+    int good = A_YEAR(r.year);
+    if (good && (uint32_t)r.mon > 11) {  // (the month put right is written, whatever comes of the rest)
+      int m = r.mon % 12;
+      r.year += r.mon / 12 - (m < 0), r.mon = m < 0 ? m + 12 : m;
+      w32_wr32(A(0) + 16, (uint32_t)r.mon);
+      good = A_YEAR(r.year);
+    }
+    if (good) {
+      t = join(&r) + west;
+      good = t >= (is_local ? 0 : -HALF) && t <= (is_local ? LOCAL_END : UTC_END);
+    }
+    if (!good) {
+      t = -1;
+      w32_crt_errno(c, W32_EINVAL);
+    } else {
+      split_as(t, t - west, &r);
+      memcpy(RC32_H(A(0)), &r, sizeof r);
+    }
+  }
+  c->r[2] = (uint32_t)((uint64_t)t >> 32);
+  w32_own_back(c, (uint32_t)t);
+}
+W32_LEFT(_mktime64) { makes(c, "_mktime64", 1); }
+W32_LEFT(_mkgmtime64) { makes(c, "_mkgmtime64", 0); }
+W32_LEFT(_difftime64) {
+  w32_crt_errno(c, W32_EINVAL);
+  rc87_push(c, 0);
+  w32_crt_ret(c);
+}
+W32_LEFT_REFUSES(_ftime64, W32_EINVAL, 0)
+W32_LEFT_REFUSES(_ftime64_s, W32_EINVAL, W32_EINVAL)
+
+// strftime, all of it
+typedef struct { char *t; uint32_t n, room; int over; } text;
+static void add(text *x, const char *s, size_t n) {  // as much as there is room for, the last 0's place too
+  if (x->over) return;
+  if (n >= x->room - x->n) x->over = 1, n = x->room - x->n;
+  memcpy(x->t + x->n, s, n), x->n += (uint32_t)n;
+}
+static void add_number(text *x, int v, int w, int bare) {  // bare: '#', without the zeros before it
+  char t[16];
+  int k = 16;
+  if (bare) {  // (the last ones that there is room for)
+    for (uint32_t left = x->room - x->n; left > 1; left--)
+      if (t[--k] = (char)('0' + v % 10), !(v /= 10)) break;
+    memcpy(x->t + x->n, t + k, (size_t)(16 - k)), x->n += (uint32_t)(16 - k);
+    return;
+  }
+  do t[--k] = (char)('0' + v % 10), v /= 10, w--;
+  while (v || w > 0);
+  if (16u - (unsigned)k >= x->room - x->n) x->over = 1;  // a whole number or nothing
+  else add(x, t + k, (size_t)(16 - k));
+}
+// one conversion: 1, or 0 when it is none or its field is out of its range
+static int convert(rc_ctx *c, text *x, char f, int bare, const crt_tm *r) {
+  static const char *const day[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+  static const char *const month[12] = {"January", "February", "March", "April", "May", "June", "July", "August",
+                                        "September", "October", "November", "December"};
+  if (x->over) return 1;
+#define IN(v, lo, hi) if ((v) < (lo) || (v) > (hi)) return 0
+#define EACH(s) do { for (const char *q = s; *q; q++) if (*q == '%' ? !convert(c, x, *++q, bare, r) : (add(x, q, 1), 0)) return 0; } while (0)
+  switch (f) {
+    case 'a': IN(r->wday, 0, 6); add(x, day[r->wday], 3); break;
+    case 'A': IN(r->wday, 0, 6); add(x, day[r->wday], strlen(day[r->wday])); break;
+    case 'b': IN(r->mon, 0, 11); add(x, month[r->mon], 3); break;
+    case 'B': IN(r->mon, 0, 11); add(x, month[r->mon], strlen(month[r->mon])); break;
+    case 'p': IN(r->hour, 0, 23); add(x, r->hour < 12 ? "AM" : "PM", 2); break;
+    case '%': add(x, "%", 1); break;
+    case 'd': IN(r->mday, 1, 31); add_number(x, r->mday, 2, bare); break;
+    case 'H': IN(r->hour, 0, 23); add_number(x, r->hour, 2, bare); break;
+    case 'I': IN(r->hour, 0, 23); add_number(x, r->hour % 12 ? r->hour % 12 : 12, 2, bare); break;
+    case 'j': IN(r->yday, 0, 365); add_number(x, r->yday + 1, 3, bare); break;
+    case 'm': IN(r->mon, 0, 11); add_number(x, r->mon + 1, 2, bare); break;
+    case 'M': IN(r->min, 0, 59); add_number(x, r->min, 2, bare); break;
+    case 'S': IN(r->sec, 0, 59); add_number(x, r->sec, 2, bare); break;
+    case 'w': IN(r->wday, 0, 6); add_number(x, r->wday, 1, bare); break;
+    case 'U': case 'W': {  // the week of the year, from its first Sunday or Monday on
+      IN(r->wday, 0, 6);
+      IN(r->yday, 0, 365);
+      int d = f == 'U' ? r->wday : (r->wday + 6) % 7;
+      add_number(x, (r->yday + 7 - d) / 7, 2, bare);
+      break;
+    }
+    case 'y': IN(r->year, 0, 0x7fffffff); add_number(x, r->year % 100, 2, bare); break;
+    case 'Y': IN(r->year, -1900, 8099); add_number(x, r->year + 1900, 4, bare); break;
+    case 'x':
+      if (bare) {
+        bare = 0;
+        EACH("%A, %B %d, %Y");
+      } else {
+        EACH("%m/%d/%y");
+      }
+      break;
+    case 'X': bare = 0; EACH("%H:%M:%S"); break;
+    case 'c':
+      if (!convert(c, x, 'x', bare, r)) return 0;
+      add(x, " ", 1);
+      return convert(c, x, 'X', bare, r);
+    case 'z': case 'Z': {  // the zone's name, which has none for the summer (win32_kernel32.c)
+      if (r->isdst) break;
+      uint32_t esp = (uint32_t)c->r[4], at = (esp - 192) & ~15u;
+      char t[100];
+      c->r[4] = at - 16;
+      w32_own_api(c, "kernel32.dll!GetTimeZoneInformation", 1, at);
+      c->r[4] = esp;
+      w32_wstr(at + 4, t, sizeof t);
+      add(x, t, strlen(t));
+      break;
+    }
+    default: return 0;
+  }
+  return 1;
+}
+W32_LEFT(strftime) {
+  uint32_t to = A(0), size = A(1), good = 1;
+  if (!to || !size) return w32_own_back(c, w32_own_refuse(c, "strftime", W32_EINVAL, 0));
+  *w32_crt_s(to) = 0;
+  if (!A(2)) return w32_own_back(c, w32_own_refuse(c, "strftime", W32_EINVAL, 0));
+  text x = {w32_crt_s(to), 0, size, 0};
+  crt_tm r;
+  if (A(3)) memcpy(&r, RC32_H(A(3)), sizeof r);
+  for (const char *f = w32_crt_s(A(2)); *f && good && !x.over; f++) {
+    if (*f != '%') {
+      add(&x, f, 1);
+      continue;
+    }
+    int bare = f[1] == '#';
+    f += 1 + bare;
+    good = A(3) && convert(c, &x, *f, bare, &r);
+  }
+  if (good || A(3)) x.t[good && !x.over ? x.n : 0] = 0;
+  int e = good ? W32_ERANGE : W32_EINVAL;
+  w32_own_back(c, good && !x.over ? x.n : good ? (w32_crt_errno(c, e), 0) : w32_own_refuse(c, "strftime", e, 0));
+}
+const w32_own_row w32_own_time[] = {
+    W32_LEFT_ROW(_gmtime64) W32_LEFT_ROW(_gmtime64_s) W32_LEFT_ROW(_localtime64) W32_LEFT_ROW(_localtime64_s)
+    W32_LEFT_ROW(_mktime64) W32_LEFT_ROW(_mkgmtime64) W32_LEFT_ROW(_difftime64) W32_LEFT_ROW(_ftime64) W32_LEFT_ROW(_ftime64_s)
+    W32_LEFT_ROW(strftime) {0, 0, 0}};

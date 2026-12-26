@@ -39,7 +39,9 @@ done
 ${OBJCOPY:-objcopy} --redefine-sym main=lp_program_main "$linux/learn-play/lp-host.o" "$out/host.o"
 mods=
 for m in "$build"/modules/*/obj/libgame_rc.a; do [ ! -f "$m" ] || mods="$mods $m"; done
-[ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || mods="$mods $linux/learn-play/lp-crt.o"  # (else the program's, Wine's)
+# (else its C runtime is in host.o: our own; or beside it, Wine's, in a tree made with LP_CRT)
+[ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || [ ! -f "$linux/learn-play/lp-crt.o" ] ||
+  mods="$mods $linux/learn-play/lp-crt.o"
 CC=$cc LP_LIBS=$linux sh "$root/linux/lp/lp-link.sh" "$out/natives_compare" "$out/host.o" "$out/natives_compare.o" "$out/crypto_game.o" \
   "${GAME_LIB:-$build/game/obj/libgame_rc.a}" $mods "$linux/zlib-ng/lib/libz.a" -Wl,-rpath,"$linux"
 exec "$out/natives_compare" "$image" "$dlls" "$@"

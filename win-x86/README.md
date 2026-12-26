@@ -32,7 +32,8 @@ At run time `rs2014_lp`:
 
 An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`). On Linux those are D3DX's and
 Bink's too: d3dx9_42, D3DCompiler_42 and bink2w32 are not in the build (`LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` put them
-in). Its msvcr100 and msvcp100 are Wine's (`LP_MSCRT=1` puts Microsoft's in).
+in). Its msvcr100 and msvcp100 are this project's own (`shims/win32_crtown.c`): images with no translated code, whose
+exports are native functions (`LP_MSCRT=1` puts Microsoft's in).
 
 ## Components
 
@@ -75,6 +76,8 @@ in). Its msvcr100 and msvcp100 are Wine's (`LP_MSCRT=1` puts Microsoft's in).
   - `win32_crtstart.c`: its start-up, native: initializers, the environment, the "C" locale, locks, threads.
   - `win32_crtfile.c`: its files (`fopen` to `printf`, `_stat64`, `rename`), native.
   - `win32_crtstream.c`: msvcp100's streams, native.
+  - `win32_crtown.c`, `win32_crtcpp.c`: the two DLLs themselves, for a program without translated ones: their images,
+    and the few functions and the data that the files above leave to them.
   - `win32_frame.c`: the frame log.
   - `steam/`: the offline steam_api.
   - `audio/`: WASAPI and winmm on CoreAudio.
@@ -86,8 +89,8 @@ in). Its msvcr100 and msvcp100 are Wine's (`LP_MSCRT=1` puts Microsoft's in).
 - `app/`: `lp_main.c` loads, binds, starts and runs the game. `lp_window.m` and `lp_screen.c` make the window
   and its rules. `lp_settings.c` reads `settings.env`, `options.env` and the copy's `steam.env`.
 - `crt/`, `d3dx/`, `bink/`: the CRT, D3DX and Bink probes, which run the DLLs without the game.
-- `crt/wine/`: makes a C runtime from Wine's source, in the place of Microsoft's two DLLs
-  ([its page](crt/wine/README.md)). Linux links it (not released); the Mac doesn't yet.
+- `crt/wine/`: makes a C runtime from Wine's source, translated, to compare the native one with
+  ([its page](crt/wine/README.md)). No release has it.
 - `test/`: the host tests of the D3D9 layer and the window rules. The seam's tests are in `shims/tests`,
   `shims/audio/tests`, `shims/steam/tests` and `online/tests`.
 

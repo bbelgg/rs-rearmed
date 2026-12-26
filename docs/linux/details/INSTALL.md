@@ -203,8 +203,8 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
 From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`--game DIR` for a folder), then
 `run --learn-play`.
 
-- **Nothing of Microsoft's** is downloaded (not released; 1.24.0 gets four libraries of its). The AppImage carries the C
-  and C++ libraries that the game needs, made from [Wine](https://www.winehq.org)'s source.
+- **Nothing of Microsoft's** is downloaded (not released; 1.24.0 gets four libraries of its). The AppImage's own code
+  does what the game asks of them.
 - **No compiler**: the setup says to install clang or gcc, before it asks Steam for the game. An AppImage built with
   `LP_SYSROOT=1` instead downloads a pinned clang 23 once (1.9 GB, of which 0.6 GB stays in `learn-play/tools`).
 - **The profile**: the copy records the account whose license has Learn & Play. Every account's saves are copied at
@@ -298,14 +298,11 @@ out is built on an old system: a container of Ubuntu 22.04 (podman, else docker)
 - The container is `linux/install/Containerfile`: glibc 2.35, with SDL 3.4.20 built from its source.
 - The script runs the build and its tests there (`make … all gl check appimage`). It says which C library the result
   asks for.
-- Learn & Play's C runtime is made before it, from Wine's source, in a container of its own (not released;
-  [its page](../../../win-x86/crt/wine/README.md)). `LP_MSCRT=1` leaves it out.
 - The first run needs the network. It downloads the base images, their packages, the sources of SDL 3, zlib-ng, FFmpeg,
-  libpng, libjpeg-turbo and Wine, and appimagetool with its runtime. The sources and appimagetool are fixed releases,
+  libpng and libjpeg-turbo, and appimagetool with its runtime. The sources and appimagetool are fixed releases,
   each checked against its SHA-256.
-- The AppImage is about 7 MB. Who hands it out has to offer FFmpeg's and Wine's sources with it, and our patches for
-  them ([why](../../../THIRD_PARTY_NOTICES.md)). FFmpeg's are left beside it. Wine's `wine-11.0.tar.xz` is in
-  `build/crt`, and its patch in `win-x86/crt/wine`.
+- The AppImage is about 7 MB. Who hands it out has to offer FFmpeg's source with it, and our patches for it
+  ([why](../../../THIRD_PARTY_NOTICES.md)). They are left beside it.
 
 ### 3. The build on the system at hand
 
@@ -323,9 +320,6 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 | `all` | A C and C++ compiler, `make`, Python 3, `curl`, `patch` and `xz`. The sources of zlib-ng, FFmpeg, libpng and libjpeg-turbo are downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
 | `gl` | OpenGL's and EGL's headers |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
-
-Learn & Play's C runtime comes from `win-x86/crt/wine/make.sh`, run first (not released). Without its
-`build/crt/lp-crt.tar.xz` the AppImage has none, and its Learn & Play setup gets Microsoft's.
 
 `linux/install/Containerfile` lists Ubuntu's packages for all of them. An image-based system such as Bazzite or
 SteamOS has no headers on the host to build with. Build in a distrobox, or with `container-build.sh`, and run the game

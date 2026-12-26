@@ -98,7 +98,7 @@ empties this file. -->
 
 - **Learn & Play on Linux is set up in a quarter of the time, and needs no Microsoft library.** On a PC with four cores
   its build took 7 minutes in place of 32. Nothing is downloaded from Microsoft any more: this project's own
-  code, FFmpeg's and Wine's do that work. In both games the old online code, which nothing in the game reaches any more,
+  code and FFmpeg's do that work. In both games the old online code, which nothing in the game reaches any more,
   is no longer built either. For developers, **Build the old online code too** under Advanced builds it.
 
 - **Learn & Play's setup on Linux works with clang 14 to 16.** On a PC with one of these, such as Ubuntu 22.04 or Debian

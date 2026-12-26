@@ -30,6 +30,7 @@
 
 #include "rc32.h"
 #include "win32_crt.h"
+#include "win32_crtown.h"
 #include "win32_shims.h"
 
 static int checking;
@@ -52,7 +53,7 @@ static void check(rc_ctx *c, w32_crt_fn *f);
       W32_CRT_OUT();                                                                    \
       w32_crt_ret(c);                                                                   \
     } else {                                                                            \
-      w32_crt_translated(c, &f_##name_);                                                \
+      w32_crt_leave(c, &f_##name_);                                                     \
     }                                                                                   \
   }                                                                                     \
   static int n_##name_(rc_ctx *c)
@@ -151,8 +152,8 @@ START_FN(getenv, 's') {
 }
 
 // The command line's arguments: its first, the program, ends at a blank outside quotes. In the others 2n backslashes
-// before a quote are n, and one more than that n and a quote. Into p, each with its 0; the bytes, and in *count how
-// many arguments, or 0 for a line the CRT is to read (two quotes in a row)
+// before a quote are n, and one more than that n and a quote; two quotes in a row within quotes are one, and those go on.
+// Into p, each with its 0; the bytes, and in *count how many arguments
 static size_t arguments(const char *s, char *p, int *count) {
   char *p0 = p;
   int quoted = 0, n = 1;
@@ -160,7 +161,6 @@ static size_t arguments(const char *s, char *p, int *count) {
     if (*s == '"') quoted = !quoted;
     else *p++ = *s;
   *p++ = 0;
-  if (quoted) return 0;
   for (;;) {
     while (*s == ' ' || *s == '\t') s++;
     if (!*s) break;
@@ -170,7 +170,7 @@ static size_t arguments(const char *s, char *p, int *count) {
         memset(p, '\\', slashes / 2), p += slashes / 2;
         s += slashes + 1;
         if (slashes & 1) *p++ = '"';
-        else if (*s == '"') return 0;
+        else if (quoted && *s == '"') *p++ = *s++;
         else quoted = !quoted;
       } else if (slashes) {
         memset(p, '\\', slashes), p += slashes, s += slashes;
@@ -186,10 +186,16 @@ static size_t arguments(const char *s, char *p, int *count) {
 static uint32_t export_at(const char *name) { return rc32_image_export(rc32_image_base("msvcr100.dll"), name); }
 START_FN(__getmainargs, 0) {  // (argc, argv, environment, wildcards, start-up: its first word is _set_new_mode's)
   uint32_t line = w32_rd32(export_at("_acmdln")), argc = export_at("__argc"), argv = export_at("__argv");
-  if (!A(0) || !A(1) || !A(2) || !line || !argc || !argv || (A(4) && w32_rd32(A(4)))) return 0;
+  if (!A(0) || !A(1) || !A(2) || !line || !argc || !argv) return 0;
+  if (A(4) && w32_rd32(A(4))) {
+    if (!w32_crt_own) return 0;
+    uint32_t mode = w32_rd32(A(4));
+    w32_guest_call(c, export_at("_set_new_mode"), W32_CDECL, 0, &mode, 1, 0);
+  }
   const char *s = w32_crt_s(line);
   size_t n = strlen(s);
-  if (!n || *s == ' ' || *s == '\t' || n > 60000 || (A(3) && strpbrk(s, "*?"))) return 0;
+  // (our own pair leaves a * and a ? as they are)
+  if (!w32_crt_own && (!n || *s == ' ' || *s == '\t' || n > 60000 || (A(3) && strpbrk(s, "*?")))) return 0;
   char *t = malloc(n + 2);
   int count = 0;
   size_t bytes = t ? arguments(s, t, &count) : 0;

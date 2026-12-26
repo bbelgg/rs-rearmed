@@ -50,7 +50,11 @@ class Lists(unittest.TestCase):
         # Microsoft's alone: neither the game nor Wine's msvcp100 imports them, and win32_crteh.c looks before it binds
         theirs = {"??1exception@std@@UAE@XZ", "__CxxFrameHandler2", "__CxxFrameHandler3"}
         asked = set()
+        # (but for our own pair, win32_crtown.c and win32_crtcpp.c: that is another in the place of this one)
+        own = ("win32_crtown.c", "win32_crtcpp.c")
         for path in glob.glob(os.path.join(ROOT, "win-x86/shims/win32_crt*.c")):
+            if os.path.basename(path) in own:
+                continue
             with open(path) as f:
                 text = re.sub(r"//.*", "", f.read())
             asked |= set(re.findall(r'\{\s*"([^"]+)",\s*[a-z0-9]+_\w+\s*\}', text))              # {"malloc", x_malloc}

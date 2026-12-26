@@ -1258,7 +1258,7 @@ int main(int argc, char **argv) {
   w32_init();
   if (!lp_dlls(argv[2])) return 2;
   if (!rc32_image_add(&rc32_mod, argv[1])) return fprintf(stderr, "cannot map %s\n", argv[1]), 2;
-  w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod);
+  lp_dlls_native();
   if (rc32_images_bind()) return 2;
   pthread_attr_t a;
   pthread_attr_init(&a);

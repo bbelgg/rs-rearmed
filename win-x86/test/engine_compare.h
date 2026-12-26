@@ -3,7 +3,7 @@
 //
 //   PROGRAM IMAGE DLLS [ROUNDS]
 //     IMAGE     the game's code image (lp_game.exe beside the program, build/image of an install)
-//     DLLS      the folder with Microsoft's msvcr100.dll and msvcp100.dll, where the build has them (else Wine's)
+//     DLLS      the folder with Microsoft's msvcr100.dll and msvcp100.dll, where the build has them (else our own)
 //     ROUNDS    how much of each (3000)
 //   env COMPARE_SEED=N: other made-up inputs
 //
@@ -120,7 +120,7 @@ int main(int argc, char **argv) {
   w32_init();
   if (!lp_dlls(argv[2])) return 2;
   if (!rc32_image_add(&rc32_mod, argv[1])) return fprintf(stderr, "cannot map %s\n", argv[1]), 2;
-  w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod);
+  lp_dlls_native();
   if (rc32_images_bind()) return 2;
   pthread_attr_t a;
   pthread_attr_init(&a);

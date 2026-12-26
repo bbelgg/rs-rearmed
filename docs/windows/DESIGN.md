@@ -30,7 +30,7 @@ libgame_rc.a                                                     v
 | Renderer | OpenGL 2.1 + Cg on `libRSOpenGL` | Direct3D 9 on `libRSOpenGL` |
 | Audio | Wwise CoreAudio sink | Wwise on PortAudio's WASAPI, and winmm, on CoreAudio |
 | Shell | `shims/platform` (Cocoa) | `win-x86/app/lp_window.m` under a Win32 seam |
-| Libraries | native replacements (overrides) | Microsoft's DLLs, translated; on Linux Wine's C runtime, and the rest native (not released) |
+| Libraries | native replacements (overrides) | Microsoft's DLLs, translated; on Linux native (not released) |
 
 The gameplay is the same C++ source compiled twice, so once translated it behaves the same. Learn & Play looks like
 the PC game, drawn through the same Metal renderer.
@@ -521,27 +521,46 @@ libraries:` says which run natively, and `[rs-mods] the 7-Zip archives:` that pa
 The game needs msvcr100 and msvcp100 (VC++ 2010 SP1 x86). Where D3DX isn't native it needs d3dx9_42 and D3DCompiler_42
 too (DirectX June 2010) ([D3DX](#d3dx)).
 
-They are translated, not rewritten. The guest runs a real stdio, locale, C++ exceptions, RTTI, iostreams and
-`std::string`, with exactly the layouts the game's code expects. The seam is the kernel32 the game needs anyway. So the
-Mac edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) isn't needed here, on the Mac or on iOS.
-
 **Whose they are.** On the Mac, iPhone and iPad they are Microsoft's: the user's copies, translated with the game. None
 of those, nor anything generated from them, is shipped ([INSTALL.md](details/INSTALL.md#install-from-a-clone)). On Linux
-they are Wine's (not released).
+they are this project's own code (not released).
 
-**Wine's C runtime** ([win-x86/crt/wine](../../win-x86/crt/wine/README.md)). Wine has the two DLLs as open source, with
-the same exports and layouts. They are built once for the project, cut to the names that something asks for, and
-translated: 1,075 functions, where Microsoft's two have 6,196.
+Translated, they give the guest a real stdio, locale, C++ exceptions, RTTI, iostreams and `std::string`, with exactly
+the layouts the game's code expects, on the kernel32 the game needs anyway. The native ones keep those layouts. So the
+Mac edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) isn't needed here, on any system.
 
-- **The AppImage carries them compiled**, as `lp-crt.o`, with the two DLLs in it. The runtime maps those from the
-  program as it maps a file. The setup only links it, and gets nothing of Microsoft's.
-- **They answer as Microsoft's do**, but for [small things](../../win-x86/crt/wine/README.md#what-differs-from-microsofts).
-  `pair.py` asks both for what the game imports ([TESTING.md](TESTING.md#tests-in-the-repository)). The native functions
-  below lie on top of either.
-- **Names of files** are the disk's bytes, for these functions as for the seam's narrow ones. Wine's own would read them
-  in Windows' code page 1252, and a song with an "ö" in its name would be missing.
-- **`LP_MSCRT=1`** at a Linux setup builds with Microsoft's instead, to compare. After such a setup it works at a start
-  too, and holds until `LP_MSCRT=0`. The log's `lp: C runtime:` line says which runs.
+**Our own pair** (`win-x86/shims/win32_crtown.c`, and `win32_crtcpp.c` for C++; not released). The game asks the two
+DLLs for 268 names. The native functions below answer nearly every call to them, and hand the rest to "the translated
+export". On Linux nothing is translated, so that export is a function of this pair.
+
+- **Two images with no code in them.** Each has a PE header, a list of exports, a cell for each function, and data. The
+  runtime binds, finds and calls their functions as it does a translated DLL's. So a native function needn't know which
+  pair is under it.
+- **What is in it**: the exit list, `signal`, the end of the program and its message box, the locks, `errno` (a word of
+  the thread's TEB), the new handler, the exceptions that the runtime itself throws and their tables of types, the names
+  of types, and the odd cases that each native function leaves: a refused parameter, a buffer that is too small, an
+  unusual format, a date before 1970.
+- **It answers as Microsoft's does**, by Microsoft's documentation and by asking. `pair.py --own` has it say what
+  Microsoft's pair said, and `pair_probe -left` makes 153,815 calls of the odd cases both ways
+  ([TESTING.md](TESTING.md#tests-in-the-repository)). No line of it comes from Microsoft's source or from Wine's.
+- **What differs**, none of which the game is known to meet:
+  - there is no locale but "C": `setlocale` of another answers 0;
+  - `fopen` refuses the modes `D` and `ccs=`;
+  - `qsort` keeps the order of equal elements, where Microsoft's changes it;
+  - the name for people of a type that is local to a function stays as the compiler wrote it;
+  - a number that lies exactly half way at its 17th digit, a float likewise in `sscanf`, and a text of 20 digits and
+    more that is as good as half way between two doubles, may round the other way.
+- **All of it is native then**: the switches below that turn a native function off are for a program with a translated
+  pair. In one without, they do nothing, and the log says so.
+- **`LP_MSCRT=1`** at a Linux setup builds with Microsoft's translated pair instead, to compare. After such a setup it
+  works at a start too, and holds until `LP_MSCRT=0`. `LP_OWN_CRT=1` at a start of such a program takes ours all the
+  same. The log's `lp: C runtime:` line says which runs.
+- **On the Mac, iPhone and iPad** Microsoft's stays until somebody has played with ours there.
+
+**Wine's C runtime** ([win-x86/crt/wine](../../win-x86/crt/wine/README.md); not released, and in no package). Wine has
+the two DLLs as open source, with the same exports and layouts. A script builds them, cut to the names that something
+asks for, and translates them. It is a third voice for the tests, and anybody can make it, where Microsoft's needs the
+DLLs. `LP_CRT=FILE` at the program's build puts it in.
 - **What is left of Microsoft's** in the Linux program is what Visual C++ put into the game's own exe: its start-up code
   and the compiler's helpers, about 4 KB around the entry point, and the C++ templates the game was compiled with. The
   exe's copy protection has a C runtime of Microsoft's of its own, in the section `.UBX0`. It stays in the exe's file:
@@ -571,9 +590,9 @@ the one into Learn a Song.
   released; where the functions below are).
 
 **Native strings, numbers and calendar** (`win-x86/shims/win32_crt*.c`, not released; on by default on Linux). The game
-imports 220 names from msvcr100. 198 of them now run this project's code: the 33 above, five more of the formatting's,
-the heap's 12, the exceptions' 18, the files' 33 and the start-up's 18 (all below), and these 79, which work on their
-arguments alone.
+imports 220 names from msvcr100. 198 of them run this project's code over a translated pair too: the 33 above, five more
+of the formatting's, the heap's 12, the exceptions' 18, the files' 33 and the start-up's 18 (all below), and these 79,
+which work on their arguments alone.
 
 | File | Functions |
 |---|---|
@@ -591,23 +610,24 @@ arguments alone.
   algorithm's), an unusual format, and every call once the game sets a locale other than "C". It never does.
 - **`LP_NATIVE_CRT=0`** turns them off. **`LP_NATIVE_CRT=check`** runs both on each call, and logs any difference in
   the result, `errno` or the memory written. Of `_strnicmp`'s result it compares the sign: Microsoft's answers -1, 0 or
-  1, as the native one does, and Wine's a difference.
+  1, as the native one does, and Wine's a difference. Over our own pair there is nothing to compare with.
 - **On the Mac, iPhone and iPad they are off** until somebody has run them there. `LP_NATIVE_CRT=1` turns them on.
 
-msvcr100 is still translated: 22 of the 220 names are its own, and some rare calls of the native ones go to it. They share
-state with the rest of it:
+The other 22 names share state with the rest of msvcr100. So over a translated pair they stay its own, and only our own
+pair has them:
 
-| Left to msvcr100 | Names | What native ones would take |
+| Names | How many | What they share |
 |---|---|---|
-| what ends the program or a thread (`exit`, `_exit`, `_cexit`, `_onexit`, `_endthreadex`, `_amsg_exit`, `abort`, `terminate`, `_purecall`, `_invoke_watson`) | 10 | its exit list, its data of each thread, its message boxes and handlers |
-| `signal`, `__setusermatherr`, `__set_app_type`, `_configthreadlocale` | 4 | the tables that its exception filter and its math read |
+| what ends the program or a thread (`exit`, `_exit`, `_cexit`, `_onexit`, `_endthreadex`, `_amsg_exit`, `abort`, `terminate`, `_purecall`, `_invoke_watson`) | 10 | the exit list, the data of each thread, the message boxes and handlers |
+| `signal`, `__setusermatherr`, `__set_app_type`, `_configthreadlocale` | 4 | the tables that the exception filter and the math read |
 | `tmpnam`, `_getch` | 2 | little, and the game isn't known to call them |
-| data (`_acmdln`, `__argc`, `__argv`, `_fmode`, `_commode`, `_HUGE`) | 6 | nothing: its own code reads the same words |
+| data (`_acmdln`, `__argc`, `__argv`, `_fmode`, `_commode`, `_HUGE`) | 6 | msvcr100's own code reads the same words |
 
 **The native start-up** (`win-x86/shims/win32_crtstart.c`, not released; on by default on Linux). 18 names:
 `_initterm`, `_initterm_e`, `__getmainargs`, `getenv`, `_errno`, `strerror`, `__sys_nerr`, `setlocale`, `localeconv`,
 `___mb_cur_max_func`, `_lock`, `_unlock`, `__dllonexit`, `_beginthreadex`, `clock`, `_clearfp` and `system`, and
-`swscanf_s` in `win32_crtnum.c`. msvcr100's own code runs beside them, so no state has two copies that could come apart:
+`swscanf_s` in `win32_crtnum.c`. A translated msvcr100's own code runs beside them, so no state may have two copies that
+could come apart:
 
 - **Some work on msvcr100's own.** `_errno` gives the address of its word, asked of it once a thread. `_lock` enters its
   critical sections. `__getmainargs` sets its `__argc` and `__argv`. `__dllonexit` works on its caller's list.
@@ -619,9 +639,9 @@ state with the rest of it:
 - **`system`** starts nothing, and answers as msvcr100 does where there is no command interpreter: -1, `ENOENT`.
 - **Over Wine's pair they answer as Microsoft's does**: the words of `strerror`, `system`'s `errno`, and `swscanf_s` where a
   text ends early. `pair_answers.txt` marks those lines.
-- **What stays msvcr100's**, as its own code reads the same state: `_onexit`, `exit`, `_cexit` and `_exit` (its exit list,
-  its files and its `DllMain`), `_endthreadex`, `signal`, `__set_app_type` and `_amsg_exit`, `__setusermatherr`,
-  `_configthreadlocale`, and the data `_acmdln`, `_fmode`, `_commode` and `_HUGE`.
+- **What stays a translated msvcr100's**, as its own code reads the same state: `_onexit`, `exit`, `_cexit` and `_exit`
+  (its exit list, its files and its `DllMain`), `_endthreadex`, `signal`, `__set_app_type` and `_amsg_exit`,
+  `__setusermatherr`, `_configthreadlocale`, and the data `_acmdln`, `_fmode`, `_commode` and `_HUGE`.
 - `start_probe` checks them against the translated exports. **`LP_NATIVE_START=0`** turns them off, and
   **`LP_NATIVE_START=check`** asks the translated ones beside, where a call can be made twice. On Apple's systems they are
   off until somebody has run them there.
@@ -1578,7 +1598,7 @@ edition's ([Mac design](../mac/DESIGN.md#installer-and-build)).
 - It gets no DLLs of Microsoft's (not released). With `LP_MSCRT=1` or `LP_BUILD_D3DX=1`, `cab.py` reads the cabinets, as
   GNU tar can't.
 - `linux/install/lp_build_linux.py` is in the place of step 6. It has `lp_build.py`'s units and keys, compiled by the
-  player's clang or gcc and linked with the AppImage's `lp-host.o` and C runtime (`lp-crt.o`).
+  player's clang or gcc and linked with the AppImage's `lp-host.o`, which has the C runtime in it.
 - The setup's Settings and switches page writes `learn-play/settings.env` and `options.env`, as the Mac sheet does. On
   Linux `lp_settings.c` also takes four of that edition's sound switches from them (`lp_linux_options_keys`). It reads
   two more of that edition's switches only for the log.

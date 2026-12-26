@@ -7,18 +7,18 @@ they agree on, and installs what it makes.
 
     lp_build_linux.py build WORK --image EXE --dlls DIR --game DIR --py PYTHON --host DIR --tools DIR [--jobs N]
                             [--progress-lines]
-        the game's code image EXE translated, compiled and linked with --host's lp-host.o and lp-crt.o, its C runtime,
-        by its lp-link.sh into WORK/out: rs2014_lp (the program), lp_game.exe (the image it runs), dlls/ (the DLLs it
-        loads, if any). --dlls: Microsoft's DLLs, for a build that translates any (below). --game: the copy of the game
-        files (Bink 2's DLL is read from it). --py: a Python with win-x86/install/requirements.txt's packages. --host:
-        the folder with lp-host.o, lp-crt.o, lp-link.sh and sysroot/ (the
+        the game's code image EXE translated, compiled and linked with --host's lp-host.o (and lp-crt.o, where it has
+        one) by its lp-link.sh into WORK/out: rs2014_lp (the program), lp_game.exe (the image it runs), dlls/ (the
+        DLLs it loads, if any). --dlls: Microsoft's DLLs, for a build that translates any (below). --game: the copy of
+        the game files (Bink 2's DLL is read from it). --py: a Python with win-x86/install/requirements.txt's packages. --host:
+        the folder with lp-host.o, lp-link.sh and sysroot/ (the
         AppImage's usr/lib/rs-rearmed/learn-play, or the repository's build/linux/learn-play), whose parent has the
         libraries the program links with. --tools: where a downloaded compiler is kept (<home>/learn-play/tools).
         Resumable: each translation is keyed by the SHA-256 of its input and of the translator, and one whose key
         matches is not redone. Then the build's intermediates are deleted but WORK/out, the translated libraries and
         what a relink needs (LP_KEEP_BUILD=1 keeps everything). A DLL that the program has something else in the place of
         is not in it (lp_build.NATIVE has them, and the switch for each that puts it in, to compare the two:
-        LP_MSCRT=1 for Microsoft's C runtime, which a build whose --host has no lp-crt.o takes too).
+        LP_MSCRT=1 for Microsoft's C runtime, which a build with LP_BUILD_D3DX=1 takes too: lp_driver.choose_crt).
     lp_build_linux.py relink WORK --host DIR --tools DIR [--progress-lines]
         WORK/out's program linked again from the translated libraries the last build kept, with --host's lp-host.o:
         the link alone, in seconds, whatever compiler or Python the PC has now (any that links; none is downloaded).
@@ -560,12 +560,13 @@ def linux_builder(lp_build):
         def app(self):
             out = os.path.join(self.work, "out")
             os.makedirs(os.path.join(out, "dlls"), exist_ok=True)
-            # the game first, then the C runtime (the AppImage's object, or Microsoft's two), and each other DLL whose
-            # library is there; those are weak in lp_main.c, so named (-u) to be taken from their archives
+            # the game first, then a C runtime that isn't ours (the AppImage's object, or Microsoft's two), and each
+            # other DLL whose library is there; those are weak in lp_main.c, so named (-u) to be taken from their archives
             crt = lp_driver.choose_crt(self.host)
             libs = {n: module_library(self.work, n) for n, _, _ in lp_build.MODULES if not (crt and n in lp_build.CRT)}
             there = [n for n in libs if os.path.isfile(libs[n])]
-            args = [os.path.join(self.work, "game", "obj", "libgame_rc.a")] + ([crt] if crt else []) + \
+            args = [os.path.join(self.work, "game", "obj", "libgame_rc.a")] + \
+                ([crt] if crt and crt != lp_driver.OURS else []) + \
                 [libs[n] for n in there] + ["-Wl,-u,%s_rc32_mod" % n for n in there if n not in lp_build.CRT]
             exe = os.path.join(out, EXE)
             env = dict(os.environ, LP_LIBS=os.path.dirname(os.path.abspath(self.host)))
@@ -655,7 +656,8 @@ class Run:
     def build(self, image, dlls, game, py, jobs=None):
         lpb = self.lp_build
         crt = lp_driver.choose_crt(self.host)
-        self.say("  the C runtime: %s" % ("Wine's (%s)" % crt if crt else "Microsoft's, translated with the game"))
+        self.say("  the C runtime: %s" % ("our own" if crt == lp_driver.OURS else "Wine's (%s)" % crt if crt else
+                                          "Microsoft's, translated with the game"))
         without = lpb.left_out()
         rec = {"image": os.path.abspath(image), "dlls": os.path.abspath(dlls), "game": os.path.abspath(game),
                "py": py, "without": without, "abi": abi_key(lpb, without)}

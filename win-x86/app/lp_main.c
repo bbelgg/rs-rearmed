@@ -3,8 +3,9 @@
 //
 // The images (gen_image_pe.py trees linked into this binary):
 //   msvcr100        the C runtime; also answers the msvcrt.dll imports of d3dx9_42 and D3DCompiler_42
-//   msvcp100        and the C++ one: Wine's two, whose files are in the program (win-x86/crt/wine/lp_crt.c), on Linux;
-//                   Microsoft's, from LP_DLL_DIR, on Apple's systems and in a build set up with LP_MSCRT=1
+//   msvcp100        and the C++ one: on Linux these are ours (win-x86/shims/win32_crtown.c) and no images at all, or
+//                   Wine's two, whose files are in the program (win-x86/crt/wine/lp_crt.c); Microsoft's, from LP_DLL_DIR,
+//                   on Apple's systems and in a build set up with LP_MSCRT=1
 //   d3dx9_42        in a build that has it (the Mac's; Linux's set up with LP_BUILD_D3DX=1), and not mapped where the
 //                   seam's native one serves instead (native_d3dx below)
 //   d3dcompiler_42  with it; rebased to 0x11000000; deferred: d3dx loads it with LoadLibraryA
@@ -27,6 +28,7 @@
 //   LP_LOG_FILES 1: every file the game opens
 //   LP_LOG_TO    append the log (stderr) to this file (an app started with `open` has no terminal)
 //   LP_FRAME_LOG frames longer than this many ms are logged with what happened in them
+//   LP_OWN_CRT   0 or 1: the C runtime by the translated pair or by ours, in a program that has both (own_crt below)
 //   LP_NATIVE_BINK 0: the videos by the translated bink2w32.dll, in a build that has it, not by libRSBink
 //   LP_QOS       0: the default QoS for the game's threads (not user-interactive / -initiated)
 //   RS_LOAD_MODS 0: no mods
@@ -99,6 +101,7 @@
 #include "../../tools/ws7/recomp/app/rc_mods_tell.h"
 #endif
 #include "rsp_layer.h"
+#include "win32_crtown.h"
 #include "win32_native.h"
 #include "win32_shims.h"
 #include "win32_trail.h"
@@ -113,11 +116,12 @@
 // address; for this process that is the 32-bit table.
 rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 
-extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
+// (a program without them runs on our own C runtime)
+extern rc32_module msvcr100_rc32_mod __attribute__((weak)), msvcp100_rc32_mod __attribute__((weak));
 void rs_feed_start(const char *home);  // overrides/mods/feed.c
 void rs_mods_rest(void);  // overrides/mods/mods_shared.c
-// The file of a DLL that the program has in it, and what the log calls the pair: win-x86/crt/wine/lp_crt.c's, linked in with
-// Wine's C runtime. These answer in a program without it, whose C runtime is Microsoft's
+// The file of a DLL that the program has in it, and what the log calls the pair: win-x86/crt/wine/lp_crt.c's, linked in
+// with Wine's C runtime, to compare with. These answer in a program without it, whose translated pair is Microsoft's
 __attribute__((weak)) const unsigned char *lp_crt_file(const char *dll, size_t *n) { return 0; }
 __attribute__((weak)) const char *lp_crt_name(void) { return "Microsoft's, translated"; }
 rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
@@ -621,6 +625,17 @@ static int native_d3dx(void) {
 #endif
 }
 
+// The C runtime: ours (win-x86/shims/win32_crtown.c) where no translated pair is linked in. With one, that is what runs,
+// unless LP_OWN_CRT=1; and always under a translated D3DX, which takes names that the game doesn't and ours hasn't.
+static int own_crt(int d3dx) {
+  const rc32_module *dll = &msvcr100_rc32_mod;
+  const char *e = getenv("LP_OWN_CRT");
+  int asked = e && *e ? *e != '0' : -1;
+  if (!dll && !asked) fprintf(stderr, "lp: LP_OWN_CRT=0: this program has no other C runtime\n");
+  if (dll && asked == 1 && !d3dx) fprintf(stderr, "lp: LP_OWN_CRT=1: not under the translated D3DX\n");
+  return !dll || (asked == 1 && d3dx);
+}
+
 // The videos: the seam's player over libRSBink (win-x86/shims/win32_bink.c), where that library is beside the program, as
 // on Linux; else the game's bink2w32.dll, translated, where the build has it, as on Apple's systems. LP_NATIVE_BINK=0
 // takes the DLL where there are both.
@@ -777,10 +792,12 @@ int main(int argc, char **argv) {
       {&d3dcompiler_42_rc32_mod, "d3dcompiler_42.dll", 1},
       {&bink2w32_rc32_mod, "bink2w32.dll", 0},
   };
-  int d3dx = native_d3dx(), bink = native_bink();
-  fprintf(stderr, "lp: C runtime: %s\n", lp_crt_name());
+  int d3dx = native_d3dx(), bink = native_bink(), ours = own_crt(d3dx);
+  const rc32_module *msvcr100 = ours ? &w32_own_msvcr100 : &msvcr100_rc32_mod;
+  fprintf(stderr, "lp: C runtime: %s\n", ours ? "our own" : lp_crt_name());
   fprintf(stderr, "lp: D3DX: %s\n", d3dx ? "native" : "Microsoft's, translated");
-  for (size_t k = 0; k < sizeof dll / sizeof dll[0]; k++) {
+  if (ours && !w32_crtown_add(0)) return 1;
+  for (size_t k = ours ? 2 : 0; k < sizeof dll / sizeof dll[0]; k++) {
     if (d3dx && !strncmp(dll[k].file, "d3d", 3)) continue;
     if (bink && !strcmp(dll[k].file, "bink2w32.dll")) continue;
     if (!dll[k].m) {
@@ -807,13 +824,13 @@ int main(int argc, char **argv) {
   // native libm for msvcr100's _CIpow & co. (docs/windows/DESIGN.md "Libraries"), before the binding
   fprintf(stderr, "lp: %d native msvcr100 math overrides\n", w32_crtmath_register());
   fprintf(stderr, "lp: %d native msvcr100 memory overrides\n", w32_crtmem_register());
-  fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
-  fprintf(stderr, "lp: %d native msvcr100 string, number and calendar overrides\n", w32_crt_register(&msvcr100_rc32_mod));
+  fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(msvcr100));
+  fprintf(stderr, "lp: %d native msvcr100 string, number and calendar overrides\n", w32_crt_register(msvcr100));
   fprintf(stderr, "lp: %d native msvcr100 heap overrides\n", w32_crtheap_register());
   fprintf(stderr, "lp: %d native msvcr100 exception overrides\n", w32_crteh_register());
-  fprintf(stderr, "lp: %d native msvcr100 start-up overrides\n", w32_crtstart_register(&msvcr100_rc32_mod));
+  fprintf(stderr, "lp: %d native msvcr100 start-up overrides\n", w32_crtstart_register(msvcr100));
   fprintf(stderr, "lp: %d native msvcp100 overrides\n", w32_crtstream_register());
-  fprintf(stderr, "lp: %d native msvcr100 file overrides\n", w32_crtfile_register(&msvcr100_rc32_mod));
+  fprintf(stderr, "lp: %d native msvcr100 file overrides\n", w32_crtfile_register(msvcr100));
 #ifdef __linux__
   log_libraries();
 #endif

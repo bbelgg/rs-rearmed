@@ -125,11 +125,9 @@ system.
   patches (`ffmpeg-bink2.patch`, `ffmpeg-bink2-exact.patch`) in `build/release` and in `linux.txt`, and `publish.sh`
   uploads them with the AppImage. They are the same for arm64. The rest of what the library is built from is the
   repository at the release's tag.
-- **So does Wine's** (not released). Both carry Learn & Play's C runtime, made from Wine's source (`lp-crt.o`), under
-  the LGPL too. `linux.sh` adds `wine-11.0.tar.xz`, `wine-11.0-lp.patch` and `lp-crt.tar.xz` to those files. The last is
-  what `win-x86/crt/wine/make.sh` makes of the first two, in `build/crt`. The build makes it when it isn't there, on an
-  x86-64 PC, and refuses one that isn't the one in `target.toml`. The workflows make it once, in a job of its own, for
-  both AppImages.
+- **Nothing of Wine's goes in.** A developer's AppImage can carry Wine's C runtime for Learn & Play, to compare with
+  this project's own ([its page](../../win-x86/crt/wine/README.md)). `linux.sh` refuses such a one, as the LGPL would
+  ask for Wine's source beside it.
 - It needs x86-64 Linux with podman or docker. A release made on the Mac gets these files from the Release workflow's
   Linux job ([On GitHub](#on-github)), or from a Linux PC at the release commit, copied into `build/release`.
 - `publish.sh` refuses a release without them, or with files other than the ones `linux.txt` lists.

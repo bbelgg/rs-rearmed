@@ -948,8 +948,8 @@ same order. On Linux its self-update replaces the AppImage.
 ## Learn & Play
 
 Learn & Play's game calls nothing of the host. Its imports go to the project's Win32 seam (`win-x86/shims`, 20,500
-lines of C on POSIX). Its C and C++ libraries are translated too: Microsoft's own, or on Linux Wine's (not released,
-[design](../windows/DESIGN.md#libraries)). What it has of macOS:
+lines of C on POSIX). Its C and C++ libraries are Microsoft's, translated too, and on Linux this project's own (not
+released, [design](../windows/DESIGN.md#libraries)). What it has of macOS:
 
 | | Lines | On Linux |
 |---|---|---|

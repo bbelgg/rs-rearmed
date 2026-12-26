@@ -1,8 +1,8 @@
 #!/bin/bash
 # The Linux edition's files of a release: an AppImage for each architecture, built in a container of Ubuntu 22.04
-# (linux/install/container-build.sh) so that it runs there and on every newer system; and the source of the FFmpeg and
-# the Wine in them (libRSBink.so, which plays the games' videos, and lp-crt.o, Learn & Play's C runtime), which the LGPL
-# asks to be offered where they are (THIRD_PARTY_NOTICES.md). It is the same for both, and goes with the x86-64 one.
+# (linux/install/container-build.sh) so that it runs there and on every newer system; and the source of the FFmpeg in
+# them (libRSBink.so, which plays the games' videos), which the LGPL asks to be offered where they are
+# (THIRD_PARTY_NOTICES.md). It is the same for both, and goes with the x86-64 one.
 #   tools/release/linux.sh        on an x86-64 Linux PC with podman or docker; the Release workflow's Linux job runs it
 #   tools/release/linux.sh aarch64    the arm64 AppImage (a beta): on arm64 Linux, or on x86-64 Linux with qemu-user
 #                                 registered for arm64 (emulated, which takes much longer); the Release workflow's
@@ -14,7 +14,6 @@
 # Output, in OUT ($RS_RELEASE_OUT, else build/release under $RS_BUILD_DIR or the repository):
 #   RS_Re-ARMed-<version>-x86_64.AppImage, or -aarch64.AppImage
 #   ffmpeg-<its version>.tar.xz, ffmpeg-bink2.patch, ffmpeg-bink2-exact.patch    (x86_64)
-#   wine-<its version>.tar.xz, wine-<its version>-lp.patch, and lp-crt.tar.xz, which is made of them    (x86_64)
 #   linux.txt, or linux-aarch64.txt    the version, the commit, and each file's name, size and SHA-256, which
 #                                 publish.sh checks it against
 # Run it at the release commit: the AppImage has VERSION and the commit built in.
@@ -44,7 +43,7 @@ aarch64)
 esac
 rel_no_game_run
 [[ -n ${RS_LP_SEED:-} && -s $RS_LP_SEED ]] || rel_die "RS_LP_SEED does not name the seed: a release's AppImage carries it"
-[[ -z ${LP_CRT:-} && ${LP_MSCRT:-} != 1 ]] || rel_die "a release has the C runtime that target.toml names: no LP_CRT, no LP_MSCRT"
+[[ -z ${LP_CRT:-} ]] || rel_die "a release has this project's own C runtime for Learn & Play, not Wine's: no LP_CRT"
 version=$(rel_version)
 if [[ $arch == x86_64 ]]; then
     "$rel_root/linux/install/container-build.sh"
@@ -55,14 +54,8 @@ files=("$built/RS_Re-ARMed-$version-$arch.AppImage")
 if [[ $arch == x86_64 ]]; then
     ffmpeg=$(sed -n 's/^version=//p' "$rel_root/shims/bink/build-ffmpeg.sh")
     files+=("$built/ffmpeg-$ffmpeg.tar.xz" "$built/ffmpeg-bink2.patch" "$built/ffmpeg-bink2-exact.patch")
-    maker=$rel_root/win-x86/crt/wine
-    wine=wine-$(sed -n 's/^version=//p' "$maker/build.sh")
-    source=$rel_root/build/crt/$wine.tar.xz
-    [[ -s $source && $(rel_sha256 "$source") == "$(sed -n 's/^sha256=//p' "$maker/build.sh")" ]] \
-        || rel_die "no $source, Wine's source to go with the AppImage: win-x86/crt/wine/make.sh gets it"
-    files+=("$source" "$maker/$wine-lp.patch" "$rel_root/build/crt/lp-crt.tar.xz")
 fi
-[[ -s $built/AppDir/usr/lib/rs-rearmed/learn-play/lp-crt.o ]] || rel_die "the AppImage has no C runtime for Learn & Play (lp-crt.o)"
+[[ ! -e $built/AppDir/usr/lib/rs-rearmed/learn-play/lp-crt.o ]] || rel_die "the AppImage has Wine's C runtime (lp-crt.o)"
 for f in "${files[@]}"; do [[ -s $f ]] || rel_die "the build made no $f"; done
 seed=$built/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin
 cmp -s "$RS_LP_SEED" "$seed" || rel_die "the AppImage's seed.bin is not $RS_LP_SEED"

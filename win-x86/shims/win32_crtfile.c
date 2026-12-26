@@ -35,6 +35,7 @@
 #include "rc32.h"
 #include "rc_file.h"
 #include "win32_crt.h"
+#include "win32_crtown.h"
 #include "win32_shims.h"
 
 // win32_kfile.c
@@ -514,7 +515,7 @@ static void translated(rc_ctx *c, file_fn *f) { w32_crt_translated(c, &f->f); }
     }                                                                                                             \
     W32_CRT_IN();                                                                                                 \
     if (n_##id(c)) W32_CRT_OUT();                                                                                 \
-    else translated(c, &f_##id);                                                                                  \
+    else w32_crt_leave(c, &f_##id.f);                                                                             \
   }                                                                                                               \
   static int n_##id(rc_ctx *c)
 // the stream of the FILE in argument k, locked, or the CRT's answer
@@ -901,7 +902,7 @@ static void ask(rc_ctx *c, w32_crt_fn *f) {
   }
   W32_CRT_IN();
   if (!f->native(c)) {
-    w32_crt_translated(c, f);
+    w32_crt_leave(c, f);
     return;
   }
   W32_CRT_OUT();
@@ -987,3 +988,128 @@ int w32_crtfile_register(const rc32_module *msvcr100) {
     n += !rc32_override_add("msvcr100.dll", by_name[k]->name, by_name[k]->entry);
   return n;
 }
+
+// --- what these leave to the pair, for our own (win32_crtown.c) -----------------------------------------------------------
+#define BACK w32_own_back
+#define EOF_ 0xffffffffu
+// A FILE that is none, or no text: refused. (Every FILE of our own pair was made here)
+W32_LEFT_REFUSES(fclose, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(fread, W32_EINVAL, 0)
+W32_LEFT_REFUSES(fwrite, W32_EINVAL, 0)
+W32_LEFT_REFUSES(fgetc, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(fputc, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(ungetc, W32_EINVAL, EOF_)
+W32_LEFT(fgets) { BACK(c, A(0) && !A(1) ? 0 : w32_own_refuse(c, "fgets", W32_EINVAL, 0)); }  // (into no room at all: nothing)
+W32_LEFT_REFUSES(fputs, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(puts, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(printf, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(fprintf, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(vfprintf, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(fseek, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(_fseeki64, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(rewind, W32_EINVAL, 0)
+W32_LEFT_REFUSES(ftell, W32_EINVAL, EOF_)
+W32_LEFT(_ftelli64) { c->r[2] = EOF_, BACK(c, w32_own_refuse(c, "_ftelli64", W32_EINVAL, EOF_)); }
+W32_LEFT_REFUSES(fgetpos, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(fsetpos, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(feof, W32_EINVAL, 0)
+W32_LEFT_REFUSES(ferror, W32_EINVAL, 0)
+W32_LEFT(fflush) { BACK(c, A(0) ? w32_own_refuse(c, "fflush", W32_EINVAL, EOF_) : 0); }  // (all of them: there are no more)
+W32_LEFT_REFUSES(setvbuf, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(_lock_file, W32_EINVAL, 0)
+W32_LEFT_REFUSES(_unlock_file, W32_EINVAL, 0)
+W32_LEFT_REFUSES(fgetwc, W32_EINVAL, 0xffff)
+W32_LEFT_REFUSES(fputwc, W32_EINVAL, 0xffff)
+W32_LEFT_REFUSES(ungetwc, W32_EINVAL, 0xffff)
+
+// Opening with a mode that mode_of() doesn't take: blanks in it mean nothing, nor does T (a file that is soon gone); the
+// second of a kind ends it, and N, for other processes, does nothing. Any other letter, an encoding (ccs=) and a file that
+// goes as it is closed (D) are refused: the last two are in Microsoft's, and the game has neither
+static int plain_mode(const char *m, char *o, size_t n) {
+  size_t k = 0;
+  int seen = 0;
+  while (*m == ' ') m++;
+  if (*m != 'r' && *m != 'w' && *m != 'a') return 0;
+  o[k++] = *m++;
+  for (; *m && k < n - 1; m++) {
+    static const char kinds[] = "+bcSTtnR";  // (four pairs, + and T without one)
+    const char *p = strchr(kinds, *m);
+    if (*m == ' ' || *m == 'N') continue;
+    if (!p) return 0;
+    int of = *m == '+' ? 1 : *m == 'T' ? 2 : *m == 'b' || *m == 't' ? 4 : *m == 'c' || *m == 'n' ? 8 : 16;
+    if (seen & of) break;
+    seen |= of;
+    if (*m != 'T') o[k++] = *m;
+  }
+  o[k] = 0;
+  return 1;
+}
+static void opens(rc_ctx *c, const char *name, uint32_t file, uint32_t mode, int wide, int good, uint32_t into, int is_s) {
+  char n[2048], m[64], how[64];
+  uint32_t g = 0;
+  good &= file && mode && (!is_s || into);
+  if (good) {
+    const char *path = wide ? w32_wstr(file, n, sizeof n) : w32_crt_s(file);
+    const char *given = wide ? w32_wstr(mode, how, sizeof how) : w32_crt_s(mode);
+    if (!*path) w32_crt_errno(c, W32_EINVAL);
+    else good = plain_mode(given, m, sizeof m) && open_stream(c, path, m, &g);
+  }
+  if (into) w32_wr32(into, g);
+  if (!good) w32_own_refuse(c, name, W32_EINVAL, 0);
+  BACK(c, !is_s ? g : !good ? W32_EINVAL : g ? 0 : errno_now(c));
+}
+W32_LEFT(fopen) { opens(c, "fopen", A(0), A(1), 0, 1, 0, 0); }
+W32_LEFT(_wfopen) { opens(c, "_wfopen", A(0), A(1), 1, 1, 0, 0); }
+W32_LEFT(_fsopen) { opens(c, "_fsopen", A(0), A(1), 0, shares(A(2)), 0, 0); }
+W32_LEFT(_wfsopen) { opens(c, "_wfsopen", A(0), A(1), 1, shares(A(2)), 0, 0); }
+W32_LEFT(fopen_s) { opens(c, "fopen_s", A(1), A(2), 0, 1, A(0), 1); }
+W32_LEFT(_wfopen_s) { opens(c, "_wfopen_s", A(1), A(2), 1, 1, A(0), 1); }
+
+// The numbers of the standard files, which are the console's: the native functions ask here once they have done their part
+static int std_binary[3];
+W32_LEFT(_fileno) {
+  uint32_t k = (A(0) - iob) / 32;
+  if (A(0) - iob >= 96) BACK(c, w32_own_refuse(c, "_fileno", W32_EINVAL, EOF_));
+  else BACK(c, st[k].used ? k : EOF_);
+}
+W32_LEFT(_setmode) {
+  uint32_t k = A(0), m = A(1);
+  if (m != 0x4000 && m != 0x8000) BACK(c, w32_own_refuse(c, "_setmode", W32_EINVAL, EOF_));
+  else if (k > 2) BACK(c, w32_own_refuse(c, "_setmode", W32_EBADF, EOF_));
+  else BACK(c, __atomic_exchange_n(&std_binary[k], m == 0x8000, __ATOMIC_ACQ_REL) ? 0x8000 : 0x4000);
+}
+W32_LEFT(_fstat64i32) {
+  uint32_t k = A(0), to = A(1);
+  if (!to) return BACK(c, w32_own_refuse(c, "_fstat64i32", W32_EINVAL, EOF_));
+  memset(RC32_H(to), 0, 48);
+  if (k > 2) return BACK(c, w32_own_refuse(c, "_fstat64i32", W32_EBADF, EOF_));
+  uint16_t mode = 020000, links = 1;  // a device
+  w32_wr32(to, k), w32_wr32(to + 16, k);
+  memcpy(RC32_H(to + 6), &mode, 2), memcpy(RC32_H(to + 8), &links, 2);
+  BACK(c, 0);
+}
+W32_LEFT_REFUSES(_stat64i32, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(_stat64, W32_EINVAL, EOF_)
+W32_LEFT_REFUSES(_wstat64, W32_EINVAL, EOF_)
+W32_LEFT(_getcwd) {  // with no buffer: one of the heap, of the size given or as large as it must be
+  char d[1024];
+  if (A(0)) return BACK(c, w32_own_refuse(c, "_getcwd", W32_EINVAL, 0));
+  w32_cwd(d, sizeof d);
+  uint32_t n = (uint32_t)strlen(d) + 1, g = w32_heap_get((int32_t)A(1) > (int32_t)n ? A(1) : n, 0);
+  if (g) memcpy(RC32_H(g), d, n);
+  else w32_crt_errno(c, 12);
+  BACK(c, g);
+}
+// no name: no such file
+W32_LEFT(remove) { w32_crt_errno(c, W32_ENOENT), BACK(c, EOF_); }
+W32_LEFT(_mkdir) { w32_crt_errno(c, W32_ENOENT), BACK(c, EOF_); }
+W32_LEFT(rename) { w32_crt_errno(c, W32_EINVAL), BACK(c, EOF_); }
+
+#define ROW W32_LEFT_ROW
+const w32_own_row w32_own_file[] = {
+    ROW(fclose) ROW(fread) ROW(fwrite) ROW(fgetc) ROW(fputc) ROW(ungetc) ROW(fgets) ROW(fputs) ROW(puts) ROW(printf) ROW(fprintf)
+    ROW(vfprintf) ROW(fseek) ROW(_fseeki64) ROW(rewind) ROW(ftell) ROW(_ftelli64) ROW(fgetpos) ROW(fsetpos) ROW(feof) ROW(ferror)
+    ROW(fflush) ROW(setvbuf) ROW(_lock_file) ROW(_unlock_file) ROW(fgetwc) ROW(fputwc) ROW(ungetwc) ROW(fopen) ROW(_wfopen)
+    ROW(_fsopen) ROW(_wfsopen) ROW(fopen_s) ROW(_wfopen_s) ROW(_fileno) ROW(_setmode) ROW(_fstat64i32) ROW(_stat64i32)
+    ROW(_stat64) ROW(_wstat64) ROW(_getcwd) ROW(remove) ROW(_mkdir) ROW(rename) {0, 0, 0}};
+#undef ROW

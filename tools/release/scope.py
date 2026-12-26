@@ -494,9 +494,11 @@ RULES = {
                             installer=True)
        for d in ("image/", "imports/", "d3dx/")},
     "win-x86/harvest/": NOTHING,
-    # (Wine's C runtime, win-x86/crt/wine/make.sh, which Linux's program is linked with, lp-crt.o; and the probes: Linux's
-    # make check runs the pair's, check-lp-crt)
-    "win-x86/crt/wine/": rule([LINUX], build=[LINUX], run=[LINUX], suites=["lp.crt"]),
+    # (Wine's C runtime, win-x86/crt/wine/make.sh, is in no release: a build has it when asked, LP_CRT, to compare ours
+    # with; and the probes: Linux's make check runs the pair's, check-lp-crt)
+    "win-x86/crt/wine/": rule(suites=["lp.crt"]),
+    "win-x86/crt/wine/build.sh": rule(suites=["lp.crt", "linux"]),
+    "win-x86/crt/wine/lp_crt.c": rule(build=[LINUX], suites=["lp.crt"]),
     "win-x86/crt/tests/": rule(build=[LINUX], suites=["lp.crt"]),
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
     "win-x86/shims/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.shims"]),

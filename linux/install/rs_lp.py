@@ -7,12 +7,12 @@ their PC, as tools/play-native/learn-play.sh does it on the Mac, step for step a
                                          1b. learn-play/game, the copy (clones on btrfs and XFS)
                                          2. Microsoft's DLLs (Steam's Common Redistributables, else Microsoft's, read
                                             by cab.py), for a build that takes any: with LP_MSCRT=1 or
-                                            LP_BUILD_D3DX=1, or from an AppImage without a C runtime
+                                            LP_BUILD_D3DX=1
                                          3. the code image: the exe unpacked with the seed the AppImage carries
                                          4. the build (lp_driver.py: translated, compiled and linked on this PC)
                                          5. the install: learn-play/image, the home as the Mac's
-    rs_install.py run --learn-play       the game (linked again first when the AppImage's lp-host.o or its C runtime,
-                                         lp-crt.o, is another, and the libraries beside it replaced when the AppImage's
+    rs_install.py run --learn-play       the game (linked again first when the AppImage's lp-host.o or its C runtime
+                                         is another, and the libraries beside it replaced when the AppImage's
                                          are others)
 
 What both of this PC's builds need (the build's folder, the install's libraries and what the program was linked with) is
@@ -52,7 +52,7 @@ FOLDER = "learn-play"
 PROGRAM = lp_driver.PROGRAM
 APP_ID = "rs-rearmed-learn-play"  # the window's (SDL_APP_ID), the menu entry's file and StartupWMClass
 HOST_PART = "lp-host.o"  # the program's part the AppImage carries, which the translated game is linked with
-MICROSOFTS = "microsoft"  # what LINKED says of a C runtime that was asked for (LP_MSCRT=1), in lp-crt.o's place
+MICROSOFTS = "microsoft"  # what LINKED says of Microsoft's C runtime (LP_MSCRT=1); lp_driver.OURS: of ours
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD_DIR put it elsewhere (build_dir)
 LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
@@ -480,14 +480,12 @@ def relink_needed(home, host, part=HOST_PART):
 
 
 def crt_wanted(home, host, new=False):
-    """The C runtime Learn & Play's program is to be linked with: the SHA-256 of this build's lp-crt.o, or MICROSOFTS
-    with LP_MSCRT=1. That holds for later starts, until LP_MSCRT=0 or a setup (NEW) without it. None: this build has no
-    lp-crt.o, and Microsoft's is all there is."""
-    part = os.path.join(host, lp_driver.CRT_PART)
-    if not os.path.isfile(part):
-        return None
+    """The C runtime Learn & Play's program is to be linked with: lp_driver.OURS; the SHA-256 of this build's lp-crt.o,
+    where it has one; or MICROSOFTS with LP_MSCRT=1. That holds for later starts, until LP_MSCRT=0 or a setup (NEW)
+    without it."""
     before = not new and linked(home).get("crt") == MICROSOFTS
-    return sha256(part) if lp_driver.choose_crt(host, before) else MICROSOFTS
+    crt = lp_driver.choose_crt(host, before)
+    return crt if crt == lp_driver.OURS else sha256(crt) if crt else MICROSOFTS
 
 
 def libraries_changed(home, host, names=LIBRARIES):

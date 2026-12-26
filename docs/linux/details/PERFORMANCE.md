@@ -1256,8 +1256,7 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
 - **Its first build** took about 40 minutes with gcc on the Bazzite PC in 1.24.0. It takes a quarter of that now (not
   released): 7 minutes in place of 32 to 33 on an i7-7700 ([below](#learn--plays-build)).
   - What each part took there in 1.24.0: D3DCompiler_42 6 minutes, d3dx9_42 3 and bink2w32 1. Native code is in their
-    place now. msvcr100 and msvcp100 took 3.6 more on 2026-12-24, with three jobs. The AppImage has Wine's in their
-    place, translated already.
+    place now. msvcr100 and msvcp100 took 3.6 more on 2026-12-24, with three jobs. In their place is native code too.
 - Its guitar delay in a game is not measured. Its frames, memory and CPU beside the Mac game's are under [Measured
   runs](#measured-runs), with everything below together.
 - **The instructions that do it.** On x86-64 each of the game's SSE instructions ran as four operations in C. Now each
@@ -1344,7 +1343,8 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
     s was the very first run.
   - The longest frame came with any number of songs, as it was the profile being read. The rest comes with a large
     library.
-- **Its C runtime makes no difference to its speed** (not released). The same song was measured with Wine's and with
+- **Its C runtime makes no difference to its speed** (not released). That was measured before its functions were native
+  (it is this project's own now, with no translated code). The same song was measured with Wine's and with
   Microsoft's in turns, three times each: a PC with an Intel Core i7-4790S and its HD Graphics 4600, Ubuntu 24.04,
   800x600, the clock held at 3.2 GHz, 45 seconds in the venue.
   - Both kept 60 pictures a second. 99 of 100 took less than 18.5 ms with Wine's, and 18.2 with Microsoft's.
@@ -1442,8 +1442,8 @@ The setup's own driver, from nothing (2026-12-24 and 25), 1.24.0's and what come
 
 **What made it shorter**, step by step, on the i7-7700 with gcc: [what the game can't
 reach](../../windows/DESIGN.md#what-the-build-leaves-out) is left out; then Crypto++ too, and there is no DLL to
-translate, as three of the five have native code in their place and the AppImage brings the C runtime's two, from Wine,
-translated and compiled; and last, [the short ways](../DESIGN.md#installer-and-build) with that:
+translate, as native code is in the place of all five (at the time of these figures the AppImage brought the C runtime's
+two, translated and compiled); and last, [the short ways](../DESIGN.md#installer-and-build) with that:
 
 | | 1.24.0 | Without the dead code | And without the DLLs | With the short ways: now |
 |---|---|---|---|---|

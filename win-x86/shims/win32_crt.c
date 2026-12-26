@@ -12,8 +12,10 @@
 //   win32_crteh.c    exceptions, setjmp, dynamic_cast (its own switch); win32_crtstream.c is msvcp100's
 //
 // Exceptions, FILE streams and the start-up are in files and under switches of their own (win32_crteh.c, win32_crtfile.c,
-// win32_crtstart.c). What shares state with the CRT stays the CRT's, translated: a locale other than "C", the exit lists,
-// signals, and what those files list. So msvcr100.dll is still translated, and its own code still calls its own functions.
+// win32_crtstart.c). What shares state with the CRT stays the CRT's: a locale other than "C", the exit lists, signals,
+// and what those files list. Where msvcr100.dll is translated that is its own code, which still calls its own functions.
+// In a program without it (Linux's) it is win32_crtown.c's, and "the export" below is that file's: the native function
+// again, or a word in the log and an end where no program is known to ask.
 //
 // The rules are msvcr100's, not C's: each function answers what the export answers, to the bit, and writes the same
 // memory and the same errno (msvcr100's own, per thread, which both sides read). crt_probe checks that over made-up
@@ -30,6 +32,7 @@
 #include "rc32.h"
 #include "rc32_x87.h"
 #include "win32_crt.h"
+#include "win32_crtown.h"
 #include "win32_shims.h"
 
 #define SPECIAL_LOCALE 1
@@ -63,6 +66,13 @@ void w32_crt_translated(rc_ctx *c, w32_crt_fn *f) {
   fn(c);
 }
 
+rc_fn (*w32_crt_left)(const char *name);
+void w32_crt_leave(rc_ctx *c, w32_crt_fn *f) {
+  rc_fn fn = w32_crt_left ? w32_crt_left(f->name) : 0;
+  if (fn) fn(c);
+  else w32_crt_translated(c, f);
+}
+
 // msvcr100's errno is in its per-thread data, which stays where it is as long as the thread runs: its address is asked
 // of the CRT's own _errno once a thread
 static uint32_t errno_at(rc_ctx *c) {
@@ -85,6 +95,7 @@ void w32_crt_errno(rc_ctx *c, int e) {
 // CRT from then on, the formatting's too (win32_crtfmt.c)
 int w32_crt_c_locale(void) { return !(__atomic_load_n(&w32_crt_special, __ATOMIC_RELAXED) & SPECIAL_LOCALE); }
 static void locale_set(int category, const char *name) {
+  if (w32_crt_own) return;  // (which has "C" alone, and says so: setlocale of another answers 0)
   if (!(__atomic_fetch_or(&w32_crt_special, SPECIAL_LOCALE, __ATOMIC_RELAXED) & SPECIAL_LOCALE))
     fprintf(stderr, "lp: setlocale(%d, \"%s\"): msvcr100 works with text in its own code from now on\n", category, name);
 }
@@ -169,6 +180,8 @@ int w32_crt_compare(rc_ctx *c, w32_crt_fn *f, char *why, size_t whyn) {
   for (int k = 0; k < na; p += a[k++].n) memcpy(p, RC32_H(a[k].at), a[k].n);
   uint32_t e0 = ea ? w32_rd32(ea) : 0;
   int r = f->native(c) ? 1 : -1;
+  rc_fn left = r < 0 && w32_crt_left ? w32_crt_left(f->name) : 0;
+  if (left) left(c), r = 1;
   if (r < 0) {
     w32_crt_translated(c, f);
   } else {

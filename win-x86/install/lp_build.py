@@ -525,9 +525,8 @@ MODULES = [
 ]
 
 # The DLLs that this build does without, each with the switch that has it translated and linked in all the same, to
-# compare the two: native code of the program stands in for three (win-x86/shims), and Wine's C runtime, which comes
-# translated and compiled (win-x86/crt/wine), for Microsoft's two. On Linux alone so far: the Mac's build has every DLL
-# until the others have been run there (docs/windows/details/PLAN.md).
+# compare the two: native code of the program stands in for all five (win-x86/shims). On Linux alone so far: the Mac's
+# build has every DLL until the native ones have been run there (docs/windows/details/PLAN.md).
 CRT = ("msvcr100", "msvcp100")
 NATIVE = {"msvcr100": "LP_MSCRT", "msvcp100": "LP_MSCRT", "d3dx9_42": "LP_BUILD_D3DX", "d3dcompiler_42": "LP_BUILD_D3DX",
           "bink2w32": "LP_BUILD_BINK"}

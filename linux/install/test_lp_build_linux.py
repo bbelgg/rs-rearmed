@@ -405,15 +405,18 @@ class TheBuild(WithKit):
                          sorted(n + ".dll" for n, _, _ in self.lpb.MODULES))
         self.assertTrue(all(os.path.isfile(a) for a in rest[:5]))
         self.assertFalse(b.corpus())
-        # Microsoft's two when asked, and from an AppImage that has no C runtime
+        # Microsoft's two when asked, and none from an AppImage that has no lp-crt.o: ours is in lp-host.o
         os.environ["LP_MSCRT"] = "1"
         b.app()
         os.environ.pop("LP_MSCRT")
         os.remove(os.path.join(host, "lp-crt.o"))
         b.app()
-        for cmd, _ in calls[1:]:
-            self.assertEqual(modules(cmd[5:10]), ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32"])
-            self.assertEqual(cmd[10:], named)
+        cmd = calls[1][0]
+        self.assertEqual(modules(cmd[5:10]), ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32"])
+        self.assertEqual(cmd[10:], named)
+        cmd = calls[2][0]
+        self.assertEqual(modules(cmd[5:8]), ["d3dx9_42", "d3dcompiler_42", "bink2w32"])
+        self.assertEqual(cmd[8:], named)
 
     def test_a_dll_with_something_in_its_place_is_left_out_unless_asked_for(self):
         work = os.path.join(self.top, "work")
@@ -598,17 +601,18 @@ class TheRelink(WithKit):
             os.environ.pop("LP_MSCRT", None)  # (each start's own)
             return self.relink()[0]
         self.assertEqual(asked(), 0)
-        with mock.patch.object(lbl.lp_driver, "choose_crt", lambda host: None):  # LP_MSCRT=1, or no lp-crt.o
+        with mock.patch.object(lbl.lp_driver, "choose_crt", lambda host: None):  # LP_MSCRT=1
             self.assertEqual(asked(), lbl.EXIT_REBUILD)
             for n in self.lpb.CRT:
                 write(lbl.module_library(self.work, n))
             self.assertEqual(asked(), 0)
 
     def test_which_c_runtime(self):
-        own, choose = os.path.join(self.host, "lp-crt.o"), lbl.lp_driver.choose_crt
+        own, choose, ours = os.path.join(self.host, "lp-crt.o"), lbl.lp_driver.choose_crt, lbl.lp_driver.OURS
         for asked, before, there, wanted in ((None, False, True, own), ("0", False, True, own), ("1", False, True, None),
-                                             (None, True, True, None), ("0", True, True, own), (None, False, False, None),
-                                             ("0", False, False, None)):
+                                             (None, True, True, None), ("0", True, True, own), (None, False, False, ours),
+                                             ("0", False, False, ours), ("1", False, False, None),
+                                             (None, True, False, None)):
             os.environ.pop("LP_MSCRT", None)
             if asked:
                 os.environ["LP_MSCRT"] = asked
@@ -617,6 +621,9 @@ class TheRelink(WithKit):
             self.assertEqual(choose(self.host, before), wanted, (asked, before, there))
             self.assertEqual(os.environ["LP_MSCRT"], "0" if wanted else "1")
             self.assertEqual(choose(self.host), wanted)  # (settled, for the driver too)
+        os.environ.pop("LP_MSCRT", None)
+        with mock.patch.dict(os.environ, {"LP_BUILD_D3DX": "1"}):  # Microsoft's D3DX takes more names than ours has
+            self.assertEqual(choose(self.host), None)
 
     def test_the_key_leaves_out_the_compiler_and_the_python(self):
         k = lbl.abi_key(self.lpb)

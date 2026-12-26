@@ -132,6 +132,7 @@ class Base(test_rs_install.Base):
         host = argv[argv.index("--host") + 1]
         crt = lp_driver.choose_crt(host)
         write(program, ("program linked with %s and %s" % (read(os.path.join(host, "lp-host.o")),
+                                                          "our runtime" if crt == lp_driver.OURS else
                                                           read(crt) if crt else "Microsoft's")).encode())
         return 0
 
@@ -216,7 +217,7 @@ class Setup(Base):
         # and not the Mac game's, which its own setup adds
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "data", "applications", "rs-rearmed.desktop")))
 
-    def test_microsofts_c_runtime_when_asked_or_when_there_is_no_other(self):
+    def test_microsofts_c_runtime_when_asked(self):
         self.windows_game(self.depot)
         os.environ["LP_MSCRT"] = "1"
         self.setup()
@@ -232,8 +233,8 @@ class Setup(Base):
         os.environ.pop("LP_MSCRT")
         os.remove(self.crt)  # an AppImage made without it
         self.setup()
-        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1 and Microsoft's")
-        self.assertNotIn("crt", rs_lp.linked(self.lp))
+        self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 1 and our runtime")
+        self.assertEqual(rs_lp.linked(self.lp)["crt"], lp_driver.OURS)
 
     def test_microsofts_d3dx_when_asked(self):
         self.windows_game(self.depot)
@@ -694,6 +695,10 @@ class Start(Base):
         self.assertEqual(started(), ("program linked with host 2 and Microsoft's", 4))
         self.assertEqual(started(LP_MSCRT="0"), ("program linked with host 2 and a player's own runtime", 5))
         self.assertEqual(started(), ("program linked with host 2 and a player's own runtime", 5))
+        # an AppImage without that part: ours, which is in lp-host.o
+        os.remove(self.crt)
+        self.assertEqual(started(), ("program linked with host 2 and our runtime", 6))
+        self.assertEqual(started(), ("program linked with host 2 and our runtime", 6))
 
     def test_a_second_start_while_the_program_is_linked_again(self):
         """The first start after an update links the program again before there is a game to be found by its name: a

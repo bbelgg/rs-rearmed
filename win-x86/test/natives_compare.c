@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
+#include "lp_dlls.h"
 #include "rc_abi.h"
 #include "win32_efd.h"
 #include "win32_guestobj.h"
@@ -579,10 +580,6 @@ static void sevenzip_cases(const char *game) {
 }
 
 // --- the start of the program without the game (lp_main.c's) ---------------------------------------------------
-extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
-int w32_crtmath_register(void);
-const unsigned char *lp_crt_file(const char *dll, size_t *n);  // Wine's two are in the program (lp_main.c's weak one: none)
-rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
 static const char *g_game;
 static void *guest(void *p) {
   (void)p;
@@ -605,17 +602,9 @@ int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IOLBF, 0);
   if (rc32_mem_init()) return 2;
   w32_init();
-  static const struct { rc32_module *m; const char *file; } dll[] = {{&msvcr100_rc32_mod, "msvcr100.dll"}, {&msvcp100_rc32_mod, "msvcp100.dll"}};
-  for (size_t k = 0; k < sizeof dll / sizeof *dll; k++) {
-    char path[4096];
-    size_t n;
-    const unsigned char *own = lp_crt_file(dll[k].file, &n);
-    snprintf(path, sizeof path, "%s/%s", own ? "the program's own" : argv[2], dll[k].file);
-    if (!(own ? rc32_image_add_data(dll[k].m, path, own, n) : rc32_image_add(dll[k].m, path)))
-      return fprintf(stderr, "cannot map %s\n", path), 2;
-  }
+  if (!lp_dlls(argv[2])) return 2;
   if (!rc32_image_add(&rc32_mod, argv[1])) return fprintf(stderr, "cannot map %s\n", argv[1]), 2;
-  w32_crtmath_register(), w32_crtmem_register(), w32_crtfmt_register(&msvcr100_rc32_mod);
+  lp_dlls_native();
   if (rc32_images_bind()) return 2;
   pthread_attr_t a;
   pthread_attr_init(&a);

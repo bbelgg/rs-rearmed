@@ -34,7 +34,9 @@ cc=${CC:-cc}
 ${OBJCOPY:-objcopy} --redefine-sym main=lp_program_main "$linux/learn-play/lp-host.o" "$out/host.o"
 mods=
 for m in "$build"/modules/*/obj/libgame_rc.a; do [ ! -f "$m" ] || mods="$mods $m"; done
-[ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || mods="$mods $linux/learn-play/lp-crt.o"  # (else the program's, Wine's)
+# (else its C runtime is in host.o: our own; or beside it, Wine's, in a tree made with LP_CRT)
+[ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || [ ! -f "$linux/learn-play/lp-crt.o" ] ||
+  mods="$mods $linux/learn-play/lp-crt.o"
 all="scene_compare loops_compare spectra_compare json_compare archive_compare effects_compare sound_compare reverb_compare"
 all="$all detect_compare highway_compare things_compare glue_compare detection_compare"
 for p in ${ONLY:-$all}; do

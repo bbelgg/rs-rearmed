@@ -354,6 +354,10 @@ strerror(50) "Unknown error"
 strerror(100) "Unknown error"
 strerror(-1) "Unknown error"
 __sys_nerr 43
+_configthreadlocale(0) 2
+_configthreadlocale(1) 2
+_configthreadlocale(2) 1
+== other locales
 setlocale(LC_ALL, "(no name)") "C"
   localeconv "." "" "" "" 127, 1 bytes at most
   isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
@@ -386,9 +390,6 @@ setlocale(2, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE
 setlocale(3, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE=C;LC_MONETARY=English_United States.1252;LC_NUMERIC=C;LC_TIME=C"
 setlocale(4, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE=C;LC_MONETARY=C;LC_NUMERIC=English_United States.1252;LC_TIME=C"
 setlocale(5, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE=C;LC_MONETARY=C;LC_NUMERIC=C;LC_TIME=English_United States.1252"
-_configthreadlocale(0) 2
-_configthreadlocale(1) 2
-_configthreadlocale(2) 1
 == program
 getenv "C:\Windows" "C:" 0
 __getmainargs 0: 1, "C:\Rocksmith2014\Rocksmith2014.exe", and then 0
@@ -1069,3 +1070,41 @@ eight threads of C++ at once: 0 of 480 answers wrong
 == the end
 a function of the exit list
 _cexit came back
+== other locales, own
+setlocale(LC_ALL, "(no name)") "C"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "C") "C"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "English_United States.1252") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "French") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "nonsense") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, ".1252") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, ".ACP") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "LC_ALL=C") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(1, "English") "none", all "C"
+setlocale(2, "English") "none", all "C"
+setlocale(3, "English") "none", all "C"
+setlocale(4, "English") "none", all "C"
+setlocale(5, "English") "none", all "C"
+== casts that are refused, own
+  "Bad dynamic_cast!" .?AVbad_cast@std@@
+  0
+  "Bad dynamic_cast!" .?AVbad_cast@std@@
+  0

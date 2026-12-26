@@ -35,7 +35,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | The window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE`, and the resolution a resized window asks for. |
 | iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | The part of the iPhone and iPad build that needs no game, for the device and the simulator (below). |
 | CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-times N] [-eh OUT/eh.dll]` | The translated CRT without the game, and every native override against it (below). |
-| CRT pair | `win-x86/crt/tests/pair.py lp-crt.tar.xz OUT`; on Linux `make -C linux check-lp-crt` | (not released) Whether Linux's C runtime, Wine's ([win-x86/crt/wine](../../win-x86/crt/wine/README.md)), answers as Microsoft's does (below). |
+| CRT pair | `win-x86/crt/tests/pair.py --own OUT`, or `pair.py lp-crt.tar.xz OUT` for Wine's; on Linux `make -C linux check-lp-crt` | (not released) Whether Linux's C runtime, this project's own, answers as Microsoft's does (below). |
 | CRT maker | `python3 -m unittest discover -s win-x86/crt/wine -p 'test_*.py'` | (not released) What makes that pair, with no Wine and no compiler: the export lists, and what the translator refuses. |
 | Native D3DX | `test_d3dx`, in the suite of `win-x86/shims/tests` above | Matrices, constant tables, and a compiled effect made by the test: its descriptions, what a pass sets, a preshader, and the file damaged 62,000 ways, under the address sanitizer. |
 | Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
@@ -136,11 +136,15 @@ The rows marked "below" check this:
   - `heap_probe` (linked in, not released) checks the native heap functions with the translated exports: the edges, and
     blocks that one side makes and the other changes and frees, on seven threads at once.
   - `-bench` times them. The probe builds on the Mac, and on x86-64 Linux with clang.
+  - The Mac's and a developer's Linux build have a translated pair, and this probe is for those. What our own pair adds
+    is `pair.py`'s.
   - `-eh` checks C++ throw and catch, unwinding through inner frames, `__except`, and `setjmp` and `longjmp` on that
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
-- **CRT pair.** `pair_probe` runs `msvcr100` and `msvcp100` on the game's Win32 seam, without the game.
-  With the native functions on top, `file_probe` compares the native files with the translated ones over random calls
-  (`FILE_ROUNDS`: how many files each of four threads opens; `FILE_ONE`: one file's calls, each; `FILE_BENCH=1`: times).
+- **CRT pair.** `pair_probe` runs `msvcr100` and `msvcp100` on the game's Win32 seam, without the game: our own pair
+  (`pair.py --own`), which needs nothing but a C compiler; Wine's (`pair.py lp-crt.tar.xz`); or Microsoft's, from a
+  folder put together by hand (`pair.py --pair ms`). With the native functions on top, `file_probe` compares the native
+  files with the translated ones over random calls (`FILE_ROUNDS`: how many files each of four threads opens;
+  `FILE_ONE`: one file's calls, each; `FILE_BENCH=1`: times).
   - It asks for what the game imports: memory, files, texts and locales, start-up, threads, streams. `pair_cases.cpp` adds
     C++ as the game has it: exceptions, `__try`, `setjmp`, run-time types and streams, also on eight threads at once.
     `pair_cases_eh.h` has the harder part of the exceptions and casts, and 13 exceptions that end a program or nearly
@@ -155,8 +159,12 @@ The rows marked "below" check this:
     1,600 threads may leave no more than 64 KB in the heap.
   - The seam must have every import that the pair uses, and a runtime error must get its message box.
   - The C++ cases need clang, `lld-link` and capstone. Without them that half is left out, and the test says so.
-  - `make -C linux check` runs it on `lp-crt.o`, the object that the AppImage carries, where there is a pack:
-    `build/crt/lp-crt.tar.xz`, or `LP_CRT=FILE`.
+  - `left_probe` (linked in, not released) is for what the native functions leave to the pair: `OUT/pair_probe CRT -left
+    [types.txt]`, over Microsoft's. Our own pair is put beside it, under other names, and each of 153,815 calls is made
+    both ways: the result, `errno`, the invalid parameter handler and every byte of the memory. `PAIR_ZONE` is the time
+    zone (UTC). It has passed in five: UTC, Berlin, New York, Kolkata and Lord Howe. `LEFT_SAY=1` prints each call
+    first.
+  - `make -C linux check` runs it on our own pair, and on `lp-crt.o`, Wine's, in a build with `LP_CRT=FILE`.
 - **Native libraries** (`natives_compare`, not released). It has the program's own host part and the player's translated
   game, without the game's start. Each native function and the game's own get the same call on the same memory: the
   answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads or fills lies
@@ -1156,14 +1164,15 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_REARMED=0` | The game's own title logo ([INSTALL.md](details/INSTALL.md#the-title-logo)). |
 | `LP_NATIVE_D3DX=0\|1` | In a program that has Microsoft's D3DX (the Mac's; Linux's, set up with `LP_BUILD_D3DX=1`), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
 | `LP_NATIVE_BINK=0` | In a program that has both (Linux's, set up with `LP_BUILD_BINK=1`): the videos by the translated `bink2w32.dll`, instead of `libRSBink` ([DESIGN.md](DESIGN.md#video-bink)). New, not released. |
-| `LP_MSCRT=1` | Linux's setup and start: Microsoft's C runtime (msvcr100, msvcp100) in the place of Wine's ([DESIGN.md](DESIGN.md#libraries)). A setup with it downloads and translates the two. A start with it links them again, in seconds, where the build has them. Later starts keep them, until `LP_MSCRT=0` or a setup without it. With it, `LP_NATIVE_CRT=check` compares with Microsoft's functions. Else it compares with Wine's, whose `_strnicmp` answers another number of the same sign, so that check then counts differences. The log's `lp: C runtime:` line says which runs. New, not released. |
+| `LP_MSCRT=1` | Linux's setup and start: Microsoft's C runtime (msvcr100, msvcp100), translated, in the place of this project's own ([DESIGN.md](DESIGN.md#libraries)). A setup with it downloads and translates the two. A start with it links them again, in seconds, where the build has them. Later starts keep them, until `LP_MSCRT=0` or a setup without it. The switches of the native functions below are for such a program: without a translated pair they have nothing to turn to, and nothing to compare with. The log's `lp: C runtime:` line says which runs. New, not released. |
+| `LP_OWN_CRT=1` | In a program with a translated pair: this project's own all the same. New, not released. |
 | `LP_NATIVE_MATH=0` | The CRT's math translated, instead of libm, and its `div` and `ldiv`. |
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |
 | `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`, then each function's calls, and `[D differ]` after one that differed). `1` turns them on where they are off, on Apple's systems. |
 | `LP_NATIVE_HEAP=0` | The CRT's `malloc`, `new`, `_aligned_malloc` and their like translated (not released). `=1` turns the native ones on on the Mac, iPhone and iPad. |
 | `LP_NATIVE_EH=0`, `=check` | The CRT's exceptions, `setjmp`, `std::exception` and `dynamic_cast` translated, instead of native (not released). `check` runs its casts and comparisons of types beside the native ones and logs what differs (`lp: LP_NATIVE_EH=check`). `=1` turns the native ones on on the Mac, iPhone and iPad. |
-| `LP_NATIVE_START=0`, `=check`, `=1` | Not released. The CRT's start-up translated, instead of native: its initializers, the environment, the "C" locale, `errno`, `strerror`, locks, `_beginthreadex`, `clock`. `check` asks both where a call can be made twice, and logs what differs (`lp: LP_NATIVE_START=check: `). Beside Wine's runtime that is `strerror`'s words. `1` turns them on where they are off, on Apple's systems. |
+| `LP_NATIVE_START=0`, `=check`, `=1` | Not released. The CRT's start-up translated, instead of native: its initializers, the environment, the "C" locale, `errno`, `strerror`, locks, `_beginthreadex`, `clock`. `check` asks both where a call can be made twice, and logs what differs (`lp: LP_NATIVE_START=check: `). `1` turns them on where they are off, on Apple's systems. |
 | `LP_NATIVE_STREAMS=0`, `=check`, `=1` | msvcp100's streams translated, instead of native (not released). `check` runs both where a call can be made twice, and logs what differs. `=1` turns the native ones on on the Mac, iPhone and iPad. |
 | `LP_NATIVE_FILES=0`, `=check`, `=1` | Not released. The CRT's files (`fopen` to `printf`, `_stat64`, `rename`) translated, instead of native. `check` has the translated ones read every file that is only read as well, and logs what differs (`lp: LP_NATIVE_FILES=check:`). `1` turns them on where they are off, on Apple's systems. |
 | `LP_HEAP=old`, `=new` | 1.24.0's heap under all of the guest's allocations, or the new one (not released). On the Mac, iPhone and iPad `old` is the default. |

@@ -62,6 +62,7 @@ $CC -Wall -O2 -c "$root/win-x86/shims/win32_crtmath.c" -o "$out/obj/win32_crtmat
 for f in win32_crtfmt win32_crt win32_crtstr win32_crtnum win32_crttime win32_crtmisc win32_crtheap win32_heap win32_heap_old; do
   $CC -Wall -O2 -c "$root/win-x86/shims/$f.c" -o "$out/obj/$f.o"
 done
+$CC -Wall -c "$root/win-x86/shims/tests/no_own.c" -o "$out/obj/no_own.o"  # (without our own pair of DLLs)
 $CC -Wall $defs -c "$here/crt_probe.c" -o "$out/obj/crt_probe.o"
 $CC -Wall -c "$here/math_probe.c" -o "$out/obj/math_probe.o"
 $CC -Wall -c "$here/fmt_probe.c" -o "$out/obj/fmt_probe.o"

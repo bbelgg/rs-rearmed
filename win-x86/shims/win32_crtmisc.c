@@ -86,9 +86,8 @@ static int part(int put, uint32_t to, uint32_t room, const char *s, size_t n) {
   }
   return 1;
 }
-static int split(rc_ctx *c, const uint32_t to[4], const uint32_t room[4]) {
-  if (!A(0)) return 0;
-  const char *s = w32_crt_s(A(0)), *dir = s, *name, *dot = 0, *p;
+static int split_at(const char *s, const uint32_t to[4], const uint32_t room[4], int fits) {
+  const char *dir = s, *name, *dot = 0, *p;
   if (*s && s[1] == ':') dir += 2;
   for (p = name = dir; *p; p++) {
     if (*p == '/' || *p == '\\') name = p + 1, dot = 0;
@@ -96,11 +95,16 @@ static int split(rc_ctx *c, const uint32_t to[4], const uint32_t room[4]) {
   }
   if (!dot) dot = p;
   const char *const at[5] = {s, dir, name, dot, p};
-  for (int put = 0; put < 2; put++)
+  for (int put = !fits; put < 2; put++)
     for (int k = 0; k < 4; k++)
       if (!part(put, to[k], room[k], at[k], (size_t)(at[k + 1] - at[k]))) return 0;
-  return w32_crt_i(c, 0);
+  return 1;
 }
+static int split(rc_ctx *c, const uint32_t to[4], const uint32_t room[4]) {
+  return A(0) && split_at(w32_crt_s(A(0)), to, room, 1) && w32_crt_i(c, 0);
+}
+// For our own pair: the parts up to the first that doesn't fit
+void w32_own_split(const char *s, const uint32_t to[4], const uint32_t room[4]) { split_at(s, to, room, 0); }
 static void parts(rc_ctx *c, int sized, uint32_t to[4], uint32_t room[4]) {
   static const uint32_t max[4] = {3, 256, 256, 256};
   for (int k = 0; k < 4; k++) {
@@ -139,7 +143,8 @@ CRT_FN(_controlfp_s, 'i', w_word) {
   if (mask) {  // _PC_64 0, _PC_53 0x10000, _PC_24 0x20000
     if (mask != 0x30000 || (A(1) & mask) == 0x30000) return 0;
     static const uint16_t pc[3] = {0x300, 0x200, 0};
-    cw = (cw & ~0x300u) | pc[(A(1) & mask) >> 16];
+    uint32_t to = pc[(A(1) & mask) >> 16];
+    if ((cw & 0x300) != to) cw = (cw & ~0x340u) | to;  // (0x40 is nothing, and what the CRT writes hasn't it)
   }
   // the exceptions masked: inexact 1, underflow 2, overflow 4, zero divide 8, invalid 0x10, denormal 0x80000
   uint32_t x = (cw >> 5 & 1) | (cw >> 3 & 2) | (cw >> 1 & 4) | (cw << 1 & 8) | (cw << 4 & 0x10) | (cw << 18 & 0x80000);

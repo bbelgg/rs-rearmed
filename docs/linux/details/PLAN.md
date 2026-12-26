@@ -79,10 +79,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   from the source the games' own was made from ([DESIGN.md](../DESIGN.md#libraries)). Every sample compared is each
   game's own ([TESTING.md](../TESTING.md#vorbis)). The sound engine's Kiss FFT is one for both too. Neither has been
   heard yet on an arm64 PC.
-- **Learn & Play without Microsoft's libraries** (not released): its C runtime is Wine's, which the AppImage carries
-  translated and compiled (`lp-crt.o`), and its D3DX is native. So a setup downloads and translates nothing but the game
-  ([design](../../windows/DESIGN.md#libraries)). Whether the packages may carry Wine's code, under the LGPL, is the
-  maintainers' decision ([what is left](../../windows/details/PLAN.md#next-work)).
+- **Learn & Play without Microsoft's libraries** (not released): its C runtime, its D3DX and its videos are native. So a
+  setup downloads and translates nothing but the game ([design](../../windows/DESIGN.md#libraries)), and the AppImage
+  has no other project's C runtime either.
 - **Fixes and mods** (new in 1.23.0).
   - The built-in fixes run whole: hook points, mid points, edit groups.
   - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,
@@ -286,7 +285,7 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **arm64**: Learn & Play is a beta (new in 1.24.0) on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix,
   not tried on other arm64 PCs. Steam under muvm on Fedora Asahi Remix is not checked ([step 6](#6-learn--play)). The
   Mac game is a beta there too, set up and run on the M1 alone ([the steps](#arm64-the-steps)).
-- **Learn & Play's native D3DX, videos and C runtime functions, and Wine's C runtime, on arm64** (new, not released).
+- **Learn & Play's native D3DX, videos and C runtime on arm64** (new, not released).
   They are on there as on x86-64, and no game has been run with them: a song, a Guitarcade game, a lesson's video and the
   credits. With `LP_NATIVE_CRT=check` the log must say `0 differ`. The order in which threads see each other's memory is
   what an emulator doesn't test.

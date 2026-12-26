@@ -4,6 +4,8 @@
   pair.py [--built lp-crt.o] CRT OUT
                                   builds the probe with the pair CRT into OUT, runs it, and compares its lines. --built:
                                   CRT compiled already, with its two files in it (linux/lp/lp.mk): what a game links
+  pair.py --own OUT               the same with this project's own pair (win32_crtown.c), which has no translated code: the
+                                  native functions on top of it say what they say of Microsoft's
   pair.py --record MS.txt WINE.txt [WINE-NATIVE.txt] > pair_answers.txt
 
 CRT is lp-crt.tar.xz (win-x86/crt/wine/make.sh), or a folder laid out as it is inside: msvcr100.dll and msvcp100.dll, and
@@ -14,7 +16,8 @@ pair_answers.txt has what the probe says, recorded once: a line that begins with
 with "wine: " only with Wine's, and the others with both. OUT/said.txt is what it said this time. It runs twice, the
 second time with the native functions on top (said-native.txt), which mustn't change a line, but for those where they
 answer as Microsoft's and Wine's doesn't: "ms, native: " and "wine alone: ", the sections of NATIVE, and with Wine's pair a
-word that then reads as Microsoft's, as a number's digits do. Then once more for a runtime error, which has to get its
+word that then reads as Microsoft's, as a number's digits do. This project's own pair says what Microsoft's says, but for
+the sections "..., own". Then once more for a runtime error, which has to get its
 message box.
 
 The C++ cases need clang, lld-link and a Python with capstone (PY names another), and are left out, with a line that
@@ -48,16 +51,17 @@ SOURCES = [os.path.join(RUNTIME, f + ".c") for f in (
           [os.path.join(SHIMS, "win32_%s.c" % f) for f in (
                "dispatch", "kernel32", "kfile", "ksync", "ntdll", "user32", "misc", "guestobj", "heap", "heap_old", "crtmath",
                "crtfmt", "crtheap", "crt", "crtstr", "crtnum", "crttime", "crtmisc", "crteh", "crtstart",
-               "crtstream", "crtfile")]
+               "crtstream", "crtfile", "crtown", "crtcpp")]
 # the translated C's flags, as in every build of it (gen_image.py, write_ninja): x86's order of memory accesses among them
 TRANSLATED = ["-O2", "-w", "-fPIE", "-fno-strict-aliasing", "-ffp-contract=off", "-DRC_MO_TSO"]
 LIMIT = 300      # seconds that a run may take
-NO_CXX = ("start-up", "heap", "files", "texts", "program", "names of several functions", "the end")    # those without the cases
+NO_CXX = ("start-up", "heap", "files", "texts", "other locales", "program", "names of several functions", "the end")    # those without the cases
 # the sections that the native functions say as Microsoft's pair does, over Wine's too
 NATIVE = ("files", "C++ exceptions", "structured exceptions", "C++ exceptions, more", "casts, more")
 
 # pair_cases_eh.h, ends: how the probe ended, what it said, and what the Windows layer was told
-ABORT = {"ms": (-11, "", ["UnhandledExceptionFilter: exception 0x40000015"]), "wine": (3, "", [])}
+ABORT = {"ms": (-11, "", ["UnhandledExceptionFilter: exception 0x40000015"]), "wine": (3, "", []),
+         "own": (3, "", ["UnhandledExceptionFilter: exception 0x40000015"])}
 ENDS = {1: ABORT, 2: (-6, "", ["unhandled exception 0xe06d7363"]), 3: ABORT, 4: ABORT,
         5: (0, "a jump out of a destructor 11, uncaught 0", []), 6: ABORT, 7: (0, "caught\n  0x2 went on", []),
         8: (0, "the object's end throws\n  no", []), 9: ABORT, 10: ABORT, 11: ABORT, 12: ABORT,
@@ -77,10 +81,12 @@ def run(cmd, **more):
 
 
 def compile_all(cc, jobs):
-    """jobs: (source, object, flags); what is older than its source is compiled."""
+    """jobs: (source, object, flags); what is older than its source is compiled, or, of ours, than any header."""
+    headers = max(os.path.getmtime(h) for d in (SHIMS, RUNTIME, COMPAT) for h in glob.glob(os.path.join(d, "*.h")))
     def one(job):
         src, obj, flags = job
-        if not os.path.exists(obj) or os.path.getmtime(obj) < os.path.getmtime(src):
+        newest = max(os.path.getmtime(src), 0 if flags[:len(TRANSLATED)] == TRANSLATED else headers)
+        if not os.path.exists(obj) or os.path.getmtime(obj) < newest:
             run([*cc, *flags, "-c", src, "-o", obj])
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", "2"))) as pool:
         list(pool.map(one, jobs))
@@ -139,7 +145,7 @@ def build(folder, out, built=None):
     first = [] if MAC else ["-include", os.path.join(COMPAT, "rs_linux.h")]
     dll, why = cases(out)
     modules, jobs = [os.path.abspath(built)] if built else [], []
-    for name in () if built else ("msvcr100", "msvcp100"):
+    for name in () if built or not folder else ("msvcr100", "msvcp100"):
         o, j = module(folder, name)
         modules, jobs = modules + o, jobs + j
     if dll:
@@ -148,7 +154,8 @@ def build(folder, out, built=None):
             modules.append(src[:-2] + ".o")
             jobs.append((src, src[:-2] + ".o", [*TRANSLATED, "-I" + c]))
     own = []
-    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c", "file_probe.c", "start_probe.c", "stream_probe.c")] + \
+    for src in SOURCES + [os.path.join(HERE, f) for f in ("pair_probe.c", "heap_probe.c", "eh_probe.c", "file_probe.c", "start_probe.c", "stream_probe.c",
+                                                          "left_probe.c", "api_probe.c", "fmt_probe.c")] + \
             ([] if MAC else [os.path.join(COMPAT, "compat.c")]):
         own.append(os.path.join(out, "obj", os.path.basename(src)[:-2] + ".o"))
         flags = ["-O1", "-g", "-w", *(first if "compat.c" not in src else [])]
@@ -165,7 +172,7 @@ def answers(pair, native=False):
     """What the pair should say, with the native functions on top or not: {section: lines}."""
     out = {}
     lines = []
-    ours = ("ms: ", "ms, native: ") if pair == "ms" else ("wine: ", "ms, native: " if native else "wine alone: ")
+    ours = ("ms: ", "ms, native: ") if pair in ("ms", "own") else ("wine: ", "ms, native: " if native else "wine alone: ")
     with open(os.path.join(HERE, "pair_answers.txt"), encoding="utf-8") as f:
         for line in f.read().splitlines():
             if line.startswith("#"):
@@ -178,6 +185,9 @@ def answers(pair, native=False):
                 lines = out.setdefault(line, [])
             else:
                 lines.append(line)
+    apart = {k: out.pop(k) for k in list(out) if k.endswith(", own")}
+    if pair == "own":
+        out.update({k[:-5]: v for k, v in apart.items()})
     return out
 
 
@@ -226,6 +236,8 @@ def record(ms, wine, native):
     a, b, n = (open(p, encoding="utf-8").read().splitlines() for p in (ms, wine, native or wine))
     only = [x for x in difflib.ndiff(b, n) if x[:1] in "+-"]    # what the native functions change of Wine's
     more, less = [x[2:] for x in only if x[0] == "+"], [x[2:] for x in only if x[0] == "-"]
+    with open(os.path.join(HERE, "pair_answers.txt"), encoding="utf-8") as f:
+        apart = re.findall(r"^== [^\n]*, own\n(?:(?!== ).*\n)*", f.read(), re.M)
     print("# What pair_probe says, recorded from a copy of Microsoft's pair and from Wine's (pair.py --record): the lines are\n"
           "# this test's own. \"ms: \" and \"wine: \" lines are said with that pair alone; \"wine alone: \" with Wine's without the\n"
           "# native functions, and \"ms, native: \" with Microsoft's, and with Wine's and them.")
@@ -237,6 +249,7 @@ def record(ms, wine, native):
                 print(("ms, native: " if line in more else "ms: ") + line)
             for line in b[b0:b1]:
                 print(("wine alone: " if line in less else "wine: ") + line)
+    print("".join(apart), end="")    # (what our own pair says otherwise is written by hand)
 
 
 def start(cmd, said):
@@ -258,7 +271,8 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--pair", choices=("wine", "ms"), default="wine")
     ap.add_argument("--built", metavar="lp-crt.o")
-    ap.add_argument("crt")
+    ap.add_argument("--own", action="store_true")
+    ap.add_argument("crt", nargs="?")
     ap.add_argument("out")
     ap.add_argument("native", nargs="?")
     args = ap.parse_args()
@@ -266,31 +280,33 @@ def main():
         return record(args.crt, args.out, args.native)
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
-    folder = unpack(args.crt, out)
+    folder = None if args.own else unpack(args.crt, out)
+    if args.own:
+        args.pair = "own"
     probe, dll, why = build(folder, out, args.built)
     if not dll:
         print("the C++ cases were not run: " + why)
     bad, ms = 0, answers("ms")
-    for native in ([], ["-native"]):
+    for native in (["-native"],) if args.own else ([], ["-native"]):
         wanted = {k: v for k, v in answers(args.pair, bool(native)).items() if dll or k[3:] in NO_CXX}
         if native:    # what the native functions make themselves they make as Microsoft's do, over Wine's pair too
             wanted.update({k: ms[k] for k in wanted if k[3:] in NATIVE and k in ms})
         what = "with the native functions" if native else "alone"
-        code, text, log = start([probe, folder, *([dll] if dll else []), *native], os.path.join(out, "said" + "".join(native)))
+        code, text, log = start([probe, folder or "own", *([dll] if dll else []), *native], os.path.join(out, "said" + "".join(native)))
         bad += compare(sections(text), wanted, what, ms if native else None)
         if code:
             bad += 1
             print("%s, it ended with %d:\n%s" % (what, code, "".join(log.splitlines(True)[-20:])))
     # a runtime error: a message box, which the layer puts in the log, and the end
-    code, _, log = start([probe, folder, "-purecall"], os.path.join(out, "purecall"))
+    code, _, log = start([probe, folder or "own", "-purecall"], os.path.join(out, "purecall"))
     if code in (0, 2) or not re.search(r"MessageBox.*R6025", log, re.S):
         bad += 1
         print("a pure virtual call: no message box with R6025, or no end (%d):\n%s" % (code, log[-2000:]))
     # an exception that nothing may take: the end that Microsoft's pair makes of it, native over either pair. (Wine's alone
     # lets some of them go by)
     for k in range(1, 14) if dll else ():
-        for native in ([], ["-native"]):
-            code, text, log = start([probe, folder, dll, "-ends", str(k), *native], os.path.join(out, "ends"))
+        for native in (["-native"],) if args.own else ([], ["-native"]):
+            code, text, log = start([probe, folder or "own", dll, "-ends", str(k), *native], os.path.join(out, "ends"))
             said = (code, text.strip(), re.findall(r"unhandled exception 0x\w+|UnhandledExceptionFilter: exception 0x\w+", log))
             want = ENDS[k] if type(ENDS[k]) is tuple else ENDS[k][args.pair]
             if said != want and (native or args.pair == "ms"):
@@ -298,7 +314,8 @@ def main():
                 print("the end %d, %s: %r, not %r" % (k, "native" if native else "alone", said, want))
     n = sum(len(v) for v in wanted.values())
     print("pair.py: %s" % ("%d parts differ" % bad if bad else "%d lines, twice: as Microsoft's pair, but for what is known" % n
-                           if args.pair == "wine" else "%d lines, twice: as recorded" % n))
+                           if args.pair == "wine" else "%d lines, twice: as recorded" % n if args.pair == "ms" else
+                           "%d lines: as Microsoft's pair" % n))
     sys.exit(1 if bad else 0)
 
 

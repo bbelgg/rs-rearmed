@@ -62,10 +62,6 @@ d3dcompiler_42_sha256 = "6c976311406c23aa71018d274da0ecdef43b6e3a3b0b01e941a5e8e
 d3dcompiler_42_base = 0x11000000
 d3dcompiler_42_rebased_sha256 = "f7b8ea7f447d8cfe279d021a4febba5389a792ca3ee9bba43cd973744d44702c"
 
-# --- The C runtime in the place of Microsoft's msvcr100 and msvcp100, on Linux (not released): Wine's, translated by us.
-# lp-crt.tar.xz, which win-x86/crt/wine/make.sh makes; linux/lp/lp.mk compiles it.
-lp_crt_sha256 = "aa6d3907a8c832b473e09c309136d88c5e869d2815a06f3be8d0ac0e57bb161e"
-
 # --- The build (win-x86/install/lp_build.py), measured on an M2 (8 cores) with the pinned build: what the
 # installer says up front and checks before it starts.
 build_minutes = 25

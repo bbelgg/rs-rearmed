@@ -644,14 +644,11 @@ Being looked into, with no promise of if or when:
   [docs/linux](../../linux/README.md)). This game plays there too (new in 1.24.0), and on arm64 Linux as a beta
   ([Status](#status)). Left on arm64 ([its plan](../../linux/details/PLAN.md#6-learn--play)): speed on a Raspberry Pi 5
   (about 19 frames a second at 1920x1080), Steam on Fedora Asahi Remix, and mods, which need an arm64 build.
-- **Wine's C runtime in place of Microsoft's** (not released). `win-x86/crt/wine` makes `msvcr100` and `msvcp100` from
-  Wine's source, already translated, and `win-x86/crt/tests/pair.py` compares their answers with Microsoft's
-  ([its page](../../../win-x86/crt/wine/README.md)). The Linux AppImages carry them, for x86-64 and arm64. Left:
-  - whether our packages may carry Wine's code, which is under the LGPL: the maintainers' decision. An AppImage without
-    it takes Microsoft's pair by itself;
-  - the Mac, iPhone and iPad keep Microsoft's pair until somebody has played with Wine's there. What that takes: the
-    installer app carries `lp-crt.tar.xz`, `lp_build.py` compiles its C and `lp_crt.c` and links them in the place of
-    the two modules, off until then;
+- **Our own C runtime in place of Microsoft's** (not released). On Linux `msvcr100` and `msvcp100` are native, all 268
+  names that the game takes from them, for x86-64 and arm64 ([DESIGN.md](../DESIGN.md#libraries)). Left:
+  - the Mac, iPhone and iPad keep Microsoft's pair, translated, until somebody has played with ours there. What that
+    takes: a run with `LP_OWN_CRT=1` and `LP_NATIVE_D3DX=1`, which the Mac's program has too; then `lp_build.py` leaves
+    the two modules out, as `NATIVE` has it for Linux;
   - a run on an arm64 Linux PC ([Linux plan](../../linux/details/PLAN.md#status)).
 - **One code base for both games**: what is shared, and what is still written twice, is in the
   [Mac plan](../../mac/details/PLAN.md#next-work).
@@ -678,12 +675,11 @@ Being looked into, with no promise of if or when:
   the network guard in the process.
 - **A 32-bit guest in a reserved 4 GB window.**
 - **Microsoft's DLLs translated, or replaced by the little the game uses of them.** The C and C++ libraries are
-  translated, as the game relies on their data's layout: Microsoft's, or on Linux Wine's, which has the same (not
-  released). There, native overrides are only for functions with plain
-  contracts: the CRT's math, its memory functions and `strchr`, its string formatting, and (not released) its strings,
-  numbers from text, calendar, sorting and paths ([DESIGN.md](../DESIGN.md#libraries)). What shares state inside
-  msvcr100 stays translated. D3DX has a plain contract throughout, and the game uses 12 of its functions. So it is
-  native on Linux (new, not released) ([DESIGN.md](../DESIGN.md#d3dx)).
+  translated on the Mac, as the game relies on their data's layout. There, native overrides are only for functions with
+  plain contracts: the CRT's math, its memory functions and `strchr`, and its string formatting. On Linux native code
+  has the place of both libraries, with the same layouts (not released; [DESIGN.md](../DESIGN.md#libraries)). D3DX has a
+  plain contract throughout, and the game uses 12 of its functions. So it is native on Linux (new, not released)
+  ([DESIGN.md](../DESIGN.md#d3dx)).
 - **Direct3D 9 implemented on `libRSOpenGL`**, so the Metal core and its caches are shared.
 - **Metal only**: every Mac this edition runs on has Metal, so no OpenGL renderer or fallback is planned here.
 - **One pinned Windows build** (depot 221683, manifest 8918188356915973501), downloaded by the Mac Steam client. No

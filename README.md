@@ -302,7 +302,7 @@ More:
 - CaludeZ33, contributor to the multiplayer for up to four players.
 - The Rocksmith modding community.
 - [FFmpeg](https://ffmpeg.org/), for Bink 2 decoding.
-- [Wine](https://www.winehq.org/), for Learn & Play's C runtime on Linux (not released).
+- [Wine](https://www.winehq.org/), whose C runtime Learn & Play's own on Linux is compared with (not released).
 - [Lua](https://www.lua.org/), [libpng](http://www.libpng.org/pub/png/libpng.html) and
   [libjpeg](https://www.ijg.org/). On Linux also [libjpeg-turbo](https://libjpeg-turbo.org/),
   [zlib-ng](https://github.com/zlib-ng/zlib-ng), the [LZMA SDK](https://www.7-zip.org/sdk.html),

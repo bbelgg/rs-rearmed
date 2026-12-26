@@ -7,6 +7,7 @@
 // a function that leaves too many of them fails, as nothing was checked.
 // _time64 and _ftime64 answer with the present: they are compared within a second.
 // -times N: N times as many calls. -bench: ns per call, translated and native.
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -318,7 +319,7 @@ static uint32_t arguments(rc_ctx *c, const char *name, const char *spec, uint32_
     static const uint16_t pc[3] = {0, 0x200, 0x300};
     uint32_t r = rnd(4), m = rnd(3) ? 0x3f : rnd(64), u = rnd(6) ? r : rnd(4), w = rnd(6) ? m : rnd(64);
     c->fpu.cw = (uint16_t)(m | 0x40 | pc[rnd(3)] | rc[r] | (rnd(8) ? 0 : 0x1000));
-    c->mxcsr = w << 7 | u << 13 | (rnd(16) ? 0 : 0x8000) | (rnd(16) ? 0 : 0x40);
+    c->mxcsr = w << 7 | u << 13 | (rnd(16) ? 0 : 0x8000) | (rnd(16) ? 0 : 0x40) | (w32_crt_left ? 0x20 : 0);  // (0: not set)
     fresh(0);
     a[0] = rnd(4) ? buf[0] : 0;
     a[1] = (const uint32_t[]){0, 0x10000, 0x20000, 0x9001f, 0x30000}[rnd(5)];
@@ -342,7 +343,10 @@ static uint32_t arguments(rc_ctx *c, const char *name, const char *spec, uint32_
       case 'f': a[n++] = real_text(b); break;
       case 'e': fresh(b); a[n++] = rnd(3) ? buf[b] : 0; break;
       case 'r': a[n++] = (const uint32_t[]){0, 10, 10, 16, 8, 2, 36, 3}[rnd(8)]; break;
-      case 'c': a[n++] = k < 512 ? (uint32_t)(k - 192) : rnd(384) - 128; break;
+      case 'c': 
+        a[n++] = k < 512 ? (uint32_t)(k - 192) : rnd(384) - 128;
+        if (w32_crt_left && a[n - 1] + 128 > 383) a[n - 1] = 0;  // (no character: what the CRT says is by chance)
+        break;
       case 'C': a[n++] = k < 1024 ? (uint32_t)(k - 512) : rnd(0xffffffffu); break;
       case 'w': a[n++] = k < 512 ? (uint32_t)k : rnd(16) ? rnd(256) | rnd(8) << 29 : rnd(0xffffffffu); break;
       case 'v': a[n++] = rnd(3) ? rnd(0xffffffffu) : rnd(1000) - 500; break;
@@ -373,6 +377,40 @@ static uint32_t arguments(rc_ctx *c, const char *name, const char *spec, uint32_
     }
   }
   return n;
+}
+
+// A text of 20 digits or more within 2^-63 of halfway between two doubles (bits 53) or two floats (24), which the CRT's own
+// error decides; ties of fewer digits are the same in both
+int crt_halfway(const char *t, int bits) {
+  char s[1200];
+  int digits = 0;
+  snprintf(s, sizeof s, "%s", t + strspn(t, " \t\r\n\v\f"));
+  for (char *p = s; *p; p++) {
+    if ((*p | 32) == 'd') *p = 'e';
+    if ((*p | 32) == 'e') break;
+    digits += digits ? *p >= '0' && *p <= '9' : *p >= '1' && *p <= '9';
+  }
+  int e;
+  long double v = roundl(ldexpl(fabsl(frexpl(strtold(s, 0), &e)), 64));  // (64 bits, as the CRT's own; arm64's has 113)
+  uint64_t m = v < 0x1p64L ? (uint64_t)v : 0, half = 1ull << (63 - bits);
+  m &= 2 * half - 1;
+  if (bits == 24 && m == half) return 1;  // (and a float's any)
+  return digits > 19 && m + 1 >= half && m <= half + 1;
+}
+// A qsort that our own pair did (w32_crt_left): equal elements are in an order of its own, which C leaves open. In order, and
+// the same elements as before?
+static int sorted(const uint8_t *before, const uint32_t *a) {
+  uint32_t w = a[2], n = a[1];
+  int stricmp_ = a[3] == rc32_image_export(rc32_image_base("msvcr100.dll"), "_stricmp");
+  const uint8_t *now = RC32_H(a[0]), *was = before + (a[0] - buf[0] + 16);
+  for (uint32_t k = 0; k < n; k++) {
+    const char *e = (const char *)now + k * w;
+    if (k && (stricmp_ ? strcasecmp(e - w, e) : strcmp(e - w, e)) > 0) return 0;
+    int more = 0;
+    for (uint32_t j = 0; j < n; j++) more += !memcmp(e, now + j * w, w) - !memcmp(e, was + j * w, w);
+    if (more) return 0;
+  }
+  return 1;
 }
 
 // the call set up on c as the export is entered: the arguments, the return address below them
@@ -471,14 +509,16 @@ int crt_api_probe(rc_ctx *c, int verbose, int bench, long times) {
       c->fpu.top = 0;
       c->fpu.tag = 0xff;
       char why[200] = "";
-      int r = w32_crt_compare(c, f, why, sizeof why);
+      int r = w32_crt_compare(c, f, why, sizeof why), open = 0;
       if (r < 0) { passed++; continue; }
+      if (!r && w32_crt_left && !strcmp(f->name, "qsort") && sorted(before, a)) r = open = 1;
+      if (!r && w32_crt_left && *fns[j].args == 'f' && crt_halfway((const char *)before + (a[0] - buf[0] + 16), 53)) r = open = 1;
       native++;
       // once more through the export's entry: the return, and every byte of every buffer
       double st = c->fpu.st[c->fpu.top & 7];
       uint32_t eax = (uint32_t)c->r[0];
       memcpy(after, all_bytes(), ALL);
-      if (r && strcmp(f->name, "rand")) {
+      if (r && !open && strcmp(f->name, "rand")) {
         memcpy(all_bytes(), before, ALL);
         c->fpu.cw = cw;
         c->mxcsr = sse;

@@ -973,7 +973,7 @@ appdir: all gl lp $(APP_MAC)
 	strip --strip-debug -o $(APPLIB)/learn-play/lp-host.o $(LPDIR)/lp-host.o
 	install -m 755 lp/lp-link.sh $(APPLIB)/learn-play/
 ifneq ($(LP_CRT),)
-	@# and its C runtime, which is Wine's, with the licences' texts and what says where the source is
+	@# and Wine's C runtime, in a build made with it, with the licences' texts and what says where the source is
 	strip --strip-debug -o $(APPLIB)/learn-play/lp-crt.o $(LP_CRT_O)
 	mkdir -p $(APPSHARE)/wine-c-runtime
 	for f in README.txt COPYING.LIB LICENSE AUTHORS COPYRIGHT.musl; do \

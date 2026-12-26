@@ -1077,6 +1077,31 @@ output's callback and the lean queue in the Mac game; in Learn & Play the game's
   and without.
 - **Not shown**: a real guitar or interface, a whole song, how it sounds to a player.
 
+### Learn & Play: mixing at the last moment
+
+`RS_AUDIO_LAST_MOMENT=1` ([DESIGN.md](../DESIGN.md#audio)), a trial, off, not released. Measured like the trials above,
+on the Bazzite PC in the night to 2026-12-26: the Tone Designer, silent, PipeWire at 128 frames, made-up devices, from
+the game's input to its output. An interface's own delay comes on top.
+
+| Learn & Play, clicks | `LatencyBuffer=2` | `LatencyBuffer=4`, the game's own |
+|---|---|---|
+| As the game has it | 20.6 ms | 25.9 ms |
+| `RS_AUDIO_LAST_MOMENT=1` | 9.9 | 9.9 |
+| The four trials above | 13.8 | |
+| The four and `RS_AUDIO_LAST_MOMENT=1` | 3.1 | |
+
+- **The sound is the same.** The made-up strings came 10.7 ms sooner in each part. What is left of the recording after
+  taking the other from it is 56 dB below the guitar or less.
+- **The game's own latency buffer** (`LatencyBuffer`) makes no difference with it.
+- **How long a piece takes**: in a run of four minutes, through the menus and two minutes of a song with a recorded
+  guitar, 99.97% of 97,260 pieces were there within 0.75 ms of being asked for, of the 2 ms they have. Three came too
+  late, all while the game was starting. The guitar's input was never short.
+- **On a computer that is busy with other work it has gaps.** With builds beside the game, runs of two to three minutes
+  had from 7 to 238 late pieces, most of them in moments in which the whole PC stood still for 20 ms and more. The
+  game's threads had no real-time priority in these runs, as nobody was signed in at the PC.
+- **Not shown**: a real guitar or interface, ALSA and exclusive mode on a card, a whole song, a player's desktop, where
+  the threads are real-time.
+
 ### How it is measured
 
 - **`linux/latency_test.py`** runs a second, windowless copy of the game on a copy of RS Re-ARMed's folder (cloned

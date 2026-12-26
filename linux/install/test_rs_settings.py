@@ -125,7 +125,8 @@ class Page(unittest.TestCase):
         for key in rs_settings.LINUX_NOT_ADVANCED:  # (the Mac's Advanced, which this page shows in the group)
             self.assertTrue(rs_settings.OPTION[key].advanced, key)
         self.assertEqual(len(set(rs_settings.LINUX_ORDER)), len(rs_settings.LINUX_ORDER))
-        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()})
+        alone = {o.key for o in rs_settings.LP_ONLY}
+        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()} | alone)
 
     def test_the_switches_tried_for_delay_or_the_picture_are_in_their_groups(self):
         groups = {g: [o.key for o in rs_settings.in_group(g)] for g in rs_settings.GROUPS}
@@ -250,6 +251,13 @@ class Files(unittest.TestCase):
         self.assertTrue(set(four) <= set(lp))
         self.assertNotIn("RS_WWISE_BLOCK", lp)
 
+    def test_mixing_at_the_last_moment_is_learn_and_plays(self):
+        """Off until it is chosen, and on Learn & Play's page alone: the Mac game has RS_AUDIO_ONE_CALLBACK for it."""
+        self.assertEqual([o.key for o in rs_settings.LP_ONLY], ["RS_AUDIO_LAST_MOMENT"])
+        self.assertNotIn("RS_AUDIO_LAST_MOMENT", [o.key for o in rs_settings.shown()])
+        self.assertIn("RS_AUDIO_LAST_MOMENT", [o.key for o in rs_settings.shown(lp=True)])
+        self.assertEqual(rs_settings.LP_ONLY[0].kind, ("toggle", False))
+
     def test_the_options_file_as_the_launchers_read_it(self):
         self.write("options.env", "# a note\n  RS_STEAM_PERSONA = A Name With Spaces  \nRS_MODS_LOG=yes\nRS_AUDIO_LOG=1\n"
                                   "RS_AUDIO_LOG=0\nRS_FPS=\nRS_UNKNOWN=1\nRS_METAL_HUD=1\n")
@@ -300,7 +308,7 @@ class LearnAndPlay(unittest.TestCase):
         shared = re.findall(r'"([A-Z0-9_]+)"', re.search(r"lp_options_keys\[\] = \{(.*?)\};", src, re.S).group(1))
         own = re.findall(r'"([A-Z0-9_]+)"', re.search(r"#ifdef __linux__\n.*?lp_linux_options_keys\[\] = \{(.*?)\};",
                                                       src, re.S).group(1))
-        linux = {o.key for o in rs_settings.LINUX_ONLY}
+        linux = {o.key for o in rs_settings.LINUX_ONLY + rs_settings.LP_ONLY}
         for o in rs_settings.lp_options():
             self.assertIn(o.key, own if o.key in linux else shared, o.key)
         self.assertEqual(set(own), {o.key for o in rs_settings.lp_options()} & linux)
@@ -349,7 +357,7 @@ class LearnAndPlay(unittest.TestCase):
             if o.key in rs_settings.OPTION:  # (none greyed: all of them work there)
                 self.assertTrue(rs_settings.available(o, True), o.key)
         for key in rs_settings.LP_BRIEF:
-            self.assertIn(key, rs_settings.LP_DETAIL)
+            self.assertIn(key, set(rs_settings.LP_DETAIL) | {o.key for o in rs_settings.LP_ONLY})
         o = rs_settings.OPTION["RS_AUDIO_MIN_QUANTUM"]  # (no effect in exclusive mode, on by default there: said)
         for words in (rs_settings.brief(o, True), rs_settings.detail(o, True)):
             self.assertIn("with Exclusive mode", words)

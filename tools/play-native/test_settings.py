@@ -581,7 +581,8 @@ int main(int argc, char **argv) {
         own = re.findall(r'"([A-Z0-9_]+)"', body)
         self.assertEqual(own, ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
                                "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE",
-                               "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING",
+                               "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM",
+                               "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING",
                                "RS_BUILD_ONLINE"])
         self.assertEqual(set(own) & set(lp_options()), set())
 

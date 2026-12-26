@@ -316,7 +316,17 @@ LINUX_ONLY = (
            "which then builds the game again.",
            toggle(False), STARTUP, True, "yes"),
 )
-ALL_OPTIONS = OPTIONS + LINUX_ONLY
+# And Learn & Play's alone, which its page offers (LP_OFFERED) and the Mac game's doesn't
+LP_ONLY = (
+    Option("RS_AUDIO_LAST_MOMENT", "Guitar delay: mix at the last moment (trial)",
+           "The game keeps finished sound ready for the sound card, about 8 ms of it, and the guitar in it is that old "
+           "when it is heard. On: each piece of sound is mixed only when the sound system asks for it, with the newest "
+           "guitar sound, and nothing is kept ready. The sound itself doesn't change. The game then has about 2 ms to "
+           "mix each piece: if the sound crackles or drops out, switch it off, or set a larger output device buffer. "
+           "Off: as the game has it.",
+           toggle(False), AUDIO, False, "no"),
+)
+ALL_OPTIONS = OPTIONS + LINUX_ONLY + LP_ONLY
 # What the setup reads, not the game: a build made on this PC, Learn & Play's and on arm64 the Mac game's. The Mac game's
 # page on x86-64 leaves them out, as nothing is built there (BUILDS_MAC_GAME).
 BUILD_OPTIONS = ("RS_BUILD_ONLINE",)
@@ -420,8 +430,8 @@ LINUX_ORDER = (
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
     "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
     "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_WWISE_BLOCK", "RS_AUDIO_GUITAR_START",
-    "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT", "RS_AUDIO_USB_STEADY",
-    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
+    "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_RT",
+    "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
@@ -495,6 +505,7 @@ LP_OFFERED = {
     "RS_AUDIO_GUITAR_LIMITERS": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_GUITAR_GATE": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_LAST_LIMITER": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
+    "RS_AUDIO_LAST_MOMENT": "linux/lp/lp_audio.c",  # (and in the engine: win-x86/shims/win32_lastmoment.c)
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
     "RS_NOTE_TIMING": "tools/ws7/recomp/overrides/mods/note_timing.c",
@@ -524,6 +535,7 @@ LP_DETAIL = {
                              "out, choose Off.",
 }
 LP_BRIEF = {
+    "RS_AUDIO_LAST_MOMENT": "Trial: much less guitar delay, with no sound kept ready. Off if it crackles or drops out.",
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
     "RS_AUDIO_ONE_CALLBACK": "Trial: waits for the game's sound when the sound system asks for more. Off if it ticks.",
     "RS_AUDIO_EXCLUSIVE": "Lower delay; other programs can't use the game's sound cards. Default: the game's own, on.",
@@ -712,8 +724,8 @@ def detail(option, lp=False):
 def brief(option, lp=False):
     """An option's or a mod's line on this page (LP: on Learn & Play's). Its detail, where that is another, is behind
     the row's information button."""
-    if lp and option.key in LP_DETAIL:
-        return LP_BRIEF.get(option.key, LP_DETAIL[option.key])
+    if lp and (option.key in LP_DETAIL or option.key in LP_BRIEF):
+        return LP_BRIEF.get(option.key) or LP_DETAIL[option.key]
     return LINUX_BRIEF.get(option.key, detail(option))
 
 

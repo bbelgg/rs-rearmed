@@ -88,6 +88,8 @@ typedef struct {
                           // graphics card has finished
     int stalled;          // the desktop takes no frames: the window can't be seen
     int idle;             // the graphics card had finished every frame when the wait ended
+    uint64_t free_at;     // BEHIND 2: since when it had nothing left to do but the frame handed over last (as seen_at); 0: not known
+    uint64_t queued;      // and how long that frame's drawing had to wait for that, ns; 0: it could begin at once
 } rs_gfx_screen;
 // The wait for the screen: after a present, on its thread, before the game begins its next frame, so that what the game
 // reads then, its keys and its clock, is as new as it can be; and outside any lock of the caller's. Until the frame

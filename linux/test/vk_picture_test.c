@@ -188,7 +188,7 @@ static int pace(void) {
 // As above, with a desktop that shows a frame with the first refresh DESK ms after it is done. The game begins a frame as the
 // last but one is on the screen, or, with a third under way, the one before that.
 typedef struct {
-  int64_t now, usual, card_free, shown[3], begun[3], wait;
+  int64_t now, usual, card_free, shown[3], begun[3], after, seen_at;
   rsl_third_rule rule;
   double fps, delay;
   int changes;
@@ -200,17 +200,23 @@ static void desk_play(desk_game *g, int hz, double cpu, double gpu, double desk,
   g->changes = 0;
   while (g->now < end) {
     int64_t c = (int64_t)(cpu * 1e6 * (1 + rand() % 100 / 1000.0)), k = (int64_t)(gpu * 1e6 * (1 + rand() % 100 / 1000.0));
-    int64_t drawn = g->now + c, done = g->card_free = (drawn > g->card_free ? drawn : g->card_free) + k;
+    int64_t drawn = g->now + c, was_free = g->card_free, done = g->card_free = (drawn > was_free ? drawn : was_free) + k;
     int64_t at = (done + (int64_t)(desk * 1e6) + period - 1) / period * period;
     if (at <= g->shown[0]) at = g->shown[0] + period;
     for (int i = 2; i; i--) g->shown[i] = g->shown[i - 1], g->begun[i] = g->begun[i - 1];
     g->shown[0] = at, g->begun[0] = g->now, delays += (double)(at - g->now) / 1e6, n++;
     int third = g->rule.third, behind = 1 + third;
-    int64_t next = g->shown[behind] > drawn ? g->shown[behind] : drawn, woke = next;
+    int64_t next = g->shown[behind] > drawn ? g->shown[behind] : drawn;
+    if (third) {
+      int64_t came = was_free > drawn ? was_free : drawn;
+      next = rsl_card_start(&g->after, came, came - drawn, next > came ? next : came, period);
+    }
     next = rsl_even_start(&g->usual, g->now, next, period);
     if (ruled) {
-      int64_t delay = g->shown[behind] > drawn ? g->shown[behind] - g->begun[behind] : 0;
-      if (rsl_third_frame(&g->rule, next, period, delay, g->card_free <= woke) != third) g->usual = 0, g->changes++;
+      int64_t came = g->shown[behind] > drawn ? g->shown[behind] : rsl_came_at(g->seen_at, drawn, period);
+      int64_t delay = came > g->begun[behind] ? came - g->begun[behind] : 0;
+      if (g->shown[behind] > drawn) g->seen_at = came;
+      if (rsl_third_frame(&g->rule, next, period, delay) != third) g->usual = g->after = 0, g->changes++;
     }
     g->now = next;
   }
@@ -220,18 +226,20 @@ static int third(void) {
   static const struct {
     int hz;
     double cpu, gpu, desk;
-    int more;  // whether a third helps
+    int more;  // whether a third helps: 1 to the screen's rate, 2 to nearly that
     const char *what;
   } t[] = {{120, 4, 4, 14, 1, "a desktop three refreshes behind"}, {144, 3, 3, 12, 1, "the same at 144 Hz"},
            {60, 8, 5, 25, 1, "a slow one at 60 Hz"},  {120, 4, 4, 3, 0, "a quick desktop"},
-           {120, 4, 9.5, 3, 0, "a card just too slow"}, {120, 3, 9.1, 14, 0, "a card too slow and a desktop behind"},
+           {120, 5, 8.8, 5, 2, "a heavy picture on a quick desktop"}, {120, 6, 7, 5, 1, "a little less heavy"},
+           {120, 4, 9.5, 3, 0, "a card just too slow"}, {120, 3, 9.1, 14, 2, "a card too slow and a desktop behind"},
            {60, 6, 25, 14, 0, "a slow card"}, {120, 14, 4, 14, 0, "a slow processor"}};
   int failed = 0;
   for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
     desk_game a = {.now = 1000000000}, b = a;
     desk_play(&a, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 0, 600), desk_play(&b, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 1, 600);
     int ok = b.delay < a.delay + 250.0 / t[i].hz &&
-             (t[i].more ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < 12 : b.fps > a.fps * 0.99 && b.changes < 12);
+             (t[i].more == 1 ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < 12 :
+              t[i].more ? b.fps > a.fps * 1.15 && b.changes < 12 : b.fps > a.fps * 0.99 && b.changes < 12);
     failed += !ok;
     printf("%s %d Hz, %s: %.1f frames a second, each there after %.1f ms; %.1f and %.1f without the rule; %d changes\n", ok ? "ok  " : "FAIL",
            t[i].hz, t[i].what, b.fps, b.delay, a.fps, a.delay, b.changes);

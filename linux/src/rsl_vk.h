@@ -42,16 +42,21 @@ extern int rsl_vk_most;  // so many finished frames can wait where they come lat
 // the last did (0: none); USUAL, 0 at first: what frames have taken lately. All in ns.
 int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period);
 // Its rule for a third frame under way, alone, for its test: whether the next wait allows one. After each wait: NOW; the time
-// from a frame's beginning to its being on the screen, where the driver told it (0: it didn't); whether the graphics card
-// had nothing left to do as the wait ended. ns.
+// from a frame's beginning to its being on the screen (0: not known). ns.
 typedef struct {
   int64_t last, since, delays;                    // the stretch being measured
-  int frames, known, idle, settling;
+  int frames, known, settling;
   int third, trying, slow;                        // now; just begun, or just ended to see; slow seconds in a row
   int64_t two_delay, next, hold;                  // the delay with two under way; when to look again; for so long after that
   double two_rate;
 } rsl_third_rule;
-int rsl_third_frame(rsl_third_rule *rule, int64_t now, int64_t period, int64_t delay, int idle);
+int rsl_third_frame(rsl_third_rule *rule, int64_t now, int64_t period, int64_t delay);
+// And when a frame begins then, NOW or later: the graphics card was free for the last one at FREE_AT (0: not known), which had
+// waited QUEUED for it. AFTER, 0 at first: how long after that the next begins. ns.
+// When a frame came that was there already as the wait began, at LOOKED, by the last whose coming was seen, at SEEN: with a
+// refresh, and hardly before the last one. 0: not known.
+int64_t rsl_came_at(int64_t seen, int64_t looked, int64_t period);
+int64_t rsl_card_start(int64_t *after, int64_t free_at, int64_t queued, int64_t now, int64_t period);
 void rsl_vk_grade(rs_gfx_context *c);  // a mod's colour grade, where it has changed (picture_grade.c)
 void rsl_vk_save_picture(rs_gfx_context *c, const char *path);  // the frame presented last, as a PPM
 

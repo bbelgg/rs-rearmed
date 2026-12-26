@@ -92,6 +92,7 @@ typedef struct rsm_window {
     int n_pipes;
     uint64_t sent, chain_first;  // frames handed to the desktop; the first of this chain's
     uint64_t seen, seen_at;      // the last known to be shown, and when
+    uint64_t not_yet, not_yet_at;  // the last one looked for that wasn't there, and when
     bool stalled;                // the desktop takes no frames
     uint64_t stalled_at, stalled_on;  // since when, and the frame that didn't come (0: no image was free)
     bool holds;                  // a present waits for the one before it
@@ -509,11 +510,14 @@ static bool wait_shown(rsm_window *w, uint64_t id, uint64_t limit) {
         if (r != VK_TIMEOUT || waited || !limit)
             break;
     }
-    if (r == VK_TIMEOUT)
+    uint64_t t = now_ns();
+    if (r == VK_TIMEOUT) {
+        w->not_yet = id, w->not_yet_at = t;
         return false;
+    }
     result(w, r);
-    if (r >= 0)
-        frame_shown(w, id, waited ? now_ns() : 0);
+    if (r >= 0)  // (or a look a moment ago didn't find it)
+        frame_shown(w, id, waited || (w->not_yet == id && t - w->not_yet_at < MS / 2) ? t : 0);
     return true;
 }
 
@@ -865,13 +869,24 @@ static void ask_job(RSMContext *ctx, void *arg) {
     (void)ctx;
     ask_t *q = arg;
     rsm_window *w = q->w;
-    uint64_t behind = (uint64_t)q->behind;
+    uint64_t behind = (uint64_t)q->behind, free_at = 0, queued = 0;
     pthread_mutex_lock(&w->own);
     bool told = w->told1 || w->told2;
     w->room = behind;
     if (w->chain && !w->stalled && w->sent >= w->chain_first) {
         if (told) {  // (the card first: while it draws, the time is up and nothing is stalled)
-            uint64_t from = now_ns(), id = w->sent > behind ? w->sent - behind : 0, spent;
+            uint64_t from = now_ns(), id = w->sent > behind ? w->sent - behind : 0, spent = 0;
+            // With a third under way, when the card is done with the last but one too: whichever comes first, each is seen
+            // as it does
+            if (behind > 1 && w->sent > w->chain_first + behind) {
+                wait_shown(w, id, 0);
+                while (!card_done(w, w->sent - 1, MS / 4) && (spent = now_ns() - from) < q->limit)
+                    wait_shown(w, id, 0);
+                if (spent < q->limit) {
+                    free_at = now_ns(), queued = free_at - from;
+                    queued = queued > MS / 10 ? queued : 0;  // (a look alone)
+                }
+            }
             if (card_done(w, id, q->limit) && (spent = now_ns() - from) < q->limit &&
                 !wait_shown(w, id, q->limit - spent) && w->mode == VK_PRESENT_MODE_FIFO_KHR)
                 stall(w, id);
@@ -889,7 +904,7 @@ static void ask_job(RSMContext *ctx, void *arg) {
         }
     }
     rs_gfx_screen now = {w->sent, w->seen, w->seen_at, told, w->stalled || !w->chain,
-                         card_done(w, w->submits, 0)};
+                         card_done(w, w->submits, 0), free_at, queued};
     pthread_mutex_unlock(&w->own);
     pthread_mutex_lock(&w->mu);
     w->screen = now;

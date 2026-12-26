@@ -1082,11 +1082,13 @@ it so far.
   - Where more than three frames of a second come late, one more waits, for ten seconds and then longer each time
     (`rsl_more_waits`): one again with low-latency presentation, and two without it, but for Wayland. The log says when.
   - Some desktops need three refreshes of a fast screen to show a frame: KDE Plasma on Wayland at 120 Hz took 25 ms from
-    a frame's beginning. With two frames under way that is 80 a second, and the card is idle meanwhile. So a third may be
-    under way there (`rsl_third_frame`). It is tried after two such seconds, and stays only where it makes frames a
-    tenth more, each on the screen no later than before by more than a quarter of a refresh. Now and then the renderer looks
-    whether two do again. Where it is the card that is behind, a third would only make the notes later, and isn't
-    tried. The log says when three are on their way. Not with low-latency presentation.
+    a frame's beginning. A frame that takes the processor and the card nearly two refreshes together needs three as well
+    (Learn & Play's song on an integrated card at 120 Hz). With two frames under way that is 80 to 90 a second, and the card
+    is idle meanwhile. So a third may be under way there (`rsl_third_frame`). Each begins so that its commands reach the
+    card just before that is done with the last one's, so none waits there (`rsl_card_start`). It is tried after two such
+    seconds, and stays only where it makes frames a tenth more, each on the screen no later than before by more than a
+    quarter of a refresh. Now and then the program looks whether two do again. The log says when three are on their way.
+    Not with low-latency presentation.
   - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one
     another on a 120 Hz screen, and the notes would jerk by that. So a frame begins no sooner after the last one than nine
     tenths of what frames have taken lately (`rsl_even_start`). The card isn't free before that, so no picture is later.
@@ -1101,7 +1103,7 @@ it so far.
 - **Not yet**: HDR.
 
 Its switches: `RS_VK_DEVICE=<part of a card's name>`; `RS_VK_FRAME_LOG=1`, a line a second in the log with the frames and
-how long after its beginning each is on the screen; for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer),
+how long after its beginning each is on the screen, and another with what the rules above go by; for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer),
 `RS_VK_LESS=1` (as a card with the least it needs), `RS_VK_ONE_THREAD=1` (all of it on the game's thread) and
 `RS_VK_POISON=1` (whatever a pass is told to drop is painted) and `RS_VK_READY_FIRST=1` (no draw before all known pipelines
 are made). `RS_METAL_PASS_TIMES=FILE` lists a frame's passes, as on

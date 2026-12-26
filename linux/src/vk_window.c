@@ -137,55 +137,86 @@ int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period
 
 // --- a third frame under way ---
 // Some desktops need three refreshes of a fast screen to show a frame (KDE Plasma at 120 Hz: 25 ms from its beginning).
-// With two under way that is two frames in three refreshes, 80 a second, with the graphics card idle meanwhile. A third
-// fills the gap, and each is on the screen as soon after its beginning as before. Where it is the card that is behind, or
-// the desktop is quick, a third would only wait, and the notes be later by a refresh. So it is tried, and kept only where
-// frames are a tenth more and no later than by a quarter of a refresh:
-//   - after two seconds in a row that miss a twentieth of the refreshes, with the card idle at the end of half the waits;
+// With two under way that is two frames in three refreshes, 80 a second, with the graphics card idle meanwhile. So it is
+// with a frame that takes the processor and the card nearly two refreshes together, on a quick desktop too. A third fills
+// the gap, and each is on the screen as soon after its beginning as before, if it begins as the card can take it up
+// (rsl_card_start). Where a third would only wait, the notes would be later by a refresh. So it is tried, and kept only
+// where frames are a tenth more and no later than by a quarter of a refresh:
+//   - after two seconds in a row that miss a twentieth of the refreshes;
 //   - what a try has shown holds for ten seconds, then three times as long each time, up to ten minutes. Then it is
-//     tried again, or, with a third under way, whether two do now.
+//     tried again, with two first where a third is under way.
 #define SEC INT64_C(1000000000)
-int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t delay, int idle) {
+int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t delay) {
   int64_t frame = r->last ? now - r->last : 0;
   if (!r->hold) r->hold = 10 * SEC;
   r->last = now;
   // (a load, a window no one saw: the second begins anew)
   if (period <= 0 || frame <= 0 || (frame > period * 7 / 2 && frame > SEC * 6 / 100)) {
-    r->since = now, r->delays = 0, r->frames = r->known = r->idle = r->slow = 0;
+    r->since = now, r->delays = 0, r->frames = r->known = r->slow = 0;
     return r->third;
   }
   if (!r->since) r->since = now - frame;
   if (r->settling) {  // (the frames under way as it began, or ended)
     if (now - r->since < SEC / 4) return r->third;
-    r->settling = 0, r->since = now, r->delays = 0, r->frames = r->known = r->idle = 0;
+    r->settling = 0, r->since = now, r->delays = 0, r->frames = r->known = 0;
     return r->third;
   }
-  r->frames++, r->idle += idle != 0;
+  r->frames++;
   if (delay > 0) r->known++, r->delays += delay;
   if (now - r->since < SEC) return r->third;
   double rate = (double)r->frames / (double)(now - r->since);  // (a ns)
   int64_t mean = r->known * 2 >= r->frames ? r->delays / r->known : 0;
-  int misses = rate * (double)period < 0.95, waits = r->idle * 2 >= r->frames;
-  r->since = now, r->delays = 0, r->frames = r->known = r->idle = 0;
+  int misses = rate * (double)period < 0.95 && mean;
+  r->since = now, r->delays = 0, r->frames = r->known = 0;
   int was = r->third;
-  if (r->trying) {
-    r->trying = 0;
-    if (r->third) r->third = mean && mean <= r->two_delay + period / 4 && rate >= r->two_rate * 1.1;
-    else r->third = misses && waits;
-    if (r->third || misses) r->next = now + r->hold, r->hold = r->hold * 3 > 600 * SEC ? 600 * SEC : r->hold * 3;
-    else r->hold = 10 * SEC;  // (two do again)
-    r->slow = 0;
+  if (r->trying && r->third) {
+    r->trying = 0, r->slow = 0;
+    r->third = mean && mean <= r->two_delay + period / 4 && rate >= r->two_rate * 1.1;
+    r->next = now + r->hold, r->hold = r->hold * 3 > 600 * SEC ? 600 * SEC : r->hold * 3;
   } else if (r->third) {
     if (now >= r->next) r->third = 0, r->trying = 1;
-  } else if (misses && waits && mean) {
-    if (++r->slow >= 2 && now >= r->next) {
+  } else if (misses) {
+    if (++r->slow >= 2 - r->trying && now >= r->next)
       r->third = r->trying = 1, r->two_rate = rate, r->two_delay = mean, r->slow = 0;
-    }
   } else {
+    if (r->trying) r->trying = 0, r->hold = 10 * SEC;  // (two do again)
     r->slow = 0;
   }
   r->settling = r->third != was;
   return r->third;
+}
+// The frames that came before anyone looked are the ones that came soon: without them the mean would be too long.
+int64_t rsl_came_at(int64_t seen, int64_t looked, int64_t period) {
+  if (!seen || period <= 0 || looked < seen || looked - seen > SEC) return 0;
+  return looked - (looked - seen) % period;
+}
+// With a third under way the last frame but one being on the screen says nothing of the card. Were a frame begun as soon as
+// it may be, its commands would wait for the card, and its notes be later by that. So it begins so long after the card came
+// to the last one that its own commands reach the card just before that is done: what the drawing takes longer than the
+// processor's part. That is found by the frames: a little longer where one had to wait, shorter where the card stood idle.
+int64_t rsl_card_start(int64_t *after, int64_t free_at, int64_t queued, int64_t now, int64_t period) {
+  if (!free_at || period <= 0) return now;
+  *after += queued ? (queued - period / 16) / 4 : -period / 32;
+  *after = *after < 0 ? 0 : *after > period * 2 ? period * 2 : *after;
+  return free_at + *after > now ? free_at + *after : now;
+}
+
+// RS_VK_FRAME_LOG=1: what the rules above go by, a line a second
+static void rules_log(const rsl_third_rule *r, int64_t now, int64_t delay, int idle, int64_t after) {
+  static int on = -1, frames, known, idles;
+  static int64_t since, delays;
+  if (on < 0) {
+    const char *e = getenv("RS_VK_FRAME_LOG");
+    on = e && *e && *e != '0';
+  }
+  if (!on) return;
+  if (!since) since = now;
+  frames++, idles += idle, known += delay > 0, delays += delay > 0 ? delay : 0;
+  if (now - since < SEC) return;
+  fprintf(stderr, "%s %.1f frames a second, %d under way%s; on the screen %.1f ms after they begin (%d of %d seen), begun %.1f ms "
+          "after the card is free; the card idle at the end of %d waits\n", rsl_sdl_tag, frames * 1e9 / (double)(now - since),
+          2 + r->third, r->trying ? ", to see" : "", known ? (double)delays / known / 1e6 : 0, known, frames, (double)after / 1e6, idles);
+  since = now, delays = 0, frames = known = idles = 0;
 }
 
 // --- the wait ---
@@ -204,6 +235,7 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
   static int64_t began[8];  // when each frame did, by its number
   static uint64_t seen;
   static int third_said;
+  static int64_t after, seen_at;
   int64_t drawn = (int64_t)SDL_GetTicksNS(), period = (int64_t)period_ns;
   if (period != period_before) {  // (another screen, or this one at another rate: the frames are measured anew)
     period_before = period;
@@ -227,9 +259,11 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
   rs_gfx_screen s;
   int64_t limit = period * 6 > 100000000 ? period * 6 : 100000000;
   rsl_gfx.wait(c, waiting + spare, (uint64_t)limit, &s);
-  int64_t now = (int64_t)SDL_GetTicksNS();
+  int64_t now = (int64_t)SDL_GetTicksNS(), off = clock_now() - now;
   if (!s.stalled && !fast && asked) {  // (with low latency one is on its way at a time)
-    int64_t at = rsl_even_start(&usual, last, now, period);
+    int64_t at = now;
+    if (spare) at = rsl_card_start(&after, s.free_at ? (int64_t)s.free_at - off : 0, (int64_t)s.queued, now, period);
+    at = rsl_even_start(&usual, last, at, period);
     if (at > now) {
       SDL_DelayPrecise((Uint64)(at - now));
       now = (int64_t)SDL_GetTicksNS();
@@ -247,13 +281,17 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
     rule.last = usual = third.last = 0;  // (a window no one sees: no frame of the rules')
   } else {
     if (asked && s.told && !rule.more) {
-      int64_t delay = s.seen > seen && s.seen_at ? (int64_t)s.seen_at - began[s.seen % 8] : 0;
-      rsl_third_frame(&third, now, period, delay, s.idle);
-      if (third.third != spare) usual = 0;  // (the frames begin at another pace from here)
+      int64_t at = (int64_t)s.seen_at, delay = 0;
+      if (at) seen_at = at;
+      else at = rsl_came_at(seen_at, drawn + off, period);
+      if (s.seen > seen && began[s.seen % 8] && at > began[s.seen % 8]) delay = at - began[s.seen % 8];
+      rsl_third_frame(&third, now, period, delay);
+      rules_log(&third, now, delay, s.idle, spare ? after : 0);
+      if (third.third != spare) usual = after = 0;  // (the frames begin at another pace from here)
       if (third.trying == 0 && third.third != third_said) {
         third_said = third.third;
         fprintf(stderr, "%s %s\n", rsl_sdl_tag,
-                third.third ? "the desktop takes longer than two refreshes to show a frame: "
+                third.third ? "a frame takes longer than two refreshes to be on the screen: "
                               "three are on their way from here"
                             : "two frames are on their way to the screen again");
       }

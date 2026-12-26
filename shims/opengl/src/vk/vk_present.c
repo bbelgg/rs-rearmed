@@ -10,7 +10,8 @@
 //
 // The wait for the screen (rsmtl_gfx_wait) is a job as well, and the game's thread waits for its answer. With vertical
 // sync, and where the driver tells when a frame is on the screen (VK_KHR_present_wait or its second version), two frames
-// at most are on their way there: one that waits for the screen, and the one just made. When the one before those has not
+// at most are on their way there: one that waits for the screen, and the one just made; three, where the program's last
+// wait asked for no more than that (BEHIND 2). When the one before those has not
 // come, the desktop takes none: that wait has a limit, and after it frames are dropped until it has been shown
 // (rs_gfx_screen::stalled). On Wayland without its fifo protocol a present itself waits for the one before it, and behind
 // a window no one sees for good. A present made while the last frame is still on its way shows that (present_holds, for
@@ -71,6 +72,7 @@ typedef struct rsm_window {
     image_t img[IMAGES];
     uint32_t n_img;
     int asked_w, asked_h, asked_vsync;  // what the chain was made for
+    uint64_t room;                      // frames that may be on their way as another goes to the desktop: 1, or 2
     bool stale, failed;                 // to be made again; it couldn't be, and the log says so
     uint64_t made, remake;              // when it was made; not again before
     bool told1, told2;                  // the driver tells when a frame is on the screen: which of its ways
@@ -363,10 +365,11 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
         *why = "the window's pictures can't be drawn into";
         return false;
     }
-    // One on the screen, one on its way there, one being drawn
-    uint32_t n = c.minImageCount > 3 ? c.minImageCount : 3;
-    n = c.maxImageCount && n > c.maxImageCount ? c.maxImageCount : n;
+    // One on the screen, one on its way there, one being drawn; and where the driver tells when a frame is on the screen,
+    // one for a third under way. (Where it doesn't, the wait is for a free image, and one more would be one more frame.)
     bool tells2 = surface_tells(w->surface);
+    uint32_t want = tells2 || host.wait ? 4 : 3, n = c.minImageCount > want ? c.minImageCount : want;
+    n = c.maxImageCount && n > c.maxImageCount ? c.maxImageCount : n;
     static const VkCompositeAlphaFlagBitsKHR alphas[] = {
         VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
         VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR};
@@ -780,8 +783,8 @@ static void show_frame(rsm_window *w, const frame_t *f) {
     }
     bool sync = w->mode == VK_PRESENT_MODE_FIFO_KHR, told = w->told1 || w->told2;
     bool look = false;
-    if (sync && told) {  // the last frame but one has to be on the screen, or the last
-        uint64_t before = w->sent && !w->holds ? w->sent - 1 : w->sent;
+    if (sync && told) {  // the last frame but one has to be on the screen (with room for two the one before), or the last
+        uint64_t room = w->holds ? 0 : w->room > 1 ? 2 : 1, before = w->sent > room ? w->sent - room : 0;
         // (or the one whose wait ran out, with low latency the last: the next present may wait for that one for good)
         before = w->stalled && w->stalled_on > before ? w->stalled_on : before;
         card_wait(w, before);  // (a slow card is no desktop that takes no frames)
@@ -865,6 +868,7 @@ static void ask_job(RSMContext *ctx, void *arg) {
     uint64_t behind = (uint64_t)q->behind;
     pthread_mutex_lock(&w->own);
     bool told = w->told1 || w->told2;
+    w->room = behind;
     if (w->chain && !w->stalled && w->sent >= w->chain_first) {
         if (told) {  // (the card first: while it draws, the time is up and nothing is stalled)
             uint64_t from = now_ns(), id = w->sent > behind ? w->sent - behind : 0, spent;
@@ -884,7 +888,8 @@ static void ask_job(RSMContext *ctx, void *arg) {
             }
         }
     }
-    rs_gfx_screen now = {w->sent, w->seen, w->seen_at, told, w->stalled || !w->chain};
+    rs_gfx_screen now = {w->sent, w->seen, w->seen_at, told, w->stalled || !w->chain,
+                         card_done(w, w->submits, 0)};
     pthread_mutex_unlock(&w->own);
     pthread_mutex_lock(&w->mu);
     w->screen = now;

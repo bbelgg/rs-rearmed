@@ -206,6 +206,10 @@ if [ $# = 0 ]; then
   # buffer in a window of another size, each against what the OpenGL shell makes of the same picture
   p=$out/vk_picture_test
   run "frames that take longer than a refresh begin evenly" " 0 failed" A=1 -- "$p" pace
+  run "a third frame under way, by the rule" " 0 failed" A=1 -- "$p" third
+  # (a desktop that takes three refreshes to show a frame, and one that takes two)
+  run "a third frame under way, for a slow desktop" "three are on their way" "${win[@]}" "${bad_driver[@]}" RS_POOR_SCREEN=0-0 RS_POOR_DESK=120,18 -- "$p" desk 120 112 124
+  never="on their way" run "and none for a quick one" " 0 failed" "${win[@]}" "${bad_driver[@]}" RS_POOR_SCREEN=0-0 RS_POOR_DESK=120,5 -- "$p" desk 120 112 124
   run "a screen that gets another refresh rate" " 0 failed" A=1 -- "$p" rate
   while read -r name most share env args; do
     env=${env//,/ }

@@ -1081,6 +1081,12 @@ it so far.
     processor and the graphics card have one refresh together then.
   - Where more than three frames of a second come late, one more waits, for ten seconds and then longer each time
     (`rsl_more_waits`): one again with low-latency presentation, and two without it, but for Wayland. The log says when.
+  - Some desktops need three refreshes of a fast screen to show a frame: KDE Plasma on Wayland at 120 Hz took 25 ms from
+    a frame's beginning. With two frames under way that is 80 a second, and the card is idle meanwhile. So a third may be
+    under way there (`rsl_third_frame`). It is tried after two such seconds, and stays only where it makes frames a
+    tenth more, each on the screen no later than before by more than a quarter of a refresh. Now and then the renderer looks
+    whether two do again. Where it is the card that is behind, a third would only make the notes later, and isn't
+    tried. The log says when three are on their way. Not with low-latency presentation.
   - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one
     another on a 120 Hz screen, and the notes would jerk by that. So a frame begins no sooner after the last one than nine
     tenths of what frames have taken lately (`rsl_even_start`). The card isn't free before that, so no picture is later.

@@ -37,9 +37,21 @@ void rsl_vk_gone(void);  // the display is gone from under the window: nothing m
 // late as it can. 1 when the screen gave the pace; 0 when it doesn't (the window can't be seen, no display): the caller's
 // clock has to.
 int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns);
+extern int rsl_vk_most;  // so many finished frames can wait where they come late (0: by the window system; its test sets it)
 // Its rule for frames that take longer than a refresh, alone, for its test: when the next one begins, NOW or later. LAST: when
 // the last did (0: none); USUAL, 0 at first: what frames have taken lately. All in ns.
 int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period);
+// Its rule for a third frame under way, alone, for its test: whether the next wait allows one. After each wait: NOW; the time
+// from a frame's beginning to its being on the screen, where the driver told it (0: it didn't); whether the graphics card
+// had nothing left to do as the wait ended. ns.
+typedef struct {
+  int64_t last, since, delays;                    // the stretch being measured
+  int frames, known, idle, settling;
+  int third, trying, slow;                        // now; just begun, or just ended to see; slow seconds in a row
+  int64_t two_delay, next, hold;                  // the delay with two under way; when to look again; for so long after that
+  double two_rate;
+} rsl_third_rule;
+int rsl_third_frame(rsl_third_rule *rule, int64_t now, int64_t period, int64_t delay, int idle);
 void rsl_vk_grade(rs_gfx_context *c);  // a mod's colour grade, where it has changed (picture_grade.c)
 void rsl_vk_save_picture(rs_gfx_context *c, const char *path);  // the frame presented last, as a PPM
 

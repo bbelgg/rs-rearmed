@@ -87,6 +87,7 @@ typedef struct {
     int told;             // the driver tells when a frame is on the screen (VK_KHR_present_wait); else SEEN is what the
                           // graphics card has finished
     int stalled;          // the desktop takes no frames: the window can't be seen
+    int idle;             // the graphics card had finished every frame when the wait ended
 } rs_gfx_screen;
 // The wait for the screen: after a present, on its thread, before the game begins its next frame, so that what the game
 // reads then, its keys and its clock, is as new as it can be; and outside any lock of the caller's. Until the frame

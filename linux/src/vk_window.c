@@ -8,8 +8,9 @@
 // With low-latency presentation (RS_METAL_DRAWABLES=2) none waits, as with the Mac's two drawables: the game begins a frame
 // as the last one is on the screen, and each is there a refresh sooner. The processor and the graphics card have that one
 // refresh together then. A PC that can't keep to either gets its queue back: where frames come late one picture more waits
-// for a while (rsl_more_waits, the rule OpenGL's frames have too: frame_wait.c). And where frames take longer than a refresh, they are kept from beginning in pairs
-// (rsl_even_start).
+// for a while (rsl_more_waits, the rule OpenGL's frames have too: frame_wait.c). Where it is the desktop that is behind,
+// a third frame may be under way (rsl_third_frame). And where frames take longer than a refresh, they are kept from
+// beginning in pairs (rsl_even_start).
 #include "rsl_vk.h"
 
 #include <SDL3/SDL_vulkan.h>
@@ -17,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "rsl.h"
 #include "rsl_sdl.h"
@@ -133,33 +135,98 @@ int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period
   return at;
 }
 
+// --- a third frame under way ---
+// Some desktops need three refreshes of a fast screen to show a frame (KDE Plasma at 120 Hz: 25 ms from its beginning).
+// With two under way that is two frames in three refreshes, 80 a second, with the graphics card idle meanwhile. A third
+// fills the gap, and each is on the screen as soon after its beginning as before. Where it is the card that is behind, or
+// the desktop is quick, a third would only wait, and the notes be later by a refresh. So it is tried, and kept only where
+// frames are a tenth more and no later than by a quarter of a refresh:
+//   - after two seconds in a row that miss a twentieth of the refreshes, with the card idle at the end of half the waits;
+//   - what a try has shown holds for ten seconds, then three times as long each time, up to ten minutes. Then it is
+//     tried again, or, with a third under way, whether two do now.
+#define SEC INT64_C(1000000000)
+int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t delay, int idle) {
+  int64_t frame = r->last ? now - r->last : 0;
+  if (!r->hold) r->hold = 10 * SEC;
+  r->last = now;
+  // (a load, a window no one saw: the second begins anew)
+  if (period <= 0 || frame <= 0 || (frame > period * 7 / 2 && frame > SEC * 6 / 100)) {
+    r->since = now, r->delays = 0, r->frames = r->known = r->idle = r->slow = 0;
+    return r->third;
+  }
+  if (!r->since) r->since = now - frame;
+  if (r->settling) {  // (the frames under way as it began, or ended)
+    if (now - r->since < SEC / 4) return r->third;
+    r->settling = 0, r->since = now, r->delays = 0, r->frames = r->known = r->idle = 0;
+    return r->third;
+  }
+  r->frames++, r->idle += idle != 0;
+  if (delay > 0) r->known++, r->delays += delay;
+  if (now - r->since < SEC) return r->third;
+  double rate = (double)r->frames / (double)(now - r->since);  // (a ns)
+  int64_t mean = r->known * 2 >= r->frames ? r->delays / r->known : 0;
+  int misses = rate * (double)period < 0.95, waits = r->idle * 2 >= r->frames;
+  r->since = now, r->delays = 0, r->frames = r->known = r->idle = 0;
+  int was = r->third;
+  if (r->trying) {
+    r->trying = 0;
+    if (r->third) r->third = mean && mean <= r->two_delay + period / 4 && rate >= r->two_rate * 1.1;
+    else r->third = misses && waits;
+    if (r->third || misses) r->next = now + r->hold, r->hold = r->hold * 3 > 600 * SEC ? 600 * SEC : r->hold * 3;
+    else r->hold = 10 * SEC;  // (two do again)
+    r->slow = 0;
+  } else if (r->third) {
+    if (now >= r->next) r->third = 0, r->trying = 1;
+  } else if (misses && waits && mean) {
+    if (++r->slow >= 2 && now >= r->next) {
+      r->third = r->trying = 1, r->two_rate = rate, r->two_delay = mean, r->slow = 0;
+    }
+  } else {
+    r->slow = 0;
+  }
+  r->settling = r->third != was;
+  return r->third;
+}
+
 // --- the wait ---
+static int64_t clock_now(void) {  // (the renderer's clock, seen_at's; SDL's begins with the program)
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * SEC + t.tv_nsec;
+}
+int rsl_vk_most;  // one on Wayland, as with OpenGL there (SDL's swap has one wait)
 int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
   static rsl_queue_rule rule;
-  static int most;  // so many can wait: one on Wayland, as with OpenGL there (SDL's swap has one wait)
   static int64_t begun, last;  // the game's frame began, and the one before was over: the end of the last call
   static int quick, fast;
   static int64_t usual, period_before;
+  static rsl_third_rule third;
+  static int64_t began[8];  // when each frame did, by its number
+  static uint64_t seen;
+  static int third_said;
   int64_t drawn = (int64_t)SDL_GetTicksNS(), period = (int64_t)period_ns;
   if (period != period_before) {  // (another screen, or this one at another rate: the frames are measured anew)
     period_before = period;
     usual = 0;
     quick = fast = 0;
+    third = (rsl_third_rule){0};
   }
   if (!atomic_load(&g_vsync) || atomic_load(&g_hidden) || !c) {
     begun = last = drawn;
-    rule.last = usual = 0;
+    rule.last = usual = third.last = 0;
     quick = fast = 0;
     return 0;
   }
-  if (!most) {
+  if (!rsl_vk_most) {
     const char *driver = SDL_GetCurrentVideoDriver();
-    most = driver && !strcmp(driver, "wayland") ? 1 : 2;
+    rsl_vk_most = driver && !strcmp(driver, "wayland") ? 1 : 2;
   }
-  int asked = rsl_low_latency() ? 0 : 1, waiting = asked + rule.more < most ? asked + rule.more : most;
+  int most = rsl_vk_most, asked = rsl_low_latency() ? 0 : 1;
+  int waiting = asked + rule.more < most ? asked + rule.more : most;
+  int spare = asked && waiting == 1 && third.third;
   rs_gfx_screen s;
   int64_t limit = period * 6 > 100000000 ? period * 6 : 100000000;
-  rsl_gfx.wait(c, waiting, (uint64_t)limit, &s);
+  rsl_gfx.wait(c, waiting + spare, (uint64_t)limit, &s);
   int64_t now = (int64_t)SDL_GetTicksNS();
   if (!s.stalled && !fast && asked) {  // (with low latency one is on its way at a time)
     int64_t at = rsl_even_start(&usual, last, now, period);
@@ -177,14 +244,28 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
             1e9 / (double)period);
   }
   if (s.stalled || fast) {
-    rule.last = usual = 0;  // (a window no one sees: no frame of the rules')
+    rule.last = usual = third.last = 0;  // (a window no one sees: no frame of the rules')
   } else {
+    if (asked && s.told && !rule.more) {
+      int64_t delay = s.seen > seen && s.seen_at ? (int64_t)s.seen_at - began[s.seen % 8] : 0;
+      rsl_third_frame(&third, now, period, delay, s.idle);
+      if (third.third != spare) usual = 0;  // (the frames begin at another pace from here)
+      if (third.trying == 0 && third.third != third_said) {
+        third_said = third.third;
+        fprintf(stderr, "%s %s\n", rsl_sdl_tag,
+                third.third ? "the desktop takes longer than two refreshes to show a frame: "
+                              "three are on their way from here"
+                            : "two frames are on their way to the screen again");
+      }
+    }
     int was = rule.more;
     if (rsl_more_waits(&rule, asked, most, begun, drawn, now, period) != was)
       fprintf(stderr, "%s frames %s: %d wait%s for the screen from here\n", rsl_sdl_tag,
               rule.more > was ? "come late" : "keep to the screen again", asked + rule.more, asked + rule.more == 1 ? "s" : "");
   }
   begun = last = now;
+  seen = s.seen;
+  began[(s.sent + 1) % 8] = clock_now();
   return !s.stalled && !fast;
 }
 

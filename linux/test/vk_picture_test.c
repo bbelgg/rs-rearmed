@@ -10,6 +10,9 @@
 //                                            pixels by more than 1
 //   vk_picture_test pace                     frames that begin evenly (src/vk_window.c: rsl_even_start), against a desktop and
 //                                            a graphics card made up here, in a time of their own
+//   vk_picture_test third                    a third frame under way (rsl_third_frame), against a desktop made up here too
+//   vk_picture_test desk HZ LEAST MOST       frames in the renderer's window for six seconds, with the wait, on a screen of HZ
+//                                            (vk_poor.c's, RS_POOR_DESK): between LEAST and MOST in the last two
 //   vk_picture_test rate                     a screen that gets another refresh rate as the frames go on (rsl_vk_wait)
 #include <OpenGL/gl.h>
 #include <OpenGL/glext.h>
@@ -181,6 +184,92 @@ static int pace(void) {
   return failed != 0;
 }
 
+// --- a third frame under way ---
+// As above, with a desktop that shows a frame with the first refresh DESK ms after it is done. The game begins a frame as the
+// last but one is on the screen, or, with a third under way, the one before that.
+typedef struct {
+  int64_t now, usual, card_free, shown[3], begun[3], wait;
+  rsl_third_rule rule;
+  double fps, delay;
+  int changes;
+} desk_game;
+static void desk_play(desk_game *g, int hz, double cpu, double gpu, double desk, int ruled, double seconds) {
+  const int64_t period = 1000000000 / hz, from = g->now, end = g->now + (int64_t)(seconds * 1e9);
+  double delays = 0;
+  int n = 0;
+  g->changes = 0;
+  while (g->now < end) {
+    int64_t c = (int64_t)(cpu * 1e6 * (1 + rand() % 100 / 1000.0)), k = (int64_t)(gpu * 1e6 * (1 + rand() % 100 / 1000.0));
+    int64_t drawn = g->now + c, done = g->card_free = (drawn > g->card_free ? drawn : g->card_free) + k;
+    int64_t at = (done + (int64_t)(desk * 1e6) + period - 1) / period * period;
+    if (at <= g->shown[0]) at = g->shown[0] + period;
+    for (int i = 2; i; i--) g->shown[i] = g->shown[i - 1], g->begun[i] = g->begun[i - 1];
+    g->shown[0] = at, g->begun[0] = g->now, delays += (double)(at - g->now) / 1e6, n++;
+    int third = g->rule.third, behind = 1 + third;
+    int64_t next = g->shown[behind] > drawn ? g->shown[behind] : drawn, woke = next;
+    next = rsl_even_start(&g->usual, g->now, next, period);
+    if (ruled) {
+      int64_t delay = g->shown[behind] > drawn ? g->shown[behind] - g->begun[behind] : 0;
+      if (rsl_third_frame(&g->rule, next, period, delay, g->card_free <= woke) != third) g->usual = 0, g->changes++;
+    }
+    g->now = next;
+  }
+  g->fps = n / ((double)(g->now - from) / 1e9), g->delay = delays / n;
+}
+static int third(void) {
+  static const struct {
+    int hz;
+    double cpu, gpu, desk;
+    int more;  // whether a third helps
+    const char *what;
+  } t[] = {{120, 4, 4, 14, 1, "a desktop three refreshes behind"}, {144, 3, 3, 12, 1, "the same at 144 Hz"},
+           {60, 8, 5, 25, 1, "a slow one at 60 Hz"},  {120, 4, 4, 3, 0, "a quick desktop"},
+           {120, 4, 9.5, 3, 0, "a card just too slow"}, {120, 3, 9.1, 14, 0, "a card too slow and a desktop behind"},
+           {60, 6, 25, 14, 0, "a slow card"}, {120, 14, 4, 14, 0, "a slow processor"}};
+  int failed = 0;
+  for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
+    desk_game a = {.now = 1000000000}, b = a;
+    desk_play(&a, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 0, 600), desk_play(&b, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 1, 600);
+    int ok = b.delay < a.delay + 250.0 / t[i].hz &&
+             (t[i].more ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < 12 : b.fps > a.fps * 0.99 && b.changes < 12);
+    failed += !ok;
+    printf("%s %d Hz, %s: %.1f frames a second, each there after %.1f ms; %.1f and %.1f without the rule; %d changes\n", ok ? "ok  " : "FAIL",
+           t[i].hz, t[i].what, b.fps, b.delay, a.fps, a.delay, b.changes);
+  }
+  // the desktop gets quick: two are under way again, ten minutes on at the latest, and no frame is later than with two all along
+  desk_game g = {.now = 1000000000}, two = g;
+  desk_play(&g, 120, 4, 4, 14, 1, 300);
+  int had = g.rule.third;
+  desk_play(&g, 120, 4, 4, 3, 1, 605), desk_play(&g, 120, 4, 4, 3, 1, 60), desk_play(&two, 120, 4, 4, 3, 0, 60);
+  int ok = had && !g.rule.third && !g.changes && fabs(g.delay - two.delay) < 0.5 && g.fps > 119;
+  failed += !ok;
+  printf("%s and the desktop quick again: %.1f frames a second, each there after %.1f ms, %.1f with two all along\n", ok ? "ok  " : "FAIL", g.fps,
+         g.delay, two.delay);
+  printf("a third frame under way: %d failed\n", failed);
+  return failed != 0;
+}
+
+static int desk(int hz, double least, double most) {
+  if (!SDL_Init(SDL_INIT_VIDEO) || !rsl_vk_chosen(function)) return printf("no window: %s\n", SDL_GetError()), 1;
+  g_win = rsl_vk_window("vk_picture_test", 320, 180, 0);
+  rs_gfx_context *c = g_win ? rsl_vk_context(g_win, 320, 180, NULL) : NULL;
+  if (!c) return 1;
+  rsl_gfx.resize(c, 320, 180);
+  rsl_vk_most = 1;  // (as on Wayland)
+  int n = 0;
+  Uint64 t0 = SDL_GetTicksNS(), from = 0, now;
+  while ((now = SDL_GetTicksNS()) - t0 < 6 * SDL_NS_PER_SECOND) {
+    if (n || now - t0 > 4 * SDL_NS_PER_SECOND) from = n++ ? from : now;
+    picture(320, 180);
+    rsl_gfx.present(c);
+    rsl_vk_wait(c, SDL_NS_PER_SECOND / (Uint64)hz);
+  }
+  double fps = (n - 1) / ((double)(now - from) / 1e9);
+  rs_gfx_destroy(c);
+  int ok = fps >= least && fps <= most;
+  return printf("%s %.1f frames a second on a screen of %d Hz: %d failed\n", ok ? "ok  " : "FAIL", fps, hz, !ok), !ok;
+}
+
 // --- a screen that gets another rate ---
 // In the renderer's place, a screen of g_hz made up here: a frame's wait is over with its next refresh
 static int g_hz;
@@ -223,6 +312,8 @@ static int rate(void) {
 int main(int argc, char **argv) {
   if (argc == 6 && !strcmp(argv[1], "compare")) return compare(argv);
   if (argc == 2 && !strcmp(argv[1], "pace")) return pace();
+  if (argc == 2 && !strcmp(argv[1], "third")) return third();
+  if (argc == 5 && !strcmp(argv[1], "desk")) return desk(atoi(argv[2]), atof(argv[3]), atof(argv[4]));
   if (argc == 2 && !strcmp(argv[1], "rate")) return rate();
   int fit = argc == 7 && !strcmp(argv[1], "fit"), bw = 0, bh = 0;
   if (!fit && (argc != 5 || strcmp(argv[1], "game"))) return 2;

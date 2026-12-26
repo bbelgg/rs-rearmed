@@ -18,6 +18,8 @@
 //   RS_POOR_SCREEN=<from>-<to>   a made-up screen of 60 Hz that the driver tells of (VK_KHR_present_wait, which Mesa's
 //                             software driver hasn't got). No frame comes on it from FROM to TO seconds after the
 //                             first, as with a window no one sees. The log has each swapchain's number
+//   RS_POOR_DESK=<Hz>,<ms>    that screen at another rate, on which a frame is with the first refresh so long after it was
+//                             handed over: a desktop that takes several refreshes to show one
 //   ... and what vk_poor_card.c has: its limits, its memory, and one that goes away
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan_core.h>
@@ -51,6 +53,7 @@ static VkDevice device;
 static struct {
     int on;
     double from, to, first;  // (seconds; FIRST: the first present)
+    double hz, desk;         // (RS_POOR_DESK; HZ 0: none)
     VkSwapchainKHR chain;    // the one its frames are of
     double at[64];           // when a frame is on the screen, by its number
     uint64_t last;           // the last frame's number
@@ -86,6 +89,11 @@ static void onto_screen(const VkPresentInfoKHR *pi) {
     if (getenv("RS_POOR_HOLDS") && last > now)
         until(last), now = seconds();
     double at = (last > now ? last : now) + 1 / 60.0;
+    if (screen.hz > 0) {
+        double refresh = 1 / screen.hz, n = (now + screen.desk - screen.first) / refresh;
+        at = screen.first + ((double)(long)n + 1) * refresh;
+        at = at < last + refresh / 2 ? last + refresh : at;
+    }
     at = at >= screen.first + screen.from && at < screen.first + screen.to ? screen.first + screen.to : at;
     pthread_mutex_lock(&screen.mu);
     screen.chain = pi->pSwapchains[0], screen.last = id, screen.at[id % 64] = at;
@@ -277,6 +285,11 @@ vkGetInstanceProcAddr(VkInstance i, const char *name) {
         }
         const char *e = getenv("RS_POOR_SCREEN");
         screen.on = e && sscanf(e, "%lf-%lf", &screen.from, &screen.to) == 2;
+        e = getenv("RS_POOR_DESK");
+        if (e && sscanf(e, "%lf,%lf", &screen.hz, &screen.desk) == 2)
+            screen.desk /= 1000;
+        else
+            screen.hz = 0;
     }
     PFN_vkVoidFunction f = poor_card(name, real(i, name));  // (the window's part goes over that one's)
 #define WRAP(fn, keep, mine) \

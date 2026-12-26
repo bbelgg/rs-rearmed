@@ -546,6 +546,15 @@ $(OUT)/rt_test: test/rt_test.c src/audio_common.c src/rsl_audio.h src/rsl.h darw
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -fno-strict-aliasing -O2 -g -pthread -Isrc -Idarwin \
 	    -o $@ test/rt_test.c src/audio_common.c -ldl
 
+# Exclusive mode's device list (src/audio_exclusive.c) over a made-up sound server: one listing of it at a time. Where
+# the sound is built (ALSA).
+ifneq ($(ALSA_LIBS),)
+$(OUT)/listing_test: test/listing_test.c $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_common.o \
+    $(OUT)/shell/audio_alsa.o
+	$(CC) $(AUDIO_CFLAGS) -o $@ $^ $(AUDIO_LIBS) -lm
+LISTING_TEST = $(OUT)/listing_test
+endif
+
 ifeq ($(ARCH),aarch64)
 # The 64-bit runtime (RT64 above) with no game: calls each way between native code and functions of the test's own
 # in translated code's place, setjmp and longjmp, threads, the big native stack of the app's seam, variadic calls by
@@ -590,8 +599,9 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
+	$(LISTING_TEST)
 	$(OUT)/vector_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
@@ -620,9 +630,10 @@ else
 # tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
 # mac-init-check)
 check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/layer_test $(OUT)/vector_test \
-    $(OUT)/rt64_test check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
 	$(OUT)/layer_test
+	$(LISTING_TEST)
 	$(OUT)/vector_test
 	$(OUT)/rt_test
 	@if [ -f "$(IMAGE)" ]; then echo $(OUT)/rt64_test "$(IMAGE)"; $(OUT)/rt64_test "$(IMAGE)"; \

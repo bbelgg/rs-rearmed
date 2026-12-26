@@ -34,3 +34,5 @@ empties this file. -->
   allow about 25 minutes. On Linux, click **Install Again**, for the Mac game on arm64 too. Your saves are kept.
 - **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
   `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.
+- **Both games on Linux: no more crash now and then at the start in exclusive mode.** With the sound card opened for the
+  game alone, a start could, rarely, end after a few seconds.

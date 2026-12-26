@@ -142,6 +142,9 @@ What each test checks:
   The program goes on. Without the warning, the kernel would end it with SIGKILL at 200 ms. Where no thread can be
   made real-time, the test says so and passes. That is the case in a container, or in a program started over SSH,
   which RTKit turns away. Through the user's service manager (`systemd-run --user --wait`), it gets one.
+- **Exclusive mode's device list** (not released): `make -C linux check` (`linux/test/listing_test.c`). Four threads
+  ask for the inputs at once, over a sound server made up in the test, which must never be asked by two of them at the
+  same time. It needs no sound server and no sound card.
 - **The game's initializers**: `make -C linux check`, with the image. It runs `rs-rearmed --init-only` in a home of its
   own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`). The image is mapped and bound, the game's functions
   replaced, and every initializer run. Without the image, its line says they weren't run.

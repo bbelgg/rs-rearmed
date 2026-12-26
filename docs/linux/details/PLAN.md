@@ -439,8 +439,8 @@ To do before a release, and after it, with no promise of when:
     (`gamefiles.py`). But `rs-rearmed --image` checks the size alone, and only the edits check the bytes they replace.
     The overrides, hook points and mid points are written at the pinned addresses. A hash of the image at the start,
     or each site's bytes checked as an edit's are, would refuse another build there too.
-  - Exclusive mode: `output_card()` lists the server's inputs outside `g_refresh_lock`. The output's fallback to
-    PulseAudio doesn't say it renders when asked. `play()` ends for good when its card fails.
+  - Exclusive mode: the output's fallback to PulseAudio doesn't say it renders when asked. `play()` ends for good when
+    its card fails.
   - Smaller points in the sound:
     - The run-time limit of 200 ms (`RLIMIT_RTTIME`, `audio_common.c`) is set for the whole process, and kept where
       RTKit refuses, when no thread is real-time.

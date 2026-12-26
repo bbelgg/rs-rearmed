@@ -2203,6 +2203,48 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
 
     The saves are the same but for their times and the venue, which the games draw by lot.
   - Nobody has played it on a screen yet, nor on arm64.
+- **2026-12-26, Learn & Play's C runtime is this project's own, and nine more of the engine's functions are native**
+  (not released).
+  - **The C runtime.** The native functions had all but 22 of the 268 names that the game takes from `msvcr100` and
+    `msvcp100`; Wine's code, translated, had those, and the state that the others share. Now native code has all of
+    them ([DESIGN.md](../windows/DESIGN.md#libraries)). It was written from Microsoft's documentation and from what
+    the functions answer. So the AppImage carries no code under the LGPL for this, and the question of whether it may is
+    gone. Wine's can still be built in, for comparing (`LP_CRT=FILE`), and Microsoft's asked for (`LP_MSCRT=1`).
+  - **Held to Microsoft's**: 927 lines of answers, and 153,815 calls of the names that were left,
+    each made both ways, in five time zones: the results, `errno` and all of the memory. None different, but for what
+    [the design](../windows/DESIGN.md#libraries) names.
+  - **The engine's functions**: an emitter's particles as pictures, the sprites' steps, an effect's tracks, the textures
+    of the second kind of shader, a step over a map of names, the beams of light, a line through heights and the search
+    by an object. They take from under a third to four fifths of the time that the game's own took, and answer the same
+    to the last bit on made-up data: 57,000 checks of the particles and sprites, 279,000 around the highway, 252,000 of
+    the searches and 60,000 draws. The tests noticed each of 41 mistakes put in on purpose.
+  - **What that gives** is small, as it had to be. Learn & Play in one song on an i7-4790S takes 67.4% of a core,
+    68.8 before, and its own thread 37.6, 38.5 before: six runs each of the two programs, in turns, in two venues. By
+    the profiles, the thread spends 2.8% of its time on these functions in a song, 4.1 before; 2.4% in the menu, 3.6
+    before; and 2.2% in the song list, 3.1 before.
+  - **What is left translated and why.** Scaleform's drawing takes 2% of the game's thread in a song, 7 in the menu and
+    11 in the song list, spread over about 200 functions, none of which has more than 0.6%. So no single one is worth
+    it, and all of them would be the library over again. Of the engine, no function that is left has more than about
+    0.7% in a song; the first few mostly call others.
+  - **Two builds are the same again.** Whether a function returns was decided by each of the translator's workers for
+    itself, and on a cycle of calls the answer depended on which one was asked about first. So the program could differ
+    from build to build. It is decided once now, for all of them, as the Mac's front end does. The game's
+    C is the same from three workers and from seven.
+  - **Held to the game's own code**, on a fresh translation: 24 million checks of the walks through the scene, 564,000
+    of the loops, 450,000 of the note detection, 451,000 of the look-ups in archives, 5.8 million of zlib, the
+    encryption and 7-Zip, 838,000 of the pictures, and what the engine's functions above have. No difference but one, in
+    133,006 checks of the spectra: a value 1 part in 100,000 of the loudest off, at the edge of what that test lets
+    pass, and the tree before these changes has the same one. The Linux edition's suites pass on x86-64.
+  - **Played**, unseen, on the Bazzite PC: the menus, a song and out again, by default, with every native part compared
+    with the game's own (67 million calls of the scene's, 17 million of the drawing's, 8 million of the particles', 4
+    million around the highway, none different), with rearmed-mods 0.23.0, and with the engine's native functions off.
+    And the Mac game, once. Nobody has played it on a screen yet.
+  - **On arm64**, in emulation alone (qemu-user), as no PC of that kind was at hand: the C runtime's 927 lines and
+    153,815 calls, 28,500 checks of the particles and sprites, 70,000 around the highway, 126,000 of the searches and
+    10,000 draws, none different. And the game, translated for arm64, with pages of 16 KB: the menus, a song and out
+    again, unseen, and with nothing drawn.
+  - **The translator's own tests**: its cases of dropped code, exceptions and x87, and three other Windows DLLs
+    against Unicorn, 4,141 functions, none different.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

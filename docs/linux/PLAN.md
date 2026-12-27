@@ -45,7 +45,7 @@ Songs have been played on each. Details: [Status](details/PLAN.md#status).
 | A cable pulled out and put back while the game runs wasn't heard again. | Fixed for PulseAudio and exclusive mode. Still to try through PipeWire. Some rarer cases are predicted from the code. |
 | A sound server restarted while the game runs. | Predicted from the code: no sound until the game is restarted. |
 | One player sees their DLC's songs but not the game's own (issue 18). | Not seen here. Waiting for their answer. |
-| No renderer choice, no COLOR option in the game's menu, no ToneHost. | These need macOS or the Metal renderer. COLOR's Vivid is one of HDR's levels. |
+| No renderer choice in the game's menu, no ToneHost. | These need macOS or the Metal renderer. The menu has HDR in COLOR's place (not released): COLOR's Vivid is one of its levels. |
 | arm64 (new in 1.24.0): on a Raspberry Pi 5, about 20 frames a second at 1920x1080. | The Pi's GPU is the limit. 1280x720 is about twice as fast. |
 
 Not tried yet: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on GNOME, two

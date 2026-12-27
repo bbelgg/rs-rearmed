@@ -832,8 +832,14 @@ LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's draw
               "rsPerformanceOverlay": "Shows MangoHud over the game where it is installed: frame rate{C} frame times "
                                       "and the processor's and graphics' load. Takes effect the next time the game "
                                       "starts."}
-LINUX_MENU_OPTIONS = [(o[0], o[1], LINUX_LABEL.get(o[0], o[2]), o[3], LINUX_TEXT.get(o[0], o[4]), o[5])
-                      for o in MENU_OPTIONS if o[0] in LINUX_OPTIONS]
+# HDR (RS_HDR, linux/src/hdr.h) is Linux's alone, and has COLOR's place, whose Vivid is one of its levels. The window
+# is made for it as the game starts.
+LINUX_HDR = ("rsHdr", "38929", "HDR", "38930",
+             "For an HDR screen{C} with HDR on in a Wayland desktop. VIVID COLORS is more saturated{C} no brighter. "
+             "AUTO HDR shows lights brighter than white. REAL GLOW adds up overlapping lights too. Takes "
+             "effect the next time the game starts.", 21)
+LINUX_MENU_OPTIONS = sorted([(o[0], o[1], LINUX_LABEL.get(o[0], o[2]), o[3], LINUX_TEXT.get(o[0], o[4]), o[5])
+                             for o in MENU_OPTIONS if o[0] in LINUX_OPTIONS] + [LINUX_HDR], key=lambda o: o[5])
 # Learn & Play on Linux draws on the same OpenGL, with the same window passes and launcher: its list is the Mac game's
 # on Linux, in the same words (menu_options_common.c has the same rule: rs_menu_opt_here).
 LP_LINUX_MENU_OPTIONS = LINUX_MENU_OPTIONS

@@ -1938,12 +1938,14 @@ What differs from the Mac:
   the Darwin layer's, which makes each setup anew, as the original game does.
 - **A clean quit while the gear loads.** The two replacements (`num_table_free`, `json_key_table_free`) are written,
   but the shutdown that calls them isn't run ([Input](#input)).
-- **Adv Display Settings** has eleven of RS Re-ARMed's options, not the Mac's thirteen (`menu_options_common.c` under
+- **Adv Display Settings** has twelve of RS Re-ARMed's options, not the Mac's thirteen (`menu_options_common.c` under
   `#ifdef __linux__`, and `cache_overlay.py`'s `LINUX_MENU_OPTIONS`). They are: frame rate, any window shape, the
   multithreaded GL engine, low latency, sharper upscaling, full resolution, render scale, sharpening, anti-aliasing
-  (off by default here), texture filtering, and the performance overlay. Left out are the renderer's choice, and the
-  Metal renderer's options that have no OpenGL form (COLOR). Learn & Play's (new in 1.24.0) is the same list in the same
-  words (`LP_LINUX_MENU_OPTIONS`). `make -C linux check-lp-menu` (in `check` and `lp-check`) holds both games' native
+  (off by default here), texture filtering, HDR (`rsHdr`, not released), and the performance overlay. Left out are the
+  renderer's choice and COLOR. HDR is Linux's own row in COLOR's place, as COLOR's Vivid is one of its levels
+  (`LINUX_HDR` in `cache_overlay.py`). The window's format is chosen as it opens, so
+  a change waits for the next start. Learn & Play's (new in 1.24.0) is the same list in the same words
+  (`LP_LINUX_MENU_OPTIONS`). `make -C linux check-lp-menu` (in `check` and `lp-check`) holds both games' native
   rows to the overlay's.
 - **The menu overlay** is made at setup and refresh. The start, Learn & Play's too (new in 1.24.0), remakes it:
   - when `cache_overlay.py` or `bank_players.py` has changed (`.rearmed/overlay-tool` records the ones that made it)

@@ -134,7 +134,8 @@ empties this file. -->
 
 - **HDR on Linux, in both games.** On an HDR screen or projector, stage lamps and other lights can be brighter than
   white, while text and menus stay as they were. It is off by default: set **HDR** to **Auto HDR** or **Real glow** in
-  **Settings and switches**, with HDR turned on in a Wayland desktop. The command `hdr-test` opens a test picture to
+  **Settings and switches** or in the game's **OPTIONS → ADV DISPLAY SETTINGS**, with HDR turned on in a Wayland
+  desktop. The command `hdr-test` opens a test picture to
   set the brightness by eye. So far it has been checked by measuring the picture, not on an HDR screen: tell us how it
   looks.
 - **Both games on Linux: choose the graphics card.** On a PC with more than one, **Graphics card** in the

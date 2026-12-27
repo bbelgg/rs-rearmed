@@ -655,7 +655,7 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - Each change is a `[rs-mods] menu options:` line in the log, with the switch and its value. SHARPENING,
     ANTI-ALIASING, TEXTURE FILTERING and COLOR change the picture as soon as Edit Setting closes. Their lines add
     `, at once`, and the renderer logs an `[rs-mtl]` line.
-  - The menu's first opening logs `menu options: 12 in Adv Display Settings`. It is 12 on Linux too, of
+  - The menu's first opening logs `menu options: 12 in Adv Display Settings`. It is 12 on Linux, of
     [its own list](../linux/DESIGN.md#built-in-fixes-and-mods), whose ANTI-ALIASING is Down fourteen times.
   - MOD SETTINGS is the last row: Down 26 times, then as in the Mac edition.
   - A build started without the app writes `options.env` to `LP_HOME` only when `LP_HOME` is set.

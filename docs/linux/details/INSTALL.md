@@ -588,7 +588,8 @@ or `RS_GRAPHICS_CARD=auto` for Automatic.
 
 New, off by default, and for both games. Its picture has been measured, not yet seen on an HDR screen.
 
-**HDR** in Settings and switches (`RS_HDR`) has three levels:
+**HDR** in Settings and switches (`RS_HDR`), and in the game's OPTIONS → ADV DISPLAY SETTINGS, has three levels. A
+change takes effect the next time the game starts.
 
 - **Vivid colours** (`vivid`): the picture in the screen's own colours, as the Mac's Vivid. More saturated on a
   wide-colour screen, no brighter. It makes no difference where the desktop takes the screen for an ordinary one.
@@ -918,10 +919,10 @@ with. A variable set there wins over both files. The log then says so (`… not 
 RS_FPS=30 ./RS_Re-ARMed-<version>-x86_64.AppImage run
 ```
 
-**In the game.** OPTIONS → ADV DISPLAY SETTINGS lists eleven of the switches after the game's own rows: FRAME RATE,
+**In the game.** OPTIONS → ADV DISPLAY SETTINGS lists twelve of the switches after the game's own rows: FRAME RATE,
 ANY WINDOW SHAPE, MULTITHREADED GL ENGINE, LOW LATENCY, SHARPER UPSCALING, FULL RESOLUTION, RENDER SCALE, SHARPENING,
-ANTI-ALIASING, TEXTURE FILTERING and PERFORMANCE OVERLAY. These are the Mac edition's thirteen without RENDERER and
-COLOR, two of them under Linux's names.
+ANTI-ALIASING, TEXTURE FILTERING, HDR (not released) and PERFORMANCE OVERLAY. These are the Mac edition's thirteen
+without RENDERER, two of them under Linux's names, and with HDR in COLOR's place.
 
 A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O
 opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page. The page is for mods
@@ -931,6 +932,8 @@ its settings in its own app.
 - A change is written to `options.env`, as the installer writes it.
 - LOW LATENCY, SHARPENING, ANTI-ALIASING and TEXTURE FILTERING apply at once. The others apply the next time the game
   starts.
+- HDR has the four choices of Settings and switches: OFF, VIVID COLORS, AUTO HDR and REAL GLOW ([HDR](#hdr)). The two
+  brightnesses are in Settings and switches alone.
 - A switch the environment sets to another value than `options.env` shows that value, greyed, with SET FOR THIS
   SESSION.
 - LOW LATENCY is greyed at a fixed FRAME RATE. SHARPER UPSCALING is greyed with the render scale at 100% or more.
@@ -1186,8 +1189,8 @@ else to know. The work still to do on them is in the [plan](../PLAN.md#open-issu
 - **The game copy stays in the home folder.** The Mac edition's **Game files** choice can put its copy on the game's
   drive. The Linux setup can't yet ([Next work](PLAN.md#next-work)). A home folder on another drive (`--home`,
   `RS_NATIVE_HOME`) moves the copy with it.
-- **No COLOR choice** in Adv Display Settings, and no renderer choice. Both belong to the Mac's Metal renderer
-  ([Renderer](#renderer)).
+- **No renderer choice** in Adv Display Settings, and HDR in the place of COLOR, which belongs to the Mac's Metal
+  renderer ([Renderer](#renderer)).
 - **No network, even to this PC.** The game, and any program it or a mod starts, can open only local sockets. So a
   sound server or display reached over the network doesn't work with the game: `PULSE_SERVER=tcp:…`, or
   `DISPLAY=localhost:10.0` from `ssh -X`. The usual local ones do.

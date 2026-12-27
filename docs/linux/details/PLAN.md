@@ -68,8 +68,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   - Done on OpenGL: the render scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled
     desktop, MSAA, anisotropic filtering, low-latency presentation, and the performance overlay (MangoHud's, where it
     is installed).
-  - Adv Display Settings lists eleven of the picture switches: the Mac's thirteen without RENDERER and COLOR
-    (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
+  - Adv Display Settings lists twelve switches: the Mac's thirteen without RENDERER, and HDR in COLOR's place (not
+    released; `tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
 - **Videos**. Both games' are native (not released): the Mac edition's Bink library, over FFmpeg, on x86-64 and arm64,
   in the place of each game's own ([DESIGN.md](../DESIGN.md#video-bink)). Every frame of the 394 videos of each game is
   its own library's, bit for bit. The AppImage carries the library (`libRSBink.so`), and a release FFmpeg's source

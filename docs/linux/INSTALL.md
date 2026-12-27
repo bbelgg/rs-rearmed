@@ -145,7 +145,8 @@ yet, so please [report](https://github.com/bbelgg/rs-rearmed/issues) how it look
 1. Turn on HDR in your desktop's display settings. You need a Wayland desktop with colour management, such as KDE
    Plasma, GNOME, Hyprland or sway. There is no HDR on X11.
 2. In **Settings and switches…**, set **HDR**. **Auto HDR** suits most screens. **Real glow** also keeps the brightness
-   of lights that shine over each other, for more graphics work.
+   of lights that shine over each other, for more graphics work. In the game, **OPTIONS → ADV DISPLAY SETTINGS** has the
+   same **HDR**. A change there takes effect the next time the game starts.
 3. Set the brightness by eye. This command shows a test picture that says what to do:
    `./RS_Re-ARMed-<version>-x86_64.AppImage hdr-test`
 
@@ -343,7 +344,6 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
 - **Setups not tried yet**, such as playing to a microphone, Steam as a Flatpak and a standalone JACK server:
   [the list](PLAN.md#open-issues).
 - **The game copy is always in your home folder.** You can't move it to another drive yet.
-- **No COLOR choice** in Adv Display Settings. Its Vivid is **HDR**'s **Vivid colours** in Settings and switches.
 - **[HDR](#hdr)** hasn't been seen on an HDR screen yet. It isn't there on X11 or in a Steam Deck's Game Mode. With
   NVIDIA's driver before version 610 it probably has 8 bits a colour, which is less smooth.
 - **No network, even to this PC.** The game, and any program it or a mod starts, can't open a network connection. So a

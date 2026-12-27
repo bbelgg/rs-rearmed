@@ -346,7 +346,7 @@ RENDERER = Option(
     "renderer", "Renderer",
     "What the game draws with. Vulkan is a trial, and is meant to look the same as OpenGL. It needs a graphics driver with "
     "Vulkan: where it can't run, the game draws with OpenGL, and its log says why. The first start with it takes a few "
-    "seconds longer, as it takes the shaders out of the game's files. HDR needs OpenGL. After two crashes in a row the "
+    "seconds longer, as it takes the shaders out of the game's files. HDR works with both. After two crashes in a row the "
     "game goes back to OpenGL by itself.",
     choice(("OpenGL (default)", ""), ("Vulkan (trial)", "vulkan")), PICTURE, False, "yes")
 ALL_OPTIONS = OPTIONS + LINUX_ONLY + (RENDERER,)

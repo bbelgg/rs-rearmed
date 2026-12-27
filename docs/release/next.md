@@ -12,3 +12,5 @@ empties this file. -->
   it. **Remove** takes a mod out again.
 - **The game starts without a mod that no longer works.** If a new version of RS Re-ARMed doesn't work with a mod you
   have, the game leaves it out and tells you. The installer then offers to update or remove it.
+- **Chord boxes no longer jump with three or four players.** In Rocksmith 2014 on the Mac and Linux, they could appear and
+  disappear as they came closer.

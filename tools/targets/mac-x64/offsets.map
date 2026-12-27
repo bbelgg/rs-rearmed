@@ -598,6 +598,7 @@ renderer_target                    unsupported  Learn & Play's: the Mac's box is
 renderer_target_main               unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
 renderer_width                     unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
 renderer_height                    unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
+renderer_view                      0x638       # 0x10110c460; written by 0x10110b640
 target_colour_slot                 unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
 target_width_slot                  unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
 target_height_slot                 unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)

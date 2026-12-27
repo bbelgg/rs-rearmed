@@ -25,7 +25,8 @@ class Scope(unittest.TestCase):
     LP_GAME = ["lp", "linux", "linux-arm64"]
 
     def test_words_need_nothing(self):
-        s = scope.scope(["README.md", "docs/mac/PLAN.md", "docs/release/next.md", "win-x86/README.md", "VERSION"])
+        s = scope.scope(["README.md", "docs/mac/PLAN.md", "docs/release/next.md", "win-x86/README.md", "VERSION",
+                         ".recomp.json"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"], s["unknown"]), ([], [], [], [], []))
         self.assertFalse(s["installer"])
 

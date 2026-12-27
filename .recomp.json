@@ -18,9 +18,9 @@
   ],
   "project": "RS Re-ARMed",
   "status": "released",
-  "targets": ["macOS"],
+  "targets": ["macOS", "Linux", "Steam Deck"],
   "toolchain": "Custom (Python + Capstone)",
-  "approach": "The game's x86_64 macOS binary or its 32-bit Windows binary (Learn & Play) is statically recompiled to C at build time and compiled for arm64; small native libraries replace Steam, Bink, Cg and the Intel-only parts, and Win32 and Direct3D 9 for the Windows binary.",
+  "approach": "The game's x86_64 macOS binary or its 32-bit Windows binary (Learn & Play) is statically recompiled to C at build time and compiled for the player's computer; small native libraries replace Steam, Bink, Cg and the Intel-only parts, and Win32 and Direct3D 9 for the Windows binary. On x86-64 Linux the macOS binary is not recompiled: its own code runs under a loader and a Darwin layer.",
   "maintainers": [
     { "name": "bbelgg", "link": "https://github.com/bbelgg" }
   ],
@@ -28,14 +28,16 @@
     { "label": "Releases", "url": "https://github.com/bbelgg/rs-rearmed/releases" },
     { "label": "Building (Mac game)", "url": "https://github.com/bbelgg/rs-rearmed/blob/main/docs/mac/INSTALL.md" },
     { "label": "Building (Learn & Play)", "url": "https://github.com/bbelgg/rs-rearmed/blob/main/docs/windows/INSTALL.md" },
+    { "label": "Building (Linux)", "url": "https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md" },
     { "label": "Issues", "url": "https://github.com/bbelgg/rs-rearmed/issues" }
   ],
   "help": [
     "Testing on other Apple Silicon Macs, especially 120 Hz ProMotion displays",
+    "Testing on Linux PCs: other distributions, graphics drivers and sound setups, and arm64",
     "Audio interfaces and inputs other than the Real Tone cable",
     "Bug reports from long play sessions, DLC and custom songs",
     "Play testing of Learn & Play, which has had far less of it than the Mac game"
   ],
-  "notes": "Native arm64 builds for Apple Silicon Macs, no Rosetta at run time, from either of two games: the Steam macOS game, and Learn & Play, an edition Steam offers for Windows only. Each builds from your own Steam copy with an installer; ships no game code. Offline by design (every non-local connection is refused). Both render through the project's own GL-on-Metal layer, Learn & Play's Direct3D 9 included; the Mac game keeps Apple's OpenGL as a choice and the fallback. The frame rate follows the display (75/120 Hz); the Mac game takes about a sixth less CPU than the original under Rosetta, Learn & Play about as much as it. Songs, DLC, custom songs, Session Mode and lessons work in both.",
-  "tags": ["arm64", "apple-silicon", "music", "guitar", "offline"]
+  "notes": "Plays on Apple Silicon Macs with no Rosetta at run time, and on Linux PCs, from either of two games: the Steam macOS game, and Learn & Play, an edition Steam offers for Windows only. Each is set up from your own Steam copy with an installer; ships no game code. Linux is x86-64, with arm64 as a beta. Offline by design (every non-local connection is refused). On the Mac both games render through the project's own GL-on-Metal layer, Learn & Play's Direct3D 9 included, and the Mac game keeps Apple's OpenGL as a choice and the fallback; on Linux they draw with OpenGL. On the Mac the frame rate follows the display (75/120 Hz); the Mac game takes about a sixth less CPU than the original under Rosetta, Learn & Play about as much as it. Songs, DLC, custom songs, Session Mode and lessons work in both games. An iPhone and iPad app is experimental and not released: you build it from a clone, with your own Apple account and your own copy of the game.",
+  "tags": ["arm64", "apple-silicon", "linux", "music", "guitar", "offline"]
 }

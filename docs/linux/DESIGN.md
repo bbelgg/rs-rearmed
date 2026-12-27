@@ -1102,6 +1102,13 @@ it so far.
   (`vk_render.c`). A mod makes its rules as it loads. Learn & Play reads the Renderer setting after that, and OpenGL can
   still take over as the window opens. So the rule a mod holds is `rs_gfx.c`'s, and goes along to the renderer that
   draws.
+- **Known limits** at 120 Hz, on KDE Plasma and an integrated Intel card:
+  - The Mac game's menus fall below 100 frames a second for some seconds at times on Kubuntu 26.04, where OpenGL keeps
+    120: 92 to 114 on average over eight runs. Why isn't known. It is so with and without the last changes to
+    `rsl_third_frame`, and Manjaro with KDE keeps 120.
+  - After a load, a third frame may stay under way for up to about 15 seconds though two would do: notes are then
+    8 ms later (25 ms after a frame's beginning, for 17). The look after two seconds often falls into the same load. Seen
+    in the Mac game, in four of six runs.
 - **Not yet**: HDR.
 
 Its switches: `RS_VK_DEVICE=<part of a card's name>`; `RS_VK_FRAME_LOG=1`, a line a second in the log with the frames and

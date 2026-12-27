@@ -270,6 +270,27 @@ static int third(void) {
   failed += kept != 0;
   printf("%s and after a load: a third kept in %d of 40; the first five seconds' frames there after %.1f ms at most\n", kept ? "FAIL" : "ok  ",
          kept, most);
+  // the same with a load that isn't as heavy all along: the look at two after the try falls into a slow piece of it
+  double longest = 0;
+  for (int k = 0; k < 60; k++) {
+    desk_game l = {.now = 1000000000};
+    desk_play(&l, 120, 6, 30, 3, 1, 1 + k % 10 * 0.1), desk_play(&l, 120, 8, 8, 3, 1, 0.5 + k % 6 * 0.25);
+    desk_play(&l, 120, 4, 4, 14, 1, 1.3), desk_play(&l, 120, 9, 8, 3, 1, 1.5);
+    double on = 0;
+    for (int i = 0; i < 150; i++) desk_play(&l, 120, 4, 4, 3, 1, 0.1), on = l.rule.third ? (i + 1) * 0.1 : on;
+    longest = on > longest ? on : longest;
+  }
+  ok = longest < 4;
+  failed += !ok;
+  printf("%s and after an uneven load: a third for %.1f s more at most\n", ok ? "ok  " : "FAIL", longest);
+  // a third was turned down several times, and then comes a slower scene that needs one: it is there within half a minute
+  desk_game s = {.now = 1000000000};
+  desk_play(&s, 120, 9, 4, 3, 1, 60);
+  int before = s.rule.third;
+  desk_play(&s, 120, 5, 8.8, 14, 1, 30), desk_play(&s, 120, 5, 8.8, 14, 1, 5), desk_play(&two, 120, 5, 8.8, 14, 0, 5);
+  ok = !before && s.fps > two.fps * 1.1;
+  failed += !ok;
+  printf("%s and in a slower scene after it was turned down: %.1f frames a second, %.1f with two\n", ok ? "ok  " : "FAIL", s.fps, two.fps);
   printf("a third frame under way: %d failed\n", failed);
   return failed != 0;
 }

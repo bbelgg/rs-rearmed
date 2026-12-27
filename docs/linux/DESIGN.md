@@ -1088,7 +1088,9 @@ it so far.
     card just before that is done with the last one's, so none waits there (`rsl_card_start`). It is tried after two such
     seconds, and stays only where it makes frames a tenth more, each on the screen no later than before by more than a
     quarter of a refresh. Two are seen once more before it is kept, as a load may have ended meanwhile, and now and then
-    after that. The log says when three are on their way. Not with low-latency presentation.
+    after that: two seconds later where the load may still be ending. One that was turned down gets its next try ten
+    seconds later where the scene has become slower. The log says when three are on their way. Not with low-latency
+    presentation.
   - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one
     another on a 120 Hz screen, and the notes would jerk by that. So a frame begins no sooner after the last one than nine
     tenths of what frames have taken lately (`rsl_even_start`). The card isn't free before that, so no picture is later.

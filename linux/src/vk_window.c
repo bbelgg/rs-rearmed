@@ -144,16 +144,22 @@ int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period
 // where frames are a tenth more and no later than by a quarter of a refresh:
 //   - after two seconds in a row that miss a twentieth of the refreshes;
 //   - two are seen once more after a try that did well: a load that ended meanwhile is no merit of the third.
-//     (Not where a third was under way just before;)
+//     (Not where a third was under way just before.) Where two did a tenth more or less than before the try, the load
+//     may still be ending: they are seen again after two seconds;
 //   - what a try has shown holds for ten seconds, then three times as long each time, up to ten minutes. Then it is
-//     tried again, with two first where a third is under way.
+//     tried again, with two first where a third is under way. A third that was turned down gets its next try after ten
+//     seconds where two have become a tenth slower since: that is another scene, and the waits begin anew.
+#define SEC INT64_C(1000000000)
 static int third_helps(int64_t third, double third_rate, int64_t two, double two_rate, int64_t period) {
   return third && two && third <= two + period / 4 && third_rate >= two_rate * 1.1;
 }
 static void third_holds(rsl_third_rule *r, int64_t now) {
-  r->next = now + r->hold, r->hold = r->hold * 3 > 600 * INT64_C(1000000000) ? 600 * INT64_C(1000000000) : r->hold * 3;
+  r->down_rate = 0, r->next = now + r->hold, r->hold = r->hold * 3 > 600 * SEC ? 600 * SEC : r->hold * 3;
 }
-#define SEC INT64_C(1000000000)
+static void third_turned_down(rsl_third_rule *r, int64_t now, double two_rate) {
+  third_holds(r, now);
+  r->down_rate = two_rate, r->again = now + 10 * SEC;
+}
 int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t delay) {
   int64_t frame = r->last ? now - r->last : 0;
   if (!r->hold) r->hold = 10 * SEC;
@@ -184,18 +190,23 @@ int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t dela
       else r->third = 0, r->sure = 1, r->third_rate = rate, r->third_delay = mean;
     } else {
       r->third = r->trying = r->sure = 0;
-      third_holds(r, now);
+      third_turned_down(r, now, r->two_rate);
     }
   } else if (r->sure > 0) {
     r->sure = r->trying = 0;
     r->third = misses && third_helps(r->third_delay, r->third_rate, mean, rate, period);
-    third_holds(r, now);
+    if (!r->third) third_turned_down(r, now, rate);
+    else if (rate > r->two_rate * 1.1 || rate < r->two_rate * 0.9) r->down_rate = 0, r->next = now + 2 * SEC;
+    else third_holds(r, now);
     if (!misses) r->hold = 10 * SEC;  // (two do)
   } else if (r->third) {
     if (now >= r->next) r->third = 0, r->trying = 1;
   } else if (misses) {
-    if (++r->slow >= 2 - r->trying && now >= r->next)
+    int other = now >= r->again && rate < r->down_rate * 0.9;
+    if (++r->slow >= 2 - r->trying && (now >= r->next || other)) {
+      if (other) r->hold = 10 * SEC;
       r->sure = -r->trying, r->third = r->trying = 1, r->two_rate = rate, r->two_delay = mean, r->slow = 0;
+    }
   } else {
     if (r->trying) r->trying = 0, r->hold = 10 * SEC;  // (two do again)
     r->slow = 0;

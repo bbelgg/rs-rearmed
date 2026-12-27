@@ -10,7 +10,7 @@ set -u
 out=$(realpath "$1")
 shift
 gl=$out/gl
-unset WAYLAND_DISPLAY DISPLAY RS_VK_DEVICE RS_VK_LESS RS_GL_BACKEND LP_HOME RS_NATIVE_HOME RS_METAL_CACHE RS_METAL_CACHE_DIR
+unset WAYLAND_DISPLAY DISPLAY RS_GRAPHICS_CARD RS_VK_DEVICE RS_VK_LESS RS_GL_BACKEND LP_HOME RS_NATIVE_HOME RS_METAL_CACHE RS_METAL_CACHE_DIR
 export VK_LOADER_LAYERS_DISABLE='~implicit~'
 icds=/usr/share/vulkan/icd.d
 soft=$(ls $icds/lvp_icd*.json 2>/dev/null | head -1)
@@ -59,6 +59,12 @@ if [ $# = 0 ]; then
   run "OpenGL chosen in the program" "" "${lvp[@]}" RS_GL_BACKEND=vulkan -- "$t" gl select-gl
   run "a software driver isn't taken by itself" "$no there is only a software driver" "${lvp[@]}" RS_VK_DEVICE= RS_GL_BACKEND=vulkan -- "$t" gl
   run "no such card" "$no no graphics card's name has" "${lvp[@]}" RS_VK_DEVICE=no-such RS_GL_BACKEND=vulkan -- "$t" gl
+  # (the player's choice, RS_GRAPHICS_CARD: Mesa's software driver has the numbers 10005:0000, and no place)
+  run "the card chosen" "" "${lvp[@]}" RS_VK_DEVICE= RS_GRAPHICS_CARD=10005:0000 RS_GL_BACKEND=vulkan -- "$t" vulkan
+  run "the card chosen, by its place too" "" "${lvp[@]}" RS_VK_DEVICE= RS_GRAPHICS_CARD=10005:0000@0000:65:00.0 RS_GL_BACKEND=vulkan -- "$t" vulkan
+  run "the card chosen has no Vulkan" "$no no Vulkan driver here offers the graphics card that was chosen (RS_GRAPHICS_CARD=10de:1e07))" "${lvp[@]}" RS_VK_DEVICE= RS_GRAPHICS_CARD=10de:1e07 RS_GL_BACKEND=vulkan -- "$t" gl
+  run "a card's name goes before the choice" "" "${lvp[@]}" RS_GRAPHICS_CARD=10de:1e07 RS_GL_BACKEND=vulkan -- "$t" vulkan
+  run "no card is chosen" "$no there is only a software driver" "${lvp[@]}" RS_VK_DEVICE= RS_GRAPHICS_CARD=auto RS_GL_BACKEND=vulkan -- "$t" gl
   run "no card" "$no no driver here offers a graphics card)" "${poor[@]}" RS_VK_DEVICE= RS_POOR_NONE=1 -- "$t" gl
   run "no Vulkan driver installed" "$no no driver here offers a graphics card)" "${lvp[@]}" VK_DRIVER_FILES=/none RS_VK_VALIDATE=0 RS_VK_DEVICE= RS_GL_BACKEND=vulkan -- "$t" gl
   run "a card without dynamic rendering" "has no VK_KHR_dynamic_rendering)" "${poor[@]}" RS_POOR_API=1.2 RS_POOR_EXT=VK_KHR_dynamic_rendering -- "$t" gl

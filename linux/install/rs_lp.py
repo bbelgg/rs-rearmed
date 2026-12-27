@@ -824,6 +824,8 @@ def start_game(args, home, lp, execve, run_child):
                                    os.path.dirname(host) if host else None, lambda: r.starting(NAME))
     if note:
         notes.append(note)
+    import rs_cards
+    rs_cards.before_start(env, notes, setting(rs_cards.KEY))
     # The Performance overlay (RS_METAL_HUD=1) is MangoHud around the program, as for the Mac game
     argv = r.with_hud([program] + list(args.rest), env, notes, on=setting("RS_METAL_HUD") == "1")
     # What else the Mac game's start does around its program: the latency buffer in the game's Rocksmith.ini, and for

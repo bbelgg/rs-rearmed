@@ -895,7 +895,7 @@ def helper_from_a_mount(test, folder, what, args, tool, script):
     AppImage: its mount goes with the game. The helper's output."""
     mount = os.path.join(folder, "mount")
     os.makedirs(mount)
-    for f in ("rs_install.py", "rs_settings.py"):
+    for f in ("rs_install.py", "rs_settings.py", "rs_cards.py"):
         shutil.copy(os.path.join(HERE, f), mount)
     fake = write(os.path.join(folder, "bin", tool), "#!/bin/sh\n" + script)
     os.chmod(fake, 0o755)

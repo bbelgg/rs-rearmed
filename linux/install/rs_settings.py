@@ -28,6 +28,8 @@ import platform
 import re
 import subprocess
 
+import rs_cards
+
 Mod = collections.namedtuple("Mod", "key title detail")
 Option = collections.namedtuple("Option", "key title detail kind group advanced linux")
 
@@ -63,7 +65,8 @@ MODS = (
 
 
 # An option's kind: ("toggle", on by default), ("choice", ((title, value), ...)) with "" the default, ("outputs",)
-# for the sound cards' outputs this computer has (alsa_outputs), or ("text", check, hint) where check(value) says
+# for the sound cards' outputs this computer has (alsa_outputs), ("cards",) for its graphics cards (rs_cards.py), or
+# ("text", check, hint) where check(value) says
 # whether a value is one the game takes and empty is the default.
 def toggle(default_on):
     return ("toggle", default_on)
@@ -79,6 +82,10 @@ def text(check, hint):
 
 def outputs():
     return ("outputs",)
+
+
+def graphics_cards():
+    return ("cards",)
 
 
 def int_range(lo, hi):
@@ -318,6 +325,13 @@ LINUX_ONLY = (
            "say. If bright lights lose their colour or look flat, lower it. hdr-test (see HDR white brightness) sets it by "
            "eye.",
            text(int_range(100, 10000), "nits"), PICTURE, False, "yes"),
+    Option("RS_GRAPHICS_CARD", "Graphics card",
+           "For a PC with more than one graphics card: the one the game draws on, with OpenGL and with Vulkan. The "
+           "window can be on any screen. Where the screen is connected to another card, each picture is handed over to that "
+           "one, which can cost some speed, so the card your screen is connected to is usually the best choice. If the "
+           "chosen card is taken out, the game takes one by itself until it is back. Automatic: with OpenGL the card "
+           "the desktop draws with, with Vulkan the first one the system lists. The game's log names the card in use.",
+           graphics_cards(), PICTURE, False, "yes"),
     Option("RS_BUILD_ONLINE", "Build the old online code too",
            "For developers. The game's program is built on this PC, without the code of its old online services: "
            "nothing in the game reaches it any more. With this on, that code is built in all the same. The game stays "
@@ -452,6 +466,7 @@ LINUX_BRIEF = {
     "RS_HDR": "Lights brighter than white on an HDR screen, with HDR turned on in a Wayland desktop.",
     "RS_HDR_WHITE": "Brightness of text and menus in nits, 50 to 1000. Empty: as the desktop shows white.",
     "RS_HDR_PEAK": "The most light in the picture, in nits, 100 to 10000. Empty: as the screen reports.",
+    "RS_GRAPHICS_CARD": "For a PC with more than one: the card the game draws on, whichever screen it is on.",
     "renderer": "Vulkan is a trial. Where it can't run, the game uses OpenGL.",
     "RS_MODS_PLAYERS": "Beta: up to four players on one screen, each with their own input and profile. 2 turns it off.",
     "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
@@ -475,7 +490,7 @@ LINUX_ORDER = (
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
-    "RS_METAL_DRAWABLES", "renderer", "RS_GL_MTENGINE", "RS_METAL_HUD",
+    "RS_METAL_DRAWABLES", "renderer", "RS_GRAPHICS_CARD", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
@@ -554,6 +569,7 @@ LP_OFFERED = {
     "RS_HDR": "linux/src/hdr_window.c",
     "RS_HDR_WHITE": "linux/src/hdr_window.c",
     "RS_HDR_PEAK": "linux/src/hdr_window.c",
+    "RS_GRAPHICS_CARD": "shims/opengl/src/vk/vk_host.c",  # (and for OpenGL the start: rs_cards.py)
     "RS_BUILD_ONLINE": "win-x86/install/lp_build.py",
 }
 # The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and
@@ -633,9 +649,9 @@ def title(option):
 
 
 def choices(option, value="", lp=False):
-    """A choice option's (title, value) pairs on this page (LP: on Learn & Play's); for the outputs, those this
-    computer has, and VALUE, the one set, where it is none of them (a card that isn't connected now, or a value written
-    by hand)."""
+    """A choice option's (title, value) pairs on this page (LP: on Learn & Play's); for the outputs and the graphics
+    cards, those this computer has, and VALUE, the one set, where it is none of them (a card that isn't connected
+    now, or a value written by hand)."""
     if lp and option.key in LP_CHOICES:
         return LP_CHOICES[option.key]
     if option.kind[0] == "outputs":
@@ -643,6 +659,8 @@ def choices(option, value="", lp=False):
         if value and value not in [v for _, v in pairs]:
             pairs.append(("%s (not found)" % value, value))
         return pairs
+    if option.kind[0] == "cards":
+        return [("Automatic", "")] + rs_cards.choices(value)
     if option.key in PI_CHOICES and raspberry_pi_graphics():
         return PI_CHOICES[option.key]
     return LINUX_CHOICES.get(option.key, option.kind[1])
@@ -834,6 +852,8 @@ def valid(option, value, lp=False):
         return value in [v for _, v in k[1]]
     if k[0] == "outputs":  # (any card's name or number, and an output's; the game says when there is none)
         return "\n" not in value and "=" not in value
+    if k[0] == "cards":
+        return rs_cards.valid(value)
     return k[1] is None or bool(k[1](value))
 
 

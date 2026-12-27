@@ -118,7 +118,8 @@ SUITES = {
                       " && {py} linux/install/test_rs_mods.py"
                       " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
                       " && {py} linux/install/test_rs_gui.py && {py} linux/install/test_mac_build_linux.py"
-                      " && {py} linux/install/test_rs_mac.py && {py} linux/install/test_rs_shaders.py"),
+                      " && {py} linux/install/test_rs_mac.py && {py} linux/install/test_rs_shaders.py"
+                      " && {py} linux/install/test_rs_cards.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
@@ -232,7 +233,8 @@ RULES = {
                  "test_downloads.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
                  "install/test_lp_build_linux.py", "install/test_rs_gui.py", "install/test_rs_mods.py",
-                 "install/test_rs_shaders.py", "record_pipelines.py")},
+                 "install/test_rs_shaders.py", "install/test_rs_cards.py",
+                 "record_pipelines.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),

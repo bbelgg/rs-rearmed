@@ -7,6 +7,8 @@
 // and so are the words for a target that a pass leaves alone (load_store_op_none).
 //
 //   RS_VK_DEVICE=<part of a name>  the card to take, a software driver too, which is never taken by itself
+//   RS_GRAPHICS_CARD=<vendor>:<device>[@<PCI address>]  the card the player chose (linux/install/rs_cards.py), by
+//                     its PCI numbers in hex; "auto" or empty: the first that will do. RS_VK_DEVICE goes before it
 //   RS_VK_VALIDATE=1  a test's: with Vulkan's validation layer. Its messages go to stderr, "[rs-vk] validation ..."
 //   RS_VK_LESS=1      a test's: as a card with the base and nothing more
 #include "vk_host.h"
@@ -218,7 +220,46 @@ static bool make_instance(char *why, size_t n) {
     return true;
 }
 
-// The first real card the loader lists that will do; RS_VK_DEVICE picks one by a part of its name instead.
+// RS_GRAPHICS_CARD's card. false: none is chosen
+typedef struct {
+    unsigned vendor, device, at[4];  // (AT: domain, bus, device, function)
+    bool placed;                     // it says where the card is, for one of two alike
+} chosen_card;
+static bool chosen(chosen_card *c) {
+    const char *e = getenv("RS_GRAPHICS_CARD");
+    if (!e || sscanf(e, "%x:%x", &c->vendor, &c->device) != 2)
+        return false;
+    const char *at = strchr(e, '@');
+    c->placed = at && sscanf(at, "@%x:%x:%x.%x", &c->at[0], &c->at[1], &c->at[2], &c->at[3]) == 4;
+    return true;
+}
+
+// How well a card fits the choice: 2 it is the one, 1 one like it at another place (it was moved to another slot), 0 not
+static int fits(VkPhysicalDevice d, const VkPhysicalDeviceProperties *p, const chosen_card *c) {
+    if (p->vendorID != c->vendor || p->deviceID != c->device)
+        return 0;
+    if (!c->placed)
+        return 2;
+    rsv_exts ext = {0};
+    vk.vkEnumerateDeviceExtensionProperties(d, NULL, &ext.n, NULL);
+    ext.e = calloc(ext.n + 1u, sizeof *ext.e);
+    bool tells = ext.e && vk.vkEnumerateDeviceExtensionProperties(d, NULL, &ext.n, ext.e) >= 0 &&
+                 p->apiVersion >= VK_API_VERSION_1_1 && rsv.api >= VK_API_VERSION_1_1 &&
+                 rsv_has(&ext, VK_EXT_PCI_BUS_INFO_EXTENSION_NAME);
+    free(ext.e);
+    if (!tells)
+        return 1;
+    VkPhysicalDevicePCIBusInfoPropertiesEXT at = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PCI_BUS_INFO_PROPERTIES_EXT};
+    VkPhysicalDeviceProperties2 p2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &at, {0}};
+    vk.vkGetPhysicalDeviceProperties2(d, &p2);
+    return at.pciDomain == c->at[0] && at.pciBus == c->at[1] && at.pciDevice == c->at[2] && at.pciFunction == c->at[3]
+               ? 2
+               : 1;
+}
+
+// The player's card (RS_GRAPHICS_CARD), else the first real one the loader lists that will do; RS_VK_DEVICE picks one
+// by a part of its name instead. Where the player's can't be used the answer is no, and OpenGL draws, on that card: a start
+// asks for a card that is in the PC alone (rs_cards.py), so what is missing is its Vulkan.
 static bool pick_card(candidate *best, char *why, size_t n) {
     VkPhysicalDevice d[16];
     uint32_t nd = 16;
@@ -227,7 +268,22 @@ static bool pick_card(candidate *best, char *why, size_t n) {
     const char *want = getenv("RS_VK_DEVICE");
     if (want && !*want)
         want = NULL;
-    if (want && nd)
+    chosen_card mine;
+    bool by_choice = !want && chosen(&mine);
+    int best_fit = 0;
+    for (uint32_t i = 0; by_choice && i < nd; i++) {
+        VkPhysicalDeviceProperties p;
+        vk.vkGetPhysicalDeviceProperties(d[i], &p);
+        int f = fits(d[i], &p, &mine);
+        if (f > best_fit)
+            best_fit = f, d[0] = d[i];
+    }
+    if (by_choice)
+        nd = best_fit ? 1 : 0;
+    if (by_choice && !best_fit)
+        snprintf(why, n, "no Vulkan driver here offers the graphics card that was chosen (RS_GRAPHICS_CARD=%04x:%04x)",
+                 mine.vendor, mine.device);
+    else if (want && nd)
         snprintf(why, n, "no graphics card's name has \"%s\" in it (RS_VK_DEVICE)", want);
     else
         snprintf(why, n, "%s", kNoCard);
@@ -235,7 +291,7 @@ static bool pick_card(candidate *best, char *why, size_t n) {
         candidate c = {.d = d[i]};
         VkPhysicalDeviceProperties p;
         vk.vkGetPhysicalDeviceProperties(d[i], &p);
-        if (want ? !strcasestr(p.deviceName, want) : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
+        if (want ? !strcasestr(p.deviceName, want) : !by_choice && p.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
             if (!want && i == 0)
                 snprintf(why, n, "there is only a software driver (%s)", p.deviceName);
             continue;

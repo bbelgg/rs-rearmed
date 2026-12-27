@@ -36,6 +36,7 @@ if GTK:
     import rs_dropdown
     import rs_gui
     import rs_mods
+import rs_cards  # noqa: E402
 import rs_lp  # noqa: E402
 import rs_mac  # noqa: E402
 import rs_settings  # noqa: E402
@@ -159,6 +160,23 @@ class Window(unittest.TestCase):
         for key in ("RS_AUDIO_USB_STEADY", "RS_AUDIO_STABLE_UIDS"):
             self.assertNotIn(key, page.controls)
         self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
+
+    def test_the_graphics_cards_are_this_pcs(self):
+        """Each game's own choice: the cards here, and the one set where it was taken out, which a save keeps."""
+        card = {"id": "1002:67b1", "at": "0000:03:00.0", "driver": "amdgpu", "node": "/dev/dri/renderD128"}
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            self.choose(game)
+            rs_settings.save_options(home, {"RS_GRAPHICS_CARD": "10de:1e07"})
+            with mock.patch.object(rs_cards, "cards", return_value=[card]):
+                page = self.win.settings_page()
+            self.addCleanup(page.destroy)
+            control = page.controls["RS_GRAPHICS_CARD"]
+            self.assertEqual(control.get_active_id(), "10de:1e07")
+            self.assertEqual(page.read()[1].get("RS_GRAPHICS_CARD"), "10de:1e07")
+            control.set_active(1)
+            self.assertEqual(page.read()[1].get("RS_GRAPHICS_CARD"), "1002:67b1")
+            control.set_active(0)  # Automatic: nothing is written
+            self.assertNotIn("RS_GRAPHICS_CARD", page.read()[1])
 
     def test_the_mac_games_page_is_as_it_was(self):
         page = self.win.settings_page()

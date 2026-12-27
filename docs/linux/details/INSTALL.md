@@ -557,6 +557,28 @@ paths it takes on a Mac.
 - On a laptop with two graphics cards, the applications menu's entry asks the desktop to start the game on the
   dedicated one (`PrefersNonDefaultGPU`).
 
+#### More than one graphics card
+
+New, and not released. **Graphics card** in Settings and switches (`RS_GRAPHICS_CARD`) says which card the game draws
+on, with OpenGL and with Vulkan. Each game has its own choice. It has been tested with made-up cards and on PCs with
+one card, not yet on a PC with two.
+
+- **Automatic**, the default: OpenGL takes the card the desktop draws with, and Vulkan the first one the system lists.
+  Which screen is the main one makes no difference.
+- **A screen on another card**: the window can be on any screen. Where the screen is connected to another card, the
+  driver hands each picture over to that one, which can cost some speed. So the card your screen is connected to is
+  usually the best choice.
+- **A card that was taken out**: the game takes one by itself, and the log says so. The choice stays, for when the card
+  is back. The list then has it as "not found".
+- **A card that can't draw here**: where the chosen card has no Vulkan, or can't draw into the window with it, the game
+  draws with OpenGL. Where OpenGL doesn't start on it, OpenGL takes a card by itself.
+
+`[graphics] the graphics card chosen: …` in `logs/last-run.log` is what was asked for. The card in use is in the
+`graphics:` line with OpenGL, and in the `renderer:` line with Vulkan.
+
+For one run, set it in a terminal: `RS_GRAPHICS_CARD=10de:1e07`, with the card's PCI numbers (`lspci -nn` lists them),
+or `RS_GRAPHICS_CARD=auto` for Automatic.
+
 ### HDR
 
 New, off by default, and for both games. Its picture has been measured, not yet seen on an HDR screen.
@@ -838,13 +860,14 @@ source).
 
 - **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
   CoreAudio's device scan and Learn & Play's desktop size.
-- **Linux's own ten**:
+- **Linux's own eleven**:
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
   - **HDR** (`RS_HDR`), **HDR white brightness** and **HDR peak brightness** ([HDR](#hdr)).
+  - **Graphics card** (`RS_GRAPHICS_CARD`; not released) ([More than one graphics card](#more-than-one-graphics-card)).
 - **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
@@ -949,6 +972,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_HDR=auto`, `glow` or `vivid` | off | HDR: Auto HDR, Real glow or Vivid colours ([HDR](#hdr)). `RS_METAL_COLORS=vivid`, the Mac's switch, counts as `vivid` where `RS_HDR` isn't set. |
 | `RS_HDR_WHITE=N` | the desktop's white | How bright white is in HDR, 50 to 1000 nits. |
 | `RS_HDR_PEAK=N` | the screen's, as the desktop says, else 1000 | How bright the brightest lights are in HDR, 100 to 10000 nits. No more than the desktop says the screen can show. |
+| `RS_GRAPHICS_CARD=VENDOR:DEVICE` | automatic | The graphics card the game draws on, by its PCI numbers, as `10de:1e07` (not released). One of two alike by its place too: `10de:1e07@0000:65:00.0`. `auto`: no choice, over the one in Settings and switches ([More than one graphics card](#more-than-one-graphics-card)). |
 | `RS_METAL_DRAWABLES=2` | off: one finished picture waits | Low-latency presentation: with vsync, each frame is finished before the next one starts, and none waits for the screen. Each is there up to a refresh sooner (not released). Where frames then come late, one waits again for a while. |
 | `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load. With NVIDIA's driver it leaves out the graphics' readings, which make the picture hitch once a second there (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`: MangoHud's own settings file, without them), unless `MANGOHUD_CONFIG` is set. |
 | `RS_WINDOW_ANY_SHAPE=0` | on | A window keeps 16:9, as in the original ([Window modes](#window-modes)). |
@@ -1045,9 +1069,10 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **The trials for less guitar delay**, not released ([above](#less-guitar-delay-trials)): **Sound engine block**
   (`RS_WWISE_BLOCK`; 128, 64 and 32 here), **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`) and the four
   named **Guitar delay**, as on the Mac game's page.
-- **Nine of Linux's own**:
+- **Ten of Linux's own**:
   - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
+  - **Graphics card** (`RS_GRAPHICS_CARD`), as on the Mac game's page.
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive
     mode.

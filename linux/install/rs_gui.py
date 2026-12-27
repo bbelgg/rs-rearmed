@@ -35,6 +35,7 @@ import rs_mods  # noqa: E402
 import rs_settings  # noqa: E402
 
 TITLE = "RS Re-ARMed Installer"
+LISTS = ("choice", "outputs", "cards")  # an option's kinds that are a list to choose from (rs_settings.py)
 # The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py),
 # each in its own folder of the home and with its own entry in the applications menu.
 GAMES = [("mac", "Rocksmith 2014 for Mac"), ("learnplay", "Learn & Play (the Windows game)")]
@@ -317,7 +318,7 @@ class SettingsPage(Gtk.Dialog):
         name.set_margin_start(26)
         self.names.add_widget(name)
         line.pack_start(name, False, False, 0)
-        if kind[0] in ("choice", "outputs"):  # (the outputs: what this computer has, and the one set)
+        if kind[0] in LISTS:  # (the outputs, the graphics cards: what this computer has, and the one set)
             control = rs_dropdown.Dropdown()
             for title, v in rs_settings.choices(o, value, self.lp):
                 control.append(v or "default", title)
@@ -343,7 +344,7 @@ class SettingsPage(Gtk.Dialog):
             kind = rs_settings.kind(rs_settings.OPTION[key], self.lp)
             if kind[0] == "toggle":
                 control.set_active(kind[1])
-            elif kind[0] in ("choice", "outputs"):
+            elif kind[0] in LISTS:
                 control.set_active(0)
             else:
                 control.set_text("")
@@ -362,7 +363,7 @@ class SettingsPage(Gtk.Dialog):
                     values[key] = "1" if control.get_active() else "0"
                 elif key == rs_settings.USB_RULE_KEY and key in before:
                     values[key] = "0"  # an answer to the window's suggestion, which it then makes no more
-            elif kind[0] in ("choice", "outputs"):
+            elif kind[0] in LISTS:
                 v = control.get_active_id()
                 if v and v != "default":
                     values[key] = v

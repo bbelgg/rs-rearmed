@@ -152,6 +152,8 @@ if(Python3_FOUND)
   # The games' shaders for Linux's Vulkan renderer (linux/install/rs_shaders.py; being built, not released), with the steps
   # that read the game's files made up, and the list of pipelines built into it.
   add_test(NAME linux.shaders COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_shaders.py)
+  # A start on the graphics card the player chose (linux/install/rs_cards.py), with made-up cards.
+  add_test(NAME linux.cards COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_cards.py)
   # The Mac game's build on arm64 Linux (linux/install/mac_build_linux.py; not released): the skip list of the host
   # part's modules, the dropped functions put back in by their ELF names, the compiler, and each step's command, with
   # no game and no compile.

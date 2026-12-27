@@ -503,6 +503,9 @@ To do before a release, and after it, with no promise of when:
   - To do: more room at small periods, measured for the delay it may add where the input follows the output's buffer
     (implicit feedback).
   - Until then, the advice at 32 is Lower guitar latency off.
+- **Graphics card** (`RS_GRAPHICS_CARD`, not released; [how it works](../DESIGN.md#the-graphics-card)). To try on a PC
+  with two cards: each of them with OpenGL and with Vulkan, in both games, with the window on a screen of the same card
+  and of the other. No test PC has two. The Mac and Learn & Play editions don't need it: an Apple Silicon Mac has one.
 - **The Vulkan renderer** (being built, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
   been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). Not yet: HDR,
   NVIDIA's own driver, arm64 PCs, Steam's overlay, anti-aliasing of Learn & Play's menus and texts in a frame that draws

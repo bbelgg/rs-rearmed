@@ -815,7 +815,7 @@ Steam for anything, and they run on any machine. From `linux/install`:
 
 ```sh
 cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_rs_mods test_lp_build_linux \
-    test_rs_lp test_mac_build_linux test_rs_mac test_rs_shaders
+    test_rs_lp test_mac_build_linux test_rs_mac test_rs_shaders test_rs_cards
 GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: needs GTK 3 for Python
 ```
 
@@ -893,6 +893,9 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
 - **`test_rs_shaders.py`** (ctest `linux.shaders`; the Vulkan renderer's, not released) checks when a start takes the
   games' shaders out of the game's files, the file it makes of them, and that a start never fails by it. The steps that read
   a game are made up. It also checks the list of pipelines built into the renderer, and `linux/record_pipelines.py`.
+- **`test_rs_cards.py`** (ctest `linux.cards`) checks the graphics cards' list and names, and what a start sets up
+  for the chosen one, with made-up cards: NVIDIA's driver and Mesa's, two alike, a card that was taken out, and an OpenGL that
+  doesn't start. `python3 linux/install/rs_cards.py` lists this PC's.
 - **`test_rs_gui.py`** (not in ctest) builds the installer's window for real in a made-up home. It checks the page of
   each game, what it writes and where, the setup's steps as its output comes, the drop-down lists, and the third-party
   mods' page and offer. It skips without
@@ -1900,7 +1903,8 @@ for a run alone. The C tests (`linux/test/`) call for the build alone. A run is 
 The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`,
 `test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`,
 `test_lp_build_linux.py`,
-`test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py`, `test_rs_mac.py` and `test_rs_shaders.py`.
+`test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py`, `test_rs_mac.py`, `test_rs_shaders.py` and
+`test_rs_cards.py`.
 `tools/release/check.py` runs them on the machine at hand. On a Mac, their x86-64 builds and game runs skip. So
 `check.py` lists Linux's build and run as owed, not passed,
 and `checks.json` keeps them for the release commit.

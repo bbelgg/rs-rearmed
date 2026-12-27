@@ -475,6 +475,21 @@ class Start(Base):
         self.setup()
         self.built.clear()
 
+    def test_the_graphics_card_chosen_is_the_starts(self):
+        """Settings and switches' Graphics card, in learn-play/options.env (rs_cards.py)."""
+        import rs_cards
+        self.installed()
+        write(os.path.join(self.lp, "options.env"), "RS_GRAPHICS_CARD=1002:67b1\n")
+        card = {"id": "1002:67b1", "at": "0000:03:00.0", "driver": "amdgpu", "node": "/dev/dri/renderD128"}
+        for here, value, dri in (([card], "1002:67b1", "pci-0000_03_00_0"), ([], "auto", None)):
+            with mock.patch.object(rs_cards, "cards", return_value=here), \
+                    mock.patch.object(rs_cards, "opengl_starts", return_value=True), \
+                    mock.patch.dict(os.environ):
+                for k in rs_cards.OTHERS + (rs_cards.KEY,):
+                    os.environ.pop(k, None)
+                env = self.run_()[2]
+            self.assertEqual((env.get("RS_GRAPHICS_CARD"), env.get("DRI_PRIME")), (value, dri))
+
     def run_(self, **kw):
         calls = []
         rs_lp.run(self.args(**kw), execve=lambda path, argv, env: calls.append((path, argv, env)), run_child=self.driver)

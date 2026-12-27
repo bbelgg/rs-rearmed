@@ -1752,6 +1752,8 @@ def start_game(args, home):
                                    lambda: starting(game_name()))
     if note:
         notes.append(note)
+    import rs_cards
+    rs_cards.before_start(env, notes)
     notes.insert(0, "[steam] Steam's folder: %s (%s; %s)" % (tilde(steam), STEAM_NAMES[steam_kind(steam)], why))
     run_log(os.path.join(home, "logs"))
     argv = with_hud([exe, "--image", image, "--run", game] + list(args.rest), env, notes)
@@ -1785,6 +1787,8 @@ def hdr_test(args, out=sys.stdout):
     for key in ("RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK"):
         if values.get(key) and not env.get(key):
             env[key] = values[key]
+    import rs_cards
+    rs_cards.before_start(env, [], values.get(rs_cards.KEY))
     with tempfile.TemporaryDirectory(prefix="rs-hdr-") as d:
         path = os.path.join(d, "set")
         status = subprocess.run([exe, "--hdr-test", "--hdr-save", path], env=env).returncode

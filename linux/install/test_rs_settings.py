@@ -744,6 +744,14 @@ class TheOutputsList(unittest.TestCase):
         self.assertTrue(v(o, "NVidia,3") and v(o, "3") and v(o, "hw:1,3") and v(o, "Blender"))
         self.assertFalse(v(o, "a\nb") or v(o, "A=B"))
 
+    def test_the_graphics_cards_list(self):
+        o = rs_settings.OPTION["RS_GRAPHICS_CARD"]
+        with mock.patch.object(rs_settings.rs_cards, "cards", lambda: []):
+            self.assertEqual(rs_settings.choices(o), [("Automatic", "")])
+            self.assertEqual([v for _, v in rs_settings.choices(o, "10de:1e07")], ["", "10de:1e07"])
+        self.assertTrue(rs_settings.valid(o, "10de:1e07@0000:65:00.0") and rs_settings.valid(o, ""))
+        self.assertFalse(rs_settings.valid(o, "GeForce"))
+
     def test_the_cards_own_words_where_alsa_lib_is(self):
         # this machine's: a card it hasn't got, or alsa-lib missing (a Mac), is "can't tell", never an error
         self.assertEqual(rs_settings.alsa_display(99, 3), (None, ""))

@@ -1111,12 +1111,30 @@ it so far.
     in the Mac game, in four of six runs.
 - **Not yet**: HDR.
 
-Its switches: `RS_VK_DEVICE=<part of a card's name>`; `RS_VK_FRAME_LOG=1`, a line a second in the log with the frames and
-how long after its beginning each is on the screen, and another with what the rules above go by; for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer),
+Its switches: `RS_GRAPHICS_CARD`, the player's choice of a card ([below](#the-graphics-card));
+`RS_VK_DEVICE=<part of a card's name>`, which goes before it; `RS_VK_FRAME_LOG=1`, a line a second in the log with
+the frames and how long after its beginning each is on the screen, and another with what the rules above go by; for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer),
 `RS_VK_LESS=1` (as a card with the least it needs), `RS_VK_ONE_THREAD=1` (all of it on the game's thread) and
 `RS_VK_POISON=1` (whatever a pass is told to drop is painted) and `RS_VK_READY_FIRST=1` (no draw before all known pipelines
 are made). `RS_METAL_PASS_TIMES=FILE` lists a frame's passes, as on
 the Mac: the graphics card's time for each, and the megabytes it loads and stores.
+
+### The graphics card
+
+`RS_GRAPHICS_CARD` names a card by its PCI numbers, which it keeps in another slot and under another driver. A start
+(`linux/install/rs_cards.py`, for both games) looks for it among the render nodes in `/sys/class/drm`.
+
+- **Vulkan**: the renderer takes the card with those numbers (`vk_host.c`), of two alike the one at the place given
+  (`VK_EXT_pci_bus_info`). Where Vulkan can't use it, OpenGL draws.
+- **OpenGL**: the choice is the driver's, by the environment. NVIDIA's own takes `__NV_PRIME_RENDER_OFFLOAD=1`, and the
+  card's node in `__NV_PRIME_RENDER_OFFLOAD_PROVIDER`. Mesa takes `DRI_PRIME=pci-…`. Where another maker's EGL driver
+  is installed too, that one is asked first, so EGL gets Mesa's alone (`__EGL_VENDOR_LIBRARY_FILENAMES`). What a
+  desktop's own hint has set of these for the menu's entry gives way to the player's choice.
+- **OpenGL is tried first**, in a process of its own: the session's display and a compatibility context, with no window.
+  A driver that can't hand its pictures to this desktop would otherwise leave the game without a window. Where the try
+  fails, the environment stays as it was.
+- **A card that isn't there**: the start sets `RS_GRAPHICS_CARD=auto`, so Learn & Play's program doesn't take the choice
+  from its `options.env` either.
 
 ## Libraries
 
@@ -2065,7 +2083,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - the program and its libraries in `usr/lib/rs-rearmed`, with the build system's SDL 3, the one library a system may
     lack
   - the setup in `usr/share/rs-rearmed`: `rs_install.py`, `rs_settings.py`, `rs_gui.py`, `rs_dropdown.py`,
-    `rs_mods.py` with the Mac installer's `mods.json`, the version, the commit built, the licences, and the Mac tools it
+    `rs_cards.py`, `rs_mods.py` with the Mac installer's `mods.json`, the version, the commit built, the licences, and the Mac tools it
     uses (`gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`,
     `psarc_pack.py`, `logo.py` with `tag.png`, `targets.py` with `mac-x64/target.toml`)
   - `usr/bin/rs-rearmed` as the command: `install/launch.sh`. It runs the setup with the system's Python 3, and says

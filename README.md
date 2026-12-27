@@ -147,7 +147,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |
 | Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off | ⚠️ on OpenGL; not compared with them off |
 | Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried | ✅ on OpenGL |
-
+| Choice of the graphics card, on a computer with more than one | not applicable: an Apple Silicon Mac has one | not applicable | ⚠️ in Settings and switches, not yet tried with two cards |
 | HDR: lights brighter than white on an HDR screen (off by default) | ❌ | ❌ | ⚠️ Auto HDR and Real glow, on a Wayland desktop; measured, not yet seen on an HDR screen: [how](docs/linux/INSTALL.md#hdr) |
 | A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried | ✅ MangoHud's, where it is installed; ⚠️ low-latency presentation |
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ one frame a refresh of the display at 60 Hz ([measured](docs/linux/details/PERFORMANCE.md#measured-runs)); ⚠️ other rates |

@@ -1106,7 +1106,11 @@ it so far.
     quarter of a refresh. Two are seen once more before it is kept, as a load may have ended meanwhile, and now and then
     after that, first two seconds later, as the load may still have been ending. One that was turned down gets its next
     try ten seconds later where the scene has become slower, and twice as long after that each time. The log says when
-    three are on their way. Not with low-latency presentation.
+    three are on their way.
+  - On a screen faster than 150 Hz a fourth is asked for in the same way, once a third is kept (`rsl_frames_more`): at 240 Hz
+    a desktop can be four refreshes behind.
+  - Low-latency presentation has both as well, from when one picture waits. Without them KDE Plasma at 240 Hz came to 160
+    frames a second there: two frames in three refreshes.
   - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one
     another on a 120 Hz screen, and the notes would jerk by that. So a frame begins no sooner after the last one than nine
     tenths of what frames have taken lately (`rsl_even_start`). The card isn't free before that, so no picture is later.

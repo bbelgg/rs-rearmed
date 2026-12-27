@@ -10,7 +10,7 @@
 //                                            pixels by more than 1
 //   vk_picture_test pace                     frames that begin evenly (src/vk_window.c: rsl_even_start), against a desktop and
 //                                            a graphics card made up here, in a time of their own
-//   vk_picture_test third                    a third frame under way (rsl_third_frame), against a desktop made up here too
+//   vk_picture_test third                    a third frame under way and a fourth (rsl_frames_more), against a desktop made up here too
 //   vk_picture_test desk HZ LEAST MOST       frames in the renderer's window for eight seconds, with the wait, on a screen of HZ
 //                                            (vk_poor.c's, RS_POOR_DESK): between LEAST and MOST in the last two
 //   vk_picture_test rate                     a screen that gets another refresh rate as the frames go on (rsl_vk_wait)
@@ -186,10 +186,11 @@ static int pace(void) {
 
 // --- a third frame under way ---
 // As above, with a desktop that shows a frame with the first refresh DESK ms after it is done. The game begins a frame as the
-// last but one is on the screen, or, with a third under way, the one before that.
+// last but one is on the screen, or, with a third under way, the one before that, and with a fourth the one before that.
 typedef struct {
-  int64_t now, usual, card_free, shown[3], begun[3], after, seen_at;
-  rsl_third_rule rule;
+  int64_t now, usual, card_free, shown[4], begun[4], after, seen_at;
+  rsl_third_rule rule[2];
+  int extra;
   double fps, delay;
   int changes;
 } desk_game;
@@ -203,9 +204,9 @@ static void desk_play(desk_game *g, int hz, double cpu, double gpu, double desk,
     int64_t drawn = g->now + c, was_free = g->card_free, done = g->card_free = (drawn > was_free ? drawn : was_free) + k;
     int64_t at = (done + (int64_t)(desk * 1e6) + period - 1) / period * period;
     if (at <= g->shown[0]) at = g->shown[0] + period;
-    for (int i = 2; i; i--) g->shown[i] = g->shown[i - 1], g->begun[i] = g->begun[i - 1];
+    for (int i = 3; i; i--) g->shown[i] = g->shown[i - 1], g->begun[i] = g->begun[i - 1];
     g->shown[0] = at, g->begun[0] = g->now, delays += (double)(at - g->now) / 1e6, n++;
-    int third = g->rule.third, behind = 1 + third;
+    int third = g->extra, behind = 1 + third;
     int64_t next = g->shown[behind] > drawn ? g->shown[behind] : drawn;
     if (third) {
       int64_t came = was_free > drawn ? was_free : drawn;
@@ -216,7 +217,8 @@ static void desk_play(desk_game *g, int hz, double cpu, double gpu, double desk,
       int64_t came = g->shown[behind] > drawn ? g->shown[behind] : rsl_came_at(g->seen_at, drawn, period);
       int64_t delay = came > g->begun[behind] ? came - g->begun[behind] : 0;
       if (g->shown[behind] > drawn) g->seen_at = came;
-      if (rsl_third_frame(&g->rule, next, period, delay) != third) g->usual = g->after = 0, g->changes++;
+      g->extra = rsl_frames_more(g->rule, next, period, delay);
+      if (g->extra != third) g->usual = g->after = 0, g->changes++;
     }
     g->now = next;
   }
@@ -232,14 +234,17 @@ static int third(void) {
            {60, 8, 5, 25, 1, "a slow one at 60 Hz"},  {120, 4, 4, 3, 0, "a quick desktop"},
            {120, 5, 8.8, 5, 2, "a heavy picture on a quick desktop"}, {120, 6, 7, 5, 1, "a little less heavy"},
            {120, 4, 9.5, 3, 0, "a card just too slow"}, {120, 3, 9.1, 14, 2, "a card too slow and a desktop behind"},
-           {60, 6, 25, 14, 0, "a slow card"}, {120, 14, 4, 14, 0, "a slow processor"}};
+           {60, 6, 25, 14, 0, "a slow card"}, {120, 14, 4, 14, 0, "a slow processor"},
+           {240, 3, 2, 6, 1, "a desktop three refreshes behind at 240 Hz"}, {240, 3, 2, 10, 1, "four refreshes behind"},
+           {240, 3, 2, 12, 2, "five refreshes behind"}, {240, 3, 2, 1, 0, "a quick one at 240 Hz"}};
   int failed = 0;
   for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
     desk_game a = {.now = 1000000000}, b = a;
+    int most = t[i].hz > 150 ? 26 : 16;  // (the fourth has its tries too)
     desk_play(&a, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 0, 600), desk_play(&b, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 1, 600);
     int ok = b.delay < a.delay + 250.0 / t[i].hz &&
-             (t[i].more == 1 ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < 16 :
-              t[i].more ? b.fps > a.fps * 1.15 && b.changes < 16 : b.fps > a.fps * 0.99 && b.changes < 16);
+             (t[i].more == 1 ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < most :
+              t[i].more ? b.fps > a.fps * 1.15 && b.changes < most : b.fps > a.fps * 0.99 && b.changes < most);
     failed += !ok;
     printf("%s %d Hz, %s: %.1f frames a second, each there after %.1f ms; %.1f and %.1f without the rule; %d changes\n", ok ? "ok  " : "FAIL",
            t[i].hz, t[i].what, b.fps, b.delay, a.fps, a.delay, b.changes);
@@ -247,9 +252,9 @@ static int third(void) {
   // the desktop gets quick: two are under way again, ten minutes on at the latest, and no frame is later than with two all along
   desk_game g = {.now = 1000000000}, two = g;
   desk_play(&g, 120, 4, 4, 14, 1, 300);
-  int had = g.rule.third;
+  int had = g.extra;
   desk_play(&g, 120, 4, 4, 3, 1, 605), desk_play(&g, 120, 4, 4, 3, 1, 60), desk_play(&two, 120, 4, 4, 3, 0, 60);
-  int ok = had && !g.rule.third && !g.changes && fabs(g.delay - two.delay) < 0.5 && g.fps > 119;
+  int ok = had && !g.extra && !g.changes && fabs(g.delay - two.delay) < 0.5 && g.fps > 119;
   failed += !ok;
   printf("%s and the desktop quick again: %.1f frames a second, each there after %.1f ms, %.1f with two all along\n", ok ? "ok  " : "FAIL", g.fps,
          g.delay, two.delay);
@@ -262,9 +267,9 @@ static int third(void) {
     int64_t from = l.now;
     desk_play(&l, 120, 4, 4, 3, 1, 5);
     double late = l.delay;
-    kept += l.rule.third != 0 || l.now - from < 4900000000;
+    kept += l.extra != 0 || l.now - from < 4900000000;
     desk_play(&l, 120, 4, 4, 3, 1, 5);
-    kept += l.rule.third != 0 || l.delay > 17;
+    kept += l.extra != 0 || l.delay > 17;
     most = late > most ? late : most;
   }
   failed += kept != 0;
@@ -277,7 +282,7 @@ static int third(void) {
     desk_play(&l, 120, 6, 30, 3, 1, 1 + k % 10 * 0.1), desk_play(&l, 120, 8, 8, 3, 1, 0.5 + k % 6 * 0.25);
     desk_play(&l, 120, 4, 4, 14, 1, 1.3), desk_play(&l, 120, 9, 8, 3, 1, 1.5);
     double on = 0;
-    for (int i = 0; i < 150; i++) desk_play(&l, 120, 4, 4, 3, 1, 0.1), on = l.rule.third ? (i + 1) * 0.1 : on;
+    for (int i = 0; i < 150; i++) desk_play(&l, 120, 4, 4, 3, 1, 0.1), on = l.extra ? (i + 1) * 0.1 : on;
     longest = on > longest ? on : longest;
   }
   ok = longest < 4;
@@ -286,7 +291,7 @@ static int third(void) {
   // a third was turned down several times, and then comes a slower scene that needs one: it is there within half a minute
   desk_game s = {.now = 1000000000};
   desk_play(&s, 120, 9, 4, 3, 1, 60);
-  int before = s.rule.third;
+  int before = s.extra;
   desk_play(&s, 120, 5, 8.8, 14, 1, 30), desk_play(&s, 120, 5, 8.8, 14, 1, 5), desk_play(&two, 120, 5, 8.8, 14, 0, 5);
   ok = !before && s.fps > two.fps * 1.1;
   failed += !ok;

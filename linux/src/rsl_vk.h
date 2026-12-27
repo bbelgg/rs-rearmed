@@ -55,6 +55,8 @@ typedef struct {
   int64_t soon;                                   // when a third that is kept may be looked at again early, the next time
 } rsl_third_rule;
 int rsl_third_frame(rsl_third_rule *rule, int64_t now, int64_t period, int64_t delay);
+// Both of its rules, a third frame and then a fourth: how many the next wait allows besides the two, 0 to 2.
+int rsl_frames_more(rsl_third_rule rule[2], int64_t now, int64_t period, int64_t delay);
 // And when a frame begins then, NOW or later: the graphics card was free for the last one at FREE_AT (0: not known), which had
 // waited QUEUED for it. AFTER, 0 at first: how long after that the next begins. ns.
 // When a frame came that was there already as the wait began, at LOOKED, by the last whose coming was seen, at SEEN: with a

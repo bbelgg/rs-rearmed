@@ -6,6 +6,7 @@ over Wayland's color-management-v1, on the desktops there are, and the light its
 
 RS_LINUX_OUT is the build's folder (build/linux). Skipped where OpenGL in software can't open a Wayland window.
 """
+import glob
 import json
 import os
 import re
@@ -176,14 +177,14 @@ class HDR(unittest.TestCase):
         self.assertFalse(os.path.exists(path + "2"))
 
     def test_an_ordinary_screen_turned_hdr(self):
-        r = self.picture(["--ordinary", "--turn", "1"], frames=150)
+        r = self.picture(["--ordinary", "--turn", "0.7"], frames=400)
         self.assertIn("the ordinary picture", r.said)
         self.assertRegex(r.said, "from now on white at 200 nits, the brightest 800")
         self.light(r, WHITE, 200)
         self.light(r, PEAK, 800)
 
     def test_an_hdr_screen_turned_ordinary(self):
-        r = self.picture(["--turn", "1"], frames=150)
+        r = self.picture(["--turn", "0.7"], frames=400)
         self.assertIsNone(r.kept["description"])
         self.assertRegex(r.said, "from now on the screen shows no more than white")
         self.light(r, WHITE, 80)
@@ -240,6 +241,76 @@ class HDR(unittest.TestCase):
         self.assertNotIn("PROTOCOL ERROR", r.seen)
         self.assertRegex(r.said, r"the window has 10 bits .*; its white at 200 nits, its brightest 800\n")
         self.assertRegex(r.said, r"MangoHud's colours given to it as this window's \(MANGOHUD_CONFIG\)\n")
+
+    # --- the Vulkan renderer's window, on Mesa's software driver ---
+    def vulkan(self, options=(), **env):
+        """Its white frames. (Without the system's own layers: one of Mesa's opens a display of its own, for which this
+        compositor has no place.)"""
+        soft = sorted(f for f in glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
+        if not soft or not os.path.exists(os.path.join(OUT, "libRSVulkan.so")):
+            self.skipTest("no Vulkan renderer in %s, or no software driver" % OUT)
+        e = dict(HDR_TEST_VULKAN="1", RS_GL_BACKEND="vulkan", VK_DRIVER_FILES=soft[0], RS_VK_DEVICE="llvmpipe",
+                 RS_METAL_CACHE="0", VK_LOADER_LAYERS_DISABLE="~implicit~")
+        r = Run(self.folder, [WINDOW, "window"], options, dict(e, **env).items())
+        self.assertNotIn("PROTOCOL ERROR", r.seen)
+        self.assertEqual(r.status, 0, r.said)
+        self.assertEqual(r.kept["frames"], 60)
+        return r
+
+    MIDDLE = (320, 180)
+
+    def test_vulkan_off(self):
+        r = self.vulkan()
+        self.assertNotIn("colour management", r.seen)
+        self.assertNotIn("HDR", r.said)
+        self.assertEqual(r.kept["format"], "XRGB8888")
+
+    def test_vulkan_the_drivers_hdr10(self):
+        """The driver describes the window: a second description of ours would be an error of the protocol's."""
+        r = self.vulkan(RS_HDR="auto")
+        self.assertIn("10 bits a colour, the Vulkan driver's HDR10", r.said)
+        self.assertIn("lights above white are on", r.said)
+        d = r.kept["description"]
+        self.assertEqual((r.kept["format"], d["tf"], d["primaries"], d["max_cll"]), ("XB30", PQ, BT2020, 812))
+        self.light(r, self.MIDDLE, 200)
+
+    def test_vulkan_a_desktops_white_as_bright_as_the_screen(self):
+        """A projector's on KWin, as on OpenGL: the player's white makes the room."""
+        desk = ["--white", "200", "--peak", "200"]
+        r = self.vulkan(desk, RS_HDR="glow")
+        self.assertIsNone(r.kept["description"])
+        self.assertIn("It is in HDR: a lower white (RS_HDR_WHITE) leaves room above it", r.said)
+        r = self.vulkan(desk, RS_HDR="glow", RS_HDR_WHITE="100")
+        self.assertIn("white at 100 nits, the brightest 200 (2.0 times white): lights above white are on", r.said)
+        self.light(r, self.MIDDLE, 100)
+
+    def test_vulkan_eight_bits(self):
+        """A driver without HDR10 on this desktop: the window is described here."""
+        r = self.vulkan(["--eight"], RS_HDR="auto")
+        self.assertEqual(r.kept["description"], {"tf": GAMMA22, "primaries": SRGB, "luminances": [0, 800, 200]})
+        self.light(r, self.MIDDLE, 200, 0.02)
+
+    def test_vulkan_vivid(self):
+        r = self.vulkan(RS_HDR="vivid")
+        self.assertEqual(r.kept["format"], "XRGB8888")
+        self.assertEqual(r.kept["description"]["primaries"][:4], [680000, 320000, 265000, 690000])
+
+    def test_vulkan_the_ordinary_picture(self):
+        """An ordinary screen, one that turns so, and a desktop without colour management."""
+        r = self.vulkan(["--ordinary"], RS_HDR="auto")
+        self.assertEqual((r.kept["format"], r.kept["description"]), ("XRGB8888", None))
+        r = self.vulkan(["--turn", "0.6"], RS_HDR="auto")
+        self.assertRegex(r.said, "from now on the screen shows no more than white")
+        self.assertEqual((r.kept["format"], r.kept["description"]), ("XRGB8888", None))
+        r = self.vulkan(["--no-management"], RS_HDR="auto")
+        self.assertIn("not to be had: the desktop doesn't offer Wayland's colour management", r.said)
+        self.assertEqual((r.kept["format"], r.kept["description"]), ("XRGB8888", None))
+
+    def test_vulkan_a_screen_turned_hdr(self):
+        r = self.vulkan(["--ordinary", "--turn", "0.4"], RS_HDR="auto")
+        self.assertRegex(r.said, "from now on white at 200 nits, the brightest 800")
+        self.assertEqual(r.kept["format"], "XB30")
+        self.light(r, self.MIDDLE, 200)
 
 
 if __name__ == "__main__":

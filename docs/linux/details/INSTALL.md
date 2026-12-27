@@ -601,8 +601,8 @@ New, off by default, and for both games. Its picture has been measured, not yet 
 
 **What it needs**: a Wayland desktop with colour management (color-management-v1), and a screen with HDR turned on in
 that desktop's settings. The log's `HDR` lines say what the desktop offers, what the window has, and the reason when the
-picture stays the ordinary one. HDR turned on or off while the game runs is followed. The Vulkan renderer (not
-released) has no HDR.
+picture stays the ordinary one. HDR turned on or off while the game runs is followed. It works with either
+renderer (Vulkan is not released).
 
 | Desktop | HDR here |
 |---|---|

@@ -76,6 +76,7 @@ typedef struct {
     PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR vkGetPhysicalDeviceSurfaceCapabilities2KHR;
     PFN_vkWaitForPresentKHR vkWaitForPresentKHR;
     PFN_vkWaitForPresent2KHR vkWaitForPresent2KHR;
+    PFN_vkSetHdrMetadataEXT vkSetHdrMetadataEXT;
 } rsv_fns;
 extern rsv_fns vk;
 

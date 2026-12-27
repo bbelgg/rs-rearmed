@@ -98,9 +98,9 @@ VkPipeline rsm_make(RSMContext *ctx, const rsm_pkey *k, VkShaderModule vs, VkSha
         whole[2] |= (uint32_t)(k->fmt[i] == RSM_VF_BGRA ? 3 : (k->fmt[i] - 1) % 4) << 2 * i;
     }
     VkSpecializationMapEntry me[3] = {{RSV_SPEC_WHOLE_LO, 0, 4}, {RSV_SPEC_WHOLE_HI, 4, 4}, {RSV_SPEC_SIZES, 8, 4}},
-                             ae = {RSV_SPEC_ALPHA, 0, 4};
-    int32_t alpha = k->alpha_func;
-    VkSpecializationInfo vsi = {3, me, 12, whole}, fsi = {1, &ae, 4, &alpha};
+                             fe[2] = {{RSV_SPEC_ALPHA, 0, 4}, {RSV_SPEC_CUT, 4, 4}};
+    int32_t of_fs[2] = {k->alpha_func, k->cut};
+    VkSpecializationInfo vsi = {3, me, 12, whole}, fsi = {k->cut ? 2 : 1, fe, k->cut ? 8 : 4, of_fs};
     VkPipelineShaderStageCreateInfo st[2] = {
         {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = vs,
          .pName = "main", .pSpecializationInfo = &vsi},

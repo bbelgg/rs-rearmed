@@ -40,9 +40,23 @@ rs_gfx_context *rs_gfx_create_layer(void *layer, int w, int h);
 rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void *user, unsigned tex, int w, int h), void *user);
 // Such a context's caller draws its frame into a texture of its own (Learn & Play's Direct3D 9 back buffer), TEX of w x h
 // with nothing in it yet, and that into the default framebuffer at present: with HDR on (RS_HDR; libRSSystemGL's
-// rs_system_gl_hdr) TEX and the default framebuffer hold half floats, values above 1 among them. Multisampling goes by
+// rs_system_gl_hdr, or the Vulkan renderer's window) TEX and the default framebuffer hold half floats, values above 1
+// among them. Multisampling goes by
 // it too, in an offscreen context as well: TEX's samples don't wait for a clear (linux/gl/picture_gl.c, fill_twin).
 void rs_gfx_back_texture(rs_gfx_context *ctx, unsigned tex, int w, int h);
+
+// --- HDR in a window of the Vulkan renderer's (docs/linux/DESIGN.md, "HDR"): where the frames from now on go, as the
+// program knows it from the desktop, in rsp_hdr.h's terms.
+typedef struct {
+    int kind;                // RSP_HDR_*: how the window's values are read
+    float room, scale, top;  // the end's u_room and u_scale, and the lift's u_top
+    float white, peak;       // with PQ: ordinary white and the brightest, in the signal's nits
+    void *change;            // NULL, or what the desktop has to be told together with the next frame (hdr_change)
+} rs_gfx_hdr;
+enum { RS_GFX_HDR_OFF, RS_GFX_HDR_AUTO, RS_GFX_HDR_GLOW, RS_GFX_HDR_VIVID };  // RS_HDR's levels
+// How a window comes to it: not at all; the graphics driver tells the desktop (its HDR10 swapchain); or the program does,
+// and the driver, which then has to leave the window's colours alone, says nothing of them.
+enum { RS_GFX_HDR_NO, RS_GFX_HDR_DRIVER, RS_GFX_HDR_PROGRAM };
 
 // --- A window the renderer shows its frames in itself: Vulkan's way. OpenGL has rs_gfx_create_current.
 // What the renderer asks of the program's window (SDL's calls stay in the program), on the thread that calls the renderer.
@@ -55,6 +69,13 @@ typedef struct {
     void (*size)(void *user, int *w, int *h);  // its size in pixels; 0 x 0 while it has none
     // or NULL: a frame is done, shown or not, on the thread that presents: the place for a picture (rs_gfx_read_shown)
     void (*presented)(void *user);
+    // HDR: RS_GFX_HDR_*, and 0 leaves the rest unused. With one, on the thread that presents but for hdr_change:
+    int hdr;
+    int hdr_bits;   // the window's format has to have so many bits a colour; 0: the best to be had
+    int hdr_alone;  // for tests: there is no desktop to be told anything
+    void (*hdr_way)(void *user, int way, int bits);      // once, before the first frame: RS_GFX_HDR_NO ...
+    void (*hdr_next)(void *user, rs_gfx_hdr *next);      // before each of the game's frames
+    void (*hdr_change)(void *user, void *change);        // just before the frame goes to the desktop, on another thread
 } rs_gfx_window;
 // A context whose frames are shown in WIN. Framebuffer 0 is W x H, and present fits it into the window, whatever size
 // that has by then: with the render scale's filters, black bars where the shape is another, and RS_METAL_SHARPEN.
@@ -78,7 +99,8 @@ int rs_gfx_present_texture(rs_gfx_context *ctx, unsigned tex, int top_down);
 // red fastest; NULL takes it away. On the thread that presents, before the present it is for. 0, or -1.
 int rs_gfx_grade(rs_gfx_context *ctx, const float *cube, int size);
 // The frame presented last, as shown: rows from the top, 3 bytes a pixel, for the caller to free; NULL: none. On the
-// thread that presents, before it draws the next frame.
+// thread that presents, before it draws the next frame. In a window with Auto HDR or Real glow the values are the
+// signal's, 16 bits each (uint16_t).
 unsigned char *rs_gfx_read_shown(rs_gfx_context *ctx, int *w, int *h);
 
 typedef struct {

@@ -159,7 +159,26 @@ void rsm_pass_targets(RSMContext *ctx) {
     const RSMImage *c = ctx->pass_color, *d = ctx->pass_depth;
     ctx->pass_msaa_shape = ctx->draw_fb && c && d && d->aspect & VK_IMAGE_ASPECT_DEPTH_BIT && !ctx->pass_color_level &&
                            c->slices == 1 && c->w == ctx->w && c->h == ctx->h && d->w == c->w && d->h == c->h;
+    ctx->pass_cut = ctx->hdr ? rsm_hdr_cut(ctx) : 0;
     ctx->fb_dirty = false;
+    ctx->dirty |= RSM_DIRTY_ALL;
+}
+
+// One of the core's own pictures in the place of the framebuffer's, till ctx->fb_dirty says it is over.
+void rsm_target_only(RSMContext *ctx, RSMImage *im) {
+    rsm_end_pass(ctx);
+    ctx->pass_color = im;
+    ctx->pass_depth = NULL;
+    ctx->pass_color_level = ctx->pass_color_slice = 0;
+    ctx->pass_color_fmt = im->fmt;
+    ctx->pass_depth_fmt = VK_FORMAT_UNDEFINED;
+    ctx->pass_has_stencil = ctx->pass_msaa_shape = false;
+    ctx->pass_cut = 0;
+    ctx->pass_w = im->w;
+    ctx->pass_h = im->h;
+    ctx->fb_dirty = false;
+    ctx->pending_clear = GL_COLOR_BUFFER_BIT;  // (all of it is drawn over: nothing of what was there has to be loaded)
+    memset(ctx->pending_color, 0, sizeof ctx->pending_color);
     ctx->dirty |= RSM_DIRTY_ALL;
 }
 

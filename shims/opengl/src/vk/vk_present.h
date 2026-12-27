@@ -17,11 +17,14 @@ enum {
     RSM_SHOW_SHARPEN = 4,
     RSM_SHOW_GRADE = 8,
     RSM_SHOW_TURNED = 16,  // the target's rows run the other way than the picture's
-    RSM_SHOW_WHATS = 32,
+    RSM_SHOW_LIGHT = 32,   // HDR: the picture's values go on above white
+    RSM_SHOW_SIGNAL = 64,  // and are encoded for the screen at the end (rsp_hdr.h)
+    RSM_SHOW_WHATS = 128,
 };
 typedef struct {    // as the shader has it
     float rect[4];  // where in the target the picture goes: x, y, w, h, from the target's first row; black around it
     float k;        // sharpening: how far a pixel moves away from its neighbours' mean, 0 to 0.5
+    float room, scale, least, kind;  // RSM_SHOW_SIGNAL: rsp_hdr.h's end, and the step between two of the target's values
 } rsm_show_args;
 
 // A W x H picture in a TW x TH target, as Learn & Play's lp_letterbox has it: the rectangle, and how it is scaled to it.
@@ -46,9 +49,10 @@ typedef struct rsm_show {
     // The frame presented last, for a picture of it
     RSMImage *last;
     unsigned last_what;
-    float last_k;
+    rsm_show_args last_args;
     int last_w, last_h;
     bool last_top;  // its rows run from the top
+    rs_gfx_hdr hdr;  // where the frame being made goes on an HDR screen
     uint64_t begun;  // when the game's frame began: the end of the last wait for the screen
 } rsm_show;
 
@@ -61,7 +65,10 @@ int rsm_show_switch(const char *name, const char *value);  // rs_gfx_set_switch:
 // The list draws FROM into TO, all of it
 void rsm_show_pass(RSMContext *ctx, RSMImage *to, RSMImage *from, unsigned what, const rsm_show_args *a);
 // An image of that size in *IM, made again when it had another
-bool rsm_show_image(RSMContext *ctx, RSMImage **im, int w, int h);
+bool rsm_show_image(RSMContext *ctx, RSMImage **im, int w, int h, VkFormat fmt);
+static inline VkFormat rsm_show_format(const RSMContext *ctx) {  // of a picture on its way to the window
+    return ctx->hdr ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM;
+}
 
 void rsmtl_gfx_scene_end(rs_gfx_context *c, int w, int h);
 int rsmtl_gfx_grade(rs_gfx_context *c, const float *cube, int size);

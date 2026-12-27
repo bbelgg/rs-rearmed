@@ -5,6 +5,10 @@
 // a queue of events of our own. A surface can have one colour-management object: SDL 3.4 makes only the objects that
 // tell of the screen, and the drivers' EGL none.
 //
+// The Vulkan renderer's window has two ways (rs_gfx.h). Where the graphics driver has an HDR10 swapchain it tells the
+// desktop of the window's colours itself, and this file asks of the screen alone and says where the frames go. Else the
+// window is described here as OpenGL's is, each change with the frame it belongs to.
+//
 // The protocol's messages are declared below by hand, and libwayland-client is the one SDL has loaded, so that the
 // build needs nothing of Wayland and a system without it still starts the game.
 #include <dlfcn.h>
@@ -16,6 +20,7 @@
 #include <unistd.h>
 
 #include "hdr.h"
+#include "rs_gfx.h"
 #include "rsl_sdl.h"
 
 // --- libwayland-client, as SDL loaded it ---
@@ -118,6 +123,8 @@ static struct {
   int bits;            // the window's: 10, 16 (half floats) or 8
   int kind;            // how an HDR frame is encoded in it (RSP_HDR_PQ or RSP_HDR_GAMMA)
   int test;            // RS_HDR_TEST: the screen is not the desktop's word
+  int vulkan;          // the window is the Vulkan renderer's
+  int driver;          // the graphics driver tells the desktop of the window's colours, not this file (Vulkan's HDR10)
   char why_not[160];   // why there is no HDR
   rsp_hdr_screen desk, set;
   int32_t primaries[8];  // the screen's own, 0 not told
@@ -305,6 +312,8 @@ static void (*made_listener[])(void) = {(void (*)(void))on_made_failed, (void (*
 
 // --- the desktop's colour management, if it has any that will do ---
 static int connect_desktop(int level) {
+  static int connected;  // (a Vulkan window that couldn't be had has done it already)
+  if (connected) return 1;
   const char *driver = SDL_GetCurrentVideoDriver();
   if (!driver || strcmp(driver, "wayland")) {
     snprintf(h.why_not, sizeof h.why_not, "the window goes through %s, which has no HDR: it needs a desktop on Wayland",
@@ -340,7 +349,20 @@ static int connect_desktop(int level) {
              level == RSL_HDR_VIVID ? "screen's own colours" : "HDR picture");
     return 0;
   }
-  return 1;
+  return connected = 1;
+}
+
+// The level that can be had on this desktop
+static void find_level(void) {
+  int level = rsl_hdr_asked();
+  const char *test = hdr_env("RS_HDR_TEST");
+  if (test && level) {
+    h.test = h.desk.hdr = sscanf(test, "%f,%f", &h.desk.white, &h.desk.peak) == 2;
+    if (!h.test) fprintf(stderr, "%s HDR: RS_HDR_TEST=%s is not WHITE,PEAK: not used\n", rsl_sdl_tag, test);
+  }
+  if (level && !connect_desktop(level) && (!h.test || level == RSL_HDR_VIVID)) level = RSL_HDR_OFF;
+  h.level = level;
+  h.driver = 0;
 }
 
 // --- the window ---
@@ -362,15 +384,10 @@ static const char *format_name(int bits) {
 }
 
 SDL_Window *rsl_hdr_create_window(const char *title, int w, int hh, SDL_WindowFlags flags, SDL_GLContext *context) {
-  int level = rsl_hdr_asked();
   *context = NULL;
-  const char *test = hdr_env("RS_HDR_TEST"), *only = hdr_env("RS_HDR_BITS");
-  if (test && level) {
-    h.test = h.desk.hdr = sscanf(test, "%f,%f", &h.desk.white, &h.desk.peak) == 2;
-    if (!h.test) fprintf(stderr, "%s HDR: RS_HDR_TEST=%s is not WHITE,PEAK: not used\n", rsl_sdl_tag, test);
-  }
-  if (level && !connect_desktop(level) && (!h.test || level == RSL_HDR_VIVID)) level = RSL_HDR_OFF;
-  h.level = level;
+  const char *only = hdr_env("RS_HDR_BITS");
+  find_level();
+  int level = h.level;
   SDL_Window *window = NULL;
   if (level > RSL_HDR_VIVID) {
     static const int formats[] = {10, 16, 8};
@@ -479,8 +496,8 @@ static void say_plan(const char *before) {
             rsl_sdl_tag, before, h.desk.peak, h.desk.white,
             h.desk.hdr ? ". It is in HDR: a lower white (RS_HDR_WHITE) leaves room above it" : "");
   else
-    fprintf(stderr, "%s HDR: %swhite at %.0f nits, the brightest %.0f (%.1f times white)\n", rsl_sdl_tag, before, p->white,
-            p->peak, p->room);
+    fprintf(stderr, "%s HDR: %swhite at %.0f nits, the brightest %.0f (%.1f times white): lights above white are on\n",
+            rsl_sdl_tag, before, p->white, p->peak, p->room);
 }
 
 // The next step towards where the frames should go: 1 once OUT is it
@@ -547,7 +564,7 @@ void rsl_hdr_start(SDL_Window *window) {
   // (8 bits have finer steps with a gamma up to the peak than with PQ. Hyprland offers such a range and takes no notice
   // of it: the window would be an ordinary one, and dark.)
   int range = !h.manager || (has(h.features, FEATURE_SET_LUMINANCES) && !h.hyprland);
-  h.kind = h.bits == 8 && range ? RSP_HDR_GAMMA : RSP_HDR_PQ;
+  h.kind = h.driver ? RSP_HDR_PQ : h.bits == 8 && range ? RSP_HDR_GAMMA : RSP_HDR_PQ;
   if (h.manager && h.kind == RSP_HDR_PQ && !(has(h.tfs, TF_PQ) && has(h.named, PRIMARIES_BT2020))) h.kind = RSP_HDR_GAMMA;
   struct wl_proxy *wl_surface =
       h.manager ? SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, NULL)
@@ -557,7 +574,8 @@ void rsl_hdr_start(SDL_Window *window) {
   h.out.step = wanted().step;
   if (wl_surface) {
     h.feedback = p_wl_proxy_marshal_flags(h.manager, MANAGER_GET_FEEDBACK, &feedback_interface, 1, 0, NULL, wl_surface);
-    h.surface = p_wl_proxy_marshal_flags(h.manager, MANAGER_GET_SURFACE, &surface_interface, 1, 0, NULL, wl_surface);
+    if (!h.driver)  // (else it has one of the driver's, and a second ends the program)
+      h.surface = p_wl_proxy_marshal_flags(h.manager, MANAGER_GET_SURFACE, &surface_interface, 1, 0, NULL, wl_surface);
     if (h.feedback) p_wl_proxy_add_listener(h.feedback, feedback_listener, NULL), ask_screen();
     for (int k = 0; k < 10 && !h.told; k++)
       if (p_wl_display_roundtrip_queue(h.display, h.queue) < 0) break;
@@ -581,11 +599,13 @@ void rsl_hdr_start(SDL_Window *window) {
   }
   fprintf(stderr, "%s HDR (%s, RS_HDR=%s): the window has %s, %s. The desktop: %s; its white at %.0f nits, its brightest ",
           rsl_sdl_tag, k_level[h.level], h.level == RSL_HDR_AUTO ? "auto" : "glow",
-          format_name(h.bits), h.kind == RSP_HDR_PQ ? "BT.2020 PQ" : "gamma 2.2 up to the brightest", offer, h.desk.white);
+          format_name(h.bits),
+          h.driver ? "the Vulkan driver's HDR10" : h.kind == RSP_HDR_PQ ? "BT.2020 PQ" : "gamma 2.2 up to the brightest",
+          offer, h.desk.white);
   if (rsp_hdr_peak_known(&h.desk)) fprintf(stderr, "%.0f\n", h.desk.peak);
   else fprintf(stderr, "not told\n");
   say_plan("");
-  hud_colours();
+  if (!h.vulkan) hud_colours();
 }
 
 const rsl_hdr_out *rsl_hdr_next(void) {
@@ -604,18 +624,68 @@ const char *rsl_hdr_values(char *text, size_t n) {
   return text;
 }
 
+// What the desktop has to be told with the next frame: a description, or that there is none any more
+static char g_no_description;
+static void *take_change(void) {
+  void *change = !h.surface ? NULL : h.made_desc ? (void *)h.made_desc : h.unset ? &g_no_description : NULL;
+  if (change) h.made_desc = NULL;
+  h.unset = 0;
+  return change;
+}
+
+// (with the Vulkan renderer on its own thread: the desktop takes it in with the next picture)
+static void tell(void *change) {
+  if (change == &g_no_description) {
+    if (h.tagged) p_wl_proxy_marshal_flags(h.surface, SURFACE_UNSET, NULL, 1, 0);
+    h.tagged = 0;
+  } else if (change) {
+    struct wl_proxy *desc = change;
+    p_wl_proxy_marshal_flags(h.surface, SURFACE_SET, NULL, 1, 0, desc, (uint32_t)INTENT_PERCEPTUAL);
+    drop(&desc);
+    h.tagged = 1;
+  }
+}
+
 void rsl_hdr_before_swap(void) {
   if (!h.surface) return;
   if (h.level == RSL_HDR_VIVID) rsl_hdr_next();  // (its frames have no pass of HDR's)
-  if (h.made_desc) {
-    p_wl_proxy_marshal_flags(h.surface, SURFACE_SET, NULL, 1, 0, h.made_desc, (uint32_t)INTENT_PERCEPTUAL);
-    drop(&h.made_desc);
-    h.tagged = 1;
-  } else if (h.unset && h.tagged) {
-    p_wl_proxy_marshal_flags(h.surface, SURFACE_UNSET, NULL, 1, 0);
-    h.tagged = 0;
+  tell(take_change());
+}
+
+// --- the Vulkan renderer's window (rs_gfx.h: rs_gfx_window) ---
+static void vk_way(void *user, int way, int bits) {
+  (void)user;
+  if (way == RS_GFX_HDR_NO) {
+    h.level = RSL_HDR_OFF;
+    snprintf(h.why_not, sizeof h.why_not, "the graphics driver's Vulkan has no window for it");
   }
-  h.unset = 0;
+  h.driver = way == RS_GFX_HDR_DRIVER, h.bits = bits;
+}
+
+static int g_vk_begun;
+static void vk_next(void *user, rs_gfx_hdr *next) {
+  (void)user;
+  if (!g_vk_begun) return;  // (the window's first context is being made: rsl_hdr_start comes after it)
+  const rsl_hdr_out *o = rsl_hdr_next();
+  *next = (rs_gfx_hdr){o->kind, o->plan.room, o->scale, o->plan.top, o->plan.pq_white, o->plan.pq_peak, take_change()};
+}
+static void vk_change(void *user, void *change) { (void)user, tell(change); }
+
+void rsl_hdr_vk_window(rs_gfx_window *win) {
+  static const int levels[] = {RS_GFX_HDR_OFF, RS_GFX_HDR_VIVID, RS_GFX_HDR_AUTO, RS_GFX_HDR_GLOW};
+  const char *only = hdr_env("RS_HDR_BITS");
+  find_level();
+  win->hdr = levels[h.level];
+  win->hdr_bits = only ? atoi(only) : 0;
+  win->hdr_alone = !h.manager;
+  win->hdr_way = vk_way, win->hdr_next = vk_next, win->hdr_change = vk_change;
+}
+
+static void vk_start_main(void *window) { rsl_hdr_start(window); }
+void rsl_hdr_vk_start(SDL_Window *window) {
+  h.vulkan = 1;
+  SDL_RunOnMainThread(vk_start_main, window, true);
+  g_vk_begun = 1;
 }
 
 // --- MangoHud ---

@@ -20,6 +20,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "hdr.h"
 #include "rsl.h"
 #include "rsl_sdl.h"
 
@@ -86,13 +87,16 @@ static void presented(void *user) {
 }
 
 rs_gfx_context *rsl_vk_context(SDL_Window *window, int w, int h, void (*told)(void)) {
-  rs_gfx_window win = {window, extensions, surface, size, presented};
+  rs_gfx_window win = {.user = window, .extensions = extensions, .surface = surface, .size = size, .presented = presented};
+  if (rsl_hdr_asked()) rsl_hdr_vk_window(&win);
   atomic_store(&g_presented, told);
   if (!atomic_load(&g_w)) rsl_vk_size(w, h);
   rs_gfx_context *c = rsl_gfx.create_window(&win, w, h);
   if (!c) return NULL;
   const char *driver = SDL_GetCurrentVideoDriver();
   fprintf(stderr, "%s graphics: the Vulkan renderer; the window through %s\n", rsl_sdl_tag, driver ? driver : "?");
+  static int begun;
+  if (rsl_hdr_asked() && !begun++) rsl_hdr_vk_start(window);
   atomic_store(&g_ctx, c);
   rsl_gfx.window_state(c, atomic_load(&g_vsync), atomic_load(&g_hidden));
   return c;
@@ -370,8 +374,19 @@ void rsl_vk_save_picture(rs_gfx_context *c, const char *path) {
     free(rgb);
     return;
   }
-  fprintf(f, "P6\n%d %d\n255\n", w, h);
-  fwrite(rgb, 3, (size_t)w * (size_t)h, f);
+  size_t n = (size_t)w * (size_t)h * 3;
+  if (rsl_hdr_on()) {  // (the signal's 16 bits: sdl_screen.c)
+    for (size_t k = 0; k < n; k++) {
+      unsigned char low = rgb[k * 2];
+      rgb[k * 2] = rgb[k * 2 + 1], rgb[k * 2 + 1] = low;
+    }
+    char text[160];
+    fprintf(f, "P6\n# %s\n%d %d\n65535\n", rsl_hdr_values(text, sizeof text), w, h);
+    n *= 2;
+  } else {
+    fprintf(f, "P6\n%d %d\n255\n", w, h);
+  }
+  fwrite(rgb, 1, n, f);
   fclose(f);
   free(rgb);
   fprintf(stderr, "%s frame saved: %s (%d x %d)\n", rsl_sdl_tag, path, w, h);

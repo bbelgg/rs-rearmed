@@ -73,6 +73,7 @@ static const rs_core_gfx metal_core = {
     rsmtl_render_match, rsmtl_render_replace, rsmtl_render_hide, NULL,
 #ifdef __linux__
     NULL, NULL, NULL, NULL, NULL, NULL, NULL,  // (the window calls are the Vulkan core's: a layer is Metal's window)
+    NULL,
 #endif
 };
 
@@ -619,7 +620,10 @@ RS_EXPORT rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void 
 }
 
 RS_EXPORT void rs_gfx_back_texture(rs_gfx_context *c, unsigned tex, int w, int h) {
-    if (!core() && c && sys.back_texture)
+    const rs_core_gfx *m = core();
+    if (m && m->back_texture && c)
+        m->back_texture(c, tex, w, h);
+    else if (!m && c && sys.back_texture)
         sys.back_texture(tex, w, h);
 }
 #endif

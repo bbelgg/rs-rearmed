@@ -507,7 +507,8 @@ To do before a release, and after it, with no promise of when:
   with two cards: each of them with OpenGL and with Vulkan, in both games, with the window on a screen of the same card
   and of the other. No test PC has two. The Mac and Learn & Play editions don't need it: an Apple Silicon Mac has one.
 - **The Vulkan renderer** (being built, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
-  been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). Not yet: HDR,
+  been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). HDR is in it,
+  measured on a software driver and not yet seen on an HDR screen. Not yet:
   NVIDIA's own driver, arm64 PCs, Steam's overlay, anti-aliasing of Learn & Play's menus and texts in a frame that draws
   no 3D stage, and a player's own evening with it.
   - A present that holds the game, on Wayland without `wp_fifo_v1`. Behind a window no one sees, the game stands still

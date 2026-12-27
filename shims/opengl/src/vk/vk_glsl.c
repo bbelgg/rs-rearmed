@@ -398,6 +398,8 @@ static const char *sampler_element(const rsv_spirv *s, const char *name, const c
     return *p && *i < n ? p + 1 : NULL;
 }
 
+bool rsv_cuts;
+
 char *rsv_glsl(const char *src, bool fragment, const rsv_places *places, rsv_spirv *out, char **err) {
     sbuf b = {0};
     decl d = {.b = &b, .places = places, .out = out, .fragment = fragment};
@@ -408,6 +410,8 @@ char *rsv_glsl(const char *src, bool fragment, const rsv_places *places, rsv_spi
              "layout(push_constant) uniform rs_push { float rs_alpha_ref; };\n"
              "layout(location = 0) out vec4 rs_FragColor;\n",
              RSV_SPEC_ALPHA);
+        if (rsv_cuts)
+            addf(&b, "layout(constant_id = %d) const int rs_cut = 0;\n", RSV_SPEC_CUT);
     } else {
         // The same vertices through two programs land on the same depth: surfaces are drawn again with less-or-equal
         addf(&b,
@@ -509,7 +513,13 @@ char *rsv_glsl(const char *src, bool fragment, const rsv_places *places, rsv_spi
         return NULL;
     }
     if (fragment) {
-        addf(&b, "\nvoid main() {\n  rs_main();\n  if (rs_alpha != 7) {\n"
+        addf(&b, "\nvoid main() {\n  rs_main();\n");
+        // (the most a colour can be, 64, is far past any light of the games': it keeps an infinity from spreading)
+        if (rsv_cuts)
+            addf(&b, "  if (rs_cut != 0)\n"
+                     "    rs_FragColor = vec4(min(max(rs_FragColor.rgb, 0.0), rs_cut == 1 ? 1.0 : 64.0),\n"
+                     "                        clamp(rs_FragColor.a, 0.0, 1.0));\n");
+        addf(&b, "  if (rs_alpha != 7) {\n"
                  "    float a = rs_FragColor.a, r = rs_alpha_ref;\n"
                  "    if (!(rs_alpha == 1 ? a < r : rs_alpha == 2 ? a == r : rs_alpha == 3 ? a <= r :\n"
                  "          rs_alpha == 4 ? a > r : rs_alpha == 5 ? a != r : rs_alpha == 6 && a >= r)) discard;\n"

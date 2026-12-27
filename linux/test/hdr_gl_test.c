@@ -7,6 +7,8 @@
 //       buffer, the highway's lights added over it, text), through the Mac game's way into the window, or Learn &
 //       Play's (lp): what is above white and what isn't, in nits, with a mod's overlay and colour grade over it; the
 //       screen's way through the end: PQ, or a gamma where RS_HDR_BITS=8; a render scale (RS_METAL_SCALE)
+//       With HDR_TEST_VULKAN=1 the same frames on the Vulkan renderer (shims/opengl/src/vk/vk_hdr.c), its values read as it
+//       shows them
 //   hdr_gl_test off           RS_HDR not set: the window as without HDR, and none of it in the game's OpenGL
 //   hdr_gl_test window        a white window, as RS_HDR has it, for a second (test_hdr.py's, on its compositor)
 //
@@ -15,6 +17,7 @@
 #include "rs_gfx.h"
 
 #include <SDL3/SDL.h>
+#include <dlfcn.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -25,6 +28,7 @@
 #include "rs_overlay.h"
 #include "rsl.h"
 #include "rsl_sdl.h"
+#include "rsl_vk.h"
 
 void rsp_overlay_run(int width, int height);  // rsp_overlay.c
 
@@ -66,6 +70,9 @@ void rsp_overlay_run(int width, int height);  // rsp_overlay.c
 
 enum { W = 640, H = 360 };                // the window
 static int g_gw = W, g_gh = H;            // the size the game renders at (RS_METAL_SCALE)
+
+static rs_gfx_context *g_vk;             // the Vulkan renderer's window; NULL: OpenGL's
+static int g_vulkan;
 
 static int passed, failed;
 static void check(int ok, const char *format, ...) __attribute__((format(printf, 2, 3)));
@@ -258,11 +265,13 @@ typedef struct {
 // A rectangle of the target (from its bottom left) in one colour, as a program of the game's writes it: a GLSL one, or
 // an ARB fragment program (the Mac game's), whose colour and alpha can be anything
 static void box(int x, int y, int w, int h, colour c, int arb) {
+  if (g_vulkan) arb = 0;  // (it gets GLSL alone: Cg's)
   static GLuint glsl, vp, fp;
   if (!glsl) {
     glsl = program(k_vertex, "#version 120\nuniform vec4 u_c;\nvoid main() { gl_FragColor = u_c; }\n");
-    static const char vs[] = "!!ARBvp1.0\nMOV result.position, vertex.attrib[0];\nEND\n";
-    static const char fs[] = "!!ARBfp1.0\n# result.color in a comment\nPARAM c = program.local[0];\nTEMP R0;\n"
+    if (!g_vulkan) {
+      static const char vs[] = "!!ARBvp1.0\nMOV result.position, vertex.attrib[0];\nEND\n";
+      static const char fs[] = "!!ARBfp1.0\n# result.color in a comment\nPARAM c = program.local[0];\nTEMP R0;\n"
                              "MOV R0, c;\nMOV result.color.xyz, R0;\nMOV result.color.w, R0.w;\nEND\n";
     glGenProgramsARB(1, &vp);
     glBindProgramARB(GL_VERTEX_PROGRAM_ARB, vp);
@@ -270,6 +279,7 @@ static void box(int x, int y, int w, int h, colour c, int arb) {
     glGenProgramsARB(1, &fp);
     glBindProgramARB(GL_FRAGMENT_PROGRAM_ARB, fp);
     glProgramStringARB(GL_FRAGMENT_PROGRAM_ARB, GL_PROGRAM_FORMAT_ASCII_ARB, (GLsizei)strlen(fs), fs);
+    }
   }
   glEnable(GL_SCISSOR_TEST);
   glScissor(x * g_gw / W, y * g_gh / H, w * g_gw / W, h * g_gh / H);
@@ -453,6 +463,16 @@ static void frame(int how, float ground) {
 static float g_px[W * H * 4];
 static int g_ww = W, g_wh = H;
 static void read_window(void) {
+  if (g_vk) {  // (16 bits a value, the top row first)
+    int w = 0, h = 0;
+    unsigned short *px = (unsigned short *)rsl_gfx.read_shown(g_vk, &w, &h);
+    check(px && w == g_ww && h == g_wh, "the frame shown is read back (%d x %d)", w, h);
+    for (int y = 0; px && y < g_wh; y++)
+      for (int k = 0; k < g_ww * 3; k++)
+        g_px[((g_wh - 1 - y) * g_ww + k / 3) * 4 + k % 3] = (float)px[y * g_ww * 3 + k] / 65535;
+    free(px);
+    return;
+  }
   d_bind(GL_FRAMEBUFFER, 0);
   d_read(0, 0, g_ww, g_wh, GL_RGBA, GL_FLOAT, g_px);
 }
@@ -514,6 +534,17 @@ static void show(void *user, unsigned tex, int w, int h) {
 }
 
 static void one_frame(int lp, int how, float ground) {
+  if (g_vk && !lp) {  // (shell.c)
+    rsl_gfx.resize(g_vk, g_gw, g_gh);
+    g.back_fbo = 0;
+    frame(how, ground);
+    rsl_gfx.scene_end(g_vk, g_ww, g_wh);
+    rsp_overlay_run(g_ww, g_wh);
+    rsl_vk_grade(g_vk);
+    rsl_gfx.present(g_vk);
+    read_window();
+    return;
+  }
   if (!lp) {
     rsl_hdr_begin(g_ww, g_wh);
     g.back_fbo = 0;
@@ -529,19 +560,22 @@ static void one_frame(int lp, int how, float ground) {
   glUseProgram(g.copy);
   quad();
   rsp_overlay_run(W, H);
+  if (g_vk) rsl_vk_grade(g_vk);
   rs_gfx_present(g_ctx);
+  if (g_vk) read_window();
 }
 
 static void frames(int glow, int lp) {
-  rsl_hdr_gl_start();
+  if (!g_vk) rsl_hdr_gl_start();
   if (lp) {
-    g_ctx = rs_gfx_create_current(W, H, show, NULL);
+    g_ctx = g_vk ? g_vk : rs_gfx_create_current(W, H, show, NULL);
     check(g_ctx != NULL, "a context over the window's");
     g.back_fbo = target(&g.back, &g.back_depth, 1);
     rs_gfx_back_texture(g_ctx, g.back, W, H);
   } else {
     g_gw = (int)lround(W * rsl_render_scale()), g_gh = (int)lround(H * rsl_render_scale());
-    rsl_hdr_begin(g_ww, g_wh);  // (the frame's size is known before the game makes its targets, as a window's is)
+    if (g_vk) rsl_gfx.resize(g_vk, g_gw, g_gh);
+    else rsl_hdr_begin(g_ww, g_wh);  // (the frame's size is known before the game makes its targets, as a window's is)
   }
   set_up(lp);
   rs_overlay_register(overlay, NULL);
@@ -601,10 +635,10 @@ static void frames(int glow, int lp) {
   expect(ADDED, "the highway's lights, graded", added / 2, added / 2, added / 2, 1);
   // (rsp_overlay.c asks of Apple's own pixel store, which Mesa has not got: a frame without it)
   rs_overlay_unregister(overlay, NULL);
-  while (d_error()) {}
+  while (d_error && d_error()) {}
   one_frame(lp, CORRECTED, 0.1f);
   one_frame(lp, PLAIN, 0.1f);
-  check(d_error() == 0, "no OpenGL error");
+  check(!d_error || d_error() == 0, "no OpenGL error");
 }
 
 // RS_HDR not set
@@ -645,14 +679,43 @@ static int window_frames(SDL_Window *window) {
   return 0;
 }
 
+static void *function(const char *name) { return dlsym(RTLD_DEFAULT, name); }
+
+// The Vulkan renderer's window: white frames, or those of frames()
+static int vulkan(const char *mode, int lp, int only_window) {
+  if (!SDL_Init(SDL_INIT_VIDEO)) return printf("FAIL no video: %s\n", SDL_GetError()), 1;
+  SDL_Window *window = rsl_vk_chosen(function) ? rsl_vk_window("hdr_gl_test", W, H, 0) : NULL;
+  g_vk = window ? rsl_vk_context(window, W, H, NULL) : NULL;
+  if (!g_vk) return printf("FAIL no Vulkan window\n"), 1;
+  for (int k = 0; only_window && k < 60; k++) {
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {}
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glClearColor(1, 1, 1, 1);
+    glClear(0x4000);
+    rsl_gfx.scene_end(g_vk, W, H);
+    rsl_gfx.present(g_vk);
+    SDL_Delay(10);
+  }
+  if (!only_window) {
+    check(rsl_hdr_on(), "HDR is on");
+    if (rsl_hdr_on()) frames(!strcmp(mode, "glow"), lp);
+    printf("Vulkan, %s%s: %d passed, %d failed\n", mode, lp ? " lp" : "", passed, failed);
+  }
+  rs_gfx_destroy(g_vk);
+  return failed != 0;
+}
+
 int main(int argc, char **argv) {
   const char *mode = argc > 1 ? argv[1] : "formulas";
   int lp = argc > 2 && !strcmp(argv[2], "lp"), hdr = !strcmp(mode, "auto") || !strcmp(mode, "glow");
   setenv("SDL_VIDEODRIVER", "offscreen", 0);
-  setenv("RS_GL_BACKEND", "gl", 1);
+  g_vulkan = getenv("HDR_TEST_VULKAN") != NULL;
+  setenv("RS_GL_BACKEND", g_vulkan ? "vulkan" : "gl", 1);
   int only_window = !strcmp(mode, "window");
   if (!only_window) unsetenv("RS_HDR"), unsetenv("RS_METAL_COLORS");
   if (hdr) setenv("RS_HDR", mode, 1), setenv("RS_HDR_TEST", "200,800", 1);
+  if (g_vulkan) return vulkan(mode, lp, only_window);
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   if (!SDL_Init(SDL_INIT_VIDEO)) return printf("FAIL no video: %s\n", SDL_GetError()), 1;
   SDL_GLContext context = NULL;

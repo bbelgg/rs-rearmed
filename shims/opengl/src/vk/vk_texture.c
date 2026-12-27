@@ -24,7 +24,11 @@ static RSMTexture *rsm_texture(RSMContext *ctx, GLuint name) {
     return t;
 }
 
-void rsm_texture_free(RSMTexture *t) { rsm_image_release(rsm_tls, t->img); }
+void rsm_texture_free(RSMTexture *t) {
+    if (t->video)
+        rsm_hdr_no_video(rsm_tls, t);
+    rsm_image_release(rsm_tls, t->img);
+}
 
 void rsmtl_glGenTextures(GLsizei n, GLuint *textures) {
     RSM_CTX()
@@ -366,6 +370,7 @@ static bool rsm_tex_define(RSMContext *ctx, RSMTexture *t, int level, GLenum int
                            const rsm_texfmt *f, int w, int h) {
     if (level == 0) {
         t->rule = NULL;  // an upload that follows finds its own
+        t->hdr = 0;
         bool same = t->img && t->fmt == f->fmt && t->w == w && t->h == h && t->swz == f->swz;
         if (!same) {
             // Keep the mip chain only for the same size (a format change): a smaller level 0
@@ -460,6 +465,8 @@ void rsmtl_glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsize
     if (ctx->pixel_unpack_buffer &&
         !(pixels = rsm_unpack_ptr(ctx, pixels, rsm_unpack_bytes(ctx, format, type, width, height))))
         return;
+    if (ctx->hdr && !level && t->target == GL_TEXTURE_2D)
+        rsm_hdr_given(ctx, t, format, type, width, height, pixels != NULL);
     if (!rsm_tex_define(ctx, t, level, (GLenum)internalformat, &f, width, height) || !pixels || f.stencil)
         return;
     if (level == 0)
@@ -505,6 +512,8 @@ void rsmtl_glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoff
         return;
     // Learn & Play defines a level empty and fills it here: that is its upload. Part of level 0 is another content.
     if (level == 0 && !xoffset && !yoffset && width == lw && height == lh) {
+        if (ctx->hdr && t->target == GL_TEXTURE_2D)
+            rsm_hdr_filled(ctx, t);
         RSM_TEX_UPLOADED(t, t->internal, format, type, width, height, pixels,
                          rsm_unpack_bytes(ctx, format, type, width, height));
     } else {
@@ -556,6 +565,8 @@ void rsmtl_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalfor
             rsm_log("this graphics card can't sample S3TC textures: they are unpacked, 4 to 8 times as large");
         rsm_bc_as_rgba(&f);
     }
+    if (t->video && !level)
+        rsm_hdr_no_video(ctx, t);
     if (!rsm_tex_define(ctx, t, level, internalformat, &f, width, height) || !data)
         return;
     if (level == 0)

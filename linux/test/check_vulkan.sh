@@ -303,5 +303,17 @@ if [ $all = 1 ]; then
   [ "${RS_VK_CARD:-0}" = 1 ] && [ $bad = 0 ] && above ", the graphics card" RS_VK_VALIDATE=1
 fi
 
+# --- HDR (linux/test/hdr_gl_test.c, as check-hdr has it on OpenGL): what is above white in the window's values, and what isn't
+if [ $all = 1 ]; then
+  hdr=("${lvp[@]}" RS_GL_BACKEND=vulkan SDL_VIDEODRIVER=offscreen HDR_TEST_VULKAN=1 RS_METAL_CACHE=0)
+  for e in "auto" "auto lp" "glow" "glow lp" "RS_METAL_MSAA=4 auto" "RS_METAL_MSAA=4 auto lp" "RS_METAL_MSAA=4 glow" "RS_METAL_MSAA=4 glow lp" \
+           "RS_METAL_SCALE=150 glow" "RS_METAL_SCALE=50 auto" "RS_VK_LESS=1 auto" "RS_VK_LESS=1 glow lp" "RS_VK_LESS=1 RS_METAL_MSAA=4 glow" \
+           "RS_VK_POISON=1 glow" "RS_VK_POISON=1 RS_METAL_MSAA=4 glow lp"; do
+    env=() args=()
+    for a in $e; do case $a in *=*) env+=("$a") ;; *) args+=("$a") ;; esac; done
+    run "HDR: $e" " 0 failed" "${hdr[@]}" "${env[@]}" -- "$out/hdr_gl_test" "${args[@]}"
+  done
+fi
+
 echo "check-vulkan: $n runs, $bad failed"
 exit $((bad != 0))

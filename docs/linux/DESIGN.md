@@ -738,7 +738,7 @@ Where each part is:
 | The curves, PQ and the shaders | `shims/platform/include/rsp_hdr.h`, shared: C and GLSL from one text, so that the Mac and iOS can take them later |
 | The window, and what the desktop is told of it | `linux/src/hdr_window.c` |
 | The frame's way into the window | `linux/src/hdr.c` |
-| What happens inside the game's frame | `linux/gl/hdr_gl.c`, and `picture_gl.c` that finds its places |
+| What happens inside the game's frame | `linux/gl/hdr_gl.c`, and `picture_gl.c` that finds its places; with the Vulkan renderer `shims/opengl/src/vk/vk_hdr.c` |
 | The test picture | `linux/src/hdr_picture.c` (`rs-rearmed --hdr-test`) |
 
 **The window.**
@@ -764,6 +764,21 @@ Where each part is:
 - The desktop's word on the screen (`preferred_changed`) is followed. Where the peak is under 1.1 times white, the
   description is taken away and the picture is the ordinary one. On Hyprland, which turns HDR on only for a full-screen
   window that says it is HDR, such a window says so first, with nothing in it above white.
+
+**The Vulkan renderer's window** (`shims/opengl/src/vk/vk_present.c`, told of HDR by `rs_gfx.h`'s `rs_gfx_window`) has
+two ways, as a driver that offers HDR10 describes the window itself, and a surface can have one such object only:
+
+- *The driver's*: a swapchain of 10 bits in `HDR10_ST2084`, with the peak as `vkSetHdrMetadataEXT`'s. It comes first.
+  Here the screen is only asked about. While that shows no more than white, the swapchain is the ordinary one, so a
+  screen turned HDR or back costs a new swapchain.
+- *Ours*: where the driver has no HDR10 for the desktop, and for Vivid colours. The swapchain's colours pass through as
+  they are, and `hdr_window.c` describes the surface as it does OpenGL's. Each change goes with the frame it belongs to.
+  Not where the driver offers other colour spaces but none that passes through: it may describe such a window too, and a
+  second description ends the program. The picture is the ordinary one then, and the log says so.
+
+The rules inside the frame are OpenGL's. Vulkan has nothing like `glClampColor`, so each fragment shader has the cut at
+its end, and a constant of its pipeline says which: none, white, or Real glow's. The pipelines made before play are made for
+half floats too, which only a run with HDR does.
 
 **White and the peak.** PQ's signal has 203 nits for white, and a desktop shows that as its own white, R. So a white of
 N nits is N x 203 / R in the signal, and the peak likewise. The peak is never more than the desktop says the screen can
@@ -826,7 +841,8 @@ the largest, so that its hue stays.
 where it is around the game, its colours are put into `MANGOHUD_CONFIG` as the window's values, before it reads that at
 the first frame. It reads them once. So with a screen that isn't in HDR yet it gets an HDR window's too, which are grey
 in an ordinary one: its own would be blinding once HDR comes on. A player's own `MANGOHUD_CONFIG` is left alone, with a
-line in the log.
+line in the log. With the Vulkan renderer MangoHud is a layer of its own, which should know an HDR10 swapchain by itself.
+Nothing is given to it there, and how it looks hasn't been seen.
 
 **Vivid colours** is the ordinary window, 8 bits, described as gamma 2.2 with the screen's own primaries as the desktop
 tells them.
@@ -1065,7 +1081,7 @@ it so far.
   - That leaves a driver that can't tell when a frame is there, frames slower than the screen, and a window covered
     within those first 30. On such a desktop the game then stands still behind a window no one sees, until it is seen
     ([open](details/PLAN.md#next-work)). SDL goes through Xwayland there by itself, where no present was seen to wait.
-    The games ask it for Wayland where HDR is on, but not with this renderer, which has no HDR.
+    The games ask it for Wayland where HDR is on, so there this holds with HDR too.
   - A window no one can see gets no frames. Where the program isn't told, the wait has a limit, and frames are left out
     until the desktop takes one again. Every two seconds the renderer makes the swapchain again meanwhile, in case it is
     only the word that doesn't come.
@@ -1109,7 +1125,7 @@ it so far.
   - After a load, a third frame may stay under way for up to about 15 seconds though two would do: notes are then
     8 ms later (25 ms after a frame's beginning, for 17). The look after two seconds often falls into the same load. Seen
     in the Mac game, in four of six runs.
-- **Not yet**: HDR.
+- **HDR** has two ways into its window: [HDR](#hdr).
 
 Its switches: `RS_GRAPHICS_CARD`, the player's choice of a card ([below](#the-graphics-card));
 `RS_VK_DEVICE=<part of a card's name>`, which goes before it; `RS_VK_FRAME_LOG=1`, a line a second in the log with

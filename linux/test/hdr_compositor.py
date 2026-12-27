@@ -294,6 +294,8 @@ class Window:
             if most * 10000 <= least or white * 10000 <= least or white > most:  # (the last is Mutter's rule)
                 self.error(obj, 4, "invalid_luminance")
             once("luminances", [least, most, white], 4)
+        elif opcode == 6:
+            once("mastering_primaries", list(struct.unpack_from("=8i", p)), 5)
         elif opcode == 7:
             least, most = struct.unpack_from("=2I", p)
             if most * 10000 <= least:
@@ -301,6 +303,8 @@ class Window:
             once("mastering", [least, most], 5)
         elif opcode == 8:
             once("max_cll", struct.unpack_from("=I", p)[0])
+        elif opcode == 9:
+            once("max_fall", struct.unpack_from("=I", p)[0])
         else:
             self.error(obj, 3, "unsupported_feature: request %d" % opcode)
 

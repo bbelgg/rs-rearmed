@@ -289,6 +289,9 @@ What each test checks:
     is as bright as the screen gets, and a screen turned HDR and back. Learn & Play's window starts hidden: it is
     `lp-check`'s `lp_window_test`, where that is built. Without `RS_HDR`, nothing may be said of the window.
 
+    The Vulkan renderer's window is opened there too, on Mesa's software Vulkan.
+  - `make -C linux check-vulkan` draws `hdr_gl_test.c`'s frames with the Vulkan renderer (`HDR_TEST_VULKAN=1`).
+
   Half floats are beyond that compositor: those were run on a headless KWin.
 - **Learn & Play's window** (new in 1.24.0): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
   `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, and the context handed

@@ -495,7 +495,8 @@ static const rs_core_gfx kGfx = {rsmtl_gfx_create_offscreen,
                                  rsmtl_gfx_grade,
                                  rsmtl_gfx_read_shown,
                                  rsmtl_gfx_wait,
-                                 rsmtl_gfx_present_texture};
+                                 rsmtl_gfx_present_texture,
+                                 rsmtl_gfx_back_texture};
 
 static void *const kGl[RS_GL_COUNT] = {
 #define RS_GL_FN(ret, name, params, args) (void *)rsmtl_##name,

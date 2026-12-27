@@ -118,26 +118,26 @@
 // u_scale: with PQ, ordinary white in the signal's nits; with a gamma, ordinary white over the most the window can say;
 // u_step the step between two of the window's values (1/255, 1/1023, 0 for a float one's).
 enum { RSP_HDR_ORDINARY, RSP_HDR_PQ, RSP_HDR_GAMMA };
+// (rsp_hdr_signal: all but the step, for a renderer whose last pass does more than this)
+#define RSP_HDR_SIGNAL_GLSL                                                                                        \
+  "vec3 rsp_hdr_signal(vec3 c, float room, float scale, float kind) {\n"                                           \
+  "  c = max(c, 0.0);\n"                                                                                           \
+  "  if (kind < 0.5) return min(c, 1.0);\n"                                                                        \
+  "  vec3 l = pow(c, vec3(2.2));\n"                                                                                \
+  "  float m = rsp_most(l);\n"                                                                                     \
+  "  if (m > 1.0) l *= rsp_hdr_end(m, room) / m;\n"                                                                \
+  "  if (kind > 1.5) return pow(min(l * scale, 1.0), vec3(1.0 / 2.2));\n"                                          \
+  "  l = vec3(dot(l, vec3(0.627404, 0.329283, 0.043313)), dot(l, vec3(0.069097, 0.919540, 0.011362)),\n"           \
+  "           dot(l, vec3(0.016391, 0.088013, 0.895595))) * scale;\n"                                              \
+  "  return vec3(rsp_pq_encode(l.r), rsp_pq_encode(l.g), rsp_pq_encode(l.b));\n"                                   \
+  "}\n"
 #define RSP_HDR_END_FS                                                                                             \
-  "#version 120\n" RSP_HDR_GLSL                                                                                    \
+  "#version 120\n" RSP_HDR_GLSL RSP_HDR_SIGNAL_GLSL                                                                \
   "uniform sampler2D u_frame;\n"                                                                                   \
   "uniform float u_room, u_scale, u_step, u_kind;\n"                                                               \
   "varying vec2 v_uv;\n"                                                                                           \
   "void main() {\n"                                                                                                \
-  "  vec3 c = max(texture2D(u_frame, v_uv).rgb, 0.0);\n"                                                           \
-  "  if (u_kind < 0.5) c = min(c, 1.0);\n"                                                                         \
-  "  else {\n"                                                                                                     \
-  "    vec3 l = pow(c, vec3(2.2));\n"                                                                              \
-  "    float m = rsp_most(l);\n"                                                                                   \
-  "    if (m > 1.0) l *= rsp_hdr_end(m, u_room) / m;\n"                                                            \
-  "    if (u_kind < 1.5) {\n"                                                                                      \
-  "      l = vec3(dot(l, vec3(0.627404, 0.329283, 0.043313)), dot(l, vec3(0.069097, 0.919540, 0.011362)),\n"       \
-  "               dot(l, vec3(0.016391, 0.088013, 0.895595))) * u_scale;\n"                                        \
-  "      c = vec3(rsp_pq_encode(l.r), rsp_pq_encode(l.g), rsp_pq_encode(l.b));\n"                                  \
-  "    } else {\n"                                                                                                 \
-  "      c = pow(min(l * u_scale, 1.0), vec3(1.0 / 2.2));\n"                                                       \
-  "    }\n"                                                                                                        \
-  "  }\n"                                                                                                          \
+  "  vec3 c = rsp_hdr_signal(texture2D(u_frame, v_uv).rgb, u_room, u_scale, u_kind);\n"                            \
   "  c += rsp_hdr_noise(gl_FragCoord.x, gl_FragCoord.y) * u_step;\n"                                               \
   "  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);\n"                                                              \
   "}\n"

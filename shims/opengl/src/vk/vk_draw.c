@@ -277,6 +277,7 @@ static void rsm_build_pkey(RSMContext *ctx, const RSMProgram *p, const rsm_prim 
     k->color_fmt = ctx->pass_color_fmt;
     k->depth_fmt = ctx->pass_depth_fmt;
     k->samples = (uint8_t)ctx->pass_samples;
+    k->cut = ctx->pass_cut;
     k->color_mask = (uint8_t)rsm_color_mask(ctx);
     k->alpha_func = ctx->alpha_test ? (uint8_t)(ctx->alpha_func - GL_NEVER) : 7;
     if (ctx->blend && ctx->pass_color &&
@@ -439,7 +440,7 @@ static bool rsm_streams(RSMContext *ctx, const RSMProgram *p, uint32_t lo, uint3
 }
 
 // The program's two uniform blocks, in the ring: once for as long as they stay as they are.
-static void rsm_blocks(RSMContext *ctx, RSMProgram *p) {
+void rsm_blocks(RSMContext *ctx, RSMProgram *p) {
     bool all = p->block_serial != ctx->serial;
     if (!all && !p->vs_dirty && !p->fs_dirty)
         return;
@@ -518,7 +519,10 @@ static int rsm_textures(RSMContext *ctx, const RSMProgram *p, VkDescriptorSet *s
         RSMTexture *t = unit < 0 || unit >= RSM_MAX_UNITS
                             ? NULL
                             : rsm_get(&ctx->textures, cube ? ctx->texcube[unit] : ctx->tex2d[unit]);
-        RSMImage *im = t ? t->img : NULL;
+        RSMImage *im = t ? t->img : NULL, *cut = NULL;
+        rsm_sampler of_cut;
+        if (ctx->hdr && !cube && (cut = rsm_hdr_instead(ctx, unit, &of_cut)))
+            im = cut;
         if (im && im == ctx->pass_color) {
             if (cube || t->levels > 1 || ctx->pass_color_level || ctx->pass_color_slice) {
                 static int told;
@@ -551,7 +555,7 @@ static int rsm_textures(RSMContext *ctx, const RSMProgram *p, VkDescriptorSet *s
         if (t && t->img && (!t->sampler.smp || t->sampler_gen != rsm_aniso_gen()))
             rsm_texture_sampler(ctx, t);
         const rsm_view *v = rsm_image_sampled(ctx, im, swz);
-        rsm_sampler s = t && t->img ? t->sampler : ctx->dummy_smp;
+        rsm_sampler s = cut ? of_cut : t && t->img ? t->sampler : ctx->dummy_smp;
         if (!s.smp) {
             RSMTexture none = {.p = {GL_NEAREST, GL_NEAREST, GL_REPEAT, GL_REPEAT, GL_REPEAT, GL_NONE, GL_LEQUAL, 1,
                                      -1000, 1000, 0, 0, 0}};
@@ -596,7 +600,7 @@ static bool rsm_draw_pipeline(RSMContext *ctx, RSMProgram *p, const rsm_prim *pr
     if (ctx->cur_pkey_valid && ctx->cur_prog_uid == p->uid && !(ctx->dirty & key_bits) && rsv.eds &&
         ctx->cur_pkey.topology == pr->topology && ctx->cur_pkey.color_fmt == (uint32_t)ctx->pass_color_fmt &&
         ctx->cur_pkey.depth_fmt == (uint32_t)ctx->pass_depth_fmt && ctx->cur_pkey.lines == rsm_lines(ctx, pr) &&
-        ctx->cur_pkey.samples == ctx->pass_samples)
+        ctx->cur_pkey.samples == ctx->pass_samples && ctx->cur_pkey.cut == ctx->pass_cut)
         return true;
     rsm_pkey k;
     rsm_build_pkey(ctx, p, pr, &k);
@@ -613,8 +617,8 @@ static bool rsm_draw_pipeline(RSMContext *ctx, RSMProgram *p, const rsm_prim *pr
     return true;
 }
 
-static void rsm_draw(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, GLenum itype, const void *indices,
-                     GLsizei instances, bool indexed) {
+static void rsm_draw_now(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, GLenum itype, const void *indices,
+                         GLsizei instances, bool indexed) {
     rsm_prim pr;
     if (!rsm_primitive(mode, &pr) ||
         (indexed && itype != GL_UNSIGNED_BYTE && itype != GL_UNSIGNED_SHORT && itype != GL_UNSIGNED_INT)) {
@@ -653,7 +657,7 @@ static void rsm_draw(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, G
     VkDescriptorSet textures = VK_NULL_HANDLE;
     int got = p->n_tex ? rsm_textures(ctx, p, &textures) : RSM_T_SET;
     if (got == RSM_T_AGAIN) {
-        rsm_draw(ctx, mode, first, count, itype, indices, instances, indexed);
+        rsm_draw_now(ctx, mode, first, count, itype, indices, instances, indexed);
         ctx->own_for = NULL;
     }
     if (got != RSM_T_SET)
@@ -715,6 +719,14 @@ static void rsm_draw(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, G
     e->d.instances = (uint32_t)instances;
     e->d.vertex = e->indexed ? -(int32_t)base : (int32_t)(vmin - base);
     e->d.dyn = ctx->cur_dyn;
+}
+
+static inline void rsm_draw(RSMContext *ctx, GLenum mode, GLint first, GLsizei count, GLenum itype, const void *indices,
+                            GLsizei instances, bool indexed) {
+    bool ours = __builtin_expect(ctx->hdr != NULL, 0) && rsm_hdr_draw(ctx, count);
+    rsm_draw_now(ctx, mode, first, count, itype, indices, instances, indexed);
+    if (ours)
+        rsm_hdr_drawn(ctx);
 }
 
 void rsmtl_glDrawArrays(GLenum mode, GLint first, GLsizei count) {

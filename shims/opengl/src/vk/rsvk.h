@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define RSVK_VERSION 3  // of this table: both libraries are built together, and a mixed pair is refused
+#define RSVK_VERSION 4  // of this table: both libraries are built together, and a mixed pair is refused
 
 typedef struct {
     void *const *gl;  // the renderer's function for every entry of gl_api.inc, by RS_GL_IDX_<name>

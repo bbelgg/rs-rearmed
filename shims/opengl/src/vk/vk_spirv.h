@@ -45,7 +45,10 @@ enum { RSV_UNIFORMS = 256 };  // in one stage at most
 enum { RSV_SET_BLOCKS = 0, RSV_SET_TEXTURES = 1 };
 // The specialization constants
 enum { RSV_SPEC_WHOLE_LO, RSV_SPEC_WHOLE_HI, RSV_SPEC_SIZES };  // vertex: 4 bits a place, RSV_WHOLE_*; 2 bits, size - 1
-enum { RSV_SPEC_ALPHA = 0 };  // fragment: the alpha test's function - GL_NEVER, 7 for none
+enum { RSV_SPEC_ALPHA, RSV_SPEC_CUT };  // fragment: the alpha test's function - GL_NEVER, 7 for none; and with HDR RSV_CUT_*
+// What a target of 8 bits does to a colour, for one of half floats that stands in its place (HDR: vk_hdr.c)
+enum { RSV_CUT_NONE, RSV_CUT_WHITE, RSV_CUT_LIGHT };  // 0 to 1; its light as it is, its alpha 0 to 1
+extern bool rsv_cuts;  // the fragment shaders have that: set before the first is made
 enum { RSV_WHOLE_NONE, RSV_WHOLE_UBYTE, RSV_WHOLE_BYTE, RSV_WHOLE_USHORT, RSV_WHOLE_SHORT };
 
 // The places of the varyings the two sources share. The games' names have fixed ones, so that a stage's source gives

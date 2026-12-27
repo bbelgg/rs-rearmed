@@ -19,6 +19,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "rs_gfx.h"
 #include "rsp_hdr.h"
 
 enum { RSL_HDR_OFF, RSL_HDR_VIVID, RSL_HDR_AUTO, RSL_HDR_GLOW };
@@ -62,6 +63,11 @@ int rsl_hdr_bits(void);
 const char *rsl_hdr_values(char *text, size_t n);
 // Just before the swap: the window's description, where it is another than the last frame's
 void rsl_hdr_before_swap(void);
+
+// The Vulkan renderer's window (vk_window.c): what the renderer has to know of it before it opens, the level that can be
+// had on this desktop among it; and once it has its context, rsl_hdr_start's part. From then on the renderer asks
+void rsl_hdr_vk_window(rs_gfx_window *win);
+void rsl_hdr_vk_start(SDL_Window *window);
 
 // --- hdr.c ---
 // Tells libRSSystemGL of the level, before the game makes a texture

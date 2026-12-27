@@ -229,7 +229,8 @@ int rsm_contexts(void) {
 static bool rsm_default_fb(RSMContext *ctx) {
     rsm_image_release(ctx, ctx->def_color);
     rsm_image_release(ctx, ctx->def_ds);
-    ctx->def_color = rsm_image_new(ctx, VK_FORMAT_R8G8B8A8_UNORM, ctx->w, ctx->h, 1, false);
+    ctx->def_color = rsm_image_new(ctx, ctx->hdr ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM, ctx->w,
+                                   ctx->h, 1, false);
     ctx->def_ds = rsm_image_depth(ctx, rsv.depth_stencil, ctx->w, ctx->h);
     ctx->fb_dirty = true;
     return ctx->def_color && ctx->def_ds;
@@ -278,7 +279,7 @@ RSMContext *rsm_context_new(int w, int h) {
     pthread_mutexattr_destroy(&a);
     ctx->vao0 = ctx->vao = rsm_new(sizeof(RSMVertexArray), RSM_VERTEX_ARRAY);
     rsm_init_state(ctx);
-    if (!rsm_pipes_open(ctx) || !rsm_ring_open(ctx) || !rsm_default_fb(ctx)) {
+    if (!rsm_pipes_open(ctx) || !rsm_ring_open(ctx) || !rsm_hdr_open(ctx) || !rsm_default_fb(ctx)) {
         rsm_log("no context of %d x %d: the graphics card is out of memory", ctx->w, ctx->h);
         rsmtl_gfx_destroy((rs_gfx_context *)ctx);
         return NULL;
@@ -338,6 +339,7 @@ void rsmtl_gfx_destroy(rs_gfx_context *c) {
     rsm_image_release(ctx, ctx->def_color);
     rsm_image_release(ctx, ctx->def_ds);
     rsm_image_release(ctx, ctx->own_copy);
+    rsm_hdr_close(ctx);
     rsm_render_close(ctx);
     rsm_image_release(ctx, ctx->dummy_tex);
     rsm_image_release(ctx, ctx->dummy_cube);

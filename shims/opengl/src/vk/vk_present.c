@@ -28,6 +28,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "rsp_hdr.h"
+
 enum { TURNS = 3, IMAGES = 16, LOOKS = 30 };
 #define MS 1000000ull
 
@@ -68,6 +70,14 @@ typedef struct rsm_window {
     VkFormat fmt;
     VkColorSpaceKHR space;
     VkPresentModeKHR mode;
+    // HDR: how the window comes to it, and the format for it
+    struct rsm_hdr_way {
+        int way;  // RS_GFX_HDR_*
+        VkFormat fmt;
+        VkColorSpaceKHR space;
+    } hdr;
+    bool bright;       // RS_GFX_HDR_DRIVER: the frame goes into an HDR10 chain, else into the ordinary one
+    float told_peak;   // what this chain's metadata say; 0: nothing yet
     VkExtent2D extent;
     image_t img[IMAGES];
     uint32_t n_img;
@@ -117,7 +127,7 @@ static rsm_window *g_windows;
 static struct {
     const rs_gfx_window *win;  // while one is being opened
     VkSurfaceKHR surface;
-    bool caps2, id, wait, id2, wait2;
+    bool caps2, id, wait, id2, wait2, spaces, metadata;
 } host;
 
 bool rsv_window_instance(rsv_exts *have, const char **ext, uint32_t *n, char *why, size_t size) {
@@ -138,6 +148,8 @@ bool rsv_window_instance(rsv_exts *have, const char **ext, uint32_t *n, char *wh
     }
     if ((host.caps2 = rsv_has(have, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME)))
         ext[(*n)++] = VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME;
+    if ((host.spaces = host.win->hdr && rsv_has(have, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME)))
+        ext[(*n)++] = VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME;
     return true;
 }
 
@@ -178,12 +190,14 @@ void *rsv_window_device(VkPhysicalDevice d, rsv_exts *have, bool less, const cha
     static VkPhysicalDevicePresentWaitFeaturesKHR wait;
     static VkPhysicalDevicePresentId2FeaturesKHR id2;
     static VkPhysicalDevicePresentWait2FeaturesKHR wait2;
-    host.id = host.wait = host.id2 = host.wait2 = false;
+    host.id = host.wait = host.id2 = host.wait2 = host.metadata = false;
     if (!host.win)
         return next;
     ext[(*n)++] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     if (less)
         return next;
+    if ((host.metadata = host.spaces && rsv_has(have, VK_EXT_HDR_METADATA_EXTENSION_NAME)))
+        ext[(*n)++] = VK_EXT_HDR_METADATA_EXTENSION_NAME;
     // (each asked about only where the card has its extension)
     id = (VkPhysicalDevicePresentIdFeaturesKHR){VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, NULL, 0};
     wait =
@@ -232,6 +246,9 @@ const char *rsv_window_functions(void) {
     if (host.wait2 &&
         !(vk.vkWaitForPresent2KHR = (PFN_vkWaitForPresent2KHR)vk.vkGetDeviceProcAddr(rsv.dev, "vkWaitForPresent2KHR")))
         host.wait2 = false;
+    if (host.metadata &&
+        !(vk.vkSetHdrMetadataEXT = (PFN_vkSetHdrMetadataEXT)vk.vkGetDeviceProcAddr(rsv.dev, "vkSetHdrMetadataEXT")))
+        host.metadata = false;
     return NULL;
 }
 
@@ -276,8 +293,7 @@ static void chain_free(rsm_window *w) {
     w->n_img = 0;
 }
 
-// The surface's formats: 8 bits a colour, shown as they are, as OpenGL's window has them. (An HDR window takes 10 bits
-// or floats in another colour space instead: a choice made here, and an ending of its own in the last pass, RSM_SHOW_*)
+// The surface's formats: 8 bits a colour, shown as they are, as OpenGL's window has them. (An HDR window's: hdr_way.)
 static bool pick_format(VkSurfaceKHR s, VkFormat *fmt, VkColorSpaceKHR *space) {
     static const VkFormat want[] = {VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_A8B8G8R8_UNORM_PACK32,
                                     VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_FORMAT_A2R10G10B10_UNORM_PACK32};
@@ -293,6 +309,49 @@ static bool pick_format(VkSurfaceKHR s, VkFormat *fmt, VkColorSpaceKHR *space) {
                 return true;
             }
     return false;
+}
+
+// The way to an HDR window (rs_gfx.h). The driver's own first: where it offers an HDR10 swapchain, it talks to the desktop
+// of the window's colours itself, and a window can have one that does. Else the program does, in a swapchain whose colours
+// the driver leaves alone: VK_COLOR_SPACE_PASS_THROUGH_EXT says that of one, and a driver that offers the ordinary colours
+// and nothing else has nothing to tell the desktop either.
+static struct rsm_hdr_way hdr_way(VkSurfaceKHR s, const rs_gfx_window *win) {
+    struct rsm_hdr_way no = {RS_GFX_HDR_NO, VK_FORMAT_UNDEFINED, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}, w = no;
+    static const VkFormat ten[] = {VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_FORMAT_A2R10G10B10_UNORM_PACK32},
+                          eight[] = {VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM};
+    VkSurfaceFormatKHR f[256];
+    uint32_t n = 256;
+    if (vk.vkGetPhysicalDeviceSurfaceFormatsKHR(rsv.phys, s, &n, f) < 0)
+        return no;
+    bool others = false, pass = false;
+    for (uint32_t i = 0; i < n; i++) {
+        others |= f[i].colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+        pass |= f[i].colorSpace == VK_COLOR_SPACE_PASS_THROUGH_EXT;
+    }
+#define FIND(formats, sp)                                                              \
+    for (int k = 0; k < 2; k++)                                                        \
+        for (uint32_t i = 0; i < n; i++)                                               \
+            if (f[i].format == (formats)[k] && f[i].colorSpace == (sp))                \
+                return w.fmt = f[i].format, w.space = f[i].colorSpace, w
+    const bool vivid = win->hdr == RS_GFX_HDR_VIVID;
+    if (!vivid && win->hdr_bits != 8 && !win->hdr_alone) {
+        w.way = RS_GFX_HDR_DRIVER;
+        FIND(ten, VK_COLOR_SPACE_HDR10_ST2084_EXT);
+    }
+    if (others && !pass && !win->hdr_alone)
+        return no;
+    w.way = RS_GFX_HDR_PROGRAM;
+    const VkColorSpaceKHR space = pass ? VK_COLOR_SPACE_PASS_THROUGH_EXT : VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+    if (!vivid && win->hdr_bits != 8)
+        FIND(ten, space);
+    if (vivid || win->hdr_bits != 10)
+        FIND(eight, space);
+#undef FIND
+    return no;
+}
+
+static float least_step(VkFormat fmt) {  // between two of its values
+    return fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || fmt == VK_FORMAT_A2R10G10B10_UNORM_PACK32 ? 1.0f / 1023 : 1.0f / 255;
 }
 
 static VkPresentModeKHR pick_mode(VkSurfaceKHR s, bool vsync) {
@@ -358,7 +417,10 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
     }
     VkFormat fmt;
     VkColorSpaceKHR space;
-    if (!pick_format(w->surface, &fmt, &space)) {
+    if (w->hdr.way == RS_GFX_HDR_PROGRAM || (w->hdr.way == RS_GFX_HDR_DRIVER && w->bright)) {
+        fmt = w->hdr.fmt;
+        space = w->hdr.space;
+    } else if (!pick_format(w->surface, &fmt, &space)) {
         *why = "the window takes no picture of 8 bits a colour";
         return false;
     }
@@ -423,7 +485,8 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
             return false;
         }
     }
-    bool first = !w->sent && !w->failed, other = w->mode != ci.presentMode;
+    bool first = !w->sent && !w->failed, other = w->mode != ci.presentMode || w->space != space;
+    w->told_peak = 0;
     w->fmt = fmt, w->space = space, w->mode = ci.presentMode, w->extent = e;
     w->told2 = tells2;
     w->told1 = !tells2 && host.wait;
@@ -432,7 +495,8 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
     w->seen_at = 0;
     w->stalled = false;
     if (first || other || w->failed)
-        rsm_log("the window: %ux%u, %u images, %s%s", e.width, e.height, n,
+        rsm_log("the window: %ux%u, %u images, %s%s%s", e.width, e.height, n,
+                space == VK_COLOR_SPACE_HDR10_ST2084_EXT ? "HDR10, " : "",
                 w->mode == VK_PRESENT_MODE_FIFO_KHR      ? "vertical sync"
                 : w->mode == VK_PRESENT_MODE_MAILBOX_KHR ? "no vertical sync, the newest frame shown"
                                                          : "no vertical sync",
@@ -606,6 +670,7 @@ typedef struct {
     VkSampler nearest, linear;
     unsigned what;  // RSM_SHOW_SHARPEN, RSM_SHOW_GRADE
     float k;
+    rs_gfx_hdr hdr;  // where it goes on an HDR screen
     uint64_t begun;  // when the frame was begun, for the log
 } frame_t;
 
@@ -771,9 +836,34 @@ static void present_holds(rsm_window *w, uint64_t took, uint64_t frame) {
     }
 }
 
+// What the driver tells the desktop of an HDR10 chain's pictures: how bright they get. (Without it a desktop may take them
+// for PQ's 10,000 nits, and darken all of it.) Whole and in order, whatever the player has set: a driver may hand on what
+// makes no sense, and the desktop end the program for it.
+static void tell_peak(rsm_window *w, const rs_gfx_hdr *h) {
+    if (!host.metadata || w->told_peak == h->peak)
+        return;
+    const float peak = h->peak < 1 ? 1 : h->peak > 10000 ? 10000 : h->peak, white = h->white < peak ? h->white : peak;
+    VkHdrMetadataEXT m = {VK_STRUCTURE_TYPE_HDR_METADATA_EXT,
+                          .displayPrimaryRed = {0.708f, 0.292f},
+                          .displayPrimaryGreen = {0.170f, 0.797f},
+                          .displayPrimaryBlue = {0.131f, 0.046f},
+                          .whitePoint = {0.3127f, 0.3290f},
+                          .maxLuminance = peak,
+                          .minLuminance = 0.005f,
+                          .maxContentLightLevel = peak,
+                          .maxFrameAverageLightLevel = white > 1 ? white : 1};
+    vk.vkSetHdrMetadataEXT(rsv.dev, 1, &w->chain, &m);
+    w->told_peak = h->peak;
+}
+
 static void show_frame(rsm_window *w, const frame_t *f) {
     if (f->hidden || f->ww <= 0 || f->wh <= 0 || w->lost)
         return;
+    // (a screen that shows no more than white, any more or again: the driver's way has a swapchain for each)
+    if (w->hdr.way == RS_GFX_HDR_DRIVER && w->bright != (f->hdr.kind == RSP_HDR_PQ)) {
+        w->bright = !w->bright;
+        w->stale = true;
+    }
     if (w->chain && (w->stale || f->ww != w->asked_w || f->wh != w->asked_h || f->vsync != (bool)w->asked_vsync))
         w->stale = true;
     if (!w->chain || w->stale) {
@@ -804,7 +894,10 @@ static void show_frame(rsm_window *w, const frame_t *f) {
             return;
         look = !w->holds && w->looked < LOOKS && w->sent >= w->chain_first;
     }
-    rsm_show_args a = {.k = f->k};
+    if (w->hdr.way == RS_GFX_HDR_DRIVER && w->bright)
+        tell_peak(w, &f->hdr);
+    rsm_show_args a = {.k = f->k, .room = f->hdr.room, .scale = f->hdr.scale, .least = least_step(w->fmt),
+                       .kind = (float)f->hdr.kind};
     unsigned what =
         rsm_fit(f->pic->w, f->pic->h, (int)w->extent.width, (int)w->extent.height, true, !f->top, &a) | f->what;
     VkPipeline pipe = last_pipeline(w, what);
@@ -853,6 +946,8 @@ static void show_job(RSMContext *ctx, void *arg) {
     frame_t *f = arg;
     rsm_window *w = f->w;
     pthread_mutex_lock(&w->own);
+    if (f->hdr.change)  // (it holds from the next picture the desktop gets, whichever that is)
+        w->prog.hdr_change(w->prog.user, f->hdr.change);
     show_frame(w, f);
     pthread_mutex_unlock(&w->own);
     free(f);
@@ -1032,6 +1127,17 @@ void rsm_show_gone(RSMContext *ctx, const RSMImage *im) {
         ctx->show->last = NULL;
 }
 
+// Where the next of the game's frames goes on an HDR screen, before it begins
+static void next_frame(RSMContext *ctx) {
+    rsm_show *s = ctx->show;
+    if (!s->win || !s->win->prog.hdr)
+        return;
+    memset(&s->hdr, 0, sizeof s->hdr);
+    s->win->prog.hdr_next(s->win->prog.user, &s->hdr);
+    if (ctx->hdr)
+        rsm_hdr_frame(ctx, s->hdr.kind == RSP_HDR_ORDINARY ? 1 : s->hdr.top);
+}
+
 void rsm_present(RSMContext *ctx, RSMImage *pic, bool top) {
     rsm_show *s = ctx->show;
     rsm_window *w = s->win;
@@ -1040,18 +1146,21 @@ void rsm_present(RSMContext *ctx, RSMImage *pic, bool top) {
         w->prog.size(w->prog.user, &ww, &wh);
     // Sharpened at the window's own size, and so in a pass of its own where the picture has another
     float k = s->sharpened ? 0 : rsm_sharpen();
-    if (k > 0 && ww > 0 && wh > 0 && (pic->w != ww || pic->h != wh) && rsm_show_image(ctx, &s->fitted, ww, wh)) {
+    if (k > 0 && ww > 0 && wh > 0 && (pic->w != ww || pic->h != wh) &&
+        rsm_show_image(ctx, &s->fitted, ww, wh, rsm_show_format(ctx))) {
         rsm_show_args a = {.k = 0};
         unsigned what = rsm_fit(pic->w, pic->h, ww, wh, top, false, &a);
-        rsm_show_pass(ctx, s->fitted, pic, what, &a);
+        rsm_show_pass(ctx, s->fitted, pic, what | (ctx->hdr ? RSM_SHOW_LIGHT : 0), &a);
         pic = s->fitted;
     }
-    unsigned what = (k > 0 ? RSM_SHOW_SHARPEN : 0) | (s->cube ? RSM_SHOW_GRADE : 0);
+    unsigned what = (k > 0 ? RSM_SHOW_SHARPEN : 0) | (s->cube ? RSM_SHOW_GRADE : 0) |
+                    (ctx->hdr ? RSM_SHOW_LIGHT | RSM_SHOW_SIGNAL : 0);
     const rsm_view *v = rsm_image_sampled(ctx, pic, RSM_SWZ_NONE);
     rsm_commit(ctx, false);
     s->last = pic;
     s->last_what = what;
-    s->last_k = k;
+    s->last_args = (rsm_show_args){.k = k, .room = s->hdr.room, .scale = s->hdr.scale, .kind = (float)s->hdr.kind,
+                                   .least = least_step(w && s->hdr.kind ? w->hdr.fmt : VK_FORMAT_UNDEFINED)};
     s->last_w = ww;
     s->last_h = wh;
     s->last_top = top;
@@ -1073,6 +1182,7 @@ void rsm_present(RSMContext *ctx, RSMImage *pic, bool top) {
                        .linear = s->linear.smp,
                        .what = what,
                        .k = k,
+                       .hdr = s->hdr,
                        .begun = s->begun};
         rsm_hand_job(ctx, show_job, f);
     }
@@ -1080,6 +1190,7 @@ void rsm_present(RSMContext *ctx, RSMImage *pic, bool top) {
         w->prog.presented(w->prog.user);
     rsm_scene_over(ctx);
     s->sharpened = false;
+    next_frame(ctx);
 }
 
 void rsmtl_gfx_window_state(rs_gfx_context *c, int vsync, int hidden) {
@@ -1196,6 +1307,7 @@ rs_gfx_context *rsmtl_gfx_create_window(const rs_gfx_window *win, int fw, int fh
     if (w)
         w->refs++;
     pthread_mutex_unlock(&g_mu);
+    struct rsm_hdr_way way = {0};
     if (!w) {
         // Vulkan is opened again, for a window of this kind: its extensions, its surface, a card that can show in it
         if (rsm_contexts()) {
@@ -1206,6 +1318,13 @@ rs_gfx_context *rsmtl_gfx_create_window(const rs_gfx_window *win, int fw, int fh
         rsv_host_close();
         bool ok = rsv_host_open(why, n);
         host.win = NULL;
+        rsm_hdr_level = 0;
+        if (ok && win->hdr) {
+            way = hdr_way(host.surface, win);
+            rsm_hdr_level = way.way && win->hdr != RS_GFX_HDR_VIVID ? win->hdr : 0;
+            win->hdr_way(win->user, way.way, way.fmt && least_step(way.fmt) < 1.0f / 1000 ? 10 : 8);
+        }
+        rsv_cuts = rsm_hdr_level != 0;
         if (!ok)
             return NULL;
     }
@@ -1222,6 +1341,8 @@ rs_gfx_context *rsmtl_gfx_create_window(const rs_gfx_window *win, int fw, int fh
             abort();
         w->refs = 1;
         w->prog = *win;
+        w->hdr = way;
+        w->prog.hdr = way.way ? win->hdr : 0;
         w->vsync = 1;
         w->early = -1;
         w->surface = host.surface;
@@ -1251,9 +1372,11 @@ rs_gfx_context *rsmtl_gfx_create_window(const rs_gfx_window *win, int fw, int fh
         if (f.why) {
             snprintf(why, n, "the window has no swapchain: %s", f.why);
             rsmtl_gfx_destroy((rs_gfx_context *)ctx);
+            rsm_hdr_level = 0, rsv_cuts = false;
             return NULL;
         }
     }
+    next_frame(ctx);
     rsm_context_told();
     return (rs_gfx_context *)ctx;
 }

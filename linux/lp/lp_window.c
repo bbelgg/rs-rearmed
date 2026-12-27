@@ -522,8 +522,6 @@ rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h) {
       SDL_RunOnMainThread(script_main, NULL, true);
       rsl_vk_state(!rsp_fps(), atomic_load(&g_hidden));
       rsl_renderer_begun();
-      static int said;
-      if (rsl_hdr_asked() && !said++) fprintf(stderr, "lp: HDR: not with the Vulkan renderer; the ordinary picture\n");
     } else {  // (the log has said why)
       rsl_renderer_ended();
       atomic_store(&g_vk, 0);
@@ -787,7 +785,7 @@ void lp_window_init(void) {
   // EGL on X11 and Wayland alike, which libRSSystemGL asks for the current context (linux/gl/system_gl.c)
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");  // (stage 3's launcher names Learn & Play's own)
-  if (!atomic_load(&g_vk)) rsl_hdr_prefer_wayland();  // (the Vulkan renderer has no HDR)
+  rsl_hdr_prefer_wayland();
   if (SDL_Init(SDL_INIT_VIDEO)) return;
   if (offscreen_asked()) {
     fprintf(stderr, "lp: no display (%s): LP_OFFSCREEN=1, so on without a window\n", SDL_GetError());

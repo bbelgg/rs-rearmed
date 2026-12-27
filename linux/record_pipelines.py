@@ -66,10 +66,12 @@ def main():
         with open(a.list) as f:
             have = [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
     games = set().union(*(shaders(p) for p in a.shaders)) if a.shaders else None
-    before, seen, other = len(have), set(have), 0
+    before, seen, other, hdr = len(have), set(have), 0, 0
     for path in a.runs:
         for l in lines_of(path):
-            if games is not None and not set(l.split(" ")[:2]) <= games:
+            if int(l.split(" ")[6]) > 7:  # (a run with HDR: with it the renderer makes each line for its targets by itself)
+                hdr += 1
+            elif games is not None and not set(l.split(" ")[:2]) <= games:
                 other += 1
             elif l not in seen:
                 seen.add(l)
@@ -77,7 +79,7 @@ def main():
     with open(a.list, "w") as f:
         f.write(HEADER)
         f.writelines(l + "\n" for l in have)
-    print("%d pipelines, %d new; %d of other shaders left out" % (len(have), len(have) - before, other))
+    print("%d pipelines, %d new; %d of other shaders and %d of HDR's left out" % (len(have), len(have) - before, other, hdr))
 
 
 if __name__ == "__main__":

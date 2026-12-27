@@ -142,7 +142,6 @@ static int make_window(int w, int h) {
     SDL_GetWindowSizeInPixels(g_window, &pw, &ph);
     if ((g_vk = rsl_vk_context(g_window, pw, ph, NULL))) {
       rsl_renderer_begun();
-      if (rsl_hdr_asked()) fprintf(stderr, "[rs-rearmed] HDR: not with the Vulkan renderer; the ordinary picture\n");
       return 1;
     }
     SDL_DestroyWindow(g_window);
@@ -176,7 +175,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   // current context (linux/gl/system_gl.c).
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");
-  if (!vulkan_draws()) rsl_hdr_prefer_wayland();  // (the Vulkan renderer has no HDR)
+  rsl_hdr_prefer_wayland();
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     fprintf(stderr, "[rs-rearmed] no display: %s\n", SDL_GetError());
     return 1;
@@ -215,7 +214,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   void (*clear_color)(float, float, float, float) =
       (void (*)(float, float, float, float))rsl_shim_function("OpenGL", "glClearColor");
   void (*clear)(unsigned) = (void (*)(unsigned))rsl_shim_function("OpenGL", "glClear");
-  int hdr = rsl_hdr_on();  // the frames go through hdr.c, in the place of the render scale's passes and what follows them
+  int hdr = rsl_hdr_on() && !g_vk;  // the frames go through hdr.c, in the place of the render scale's passes and what follows them
   if (hdr) rsl_hdr_gl_start();
 
   int overlay = !g_vk || rsl_overlay_through(gl_function);  // (with Vulkan there is no OpenGL of the system's to draw with)

@@ -86,7 +86,7 @@ static int rsm_line_write(char *s, size_t n, const rsm_known *w) {
     const rsm_pkey *k = &w->k;
     int at = snprintf(s, n, "%016" PRIx64 " %016" PRIx64 " %d %d %d,%d,%d,%d,%d,%d,%d %d %d %u %u %d %x", w->vs, w->fs,
                       k->topology, k->n_tex, k->blend, k->src_rgb, k->dst_rgb, k->eq_rgb, k->src_a, k->dst_a, k->eq_a,
-                      k->color_mask, k->alpha_func, k->color_fmt, k->depth_fmt, k->lines, k->instanced);
+                      k->color_mask, k->alpha_func + 8 * k->cut, k->color_fmt, k->depth_fmt, k->lines, k->instanced);
     for (int i = 0; i < RSM_MAX_ATTRIBS && k->fmt[i]; i++)
         at += snprintf(s + at, n - (size_t)at, " %d/%d", k->fmt[i], k->stride[i]);
     return at;
@@ -105,10 +105,10 @@ static bool rsm_line_read(const char *s, rsm_known *w) {
     k->topology = (uint8_t)v[0], k->n_tex = (uint8_t)v[1], k->blend = (uint8_t)v[2];
     k->src_rgb = (uint8_t)v[3], k->dst_rgb = (uint8_t)v[4], k->eq_rgb = (uint8_t)v[5];
     k->src_a = (uint8_t)v[6], k->dst_a = (uint8_t)v[7], k->eq_a = (uint8_t)v[8];
-    k->color_mask = (uint8_t)v[9], k->alpha_func = (uint8_t)v[10], k->color_fmt = v[11], k->depth_fmt = v[12];
+    k->color_mask = (uint8_t)v[9], k->alpha_func = v[10] & 7, k->cut = (uint8_t)(v[10] >> 3 & 3), k->color_fmt = v[11], k->depth_fmt = v[12];
     k->lines = (uint8_t)v[13], k->instanced = (uint16_t)v[14];
     if (v[0] > VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN || v[1] > RSM_MAX_UNITS || v[2] > 1 || v[5] > VK_BLEND_OP_MAX ||
-        v[8] > VK_BLEND_OP_MAX || v[9] > 15 || v[10] > 7 || v[13] > 1 || v[14] > 0xFFFF)
+        v[8] > VK_BLEND_OP_MAX || v[9] > 15 || v[10] > 8 * RSV_CUT_LIGHT + 7 || v[13] > 1 || v[14] > 0xFFFF)
         return false;
     for (int i = 3; i < 8; i++)
         if (i != 5 && v[i] > VK_BLEND_FACTOR_SRC_ALPHA_SATURATE)
@@ -149,6 +149,8 @@ static rsm_line *rsm_line_add(const rsm_known *w, bool own, uint64_t vkey, uint6
         return NULL;
     rsm_line *l = rsm_push(&g.lines);
     *l = (rsm_line){.what = *w, .own = own, .vkey = vkey, .fkey = fkey};
+    if (w->k.cut && !rsm_hdr_level)  // (a run with HDR drew with it, and one with HDR may again)
+        l->state = RSM_R_CANT;
     rsm_map_put(&g.by_what, w, g.lines.n);
     return l;
 }
@@ -274,6 +276,19 @@ static void rsm_lists_open(void) {  // (under g_mu)
         if (*p != '#' && rsm_line_read(p, &w) && rsm_map_get(&g.by_src, &w.vs) && rsm_map_get(&g.by_src, &w.fs))
             rsm_line_add(&w, false, 0, 0);
         p = e ? e + 1 : p + strlen(p);
+    }
+    // With HDR the back buffer has half floats, and with Real glow most of what the stage is drawn into (vk_hdr.c). Which
+    // of the list's pipelines draw there a line doesn't say.
+    for (uint32_t i = 0, n = rsm_hdr_level ? g.lines.n : 0; i < n; i++) {
+        rsm_known w = g.lines.v[i].what;
+        if (w.k.color_fmt != VK_FORMAT_R8G8B8A8_UNORM && w.k.color_fmt != VK_FORMAT_B8G8R8A8_UNORM)
+            continue;
+        w.k.color_fmt = VK_FORMAT_R16G16B16A16_SFLOAT;
+        for (int cut = RSV_CUT_WHITE; cut <= (rsm_hdr_level > 1 ? RSV_CUT_LIGHT : RSV_CUT_WHITE); cut++) {
+            w.k.cut = (uint8_t)cut;
+            if (rsm_map_get(&g.by_src, &w.vs) && rsm_map_get(&g.by_src, &w.fs))
+                rsm_line_add(&w, false, 0, 0);
+        }
     }
 }
 

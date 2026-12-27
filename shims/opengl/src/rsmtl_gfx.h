@@ -65,6 +65,7 @@ typedef struct {
     unsigned char *(*read_shown)(rs_gfx_context *ctx, int *w, int *h);
     void (*wait)(rs_gfx_context *ctx, int behind, uint64_t limit_ns, rs_gfx_screen *out);
     int (*present_texture)(rs_gfx_context *ctx, unsigned tex, int top_down);
+    void (*back_texture)(rs_gfx_context *ctx, unsigned tex, int w, int h);
 #endif
 } rs_core_gfx;
 #ifdef __linux__

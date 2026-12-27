@@ -270,6 +270,8 @@ void rsmtl_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum texta
             return;
         }
         a = (rsm_attachment){GL_TEXTURE, texture, level, face, t};
+        if (ctx->hdr && attachment == GL_COLOR_ATTACHMENT0 && textarget == GL_TEXTURE_2D && !level)
+            rsm_hdr_target(ctx, t);
     }
     rsm_attach(ctx, target, attachment, a);
 }

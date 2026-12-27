@@ -195,6 +195,8 @@ typedef struct RSMTexture {
     bool bound;
     uint64_t log_id;        // the texture log's hash of level 0 (mtl_texlog.m); 0 without the log
     struct rsm_rule *rule;  // the render API's rule of level 0 (vk_render.c), or NULL
+    uint8_t hdr;            // RSM_HDR_* (vk_hdr.c)
+    bool video;             // the same: it holds a picture of a video's
 } RSMTexture;
 
 typedef struct RSMRenderbuffer {
@@ -356,6 +358,7 @@ typedef struct {
     uint8_t samples;                   // 1, or the pass' with MSAA
     uint8_t raster;                    // without extended dynamic state: the draw's rsm_dyn::raster, else 0
     uint8_t lines;                     // triangles as their edges
+    uint8_t cut;                       // RSV_CUT_*
     uint64_t ds;                       // the same of rsm_dyn::ds
 } rsm_pkey;
 
@@ -573,6 +576,7 @@ typedef struct RSMContext {
     int pass_color_level, pass_color_slice;
     bool pass_msaa_shape;  // the targets are of the kind MSAA is for
     int pass_samples;      // of the open pass
+    uint8_t pass_cut;      // RSV_CUT_*, of the draws into it
     bool in_pass;        // the list's last step is a pass that takes more draws
     uint32_t pass_ids;
     // A draw that samples its own target (vk_draw.c) samples a copy of it instead
@@ -587,6 +591,7 @@ typedef struct RSMContext {
     struct rsm_hand *hand;
     struct rsm_times *times;  // RS_METAL_PASS_TIMES (vk_time.c): that thread's
     bool times_asked;
+    struct rsm_hdr *hdr;    // what HDR does in the frame (vk_hdr.c); NULL: nothing
     struct rsm_show *show;  // the window, and the passes over the finished picture (vk_present.h); NULL: neither
     struct rsm_retired *retired;
     int n_retired, cap_retired;
@@ -657,6 +662,8 @@ void rsm_pass_targets(RSMContext *ctx);       // the draw framebuffer's attachme
 void rsm_fb_changed(RSMContext *ctx);         // bound draw fb's attachments changed
 void rsm_commit(RSMContext *ctx, bool wait);  // the list goes to the lists' thread; wait: until the GPU has drawn it
 void rsm_use_sampled(RSMContext *ctx, RSMImage *im);
+void rsm_target_only(RSMContext *ctx, RSMImage *im);  // the next pass draws into IM alone, all of it (vk_pass.c)
+void rsm_blocks(RSMContext *ctx, RSMProgram *p);      // P's uniforms, in the ring (vk_draw.c)
 int rsm_samples(bool shape);  // of a pass whose targets are of the kind MSAA is for, or aren't
 void rsm_add_copy(RSMContext *ctx, const rsm_copy *c);     // in order, after everything so far
 void rsm_upload(RSMContext *ctx, RSMImage *im, int level, int slice, int x, int y, int w, int h, VkBuffer buf,
@@ -708,6 +715,22 @@ void rsm_wait(RSMContext *ctx, uint64_t serial);
 enum { RSM_GONE_BUFFER, RSM_GONE_IMAGE, RSM_GONE_SET };
 void rsm_retire(RSMContext *ctx, int kind, uint64_t handle, void *mem, int n);
 void rsm_retired_sweep(RSMContext *ctx, bool all);
+
+// HDR in the game's frame (vk_hdr.c), each of these but the first two only with ctx->hdr.
+bool rsm_hdr_open(RSMContext *ctx);  // before the context's framebuffer; with rsm_hdr_level 0 nothing
+void rsm_hdr_close(RSMContext *ctx);
+extern int rsm_hdr_level;  // 0; 1: Auto HDR; 2: Real glow. Set before a context is made (vk_present.c)
+void rsm_hdr_frame(RSMContext *ctx, float top);  // a frame of the game's begins, its stage lifted up to TOP times its light
+uint8_t rsm_hdr_cut(const RSMContext *ctx);      // of the draws into ctx->pass_color
+bool rsm_hdr_draw(RSMContext *ctx, GLsizei count);  // before a draw; true: rsm_hdr_drawn has to come after it
+void rsm_hdr_drawn(RSMContext *ctx);
+void rsm_hdr_target(RSMContext *ctx, RSMTexture *t);  // T is a framebuffer's colours
+void rsm_hdr_given(RSMContext *ctx, RSMTexture *t, GLenum format, GLenum type, int w, int h, bool data);  // by glTexImage2D
+void rsm_hdr_filled(RSMContext *ctx, RSMTexture *t);  // all of its level 0 by a glTexSubImage2D
+void rsm_hdr_no_video(RSMContext *ctx, RSMTexture *t);
+// What UNIT's texture is sampled as in this draw, in place of it; NULL: itself
+RSMImage *rsm_hdr_instead(const RSMContext *ctx, int unit, rsm_sampler *s);
+void rsmtl_gfx_back_texture(rs_gfx_context *c, unsigned tex, int w, int h);
 
 // Buffers (vk_buffer.c).
 RSMBuffer *rsm_buffer(RSMContext *ctx, GLuint name);

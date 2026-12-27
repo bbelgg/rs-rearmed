@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rsp_hdr.h"
+
 // --- The shaders -----------------------------------------------------------------------------------------
 const char rsm_show_vs[] =
     "#version 450\nvoid main() {\n"
@@ -38,7 +40,11 @@ static const char kShow[] =
     "         + between(vec2(t12.x, t12.y)) * w12.x * w12.y + between(vec2(t3.x, t12.y)) * w3.x * w12.y\n"
     "         + between(vec2(t0.x, t3.y)) * w0.x * w3.y + between(vec2(t12.x, t3.y)) * w12.x * w3.y\n"
     "         + between(vec2(t3.x, t3.y)) * w3.x * w3.y;\n"
+    "#ifdef LIGHT\n"
+    "  return max(c, 0.0);\n"
+    "#else\n"
     "  return clamp(c, 0.0, 1.0);\n"
+    "#endif\n"
     "#else\n"  // the mean of what a pixel covers, in linear light, from four bilinear samples
     "  vec2 px = 1.0 / rect.zw, uv = d * px, q = px * 0.25;\n"
     "  vec3 c = pow(between(uv - q), vec3(2.2)) + pow(between(uv + q), vec3(2.2))\n"
@@ -64,28 +70,35 @@ static const char kShow[] =
     "  }\n"
     "#ifdef GRADE\n"  // through the cube, its corners at the colours' ends
     "  float side = float(textureSize(cube, 0).x);\n"
+    "#ifdef LIGHT\n"  // (a colour above white is looked up at white, and as far above it as it was)
+    "  float most = max(max(c.r, c.g), max(c.b, 1.0));\n"
+    "  c = textureLod(cube, c / most * ((side - 1.0) / side) + 0.5 / side, 0.0).rgb * most;\n"
+    "#else\n"
     "  c = textureLod(cube, eight(c) * ((side - 1.0) / side) + 0.5 / side, 0.0).rgb;\n"
+    "#endif\n"
+    "#endif\n"
+    "#ifdef SIGNAL\n"  // rsp_hdr.h's end: encoded for the screen
+    "  c = clamp(rsp_hdr_signal(c, room, scale, kind) + rsp_hdr_noise(gl_FragCoord.x, gl_FragCoord.y) * least, 0.0, 1.0);\n"
     "#endif\n"
     "  color = vec4(c, 1.0);\n"
     "}\n";
 
 char *rsm_show_glsl(unsigned what, bool in_list) {
-    char head[640];
-    int n = snprintf(head, sizeof head, "#version 450\n#define FIT %u\n%s%s%s", what & RSM_FIT,
-                     what & RSM_SHOW_SHARPEN ? "#define SHARPEN\n" : "", what & RSM_SHOW_GRADE ? "#define GRADE\n" : "",
-                     what & RSM_SHOW_TURNED ? "#define TURNED\n" : "");
     // (in the list: the sets every draw has, the arguments as a fragment shader's uniform block)
-    snprintf(head + n, sizeof head - (size_t)n,
-             in_list ? "layout(set = 1, binding = 0) uniform sampler2D frame;\n%s"
-                       "layout(set = 0, binding = 1) uniform rs_show { vec4 rect; float k; };\n"
-                     : "layout(set = 0, binding = 0) uniform sampler2D frame;\n%s"
-                       "layout(push_constant) uniform rs_show { vec4 rect; float k; };\n",
-             !(what & RSM_SHOW_GRADE) ? ""
-             : in_list                ? "layout(set = 1, binding = 1) uniform sampler3D cube;\n"
-                                      : "layout(set = 0, binding = 1) uniform sampler3D cube;\n");
-    char *all = malloc(strlen(head) + sizeof kShow);
-    if (all)
-        strcat(strcpy(all, head), kShow);
+    const char *signal = what & RSM_SHOW_SIGNAL ? " float room, scale, least, kind;" : "";
+    size_t size = sizeof kShow + sizeof RSP_HDR_GLSL RSP_HDR_SIGNAL_GLSL + 1024;
+    char *all = malloc(size);
+    if (!all)
+        return NULL;
+    int n = snprintf(all, size, "#version 450\n#define FIT %u\n%s%s%s%s%s", what & RSM_FIT,
+                     what & RSM_SHOW_SHARPEN ? "#define SHARPEN\n" : "", what & RSM_SHOW_GRADE ? "#define GRADE\n" : "",
+                     what & RSM_SHOW_TURNED ? "#define TURNED\n" : "", what & RSM_SHOW_LIGHT ? "#define LIGHT\n" : "",
+                     what & RSM_SHOW_SIGNAL ? "#define SIGNAL\n" RSP_HDR_GLSL RSP_HDR_SIGNAL_GLSL : "");
+    n += snprintf(all + n, size - (size_t)n, "layout(set = %d, binding = 0) uniform sampler2D frame;\n", in_list);
+    if (what & RSM_SHOW_GRADE)
+        n += snprintf(all + n, size - (size_t)n, "layout(set = %d, binding = 1) uniform sampler3D cube;\n", in_list);
+    snprintf(all + n, size - (size_t)n, "layout(%s) uniform rs_show { vec4 rect; float k;%s };\n%s",
+             in_list ? "set = 0, binding = 1" : "push_constant", signal, kShow);
     return all;
 }
 
@@ -196,11 +209,11 @@ void rsm_show_close(RSMContext *ctx) {
     ctx->show = NULL;
 }
 
-bool rsm_show_image(RSMContext *ctx, RSMImage **im, int w, int h) {
-    if (*im && (*im)->w == w && (*im)->h == h)
+bool rsm_show_image(RSMContext *ctx, RSMImage **im, int w, int h, VkFormat fmt) {
+    if (*im && (*im)->w == w && (*im)->h == h && (*im)->fmt == fmt)
         return true;
     rsm_image_release(ctx, *im);
-    return (*im = rsm_image_new(ctx, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, false)) != NULL;
+    return (*im = rsm_image_new(ctx, fmt, w, h, 1, false)) != NULL;
 }
 
 // --- A pass in the list -------------------------------------------------------------------------------------
@@ -221,18 +234,7 @@ static rsm_module *rsm_show_module(RSMContext *ctx, unsigned what) {
 void rsm_show_pass(RSMContext *ctx, RSMImage *to, RSMImage *from, unsigned what, const rsm_show_args *a) {
     rsm_show *s = ctx->show;
     rsm_module *fs = rsm_show_module(ctx, what);
-    rsm_end_pass(ctx);
-    ctx->pass_color = to;
-    ctx->pass_depth = NULL;
-    ctx->pass_color_level = ctx->pass_color_slice = 0;
-    ctx->pass_color_fmt = to->fmt;
-    ctx->pass_depth_fmt = VK_FORMAT_UNDEFINED;
-    ctx->pass_has_stencil = ctx->pass_msaa_shape = false;
-    ctx->pass_w = to->w;
-    ctx->pass_h = to->h;
-    ctx->fb_dirty = false;
-    ctx->pending_clear = GL_COLOR_BUFFER_BIT;  // (all of it is drawn over: nothing of what was there has to be loaded)
-    memset(ctx->pending_color, 0, sizeof ctx->pending_color);
+    rsm_target_only(ctx, to);
     if (!rsm_begin_pass(ctx))
         return;
     bool grade = what & RSM_SHOW_GRADE && s->cube;
@@ -302,8 +304,10 @@ void rsmtl_gfx_scene_end(rs_gfx_context *c, int w, int h) {
     unsigned what = rsm_fit(ctx->w, ctx->h, w, h, false, false, &a);
     if (!same)  // (all of the target: a frame between two sizes of the window is stretched for that moment)
         memcpy(a.rect, over.rect, sizeof a.rect);
-    if (!rsm_show_image(ctx, &s->full, w, h) || (!same && k > 0 && !rsm_show_image(ctx, &s->part, w, h)))
+    const VkFormat fmt = rsm_show_format(ctx);
+    if (!rsm_show_image(ctx, &s->full, w, h, fmt) || (!same && k > 0 && !rsm_show_image(ctx, &s->part, w, h, fmt)))
         return;
+    const unsigned light = ctx->hdr ? RSM_SHOW_LIGHT : 0;
     static int told_w, told_h;
     if (!same && (told_w != w || told_h != h)) {
         rsm_log("render scale: %dx%d to %dx%d, %s", ctx->w, ctx->h, w, h,
@@ -314,11 +318,11 @@ void rsmtl_gfx_scene_end(rs_gfx_context *c, int w, int h) {
     }
     RSMImage *from = ctx->def_color;
     if (!same) {
-        rsm_show_pass(ctx, k > 0 ? s->part : s->full, from, what & RSM_FIT, &a);
+        rsm_show_pass(ctx, k > 0 ? s->part : s->full, from, (what & RSM_FIT) | light, &a);
         from = s->part;
     }
     if (k > 0)
-        rsm_show_pass(ctx, s->full, from, RSM_FIT_SAME | RSM_SHOW_SHARPEN, &over);
+        rsm_show_pass(ctx, s->full, from, RSM_FIT_SAME | RSM_SHOW_SHARPEN | light, &over);
     s->game_color = ctx->def_color;
     s->game_ds = ctx->def_ds;
     s->game_w = ctx->w;
@@ -397,17 +401,26 @@ unsigned char *rsmtl_gfx_read_shown(rs_gfx_context *c, int *w, int *h) {
     if (!s || !s->last || s->last_w <= 0 || s->last_h <= 0)
         return NULL;
     RSMImage *im = NULL;
-    rsm_show_args a = {.k = s->last_k};
+    rsm_show_args a = s->last_args;
     unsigned what =
         rsm_fit(s->last->w, s->last->h, s->last_w, s->last_h, true, !s->last_top, &a) | (s->last_what & ~(unsigned)RSM_FIT);
-    if (!rsm_show_image(ctx, &im, s->last_w, s->last_h))
+    const bool wide = what & RSM_SHOW_SIGNAL;
+    if (!rsm_show_image(ctx, &im, s->last_w, s->last_h, wide ? VK_FORMAT_R32G32B32A32_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM))
         return NULL;
     rsm_show_pass(ctx, im, s->last, what, &a);
     size_t bpp;
     uint8_t *rgba = rsm_read_image(ctx, im, VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 0, 0, im->w, im->h, &bpp);
     size_t n = (size_t)im->w * (size_t)im->h;
-    for (size_t i = 1; rgba && i < n; i++)  // (three bytes a pixel, in place)
-        memmove(rgba + i * 3, rgba + i * 4, 3);
+    if (wide)  // (as 16 bits, in place)
+        for (size_t i = 0; rgba && i < n * 3; i++) {
+            float v;
+            memcpy(&v, rgba + (i / 3 * 4 + i % 3) * 4, 4);
+            uint16_t u = (uint16_t)(v * 65535 + 0.5f);
+            memcpy(rgba + i * 2, &u, 2);
+        }
+    else
+        for (size_t i = 1; rgba && i < n; i++)  // (three bytes a pixel, in place)
+            memmove(rgba + i * 3, rgba + i * 4, 3);
     *w = im->w;
     *h = im->h;
     rsm_image_release(ctx, im);

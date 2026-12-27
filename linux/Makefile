@@ -569,7 +569,7 @@ check: check-kissfft
 # exports one name.
 VKS = $(OGL)/src/vk
 VKO = $(OUT)/vk
-VK_CFLAGS = $(GL_CFLAGS) -Wno-missing-field-initializers -fno-strict-aliasing -I../shims/include -I$(OGL)/src/metal -DRSM_INTERNAL_H='"vk/vk_internal.h"'
+VK_CFLAGS = $(GL_CFLAGS) -Wno-missing-field-initializers -fno-strict-aliasing -I../shims/include -I$(PLATFORM)/include -I$(OGL)/src/metal -DRSM_INTERNAL_H='"vk/vk_internal.h"'
 VK_SRC = $(wildcard $(VKS)/*.c)
 VK_CXX = $(wildcard $(VKS)/*.cpp)
 VK_MTL = mtl_state mtl_extras mtl_texlog
@@ -722,7 +722,7 @@ $(OUT)/vk_picture_test: $(VK_PICTURE_SRC) $(OUT)/libRSOpenGL.so
 	    $(SDL_LIBS:-lGL=) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN' -ldl -lm -pthread
 check-vulkan: vulkan $(GLDIR)/vk_select_test $(GLDIR)/vk_trouble_test $(GLDIR)/vulkan_core_test $(VKO)/poor/libvulkan.so.1 $(GLDIR)/gfx_offscreen_test \
     $(GLDIR)/gfx_current_test $(GLDIR)/cg_render_test $(GLDIR)/d3d9_test \
-    $(GLDIR)/vk_window_test $(OUT)/vk_picture_test $(GLDIR)/rsp_overlay_test
+    $(GLDIR)/vk_window_test $(OUT)/vk_picture_test $(OUT)/hdr_gl_test $(GLDIR)/rsp_overlay_test
 	test/check_vulkan.sh $(OUT)
 
 # A recording of a game's OpenGL calls drawn again (gl/test/glreplay.c), by OpenGL or by the Vulkan renderer, for pictures to

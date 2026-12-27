@@ -869,10 +869,11 @@ static void ask_job(RSMContext *ctx, void *arg) {
     (void)ctx;
     ask_t *q = arg;
     rsm_window *w = q->w;
-    uint64_t behind = (uint64_t)q->behind, free_at = 0, queued = 0;
+    bool look = q->behind & RS_GFX_LOOK;
+    uint64_t behind = (uint64_t)(q->behind & ~RS_GFX_LOOK), free_at = 0, queued = 0;
     pthread_mutex_lock(&w->own);
     bool told = w->told1 || w->told2;
-    w->room = behind;
+    w->room = look ? w->room : behind;
     if (w->chain && !w->stalled && w->sent >= w->chain_first) {
         if (told) {  // (the card first: while it draws, the time is up and nothing is stalled)
             uint64_t from = now_ns(), id = w->sent > behind ? w->sent - behind : 0, spent = 0;
@@ -888,9 +889,9 @@ static void ask_job(RSMContext *ctx, void *arg) {
                 }
             }
             if (card_done(w, id, q->limit) && (spent = now_ns() - from) < q->limit &&
-                !wait_shown(w, id, q->limit - spent) && w->mode == VK_PRESENT_MODE_FIFO_KHR)
+                !wait_shown(w, id, q->limit - spent) && !look && w->mode == VK_PRESENT_MODE_FIFO_KHR)
                 stall(w, id);
-        } else {
+        } else if (!look) {
             // The driver can't say: as far as the card is with the frames, and then the wait for a free image, here and
             // not when the next frame is drawn
             if (w->submits > behind)

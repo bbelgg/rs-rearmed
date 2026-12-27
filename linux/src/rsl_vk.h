@@ -46,9 +46,10 @@ int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period
 typedef struct {
   int64_t last, since, delays;                    // the stretch being measured
   int frames, known, settling;
-  int third, trying, slow;                        // now; just begun, or just ended to see; slow seconds in a row
-  int64_t two_delay, next, hold;                  // the delay with two under way; when to look again; for so long after that
-  double two_rate;
+  int third, trying, slow;                        // now; just begun, or ended to see; slow seconds in a row
+  int sure;                                       // two are seen once more after a third did well, before it is kept (-1: there is no need)
+  int64_t two_delay, third_delay, next, hold;     // the delays seen; when to look again; for so long after that
+  double two_rate, third_rate;
 } rsl_third_rule;
 int rsl_third_frame(rsl_third_rule *rule, int64_t now, int64_t period, int64_t delay);
 // And when a frame begins then, NOW or later: the graphics card was free for the last one at FREE_AT (0: not known), which had

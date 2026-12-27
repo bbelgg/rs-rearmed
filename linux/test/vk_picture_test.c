@@ -11,7 +11,7 @@
 //   vk_picture_test pace                     frames that begin evenly (src/vk_window.c: rsl_even_start), against a desktop and
 //                                            a graphics card made up here, in a time of their own
 //   vk_picture_test third                    a third frame under way (rsl_third_frame), against a desktop made up here too
-//   vk_picture_test desk HZ LEAST MOST       frames in the renderer's window for six seconds, with the wait, on a screen of HZ
+//   vk_picture_test desk HZ LEAST MOST       frames in the renderer's window for eight seconds, with the wait, on a screen of HZ
 //                                            (vk_poor.c's, RS_POOR_DESK): between LEAST and MOST in the last two
 //   vk_picture_test rate                     a screen that gets another refresh rate as the frames go on (rsl_vk_wait)
 #include <OpenGL/gl.h>
@@ -253,6 +253,23 @@ static int third(void) {
   failed += !ok;
   printf("%s and the desktop quick again: %.1f frames a second, each there after %.1f ms, %.1f with two all along\n", ok ? "ok  " : "FAIL", g.fps,
          g.delay, two.delay);
+  // a load ends on a quick desktop, at any moment of a try: two do, and a third isn't kept
+  int kept = 0;
+  double most = 0;
+  for (int k = 0; k < 40; k++) {
+    desk_game l = {.now = 1000000000};
+    desk_play(&l, 120, 6, 30, 3, 1, 1 + k * 0.1);
+    int64_t from = l.now;
+    desk_play(&l, 120, 4, 4, 3, 1, 5);
+    double late = l.delay;
+    kept += l.rule.third != 0 || l.now - from < 4900000000;
+    desk_play(&l, 120, 4, 4, 3, 1, 5);
+    kept += l.rule.third != 0 || l.delay > 17;
+    most = late > most ? late : most;
+  }
+  failed += kept != 0;
+  printf("%s and after a load: a third kept in %d of 40; the first five seconds' frames there after %.1f ms at most\n", kept ? "FAIL" : "ok  ",
+         kept, most);
   printf("a third frame under way: %d failed\n", failed);
   return failed != 0;
 }
@@ -266,15 +283,23 @@ static int desk(int hz, double least, double most) {
   rsl_vk_most = 1;  // (as on Wayland)
   int n = 0;
   Uint64 t0 = SDL_GetTicksNS(), from = 0, now;
-  while ((now = SDL_GetTicksNS()) - t0 < 6 * SDL_NS_PER_SECOND) {
-    if (n || now - t0 > 4 * SDL_NS_PER_SECOND) from = n++ ? from : now;
+  while ((now = SDL_GetTicksNS()) - t0 < 8 * SDL_NS_PER_SECOND) {
+    if (n || now - t0 > 6 * SDL_NS_PER_SECOND) from = n++ ? from : now;
     picture(320, 180);
     rsl_gfx.present(c);
     rsl_vk_wait(c, SDL_NS_PER_SECOND / (Uint64)hz);
   }
   double fps = (n - 1) / ((double)(now - from) / 1e9);
+  // A look at the last frame that is over before it has come, and one that sees it come
+  rs_gfx_screen soon = {0}, then = {0};
+  picture(320, 180);
+  rsl_gfx.present(c);
+  rsl_gfx.wait(c, 0 | RS_GFX_LOOK, 1000, &soon);
+  rsl_gfx.wait(c, 0 | RS_GFX_LOOK, 100000000, &then);
+  int looks = !soon.stalled && soon.seen < soon.sent && !then.stalled && then.seen == then.sent && then.seen_at;
+  printf("%s a look before a frame has come, and one until it has\n", looks ? "ok  " : "FAIL");
   rs_gfx_destroy(c);
-  int ok = fps >= least && fps <= most;
+  int ok = looks && fps >= least && fps <= most;
   return printf("%s %.1f frames a second on a screen of %d Hz: %d failed\n", ok ? "ok  " : "FAIL", fps, hz, !ok), !ok;
 }
 

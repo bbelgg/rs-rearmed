@@ -143,8 +143,16 @@ int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period
 // (rsl_card_start). Where a third would only wait, the notes would be later by a refresh. So it is tried, and kept only
 // where frames are a tenth more and no later than by a quarter of a refresh:
 //   - after two seconds in a row that miss a twentieth of the refreshes;
+//   - two are seen once more after a try that did well: a load that ended meanwhile is no merit of the third.
+//     (Not where a third was under way just before;)
 //   - what a try has shown holds for ten seconds, then three times as long each time, up to ten minutes. Then it is
 //     tried again, with two first where a third is under way.
+static int third_helps(int64_t third, double third_rate, int64_t two, double two_rate, int64_t period) {
+  return third && two && third <= two + period / 4 && third_rate >= two_rate * 1.1;
+}
+static void third_holds(rsl_third_rule *r, int64_t now) {
+  r->next = now + r->hold, r->hold = r->hold * 3 > 600 * INT64_C(1000000000) ? 600 * INT64_C(1000000000) : r->hold * 3;
+}
 #define SEC INT64_C(1000000000)
 int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t delay) {
   int64_t frame = r->last ? now - r->last : 0;
@@ -170,14 +178,24 @@ int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t dela
   r->since = now, r->delays = 0, r->frames = r->known = 0;
   int was = r->third;
   if (r->trying && r->third) {
-    r->trying = 0, r->slow = 0;
-    r->third = mean && mean <= r->two_delay + period / 4 && rate >= r->two_rate * 1.1;
-    r->next = now + r->hold, r->hold = r->hold * 3 > 600 * SEC ? 600 * SEC : r->hold * 3;
+    r->slow = 0;
+    if (third_helps(mean, rate, r->two_delay, r->two_rate, period)) {
+      if (r->sure < 0) r->sure = r->trying = 0, third_holds(r, now);
+      else r->third = 0, r->sure = 1, r->third_rate = rate, r->third_delay = mean;
+    } else {
+      r->third = r->trying = r->sure = 0;
+      third_holds(r, now);
+    }
+  } else if (r->sure > 0) {
+    r->sure = r->trying = 0;
+    r->third = misses && third_helps(r->third_delay, r->third_rate, mean, rate, period);
+    third_holds(r, now);
+    if (!misses) r->hold = 10 * SEC;  // (two do)
   } else if (r->third) {
     if (now >= r->next) r->third = 0, r->trying = 1;
   } else if (misses) {
     if (++r->slow >= 2 - r->trying && now >= r->next)
-      r->third = r->trying = 1, r->two_rate = rate, r->two_delay = mean, r->slow = 0;
+      r->sure = -r->trying, r->third = r->trying = 1, r->two_rate = rate, r->two_delay = mean, r->slow = 0;
   } else {
     if (r->trying) r->trying = 0, r->hold = 10 * SEC;  // (two do again)
     r->slow = 0;
@@ -263,7 +281,17 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
   if (!s.stalled && !fast && asked) {  // (with low latency one is on its way at a time)
     int64_t at = now;
     if (spare) at = rsl_card_start(&after, s.free_at ? (int64_t)s.free_at - off : 0, (int64_t)s.queued, now, period);
-    at = rsl_even_start(&usual, last, at, period);
+    // A frame that came while the game made the next is known by the last whose coming was seen (rsl_came_at). With a third
+    // under way that is all of them now and then: so while this one is held back, or for that once a second, the last but
+    // one is looked out for.
+    int64_t old = spare && s.told ? now + off - seen_at : 0;
+    if (old > SEC / 4 && (at > now || old > SEC * 3 / 4)) {
+      rs_gfx_screen l;
+      rsl_gfx.wait(c, 1 | RS_GFX_LOOK, (uint64_t)(at > now ? at - now : period * 3 / 2), &l);
+      if (l.seen > s.seen && l.seen_at) seen_at = (int64_t)l.seen_at;
+      now = (int64_t)SDL_GetTicksNS();
+    }
+    at = rsl_even_start(&usual, last, at > now ? at : now, period);
     if (at > now) {
       SDL_DelayPrecise((Uint64)(at - now));
       now = (int64_t)SDL_GetTicksNS();
@@ -282,7 +310,7 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
   } else {
     if (asked && s.told && !rule.more) {
       int64_t at = (int64_t)s.seen_at, delay = 0;
-      if (at) seen_at = at;
+      if (at) seen_at = at > seen_at ? at : seen_at;
       else at = rsl_came_at(seen_at, drawn + off, period);
       if (s.seen > seen && began[s.seen % 8] && at > began[s.seen % 8]) delay = at - began[s.seen % 8];
       rsl_third_frame(&third, now, period, delay);

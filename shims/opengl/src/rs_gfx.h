@@ -96,6 +96,8 @@ typedef struct {
 // presented last is on the screen (BEHIND 0), or the one before it (1: the processor and the graphics card have a refresh
 // each), or the one before that (2: and one to spare, for a PC that is late now and then); at most LIMIT_NS. OUT may be
 // NULL.
+// BEHIND | RS_GFX_LOOK: only looked for that long. A frame that hasn't come by then says nothing of the desktop.
+#define RS_GFX_LOOK 0x100
 void rs_gfx_wait(rs_gfx_context *ctx, int behind, uint64_t limit_ns, rs_gfx_screen *out);
 #endif
 void rs_gfx_destroy(rs_gfx_context *ctx);

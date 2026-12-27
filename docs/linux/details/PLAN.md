@@ -309,6 +309,10 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
+- **Third-party mods in the installer** (not released): the page is there, as on the Mac
+  ([design](../DESIGN.md#installer-and-build)). Both mods' published releases were installed with it on arm64 Ubuntu
+  22.04 in a container, with FUSE and without. Still to do: the same on an x86-64 PC, a game run with mods installed
+  this way, and one with a mod that is left out as too old.
 - **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21.
   [The Mac's plan](../../mac/details/PLAN.md#next-work) says what there is.
   - **All of it is the Mac's**: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points,

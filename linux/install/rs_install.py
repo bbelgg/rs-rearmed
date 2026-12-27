@@ -354,11 +354,12 @@ def game_name(edition=None):
     return "RS Re-ARMed Learn & Play" if edition == "learn-play" else "RS Re-ARMed"
 
 
-def spawn(argv):
-    """ARGV started and left to itself (Steam's program ends at once when Steam runs, and is Steam when not)."""
+def spawn(argv, env=None):
+    """ARGV started and left to itself, with ENV or this program's environment (Steam's program ends at once when Steam
+    runs, and is Steam when not)."""
     try:
         child = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                                 start_new_session=True)
+                                 start_new_session=True, env=env)
     except OSError:
         return False
     threading.Thread(target=child.wait, daemon=True).start()  # its end is taken when it comes
@@ -1704,6 +1705,9 @@ def run(args):
     processor_check()
     home = home_folder(args.home)
     must_be_set_up(home)
+    import rs_mods
+    if rs_mods.told_too_old(home):
+        return installer(args)
     with one_game(home):
         start_game(args, home)
 
@@ -2045,9 +2049,10 @@ def last_words(said):
     return "\n".join(s[len(SAYS):] if s.startswith(SAYS) else s for s in said[at:])
 
 
-def tell(text, error=True, window=True):
+def tell(text, error=True, window=True, seconds=None):
     """TEXT in a window where there is no terminal to read it in (zenity or kdialog, else a notification), and on
-    stderr. WINDOW false: on stderr alone, for the window that started this setup, which shows it itself."""
+    stderr. WINDOW false: on stderr alone, for the window that started this setup, which shows it itself. SECONDS: the
+    longest the window stays with no answer (None: until it is closed)."""
     sys.stderr.write(SAYS + "%s\n" % text)
     if not window or on_terminal() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         return
@@ -2057,7 +2062,9 @@ def tell(text, error=True, window=True):
                  ["notify-send", "--urgency", "critical" if error else "normal", "RS Re-ARMed", text]):
         if shutil.which(argv[0]):
             try:
-                subprocess.run(argv, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(argv, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=seconds)
+                return
+            except subprocess.TimeoutExpired:  # (run() has closed it)
                 return
             except OSError:
                 pass
@@ -2301,6 +2308,10 @@ def main(argv=None):
     p.add_argument("--steam", default=argparse.SUPPRESS)
     for name in ("--screenshot", "--page", "--run"):  # a test's: a picture of the window, a page of it, a run at once
         p.add_argument(name, help=argparse.SUPPRESS)
+    p = sub.add_parser("mods")  # the third-party mods (rs_mods.py), without the window
+    p.add_argument("--home", default=argparse.SUPPRESS)
+    p.add_argument("--install", metavar="NAME")
+    p.add_argument("--remove", metavar="NAME")
     sub.add_parser("menu")
     sub.add_parser("machine")
     a = ap.parse_args(argv)
@@ -2332,6 +2343,9 @@ def main(argv=None):
             return machine_report()
         if a.cmd == "installer":
             return installer(a)
+        if a.cmd == "mods":
+            import rs_mods
+            return rs_mods.command(a, sys.stdout)
         if a.cmd == "menu":
             import rs_lp
             if runs_as_is() or set_up(home_folder(a.home)):

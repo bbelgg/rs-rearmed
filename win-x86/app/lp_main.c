@@ -90,6 +90,9 @@
 #include "lp_settings.h"
 #include "rc32.h"
 #include "rc_hook.h"
+#if defined(__APPLE__) && !TARGET_OS_IPHONE
+#include "../../tools/ws7/recomp/app/rc_mods_tell.h"
+#endif
 #include "rsp_layer.h"
 #include "win32_shims.h"
 #ifdef __linux__
@@ -738,6 +741,9 @@ int main(int argc, char **argv) {
   if (mods_folder && installed && chdir(getenv("LP_GAME_DIR")))
     fprintf(stderr, "lp: cannot go to the game folder %s: %s\n", getenv("LP_GAME_DIR"), strerror(errno));
   if (mods_folder) rc_mods_load(mods_folder);
+#if defined(__APPLE__) && !TARGET_OS_IPHONE
+  rc_mods_tell();
+#endif
   rs_mods_rest();  // the built-in features a mod may stand in for, when no mod was loaded
   rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c)
   rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME

@@ -757,8 +757,10 @@ Without a switch, the game always has:
 Diagnostics switches: [TESTING.md](../TESTING.md#diagnostics).
 
 Mods: every `.dylib` in `~/Library/Application Support/RS Re-ARMed/mods/` is loaded at startup, and survives a
-reinstall. `RS_LOAD_MODS=0` starts without them. `RS_MODS_PATH` loads another folder or one library, and is only
-set with `launchctl setenv`. `RS_MODS_OFF` leaves some of them out. To write one: [Writing a mod](../../MODS.md).
+reinstall. One that is known to be too old for this version is left out, and the game says so at its start
+([DESIGN.md](../DESIGN.md#mods)). `RS_LOAD_MODS=0` starts without them. `RS_MODS_PATH` loads another folder or one
+library, and is only set with `launchctl setenv`. `RS_MODS_OFF` leaves some of them out. To write one:
+[Writing a mod](../../MODS.md).
 
 `tools/ws7/recomp/test/hooks/probe_mod.c` is a small one. How mods hook the game:
 [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods). A mod can also serve files to the game: the ones the game opens

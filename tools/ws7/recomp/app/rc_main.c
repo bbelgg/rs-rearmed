@@ -53,6 +53,9 @@
 
 #include "rc_abi.h"
 #include "rc_hook.h"
+#if !TARGET_OS_IPHONE
+#include "rc_mods_tell.h"
+#endif
 #include "rc_rt.h"
 #include "rsp_layer.h"
 #include "rsp_platform.h"
@@ -384,6 +387,9 @@ int main(int argc, char **argv, char **envp, char **apple) {
     if (chdir(img)) fprintf(stderr, "[rc] cannot go to the game folder %s: %s\n", img, strerror(errno));
   }
   if (mods) rc_mods_load(mods);
+#if !TARGET_OS_IPHONE
+  if (!init_only) rc_mods_tell();
+#endif
   if (rs_mods_rest) rs_mods_rest();  // the built-in features a mod may stand in for, when no mod was loaded
   if (rs_feed_start) rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c)
   rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME

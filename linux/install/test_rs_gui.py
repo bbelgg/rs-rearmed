@@ -154,29 +154,87 @@ class Window(unittest.TestCase):
         self.addCleanup(page.destroy)
         self.assertTrue(page.lp)
         self.assertEqual(page.home, self.lp)
-        self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED))
+        self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW))
         self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
         self.assertTrue(all(c.is_sensitive() for c in page.controls.values()))  # (none greyed: all work there)
         for key in ("RS_AUDIO_USB_STEADY", "RS_AUDIO_STABLE_UIDS"):
             self.assertNotIn(key, page.controls)
         self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
 
+    def rows(self):
+        """Which of the window's own choices have a row, and whether the settings' button is in one of its own."""
+        there = {key for key, row in self.win.choice_rows.items() if row.get_visible()}
+        self.assertEqual(self.win.options_row.get_visible(), "renderer" not in there)
+        return there
+
+    def test_the_renderer_is_in_the_window(self):
+        """As in the Mac installer's: each game's own, in its file as soon as it is chosen, with the rest as it was."""
+        self.assertEqual(self.rows() - {"RS_GRAPHICS_CARD"}, {"renderer"} if rs_settings.has_vulkan() else set())
+        renderer = self.win.choices["renderer"]
+        with mock.patch.object(rs_settings, "has_vulkan", return_value=True):
+            for game, home in (("mac", self.home), ("learnplay", self.lp)):
+                rs_settings.save_options(home, {"RS_FPS": "60"})
+                self.win.game.set_active_id("learnplay" if game == "mac" else "mac")
+                self.choose(game)
+                self.assertIn("renderer", self.rows())
+                self.assertEqual(renderer.get_active_id(), "default")
+                self.assertFalse(os.path.exists(rs_settings.renderer_file(home)))  # (showing a game writes nothing)
+                self.assertIn(rs_settings.renderer_file(home), renderer.get_tooltip_text())
+                renderer.set_active_id("vulkan")
+                self.assertEqual(rs_settings.read_options(home), {"RS_FPS": "60", "renderer": "vulkan"})
+            renderer.set_active_id("default")  # Learn & Play's alone goes back
+            self.assertEqual(read(rs_settings.renderer_file(self.lp)), "opengl\n")
+            self.choose("mac")
+            self.assertEqual(renderer.get_active_id(), "vulkan")
+            # Settings and switches leaves it, saved with every control at its default
+            self.assertTrue(self.save(self.win.settings_page(), lambda page: page.reset()))
+            self.assertEqual(rs_settings.read_options(self.home), {"renderer": "vulkan"})
+            # a game that went back to OpenGL by itself, with the window open: seen when the user is back in it
+            with open(rs_settings.renderer_file(self.home), "w") as f:
+                f.write("opengl\n")
+            self.win.load_choices(changed_only=True)
+            self.assertEqual(renderer.get_active_id(), "default")
+
     def test_the_graphics_cards_are_this_pcs(self):
-        """Each game's own choice: the cards here, and the one set where it was taken out, which a save keeps."""
-        card = {"id": "1002:67b1", "at": "0000:03:00.0", "driver": "amdgpu", "node": "/dev/dri/renderD128"}
+        """Each game's own choice, there with two cards or one chosen: the cards here, and the one set where it was
+        taken out."""
+        amd = {"id": "1002:67b1", "at": "0000:03:00.0", "driver": "amdgpu", "node": "/dev/dri/renderD128"}
+        nvidia = {"id": "10de:1e07", "at": "0000:65:00.0", "driver": "nvidia", "node": "/dev/dri/renderD129"}
+        control = self.win.choices["RS_GRAPHICS_CARD"]
+        with mock.patch.object(rs_cards, "cards", return_value=[amd]):
+            self.win.load_choices()
+            self.assertNotIn("RS_GRAPHICS_CARD", self.rows())
         for game, home in (("mac", self.home), ("learnplay", self.lp)):
-            self.choose(game)
-            rs_settings.save_options(home, {"RS_GRAPHICS_CARD": "10de:1e07"})
-            with mock.patch.object(rs_cards, "cards", return_value=[card]):
-                page = self.win.settings_page()
-            self.addCleanup(page.destroy)
-            control = page.controls["RS_GRAPHICS_CARD"]
-            self.assertEqual(control.get_active_id(), "10de:1e07")
-            self.assertEqual(page.read()[1].get("RS_GRAPHICS_CARD"), "10de:1e07")
-            control.set_active(1)
-            self.assertEqual(page.read()[1].get("RS_GRAPHICS_CARD"), "1002:67b1")
-            control.set_active(0)  # Automatic: nothing is written
-            self.assertNotIn("RS_GRAPHICS_CARD", page.read()[1])
+            with mock.patch.object(rs_cards, "cards", return_value=[amd, nvidia]):
+                self.choose(game)
+                self.win.load_choices()
+                self.assertIn("RS_GRAPHICS_CARD", self.rows())
+                self.assertEqual([r[1] for r in control.get_model()], ["default", "1002:67b1", "10de:1e07"])
+                control.set_active_id("10de:1e07")
+                self.assertEqual(rs_settings.read_options(home), {"RS_GRAPHICS_CARD": "10de:1e07"})
+            with mock.patch.object(rs_cards, "cards", return_value=[amd]):  # taken out: still the choice
+                self.win.load_choices()
+                self.assertIn("RS_GRAPHICS_CARD", self.rows())
+                self.assertEqual(control.get_active_id(), "10de:1e07")
+                self.assertIn("not found", control.get_active_text())
+                control.set_active(0)  # Automatic: nothing is written
+                self.assertEqual(rs_settings.read_options(home), {})
+
+    def test_the_choices_wait_while_a_setup_runs(self):
+        self.win.child = object()
+        self.win.update_buttons()
+        self.assertFalse(any(c.get_sensitive() for c in self.win.choices.values()))
+        self.win.child = None
+        self.win.update_buttons()
+        self.assertTrue(all(c.get_sensitive() for c in self.win.choices.values()))
+
+    def test_a_choice_that_cannot_be_saved(self):
+        renderer = self.win.choices["renderer"]
+        with mock.patch.object(rs_settings, "save_options", side_effect=OSError("full")), \
+                mock.patch.object(rs_gui, "alert") as alert:
+            renderer.set_active_id("vulkan")
+        alert.assert_called_once()
+        self.assertEqual(renderer.get_active_id(), "default")
 
     def test_the_mac_games_page_is_as_it_was(self):
         page = self.win.settings_page()

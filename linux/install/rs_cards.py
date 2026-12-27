@@ -26,7 +26,7 @@ import subprocess
 import sys
 
 KEY = "RS_GRAPHICS_CARD"
-AUTOMATIC = "auto"  # (the environment's word for no choice: over the one in Settings and switches)
+AUTOMATIC = "auto"  # (the environment's word for no choice: over the one in the installer)
 CARD = re.compile(r"([0-9a-f]{4}):([0-9a-f]{4})(?:@([0-9a-f]{4,8}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]))?")
 MAKERS = {"10de": "NVIDIA", "1002": "AMD", "8086": "Intel"}
 IDS = ("/usr/share/hwdata/pci.ids", "/usr/share/misc/pci.ids")

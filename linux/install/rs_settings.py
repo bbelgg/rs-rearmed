@@ -341,7 +341,7 @@ LINUX_ONLY = (
 )
 # The renderer (being built, not released): the one choice with a file of its own, <home>/renderer, as on the Mac. Both programs
 # read it there (linux/src/renderer.c), Learn & Play's in learn-play/, and set it back to OpenGL when two games in a row drawn
-# with Vulkan ended in a crash. On the page only where this build has the renderer (has_vulkan).
+# with Vulkan ended in a crash. In the installer's window (MAIN_WINDOW), where this build has the renderer (has_vulkan).
 RENDERER = Option(
     "renderer", "Renderer",
     "What the game draws with. Vulkan is a trial, and is meant to look the same as OpenGL. It needs a graphics driver with "
@@ -490,8 +490,10 @@ LINUX_ORDER = (
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
-    "RS_METAL_DRAWABLES", "renderer", "RS_GRAPHICS_CARD", "RS_GL_MTENGINE", "RS_METAL_HUD",
+    "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
+# What the installer's window has itself, as the Mac's has its Renderer row, and so not the page (main_window)
+MAIN_WINDOW = ("renderer", "RS_GRAPHICS_CARD")
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
@@ -819,13 +821,22 @@ def advanced(option):
 
 
 def shown(lp=False, builds=None):
-    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options), and the
-    build's only where the Mac game is built (BUILDS: this PC)."""
+    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options) and those
+    in the installer's window itself (MAIN_WINDOW), and the build's only where the Mac game is built (BUILDS: this
+    PC)."""
     if lp:
-        return lp_options()
+        return [o for o in lp_options() if o.key not in MAIN_WINDOW]
     builds = BUILDS_MAC_GAME if builds is None else builds
     return [o for o in ALL_OPTIONS if o.linux != "no" and (builds or o.key not in BUILD_OPTIONS)
-            and (o is not RENDERER or has_vulkan())]
+            and o.key not in MAIN_WINDOW]
+
+
+def main_window(values):
+    """The options the installer's window shows itself, with VALUES set: the renderer where this build has a choice of
+    one, and the graphics card on a PC with more than one, or with one chosen."""
+    card = OPTION["RS_GRAPHICS_CARD"]
+    several = len(choices(card, values.get(card.key, ""))) > 2 or values.get(card.key)  # (Automatic is one of them)
+    return ([RENDERER] if has_vulkan() else []) + ([card] if several else [])
 
 
 def available(option, lp=False):

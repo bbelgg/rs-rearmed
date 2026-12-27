@@ -4,7 +4,7 @@
 //   RS_GL_BACKEND=gl|vulkan  the environment: always wins, also over the crash count
 //   the crash count          the last two games drawn with Vulkan ended without a clean exit: OpenGL, and the setting
 //                            becomes "opengl" (choosing Vulkan again tries it again)
-//   <home>/renderer          the setting: "vulkan" or "opengl" (the installer's Settings and switches writes it)
+//   <home>/renderer          the setting: "vulkan" or "opengl" (the installer's window writes it)
 //   otherwise                OpenGL
 //
 // A start with Vulkan writes <home>/vulkan-session ("N": the abnormal ends in a row before it) before anything of Vulkan is
@@ -83,14 +83,14 @@ const char *rsl_renderer(const char *home) {
   snprintf(path, sizeof path, "%s/vulkan-session", home);
   unlink(path);
   fprintf(stderr, "[rs-gl] renderer: OpenGL (Vulkan was chosen, but the last two games drawn with it didn't end as they "
-                  "should: the setting is OpenGL from now on, and Settings and switches has Vulkan to try again)\n");
+                  "should: the setting is OpenGL from now on, and the installer has Vulkan to try again)\n");
   time_t t = time(NULL);
   strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S UTC", gmtime(&t));
   snprintf(path, sizeof path, "%s/renderer-fallback.txt", home);
   FILE *f = fopen(path, "a");
   if (f) {
     fprintf(f, "%s: the last two games drawn with the Vulkan renderer ended in a crash or were killed, so RS Re-ARMed is "
-               "back on OpenGL. To try Vulkan again: Settings and switches, Renderer.\n", when);
+               "back on OpenGL. To try Vulkan again: Renderer in the RS Re-ARMed Installer.\n", when);
     fclose(f);
   }
   return "gl";

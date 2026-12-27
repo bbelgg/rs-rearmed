@@ -897,9 +897,10 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   for the chosen one, with made-up cards: NVIDIA's driver and Mesa's, two alike, a card that was taken out, and an OpenGL that
   doesn't start. `python3 linux/install/rs_cards.py` lists this PC's.
 - **`test_rs_gui.py`** (not in ctest) builds the installer's window for real in a made-up home. It checks the page of
-  each game, what it writes and where, the setup's steps as its output comes, the drop-down lists, and the third-party
-  mods' page and offer. It skips without
-  GTK 3 for Python or a display with a screen.
+  each game, what it writes and where, the renderer's and the graphics card's rows, the
+  setup's steps as its output comes, the drop-down lists, and the third-party
+  mods' page and offer. It skips without GTK 3 for Python or a display with a
+  screen.
 
 By hand, run the commands a player's setup runs, with a test home. These stand-ins keep the real Steam and the
 player's folder out of it:

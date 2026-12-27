@@ -121,7 +121,7 @@ class Page(unittest.TestCase):
             self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX, o.key)
         shown = {o.key for o in rs_settings.shown(builds=True)}
         for key, line in rs_settings.LINUX_BRIEF.items():
-            self.assertIn(key, shown | {rs_settings.RENDERER.key})
+            self.assertIn(key, shown | set(rs_settings.MAIN_WINDOW))
             self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
 
     def test_every_option_once_in_its_group_or_under_advanced(self):
@@ -197,7 +197,7 @@ class Files(unittest.TestCase):
         mac = {o.key for o in rs_settings.OPTIONS}
         for o in rs_settings.LINUX_ONLY:
             self.assertNotIn(o.key, mac)
-            self.assertIn(o, rs_settings.shown(builds=True))
+            self.assertEqual(o in rs_settings.shown(builds=True), o.key not in rs_settings.MAIN_WINDOW)
             self.assertIn(o.group, rs_settings.GROUPS)
         rs_settings.save_options(self.home, {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
         self.assertEqual(rs_settings.read_options(self.home),
@@ -295,8 +295,8 @@ class Files(unittest.TestCase):
 
 
 class Renderer(unittest.TestCase):
-    """The renderer's row, on both pages where the build has the Vulkan renderer, and its file, <home>/renderer, which both
-    programs read (linux/src/renderer.c)."""
+    """The renderer's row, in the installer's window where the build has the Vulkan renderer, and its file,
+    <home>/renderer, which both programs read (linux/src/renderer.c)."""
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix="rs-settings-test-")
         self.addCleanup(shutil.rmtree, self.home, True)
@@ -305,9 +305,10 @@ class Renderer(unittest.TestCase):
     def test_the_row_is_there_with_the_library_alone(self):
         o = rs_settings.RENDERER
         for lp in (False, True):
-            self.assertNotIn(o, rs_settings.shown(lp))
-            with mock.patch.object(rs_settings, "has_vulkan", lambda: True):
-                self.assertIn(o, rs_settings.in_group(rs_settings.PICTURE, lp=lp))
+            for there in (False, True):  # (never on the page: it is in the installer's window)
+                with mock.patch.object(rs_settings, "has_vulkan", lambda: there):
+                    self.assertEqual(o in rs_settings.main_window({}), there)
+                    self.assertNotIn(o, rs_settings.shown(lp))
         self.assertEqual(rs_settings.choices(o), (("OpenGL (default)", ""), ("Vulkan (trial)", "vulkan")))
         self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX)
         self.assertEqual(rs_settings.where(o, self.home), self.file)
@@ -407,7 +408,7 @@ int main(int argc, char **argv) {
         self.assertEqual(self.start("ask"), "gl")
         self.assertIn("renderer: OpenGL (Vulkan was chosen, but the last two games", self.said)
         self.assertEqual(read(os.path.join(self.home, "renderer")), "opengl\n")
-        self.assertIn("Settings and switches, Renderer", read(os.path.join(self.home, "renderer-fallback.txt")))
+        self.assertIn("Renderer in the RS Re-ARMed Installer", read(os.path.join(self.home, "renderer-fallback.txt")))
         self.assertFalse(os.path.exists(os.path.join(self.home, "vulkan-session")))
         self.set("vulkan\n")  # chosen again: tried again
         self.assertEqual((self.start("ask"), self.said), ("vulkan", ""))
@@ -553,7 +554,7 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_every_option_once_in_its_group_or_under_advanced(self):
         rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a, True)]
-        self.assertEqual(sorted(rows), sorted(rs_settings.LP_OFFERED))
+        self.assertEqual(sorted(rows), sorted(set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW)))
         groups = {g: [o.key for o in rs_settings.in_group(g, lp=True)] for g in rs_settings.GROUPS}
         self.assertEqual(groups[rs_settings.AUDIO][:4], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
                                                          "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES"])

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The RS Re-ARMed Installer's window on Linux, after the Mac installer's (tools/installer/RSReARMedInstaller.swift):
-the game folder, Settings and switches, Install with its progress, what the user has to do in Steam in a box of
-its own, the log, and Refresh Game Files; the settings page with the built-in mods and the options in their
-groups, the rest under Advanced, each with a short line under it and its whole description behind an information
-button: the chosen game's, the Mac game's or Learn & Play's (in its own folder, with what its program reads).
+the game folder, the renderer and the graphics card, Settings and switches, Install with its progress, what the
+user has to do in Steam in a box of its own, the log, and Refresh Game Files; the settings page with the built-in
+mods and the options in their groups, the rest under Advanced, each with a short line under it and its whole
+description behind an information button: the chosen game's, the Mac game's or Learn & Play's (in its own folder,
+with what its program reads).
 
     rs_install.py installer        opens it (and a start with no setup yet, from the desktop)
 
@@ -708,17 +709,33 @@ class Installer(Gtk.Window):
         line.pack_start(self.browse, False, False, 0)
         box.pack_start(line, False, False, 0)
 
-        # A row as the Mac's Renderer row: its label, a short hint, and the button at the right
-        line = Gtk.Box(spacing=10)
-        line.set_margin_top(8)
-        line.pack_start(styled(label("Game options:"), "rs-row-label"), False, False, 0)
-        hint = styled(label("Custom songs, the mods, the sound; no reinstall", dim=True), "rs-hint")
-        hint.set_ellipsize(Pango.EllipsizeMode.END)
-        line.pack_start(hint, True, True, 0)
+        # The Mac's Renderer row: its label, the choice, a short hint, and the settings' button at the right. Under it
+        # the graphics card's. A row there is nothing to choose in is not shown (load_choices); without the
+        # renderer's, the button is in one that says what is behind it.
+        self.choices, self.choice_rows = {}, {}
+        self.loading = False     # the lists are being filled: no choice of the user's
+        names = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self.settings = Gtk.Button(label="Settings and switches…")
         self.settings.connect("clicked", self.show_settings)
+        line = Gtk.Box(spacing=10)
+        line.set_margin_top(8)
+        self.options_row = self.option_line("Game options:", None, "Custom songs, the mods, the sound; no reinstall")
+        line.pack_start(self.options_row, True, True, 0)
         line.pack_end(self.settings, False, False, 0)
         box.pack_start(line, False, False, 0)
+        for key, words in (("renderer", "Takes effect at the next start of the game"),
+                           ("RS_GRAPHICS_CARD", "The one the game draws on")):
+            o = rs_settings.OPTION[key]
+            control = self.choices[key] = rs_dropdown.Dropdown()
+            control.connect("changed", self.choice_changed, key)
+            row = self.choice_rows[key] = self.option_line(rs_settings.title(o) + ":", control, words, names)
+            if key == "renderer":
+                line.pack_start(row, True, True, 0)
+            else:
+                box.pack_start(row, False, False, 0)
+        self.load_choices()
+        # (a game that went back to OpenGL by itself wrote that while the window was open)
+        self.connect("focus-in-event", lambda *_: self.load_choices(changed_only=True) or False)
 
         line = Gtk.Box(spacing=10)
         line.set_margin_top(4)
@@ -820,6 +837,62 @@ class Installer(Gtk.Window):
         # the first button with something to do has the focus, not the folder field (whose hint then shows)
         (self.play if self.play.get_visible() else self.install).grab_focus()
         self.suggest_usb_steady()
+
+    @staticmethod
+    def option_line(title, control, hint, names=None):
+        """A row's label, its CONTROL if it has one, and a short hint; in no show_all of the window's, as it is shown
+        by what there is to choose (load_choices)."""
+        line = Gtk.Box(spacing=10)
+        name = styled(label(title), "rs-row-label")
+        if names:
+            names.add_widget(name)
+        line.pack_start(name, False, False, 0)
+        if control:
+            line.pack_start(control, False, False, 0)
+        words = styled(label(hint, dim=True), "rs-hint")
+        words.set_ellipsize(Pango.EllipsizeMode.END)
+        line.pack_start(words, True, True, 0)
+        line.show_all()
+        line.set_no_show_all(True)
+        return line
+
+    def load_choices(self, changed_only=False):
+        """The renderer and the graphics card as the chosen game has them, each row there where there is a choice
+        (rs_settings.main_window). CHANGED_ONLY: only when the game's files say something else than the lists."""
+        home, lp = self.edition_home(), self.learn_play()
+        values = rs_settings.read_options(home)
+        if changed_only and all((control.get_active_id() or "default") == (values.get(key) or "default")
+                                for key, control in self.choices.items()):
+            return
+        there = [o.key for o in rs_settings.main_window(values)]
+        self.loading = True
+        for key, control in self.choices.items():
+            o, value = rs_settings.OPTION[key], values.get(key, "")
+            control.remove_all()
+            for title, v in rs_settings.choices(o, value, lp):
+                control.append(v or "default", title)
+            control.set_active_id(value or "default")
+            if control.get_active() < 0:
+                control.set_active(0)
+            control.set_tooltip_text("%s\n\n%s" % (rs_settings.detail(o, lp), rs_settings.where(o, home)))
+            self.choice_rows[key].set_visible(key in there)
+        self.options_row.set_visible("renderer" not in there)
+        self.loading = False
+
+    def choice_changed(self, control, key):
+        """A choice is the chosen game's at once, as Play needs no Install before it: its file has it, and the rest of
+        the game's options stay as they are."""
+        chosen = control.get_active_id()
+        if self.loading or chosen is None:
+            return
+        home = self.edition_home()
+        values = rs_settings.read_options(home)
+        values[key] = "" if chosen == "default" else chosen
+        try:
+            rs_settings.save_options(home, values)
+        except OSError as e:
+            alert(self, "The choice could not be saved", str(e))
+            self.load_choices()
 
     def ask_release(self):
         """The newest release, asked of GitHub away from the window's thread: when it is newer than this build, it
@@ -1039,6 +1112,7 @@ class Installer(Gtk.Window):
         self.folders[self.shown_game] = self.game_dir.get_text()
         self.shown_game = self.game.get_active_id()
         self.game_dir.set_text(self.folders[self.shown_game])
+        self.load_choices()
         if self.child is None:  # (how the other game's run ended is not this one's)
             self.hide_guide()
             self.bar.set_fraction(0.0)
@@ -1104,7 +1178,7 @@ class Installer(Gtk.Window):
     def update_buttons(self):
         running = self.child is not None or self.updating
         there = self.is_set_up()
-        for w in (self.game, self.game_dir, self.browse, self.menu):
+        for w in (self.game, self.game_dir, self.browse, self.menu, *self.choices.values()):
             w.set_sensitive(not running)
         self.update_dlc()
         self.settings.set_sensitive(not running)

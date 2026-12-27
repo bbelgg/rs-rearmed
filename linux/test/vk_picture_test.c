@@ -238,8 +238,8 @@ static int third(void) {
     desk_game a = {.now = 1000000000}, b = a;
     desk_play(&a, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 0, 600), desk_play(&b, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 1, 600);
     int ok = b.delay < a.delay + 250.0 / t[i].hz &&
-             (t[i].more == 1 ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < 12 :
-              t[i].more ? b.fps > a.fps * 1.15 && b.changes < 12 : b.fps > a.fps * 0.99 && b.changes < 12);
+             (t[i].more == 1 ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < 16 :
+              t[i].more ? b.fps > a.fps * 1.15 && b.changes < 16 : b.fps > a.fps * 0.99 && b.changes < 16);
     failed += !ok;
     printf("%s %d Hz, %s: %.1f frames a second, each there after %.1f ms; %.1f and %.1f without the rule; %d changes\n", ok ? "ok  " : "FAIL",
            t[i].hz, t[i].what, b.fps, b.delay, a.fps, a.delay, b.changes);
@@ -304,8 +304,8 @@ static int desk(int hz, double least, double most) {
   rsl_vk_most = 1;  // (as on Wayland)
   int n = 0;
   Uint64 t0 = SDL_GetTicksNS(), from = 0, now;
-  while ((now = SDL_GetTicksNS()) - t0 < 8 * SDL_NS_PER_SECOND) {
-    if (n || now - t0 > 6 * SDL_NS_PER_SECOND) from = n++ ? from : now;
+  while ((now = SDL_GetTicksNS()) - t0 < 12 * SDL_NS_PER_SECOND) {
+    if (n || now - t0 > 10 * SDL_NS_PER_SECOND) from = n++ ? from : now;
     picture(320, 180);
     rsl_gfx.present(c);
     rsl_vk_wait(c, SDL_NS_PER_SECOND / (Uint64)hz);

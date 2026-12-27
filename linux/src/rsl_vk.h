@@ -51,7 +51,8 @@ typedef struct {
   int64_t two_delay, third_delay, next, hold;     // the delays seen; when to look again; for so long after that
   double two_rate, third_rate;
   double down_rate;                               // what two did as a third was turned down (0: it wasn't)
-  int64_t again;                                  // and when it may be tried again at the soonest, where they do less
+  int64_t again, wait;                            // when it may be tried again at the soonest where they do less; after how long
+  int64_t soon;                                   // when a third that is kept may be looked at again early, the next time
 } rsl_third_rule;
 int rsl_third_frame(rsl_third_rule *rule, int64_t now, int64_t period, int64_t delay);
 // And when a frame begins then, NOW or later: the graphics card was free for the last one at FREE_AT (0: not known), which had

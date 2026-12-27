@@ -2049,9 +2049,10 @@ def last_words(said):
     return "\n".join(s[len(SAYS):] if s.startswith(SAYS) else s for s in said[at:])
 
 
-def tell(text, error=True, window=True):
+def tell(text, error=True, window=True, seconds=None):
     """TEXT in a window where there is no terminal to read it in (zenity or kdialog, else a notification), and on
-    stderr. WINDOW false: on stderr alone, for the window that started this setup, which shows it itself."""
+    stderr. WINDOW false: on stderr alone, for the window that started this setup, which shows it itself. SECONDS: the
+    longest the window stays with no answer (None: until it is closed)."""
     sys.stderr.write(SAYS + "%s\n" % text)
     if not window or on_terminal() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         return
@@ -2061,7 +2062,9 @@ def tell(text, error=True, window=True):
                  ["notify-send", "--urgency", "critical" if error else "normal", "RS Re-ARMed", text]):
         if shutil.which(argv[0]):
             try:
-                subprocess.run(argv, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(argv, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=seconds)
+                return
+            except subprocess.TimeoutExpired:  # (run() has closed it)
                 return
             except OSError:
                 pass

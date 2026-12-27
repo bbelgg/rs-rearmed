@@ -29,6 +29,7 @@ import time
 import urllib.request
 
 import rs_install
+import rs_settings
 
 FORMAT = 1  # of mod.json: a release in another is for a later installer
 PUBLIC_DER = bytes.fromhex("302a300506032b6570032100")  # (what comes before an Ed25519 public key's 32 bytes in its DER)
@@ -283,8 +284,9 @@ def broken(home):
 
 
 def too_old_in(folder, env=None):
-    """The names of the mods in the edition's FOLDER that its game starts without."""
-    env = os.environ if env is None else env
+    """The names of the mods in the edition's FOLDER that its game starts without. ENV: what the game starts with; by
+    itself the environment and the FOLDER's saved settings, where Load mods at startup may be off."""
+    env = rs_settings.start_environment(folder, os.environ)[0] if env is None else env
     if env.get("RS_LOAD_MODS") == "0" or env.get("RS_MODS_PATH"):
         return []
     out = []
@@ -297,7 +299,8 @@ def too_old_in(folder, env=None):
 
 def told_too_old(folder, ask=None):
     """The start's word to the player before a game that leaves a mod out. True: the player goes to the installer's window
-    instead. From a terminal the word is in it, and the game starts. (The Mac's: rc_mods_tell.h.)"""
+    instead. From a terminal the word is in it, and the game starts. Nothing waits longer than a minute for an answer.
+    (The Mac's: rc_mods_tell.h.)"""
     names = too_old_in(folder)
     if not names:
         return False
@@ -306,7 +309,7 @@ def told_too_old(folder, ask=None):
     said = "The game starts without %s. Update or remove %s in the RS Re-ARMed installer." % (("it",) * 2 if one else
                                                                                              ("them",) * 2)
     if rs_install.on_terminal() or not rs_install.have_window():
-        rs_install.tell("%s. %s" % (title, said), error=False)
+        rs_install.tell("%s. %s" % (title, said), error=False, seconds=60)
         return False
     if ask is None:
         import rs_gui

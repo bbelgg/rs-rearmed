@@ -957,7 +957,7 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
    `~/.local/share/rs-rearmed/learn-play` and that entry.
 4. The third-party mods' apps are their own: delete `rearmed-mods` and `rearmed-songbridge` in `~/.local/share`, and the
    entry and the icon of each, named the same, beside RS Re-ARMed's.
-4. To get the space back, delete Steam's download of the Mac game too. It stays in Steam's download folder:
+5. To get the space back, delete Steam's download of the Mac game too. It stays in Steam's download folder:
    `steamapps/content/app_221680`, under the folder Steam's client runs in. The DLC downloads are beside it, a
    `depot_<number>` folder each, in `app_221680` or in an `app_<number>` folder of its own. Where the copy is clones
    of them (btrfs, XFS), deleting them frees nothing until the copy goes too.

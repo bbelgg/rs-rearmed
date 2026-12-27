@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rs_install  # noqa: E402
 import rs_mods  # noqa: E402
+import rs_settings  # noqa: E402
 
 if rs_mods.openssl_too_old():
     for d in ("/opt/homebrew/bin", "/opt/homebrew/opt/openssl@3/bin", "/usr/local/opt/openssl@3/bin"):
@@ -563,6 +564,30 @@ class Mods(unittest.TestCase):
             with mock.patch.dict(os.environ, {name: value}):
                 self.assertEqual(told(), (False, 0))
         self.assertEqual(len(asked), 2)
+        # Load mods at startup, off in Settings and switches: of the folder's own game alone
+        self.game("1.9.0", lp=True)
+        lp = os.path.join(self.home, "learn-play")
+        rs_settings.save_options(self.home, {"RS_LOAD_MODS": "0"})
+        self.assertEqual((told(), told(terminal=True)), ((False, 0), (False, 0)))
+        self.assertEqual((rs_mods.too_old_in(self.home), rs_mods.too_old_in(lp)), ([], ["Mod One 1.9.0"]))
+        with mock.patch.dict(os.environ, {"RS_LOAD_MODS": "1"}):  # (the environment's wins, as in the game)
+            self.assertEqual(told(), (True, 0))
+        rs_settings.save_options(lp, {"RS_LOAD_MODS": "0"})
+        rs_settings.save_options(self.home, {})
+        self.assertEqual((told(), rs_mods.too_old_in(lp)), ((True, 0), []))
+
+    def test_the_starts_word_without_gtk_waits_a_minute_at_most(self):
+        self.too_old(one="2.0.0")
+        self.game("1.9.0")
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install, "have_window", return_value=False), \
+                mock.patch.object(rs_install.shutil, "which", side_effect=lambda n: "/usr/bin/" + n), \
+                mock.patch.object(rs_install.subprocess, "run",
+                                  side_effect=subprocess.TimeoutExpired("zenity", 60)) as run, \
+                mock.patch("sys.stderr", io.StringIO()):
+            self.assertFalse(rs_mods.told_too_old(self.home))
+        self.assertEqual([(c[0][0][0], c[1]["timeout"]) for c in run.call_args_list], [("zenity", 60)])  # (one box)
 
     def test_a_start_goes_to_the_installer_instead(self):
         args = types.SimpleNamespace(home=self.home)

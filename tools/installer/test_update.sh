@@ -23,7 +23,8 @@ bad() { echo "FAIL  $*"; failed=1; }
 tree="$work/tree"
 mkdir -p "$tree/tools/installer"
 cp "$repo/VERSION" "$tree/"
-cp "$here/build.sh" "$here/RSReARMedInstaller.swift" "$here/make-icon.swift" "$tree/tools/installer/"
+cp "$here/build.sh" "$here/RSReARMedInstaller.swift" "$here/ThirdPartyMods.swift" "$here/mods.json" \
+    "$here/make-icon.swift" "$tree/tools/installer/"
 public=$(sign keygen "$work/test.key")
 sign keygen "$work/other.key" > /dev/null
 sed -i '' "s|^let updatePublicKey = \".*\"\$|let updatePublicKey = \"$public\"|" "$tree/tools/installer/RSReARMedInstaller.swift"

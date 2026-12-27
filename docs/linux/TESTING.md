@@ -226,6 +226,8 @@ What each test checks:
   [Installer tests](#installer-tests).
 - **Installer's settings**: `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`). See
   [Installer tests](#installer-tests).
+- **Third-party mods in the installer**: `python3 linux/install/test_rs_mods.py` (ctest `linux.mods`). See
+  [Installer tests](#installer-tests).
 - **Learn & Play's build driver** (new in 1.24.0): `python3 linux/install/test_lp_build_linux.py` (ctest
   `linux.lp_build`). See [Installer tests](#installer-tests).
 - **The Mac game's arm64 build driver** (new in 1.24.0): `python3 linux/install/test_mac_build_linux.py` (ctest
@@ -553,8 +555,8 @@ The setup and the start (`linux/install/rs_install.py`) have unit tests, and so 
 Steam for anything, and they run on any machine. From `linux/install`:
 
 ```sh
-cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux test_rs_lp test_mac_build_linux \
-    test_rs_mac
+cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_rs_mods test_lp_build_linux \
+    test_rs_lp test_mac_build_linux test_rs_mac
 GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: needs GTK 3 for Python
 ```
 
@@ -622,8 +624,13 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - the relink after an update and its log, only the libraries copied when they alone changed, and a relink that fails
     or calls for a build
   - an AppImage without the program's part, and which game the commands and the start take
+- **`test_rs_mods.py`** (ctest `linux.mods`) checks the third-party mods on made-up releases, with keys of its own and
+  shell scripts for the mods' AppImages: installs, updates, what stays, and what is refused (a wrong signature, a changed
+  download, a running game, a game too old). Also a mod the game starts without, what the start says of it, and Remove. It needs OpenSSL 3, and skips without it. The Mac's is
+  `tools/installer/test_mods.sh`.
 - **`test_rs_gui.py`** (not in ctest) builds the installer's window for real in a made-up home. It checks the page of
-  each game, what it writes and where, the setup's steps as its output comes, and the drop-down lists. It skips without
+  each game, what it writes and where, the setup's steps as its output comes, the drop-down lists, and the third-party
+  mods' page and offer. It skips without
   GTK 3 for Python or a display with a screen.
 
 By hand, run the commands a player's setup runs, with a test home. These stand-ins keep the real Steam and the
@@ -670,6 +677,7 @@ python3 linux/install/rs_install.py installer --home DIR --run install --screens
 
 - `--page advanced` is the settings page with Advanced open.
 - `--page info` is the settings page with the first option's information bubble open.
+- `--page mods` is the third-party mods page. A picture of it asks nothing of the network.
 - `--run refresh` is Refresh Game Files.
 - The **Game** row is there with `LP_HOST_DIR` naming a folder with a `lp-host.o` in it, and `LP_SEED` any file. The
   window only looks whether they exist.
@@ -681,6 +689,20 @@ newer `tag_name` and its `html_url`, the title row shows **Version … is availa
 The window needs a display and GTK 3 for Python. Without them, `installer` says so, and says that `setup`, `refresh`
 and `run` do the same from a terminal. Its work is `rs_install.py`'s own commands, run as a child with
 `--progress-lines`.
+
+**Third-party mods, with the real releases.** In a home of its own, with an empty `game/` for each game wanted:
+
+```sh
+export XDG_DATA_HOME=DIR    # the home is DIR/rs-rearmed, and the mods' apps and menu entries go under DIR too
+mkdir -p DIR/rs-rearmed/game DIR/rs-rearmed/learn-play/game
+python3 linux/install/rs_install.py mods --install rearmed-mods
+python3 linux/install/rs_install.py mods --install rearmed-songbridge
+python3 linux/install/rs_install.py mods        # each: "installed, the latest version"
+```
+
+Run on 2026-12-23 with rearmed-mods 0.23.1 and songbridge 0.5.1, in a container of Ubuntu 22.04 on arm64, with FUSE and
+without, and through the page with its buttons. An x86-64 AppImage doesn't start in an emulated container (`Exec format
+error`: see `linux/install/appimage.sh`), so x86-64 needs a PC.
 
 Run on the Bazzite PC, under a display of its own ([LOG.md](LOG.md), 2026-11-28): an install into a test folder, to
 "RS Re-ARMed is installed", and the settings page with the Mac's switches.
@@ -1327,9 +1349,9 @@ The setup (`linux/install/`) and the machine report (`linux/first_run.py`) are P
 for a run alone. The C tests (`linux/test/`) call for the build alone. A run is of each game the change reaches.
 
 The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`, and in
-`linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_lp_build_linux.py`, `test_rs_lp.py`,
-`test_rs_gui.py`, `test_mac_build_linux.py` and `test_rs_mac.py`. `tools/release/check.py` runs them on the machine at
-hand. On a Mac, their x86-64 builds and game runs skip. So `check.py` lists Linux's build and run as owed, not passed,
+`linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`, `test_lp_build_linux.py`,
+`test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py` and `test_rs_mac.py`. `tools/release/check.py` runs them on
+the machine at hand. On a Mac, their x86-64 builds and game runs skip. So `check.py` lists Linux's build and run as owed, not passed,
 and `checks.json` keeps them for the release commit.
 
 - The build is `make -C linux check` here, the release's Linux job, or the Tests workflow's for a pushed commit

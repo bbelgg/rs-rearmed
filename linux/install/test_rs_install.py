@@ -2019,6 +2019,18 @@ class Menu(Base):
             rs_install.tell("what went wrong")
         self.assertEqual(shown, [["notify-send", "--urgency", "critical", "RS Re-ARMed", "what went wrong"]])
 
+    def test_a_message_with_a_time_limit_is_closed_at_it(self):
+        box = write(os.path.join(self.tmp, "zenity"), "#!/bin/sh\necho $$ > \"$0.pid\"\nexec sleep 30\n")
+        os.chmod(box, 0o755)
+        began = time.monotonic()
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0", "PATH": self.tmp + os.pathsep + os.environ["PATH"]}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch("sys.stderr", io.StringIO()):
+            rs_install.tell("said", error=False, seconds=1)
+        self.assertLess(time.monotonic() - began, 20)
+        with self.assertRaises(ProcessLookupError):  # (it doesn't stay behind)
+            os.kill(int(read(box + ".pid")), 0)
+
     def test_a_message_that_names_learn_and_play_is_markup_zenity_can_read(self):
         """(zenity shows "An error has occurred." in place of a text with an & as it is)"""
         shown = []

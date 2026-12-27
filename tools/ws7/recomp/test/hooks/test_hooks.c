@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -806,6 +807,45 @@ static void folder(const char *out) {
   unsetenv("RS_MODS_PATH");
 }
 
+// Libraries that are known to be too old (mods_known_test.inc), by what is in them and by their name. None is a real
+// library: one that was tried would be logged as failed, and not counted.
+int rc_mods_too_old(char *names, size_t n);  // rc_mods.c
+static void too_old(const char *out) {
+  static const struct { const char *file, *text; } libs[] = {
+      {"a_renamed", "x\0plain-mod-version:2.0.9\0y"},
+      {"any_mod", "x\0any-mod-version:0.0.1\0y"},         // every version works
+      {"b_digits", "x\0plain-mod-version:1.10\0y"},
+      {"c_newer", "x\0plain-mod-version:2.10.0\0y"},
+      {"d_same", "x\0plain-mod-version:2.1\0y"},
+      {"e_other", "nothing of it, padded out to its size"},
+      {"f_unreadable", "x\0plain-mod-version:2.x\0y"},
+      {"plain_mod", "nothing of it, padded out to its size"},  // it doesn't say
+      {"plain_mod2", "nothing of it, padded out to its size"},
+  };
+#ifdef __APPLE__
+  const char *so = "dylib";
+#else
+  const char *so = "so";
+#endif
+  char dir[1024], p[1200], names[512];
+  CHECK_EQ(rc_mods_too_old(0, 0), 0);  // (folder()'s plain_mod is the oldest version that works)
+  snprintf(dir, sizeof dir, "%s/old%d", out, rc_guest_ptr_size);
+  mkdir(dir, 0755);
+  for (size_t i = 0; i < sizeof libs / sizeof *libs; i++) {
+    snprintf(p, sizeof p, "%s/%s.%s", dir, libs[i].file, so);
+    FILE *f = fopen(p, "wb");
+    CHECK(f);
+    fwrite(libs[i].text, 1, 32, f);
+    fclose(f);
+  }
+  rc_mods_load(dir);
+  CHECK_EQ(rc_mods_too_old(names, sizeof names), 4);
+  CHECK(!strcmp(names, "Plain Mod 2.0.9, Plain Mod 1.10, Plain Mod, Plain Mod"));
+  char few[8];
+  CHECK_EQ(rc_mods_too_old(few, sizeof few), 4);
+  CHECK(!strcmp(few, "Plain M"));
+}
+
 #define SYM(var, name) do { *(void **)&var = dlsym(RTLD_DEFAULT, name); CHECK(var); } while (0)
 
 int main(int argc, char **argv) {
@@ -837,6 +877,7 @@ int main(int argc, char **argv) {
   adapted();
   order_of_hooks();
   folder(argv[1]);
+  too_old(argv[1]);
   by_name();
 #ifdef RC_GUEST32
   guest_arguments();

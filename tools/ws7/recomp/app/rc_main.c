@@ -53,6 +53,9 @@
 
 #include "rc_abi.h"
 #include "rc_hook.h"
+#if !TARGET_OS_IPHONE
+#include "rc_mods_tell.h"
+#endif
 #include "rc_rt.h"
 #include "rsp_layer.h"
 #include "rsp_platform.h"
@@ -379,6 +382,9 @@ int main(int argc, char **argv, char **envp, char **apple) {
     if (chdir(img)) fprintf(stderr, "[rc] cannot go to the game folder %s: %s\n", img, strerror(errno));
   }
   if (mods) rc_mods_load(mods);
+#if !TARGET_OS_IPHONE
+  if (!init_only) rc_mods_tell();
+#endif
 
   // 4. initializers, translated, on the main thread's guest context. The
   // x86 initializers take (argc, argv, envp, apple).

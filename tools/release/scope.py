@@ -141,6 +141,7 @@ RULES = {
     "docs/": NOTHING, "README.md": NOTHING, "AGENTS.md": NOTHING, "CLAUDE.md": NOTHING,
     "CONTRIBUTING.md": NOTHING, "LICENSE": NOTHING, "THIRD_PARTY_NOTICES.md": NOTHING, "VERSION": NOTHING,
     ".github/": NOTHING, ".claude/": NOTHING, ".gitignore": NOTHING, "requirements.txt": NOTHING,
+    ".recomp.json": NOTHING,  # what the recomp.fyi board shows of the project: no build reads it
     "tools/release/": rule(suites=["release"]),
     "tools/perf/": rule(suites=["perf"]),
     # (the delay from a string to the game's sound, measured with a cable on either system: in neither app)
@@ -275,7 +276,6 @@ RULES = {
     # linux/test_import_census.py)
     "tools/ws7/recomp/overrides/mods/": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "linux")),
     "tools/ws7/recomp/overrides/mods/build.sh": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
-    ".recomp.json": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP),
     "tools/ws7/recomp/app/": rule([MAC], build=[MAC], run=[MAC]),
     # (the Mac app's seam to the shell, which Linux's shell takes too)
     **{"tools/ws7/recomp/app/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME) for f in ("seam.h", "seam_platform.c")},

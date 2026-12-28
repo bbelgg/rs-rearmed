@@ -57,9 +57,10 @@ static OSStatus sink(void *user, AudioUnitRenderActionFlags *flags, const AudioT
 static double call(const AURenderCallbackStruct *cb, UInt32 frames) {  // as the graph does; how long it took, in ms
   AudioUnitRenderActionFlags flags = 0;
   AudioBufferList list = {0};
+  const AudioTimeStamp time = {0};
   int64_t t = rs_audio_now_ns();
   int before = g_calls;
-  CHECK(cb->inputProc(cb->inputProcRefCon, &flags, NULL, 3, frames, &list) == 7 && g_calls == before + 1);
+  CHECK(cb->inputProc(cb->inputProcRefCon, &flags, &time, 3, frames, &list) == 7 && g_calls == before + 1);
   return (double)(rs_audio_now_ns() - t) / MS;
 }
 

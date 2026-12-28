@@ -1947,7 +1947,8 @@ What differs from the Mac:
   (off by default here), texture filtering, HDR (`rsHdr`, not released), and the performance overlay. Left out are the
   renderer's choice and COLOR. HDR is Linux's own row in COLOR's place, as COLOR's Vivid is one of its levels
   (`LINUX_HDR` in `cache_overlay.py`). The window's format is chosen as it opens, so
-  a change waits for the next start. Learn & Play's (new in 1.24.0) is the same list in the same words
+  a change waits for the next start. The multithreaded GL engine's row is locked while Vulkan draws, as the Mac's is
+  with Metal. Learn & Play's (new in 1.24.0) is the same list in the same words
   (`LP_LINUX_MENU_OPTIONS`). `make -C linux check-lp-menu` (in `check` and `lp-check`) holds both games' native
   rows to the overlay's.
 - **The menu overlay** is made at setup and refresh. The start, Learn & Play's too (new in 1.24.0), remakes it:

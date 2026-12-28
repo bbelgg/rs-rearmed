@@ -216,6 +216,9 @@ check-lp-menu: $(LPO)/lp_menu_list
 	   echo "Adv Display Settings ($$1): the native half and the overlay have the same $$(echo "$$native" | wc -l) rows"; \
 	   for d in "0 16X" "16 16X" "1 1X"; do shown=$$(env -u RS_METAL_ANISO $(LPO)/lp_menu_list $$1 $${d% *}) || exit 1; \
 	     [ "$$shown" = "$${d#* }" ] || { echo "a TEXTURE FILTERING default of $${d% *} shows as $$shown"; exit 1; }; done; \
+	   for d in "opengl=" "vulkan=rsMultithreadedGL: OPENGL ONLY"; do \
+	     shown=$$(env -u RS_GL_MTENGINE $(LPO)/lp_menu_list $$1 locked $${d%%=*} | grep -v "rsMetalFXUpscaling\|rsModSettings"); \
+	     [ "$$shown" = "$${d#*=}" ] || { echo "with $${d%%=*} drawing, these rows are locked: $$shown"; exit 1; }; done; \
 	 done
 check: check-lp-menu
 

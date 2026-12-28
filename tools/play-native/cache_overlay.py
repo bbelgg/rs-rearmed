@@ -816,8 +816,9 @@ LINUX_PICTURE = ("rsLowLatency", "rsMetalFXUpscaling", "rsFullRetina", "rsRender
                  "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay")
 LINUX_OPTIONS = ("rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL") + LINUX_PICTURE + ("rsModSettings",)
 LINUX_LABEL = {"rsMetalFXUpscaling": "SHARPER UPSCALING", "rsFullRetina": "FULL RESOLUTION"}
-LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's drawing calls are carried out on a thread "
-                                   "of the driver's own. Takes effect the next time the game starts.",
+LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL{C} used only with the OPENGL renderer: the driver "
+                                   "carries out the game's drawing calls on a thread of its own. Takes effect the next "
+                                   "time the game starts.",
               "rsLowLatency": "Finishes each frame before the next is begun{C} so none waits in a queue for the "
                               "screen. At the display's rate. Takes effect at once.",
               "rsFullRetina": "Draws every pixel of a scaled desktop's screen{C} for the sharpest picture. Enabling "

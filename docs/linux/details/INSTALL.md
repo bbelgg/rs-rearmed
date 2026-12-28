@@ -937,6 +937,8 @@ its settings in its own app.
 - A switch the environment sets to another value than `options.env` shows that value, greyed, with SET FOR THIS
   SESSION.
 - LOW LATENCY is greyed at a fixed FRAME RATE. SHARPER UPSCALING is greyed with the render scale at 100% or more.
+- MULTITHREADED GL ENGINE is greyed, with OPENGL ONLY, while Vulkan draws (not released). Vulkan always has a thread of
+  its own for this.
 - The rows come with the menu overlay, so not with `RS_MODS_OVERLAY=0`.
 - Learn & Play lists the same rows in the same words. Its PERFORMANCE OVERLAY is MangoHud too.
 

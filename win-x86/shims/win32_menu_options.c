@@ -224,6 +224,10 @@ static int g_dragging;
 
 static size_t index_of(const option *o) { return (size_t)(o - rs_menu_opts); }
 
+#ifdef __linux__
+static int vulkan_draws(void) { return rs_gfx_backend() == RS_GFX_VULKAN; }
+#endif
+
 // Once, at the first call: the options' values, and their names in the guest. 0 with RS_MODS_OVERLAY=0.
 static int ready(rc_ctx *c) {
   if (g_ready) return g_ready > 0;
@@ -231,6 +235,7 @@ static int ready(rc_ctx *c) {
   if (!rs_mods_cfg.overlay || rs_menu_nopts > sizeof g_id / sizeof *g_id) return 0;
 #ifdef __linux__
   rs_menu_switch_default = rs_gfx_switch_default;
+  rs_menu_vulkan = vulkan_draws;
 #endif
   rs_menu_opts_init(1);
   // A change taking effect at once where it can, as on the Mac: Sharpening, Anti-Aliasing, Texture Filtering and

@@ -49,8 +49,9 @@ typedef rs_menu_option option;
 
 static int g_lp;  // Learn & Play's list
 
-// On Linux the Mac game has OpenGL alone (linux/): the renderer's choice and Metal's options are not in its list
-// (cache_overlay.py, LINUX_MENU_OPTIONS), and the OpenGL engine's row, Mesa's there, is open.
+// On Linux the renderer is the installer's to choose (linux/src/renderer.c): the renderer's choice and Metal's options are not in its list
+// (cache_overlay.py, LINUX_MENU_OPTIONS), and the OpenGL engine's row, Mesa's there, is open unless
+// Vulkan draws.
 #ifdef __linux__
 enum { LINUX_LIST = 1 };
 #else
@@ -256,6 +257,10 @@ int (*rs_menu_live_switch)(const char *name, const char *value);
 // Each edition's glue sets it on Linux, to libRSOpenGL's rs_gfx_switch_default.
 int (*rs_menu_switch_default)(const char *name);
 
+// And to whether libRSOpenGL draws with Vulkan. What draws now, not the setting: the menu has no renderer's choice
+// there, and where Vulkan was chosen and couldn't start, OpenGL draws, and its engine can be chosen.
+int (*rs_menu_vulkan)(void);
+
 void rs_menu_set_choice(option *o, int c) {
   o->now = c;
   const char *v = o->value[c];
@@ -318,6 +323,7 @@ const char *rs_menu_locked(const option *o) {
   const option *renderer = rs_menu_opt_of_id("rsRenderer"), *fps = rs_menu_opt_of_id("rsFrameRate");
   const option *retina = rs_menu_opt_of_id("rsFullRetina"), *scale = rs_menu_opt_of_id("rsRenderScale");
   int r = renderer ? rs_menu_choice(renderer) : LINUX_LIST ? OPENGL - 1 : METAL - 1;
+  if (LINUX_LIST && rs_menu_vulkan && rs_menu_vulkan()) r = -1;  // (neither of the two)
   if (o->only && o->only - 1 != r && !(LINUX_LIST && linux_has(o))) return o->only == METAL ? "METAL ONLY" : "OPENGL ONLY";
   // (one whose switch has a value it has no choice for, RS_METAL_DRAWABLES=3, stays open: the row is the way to
   // take it out)

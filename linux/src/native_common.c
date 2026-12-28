@@ -29,3 +29,9 @@ int rsp_switch_default(const char *name) {
   int (*ask)(const char *) = rsl_shim_function ? (int (*)(const char *))rsl_shim_function("OpenGL", "rs_gfx_switch_default") : NULL;
   return ask ? ask(name) : 0;
 }
+
+// Whether Vulkan draws, for the same menu: libRSOpenGL's (rs_gfx_backend, whose 2 is rs_gfx.h's RS_GFX_VULKAN).
+int rsp_vulkan_draws(void) {
+  int (*ask)(void) = rsl_shim_function ? (int (*)(void))rsl_shim_function("OpenGL", "rs_gfx_backend") : NULL;
+  return ask && ask() == 2;
+}

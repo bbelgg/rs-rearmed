@@ -1,10 +1,8 @@
 // libBink2Macx64.dylib replacement: the 16 Bink 2 entry points Rocksmith 2014
 // imports, decoding with FFmpeg's bink demuxer and the (out-of-tree) bink2
-// video / binkaudio decoders, statically linked. On Linux it is libRSBink.so,
-// which plays both games' videos: the Mac game's imports are bound to it
-// (linux/src/imports.c), and Learn & Play's 32-bit bink2w32.dll face calls it
-// (win-x86/shims/win32_bink.c), with BinkCopyToBuffer, which that game uses in
-// the place of the frame buffers.
+// video / binkaudio decoders, statically linked. The Mac edition's alone: on Linux
+// the game's own library plays its videos, and Learn & Play's are its own DLL's.
+// The tests read the pictures with BinkCopyToBuffer.
 //
 // The pictures are those of the library the game came with: the Mac's, or with
 // RSBinkAsDll the DLL's. The two differ where a vector points outside the picture.
@@ -622,7 +620,7 @@ int32_t BinkWait(BINK *b) {
         s->clock_start_frame = b->FrameNum;
     }
     int64_t late = lateness_ns(s);
-    if (late > (int64_t)(4 * frame_ns(b))) {  // behind by more than four frames: go on from here, as Bink does, not race
+    if (late > (int64_t)(4 * frame_ns(b))) {  // more than four frames: go on from here, as Bink does, not race
         s->clock_start_ns = now_ns();
         s->clock_start_frame = b->FrameNum;
         late = 0;
@@ -676,7 +674,8 @@ int32_t BinkCopyToBuffer(BINK *b, void *dest, int32_t pitch, uint32_t height, ui
     if (!b || !dest) return 1;
     Shim *s = shim_of(b);
     if ((flags & BINKSURFACEMASK) != BINKSURFACE32) {
-        fprintf(stderr, "[bink-shim] BinkCopyToBuffer: no surface format %u (flags 0x%x)\n", flags & BINKSURFACEMASK, flags);
+        fprintf(stderr, "[bink-shim] BinkCopyToBuffer: no surface format %u (flags 0x%x)\n",
+                flags & BINKSURFACEMASK, flags);
         return 1;
     }
     pthread_mutex_lock(&s->lock);

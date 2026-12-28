@@ -97,10 +97,13 @@ HOOKS = {
         # the old action's handler is handed back unwrapped (it may be one of our trampolines)
         "extern void rc_unwrap_ptr_end(uint64_t **);",
         "uint64_t *ua_ __attribute__((cleanup(rc_unwrap_ptr_end))) = (uint64_t *)%s;" % p[2]],
-    # const AURenderCallbackStruct *: {inputProc, inputProcRefCon}
+    # const AURenderCallbackStruct *: {inputProc, inputProcRefCon}. The Wwise sink's: the audio override module may put
+    # a callback of its own before it, which has the sound rendered first (overrides/src/audio_out.c).
     "AUGraphSetNodeInputCallback": lambda p: [
+        "extern void rs_audio_output_callback(void *) __attribute__((weak_import));",
         "uint64_t cb_tmp[2];",
-        "if (%s) { memcpy(cb_tmp, %s, 16); cb_tmp[0] = (uint64_t)rc_tramp_get(cb_tmp[0]); %s = cb_tmp; }" % (p[3], p[3], p[3])],
+        "if (%s) { memcpy(cb_tmp, %s, 16); cb_tmp[0] = (uint64_t)rc_tramp_get(cb_tmp[0]); %s = cb_tmp; "
+        "if (rs_audio_output_callback) rs_audio_output_callback(cb_tmp); }" % (p[3], p[3], p[3])],
     # kAudioUnitProperty_SetRenderCallback (23) / kAudioOutputUnitProperty_SetInputCallback (2005): same struct.
     # kAudioOutputUnitProperty_CurrentDevice (2000), the Wwise sink choosing its output device: the audio
     # override module sets the device's I/O buffer size first (overrides/src/audio_out.c; weak, so a build

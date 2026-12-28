@@ -26,6 +26,22 @@ target_include_directories(rs_audio_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DI
   ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/runtime)
 target_link_libraries(rs_audio_level_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
 add_test(NAME audio.level COMMAND rs_audio_level_test)
+# the Mac game's sound rendered when the output asks for it (tools/ws7/recomp/overrides/src/audio_ask.c, audio_out.c)
+add_executable(rs_audio_ask_test test/rs_audio_ask_test.c
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides/src/audio_ask.c
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides/src/audio_out.c ${RS_AUDIO_SOURCES})
+target_include_directories(rs_audio_ask_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${rsa_target_dir}
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides/src
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/runtime)
+target_link_libraries(rs_audio_ask_test PRIVATE "-framework AudioToolbox" ${RS_AUDIO_FRAMEWORKS})
+add_test(NAME audio.ask COMMAND rs_audio_ask_test)
+# what the Mac game queues of a guitar input's buffers, with a smaller block too (overrides/src/audio_chan.c)
+add_executable(rs_audio_slot_test test/rs_audio_slot_test.c ${RS_AUDIO_SOURCES})
+target_include_directories(rs_audio_slot_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${rsa_target_dir}
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides/src
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/runtime)
+target_link_libraries(rs_audio_slot_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
+add_test(NAME audio.slot COMMAND rs_audio_slot_test)
 # which USB input the iOS audio session is asked for (ios/compat/rs_usb_pick.h), without a session
 add_executable(rs_usb_pick_test test/rs_usb_pick_test.c)
 target_include_directories(rs_usb_pick_test PRIVATE ${CMAKE_SOURCE_DIR}/ios/compat)

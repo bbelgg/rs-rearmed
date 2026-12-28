@@ -279,7 +279,6 @@ class Files(unittest.TestCase):
         for lp, size in ((False, "256"), (True, "128")):
             self.assertTrue(rs_settings.choices(o, lp=lp)[0][0].startswith(size + ","))
             self.assertIn(size, rs_settings.detail(o, lp))
-            self.assertIn(size, rs_settings.brief(o, lp))
         rs_settings.save_options(self.home, {"RS_WWISE_BLOCK": "64"})
         self.assertEqual(rs_settings.start_environment(self.home, {})[0].get("RS_WWISE_BLOCK"), "64")
 

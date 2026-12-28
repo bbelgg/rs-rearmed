@@ -1529,6 +1529,7 @@ scene_entity               unsupported  inlined: scene_things_find in the holder
 scene_entity_group         unsupported  inlined: scene_place_group, else scene_place_group_own (0x134d305)
 entity_group_set           unsupported  0x13406c0 without the holder; nothing needs it here, the edits GR1 to GR6 give the groups
 guitar_camera              0x011141b0  custom  void(void *guitar@esi, void *camera, const void *name)  # ret 8; the guitar's cameras at +0x44, 0x1c each
+guitar_camera_drop         0x011142e0  custom  void(void *guitar@esi, const void *name@ecx)  # plain ret; the Mac's 0x10019f070
 scene_view_ctor            unsupported  inlined where the pipeline makes its views (0x13482c6 to 0x13482e9)
 scene_things_find          0x014c4420  custom  void *(void *things@esi, const void *id@edx)
 scene_view_base            0x010b12c0  custom  void *(void *view@esi)  # 0x13482c6
@@ -1565,6 +1566,7 @@ profile_save_now           unsupported  profile_save_now_one: it takes the save 
 profile_save_now_one       0x0134e310  custom  void(void *save@esi)  # plain ret; 0x134e3d0 makes the text and writes it (as the Mac's 0x10023c5a0), then LocalProfiles.json (0x134e3a8); called by profile_save's place (0x1124a05) and the saves put off (0x102f1ec, 0x11e0184, 0x12bcf94, 0x134e778)
 tuners_update              0x01136d90  thiscall  int(void *manager)  # the tuner manager's frame: its four places from +0x10, each tuner's own update in place (the Mac's 0x100524d00, with tuner_end at 0x1136f30), and a tuner that is no longer live let go; sets +0x20 as the Mac's +0x38
 player_tuner_start         0x0112fc40  custom  void(void *tuner@esi, int mode@eax, int how=0)  # plain ret; sets player_tuner_live (a word of 1 over +0x10 to +0x13), the mode at +0x14, 5 at +0x18, 6 at +0x28 as the Mac's, and 0 at +0x1c where the Mac puts `how`: its one caller 0x1137020 (the Mac's 0x100531720) takes none; then 0x112fdf0 sets the strings and starts the detector of player_tuner_input
+part_strings_light         0x00fe08d0  stdcall  void(void *light)  # by 0xfe0824; the tuner at the place of the player's input in place (0xfe0942, the edit IN9), its live byte at 0xfe095d
 session_tuning             0x00fa9e30  custom  void *(void **out, void *session@eax, int player)  # ret 8; "Tuning", json_array_at; 0xfa9ef0, 0xfaa0c0, 0xfaa1d0, 0xfaa2c0 as the Mac's four
 profile_of_player          0x01416650  custom  void *(void **out, void *database@eax, int player)  # ret 8; "Persistent" (0x14165e0), "Profiles", json_array_at; by 0x13e1580, which profile_get_bool, input_mode and player_path go through
 tuning_save                0x011375f0  cdecl  void(int player, void *tuning)  # takes the tuning itself and its reference, not its place as on the Mac; null at 0x117af0f

@@ -129,7 +129,7 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   - **The three not here** are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This
     game has them in place. The other four of the seven, `input_list` (not released), `mp_options_select`,
     `mp_main_select` and `mp_main_back`, are here.
-  - **For a third and a fourth player** (new in 1.24.0) there are 167 more, and 129 of them have an address here. The
+  - **For a third and a fourth player** (new in 1.24.0) there are 168 more, and 130 of them have an address here. The
     other 38 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
     names of that shape, edits or mid points (`string_colour_at`'s by the mid points `colours_player1` to `19`).
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
@@ -355,7 +355,7 @@ Being looked into, with no promise of if or when:
     - players 3 and 4's profiles written back by the game's save code. What they choose is kept in `players.txt` in
       this edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
   - **In the tables** (`tools/targets/win-x86`): the functions were found by matching them with the Mac's, and the
-    evidence is with each name. 129 of the 167 hook points of a song have an address.
+    evidence is with each name. 130 of the 168 hook points of a song have an address.
     - 14 of those are this game's own shapes of a Mac function: an entity's id where the Mac passes its address, a
       string by value, a value last on the stack. Among them are `scene_add_id`, `song_camera_id`,
       `notification_show_by_value` and `tone_knob_moved`. The Mac's table has them `unsupported`.
@@ -389,6 +389,10 @@ Being looked into, with no promise of if or when:
     as the game has places for three of the song's cameras alone
     ([the Mac's design](../../mac/DESIGN.md#a-third-and-a-fourth-player), The picture). Seen on Linux on 2026-12-28 in a
     song for four, in both games: they light up with the other three players'.
+  - **The tuner of players 3 and 4** (not released): its necks and the strings' glow after it have the Mac game's fixes
+    ([the Mac's design](../../mac/DESIGN.md#the-tuner)), whose faults were never seen in this game. Seen on Linux on
+    2026-12-28 with four, before a song, from its pause menu twice, and in the song after it and after a restart: the
+    pegs are red and the strings light up, as before them.
   - **Left**:
     1. **The rest of a game run.**
        - Run so far: the overlay, the options' two pages and the tuner twice; a song for four to its end and the

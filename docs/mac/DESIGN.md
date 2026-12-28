@@ -822,6 +822,21 @@ profiles, inputs, names and own necks. Inside an event sent from there, the answ
 - A skipped tuner is ended with the game's own `tuner_end` before it is let go, since it has picks in the picture and a
   light in the guitar's list.
 - The pause menu's tuner has the game's picture for two, pair by pair. The song's highways come back as it is left.
+- The necks of players 1 and 2 stay in the picture after their turn, in the very places where 3 and 4's come. In
+  1.24.0 this game showed those: no peg lit in the second turn. `necks_away` has them in the pictures of players 3 and
+  4 for as long as that turn lasts, which the tuner doesn't show. Learn & Play has the same change; it was never seen
+  to need it.
+- The strings' glow goes in the views of its player's half of the picture, asked for by the player's number, and
+  players 3 and 4 have neither half. In the song their part at work says which picture is theirs. A tuner has the part
+  of player 1 or 2 at work, so theirs was in no view.
+  - `before_add_halves` gives it the half of that part while the turn is theirs.
+  - The tuner takes its camera back from the guitar as it ends, and the game then makes the glow for the song's camera
+    again, with the tuner's part still at work. So after the pause menu's tuner the strings of players 3 and 4 stayed
+    dark for the rest of the song, a restart too. `rs_players_view_glow` makes it once more, with their own part.
+  - A part of the song lights the strings its next notes are on, but not while a tuner has its player. It asks for the
+    tuner at the place of the player's input, and players 3 and 4 have the places of 1 and 2. So those strings were lit
+    in the pause menu's tuner. `before_strings` lets no part of theirs do it while the turn is theirs
+    (`part_strings_light`).
 - The objects' effects (the strings' glow, the headstocks' mask) are drawn once for each camera their step was given,
   over the whole picture. The step has players 3 and 4's cameras from the song.
   - For the second pair, the game's two guitars go back to the song's cameras of the two halves.
@@ -1338,9 +1353,9 @@ What a mod has:
   - 28 are there for mods. Learn & Play has 25 of them.
   - 6 are for what a song does and how it is played (`note_judged`, `song_play_*`), in both games. Mods get the same as
     events ([below](#what-the-game-is-doing)).
-  - 167 are for three and four players, a beta, and free to change. This game has 153 of them. The other 14 are
+  - 168 are for three and four players, a beta, and free to change. This game has 154 of them. The other 14 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
-    which the same `players*.c` hook there. Learn & Play has 129 of the 167.
+    which the same `players*.c` hook there. Learn & Play has 130 of the 168.
   - Four, in both games, are for [the lock on the menus' sound parameters](#a-lock-on-the-menus-sound-parameters) (not
     released). A mod's hook there may look on, but has to leave the call to the game: the fix holds its lock from its
     hook before to its hook after, and a call the mod answers itself would leave it taken.

@@ -69,3 +69,5 @@ empties this file. -->
 - **Learn & Play: players 3 and 4 have the string colours of their own profile.** A third or fourth player whose
   colour-blind setting was neither Player 1's nor Player 2's saw Player 1's colours. The Mac game had it right.
 - **Player 4's strings light up as a note comes to them**, in both games, as the other three players' do.
+- **Rocksmith 2014 (Mac and Linux): the tuner shows players 3 and 4 which peg to turn.** It lights up red, as it does
+  for players 1 and 2. And their strings no longer stay dark in a song after the pause menu's tuner.

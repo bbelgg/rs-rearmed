@@ -331,7 +331,8 @@ static int before_remove_all(rc_ctx *c, void *user) {
   return place(c, pipe, GROUP_HALVES, RS_G_ARG(a), RC_SLOT(scene_view_remove));
 }
 
-// What a part of a song puts in the half of its player, by questions that know the two: for ours neither is asked for
+// What a part of a song puts in the half of its player, by questions that know the two: for ours neither is asked for.
+// Nor is it for the glow of a guitar of ours that a tuner has: that goes in the tuner's half, which is its part's
 static int before_add_halves(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
@@ -339,7 +340,12 @@ static int before_add_halves(rc_ctx *c, void *user) {
   (void)OV_U64(a);
   uint64_t node = RS_G_ARG(a);
   const int split = (uint8_t)OV_U32(a), upper = (uint8_t)OV_U32(a), lower = (uint8_t)OV_U32(a), group = mine_now();
-  if (closed(pipe) || !split || upper != lower || (!upper && !group)) return 0;
+  if (closed(pipe) || !split || upper != lower) return 0;
+  if (!upper && !group) {
+    const int half = (int)holder_part() - 1;
+    if (rs_players_tuner_neck(half) != half) rc_mod_set_arg(c, half ? 5 : 4, 1);
+    return 0;
+  }
   return place(c, pipe, upper ? GROUP_HALVES : group, node, RC_SLOT(scene_view_add));
 }
 
@@ -460,6 +466,21 @@ static void after_cameras(rc_ctx *c, void *user) {
 // give, and Player 4's strings didn't glow. But the camera is there, as every picture of ours is drawn through it: the
 // guitar gets it here, under the name by which the part takes it back as it ends.
 #define SONG_CAMERAS 3
+static void song_glow(int player, int again) {
+  const uint64_t camera = camera_of(player - RS_PLAYERS_GAME), guitar = rs_players_guitar(player);
+  if (!camera || !guitar) return;
+  char *text = strcpy((char *)g_mem + NAME + RS_G_STRING, "GamePlaysong");
+  rs_g_string_over(g_mem + NAME, text, SIZE - NAME - RS_G_STRING);
+  if (again) OV_GUEST(guitar_camera_drop, guitar, U64(g_mem + NAME));
+  OV_GUEST(guitar_camera, guitar, camera, U64(g_mem + NAME));
+}
+
+// A tuner that ends takes its camera back from the guitar, which gets the glow for the one below made again: as the
+// tuner's part has it made, in the tuner's half of the picture. Made once more, it is where the part at work is
+void rs_players_view_glow(int player) {
+  if (g_mem && player >= RS_PLAYERS_GAME && player < (g_players ? g_players : g_tuner)) song_glow(player, 1);
+}
+
 static int before_camera_on(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
@@ -469,11 +490,7 @@ static int before_camera_on(rc_ctx *c, void *user) {
   memcpy(&id, &AT(uint8_t, part, RC_OFF(part_camera_id)), sizeof id);
   for (int p = SONG_CAMERAS; p < g_players; p++) {
     if (g_v[p - RS_PLAYERS_GAME].camera != id) continue;
-    const uint64_t camera = camera_of(p - RS_PLAYERS_GAME), guitar = rs_players_guitar(p);
-    if (!camera || !guitar) return 0;
-    char *text = strcpy((char *)g_mem + NAME + RS_G_STRING, "GamePlaysong");
-    rs_g_string_over(g_mem + NAME, text, SIZE - NAME - RS_G_STRING);
-    OV_GUEST(guitar_camera, guitar, camera, U64(g_mem + NAME));
+    song_glow(p, 0);
     return 0;
   }
   return 0;

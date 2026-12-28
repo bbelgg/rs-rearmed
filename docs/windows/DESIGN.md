@@ -899,7 +899,7 @@ for mods (`tools/targets/names/hooks.list`), 25 work here:
 The other three are `unsupported`. A hook on one gives -1 and a log line. `cables_can_swap`, `play_detect_input` and
 `detect_for_input` came with the Mac's work on inputs and players. They are in place in this game.
 
-The list has 167 more, for a third and a fourth player (new in 1.24.0). 129 of them have an address here
+The list has 168 more, for a third and a fourth player (new in 1.24.0). 130 of them have an address here
 ([the others](#a-third-and-a-fourth-player-in-this-edition)). The 31 for what a song does and how it is
 played (new in 1.25.0) are all here. So are the events, keys, settings and companion feed made from them ([Mac
 design](../mac/DESIGN.md#what-the-game-is-doing)), and the control of the highway ([Mac

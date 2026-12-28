@@ -99,6 +99,8 @@ void rs_players_view_song(int players);
 void rs_players_view_tuner(int on);
 int rs_players_view_at_tuner(void);  // 1 while it has
 void rs_players_view_empty(int half);  // at the tuner, the half (0 upper, 1 lower) has nobody in it; -1: all have
+// The glow of the strings of a player of ours is made again for the song, with their part at work, after a tuner
+void rs_players_view_glow(int player);
 
 // The bar of the song's phrases, one for them all (players_skyline.c): its hook, 1 when it is in
 int rs_players_skyline_start(void);

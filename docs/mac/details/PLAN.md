@@ -171,7 +171,7 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 - **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28). A mod
   built with `rc_mod.h` is one dylib for this app and Learn & Play, as `rearmed-mods.dylib` is.
-  - 167 more are for three and four players (new in 1.24.0). 153 of them have an address in this game. The other 14 are
+  - 168 more are for three and four players (new in 1.24.0). 154 of them have an address in this game. The other 14 are
     Learn & Play's own shapes of a Mac function.
 - **Files a mod serves**: a mod's file provider answers for the files the game opens, their sizes and folder listings
   (`rc_file.h`, [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)). The interface is the same in both editions.
@@ -563,7 +563,12 @@ Each part has run in this game. The runs were on the test input unless it says o
   - Also run: pause, restart, a second song, ten songs in one run, eight fresh starts in a row, and the way out.
   - Player 4's strings light up as a note comes to them (not released; they stayed dark in 1.24.0). Seen on Linux on
     2026-12-28 in two songs, after a pause and a restart too. The arm64 game has to be translated again for the hook
-    point (`part_camera_on`), and is not run with it yet.
+    points (`part_camera_on`, and `part_strings_light` of the next), and is not run with them yet.
+  - At the tuner of players 3 and 4 the peg to turn is red and its string glows, and the strings still light up in a
+    song after its pause menu's tuner (not released; neither did in this game in 1.24.0, and both did in Learn &
+    Play). In the pause menu's tuner no string is lit but the one to tune. Seen on Linux on 2026-12-28 with four and
+    with three on made-up microphones, before a song, from its pause menu twice, and in the song after it and after a
+    restart.
   - Those runs were on OpenGL. Since then, ninety seconds of a song each on Metal, with four and with three.
   - With four on Metal, on an M2 and its own 60 Hz screen (1470x956 upscaled to 2940x1912): 60 frames a second, 6.5 ms
     of the game's work a frame, the GPU busy 87% of the time, 70% of a core.

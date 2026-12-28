@@ -653,6 +653,7 @@ ui_stage_data                      0x1a0       # 0x114cf70 hands it on; calibrat
 guitar_entry_guitar                0x4         # 0x111821f
 player_tuner_ready                 0x11        # tuner_stage_in 0x12c3e80 reads it as the Mac's 0x100529060; tuners_update sets it (0x1136ef5)
 player_tuner_live                  0x10        # player_tuner_start sets it (0x112fc44), tuner_end asks and clears it (0x112feca, 0x112ff30), tuners_update asks it (0x1136dba)
+part_light_part                    0xc         # 0xfe08dc, 0xfe092d
 ui_stage_definition                0xdc        # 0x11cf79d: "Controller.NextStage" of it in review_continue; the Mac's 0x140
 review_song_info                   0x310       # 0x11ce31e, kept by review_init (0x11cd920); the Mac's 0x448
 context_session_holder             0x14        # 0x11cd931, 0x11cf98d; the Mac's 0x28

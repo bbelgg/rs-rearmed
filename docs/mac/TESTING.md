@@ -149,14 +149,15 @@ The tests by area. "Shared" means Learn & Play uses the same test.
     read back. Also files that aren't whole, and a version 1 file.
   - `test_players_mixer`: the rows of their volumes.
   - `test_players_tuner`: the tuner's turn of players 3 and 4, with Calibrate in it and its page made theirs, with four
-    playing.
+    playing. Also where the necks of all four are as the turn begins and ends.
   - `test_players_song`: their arrangements in Nonstop Play, picked again for another path, and whose guitar is made.
   - `test_players_camera`: the order of what is see-through in the optimized view.
   - `test_highway`: the highway, its notes, judging, levels, saving, camera and colours for mods, over made-up song games.
   - `test_chart`: charts made there, read, changed and written, and thousands of broken ones; the edits as a song loads.
   - `test_choice64`, `test_choice32`: inputs, profiles, arrangements and variants, with either game's layout.
   - `test_scene64`, `test_scene32`: a mod's own drawing in the scene, from the game's pipeline to the renderer.
-  - `test_players_view`: Player 4's guitar gets the camera of their part of the song, and nobody else's does.
+  - `test_players_view`: Player 4's guitar gets the camera of their part of the song, and nobody else's does. The glow
+    of the strings of players 3 and 4 is made again after a tuner, and at theirs it is in the tuner's half.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
     needs its spare slot leaves the other's alone.
   - It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs, and the sample

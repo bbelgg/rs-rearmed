@@ -163,6 +163,7 @@ profile_save_now          # (saves, save): a player's profile is saved: its text
 profile_save_now_one      # (save): profile_save_now where that takes the save alone
 tuners_update             # (tuner manager): a frame of each tuner; one that has ended is let go
 player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the detection of its input
+part_strings_light        # (what lights a part's strings): a frame of the light on the strings of a part's guitar as notes come near them; none while a tuner has the player
 pause_stage_load          # (stage, &definition) -> bool: the pause menu of a song is made, with its small tuners: one, and in multiplayer a second; players_pause.c
 main_menu_access          # (main menu) -> bool: what Player 1 may open is written to its buttons when that changed; Disconnected closes MULTIPLAYER and the Tone Designer; players_menu.c
 main_menu_select          # (main menu, ...): a button of it is pressed; MULTIPLAYER opens a message instead while the menu keeps it closed; players_menu.c

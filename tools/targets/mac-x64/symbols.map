@@ -1486,6 +1486,7 @@ scene_entity               0x1000dcfc0  sysv  void *(void *holder, const void *i
 scene_entity_group         0x10029b810  sysv  int(void *place)
 entity_group_set           0x1000e3c00  sysv  void(void *holder, void *entity, int group)
 guitar_camera              0x10019ed30  sysv  void(void *guitar, void *camera, const void *name)  # the guitar's cameras at +0x68, 0x28 each
+guitar_camera_drop         0x10019f070  sysv  void(void *guitar, const void *name)  # the tuner's at 0x1005270c5, the song's at 0x10043e9e1
 scene_view_ctor            0x100889cd0  sysv  void(void *view)
 scene_things_find          unsupported  scene_entity does it
 scene_view_base            unsupported  scene_view_ctor does all of it
@@ -1522,6 +1523,7 @@ profile_save_now           0x10023c510  sysv  void(void *saves, void *save)  # G
 profile_save_now_one       unsupported  profile_save_now
 tuners_update              0x1005315c0  sysv  int(void *manager)  # calls 0x100524d00 for each of the four
 player_tuner_start         0x100526cf0  sysv  void(void *tuner, int mode, int how)  # 0x100526d9c: 0x1002315d0(input)
+part_strings_light         0x100567bd0  sysv  void(void *light)  # by 0x100567b99; the tuner is that at the place of the player's input (0x100567c6a), its live byte asked by 0x100529050
 session_tuning             0x10053a290  sysv  void *(void **out, void *session, int player)  # every reader and writer of it: 0x10053a350, 0x10053a530, 0x10053a5f0, 0x10053a6c0
 profile_of_player          0x10009d390  sysv  void *(void **out, void *database, int player)  # what the profile_get and profile_set functions ask
 tuning_save                0x10053af30  sysv  void(int player, void **tuning)  # 0x1008ab295, 0x10054626d

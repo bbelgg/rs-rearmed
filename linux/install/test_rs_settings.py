@@ -338,8 +338,8 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_the_macs_learn_and_play_sheet(self):
         """What the Mac installer's sheet has for Learn & Play is here but for what its program on Linux does not read,
-        and what it has for the Mac game alone is not, but Mesa's own thread, which Learn & Play's window here has, the
-        latency buffer, which its start here writes, and the lean guitar input, which its sound here has."""
+        and what it has for the Mac game alone is not, but Mesa's own thread, which Learn & Play's window here has, and
+        the latency buffer, which its start here writes."""
         if not os.path.exists(SWIFT):
             self.skipTest("the Mac installer's source is not here (a packaged build)")
         swift = read(SWIFT)
@@ -347,10 +347,14 @@ class LearnAndPlay(unittest.TestCase):
         offered = set(rs_settings.LP_OFFERED)
         for key, e in editions.items():
             if e == "mac":
-                self.assertEqual(key in offered, key in ("RS_GL_MTENGINE", "RS_LATENCY_BUFFER", "RS_AUDIO_INPUT_LEAN"),
-                                 key)
+                self.assertEqual(key in offered, key in ("RS_GL_MTENGINE", "RS_LATENCY_BUFFER"), key)
             else:
                 self.assertEqual(key in offered, key not in self.LEFT_OUT, key)
+        # the choices Learn & Play has of its own, there and here
+        own = re.findall(r'OptionSpec\(key: "(\w+)"(?:(?!OptionSpec\().)*?lpKind: \.choice\(\[(.*?)\]\)', swift, re.S)
+        self.assertEqual([k for k, _ in own], ["RS_WWISE_BLOCK"])
+        for key, body in own:
+            self.assertEqual(list(rs_settings.LP_CHOICES[key]), re.findall(r'\("([^"]*)", "([^"]*)"\)', body), key)
         lp_details = dict(re.findall(r'BuiltInMod\(key: "(\w+)"(?:(?!BuiltInMod\().)*?lpDetail: "([^"]+)"', swift, re.S))
         self.assertEqual(rs_settings.detail(rs_settings.MODS[1], True), lp_details["RS_MODS_FIXES"])
 

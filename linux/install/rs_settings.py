@@ -117,9 +117,29 @@ OPTIONS = (
            toggle(True), AUDIO, True, "yes"),
     Option("RS_AUDIO_INPUT_TRIM", "Drop stale guitar input",
            "Up to 8 ms of old input never reaches the speakers. Off: as the original.", toggle(True), AUDIO, True, "yes"),
+    Option("RS_WWISE_BLOCK", "Sound engine block (trial)",
+           "Frames of sound the game's sound engine makes at a time. Smaller: less guitar delay, with Output device "
+           "buffer at the same number and Lower guitar latency on. 32 may drop out.",
+           choice(("256, as the original", ""), ("128", "128"), ("64", "64"), ("32", "32")), AUDIO, False, "yes"),
     Option("RS_AUDIO_INPUT_LEAN", "Lower guitar latency",
            "No spare buffer of guitar input: 2.7 ms less delay, if the interface keeps up. Off: one spare.", toggle(False),
-           AUDIO, True, "yes"),
+           AUDIO, False, "yes"),
+    Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
+           "Each block of sound is made when the output asks for it, with the latest guitar input. Automatic: on with a "
+           "smaller sound engine block. Off if the guitar ticks or drops out.",
+           choice(("Automatic", ""), ("On", "1"), ("Off", "0")), AUDIO, False, "yes"),
+    Option("RS_AUDIO_GUITAR_START", "Guitar delay: start on a whole block (trial)",
+           "2 ms less delay, and it sounds the same. Off: the game's own start, in the middle of one of the sound "
+           "engine's blocks.", toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_GUITAR_LIMITERS", "Guitar delay: limiters without look-ahead (trial)",
+           "2 ms less delay. A hard pick stroke can start a little louder. Off: the game's own.", toggle(False), AUDIO,
+           False, "yes"),
+    Option("RS_AUDIO_GUITAR_GATE", "Guitar delay: a quicker noise gate (trial)",
+           "A note after a silence is heard about 2 ms sooner. A short click could come through. Off: the game's own.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_LAST_LIMITER", "Guitar delay: last limiter without look-ahead (trial)",
+           "1 ms less delay, for the song's sound too. Its loudest moments can sound a little different. Off: the "
+           "game's own.", toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_INPUT", "Guitar input fixes", "The channel, gain and list below. Off: the game's input as it is.",
            toggle(True), AUDIO, True, "yes"),
     Option("RS_AUDIO_INPUT_CHANNEL", "Input channel", "From 1, for every device. Empty: every channel is listed.",
@@ -245,40 +265,6 @@ LINUX_ONLY = (
            "Where the game's sound plays in exclusive mode or with ALSA, a monitor's HDMI or DisplayPort output "
            "included. Automatic: the guitar's audio interface, or the built-in sound card.",
            outputs(), AUDIO, True, "yes"),
-    Option("RS_WWISE_BLOCK", "Sound engine block (trial)",
-           "How many frames of sound the game's sound engine makes at a time. The original game makes 256, whatever the "
-           "output device buffer is. With a smaller one the guitar comes out sooner: with an audio interface at 64 "
-           "frames, about 5 ms sooner with 64. Set the output device buffer to the same number, and turn on Lower guitar "
-           "latency. Render sound when it is needed goes on with it, unless that is off. 32 is for an interface that runs "
-           "at 32 frames, and may drop out.",
-           choice(("256, as the original", ""), ("128", "128"), ("64", "64"), ("32", "32")), AUDIO, False, "yes"),
-    Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
-           "The sound engine renders each block of sound when the sound system asks for it, with the latest guitar "
-           "input, instead of one block ahead on its own thread: 2.7 ms less delay at 128 frames. Automatic: on with "
-           "PulseAudio, which can ask for several blocks at once, and with Steady latency for USB audio; otherwise "
-           "off, as the original game. With an audio interface on PipeWire's Pro Audio profile it also needs Steady "
-           "latency for USB audio. A trial: if the guitar ticks or drops out, choose Off.",
-           choice(("Automatic", ""), ("On", "1"), ("Off", "0")), AUDIO, False, "yes"),
-    Option("RS_AUDIO_GUITAR_START", "Guitar delay: start on a whole block (trial)",
-           "The game starts the guitar's sound 480 samples after it asks for it, in the middle of one of the sound "
-           "engine's blocks, and the guitar then runs 2 ms behind for as long as it plays. On: it starts after 512, "
-           "at the beginning of a block. Nothing else about the sound changes. Off: the game's own number.",
-           toggle(False), AUDIO, False, "yes"),
-    Option("RS_AUDIO_GUITAR_LIMITERS", "Guitar delay: limiters without look-ahead (trial)",
-           "Two limiters keep the guitar from getting too loud, one before its tone and one after it. Each holds the "
-           "guitar back by 1 ms, to see a peak before it comes. On: they work without that, for 2 ms less delay. The "
-           "very first moment of a hard pick stroke can come through a little louder. Off: the game's own.",
-           toggle(False), AUDIO, False, "yes"),
-    Option("RS_AUDIO_GUITAR_GATE", "Guitar delay: a quicker noise gate (trial)",
-           "The noise gate, which keeps the guitar silent between notes, takes 1 ms to open. On: 0.1 ms, so that a note "
-           "after a silence is heard about 2 ms sooner. It could let a short click through that the slower gate "
-           "swallows. Off: the game's own.",
-           toggle(False), AUDIO, False, "yes"),
-    Option("RS_AUDIO_LAST_LIMITER", "Guitar delay: last limiter without look-ahead (trial)",
-           "The last limiter is for the whole sound, the song too, and holds all of it back by 1 ms, to see a peak "
-           "before it comes. On: it works without that, for 1 ms less delay. The loudest moments of a song can sound "
-           "a little different. Off: the game's own.",
-           toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
            "Recommended with an audio interface or the Real Tone Cable. PipeWire drives USB audio devices from its "
            "own timer, without the headroom it otherwise keeps for USB, so the delay from guitar to sound is lower, "
@@ -362,6 +348,32 @@ LINUX_DETAIL = {
                            "clock, as with an audio interface on PipeWire's Pro Audio profile. With PulseAudio, "
                            "exclusive mode and ALSA the guitar input keeps no spare buffer anyway. Off: one spare "
                            "buffer.",
+    "RS_WWISE_BLOCK": "How many frames of sound the game's sound engine makes at a time. The original game makes 256, "
+                      "whatever the output device buffer is. With a smaller one the guitar comes out sooner: with an "
+                      "audio interface at 64 frames, about 5 ms sooner with 64. Set the output device buffer to the "
+                      "same number, and turn on Lower guitar latency. Render sound when it is needed goes on with it, "
+                      "unless that is off. 32 is for an interface that runs at 32 frames, and may drop out.",
+    "RS_AUDIO_ONE_CALLBACK": "The sound engine renders each block of sound when the sound system asks for it, with "
+                             "the latest guitar input, instead of one block ahead on its own thread: 2.7 ms less "
+                             "delay at 128 frames. Automatic: on with a sound engine block smaller than 256, with "
+                             "PulseAudio, which can ask for several blocks at once, and with Steady latency for USB "
+                             "audio; otherwise off, as the original game. With an audio interface on PipeWire's Pro "
+                             "Audio profile it also needs Steady latency for USB audio. A trial: if the guitar ticks "
+                             "or drops out, choose Off.",
+    "RS_AUDIO_GUITAR_START": "The game starts the guitar's sound 480 samples after it asks for it, in the middle of "
+                             "one of the sound engine's blocks, and the guitar then runs 2 ms behind for as long as "
+                             "it plays. On: it starts after 512, at the beginning of a block. Nothing else about the "
+                             "sound changes. Off: the game's own number.",
+    "RS_AUDIO_GUITAR_LIMITERS": "Two limiters keep the guitar from getting too loud, one before its tone and one "
+                                "after it. Each holds the guitar back by 1 ms, to see a peak before it comes. On: "
+                                "they work without that, for 2 ms less delay. The very first moment of a hard pick "
+                                "stroke can come through a little louder. Off: the game's own.",
+    "RS_AUDIO_GUITAR_GATE": "The noise gate, which keeps the guitar silent between notes, takes 1 ms to open. On: 0.1 "
+                            "ms, so that a note after a silence is heard about 2 ms sooner. It could let a short "
+                            "click through that the slower gate swallows. Off: the game's own.",
+    "RS_AUDIO_LAST_LIMITER": "The last limiter is for the whole sound, the song too, and holds all of it back by 1 "
+                             "ms, to see a peak before it comes. On: it works without that, for 1 ms less delay. The "
+                             "loudest moments of a song can sound a little different. Off: the game's own.",
     "RS_AUDIO_INPUT_FILE": "A different file of per-device Channel and GainDb settings. Empty: guitar-input.ini in "
                            "RS Re-ARMed's folder.",
     "RS_GL_MTENGINE": "On: Mesa's multithreaded OpenGL, which runs the game's drawing calls on a separate driver "
@@ -411,7 +423,7 @@ LINUX_BRIEF = {
 }
 # What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
 # sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's.
-LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT_LEVEL",
+LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEVEL",
                       "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO",
                       "RS_METAL_DRAWABLES")
 # A group's order on this page, where the list's is not it; the rest follow in the list's order.
@@ -449,7 +461,13 @@ LP_OFFERED = {
     "RS_LATENCY_BUFFER": "linux/install/rs_lp.py",
     "RS_AUDIO_RT": "win-x86/shims/audio/wa_com.c",
     "RS_AUDIO_INPUT_TRIM": "win-x86/shims/audio/wa_com.c",
-    "RS_AUDIO_INPUT_LEAN": "linux/lp/lp_audio.c",  # (and in the game's sound engine: win-x86/shims/win32_lastmoment.c)
+    "RS_WWISE_BLOCK": "shims/coreaudio/rs_audio_block.h",  # (for win-x86/shims/win32_block.c)
+    "RS_AUDIO_INPUT_LEAN": "win-x86/shims/audio/wa_ask.c",  # (and in the game's sound engine: win32_lastmoment.c)
+    "RS_AUDIO_ONE_CALLBACK": "win-x86/shims/audio/wa_ask.c",  # (the same)
+    "RS_AUDIO_GUITAR_START": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
+    "RS_AUDIO_GUITAR_LIMITERS": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
+    "RS_AUDIO_GUITAR_GATE": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
+    "RS_AUDIO_LAST_LIMITER": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_INPUT": "shims/coreaudio/rs_audio_input.c",
     "RS_AUDIO_INPUT_CHANNEL": "shims/coreaudio/rs_audio_input.c",
     "RS_AUDIO_INPUT_GAIN_DB": "shims/coreaudio/rs_audio_input.c",
@@ -490,12 +508,6 @@ LP_OFFERED = {
     "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
-    "RS_WWISE_BLOCK": "shims/coreaudio/rs_audio_block.h",  # (for win-x86/shims/win32_block.c)
-    "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",  # (and win-x86/shims/win32_lastmoment.c)
-    "RS_AUDIO_GUITAR_START": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
-    "RS_AUDIO_GUITAR_LIMITERS": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
-    "RS_AUDIO_GUITAR_GATE": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
-    "RS_AUDIO_LAST_LIMITER": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
     "RS_NOTE_TIMING": "tools/ws7/recomp/overrides/mods/note_timing.c",

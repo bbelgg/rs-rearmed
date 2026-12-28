@@ -16,7 +16,9 @@ const char *const lp_settings_keys[] = {
 };
 // The same keys as the Mac launcher's options_keys and the installer's optionSpecs, in the same order.
 const char *const lp_options_keys[] = {
-    "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER", "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN",
+    "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER", "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_WWISE_BLOCK",
+    "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS",
+    "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER",
     "RS_AUDIO_INPUT", "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_FILE", "RS_AUDIO_INPUT_LEVEL",
     "RS_AUDIO_CHANNEL_ENTRIES", "RS_AUDIO_SET_RATE", "RS_AUDIO_RS_NAMES", "RS_AUDIO_STABLE_UIDS",
     "RS_AUDIO_INPUTS_FIRST", "RS_FPS", "RS_WINDOW_ANY_SHAPE", "RS_GL_MTENGINE", "RS_METAL_RETINA",
@@ -28,23 +30,18 @@ const char *const lp_options_keys[] = {
 };
 #ifdef __linux__
 // The Linux edition's own switches, which its installer's page offers for Learn & Play too
-// (linux/install/rs_settings.py, LP_OFFERED): the program's sound reads the first five there (linux/src/audio_select.c,
-// audio_exclusive.c, linux/lp/lp_audio.c), its sound engine RS_WWISE_BLOCK (win32_block.c), and RS_AUDIO_LAST_MOMENT is
-// what the first trial builds called RS_AUDIO_ONE_CALLBACK and RS_AUDIO_INPUT_LEAN together (lp_audio.c); the built-in
-// fixes read the four of the guitar's delay (overrides/mods/guitar_delay.c) and the notes' (note_timing.c there).
-// Read from options.env as the others, after them.
+// (linux/install/rs_settings.py, LP_OFFERED): the program's sound reads the first three there
+// (linux/src/audio_select.c, audio_exclusive.c), and RS_AUDIO_LAST_MOMENT is what the first trial builds called
+// RS_AUDIO_ONE_CALLBACK and RS_AUDIO_INPUT_LEAN together (win-x86/shims/audio/wa_ask.c); the built-in fixes read the
+// notes' (overrides/mods/note_timing.c). Read from options.env as the others, after them.
 // RS_AUDIO_MIN_QUANTUM and RS_WIFI_POWER_SAVE_OFF are the start's and the last one the setup's
 // (linux/install/rs_lp.py), here for the log.
 const char *const lp_linux_options_keys[] = {
-    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_WWISE_BLOCK", "RS_AUDIO_ONE_CALLBACK",
-    "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER",
-    "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING",
-    "RS_BUILD_ONLINE", NULL,  // (the last: the setup's)
+    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_LAST_MOMENT",
+    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING", "RS_BUILD_ONLINE", NULL,
 };
-static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS",
-                                            "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER",
-                                            "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
-                                            "RS_BUILD_ONLINE", NULL};
+static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM",
+                                            "RS_WIFI_POWER_SAVE_OFF", "RS_BUILD_ONLINE", NULL};
 #else
 const char *const lp_linux_options_keys[] = {NULL};
 static const char *const linux_toggles[] = {NULL};
@@ -60,7 +57,8 @@ static const char *option_key(int i) { return i < NMKEYS ? lp_options_keys[i] : 
 // The key is line's first klen bytes (its ends already trimmed by the caller).
 static int is_toggle(const char *line, size_t klen) {
   static const char *const toggles[] = {
-      "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT", "RS_AUDIO_INPUT_LEVEL",
+      "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS",
+      "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_INPUT", "RS_AUDIO_INPUT_LEVEL",
       "RS_AUDIO_SET_RATE", "RS_AUDIO_RS_NAMES", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_INPUTS_FIRST", "RS_WINDOW_ANY_SHAPE",
       "RS_GL_MTENGINE", "RS_METAL_RETINA", "RS_METAL_UPSCALE", "RS_METAL_HUD", "RS_LOAD_MODS", "RS_FEED",
       "RS_MODS_LOG", "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG", "RS_MODS_TIME", NULL,

@@ -2548,9 +2548,18 @@ struct OptionSpec {
     let title: String
     let detail: String
     let kind: Kind
+    var lpDetail: String? = nil  // Learn & Play's, where its words or its choices are others
+    var lpKind: Kind? = nil
     let editions: String  // "both", "mac" or "lp"
     let group: String  // the common section; advanced options share one section
     let advanced: Bool
+
+    // As the edition's page has it
+    func on(learnPlay: Bool) -> OptionSpec {
+        guard learnPlay else { return self }
+        return OptionSpec(key: key, title: title, detail: lpDetail ?? detail, kind: lpKind ?? kind,
+                          editions: editions, group: group, advanced: advanced)
+    }
 }
 
 // In the same order as the Mac launcher's options_keys and Learn & Play's lp_options_keys.
@@ -2572,8 +2581,22 @@ let optionSpecs: [OptionSpec] = [
                kind: .toggle(defaultOn: true), editions: "both", group: "Audio and guitar input", advanced: true),
     OptionSpec(key: "RS_AUDIO_INPUT_TRIM", title: "Drop stale guitar input", detail: "Up to 8 ms of old input never reaches the speakers. Off: as the original.",
                kind: .toggle(defaultOn: true), editions: "both", group: "Audio and guitar input", advanced: true),
+    OptionSpec(key: "RS_WWISE_BLOCK", title: "Sound engine block (trial)", detail: "Frames of sound the game's sound engine makes at a time. Smaller: less guitar delay, with Output device buffer at the same number and Lower guitar latency on. 32 may drop out.",
+               kind: .choice([("256, as the original", ""), ("128", "128"), ("64", "64"), ("32", "32")]),
+               lpKind: .choice([("128, as the original", ""), ("64", "64"), ("32", "32")]), editions: "both", group: "Audio and guitar input", advanced: false),
     OptionSpec(key: "RS_AUDIO_INPUT_LEAN", title: "Lower guitar latency", detail: "No spare buffer of guitar input: 2.7 ms less delay, if the interface keeps up. Off: one spare.",
-               kind: .toggle(defaultOn: false), editions: "mac", group: "Audio and guitar input", advanced: true),
+               kind: .toggle(defaultOn: false),
+               lpDetail: "The game keeps no more guitar input waiting than its next block needs. Off: after a slow moment the guitar can stay up to 37 ms late.", editions: "both", group: "Audio and guitar input", advanced: false),
+    OptionSpec(key: "RS_AUDIO_ONE_CALLBACK", title: "Render sound when it is needed (trial)", detail: "Each block of sound is made when the output asks for it, with the latest guitar input. Automatic: on with a smaller sound engine block. Off if the guitar ticks or drops out.",
+               kind: .choice([("Automatic", ""), ("On", "1"), ("Off", "0")]), editions: "both", group: "Audio and guitar input", advanced: false),
+    OptionSpec(key: "RS_AUDIO_GUITAR_START", title: "Guitar delay: start on a whole block (trial)", detail: "2 ms less delay, and it sounds the same. Off: the game's own start, in the middle of one of the sound engine's blocks.",
+               kind: .toggle(defaultOn: false), editions: "both", group: "Audio and guitar input", advanced: false),
+    OptionSpec(key: "RS_AUDIO_GUITAR_LIMITERS", title: "Guitar delay: limiters without look-ahead (trial)", detail: "2 ms less delay. A hard pick stroke can start a little louder. Off: the game's own.",
+               kind: .toggle(defaultOn: false), editions: "both", group: "Audio and guitar input", advanced: false),
+    OptionSpec(key: "RS_AUDIO_GUITAR_GATE", title: "Guitar delay: a quicker noise gate (trial)", detail: "A note after a silence is heard about 2 ms sooner. A short click could come through. Off: the game's own.",
+               kind: .toggle(defaultOn: false), editions: "both", group: "Audio and guitar input", advanced: false),
+    OptionSpec(key: "RS_AUDIO_LAST_LIMITER", title: "Guitar delay: last limiter without look-ahead (trial)", detail: "1 ms less delay, for the song's sound too. Its loudest moments can sound a little different. Off: the game's own.",
+               kind: .toggle(defaultOn: false), editions: "both", group: "Audio and guitar input", advanced: false),
     OptionSpec(key: "RS_AUDIO_INPUT", title: "Guitar input fixes", detail: "The channel, gain and list below. Off: the game's input as it is.",
                kind: .toggle(defaultOn: true), editions: "both", group: "Audio and guitar input", advanced: true),
     OptionSpec(key: "RS_AUDIO_INPUT_CHANNEL", title: "Input channel", detail: "From 1, for every device. Empty: every channel is listed.",
@@ -2878,7 +2901,7 @@ final class OptionsSheet: NSObject {
             guard !common.isEmpty else { continue }
             stack.addArrangedSubview(header(group))
             stack.setCustomSpacing(8, after: stack.arrangedSubviews.last!)
-            for spec in common { _ = addOption(spec, to: stack) }
+            for spec in common { _ = addOption(spec.on(learnPlay: lp), to: stack) }
             stack.setCustomSpacing(16, after: stack.arrangedSubviews.last!)
         }
 
@@ -2900,7 +2923,7 @@ final class OptionsSheet: NSObject {
                                      + "are tracking down a problem.", size: 11)
             box.addArrangedSubview(advancedNote)
             box.setCustomSpacing(10, after: advancedNote)
-            for spec in advanced { _ = addOption(spec, to: box) }
+            for spec in advanced { _ = addOption(spec.on(learnPlay: lp), to: box) }
             stack.addArrangedSubview(box)
             stack.setCustomSpacing(16, after: box)
             advancedBox = box

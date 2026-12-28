@@ -22,6 +22,7 @@
 #include "rsl_sdl.h"
 #include "rsl_vk.h"
 #include "rsp_platform.h"
+#include "rsp_scale.h"
 #include "seam.h"
 
 // What the shell's C half asks of the Mac's Metal session at the end of a run (rsp_renderer.h): the mark that the
@@ -119,11 +120,42 @@ static int window_mode_forced(void) {
 // The least size of the window, the engine's own floor (rsp_game_bootstrap)
 enum { MIN_WINDOW_W = 800, MIN_WINDOW_H = 600 };
 
+// RS_RESOLUTION=WxH (the installer's Resolution; the Mac game has no such setting in its menus): the size a window
+// starts with, and in full screen, where the window is the desktop's size, the most the game draws, scaled up to the
+// screen as a render scale is (upscale.c). Its shape is the screen's then. A size below the floor is none.
+static int resolution(int *w, int *h) {
+  const char *e = getenv("RS_RESOLUTION");
+  int rw, rh, n = 0;
+  if (!e || sscanf(e, "%dx%d%n", &rw, &rh, &n) != 2 || e[n] || rw < MIN_WINDOW_W || rh < MIN_WINDOW_H) return 0;
+  *w = rw, *h = rh;
+  return 1;
+}
+
 // --- the window ---
 static void *gl_function(const char *name) { return rsl_shim_function("OpenGL", name); }
 
 static SDL_Window *g_window;
 static rs_gfx_context *g_vk;  // the Vulkan renderer's context, whose frames the window shows; NULL: OpenGL draws
+
+// The game's picture for the window's W x H pixels, and whether it is full screen: every change of either goes through
+// here. With a render scale of its own (RS_METAL_SCALE) that one counts.
+static void set_mode(int full, int w, int h) {
+  static double was = 1.0;
+  int rw, rh;
+  double fit = 1.0;
+  if (full && w > 0 && h > 0 && rsp_metal_scale() == 1.0 && resolution(&rw, &rh)) {
+    fit = (double)rw / w < (double)rh / h ? (double)rw / w : (double)rh / h;
+    if (fit > 1.0) fit = 1.0;
+  }
+  if (fit != was) {
+    was = fit;
+    rsl_render_fit(fit, !g_vk);
+    rsp_set_render_scale(rsl_render_scale());
+    fprintf(stderr, "[rs-rearmed] resolution (RS_RESOLUTION): the game draws %dx%d for %dx%d\n", (int)lround(w * fit),
+            (int)lround(h * fit), w, h);
+  }
+  rsp_set_display_mode(full, w, h);
+}
 
 // Whether the Vulkan renderer draws: it was chosen (main.c's word), and the renderer's library could open it, which it did
 // as it was loaded with the image. So it is known before SDL starts.
@@ -180,7 +212,10 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     fprintf(stderr, "[rs-rearmed] no display: %s\n", SDL_GetError());
     return 1;
   }
-  int w = opt->width > 0 ? opt->width : 1280, h = opt->height > 0 ? opt->height : 720;
+  int w = 1280, h = 720;
+  resolution(&w, &h);
+  if (opt->width > 0) w = opt->width;
+  if (opt->height > 0) h = opt->height;
   // Never below the least size the window is held to (the engine's floor, 800x600): SDL would enlarge a smaller one at
   // once, and the game is told the enlarged size, but SDL's offscreen driver keeps the surface at the size asked for,
   // so the game would draw into a corner of a scripted run's pictures.
@@ -233,7 +268,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   // RS_METAL_SCALE: the engine renders at that fraction of the window, and upscale.c scales each frame to it (up
   // below 100%, down above it)
   if (rsl_render_scale() != 1.0) rsp_set_render_scale(rsl_render_scale());
-  rsp_set_display_mode(forced >= 0 ? forced : scripted ? 0 : rsp_is_fullscreen(), w, h);
+  set_mode(forced >= 0 ? forced : scripted ? 0 : rsp_is_fullscreen(), w, h);
 
   int done = 0, in_fullscreen = 0, swap = -1, pointer = 1, quick = 0, hidden = 0;
   int fps = rsp_fps();  // RS_FPS: frames start on a clock of ours, and are not held for the display
@@ -272,7 +307,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
           w = e.window.data1, h = e.window.data2;
           rsl_vk_size(w, h);
-          rsp_set_display_mode(rsp_is_fullscreen(), w, h);
+          set_mode(rsp_is_fullscreen(), w, h);
           break;
         // A window no one sees: the Vulkan renderer hands it no frames (OpenGL's swap has a limit of its own)
         case SDL_EVENT_WINDOW_HIDDEN:
@@ -290,7 +325,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
           in_fullscreen = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
           rsl_hdr_fullscreen(in_fullscreen);
           if (in_fullscreen) rsl_screen_placed();  // (full screen the desktop chose is the first too)
-          if (rsp_is_fullscreen() != in_fullscreen) rsp_set_display_mode(in_fullscreen, w, h);
+          if (rsp_is_fullscreen() != in_fullscreen) set_mode(in_fullscreen, w, h);
           break;
         // The window on another screen, or its screen at another rate (the desktop's settings, a laptop on battery)
         case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
@@ -301,7 +336,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
           // are not the game's.
           if (e.key.scancode == SDL_SCANCODE_F11 ||
               ((e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER) && (e.key.mod & SDL_KMOD_ALT))) {
-            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) rsp_set_display_mode(!rsp_is_fullscreen(), w, h);
+            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) set_mode(!rsp_is_fullscreen(), w, h);
             break;
           }
           if (e.key.repeat && rsl_mac_modifier_keycode(e.key.scancode) >= 0) break;  // (a Mac's modifiers don't repeat)

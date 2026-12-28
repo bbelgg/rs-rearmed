@@ -565,6 +565,17 @@ Enter (Play Song). Then tune, or skip with Delete and Enter on "Yes, continue wi
   desktop's own way into full screen (its shortcut or a window rule) works too. The game is told either way.
 - **At the start**: the game's own Windowed Mode setting (Visual Settings) is followed. `RS_FULLSCREEN=1` or `0`
   forces full screen or a window at every start.
+- **The resolution** (not released): **Resolution** in **Settings and switches**, under Picture. The default is the
+  screen's own in full screen, and 1280x720 in a window.
+  - In full screen, the game draws at the resolution and its picture is scaled up to the screen. That is less graphics
+    work, and a softer picture. The desktop's own resolution doesn't change. The picture keeps the screen's shape.
+  - In a window, it is the size the window starts with. Dragging its edges changes that, as before.
+  - The Mac game has no such setting in its menus (`RS_RESOLUTION`). Learn & Play has one, **Resolutions** in its Visual
+    Settings, and the installer's Resolution is that same setting. A change in either place shows in the other. The
+    game's Windowed Mode is Exclusive Fullscreen while it has a resolution of its own, as Non-Exclusive Fullscreen
+    always has the screen's.
+  - What decides it instead: a **Render scale** other than 100%, and Learn & Play's **Desktop size**. Resolution is then
+    greyed, with the size that comes of it where that is known. In a window of the Mac game both count.
 - **Which display**: full screen covers the display the window is on. On Wayland the desktop chooses where a window
   opens. With rearmed-mods' Start On Secondary Monitor, full screen opens on the display it names. On X11 a window
   does too.
@@ -895,7 +906,8 @@ source).
 
 - **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
   CoreAudio's device scan and Learn & Play's desktop size.
-- **Linux's own eighteen**:
+- **Linux's own nineteen**:
+  - **Resolution** ([Window modes](#window-modes)), for Learn & Play its own Resolutions setting.
   - **Graphics card** (`RS_GRAPHICS_CARD`), on a PC with more than one
     ([More than one graphics card](#more-than-one-graphics-card)).
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
@@ -1025,6 +1037,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_STEAM_OWNED=LIST` | none | AppIDs of the first Rocksmith's DLC that count as owned, beside the ones a copy or refresh found. For tests: a copy finds the DLC you own, so no player needs it ([How the game finds DLC](#how-the-game-finds-dlc)). |
 | `RS_STEAM_PERSONA=NAME` | the name of the account Steam last logged in, else `Player` | The player name the game gets from Steam. |
 | `RS_METAL_RETINA=1` | off | Full resolution. On a desktop scaled above 100%, the game draws every pixel of the screen, which can take up to four times the graphics work. Off, the desktop enlarges the picture. At 100% it makes no difference. |
+| `RS_RESOLUTION=WxH` | the screen's own; 1280x720 in a window | The Mac game's resolution, from 800x600 ([Window modes](#window-modes); not released). In full screen the game draws at most that size, in the screen's shape, scaled up to it. In a window it is the size at the start. `RS_METAL_SCALE` other than 100 decides it in full screen. Learn & Play's is in its own Rocksmith.ini. |
 | `RS_METAL_SCALE=N` | 100 | The game renders at N% of the window's size, 50-200. Below 100, each frame is scaled up to the window: less graphics work for a softer picture, menus and text too. Above 100 it is drawn larger and scaled down (supersampling): a cleaner picture for more graphics work. What each costs: [PERFORMANCE.md](PERFORMANCE.md#renderer). |
 | `RS_METAL_UPSCALE=0` | on | Sharper upscaling off: below a render scale of 100%, a plain bilinear scale instead of a bicubic one. |
 | `RS_METAL_ANISO=N` | 16 (1 on a Raspberry Pi, not released) | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |

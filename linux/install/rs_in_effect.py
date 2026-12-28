@@ -4,7 +4,7 @@ placeholder of an empty field, and the name in a list's first entry (rs_gui.Sett
 
 What the game decides is read from its own Rocksmith.ini, the account from what the copy of the game recorded and from
 Steam's folder, and the rest is this edition's default. Where a value is known only while the game runs, or not at all,
-it is AUTO. Only read here, never written.
+it is AUTO. Only read here, never written, but for Learn & Play's resolution, which is its own Rocksmith.ini's.
 """
 import os
 import re
@@ -72,6 +72,58 @@ def window_mode(home, lp):
     if lp:
         return int(value) if value in ("0", "1", "2") else 1
     return 0 if value == "0" else 1
+
+
+# The sizes offered, where a screen has room for them: Learn & Play's own list (d3d9_main.c, std_modes), from the least
+# size the Mac game takes
+SIZES = ((800, 600), (1024, 768), (1152, 864), (1280, 720), (1280, 800), (1280, 1024), (1366, 768), (1440, 900),
+         (1600, 900), (1680, 1050), (1920, 1080), (1920, 1200), (2560, 1440))
+WIN32 = "[Renderer.Win32]"
+
+
+def resolution(home):
+    """Learn & Play's resolution, as WxH, or "" where it is its default: the screen's in the full screen that always has
+    it (Non-Exclusive), or a window of no size of its own."""
+    mode, found = window_mode(home, True), ini(home, True)
+    size = [found.get((WIN32, k), "0") for k in ("ScreenWidth", "ScreenHeight")]
+    size = [int(v) if v.isdigit() else 0 for v in size]
+    if mode in (None, 1):
+        return ""
+    if not all(size):
+        return "1280x720" if mode == 2 else ""  # (win-x86/app/lp_screen.c)
+    return "%dx%d" % tuple(size)
+
+
+def set_resolution(home, value):
+    """VALUE as Learn & Play's, in its own Rocksmith.ini, as its Visual Settings would leave it. The full screen that
+    always has the screen's size becomes the one that has a resolution, and back with none."""
+    path, mode = ini_path(home, True), window_mode(home, True)
+    if path is None:
+        return
+    width, height = value.split("x") if value else ("0", "0")
+    lines = [("ScreenWidth", width), ("ScreenHeight", height)]
+    if mode != 0:
+        lines.append(("Fullscreen", "2" if value else "1"))
+    own = rs_lp.inis(home)[0]
+    for line in lines:
+        rs_install.ini_with(path, own, {WIN32: line})
+        path = own if os.path.isfile(own) else path
+
+
+def sizes(screens, full):
+    """The resolutions to choose from, [(title, value)], with SCREENS, the screens' sizes. FULL: in full screen."""
+    default = "the screen's" if full else "1280x720"
+    if full and len(set(screens)) == 1:
+        default += ", %dx%d" % screens[0]
+    return [("Default (%s)" % default, "")] + [
+        ("%dx%d" % s, "%dx%d" % s) for s in SIZES if any(s[0] <= w and s[1] <= h for w, h in screens)]
+
+
+def drawn(screens, full, scale):
+    """What a render scale of SCALE percent makes the game draw, as WxH, or None where the screen isn't known."""
+    if not full or len(set(screens)) != 1:
+        return None
+    return "%dx%d" % tuple(round(n * int(scale) / 100) for n in screens[0])
 
 
 def _facts(home):

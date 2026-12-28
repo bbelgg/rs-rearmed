@@ -143,6 +143,11 @@ empties this file. -->
   **Import from Learn & Play**, or **Import from Mac** on Learn & Play's page. Nothing is written until you click
   **Save**.
 
+- **Both games on Linux: choose the resolution in the installer.** **Resolution** in **Settings and switches** sets how
+  many pixels the game draws in full screen, scaled up to your screen, and the size its window starts with. The Mac
+  game has no such setting of its own. In Learn & Play it is the same setting as **Resolutions** in the game's menus.
+  Where another option decides it, such as **Render scale**, it is greyed and says so.
+
 - **Both games on Linux: choose the graphics card.** On a PC with more than one, **Graphics card** in **Settings and
   switches** says which one the game draws on. Each game has its own choice. Automatic, the default, is as before. If
   the chosen card is taken out, the game takes one by itself. It hasn't been tried on a PC with two cards yet: tell us

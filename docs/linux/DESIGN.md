@@ -659,6 +659,12 @@ picture hitch once a second.
     scales it down in linear light, with the Mac's filter (`rsm_downscale_fs`).
   - On the Bazzite PC's Radeon at 1920 x 1080, in the Tone Designer at 60 frames a second, the GPU was busy 36% of the
     time at 100%, 72% at 150%, and 99% at 200% ([LOG.md](LOG.md), 2026-11-29).
+- **The resolution** (`RS_RESOLUTION`, the Mac game's; not released) is the size a window starts with. In full screen
+  the shell makes a render scale of it: the largest at which the picture fits in that size (`set_mode` in `shell.c`,
+  `rsl_render_fit`). It is worked out again whenever the window's size or mode changes, so F11 changes it too. The
+  game's own `ScreenWidth` and `RenderingWidth` have no effect here, as the shell tells it the window's size.
+  - Learn & Play's is `ScreenWidth`, `ScreenHeight` and `Fullscreen` of its Rocksmith.ini. The installer's page reads and
+    writes them there (`rs_in_effect.resolution`, `set_resolution`).
 - **Sharpening** (`RS_METAL_SHARPEN`, 0 to 100), after any scaling, with the Mac's filter (`rsm_sharpen_fs`).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`, with vertical sync). After each swap, the shell waits for the
   GPU to finish that frame. And no finished picture waits for the screen (not released), as with the Mac app's two

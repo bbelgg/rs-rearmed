@@ -359,6 +359,9 @@ EXPORT void rs_system_gl_back_buffer(unsigned fbo, int w, int h) {
 
 // The size the game renders at: the back buffer's, where there is one, else the window's surface, at the render scale
 // (the shell's upscale.c)
+static double g_fit = 1.0;
+EXPORT void rs_system_gl_fit(double fit) { g_fit = fit; }  // RS_RESOLUTION's part of the scale, in full screen
+
 static void render_size(GLint *w, GLint *h) {
   if (g_back_w > 0) {
     *w = g_back_w, *h = g_back_h;
@@ -371,7 +374,7 @@ static void render_size(GLint *w, GLint *h) {
     eglQuerySurface(d, s, EGL_WIDTH, &sw);
     eglQuerySurface(d, s, EGL_HEIGHT, &sh);
   }
-  double scale = rsp_metal_scale();
+  double scale = rsp_metal_scale() * g_fit;
   *w = (GLint)lround(sw * scale), *h = (GLint)lround(sh * scale);
 }
 

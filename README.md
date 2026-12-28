@@ -143,6 +143,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ | ❌ ToneHost's helper is a Mac program |
 | **Picture** | | | |
 | Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked | ✅ a window and full screen; ⚠️ the colour choice, as HDR's Vivid colours; ❌ MetalFX, which is Metal's |
+| Choice of the resolution (not released) | ❌ the window's or the screen's; Render scale | ✅ in the game's Visual Settings | ✅ in Settings and switches; Learn & Play's also in the game |
 | Render scale, 50-200%: less GPU work below 100%, a cleaner picture above (the installer's Render scale, under Advanced) | ✅ | ✅ 50% is fine; ⚠️ above 100% not yet tried | ✅ on OpenGL |
 | The picture switches in the game's own menu (OPTIONS → ADV DISPLAY SETTINGS) | ✅ | ✅ the eleven that apply to Metal, without RENDERER and MULTITHREADED GL ENGINE; ⚠️ SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR changing without a restart, not yet tried | ⚠️ the eleven that apply to OpenGL, without RENDERER and COLOR; HDR in COLOR's place (not released) |
 | A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |

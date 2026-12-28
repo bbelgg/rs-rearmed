@@ -232,10 +232,12 @@ class Window(unittest.TestCase):
         self.assertTrue(page.lp)
         self.assertEqual(page.home, self.lp)
         self.assertEqual(set(page.controls) | {"RS_GRAPHICS_CARD"},  # (there with more than one card)
-                         set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW))
+                         {"RS_RESOLUTION"} | set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW))
         self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
-        # (none greyed, as all work there, but the sound system: exclusive mode is on as the game comes)
-        self.assertEqual([k for k, c in page.controls.items() if not c.is_sensitive()], ["RS_AUDIO_BACKEND"])
+        # (none greyed, as all work there, but the sound system: exclusive mode is on as the game comes. And the
+        # resolution, which is a line of the game's own file, not there yet)
+        self.assertEqual([k for k, c in page.controls.items() if not c.is_sensitive()],
+                         ["RS_AUDIO_BACKEND", "RS_RESOLUTION"])
         for key in ("RS_AUDIO_USB_STEADY", "RS_AUDIO_STABLE_UIDS"):
             self.assertNotIn(key, page.controls)
         self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
@@ -651,6 +653,71 @@ class Window(unittest.TestCase):
             page.controls[first].set_active(False)
             self.assertEqual(page.shown_values(), {})
 
+    def sized(self, game, screens=((1920, 1080),)):
+        """GAME's page on made-up SCREENS, its Resolution, and what it lists."""
+        p = mock.patch.object(rs_gui.SettingsPage, "screens", lambda _: list(screens))
+        p.start()
+        self.addCleanup(p.stop)
+        page = self.page(game)
+        size = page.controls["RS_RESOLUTION"]
+        return page, size, [r[0] for r in size.get_model()]
+
+    def test_the_mac_games_resolution(self):
+        """A line of options.env, of the sizes a screen has room for; a render scale decides it in full screen."""
+        self.ini("[Renderer.MacOS]\nFullscreen=1\n")
+        page, size, listed = self.sized("mac")
+        self.assertEqual(listed[0], "Default (the screen's, 1920x1080)")
+        self.assertIn("1600x900", listed)
+        self.assertNotIn("2560x1440", listed)
+        self.assertTrue(self.save(self.win.settings_page(),
+                                  lambda page: page.controls["RS_RESOLUTION"].set_active_id("1600x900")))
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_RESOLUTION": "1600x900"})
+        page, size, _ = self.sized("mac")
+        scale, hint = page.controls["RS_METAL_SCALE"], page.lines["RS_RESOLUTION"].hint
+        scale.set_active_id("75")
+        self.assertEqual((size.is_sensitive(), size.get_active_text()), (False, "1440x810"))
+        self.assertEqual(hint.get_text(), "Render scale decides it.")
+        self.assertEqual(page.shown_values(), {"RS_RESOLUTION": "1600x900", "RS_METAL_SCALE": "75"})
+        page.controls["RS_FULLSCREEN"].set_active_id("0")  # a window has a size all the same
+        self.assertEqual((size.is_sensitive(), size.get_active_id()), (True, "1600x900"))
+        self.assertEqual(size.get_model()[0][0], "Default (1280x720)")
+        page.reset()
+        self.assertEqual((size.is_sensitive(), size.get_active_id()), (True, "default"))
+        _, _, listed = self.sized("mac", ((1920, 1080), (2560, 1440)))  # which screen the game will be on isn't known
+        self.assertEqual((listed[0], listed[-1]), ("Default (the screen's)", "2560x1440"))
+
+    def test_learn_and_plays_resolution_is_the_games_own(self):
+        """In its Rocksmith.ini, as its Visual Settings have it, and nowhere else."""
+        page, size, _ = self.sized("learnplay")
+        self.assertFalse(size.is_sensitive())  # nothing installed yet
+        name = self.ini("[Audio]\r\nLatencyBuffer=3\r\n[Renderer.Win32]\r\nFullscreen=1\r\nScreenWidth=0\r\n"
+                        "ScreenHeight=0\r\n", True)
+
+        def pick(value):
+            self.assertTrue(self.save(self.win.settings_page(),
+                                      lambda page: page.controls["RS_RESOLUTION"].set_active_id(value)))
+            self.assertNotIn("RS_RESOLUTION", rs_settings.read_options(self.lp))
+            found = rs_gui.rs_in_effect.ini(self.lp, True)
+            return [found[("[Renderer.Win32]", k)] for k in ("Fullscreen", "ScreenWidth", "ScreenHeight")]
+        page, size, listed = self.sized("learnplay")
+        self.assertEqual((size.get_active_text(), size.is_sensitive()), ("Default (the screen's, 1920x1080)", True))
+        self.assertEqual(pick("default"), ["1", "0", "0"])
+        self.assertEqual(pick("1280x720"), ["2", "1280", "720"])
+        page, size, _ = self.sized("learnplay")
+        self.assertEqual(size.get_active_id(), "1280x720")
+        page.controls["RS_D3D9_DISPLAY"].set_text("1600x900")
+        self.assertEqual((size.is_sensitive(), size.get_active_text()), (False, "1600x900"))
+        page.controls["RS_D3D9_DISPLAY"].set_text("")
+        self.assertEqual((size.is_sensitive(), size.get_active_id()), (True, "1280x720"))
+        self.assertEqual(pick("default"), ["1", "0", "0"])
+        self.ini("[Renderer.Win32]\r\nFullscreen=0\r\nScreenWidth=1024\r\nScreenHeight=768\r\n", True)
+        self.assertEqual(self.sized("learnplay")[1].get_active_id(), "1024x768")
+        self.assertEqual(pick("1600x900"), ["0", "1600", "900"])  # a window stays one
+        # and from one game's page to the other's
+        page = self.page("mac")
+        page.import_other()
+        self.assertEqual(page.shown_values(), {"RS_RESOLUTION": "1600x900"})
+
     def test_an_empty_field_shows_what_it_comes_to(self):
         def hint(key):
             return page.controls[key].get_placeholder_text()
@@ -664,7 +731,8 @@ class Window(unittest.TestCase):
             page = self.page(game)
             self.assertEqual((hint("RS_LATENCY_BUFFER"), hint("RS_AUDIO_FRAMES")), (buffers, frames))
             self.assertEqual(page.controls["RS_FULLSCREEN"].get_active_text(), "Default (%s)" % mode)
-            self.assertEqual(page.shown_values(), {})  # (nothing is set by it)
+            # (nothing is set by it: the exclusive full screen has a resolution of its own, which is the ini's)
+            self.assertEqual(page.shown_values(), {} if game == "mac" else {"RS_RESOLUTION": "1280x720"})
             page.controls["RS_LATENCY_BUFFER"].set_text("1" if buffers == "3" else "2")  # the other field follows
             self.assertEqual(hint("RS_AUDIO_FRAMES"), "128" if buffers == "3" else "256")
             page.controls["RS_LATENCY_BUFFER"].set_text("99")

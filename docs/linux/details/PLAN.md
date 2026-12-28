@@ -344,6 +344,10 @@ What the edition does today. What has not been tested or done is under [Open iss
     channels.
   - Read in the code and in alsa-ucm-conf's and WirePlumber's sources. Not seen: there is no such interface here.
   - It is older than the readers per device. Before them, one reader per card did the same.
+- **The resolution** (`RS_RESOLUTION`; Learn & Play's in its Rocksmith.ini; not released) is Linux's alone. Open: the
+  Mac installer's page could have it too, for Learn & Play with no change to the game's program. The Mac game's needs a
+  render scale of its own in full screen, as `shell.c` has here. In the game's own menu, SHARPER UPSCALING is greyed at
+  a render scale of 100%, also where a resolution is scaled up.
 - **Full resolution's pointer on a real scaled desktop**: checked on a virtual KWin screen only
   ([the Log](../LOG.md#log), 2026-11-29).
 - **The game on another screen, on GNOME or another compositor** (new in 1.23.0). rearmed-mods' Start On Secondary

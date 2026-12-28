@@ -104,6 +104,7 @@ int rs_window_screen(int x, int y);
 // The render scale (RS_METAL_SCALE, 1 without it), its frame scaled up to the window's W x H after the game's frame,
 // the frame handed to the GPU before the swap, and low-latency presentation after it (upscale.c)
 double rsl_render_scale(void);
+void rsl_render_fit(double fit, int opengl);  // its part that is RS_RESOLUTION's in full screen (shell.c), 1 without
 void rsl_upscale_run(int width, int height);
 void rsl_supersample_begin(int width, int height);  // before the game's frame: its 0 at the render size (above 100%)
 void rsl_supersample_end(int width, int height);    // after it: scaled down to the window

@@ -508,6 +508,8 @@ class LearnAndPlay(unittest.TestCase):
                                                       src, re.S).group(1))
         linux = {o.key for o in rs_settings.LINUX_ONLY}
         for o in rs_settings.lp_options():
+            if o is rs_settings.RESOLUTION:  # (its own Rocksmith.ini's: rs_in_effect.set_resolution)
+                continue
             self.assertIn(o.key, own if o.key in linux else shared, o.key)
         self.assertEqual(set(own) - set(rs_settings.RENAMED), {o.key for o in rs_settings.lp_options()} & linux)
         mods = re.findall(r'"([A-Z0-9_]+)"', re.search(r"lp_settings_keys\[\] = \{(.*?)\};", src, re.S).group(1))
@@ -515,7 +517,7 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_what_is_offered_and_left_out(self):
         offered = [o.key for o in rs_settings.lp_options()]
-        self.assertEqual(set(offered), set(rs_settings.LP_OFFERED))
+        self.assertEqual(set(offered), set(rs_settings.LP_OFFERED) | {"RS_RESOLUTION"})
         self.assertEqual(len(offered), len(set(offered)))
         for key in self.LEFT_OUT:
             self.assertIn(key, rs_settings.OPTION, key)
@@ -600,7 +602,8 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_every_option_once_in_its_group_or_under_advanced(self):
         rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a, True)]
-        self.assertEqual(sorted(rows), sorted(set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW)))
+        self.assertEqual(sorted(rows), sorted({"RS_RESOLUTION"} | set(rs_settings.LP_OFFERED)
+                                              - set(rs_settings.MAIN_WINDOW)))
         groups = {g: [o.key for o in rs_settings.in_group(g, lp=True)] for g in rs_settings.GROUPS}
         self.assertEqual(groups[rs_settings.AUDIO][:4], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
                                                          "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES"])

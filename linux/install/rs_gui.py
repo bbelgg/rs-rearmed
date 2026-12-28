@@ -39,7 +39,7 @@ import rs_settings  # noqa: E402
 
 TITLE = "RS Re-ARMed Installer"
 PICK = "pick"  # the Game files list's entry that asks for a folder
-LISTS = ("choice", "outputs", "cards")  # an option's kinds that are a list to choose from (rs_settings.py)
+LISTS = ("choice", "outputs", "cards", "sizes")  # an option's kinds that are a list to choose from (rs_settings.py)
 # The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py),
 # each in its own folder of the home and with its own entry in the applications menu.
 EDITIONS = ("Rocksmith 2014 for Mac", "Rocksmith 2014 Learn & Play")  # the settings pages', by lp
@@ -199,7 +199,7 @@ class SettingsPage(Gtk.Dialog):
             info = self.info(more, where) if more != text else None
             mods.pack_start(self.row(mod.title, check, text, info), False, False, 0)
 
-        values = rs_settings.read_options(home)
+        values = self.saved()
         for group in rs_settings.GROUPS:
             rows = [o for o in rs_settings.in_group(group, lp=lp) if rs_settings.offered(o, values)]
             if rows:
@@ -399,7 +399,10 @@ class SettingsPage(Gtk.Dialog):
         if kind[0] == "toggle":
             control.set_active(value == "1" if value else kind[1])
         elif kind[0] in LISTS:
-            pairs = list(rs_settings.choices(o, value, self.lp))
+            if kind[0] == "sizes":
+                pairs = rs_in_effect.sizes(self.screens(), self.full_screen())
+            else:
+                pairs = list(rs_settings.choices(o, value, self.lp))
             if value and value not in [v for _, v in pairs]:
                 pairs.append((value, value))
             control.remove_all()
@@ -469,12 +472,51 @@ class SettingsPage(Gtk.Dialog):
         filling, self.filling = self.filling, True
         on = rs_in_effect.exclusive(self.home, self.lp, self.value("RS_AUDIO_EXCLUSIVE"))
         self.hold("RS_AUDIO_BACKEND", "alsa" if on else None, "Exclusive mode always uses ALSA.")
+        self.hold("RS_RESOLUTION", *self.resolution_held())
+        size = self.controls.get("RS_RESOLUTION")
+        if size and "RS_RESOLUTION" not in self.held:
+            offered = rs_in_effect.sizes(self.screens(), self.full_screen())
+            if [r[0] for r in size.get_model()][:1] != [offered[0][0]]:  # (a window or full screen now, or the scale)
+                self.fill(rs_settings.OPTION["RS_RESOLUTION"], size, self.value("RS_RESOLUTION"))
         shown = self.shown_values()
         for key, control in self.controls.items():
             if isinstance(control, Gtk.Entry):
                 control.set_placeholder_text(rs_in_effect.text(key, self.home, self.lp, shown, self.steam,
                                                                self.refresh))
         self.filling = filling
+
+    def resolution_held(self):
+        """(what the resolution comes to where another option decides it, that one), or (None, "")."""
+        full, scale = self.full_screen(), self.value("RS_METAL_SCALE")
+        if scale not in ("", "100") and (full or self.lp):
+            return rs_in_effect.drawn(self.screens(), full, scale) or "", "Render scale decides it."
+        if self.lp and self.value("RS_D3D9_DISPLAY"):
+            return self.value("RS_D3D9_DISPLAY"), "Desktop size decides it."
+        if self.lp and rs_in_effect.ini_path(self.home, True) is None:
+            return "", "Once the game is installed."
+        return None, ""
+
+    def full_screen(self):
+        """Whether the game starts in full screen, as the page has it."""
+        chosen = self.controls.get("RS_FULLSCREEN") and self.value("RS_FULLSCREEN")
+        return chosen == "1" if chosen else rs_in_effect.window_mode(self.home, self.lp) != 0
+
+    def screens(self):
+        """The screens' sizes as the game has them: the desktop's own units, or every pixel with Full resolution."""
+        display = Gdk.Display.get_default()
+        every = "RS_METAL_RETINA" in self.controls and self.controls["RS_METAL_RETINA"].get_active()
+        found = []
+        for m in (display.get_monitor(i) for i in range(display.get_n_monitors())):
+            g, s = m.get_geometry(), m.get_scale_factor() if every else 1
+            found.append((g.width * s, g.height * s))
+        return found
+
+    def saved(self):
+        """The options as the files have them; Learn & Play's resolution is the game's own."""
+        values = rs_settings.read_options(self.home)
+        if self.lp:
+            values["RS_RESOLUTION"] = rs_in_effect.resolution(self.home)
+        return {k: v for k, v in values.items() if v}
 
     @staticmethod
     def screens_rate():
@@ -510,13 +552,17 @@ class SettingsPage(Gtk.Dialog):
         """The other game's settings and switches in this page, as the Mac sheet's button does (imported): Save keeps
         them. What only this page has stays as the page has it: the other game's files never hold those."""
         other = os.path.dirname(self.home) if self.lp else rs_lp.home_of(self.home)
-        if not any(os.path.exists(f(other)) for f in (rs_settings.settings_file, rs_settings.options_file)):
+        size = "" if self.lp else rs_in_effect.resolution(other)  # (Learn & Play's is in the game's own file)
+        if not size and not any(os.path.exists(f(other)) for f in (rs_settings.settings_file, rs_settings.options_file)):
             alert(self, "Nothing to import", "%s has no settings of its own: everything there is at its default. This "
                   "page is left as it is." % EDITIONS[not self.lp], Gtk.MessageType.INFO)
             return
         both = {o.key for o in rs_settings.shown(not self.lp) if rs_settings.available(o, not self.lp)}
         values = {k: v for k, v in self.shown_values().items() if k not in both}
-        values.update((k, v) for k, v in rs_settings.read_options(other).items() if k in both and k in self.controls)
+        there = rs_settings.read_options(other)
+        if not self.lp:
+            there["RS_RESOLUTION"] = size
+        values.update((k, v) for k, v in there.items() if v and k in both and k in self.controls)
         self.show_values(rs_settings.read_mods_off(other), values)
 
     def shown_values(self):
@@ -528,7 +574,7 @@ class SettingsPage(Gtk.Dialog):
         """(mods switched off, the options' values that are not the default, the first option whose value is not
         one it takes or None). An option the page does not show keeps the line it had."""
         off = {k for k, check in self.mods.items() if not check.get_active()}
-        before = rs_settings.read_options(self.home)
+        before = self.saved()
         values = {k: v for k, v in before.items() if k not in self.controls}
         values.update(self.shown_values())
         usb = rs_settings.USB_RULE_KEY
@@ -560,6 +606,10 @@ class SettingsPage(Gtk.Dialog):
                 continue
             try:
                 rs_settings.save_mods_off(self.home, off)
+                if self.lp:
+                    size = values.pop("RS_RESOLUTION", "")
+                    if size != rs_in_effect.resolution(self.home):
+                        rs_in_effect.set_resolution(self.home, size)
                 rs_settings.save_options(self.home, values)
             except OSError as e:
                 alert(self, "The settings could not be saved", str(e))

@@ -88,6 +88,10 @@ def graphics_cards():
     return ("cards",)
 
 
+def sizes():
+    return ("sizes",)
+
+
 def int_range(lo, hi):
     return lambda s: bool(re.fullmatch(r"[0-9]+", s)) and lo <= int(s) <= hi
 
@@ -349,7 +353,17 @@ RENDERER = Option(
     "seconds longer, as it takes the shaders out of the game's files. HDR works with both. After two crashes in a row the "
     "game goes back to OpenGL by itself.",
     choice(("OpenGL (default)", ""), ("Vulkan", "vulkan")), PICTURE, False, "yes")
-ALL_OPTIONS = OPTIONS + LINUX_ONLY + (RENDERER,)
+# The resolution. The Mac game has no such setting in its menus: its own is a line of options.env, which its shell reads
+# (linux/src/shell.c). Learn & Play has it in its Visual Settings, in its Rocksmith.ini, and its page reads and writes it
+# there (rs_in_effect.resolution, set_resolution): one setting, wherever it is changed.
+RESOLUTION = Option(
+    "RS_RESOLUTION", "Resolution",
+    "How many pixels the game draws. In full screen the picture is scaled up to the screen, so a lower resolution is "
+    "less graphics work and a softer picture. In a window it is the size the window starts with, and dragging its edges "
+    "still changes it. A render scale other than 100% decides it instead. Default: the screen's own in full screen, "
+    "1280x720 in a window.",
+    sizes(), PICTURE, False, "yes")
+ALL_OPTIONS = OPTIONS + LINUX_ONLY + (RENDERER, RESOLUTION)
 # What the setup reads, not the game: a build made on this PC, Learn & Play's and on arm64 the Mac game's. The Mac game's
 # page on x86-64 leaves them out, as nothing is built there (BUILDS_MAC_GAME).
 BUILD_OPTIONS = ("RS_BUILD_ONLINE",)
@@ -459,6 +473,7 @@ LINUX_BRIEF = {
     "RS_AUDIO_MIN_QUANTUM": "For the Steam Deck, or if the delay is high.",
     "RS_WIFI_POWER_SAVE_OFF": "For the Steam Deck in Game Mode, or dropouts on Wi-Fi.",
     "RS_FULLSCREEN": "F11 switches while the game runs.",
+    "RS_RESOLUTION": "Lower: less graphics work, a softer picture.",
     "RS_NOTE_TIMING": "Above 0: the notes come sooner. Below 0: later.",
     "RS_METAL_RETINA": "For a scaled desktop: sharper, for up to 4x the work.",
     "RS_METAL_SCALE": "Lower for speed, higher for a cleaner picture.",
@@ -513,7 +528,8 @@ LINUX_ORDER = (
     "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT",
     "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
     # what draws, the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
-    "RS_GRAPHICS_CARD", "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
+    "RS_GRAPHICS_CARD", "RS_FULLSCREEN", "RS_RESOLUTION", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING",
+    "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
     "RS_METAL_DRAWABLES", "RS_METAL_HUD",
     # the start's two, then the logs together
@@ -611,6 +627,12 @@ LP_OFFERED = {
 # The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and
 # Linux's for what Learn & Play's program does otherwise here; a line under the option where its words are long.
 LP_DETAIL = {
+    "RS_RESOLUTION": "How many pixels the game draws: Resolutions in the game's own Visual Settings, and a change in "
+                     "either place shows in the other. In full screen the picture is scaled up to the screen, so a lower "
+                     "resolution is less graphics work and a softer picture. The game's Windowed Mode is then Exclusive "
+                     "Fullscreen, as Non-Exclusive always has the screen's size. In a window it is the window's size. A "
+                     "render scale other than 100%, or a Desktop size, decides it instead. Default: the screen's own in "
+                     "full screen, 1280x720 in a window.",
     "RS_MODS_FIXES": "Large song libraries load faster; more open files.",
     "RS_REARMED": "Off: the game's original title logo and window title.",
     "RS_AUDIO_FRAMES": "The size of each block of sound the game sends to the sound system, in frames (48,000 per "
@@ -642,6 +664,7 @@ LP_DETAIL = {
                              "trial: if the guitar ticks or drops out, choose Off.",
 }
 LP_BRIEF = {
+    "RS_RESOLUTION": LINUX_BRIEF["RS_RESOLUTION"],
     "RS_AUDIO_INPUT_LEAN": "Off if the guitar crackles.",
     "RS_WWISE_BLOCK": LINUX_BRIEF["RS_WWISE_BLOCK"],
     "RS_AUDIO_FRAMES": LINUX_BRIEF["RS_AUDIO_FRAMES"],
@@ -671,7 +694,7 @@ def has_vulkan():
 
 def lp_options():
     """The options Learn & Play's page offers, in the list's order."""
-    return [o for o in ALL_OPTIONS if o.key in LP_OFFERED or (o is RENDERER and has_vulkan())]
+    return [o for o in ALL_OPTIONS if o.key in LP_OFFERED or (o is RENDERER and has_vulkan()) or o is RESOLUTION]
 
 
 def kind(option, lp=False):
@@ -936,6 +959,8 @@ def valid(option, value, lp=False):
         return "\n" not in value and "=" not in value
     if k[0] == "cards":
         return rs_cards.valid(value)
+    if k[0] == "sizes":
+        return re.fullmatch(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}", value) is not None
     return k[1] is None or bool(k[1](value))
 
 

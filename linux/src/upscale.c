@@ -37,7 +37,15 @@
 #include "rsl.h"
 #include "rsp_scale.h"
 
-double rsl_render_scale(void) { return rsp_metal_scale(); }
+static double g_fit = 1.0;  // RS_RESOLUTION's part of it, in full screen (shell.c)
+double rsl_render_scale(void) { return rsp_metal_scale() * g_fit; }
+
+void rsl_render_fit(double fit, int opengl) {
+  g_fit = fit;
+  // (the OpenGL library tells the picture's own textures by the size the game draws at)
+  void (*tell)(double) = opengl ? (void (*)(double))rsl_gl_lib_fn("rs_system_gl_fit") : NULL;
+  if (tell) tell(fit);
+}
 
 static int upscale_bilinear(void) {
   const char *e = getenv("RS_METAL_UPSCALE");
@@ -127,8 +135,9 @@ void rsl_upscale_run(int width, int height) {
       p_glUniform1i(p_glGetUniformLocation(program, "u_frame"), RSL_UNIT_FRAME);
       u_size = p_glGetUniformLocation(program, "u_size");
     }
-    fprintf(stderr, "[rs-rearmed] render scale %.0f%% (RS_METAL_SCALE): %dx%d to %dx%d, %s\n", scale * 100, ew, eh,
-            width, height, !ready ? "not to be had" : bilinear ? "bilinear (RS_METAL_UPSCALE=0)" : "bicubic");
+    fprintf(stderr, "[rs-rearmed] render scale %.0f%% (%s): %dx%d to %dx%d, %s\n", scale * 100,
+            g_fit < 1.0 ? "RS_RESOLUTION" : "RS_METAL_SCALE", ew, eh, width, height,
+            !ready ? "not to be had" : bilinear ? "bilinear (RS_METAL_UPSCALE=0)" : "bicubic");
   }
   if (ready) {
     rsl_gl_copy_frame(ew, eh, GL_LINEAR);  // (the nine taps are bilinear ones)

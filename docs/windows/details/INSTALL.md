@@ -379,8 +379,6 @@ The options, the song's page, the tuner, the results and the rest are the Mac ed
 - What players 3 and 4 choose on the options is kept in `players.txt` in Learn & Play's home
   (`~/Library/Application Support/RS Re-ARMed/learn-play/`).
 - What they change in their profiles is written to them in the app's copy of the saves, as on the Mac.
-- A player whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours
-  here.
 
 What has been run and what is left: [PLAN.md](PLAN.md#next-work).
 
@@ -622,8 +620,7 @@ device `xcrun devicectl list devices` lists is used, and a locked one refuses th
 - The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so
   far.
 - [Three and four players](#three-and-four-players) are a beta, with the Mac's
-  [known issues](../../mac/details/INSTALL.md#known-issues) ([turning it off](#turning-it-off)). Here a third or fourth
-  player whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours.
+  [known issues](../../mac/details/INSTALL.md#known-issues) ([turning it off](#turning-it-off)).
 - rearmed-mods 0.22.0 and older don't know three and four players. With Custom Tunings or Default Tones on, players 3
   and 4 miss their menus. Update rearmed-mods, or [turn three and four players off](#turning-it-off).
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs need the

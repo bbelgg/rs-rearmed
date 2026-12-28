@@ -854,17 +854,19 @@ What differs here, part by part:
   - The mid points `cables_swap_main`, `_footer`, `_button` and `cables_swap` have Player 1's mode there.
   - They make it "not set", which is no, unless players 1 and 2 are both on a Real Tone Cable and two are connected.
     That is the Mac's rule.
-- **The edits.** The group `four_players` has 228 edits here, where the Mac's has 73. What the Mac asks of a function (a
+- **The edits.** The group `four_players` has 264 edits here, where the Mac's has 73. What the Mac asks of a function (a
   part's player and group, an input's player, the guitar keeper's places), this game has inlined at each place.
 - **The strings' colours.** Where the Mac game asks `string_colour_at`, this game works a string's colour out in place,
-  in 16 functions. Each checks the player against its two before it reads that player's set. A player past them keeps
+  in 16 functions. Each checks the player against its two before it reads that player's set. A player past them kept
   the caller's default, white.
   - `players_colours.c` hooks `string_colour` as on the Mac. For the rest it uses the mid points `colours_player1` to
     `19`, one where each function has the player before its first check. There are four in 0xfe1540, which loads the
     player again before each read.
   - At each, a player of ours is given the game's player with the same set.
-  - When neither of the two is on that set, those places have no table to read, where the Mac's hook has one. That
-    player is given Player 1, with a line in the log.
+  - When neither of the two is on that set, the Mac's hook answers from the table itself. Here the player is given a
+    number that is no player's: the one with which the place reads a word of ours for the set, as it reads the colour
+    manager's object plus four times the number, in 32 bits (`rs_players_colours_number`). The checks would refuse it,
+    so the edits (`CO1` to `CO36`) have them refuse -1 alone.
 - **The sound's data and the overlay.** The players' banks are made from this game's own, `audio/windows/init.bnk` and
   `core.bnk` (the Mac's are in `audio/mac`). `bank_players.py` reads them unchanged, and `lp_build.py` copies it into
   Learn & Play's home with `cache_overlay.py`.

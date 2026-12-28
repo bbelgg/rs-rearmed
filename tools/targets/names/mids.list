@@ -280,7 +280,7 @@ cables_swap_button     # the same for their button
 cables_swap            # the same as it is pressed
 colours_player1        # a string's colour asked for where that isn't string_colour_at or string_colour (the game has them in
                        #   place): the player, about to be checked against the game's two; players_colours.c gives one of ours
-                       #   the game's player with the same set
+                       #   the game's player with the same set, or a number their own set is read with
 colours_player2        # the same at another place
 colours_player3        # the same at another place
 colours_player4        # the same at another place

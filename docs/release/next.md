@@ -66,3 +66,5 @@ empties this file. -->
   Steam is asked for 20 at a time, and its window comes up once for each 20. The downloads run side by side too.
 - **Learn & Play: no Real Tone Cable in the list of Microphone and Direct Connect.** Neither mode runs a cable, and the
   Mac game leaves it out already. For mod authors, the hook point `input_list` works in Learn & Play too.
+- **Learn & Play: players 3 and 4 have the string colours of their own profile.** A third or fourth player whose
+  colour-blind setting was neither Player 1's nor Player 2's saw Player 1's colours. The Mac game had it right.

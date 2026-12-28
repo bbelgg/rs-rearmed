@@ -308,8 +308,6 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   - Nonstop Play ignores the favourites and the tuning filter of players 3 and 4.
   - If you give player 3 or 4 another profile, start the game again before you change anything in that profile, or the
     changes are lost.
-  - In Learn & Play, player 3 or 4 can see Player 1's string colours, if their colour-blind setting differs from both
-    players 1 and 2.
 - **Tested on eight PCs so far**, two of them arm64 ([the list](PLAN.md#tested-on)). Tell us how it runs on yours.
 - **Each game loads its own kind of custom song.** The Mac game loads only Mac ones (`*_m.psarc`), 7-string charts
   included. Learn & Play loads only PC ones (`*_p.psarc`). RS Re-ARMed has no converter.

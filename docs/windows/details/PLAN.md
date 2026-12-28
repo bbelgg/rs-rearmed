@@ -361,9 +361,10 @@ Being looked into, with no promise of if or when:
       `notification_show_by_value` and `tone_knob_moved`. The Mac's table has them `unsupported`.
     - The other 38 are `unsupported` here: inlined, in another shape, or not needed. Each entry says which name, edit or
       mid point does its work, or why none does.
-    - The edit group `four_players` has 228 edits here, 73 in the Mac's. They change the loops over two players, the
+    - The edit group `four_players` has 264 edits here, 73 in the Mac's. They change the loops over two players, the
       size of the detection service and every place that looks a player's detector up, the parts' groups, the guitar
-      keeper's four places, and the places that know a player's input.
+      keeper's four places, the places that know a player's input, and the checks of a player before the strings'
+      colours.
   - **The overlay** (`tools/play-native/cache_overlay.py players GAME_DIR learn-play`): its players' files are made from
     this game's banks (`audio/windows/init.bnk`, `core.bnk`) and its `cache.psarc`. `bank_players.py` reads the banks
     unchanged.
@@ -378,11 +379,14 @@ Being looked into, with no promise of if or when:
     place, in 16 functions. Each checks the player against its two first, so a third or a fourth player's strings were
     white. Nineteen mid points (`colours_player1` to `19`), where each function has the player before its check, give
     players 3 and 4 the game's player with the same set. Seen in a run with four: every highway coloured.
+  - **A colour set neither of the game's two has** (not released): players 1 and 2 on the usual colours and Player 3 or
+    4 on the colour-blind ones, or the other way round. In 1.24.0 that player had Player 1's. Now those places read a
+    set of the player's own ([DESIGN.md](../DESIGN.md#a-third-and-a-fourth-player-in-this-edition)). Seen on Linux on
+    2026-12-28 in a song for four, players 1 and 2 on the usual colours, 3 and 4 on the colour-blind ones: each
+    player's strings, notes and open notes had their own. The glow of a string about to be played has the colours of
+    Player 1's set for everybody, as in the original and in the Mac game.
   - **Left**:
-    1. **A colour set none of the game's two has.** This is players 1 and 2 on the usual colours and Player 3 or 4 on
-       the colour-blind ones, or the other way round. The Mac answers from the colour manager's table. Here that player
-       gets Player 1's colours, with a line in the log (`player N: the strings in Player 1's colours …`). Not run.
-    2. **The rest of a game run.**
+    1. **The rest of a game run.**
        - Run so far: the overlay, the options' two pages and the tuner twice; a song for four to its end and the
          results, each player's notes scored; a song for three to its pause menu, with players 3 and 4's profiles
          written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out.
@@ -392,8 +396,10 @@ Being looked into, with no promise of if or when:
        - Not yet on a Mac: three or four players with the game's resolution below the screen's. Each player's part is
          now cut from the game's picture instead of the whole back buffer (`before_clip_lp` in `players_view.c`). It
          was seen on Linux with `RS_METAL_SCALE=150`.
-    3. **More players' word**, as on the Mac, and what three and four highways cost here
+    2. **More players' word**, as on the Mac, and what three and four highways cost here
        ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
+    3. **Player 4's strings don't glow** as a note comes to them, where the other three's do. In 1.24.0 too. Not looked
+       into, nor at whether the Mac game has it.
     4. **What the Mac's plan has left** holds here too: the difficulty players 3 and 4 reach, Nonstop Play's favourites
        and tuning filter for them, and what the review of the code found.
 - **iPhone and iPad** ([ios/README.md](../../../ios/README.md), not released).

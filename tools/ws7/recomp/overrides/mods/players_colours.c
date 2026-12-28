@@ -10,9 +10,10 @@
 // on it, the answer is read where the game has it.
 //
 // Learn & Play asks in place, as string_colour_at does, in 16 functions: each checks the player against the game's
-// two before it reads its set. A mid point where each has the player before that (colours_player1-19) gives one of
-// ours the game's player with the same set. With neither of the two on it there is no answer of our own to give
-// there, and they are given Player 1, whose colours are of the other set.
+// two and reads their set from the object by that number. A mid point where each has the player before that
+// (colours_player1-19) gives one of ours the game's player with the same set. With neither of the two on it, they are
+// given a number the game finds a set of our own at (rs_players_colours_number). It is past the game's two, so the
+// edits (CO in edits.map) have the checks refuse -1 alone.
 #include <string.h>
 
 #include "rc_mod.h"
@@ -27,7 +28,7 @@ enum { USUAL, COLOUR_BLIND, SETS };
 #define STRINGS 6
 
 static int g_set[RS_PLAYERS_MORE];
-static int g_other_said[RS_PLAYERS_MORE];  // Learn & Play: said that the set is neither of the game's two
+static int32_t *g_own;  // Learn & Play: the same, in the game's memory
 
 int rs_players_colour_set(const char *mode) {
   return strcmp(mode, "ColorBlindMild") && strcmp(mode, "ColorBlindExtreme") ? USUAL : COLOUR_BLIND;
@@ -45,11 +46,10 @@ void rs_players_colours_read(void) {
     OV_GUEST(input_profile_string, (uint64_t)(i + RS_PLAYERS_GAME), RC_GUEST(mem + KEY), RC_GUEST(mem));
     rs_mods_text_end(mem, mode, sizeof mode);
     g_set[i] = rs_players_colour_set(mode);
-    if (g_set[i] != said[i]) {
+    if (g_own) g_own[i] = g_set[i];
+    if (g_set[i] != said[i])
       rs_mods_logf("player %d: the %s colours of the strings", i + RS_PLAYERS_GAME + 1,
                    g_set[i] == COLOUR_BLIND ? "colour-blind" : "usual");
-      g_other_said[i] = 0;
-    }
     said[i] = g_set[i];
   }
 }
@@ -125,26 +125,30 @@ static const struct {
     {"colours_player19", "player"}};
 static int g_asked_player[ASKED];
 
+// The number of a player whose set the game reads at the guest address SET: COLOURS + OFFSET + 4 * number, in 32 bits
+uint32_t rs_players_colours_number(uint32_t colours, uint32_t offset, uint32_t set) {
+  return (set - colours - offset) / sizeof(int32_t);
+}
+
 static void on_asked(rc_mid_frame *f, void *user) {
   const int value = *(const int *)user;
-  const uint32_t i = (uint32_t)rc_mid_get(f, value) - RS_PLAYERS_GAME;
-  if (i >= RS_PLAYERS_MORE) return;
-  const uint64_t colours = rs_g_ptr((const void *)(uintptr_t)RC_GA(game_color_manager));
-  if (!colours) return;
-  int player = with_set(colours, g_set[i]);
-  if (player < 0) {
-    if (!g_other_said[i])
-      rs_mods_logf("player %d: the strings in Player 1's colours (the %s ones are neither Player 1's nor Player 2's)",
-                   (int)i + RS_PLAYERS_GAME + 1, g_set[i] == COLOUR_BLIND ? "colour-blind" : "usual");
-    g_other_said[i] = 1;
-    player = 0;
+  const uint32_t asked = (uint32_t)rc_mid_get(f, value), i = asked - RS_PLAYERS_GAME;
+  if (asked < RS_PLAYERS_GAME) return;
+  uint32_t player = UINT32_MAX;  // nobody: no colour, as the game has it
+  const uint64_t colours = i < RS_PLAYERS_MORE ? rs_g_ptr((const void *)(uintptr_t)RC_GA(game_color_manager)) : 0;
+  if (colours) {
+    const int same = with_set(colours, g_set[i]);
+    player = same >= 0 ? (uint32_t)same
+                       : rs_players_colours_number((uint32_t)colours, (uint32_t)RC_OFF(colours_set),
+                                                   (uint32_t)RC_GUEST(g_own + i));
   }
-  rc_mid_set(f, value, (uint64_t)player);
+  rc_mid_set(f, value, player);
 }
 
 static int asked_start(void) {
   if (RC_ADDR(string_colour_at)) return !rc_hook_add_name("string_colour_at", before_packed, after_colour, NULL);
-  if (!RC_ADDR(game_color_manager)) return 0;
+  if (!RC_ADDR(game_color_manager) || !(g_own = rc_guest_alloc(RS_PLAYERS_MORE * sizeof *g_own))) return 0;
+  memcpy(g_own, g_set, sizeof g_set);
   for (int k = 0; k < ASKED; k++) {
     const int at = rc_mid_add_name(g_asked[k].name, on_asked, &g_asked_player[k]);
     if (at < 0 || rc_mid_is_none(at) || (g_asked_player[k] = rc_mid_value(at, g_asked[k].value)) < 0) return 0;

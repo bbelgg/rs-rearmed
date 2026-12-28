@@ -2541,6 +2541,13 @@ static void players_layout(void) {
   // the colours of a player's strings: the profile's word for the colour-blind ones, and the usual without one
   CHECK(rs_players_colour_set("ColorBlindMild") == 1 && rs_players_colour_set("ColorBlindExtreme") == 1);
   CHECK(rs_players_colour_set("ColorBlindNone") == 0 && rs_players_colour_set("") == 0);
+  // Learn & Play reads a set at colours + 0x348 + 4 * number: ours before the object, after it, and at both ends
+  const uint32_t sets[][2] = {{0x2000000, 0x1000000}, {0x1000000, 0x2000000}, {0xfffff000, 0x10}, {0x10, 0xfffffff0}};
+  for (int i = 0; i < 4; i++) {
+    const uint32_t number = rs_players_colours_number(sets[i][0], 0x348, sets[i][1]);
+    CHECK(number > 1 && number != UINT32_MAX);  // none of the game's two, and not refused
+    CHECK((uint32_t)(sets[i][0] + number * 4 + 0x348) == sets[i][1]);
+  }
   // the game's notices: the title once, a tone's name in its player's cell, no difficulty, the rest as they were
   rs_players_place_of notice;
   for (int n = 3; n <= RS_PLAYERS_MAX; n++)

@@ -720,7 +720,7 @@ second run. `test_shared32` of the hooks suite holds that the switch is taken he
 - The overlay is made at the first start after Players changed. With Players at its default, 4:
   `[menus] menu overlay: made again with players 3 and 4`. After it is set back: `made again without players 3 and 4`.
   The next start has no `[menus]` line.
-- Then `[rs-mods] players: 4`, `[rc] edits four_players: on (N)` (N the group's edits, 228 now) and
+- Then `[rs-mods] players: 4`, `[rc] edits four_players: on (N)` (N the group's edits, 264 now) and
   `[rs-mods] players: 4 profiles`.
 - As the game opens its banks and the tone manager's settings, `[rs-mods] players: PATH from
   Update/patcharchives.psarc` for each. When the overlay was made without the setting, it is

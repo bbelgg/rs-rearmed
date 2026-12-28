@@ -203,7 +203,6 @@ as the first install; the release notes say when.
 - The game lists at most 10 inputs.
 - A calibration stopped partway still counts. Run it to the end.
 - [Three and four players](#three-and-four-players) are a beta:
-  - Player 3 or 4 can see Player 1's string colours, if their colour-blind setting differs from both players 1 and 2.
   - Nonstop Play ignores the favourites and the tuning filter of players 3 and 4.
   - If you give player 3 or 4 another profile, start the game again before you change anything in that profile, or the
     changes are lost.

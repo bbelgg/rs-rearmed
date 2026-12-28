@@ -813,6 +813,8 @@ def setup(args, run_child=None):
     progress = gamefiles.Progress(lines)
     say = progress.say
     os.environ["RS_NATIVE_HOME"] = home  # (gamefiles.mac_home)
+    own_ini = os.path.join(home, "game", "Rocksmith.ini")
+    first = no_settings_yet(home, set_up(home), own_ini)
     for d in ("image", "steam", "logs"):
         os.makedirs(os.path.join(home, d), exist_ok=True)
     no_game(home)
@@ -862,6 +864,8 @@ def setup(args, run_child=None):
     menu_overlay(home, made=True)
     if not runs_as_is():  # 4, 5 on arm64: the program built from the image, and installed beside it
         rs_mac.build(home, image, args, progress, run_child)
+    if first:
+        light_picture(home, os.path.join(dest, ".rearmed", "Rocksmith.ini"), own_ini, "[Renderer.MacOS]", say)
     say("RS Re-ARMed is set up in %s. Custom songs go in %s." % (home, os.path.join(dest, "dlc")))
     return 0
 
@@ -988,6 +992,50 @@ def with_keys(text, forced):
         if section not in seen:
             out += [section, "%s=%s" % (k, v)]
     return "\n".join(out) + "\n"
+
+
+def ini_with(path, own, forced):
+    """The Rocksmith.ini PATH with FORCED (with_keys) as OWN, its line ends and every other byte kept: written where
+    that changes anything."""
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
+        text = f.read()
+    new = with_keys(text, forced)
+    if "\r\n" in text:  # (Windows' line ends, as Learn & Play writes them)
+        new = new.replace("\n", "\r\n")
+    if new != text:
+        os.makedirs(os.path.dirname(own), exist_ok=True)
+        with open(own + ".new", "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(new)
+        os.replace(own + ".new", own)
+
+
+def no_settings_yet(home, ready, own):
+    """Before a setup of HOME's game: it is the first one, and nothing of it is the player's: not set up (READY), no
+    options.env, and no Rocksmith.ini of the game's own (OWN)."""
+    import rs_settings
+    return not ready and not os.path.exists(rs_settings.options_file(home)) and not os.path.exists(own)
+
+
+def light_picture(home, came, own, section, say):
+    """The first setup on a Raspberry Pi (no_settings_yet), whose graphics are the limit there
+    (docs/linux/details/PERFORMANCE.md, "A Raspberry Pi 5"): the game starts with its Low visual quality, in its
+    own Rocksmith.ini, OWN, made from CAME, the one its files came with, unless that has another than the one the game
+    ships; and with plain upscaling, in options.env. Both are the player's to change from then on. Never fails a
+    setup."""
+    import rs_settings
+    if not rs_settings.raspberry_pi_graphics():
+        return
+    try:
+        with open(came, encoding="utf-8", errors="replace") as f:
+            shipped = re.search(r"^%s\s*$[^\[]*?^VisualQuality=1\s*$" % re.escape(section), f.read(), re.M)
+        if shipped:
+            ini_with(came, own, {section: ("VisualQuality", "0")})
+        rs_settings.save_options(home, dict(rs_settings.read_options(home), RS_METAL_UPSCALE="0"))
+    except OSError as e:
+        say("note: the lower settings for a Raspberry Pi were not all set: %s" % e)
+        return
+    say("On a Raspberry Pi the game starts with low picture settings. The game's Visual Settings and the installer's "
+        "Settings and switches change them.")
 
 
 def write_ini(game, env):

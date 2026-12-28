@@ -264,7 +264,8 @@ or **Windows game folder**. Your DLC isn't downloaded then.
 3. Start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from your applications menu.
 
 On a Raspberry Pi 5, choose 1280x720 in the game's Visual Settings. Its graphics draw a song in Learn & Play at about 40
-frames a second then, and at about 20 at 1920x1080 ([more](PERFORMANCE.md#a-raspberry-pi-5)).
+frames a second then, and at about 20 at 1920x1080 ([more](PERFORMANCE.md#a-raspberry-pi-5)). A first install there
+starts with low picture settings (not released).
 
 If something goes wrong, see [Troubleshooting](#troubleshooting), and say in your issue which arm64 PC you have. Every
 detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).

@@ -177,6 +177,27 @@ class Setup(Base):
         self.assertEqual(argv[argv.index("--tools") + 1], os.path.join(self.lp, "tools"))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "data")))  # (the menu's entry: its callers')
 
+    def test_the_first_setup_on_a_raspberry_pi_starts_low(self):
+        """As the Mac game's (test_rs_install.py), in the ini the game writes itself: the one it came with stays."""
+        shipped = "[Audio]\r\nLatencyBuffer=1\r\n[Renderer.Win32]\r\nVisualQuality=1\r\nMsaaSamples=4\r\n"
+        self.windows_game(self.depot)
+        with open(os.path.join(self.depot, "Rocksmith.ini"), "w", newline="") as f:
+            f.write(shipped)
+        own, came = rs_lp.inis(self.lp)
+
+        def raw(path):
+            with open(path, newline="") as f:
+                return f.read()
+        with mock.patch.object(rs_settings, "raspberry_pi_graphics", return_value=True):
+            self.assertEqual(self.setup(), 0)
+            self.assertEqual((raw(own), raw(came)), (shipped.replace("Quality=1", "Quality=0"), shipped))
+            self.assertEqual(rs_settings.read_options(self.lp), {"RS_METAL_UPSCALE": "0"})
+            self.assertEqual(rs_settings.read_options(self.home), {})  # (each game's own)
+            os.remove(own)
+            os.remove(rs_settings.options_file(self.lp))
+            self.assertEqual(self.setup(), 0)
+        self.assertFalse(os.path.exists(own) or os.path.exists(rs_settings.options_file(self.lp)))
+
     def test_the_developers_option_reaches_the_build(self):
         """Build the old online code too, from the page's options.env; the environment's own value wins."""
         self.windows_game(self.depot)

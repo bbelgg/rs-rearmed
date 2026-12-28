@@ -160,3 +160,6 @@ empties this file. -->
 - **Steam Deck: two settings are on by themselves now**, in both games. While you play, PipeWire's minimum buffer is
   lowered, for less guitar delay, and Wi-Fi power saving is off, against dropouts in Game Mode. Both are put back when
   the game ends, and you can switch them off in **Settings and switches**.
+
+- **A Raspberry Pi starts with low picture settings**, in both games, when a game is installed there for the first time.
+  They can be raised in the game's Visual Settings and in **Settings and switches**.

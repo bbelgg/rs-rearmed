@@ -590,6 +590,8 @@ def setup(args, run_child=None):
     progress = gamefiles.Progress(lines)
     say = progress.say
     r.no_game(lp, "learn-play")
+    own_ini, came_ini = inis(lp)
+    first = r.no_settings_yet(lp, installed(lp), own_ini)
     host = host_dir()
     lp_driver.choose_crt(host)  # (what the build takes of Microsoft's: lp_build.translated)
     build_dir_there(lp)
@@ -677,6 +679,8 @@ def setup(args, run_child=None):
     say("== Installing")
     version = r.version()
     install(lp, work, host, game, version)
+    if first:
+        r.light_picture(lp, came_ini, own_ini, "[Renderer.Win32]", say)
     say("Learn & Play is set up in %s. Custom songs go in %s, as PC archives (*_p.psarc)."
         % (lp, os.path.join(game, "dlc")))
     return 0
@@ -717,24 +721,20 @@ def refresh(args):
 
 # --- the start ---------------------------------------------------------------------------------------------------
 
+def inis(lp):
+    """Learn & Play's two Rocksmith.ini: (the game's own writes, the one its files came with)."""
+    return [os.path.join(lp, *d, "Rocksmith.ini") for d in (("userdata", "game"), ("game",))]
+
+
 def latency_ini(lp, latency):
     """The Rocksmith.ini Learn & Play reads, with LATENCY as its [Audio] LatencyBuffer (None: as it is): the game's own
     writes, in userdata/game (win-x86/shims/win32_kfile.c), else the one its files came with, which stays as it came.
     Where there is neither, the game makes one at its first start, and the next start sets it."""
-    own, came = (os.path.join(lp, *d, "Rocksmith.ini") for d in (("userdata", "game"), ("game",)))
+    own, came = inis(lp)
     path = next((p for p in (own, came) if os.path.isfile(p)), own)
     if not latency or not os.path.isfile(path):
         return path
-    with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
-        text = f.read()
-    new = rsi().with_keys(text, {"[Audio]": ("LatencyBuffer", latency)})
-    if "\r\n" in text:  # (Windows' line ends, as the game writes them)
-        new = new.replace("\n", "\r\n")
-    if new != text:
-        os.makedirs(os.path.dirname(own), exist_ok=True)
-        with open(own + ".new", "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
-            f.write(new)
-        os.replace(own + ".new", own)
+    rsi().ini_with(path, own, {"[Audio]": ("LatencyBuffer", latency)})
     return own if os.path.isfile(own) else path
 
 

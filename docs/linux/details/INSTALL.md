@@ -254,6 +254,10 @@ no **Game** row.)
   - Two things are lighter there since (not released): textures have the game's own filtering by default
     (`RS_METAL_ANISO`), and the graphics chip no longer loads and stores pictures nobody reads. That is worth a quarter
     of a song's frame ([Performance](PERFORMANCE.md#a-raspberry-pi-5)). Not timed in play yet.
+  - A first install on a Pi starts with low picture settings, in both games (not released): `VisualQuality=0` (Low) in
+    the game's `Rocksmith.ini`, and **Sharper upscaling** (`RS_METAL_UPSCALE`) off. It is done where the PC draws with
+    the kernel's `v3d` driver alone, and never over settings you have made. Change them in the game's Visual Settings
+    and in Settings and switches.
 - **Sound**: on the Pi 5, **Exclusive mode** couldn't open the output (card 0), and the game played through PipeWire.
 - **The Mac game's videos** (the lessons' and the calibration's): a lesson's was seen on the M1. Its sound hasn't been
   listened to yet ([Video](../ARM64.md#video-bink)).

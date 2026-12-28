@@ -186,11 +186,12 @@ static int pace(void) {
 
 // --- a third frame under way ---
 // As above, with a desktop that shows a frame with the first refresh DESK ms after it is done. The game begins a frame as the
-// last but one is on the screen, or, with a third under way, the one before that, and with a fourth the one before that.
+// last but one is on the screen, or, with a third under way, the one before that, and so on.
 typedef struct {
-  int64_t now, usual, card_free, shown[4], begun[4], after, seen_at;
-  rsl_third_rule rule[2];
+  int64_t now, usual, card_free, shown[2 + RSL_MORE], begun[2 + RSL_MORE], after, seen_at;
+  rsl_third_rule rule[RSL_MORE];
   int extra;
+  double jitter;  // the desktop's time differs by so much from frame to frame, in ms
   double fps, delay;
   int changes;
 } desk_game;
@@ -202,9 +203,10 @@ static void desk_play(desk_game *g, int hz, double cpu, double gpu, double desk,
   while (g->now < end) {
     int64_t c = (int64_t)(cpu * 1e6 * (1 + rand() % 100 / 1000.0)), k = (int64_t)(gpu * 1e6 * (1 + rand() % 100 / 1000.0));
     int64_t drawn = g->now + c, was_free = g->card_free, done = g->card_free = (drawn > was_free ? drawn : was_free) + k;
-    int64_t at = (done + (int64_t)(desk * 1e6) + period - 1) / period * period;
+    double late = g->jitter ? g->jitter * (rand() % 100) / 100 : 0;
+    int64_t at = (done + (int64_t)((desk + late) * 1e6) + period - 1) / period * period;
     if (at <= g->shown[0]) at = g->shown[0] + period;
-    for (int i = 3; i; i--) g->shown[i] = g->shown[i - 1], g->begun[i] = g->begun[i - 1];
+    for (int i = 1 + RSL_MORE; i; i--) g->shown[i] = g->shown[i - 1], g->begun[i] = g->begun[i - 1];
     g->shown[0] = at, g->begun[0] = g->now, delays += (double)(at - g->now) / 1e6, n++;
     int third = g->extra, behind = 1 + third;
     int64_t next = g->shown[behind] > drawn ? g->shown[behind] : drawn;
@@ -236,7 +238,7 @@ static int third(void) {
            {120, 4, 9.5, 3, 0, "a card just too slow"}, {120, 3, 9.1, 14, 2, "a card too slow and a desktop behind"},
            {60, 6, 25, 14, 0, "a slow card"}, {120, 14, 4, 14, 0, "a slow processor"},
            {240, 3, 2, 6, 1, "a desktop three refreshes behind at 240 Hz"}, {240, 3, 2, 10, 1, "four refreshes behind"},
-           {240, 3, 2, 12, 2, "five refreshes behind"}, {240, 3, 2, 1, 0, "a quick one at 240 Hz"}};
+           {240, 3, 2, 12, 1, "five refreshes behind"}, {240, 3, 2, 1, 0, "a quick one at 240 Hz"}};
   int failed = 0;
   for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
     desk_game a = {.now = 1000000000}, b = a;
@@ -258,6 +260,12 @@ static int third(void) {
   failed += !ok;
   printf("%s and the desktop quick again: %.1f frames a second, each there after %.1f ms, %.1f with two all along\n", ok ? "ok  " : "FAIL", g.fps,
          g.delay, two.delay);
+  // a desktop at 240 Hz whose own time is never the same, as KDE's: what is needed is there within ten seconds
+  desk_game u = {.now = 1000000000, .jitter = 3}, v = u;
+  desk_play(&u, 240, 3, 2, 9, 1, 10), desk_play(&u, 240, 3, 2, 9, 1, 60), desk_play(&v, 240, 3, 2, 9, 0, 60);
+  ok = u.fps > v.fps * 1.7;
+  failed += !ok;
+  printf("%s and an uneven desktop at 240 Hz: %.1f frames a second, %.1f with two\n", ok ? "ok  " : "FAIL", u.fps, v.fps);
   // a load ends on a quick desktop, at any moment of a try: two do, and a third isn't kept
   int kept = 0;
   double most = 0;

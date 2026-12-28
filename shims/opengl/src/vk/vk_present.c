@@ -429,9 +429,10 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
         return false;
     }
     // One on the screen, one on its way there, one being drawn; and where the driver tells when a frame is on the screen,
-    // one for a third under way and one for a fourth. (Where it doesn't, the wait is for a free image, and one more would be one more frame.)
+    // one for each more under way up to a fifth, and one the desktop may still hold. (Where it doesn't, the wait is for a free
+    // image, and one more would be one more frame.)
     bool tells2 = surface_tells(w->surface);
-    uint32_t want = tells2 || host.wait ? 5 : 3, n = c.minImageCount > want ? c.minImageCount : want;
+    uint32_t want = tells2 || host.wait ? 7 : 3, n = c.minImageCount > want ? c.minImageCount : want;
     n = c.maxImageCount && n > c.maxImageCount ? c.maxImageCount : n;
     static const VkCompositeAlphaFlagBitsKHR alphas[] = {
         VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,

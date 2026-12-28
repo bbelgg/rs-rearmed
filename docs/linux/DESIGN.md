@@ -1107,9 +1107,11 @@ it so far.
     after that, first two seconds later, as the load may still have been ending. One that was turned down gets its next
     try ten seconds later where the scene has become slower, and twice as long after that each time. The log says when
     three are on their way.
-  - On a screen faster than 150 Hz a fourth is asked for in the same way, once a third is kept (`rsl_frames_more`): at 240 Hz
-    a desktop can be four refreshes behind.
-  - Low-latency presentation has both as well, from when one picture waits. Without them KDE Plasma at 240 Hz came to 160
+  - On a screen faster than 150 Hz a fourth and a fifth are asked for in the same way, once the one before is kept
+    (`rsl_frames_more`): KDE at 240 Hz with HDR and NVIDIA's card was four to five refreshes behind.
+    There the rule looks each half second, and allows three quarters of a refresh more: a desktop's own time differs by more
+    than a quarter of 4 ms from one second to the next.
+  - Low-latency presentation has them all as well, from when one picture waits. Without them KDE Plasma at 240 Hz came to 160
     frames a second there: two frames in three refreshes.
   - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one
     another on a 120 Hz screen, and the notes would jerk by that. So a frame begins no sooner after the last one than nine
@@ -1133,7 +1135,8 @@ it so far.
 
 Its switches: `RS_GRAPHICS_CARD`, the player's choice of a card ([below](#the-graphics-card));
 `RS_VK_DEVICE=<part of a card's name>`, which goes before it; `RS_VK_FRAME_LOG=1`, a line a second in the log with
-the frames and how long after its beginning each is on the screen, and another with what the rules above go by; for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer),
+the frames and how long after its beginning each is on the screen, and another with what the rules above go by (without it, that second line
+is there every ten seconds); for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer),
 `RS_VK_LESS=1` (as a card with the least it needs), `RS_VK_ONE_THREAD=1` (all of it on the game's thread) and
 `RS_VK_POISON=1` (whatever a pass is told to drop is painted) and `RS_VK_READY_FIRST=1` (no draw before all known pipelines
 are made). `RS_METAL_PASS_TIMES=FILE` lists a frame's passes, as on

@@ -262,10 +262,10 @@ LINUX_ONLY = (
     Option("RS_AUDIO_BACKEND", "Sound system",
            "The sound system the game plays through. Automatic picks the first one running: PipeWire, then JACK, "
            "then PulseAudio, otherwise the sound cards directly (ALSA). PipeWire has the least delay and is "
-           "recommended; PulseAudio adds delay. With ALSA directly, other programs can't play on the game's sound "
+           "recommended; PulseAudio adds delay. With ALSA, other programs can't play on the game's sound "
            "cards while it runs.",
            choice(("Automatic", ""), ("PipeWire", "pipewire"), ("JACK", "jack"), ("PulseAudio", "pulse"),
-                  ("ALSA directly", "alsa")), AUDIO, False, "yes"),
+                  ("ALSA", "alsa")), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE", "Exclusive mode",
            "The game opens its sound cards directly through ALSA, bypassing the sound system, like the Windows "
            "game's exclusive mode. This can lower the delay. Other programs can't play on those cards while the game "
@@ -344,11 +344,11 @@ LINUX_ONLY = (
 # with Vulkan ended in a crash. In the installer's window (MAIN_WINDOW), where this build has the renderer (has_vulkan).
 RENDERER = Option(
     "renderer", "Renderer",
-    "What the game draws with. Vulkan is a trial, and is meant to look the same as OpenGL. It needs a graphics driver with "
+    "What the game draws with. Vulkan is new, and is meant to look the same as OpenGL. It needs a graphics driver with "
     "Vulkan: where it can't run, the game draws with OpenGL, and its log says why. The first start with it takes a few "
     "seconds longer, as it takes the shaders out of the game's files. HDR works with both. After two crashes in a row the "
     "game goes back to OpenGL by itself.",
-    choice(("OpenGL (default)", ""), ("Vulkan (trial)", "vulkan")), PICTURE, False, "yes")
+    choice(("OpenGL (default)", ""), ("Vulkan", "vulkan")), PICTURE, False, "yes")
 ALL_OPTIONS = OPTIONS + LINUX_ONLY + (RENDERER,)
 # What the setup reads, not the game: a build made on this PC, Learn & Play's and on arm64 the Mac game's. The Mac game's
 # page on x86-64 leaves them out, as nothing is built there (BUILDS_MAC_GAME).

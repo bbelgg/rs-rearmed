@@ -152,7 +152,7 @@ The window's other controls:
 - **Mac game folder** stays empty for Steam's download. Choose a folder (**Browse…**) only for a game that is
   somewhere else, such as a copy from a Mac. The installer remembers it for the next **Install Again**, for each game.
   With a folder chosen, no DLC is downloaded.
-- **Renderer**, as in the Mac's window: OpenGL, or Vulkan as a trial (being built, not released). It is there only where
+- **Renderer**, as in the Mac's window: OpenGL or Vulkan (being built, not released). It is there only where
   the build has the Vulkan renderer. Its choice is in a file of its own, `renderer`, as the Mac's is.
 - **Build folder** (not released), for a game that is built on your PC: Learn & Play, and the Mac game on arm64. With
   **Browse…** you choose another folder, on another drive too. The installer makes `rs-rearmed-build` in it. Its path

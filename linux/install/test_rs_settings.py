@@ -355,7 +355,7 @@ class Renderer(unittest.TestCase):
                 with mock.patch.object(rs_settings, "has_vulkan", lambda: there):
                     self.assertEqual(o in rs_settings.main_window({}), there)
                     self.assertNotIn(o, rs_settings.shown(lp))
-        self.assertEqual(rs_settings.choices(o), (("OpenGL (default)", ""), ("Vulkan (trial)", "vulkan")))
+        self.assertEqual(rs_settings.choices(o), (("OpenGL (default)", ""), ("Vulkan", "vulkan")))
         self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX)
         self.assertEqual(rs_settings.where(o, self.home), self.file)
 

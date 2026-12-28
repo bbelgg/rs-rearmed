@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the build scripts download (the sources of zlib-ng and FFmpeg): a file that
+"""What the build scripts download (the sources of libpng and libjpeg-turbo, zlib-ng, FFmpeg and Wine): a file that
 isn't the one expected is refused and not kept, so that the next run asks for it again, and so is one that an earlier
 run left.
 
@@ -30,7 +30,8 @@ echo "$url" >> "$ASKED"
 printf '<html>This is not the file.</html>\\n' > "$out"
 """
 # the script, and what follows the folder it works in
-SCRIPTS = (("linux/zlib/build-zlib-ng.sh", ()), ("shims/bink/build-ffmpeg.sh", ("linux-x86_64",)))
+SCRIPTS = (("linux/pictures/build-pictures.sh", ("zlib",)), ("linux/zlib/build-zlib-ng.sh", ()),
+           ("shims/bink/build-ffmpeg.sh", ("linux-x86_64",)), ("win-x86/crt/wine/build.sh", ()))
 
 
 def needed(script):
@@ -53,8 +54,10 @@ class TestDownloads(unittest.TestCase):
         asked = os.path.join(self.tmp, "asked")
         open(asked, "w").close()
         env = dict(os.environ, ASKED=asked, PATH=os.path.join(self.tmp, "bin") + os.pathsep + os.environ["PATH"])
-        r = subprocess.run([path, out, *more], env=env, cwd=self.tmp, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, timeout=60)
+        os.makedirs(os.path.join(self.tmp, "zlib"), exist_ok=True)
+        r = subprocess.run([path, out, *(os.path.join(self.tmp, "zlib") if m == "zlib" else m for m in more)], env=env,
+                           cwd=self.tmp, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           text=True, timeout=60)
         with open(asked) as f:
             return r, f.read().split()
 

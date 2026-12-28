@@ -86,9 +86,14 @@ audio engine's CoreAudio side, the online layer, and the built-in fixes.
 `runtime/rc_hook.h` has the calls.
 
 - `rc_hook_add_name(name, pre, post, user)` runs code before and after a named game function. The names are in
-  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 164 more for
-  a third and a fourth player (new in 1.24.0), of which the Mac game has 151 and Learn & Play 125. Both games have two
-  more, for the native 7-Zip decoder of the Linux edition (`sz_folder_decode`, `sz_crc_update`; not released).
+  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 25. There are 168 more for
+  a third and a fourth player (new in 1.24.0), of which the Mac game has 154 and Learn & Play 130. Both games have
+  eleven more (not released): two for the native 7-Zip decoder of the Linux edition (`sz_folder_decode`,
+  `sz_crc_update`), four for the lock on the menus' sound parameters, and one for a tone's sound banks
+  (`tone_bank_loaded`), and four for the guitar's delay. And there are 6 for what a song does, in both games (new in
+  1.25.0).
+- Any number of hooks can share a point. They run as they were added, and mods load in the order of their file names.
+  `rc_hook_add_order(name, pre, post, user, order)` puts one earlier (below 0) or later (new in 1.25.0).
 - `rc_hook_add(addr, ...)` takes a Mac address.
 - `rc_target()` names the target.
 
@@ -712,7 +717,10 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   group, none on this game, too late), the hook's values, flags and continuation, and a point that is `none`. It
   checks that registers the hook changed without setting them are put back.
 
-  `test_files` checks the file provider. `test_framerate` checks the arithmetic of the built-in frame rate fixes
+  `test_files` checks the file provider. `test_assets64` and `test_assets32` check the edits of the game's files, on
+  archives the test makes. They cover two mods' edits of one file, edits that fail, a movie, which archive the file
+  comes from, threads, and archives cut short or with any byte changed. `test_7z` checks the 7z reader and writer.
+  `test_framerate` checks the arithmetic of the built-in frame rate fixes
   (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_note_timing64` and
   `test_note_timing32` check where a song's notes are drawn against its music (`overrides/mods/note_timing.c`), for
   each game's pointers, and `test_guitar_delay64` and `test_guitar_delay32` the numbers of the guitar's delay

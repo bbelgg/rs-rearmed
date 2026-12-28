@@ -1707,13 +1707,6 @@ class_drawn                0x1e733fc    data      void *  # NiRenderObject's rec
 class_on_screen            0x1e74f40    data      void *  # NiMeshScreenElements'; 0x10b5360
 class_node                 0x1e732d4    data      void *  # NiNode's; 0x10b5325
 class_faces_you            0x1e73434    data      void *  # NiBillboardNode's; 0x10b5418
-object_property            unsupported  no counterpart found: its callers look through the list themselves
-node_gathered              unsupported  not looked for: little of the game's time
-node_drawn                 unsupported  not looked for: little of the game's time
-mesh_modifiers_step        unsupported  not looked for: little of the game's time
-mesh_tasks_go              unsupported  not looked for: mesh_modifiers_begin is called whole
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 steam_connection           0x1ed91e8    data      void *  # 0x145b1f0
 steam_request_known        0x01448360   thiscall  bool(void *steam, int number)  # ret 4; slot 28 of 0x1d5d5cc
 steam_request_answer       0x01448330   thiscall  bool(void *steam, int number, void *text)  # ret 8; slot 26; 0x145c630
@@ -1744,9 +1737,6 @@ sound_power_scale          0x1ed2594   data      float  # 2^23 log2(10); 0x1a085
 peak_limiter_linked        unsupported  not looked for: the native limiter is the Mac game's (overrides/src/effects_glue.c)
 dc_filter                  unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
 dc_filter_gain             unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
-delay_swap                 unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
-flanger_delay              unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
-la_expf                    unsupported  Mac-only (the import of expf): sound_expander has its own
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
 efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8
@@ -1771,44 +1761,6 @@ string_make                0x00f87920  custom    void(void *s@eax, const char *b
 string_assign              0x00f87790  custom    void *(void *s@eax, const char *begin, const char *end)  # ret 8
 string_append              0x00f87660  custom    void *(void *s@esi, const char *begin, const char *end)  # ret 8; more room: what it had, twice that or the text, and one (0xf876cc)
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
-# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
-note_judged                0x013674c0  custom    void(void *game@edx, bool hit@ecx, void *note)  # ret 4; hit in cl (0x13674f8); callers 0x136370b (hit), 0x1363725 (miss), 0x1363231 (on pausing)
-song_play_begin            0x01360960  thiscall  void(void *game)  # the vtables' +0xa0; 0xff4ae4, 0x136c958, 0xfedbb5
-song_play_end              0x01360a10  thiscall  void(void *game)  # +0xa8; 0xff4d5d, 0xfede40
-song_play_pause            0x01362710  thiscall  void(void *game)  # +0x70; 0x136d13a, 0xfee4e9
-song_play_resume           0x01362a70  thiscall  void(void *game)  # +0x74; 0x136d1da, 0xfee57a
-song_play_reset            0x01362510  thiscall  void(void *game)  # +0x84, every class's
-# --- What a song does and how it is played: end
-# --- The note highway (built in: overrides/mods/highway.c, the mods' rc_highway.h, rc_notes.h, rc_play.h): begin
-highway_spawn              0x013665f0  stdcall   void(void *game, float from, float to)  # ret 0xc; the same loop over the phrase iterations
-highway_make_note          0x00f8aff0  custom    void *(void *factory@esi, void *game, const void *note, float seconds)  # ret 0xc; 0x1366db3
-highway_make_chord         0x00f8b070  custom    void *(void *factory@esi, void *game, const void *note, const void *tpl, const void *chord_notes, int level, float seconds)  # ret 0x18; 0x1366f67; no index
-highway_place              0x01362d10  custom    void(void *game@edi, float time)  # ret 4; the four updates' calls, as the Mac's
-highway_place_note         0x013258b0  custom    void(void *note@ecx, void *game@eax, float time, float end)  # ret 8; its four calls are in highway_place
-highway_point              0x01033990  custom    void(const void *track, uint8_t fret@eax, float *out@edi, float at)  # ret 8; fret in al; the same arithmetic, the scale at 0x1e6f9ec
-highway_seconds            0x00fa01f0  custom    float(void *settings, int player@eax)  # ret 4; in st0; its cache at +0x10 and +0x14 is one for all
-note_is_hit                0x01363010  custom    bool(void *game@ecx, void *note)  # ret 4; in al; by the games' vtables alone, the Mac's slot
-level_save                 0x013333b0  stdcall   void(void *levels, int player, void *table, const void *arrangement)  # ret 0x10; 0xfba3d0
-level_save_phrases         0x00fba400  custom  void(void *learned@eax)  # 0xfb97b3, unless the profile has DDOverrideMax; plain ret
-song_stats_save            0x00fce530  stdcall  void(void *learned)  # ret 4; 0xfce4f5
-score_attack_save          0x00fd9af0  stdcall  void(void *scoring)  # ret 4; 0xfd8201
-level_core                 0x01334690  stdcall  void(void *levels, void *table, void *request)  # ret 0xc; 0x1334662, 0x133467a
-level_copy                 0x00fba0d0  stdcall  void(void *learned)  # ret 4; 0xfb9737, 0xfb9859, 0xfba252; its copy at +0x38
-chord_name_make            0x013223b0  custom   void(void *note, void *game, int name@ecx, float time, float end)  # ret 0x10; 0x131df5f, 0x1324073
-finger_marks_show          0x0110e370  custom   void(void *marks, int chord@eax, uint8_t on)  # ret 8; 0x110d95b, 0x110d973
-next_note_marks            0x01365240  stdcall  void(void *game, float time)  # ret 8; 0x136cd3d
-highway_fret_number        0x0131fec0  custom   int(void *note, void *game, uint8_t fret, float time, int style, uint8_t animate, int what@eax)  # ret 0x18; 0x131ef97
-hit_feedback               0x01373520  custom   void(void *feedback@esi, void *note)  # ret 4; 0x136374c
-gem_add                    0x013232e0  stdcall  void *(void *note, uint32_t name, uint8_t create=1)  # ret 8
-clip_fade_load             0x013a3100  thiscall void(void *fades, void *settings, void *origin)  # ret 8; 0x13686b2
-sng_song_load              0x010d9f80  custom   uint8_t(void *song, void *reader@eax, int version=0x4a, void *where@edi)  # ret 4; 0x10ea38b (edi = the request, with the arrangement's entry)
-highway_make_beat          0x00f8af60  custom    void *(void *factory@esi, void *game, const void *beat, int index, float seconds)  # ret 0x10; 0x1366bb6
-note_colour                0x01329cb0  thiscall  int(void *colour)  # the updater's own method; it applies what it has (0x1329af0), then works out the next
-lane_light                 0x01033fe0  custom    void(void *light@ecx, const void *anchor@eax, float time)  # ret 4; 0x1369188
-entity_set_alpha           0x0132e2f0  custom    void(void *entity@eax, float alpha)  # 0x1326151
-entity_set_visible         0x0132f400  custom    void(void *entity@eax, uint8_t on)  # the call in guitar_piece_on, 0x1116f69
-entity_set_float           0x0132e600  custom    void(void *entity@eax, const char *name, float value)  # 0x1326147, g_alphaFade
-# --- The note highway: end
 # The 7-Zip archives of a start (names/hooks.list): the LZMA SDK 9.20's
 sz_folder_decode           0x01427c10  custom    int(const void *folder, const void *pack_sizes, void *stream, uint64_t start, void *out@ecx, uint32_t out_size, void *alloc@edi)  # its two callers: SzArEx_Extract 0x142a110 (0x142a262, which removes 0x18) and the packed header's 0x1429060; a folder of 0x28 bytes, its coders of 0x18
 sz_crc_update              0x01427140  fastcall  uint32_t(uint32_t crc, const void *data, uint32_t size, const void *table)  # CrcGenerateTable 0x1427040 puts it in 0x1ed9160, or 0x14271f0, which jumps to it; every caller goes by that
@@ -1890,154 +1842,6 @@ pixel_shader_handle_of     0x018ce480  thiscall  void *(void *shader)  # [ecx + 
 d3dx_multiply              0x01f13e8b  data      void *  # the import of D3DXMatrixMultiply, 0x1775dcb
 d3dx_inverse               0x0216074e  data      void *  # the import of D3DXMatrixInverse, 0x1775cf1
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
-sound_limiter              0x01a35ba0  thiscall  void(void *self, void *buffer)  # Wwise's PeakLimiter: ret 4; 0x1a36660 stores it for linked channels
-sound_limiter_each         0x01a35660  thiscall  void(void *self, void *buffer)  # the same for channels on their own, or a centre alone: 0x1a3679b
-sound_delay_swept          0x01a0ab70  thiscall  void(void *self, float *sound, unsigned samples, const float *sweep, float *line)  # Wwise's: ret 0x10; 0x1a0b390 sets it up; 0x1a0b437
-sound_shaper               0x01ac9dc0  cdecl     void(void *state, const float *in, float *out, unsigned samples)  # Wwise's: names/relaxed.list's level_shaper; 0x1aca000 gives its state
-# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
-# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
-delay_swap                 0x01a3c820  thiscall  void(void *line, float *samples, uint32_t count)  # Wwise's: ret 8; RoomVerb's process functions call it, 0x1a39d43
-mix_ramp                   0x01a8fa60  thiscall  void(const uint16_t *samples, const float *from, float *to, float loud, float step)  # Wwise's: ret 0x10; mix_stereo_ramp calls it for each channel
-# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
-detection_angle            0x0149b960  cdecl     float(float y, float x)  # ret; atan2 by a polynomial; 0x105f420 and 0x147bb70 call it
-detection_between          0x0106c270  cdecl     float(float a, float b, float c, float d, float t)  # ret; 0x1060268, 0x1061f70
-detection_strength         0x01060160  custom    float(void *self@eax, int tone, const void *row)  # ret 8; 0x105ff5a
-detection_block            0x0105f420  stdcall   void(void *self, const void *sound, void *answer)  # ret 0xc; the Mac's 0x1002213b0; 0x105f000 calls it
-detection_sorted           0x010647a0  custom    void(float *first@edi, float *end)  # ret; std::sort; 0x105fed8
-detection_larger           unsupported  in line in detection_sorted
-sound_ring_read            0x0106b6d0  thiscall  int(void *ring, float *samples, int count)  # ret 8; 0x106b690, 0x1096280
-sound_ring_write           0x0106b590  thiscall  int(void *ring, const float *samples, int count)  # ret 8; 0x106b160
-detection_peak             0x010622d0  custom    void(void *self@ecx, int low@edx, void *out, int high)  # ret 8; {value, height, place}; 0x1060280, 0x1061f70, 0x1062a50, 0x1062e20
-detection_pitch            unsupported  0x1061f70: detection_peak and detection_between, which it calls, are native
-detection_marked           0x010630d0  custom    void(void *self@edi, void *answer)  # ret 4; 0x105f000
-detection_notes_left       0x01061cf0  stdcall   void(void *self, const void *answer)  # ret 8; 0x1061b40
-shared_text_find           0x0149b5d0  custom    const char *(void *table@eax, const char *text, uint32_t length)  # ret 8; 0x149b480
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
-mesh_stream_find           0x010c7310  custom    uint8_t(void *mesh [eax], void *const *name, uint32_t number, uint32_t *stream, uint32_t *element)  # ret 0x10
-highway_gather             0x010b5260  thiscall  void(void *highway)  # slot 15 of its vtable
-camera_planes              0x01577050  custom    void(void *world [eax], float *planes [esi], const float *view [edi])
-highway_sort               0x010b4e40  thiscall  void(void *highway, uint32_t *const *meshes, int32_t first, int32_t last)  # ret 0xc
-timed_run                  0x010d0500  stdcall   void(void *timed, float time, void *fades, uint32_t which)  # ret 0x10
-timed_whole                0x01ee14a0  data      uint8_t  # 0x10d05d2
-timed_fade                 0x01da5c18  data      double  # 0x10d05f1
-two_refs_set               0x010b65b0  custom    void *(void **to [edi], void *const *from)  # ret 4
-keyed_ref                  0x010c1ed0  custom    void *(uint32_t key [eax], void *owner [edx])
-line_drawn                 0x01093e00  custom    void(void *line)  # ret 4; 0x1093940 and 0x1095fc0 call it
-mesh_stream_open           0x01643e70  custom    void *(void *mesh [eax], uint32_t number [edx], void *opened, void *name, uint32_t kind, uint32_t how)  # ret 16; 0x1093e98
-name_position              0x01f04dfc  data      char *  # 0x1093e8d
-name_index                 unsupported  not looked for: the one the Mac game's skins are counted by
-named_next                 0x0175b370  custom    void(uint32_t *name [edx], void *map, uint32_t *walk, uint32_t *ref)  # ret 12; 0x156a820 and seven more walk a map with it
-beam_step                  0x010b7a40  custom    void(float *eye [eax], void *beam, float time, float since, float part, float run, float *colour, float *loud)  # ret 28; 0x10b9270 calls it for each
-beam_turn                  0x01e709bc  data      float  # two pi; 0x10b7c23
-beam_turn_from             0x01e709b8  data      float  # half of pi; 0x10b7c2d
-beams_white                0x01ee0595  data      uint8_t  # 0x10b7ce0
-beams_mixed                0x01ee0596  data      uint8_t  # 0x10b7e3c
-beams_mix                  0x01ee059c  data      float[3]  # 0x10b7f1c
-highway_sphere_out         0x010affd0  thiscall  uint8_t(void *highway, void *object)  # ret 4
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
-entity_property_find       0x014cc150  custom    void *(void *class_@ecx, uint32_t name@esi)  # a map's find; called from 0x14c1380
-entity_property_of_type    0x014c1380  thiscall  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # ret 0xc; called from 0x14c1850
-entity_property_value      0x014c1c10  custom    void *(void *entity, void *what@edx)  # ret 4; called from 0x14c18a5
-entity_property_current    0x014c1b50  custom    void *(void *entity, void *what@eax)  # ret 4; called from 0x14c1249
-entity_property_put        0x014c18f0  custom    unsigned(const void *value, void *entity@esi, uint32_t name@edi, uint32_t type@ecx)  # ret 4; called from 0x132f4c5
-entity_property_set        0x014c1850  custom    unsigned(uint32_t name, const void *value, void *entity@edi, uint32_t type@ecx)  # ret 8; 101 calls
-entity_property_set_two    0x014c1960  custom    unsigned(uint32_t name, const void *a, const void *b, void *entity@edi, uint32_t type@ecx)  # ret 0xc; 31 calls
-entity_property_get        0x014c11d0  custom    unsigned(void *out, uint32_t name@eax, void *entity@edi)  # ret 4; 23 calls
-numbered_place             0x01082e30  custom    void *(void *map@edx, const uint32_t *number@esi)  # a map's operator[]; called from 0x14c1cc7
-by_object_place            0x013a7e70  custom    void *(void *head [eax], void **object)  # ret 4; 0x10c5920 and three more
-named_find                 0x014f0120  stdcall   void *(void *map, const void *name)  # a map's find by a string; ret 8; called from 0x14c1bcc
-numbered_kept              0x01479c40  thiscall  void *(void *object, uint32_t number)  # a map's find; ret 4; 33 calls
-events_hand_out            0x0147f5e0  thiscall  void(void *events, void *event, const void *id, uint8_t other)  # ret 0xc; called from 0x14be3aa
-box_with_point             0x01478ed0  thiscall  void(void *particles, const float point[3])  # ret 4; called from 0x1475410
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
-node_gathered              0x0155fbf0  thiscall  void(void *node, void *view)  # ret 4; slot 35 of the nodes' vtables: slot 35 of each child, unless the node is hidden
-node_draw                  0x0155fc40  thiscall  void(void *node)  # slot 36: slot 36 of each child, unless the node is hidden
-node_draw_sorted           0x0155fc90  thiscall  void(void *node, void *list)  # ret 4; slot 37: slot 37 of each child that isn't hidden
-scene_entries_visit        0x0153c480  custom    bool(void *visitor@edi, void *entries)  # ret 4; 0x154ddd0 is one of the visitors' slot 0
-object_property            0x01560ec0  custom    void *(void *object@eax, uint32_t kind)  # ret 4; slot 18 of each property of the list at +0xb8
-object_named_as            0x01559d10  custom    void *(const uint32_t *name@ecx, void *object@eax)  # plain ret; the pointers at +0x18 in the order of their names' addresses
-state_copy                 0x01578e80  custom    void *(void *state@edi, const void *from)  # ret 4; vtable 0x1d6b2f8, fifteen properties from +0x8
-state_end                  0x01578f40  stdcall   void(void *state)  # ret 4
-object_state               0x015612c0  stdcall   void **(const void *object, void **out, void *above, bool of_its_own)  # ret 0x10; efd_alloc of 0x44, state_copy or state_defaults, then the object's properties in their places
-node_find                  0x01560050  thiscall  void(void *node, const void *class, void *list)  # ret 8; slot 24 of the nodes' vtables
-object_find                0x015614d0  thiscall  void(void *object, const void *class, void *list)  # ret 8; slot 24 of what is no node
-state_defaults             0x01578df0  custom    void *(void *state@eax)  # plain ret; a state with the engine's own fifteen
-list_put                   0x016a02f0  custom    void(void *list@esi, void *const *what)  # ret 4
-state_vtable               0x1d6b2f8  data      void *[]  # 0x1578ea3
-refobject_vtable           0x1d1f898  data      void *[]  # 0x1578e8b
-refobjects                 0x1ee19e8  data      int32_t  # 0x1578e86
-frustum_planes             0x01577050  custom    void(const float *transform@eax, const float *frustum@edi, float *planes@esi)  # plain ret; six planes: near, far, left, right, top, bottom; 0xf87850 the root
-bone_matrix                0x01666110  custom    void(float *out@ecx, const float *sizes@edx, const float *transform)  # plain ret, the caller takes its word back; three rows of four
-skin_bones_set             0x01664e50  stdcall   void(void *skin, void *mesh, bool sphere)  # ret 0xc; bone_matrix, sphere_moved and sphere_with for each bone
-mesh_primitive_count       0x01643d10  custom    uint32_t(const void *mesh@eax, uint32_t part@edi)  # plain ret
-mesh_primitives_in         unsupported  mesh_primitive_count does it
-shapes_mix                 0x01670650  custom    void(const void *work@ecx)  # plain ret; work: the streams (+0x0), which of them is written (+0x8, 16 bits), how many points (+0xc)
-mesh_draw_now              0x01641af0  thiscall  void(void *mesh, void *renderer)  # ret 4; slot 40 of the meshes' vtables (0x1d8e6d0)
-mesh_hand_over             0x0155c900  custom    void(void *mesh@eax, void *renderer)  # ret 4; its material and its effect, then the renderer's slot 110
-scene_entry_new            0x0154ddd0  thiscall  bool(void *visitor, uint32_t low, uint32_t high, void *const *of)  # ret 0xc; slot 0 of the visitor's vtable (0x1d68f00): scene_entries_visit
-scene_node_new             0x0154dff0  thiscall  void(void *scene, void *node, uint32_t low, uint32_t high)  # ret 0xc; slot 17; the node comes counted, and is let go here
-scene_list_grow            0x010f3600  custom    void(void *list@edi, void **where@eax, void *const *what)  # ret 4
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
-mesh_textures_find         0x01768e10  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_update of 0x1d9cf58 and 0x1d9d008
-mesh_textures_find_plain   0x017be840  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_update of 0x1da2328
-mesh_drawn                 0x01750dd0  thiscall  void(void *renderer, void *mesh)  # ret 4; +0x1b8 of the renderer's table
-batch_of_one               0x01ee1dec  data      void **  # 0x1750e08
-mesh_place_set             0x0176b470  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_place of most shaders
-renderer_place_set         0x0174f880  custom    void(void *place [edi], void *renderer [esi], uint32_t to_direct3d)  # ret 4
-scale_least                0x01da5d80  data      double  # 0x1761d94
-scale_most                 0x01da5d78  data      float  # 0x1761da4
-fog_depth_given            0x01ee19e7  data      uint8_t  # 0x17624c0
-fog_given_depth            0x01e65bb0  data      float  # 0x17624c9
-fog_given_colour           0x01e732a0  data      float []  # 0x17624ac
-fog_range_given            0x01ee1af8  data      uint8_t  # 0x177678f
-fog_given_near             0x01e65ba8  data      float  # 0x177679b
-fog_given_far              0x01e65bac  data      float  # 0x17767a5
-shadow_map_of              0x0157ce20  cdecl     void *(void *shadows, void *mesh, uint32_t which)  # shadows_map_of of what makes a light's shadows
-texture_clamps             0x01edb6d4  data      uint32_t [][2]  # 0x17705cd
-texture_filters            0x01edb680  data      uint32_t [][3]  # 0x17706d9
-texture_renderer           0x01ee1e64  data      void **  # 0x1770874
-shadow_makers              0x01ee1b14  data      void **  # 0x1571310
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
-# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
-sprite_corners             0x01387950  custom    void *(void *sprite [edx], float *first [edi], float *second [ecx], float *corners, float *strengths, float *ones, int size, const float *cells, const float *others, const float turn[4])  # 0x1387ff0 calls it for each sprite
-particles_step             0x017f8f30  cdecl     void(void *list, unsigned first, int count)  # 0x17ea370, and 0x17fa6a0 in a thread of its own
-particle_moved             0x017f3600  cdecl     void(void *particle, float time)  # 0x17f9314
-particle_shaped            0x017f5af0  cdecl     void(void *particle, void *emitter, float time)  # 0x17f9309
-particle_chance            0x01dc4020  data      uint32_t  # 0x17f9225
-particle_line              0x01dc406c  data      uint32_t  # 0x17f16a0
-whole_by_sse               0x01f0f9c0  data      uint32_t  # 0x1adba40
-emitter_step               0x017f8240  cdecl     void(void *emitter, float time)  # 0x17f93d0 and 0x17ebff0 call it for each emitter
-emitter_shaped             0x017f5520  cdecl     void(void *emitter, float time)  # 0x17f8372
-emitter_faded              0x017f3470  cdecl     void(void *emitter)  # 0x17f8316
-emitter_fades_from         unsupported  emitter_faded's own
-emitter_fades_to           unsupported  emitter_faded's own
-emitter_fades_with         unsupported  emitter_faded's own
-emitter_fades_by           unsupported  emitter_faded's own
-particles_weight           0x01dc4000  data      float[3]  # 0x17f8283
-emitters_fade              0x01dc401c  data      uint32_t  # 0x17f8309
-sprites_job                0x01387ff0  stdcall   void(void *job)  # ret 4
-emitters_step              0x017f93d0  cdecl     void(void *list, float time)  # 0x17ea370
-emitter_begun              0x017ebff0  cdecl     void(void *emitter)  # 0x17f9430
-bytes_compared             0x00f87870  custom    int(const void *bytes [edx], const void *others [ecx], unsigned n)  # the caller takes its word back
-steps_taken                0x013298e0  thiscall  int(void *group)  # the second method of each, in the list at +0xc
-particles_drawn            0x014764e0  custom    void(float *colours [ecx], void *emitter [edx], void *drawer, float *places, float *in_sheet)  # ret 12; 0x1477140 calls it
-sprites_step               0x013836c0  cdecl     void(void *sprites, float time)  # 0x13865d0 calls it
-sprites_moved_step         0x01383dc0  cdecl     void(void *records, float time)  # 0x13865d0 calls it
-effect_tracks              0x017ede40  cdecl     void(void *effect, float time)  # 0x17f42d0 calls it
-emitter_track              0x017f1f50  cdecl     void(void *track, float time)  # 0x17ede9c
-effect_track               0x017f1f20  cdecl     void(void *track, float time)  # 0x17edef8
-drawer_grows               0x01478ed0  thiscall  void(void *drawer, const float point[3])  # the fifth of the class at 0x1d5efb4
-drawer_turns               0x01478fd0  thiscall  int(void *drawer, const float *wide, const float *high, const float *axis)  # the eighth of the same
-root_table                 0x01ee1934  data      uint32_t *  # 0x111b06e; 128 roots of 1.x and 2.x, mantissas alone
-half_turn                  0x01e72994  data      float  # 0x14765a7
-import_rand                0x01c372f4  data      uint32_t  # 0x1476bc0; msvcr100's rand
-# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_constant_set                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 draw_states_set                      unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
@@ -2139,6 +1943,161 @@ cg_gl_set_parameter_pointer_at       unsupported  the native drawing is the Mac 
 cg_gl_set_texture_parameter_at       unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 cg_gl_setup_sampler_at               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
+sound_limiter              0x01a35ba0  thiscall  void(void *self, void *buffer)  # Wwise's PeakLimiter: ret 4; 0x1a36660 stores it for linked channels
+sound_limiter_each         0x01a35660  thiscall  void(void *self, void *buffer)  # the same for channels on their own, or a centre alone: 0x1a3679b
+sound_delay_swept          0x01a0ab70  thiscall  void(void *self, float *sound, unsigned samples, const float *sweep, float *line)  # Wwise's: ret 0x10; 0x1a0b390 sets it up; 0x1a0b437
+sound_shaper               0x01ac9dc0  cdecl     void(void *state, const float *in, float *out, unsigned samples)  # Wwise's: names/relaxed.list's level_shaper; 0x1aca000 gives its state
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
+delay_swap                 0x01a3c820  thiscall  void(void *line, float *samples, uint32_t count)  # Wwise's: ret 8; RoomVerb's process functions call it, 0x1a39d43
+flanger_delay              unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
+la_expf                    unsupported  Mac-only (the import of expf): sound_expander has its own
+mix_ramp                   0x01a8fa60  thiscall  void(const uint16_t *samples, const float *from, float *to, float loud, float step)  # Wwise's: ret 0x10; mix_stereo_ramp calls it for each channel
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+detection_angle            0x0149b960  cdecl     float(float y, float x)  # ret; atan2 by a polynomial; 0x105f420 and 0x147bb70 call it
+detection_between          0x0106c270  cdecl     float(float a, float b, float c, float d, float t)  # ret; 0x1060268, 0x1061f70
+detection_strength         0x01060160  custom    float(void *self@eax, int tone, const void *row)  # ret 8; 0x105ff5a
+detection_block            0x0105f420  stdcall   void(void *self, const void *sound, void *answer)  # ret 0xc; the Mac's 0x1002213b0; 0x105f000 calls it
+detection_sorted           0x010647a0  custom    void(float *first@edi, float *end)  # ret; std::sort; 0x105fed8
+detection_larger           unsupported  in line in detection_sorted
+sound_ring_read            0x0106b6d0  thiscall  int(void *ring, float *samples, int count)  # ret 8; 0x106b690, 0x1096280
+sound_ring_write           0x0106b590  thiscall  int(void *ring, const float *samples, int count)  # ret 8; 0x106b160
+detection_peak             0x010622d0  custom    void(void *self@ecx, int low@edx, void *out, int high)  # ret 8; {value, height, place}; 0x1060280, 0x1061f70, 0x1062a50, 0x1062e20
+detection_pitch            unsupported  0x1061f70: detection_peak and detection_between, which it calls, are native
+detection_marked           0x010630d0  custom    void(void *self@edi, void *answer)  # ret 4; 0x105f000
+detection_notes_left       0x01061cf0  stdcall   void(void *self, const void *answer)  # ret 8; 0x1061b40
+shared_text_find           0x0149b5d0  custom    const char *(void *table@eax, const char *text, uint32_t length)  # ret 8; 0x149b480
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+mesh_stream_find           0x010c7310  custom    uint8_t(void *mesh [eax], void *const *name, uint32_t number, uint32_t *stream, uint32_t *element)  # ret 0x10
+highway_gather             0x010b5260  thiscall  void(void *highway)  # slot 15 of its vtable
+camera_planes              0x01577050  custom    void(void *world [eax], float *planes [esi], const float *view [edi])
+highway_sort               0x010b4e40  thiscall  void(void *highway, uint32_t *const *meshes, int32_t first, int32_t last)  # ret 0xc
+timed_run                  0x010d0500  stdcall   void(void *timed, float time, void *fades, uint32_t which)  # ret 0x10
+timed_whole                0x01ee14a0  data      uint8_t  # 0x10d05d2
+timed_fade                 0x01da5c18  data      double  # 0x10d05f1
+two_refs_set               0x010b65b0  custom    void *(void **to [edi], void *const *from)  # ret 4
+keyed_ref                  0x010c1ed0  custom    void *(uint32_t key [eax], void *owner [edx])
+line_drawn                 0x01093e00  custom    void(void *line)  # ret 4; 0x1093940 and 0x1095fc0 call it
+mesh_stream_open           0x01643e70  custom    void *(void *mesh [eax], uint32_t number [edx], void *opened, void *name, uint32_t kind, uint32_t how)  # ret 16; 0x1093e98
+name_position              0x01f04dfc  data      char *  # 0x1093e8d
+name_index                 unsupported  not looked for: the one the Mac game's skins are counted by
+named_next                 0x0175b370  custom    void(uint32_t *name [edx], void *map, uint32_t *walk, uint32_t *ref)  # ret 12; 0x156a820 and seven more walk a map with it
+beam_step                  0x010b7a40  custom    void(float *eye [eax], void *beam, float time, float since, float part, float run, float *colour, float *loud)  # ret 28; 0x10b9270 calls it for each
+beam_turn                  0x01e709bc  data      float  # two pi; 0x10b7c23
+beam_turn_from             0x01e709b8  data      float  # half of pi; 0x10b7c2d
+beams_white                0x01ee0595  data      uint8_t  # 0x10b7ce0
+beams_mixed                0x01ee0596  data      uint8_t  # 0x10b7e3c
+beams_mix                  0x01ee059c  data      float[3]  # 0x10b7f1c
+highway_sphere_out         0x010affd0  thiscall  uint8_t(void *highway, void *object)  # ret 4
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_property_find       0x014cc150  custom    void *(void *class_@ecx, uint32_t name@esi)  # a map's find; called from 0x14c1380
+entity_property_of_type    0x014c1380  thiscall  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # ret 0xc; called from 0x14c1850
+entity_property_value      0x014c1c10  custom    void *(void *entity, void *what@edx)  # ret 4; called from 0x14c18a5
+entity_property_current    0x014c1b50  custom    void *(void *entity, void *what@eax)  # ret 4; called from 0x14c1249
+entity_property_put        0x014c18f0  custom    unsigned(const void *value, void *entity@esi, uint32_t name@edi, uint32_t type@ecx)  # ret 4; called from 0x132f4c5
+entity_property_set        0x014c1850  custom    unsigned(uint32_t name, const void *value, void *entity@edi, uint32_t type@ecx)  # ret 8; 101 calls
+entity_property_set_two    0x014c1960  custom    unsigned(uint32_t name, const void *a, const void *b, void *entity@edi, uint32_t type@ecx)  # ret 0xc; 31 calls
+entity_property_get        0x014c11d0  custom    unsigned(void *out, uint32_t name@eax, void *entity@edi)  # ret 4; 23 calls
+numbered_place             0x01082e30  custom    void *(void *map@edx, const uint32_t *number@esi)  # a map's operator[]; called from 0x14c1cc7
+by_object_place            0x013a7e70  custom    void *(void *head [eax], void **object)  # ret 4; 0x10c5920 and three more
+named_find                 0x014f0120  stdcall   void *(void *map, const void *name)  # a map's find by a string; ret 8; called from 0x14c1bcc
+numbered_kept              0x01479c40  thiscall  void *(void *object, uint32_t number)  # a map's find; ret 4; 33 calls
+events_hand_out            0x0147f5e0  thiscall  void(void *events, void *event, const void *id, uint8_t other)  # ret 0xc; called from 0x14be3aa
+box_with_point             0x01478ed0  thiscall  void(void *particles, const float point[3])  # ret 4; called from 0x1475410
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+node_gathered              0x0155fbf0  thiscall  void(void *node, void *view)  # ret 4; slot 35 of the nodes' vtables: slot 35 of each child, unless the node is hidden
+node_drawn                 unsupported  not looked for: little of the game's time
+mesh_modifiers_step        unsupported  not looked for: little of the game's time
+mesh_tasks_go              unsupported  not looked for: mesh_modifiers_begin is called whole
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+node_draw                  0x0155fc40  thiscall  void(void *node)  # slot 36: slot 36 of each child, unless the node is hidden
+node_draw_sorted           0x0155fc90  thiscall  void(void *node, void *list)  # ret 4; slot 37: slot 37 of each child that isn't hidden
+scene_entries_visit        0x0153c480  custom    bool(void *visitor@edi, void *entries)  # ret 4; 0x154ddd0 is one of the visitors' slot 0
+object_property            0x01560ec0  custom    void *(void *object@eax, uint32_t kind)  # ret 4; slot 18 of each property of the list at +0xb8
+object_named_as            0x01559d10  custom    void *(const uint32_t *name@ecx, void *object@eax)  # plain ret; the pointers at +0x18 in the order of their names' addresses
+state_copy                 0x01578e80  custom    void *(void *state@edi, const void *from)  # ret 4; vtable 0x1d6b2f8, fifteen properties from +0x8
+state_end                  0x01578f40  stdcall   void(void *state)  # ret 4
+object_state               0x015612c0  stdcall   void **(const void *object, void **out, void *above, bool of_its_own)  # ret 0x10; efd_alloc of 0x44, state_copy or state_defaults, then the object's properties in their places
+node_find                  0x01560050  thiscall  void(void *node, const void *class, void *list)  # ret 8; slot 24 of the nodes' vtables
+object_find                0x015614d0  thiscall  void(void *object, const void *class, void *list)  # ret 8; slot 24 of what is no node
+state_defaults             0x01578df0  custom    void *(void *state@eax)  # plain ret; a state with the engine's own fifteen
+list_put                   0x016a02f0  custom    void(void *list@esi, void *const *what)  # ret 4
+state_vtable               0x1d6b2f8  data      void *[]  # 0x1578ea3
+refobject_vtable           0x1d1f898  data      void *[]  # 0x1578e8b
+refobjects                 0x1ee19e8  data      int32_t  # 0x1578e86
+frustum_planes             0x01577050  custom    void(const float *transform@eax, const float *frustum@edi, float *planes@esi)  # plain ret; six planes: near, far, left, right, top, bottom; 0xf87850 the root
+bone_matrix                0x01666110  custom    void(float *out@ecx, const float *sizes@edx, const float *transform)  # plain ret, the caller takes its word back; three rows of four
+skin_bones_set             0x01664e50  stdcall   void(void *skin, void *mesh, bool sphere)  # ret 0xc; bone_matrix, sphere_moved and sphere_with for each bone
+mesh_primitive_count       0x01643d10  custom    uint32_t(const void *mesh@eax, uint32_t part@edi)  # plain ret
+mesh_primitives_in         unsupported  mesh_primitive_count does it
+shapes_mix                 0x01670650  custom    void(const void *work@ecx)  # plain ret; work: the streams (+0x0), which of them is written (+0x8, 16 bits), how many points (+0xc)
+mesh_draw_now              0x01641af0  thiscall  void(void *mesh, void *renderer)  # ret 4; slot 40 of the meshes' vtables (0x1d8e6d0)
+mesh_hand_over             0x0155c900  custom    void(void *mesh@eax, void *renderer)  # ret 4; its material and its effect, then the renderer's slot 110
+scene_entry_new            0x0154ddd0  thiscall  bool(void *visitor, uint32_t low, uint32_t high, void *const *of)  # ret 0xc; slot 0 of the visitor's vtable (0x1d68f00): scene_entries_visit
+scene_node_new             0x0154dff0  thiscall  void(void *scene, void *node, uint32_t low, uint32_t high)  # ret 0xc; slot 17; the node comes counted, and is let go here
+scene_list_grow            0x010f3600  custom    void(void *list@edi, void **where@eax, void *const *what)  # ret 4
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+mesh_textures_find         0x01768e10  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_update of 0x1d9cf58 and 0x1d9d008
+mesh_textures_find_plain   0x017be840  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_update of 0x1da2328
+mesh_drawn                 0x01750dd0  thiscall  void(void *renderer, void *mesh)  # ret 4; +0x1b8 of the renderer's table
+batch_of_one               0x01ee1dec  data      void **  # 0x1750e08
+mesh_place_set             0x0176b470  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_place of most shaders
+renderer_place_set         0x0174f880  custom    void(void *place [edi], void *renderer [esi], uint32_t to_direct3d)  # ret 4
+scale_least                0x01da5d80  data      double  # 0x1761d94
+scale_most                 0x01da5d78  data      float  # 0x1761da4
+fog_depth_given            0x01ee19e7  data      uint8_t  # 0x17624c0
+fog_given_depth            0x01e65bb0  data      float  # 0x17624c9
+fog_given_colour           0x01e732a0  data      float []  # 0x17624ac
+fog_range_given            0x01ee1af8  data      uint8_t  # 0x177678f
+fog_given_near             0x01e65ba8  data      float  # 0x177679b
+fog_given_far              0x01e65bac  data      float  # 0x17767a5
+shadow_map_of              0x0157ce20  cdecl     void *(void *shadows, void *mesh, uint32_t which)  # shadows_map_of of what makes a light's shadows
+texture_clamps             0x01edb6d4  data      uint32_t [][2]  # 0x17705cd
+texture_filters            0x01edb680  data      uint32_t [][3]  # 0x17706d9
+texture_renderer           0x01ee1e64  data      void **  # 0x1770874
+shadow_makers              0x01ee1b14  data      void **  # 0x1571310
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
+sprite_corners             0x01387950  custom    void *(void *sprite [edx], float *first [edi], float *second [ecx], float *corners, float *strengths, float *ones, int size, const float *cells, const float *others, const float turn[4])  # 0x1387ff0 calls it for each sprite
+particles_step             0x017f8f30  cdecl     void(void *list, unsigned first, int count)  # 0x17ea370, and 0x17fa6a0 in a thread of its own
+particle_moved             0x017f3600  cdecl     void(void *particle, float time)  # 0x17f9314
+particle_shaped            0x017f5af0  cdecl     void(void *particle, void *emitter, float time)  # 0x17f9309
+particle_chance            0x01dc4020  data      uint32_t  # 0x17f9225
+particle_line              0x01dc406c  data      uint32_t  # 0x17f16a0
+whole_by_sse               0x01f0f9c0  data      uint32_t  # 0x1adba40
+emitter_step               0x017f8240  cdecl     void(void *emitter, float time)  # 0x17f93d0 and 0x17ebff0 call it for each emitter
+emitter_shaped             0x017f5520  cdecl     void(void *emitter, float time)  # 0x17f8372
+emitter_faded              0x017f3470  cdecl     void(void *emitter)  # 0x17f8316
+emitter_fades_from         unsupported  emitter_faded's own
+emitter_fades_to           unsupported  emitter_faded's own
+emitter_fades_with         unsupported  emitter_faded's own
+emitter_fades_by           unsupported  emitter_faded's own
+particles_weight           0x01dc4000  data      float[3]  # 0x17f8283
+emitters_fade              0x01dc401c  data      uint32_t  # 0x17f8309
+sprites_job                0x01387ff0  stdcall   void(void *job)  # ret 4
+emitters_step              0x017f93d0  cdecl     void(void *list, float time)  # 0x17ea370
+emitter_begun              0x017ebff0  cdecl     void(void *emitter)  # 0x17f9430
+bytes_compared             0x00f87870  custom    int(const void *bytes [edx], const void *others [ecx], unsigned n)  # the caller takes its word back
+steps_taken                0x013298e0  thiscall  int(void *group)  # the second method of each, in the list at +0xc
+particles_drawn            0x014764e0  custom    void(float *colours [ecx], void *emitter [edx], void *drawer, float *places, float *in_sheet)  # ret 12; 0x1477140 calls it
+sprites_step               0x013836c0  cdecl     void(void *sprites, float time)  # 0x13865d0 calls it
+sprites_moved_step         0x01383dc0  cdecl     void(void *records, float time)  # 0x13865d0 calls it
+effect_tracks              0x017ede40  cdecl     void(void *effect, float time)  # 0x17f42d0 calls it
+emitter_track              0x017f1f50  cdecl     void(void *track, float time)  # 0x17ede9c
+effect_track               0x017f1f20  cdecl     void(void *track, float time)  # 0x17edef8
+drawer_grows               0x01478ed0  thiscall  void(void *drawer, const float point[3])  # the fifth of the class at 0x1d5efb4
+drawer_turns               0x01478fd0  thiscall  int(void *drawer, const float *wide, const float *high, const float *axis)  # the eighth of the same
+root_table                 0x01ee1934  data      uint32_t *  # 0x111b06e; 128 roots of 1.x and 2.x, mantissas alone
+half_turn                  0x01e72994  data      float  # 0x14765a7
+import_rand                0x01c372f4  data      uint32_t  # 0x1476bc0; msvcr100's rand
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
 ak_sink_callback           0x01a76840  cdecl     int(const void *in, void *out, unsigned long frames, const void *time, unsigned long flags, void *sink)  # given to Pa_OpenStream at 0x1a7701b; its end wakes the engine's thread (0x1a823b0)
 ak_sink_needed             0x01a76980  thiscall  int(void *sink, uint32_t *pieces)  # ret 4; the sink's method +0x20, asked at 0x1a4585a
@@ -2146,6 +2105,44 @@ ak_render_piece            0x01a458b0  cdecl     void(void)  # 0x1a69ea4, in the
 guitar_source_fill         0x017c5220  thiscall  void(void *input, void *buffer)  # ret 4; what 0x17c4f20, the input's callback, left at +0x40
 ak_audio_mgr               0x1ed27a0  data      void *
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+note_judged                0x013674c0  custom    void(void *game@edx, bool hit@ecx, void *note)  # ret 4; hit in cl (0x13674f8); callers 0x136370b (hit), 0x1363725 (miss), 0x1363231 (on pausing)
+song_play_begin            0x01360960  thiscall  void(void *game)  # the vtables' +0xa0; 0xff4ae4, 0x136c958, 0xfedbb5
+song_play_end              0x01360a10  thiscall  void(void *game)  # +0xa8; 0xff4d5d, 0xfede40
+song_play_pause            0x01362710  thiscall  void(void *game)  # +0x70; 0x136d13a, 0xfee4e9
+song_play_resume           0x01362a70  thiscall  void(void *game)  # +0x74; 0x136d1da, 0xfee57a
+song_play_reset            0x01362510  thiscall  void(void *game)  # +0x84, every class's
+# --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c, the mods' rc_highway.h, rc_notes.h, rc_play.h): begin
+highway_spawn              0x013665f0  stdcall   void(void *game, float from, float to)  # ret 0xc; the same loop over the phrase iterations
+highway_make_note          0x00f8aff0  custom    void *(void *factory@esi, void *game, const void *note, float seconds)  # ret 0xc; 0x1366db3
+highway_make_chord         0x00f8b070  custom    void *(void *factory@esi, void *game, const void *note, const void *tpl, const void *chord_notes, int level, float seconds)  # ret 0x18; 0x1366f67; no index
+highway_place              0x01362d10  custom    void(void *game@edi, float time)  # ret 4; the four updates' calls, as the Mac's
+highway_place_note         0x013258b0  custom    void(void *note@ecx, void *game@eax, float time, float end)  # ret 8; its four calls are in highway_place
+highway_point              0x01033990  custom    void(const void *track, uint8_t fret@eax, float *out@edi, float at)  # ret 8; fret in al; the same arithmetic, the scale at 0x1e6f9ec
+highway_seconds            0x00fa01f0  custom    float(void *settings, int player@eax)  # ret 4; in st0; its cache at +0x10 and +0x14 is one for all
+note_is_hit                0x01363010  custom    bool(void *game@ecx, void *note)  # ret 4; in al; by the games' vtables alone, the Mac's slot
+level_save                 0x013333b0  stdcall   void(void *levels, int player, void *table, const void *arrangement)  # ret 0x10; 0xfba3d0
+level_save_phrases         0x00fba400  custom  void(void *learned@eax)  # 0xfb97b3, unless the profile has DDOverrideMax; plain ret
+song_stats_save            0x00fce530  stdcall  void(void *learned)  # ret 4; 0xfce4f5
+score_attack_save          0x00fd9af0  stdcall  void(void *scoring)  # ret 4; 0xfd8201
+level_core                 0x01334690  stdcall  void(void *levels, void *table, void *request)  # ret 0xc; 0x1334662, 0x133467a
+level_copy                 0x00fba0d0  stdcall  void(void *learned)  # ret 4; 0xfb9737, 0xfb9859, 0xfba252; its copy at +0x38
+chord_name_make            0x013223b0  custom   void(void *note, void *game, int name@ecx, float time, float end)  # ret 0x10; 0x131df5f, 0x1324073
+finger_marks_show          0x0110e370  custom   void(void *marks, int chord@eax, uint8_t on)  # ret 8; 0x110d95b, 0x110d973
+next_note_marks            0x01365240  stdcall  void(void *game, float time)  # ret 8; 0x136cd3d
+highway_fret_number        0x0131fec0  custom   int(void *note, void *game, uint8_t fret, float time, int style, uint8_t animate, int what@eax)  # ret 0x18; 0x131ef97
+hit_feedback               0x01373520  custom   void(void *feedback@esi, void *note)  # ret 4; 0x136374c
+gem_add                    0x013232e0  stdcall  void *(void *note, uint32_t name, uint8_t create=1)  # ret 8
+clip_fade_load             0x013a3100  thiscall void(void *fades, void *settings, void *origin)  # ret 8; 0x13686b2
+sng_song_load              0x010d9f80  custom   uint8_t(void *song, void *reader@eax, int version=0x4a, void *where@edi)  # ret 4; 0x10ea38b (edi = the request, with the arrangement's entry)
+highway_make_beat          0x00f8af60  custom    void *(void *factory@esi, void *game, const void *beat, int index, float seconds)  # ret 0x10; 0x1366bb6
+note_colour                0x01329cb0  thiscall  int(void *colour)  # the updater's own method; it applies what it has (0x1329af0), then works out the next
+lane_light                 0x01033fe0  custom    void(void *light@ecx, const void *anchor@eax, float time)  # ret 4; 0x1369188
+entity_set_alpha           0x0132e2f0  custom    void(void *entity@eax, float alpha)  # 0x1326151
+entity_set_visible         0x0132f400  custom    void(void *entity@eax, uint8_t on)  # the call in guitar_piece_on, 0x1116f69
+entity_set_float           0x0132e600  custom    void(void *entity@eax, const char *name, float value)  # 0x1326147, g_alphaFade
+# --- The note highway: end
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
 ak_block_frames            0x01e626e4  data      uint32_t  # written at 0x17c47f0: 128, or 256 with Win32UltraLowLatencyMode=0
 ak_block_ms                0x01ed298c  data      int32_t   # made at 0x1a564cc as the engine starts: 2 with 128 frames, 1 with 64, 0 with 32

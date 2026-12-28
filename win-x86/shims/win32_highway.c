@@ -134,7 +134,7 @@ void RC_FN(highway_gather)(rc_ctx *c) {
   const uint32_t view = (uint32_t)esp - 0x38;
   memcpy(RC32_H(view), RC32_H(camera + RC_OFF(camera_view)), 0x34);
   c->r[4] = view;
-  c->r[0] = camera + RC_OFF(object_world), c->r[6] = g + RC_OFF(gatherer_planes), c->r[7] = view;
+  c->r[0] = camera + RC_OFF(object_world), c->r[6] = g + RC_OFF(gatherer_picture_planes), c->r[7] = view;
   call(c, RC_ADDR(camera_planes), (uint32_t)c->r[1], 0, 0);
   c->r[6] = esi, c->r[7] = edi;
   uint32_t v = rd(g + RC_OFF(gatherer_view));

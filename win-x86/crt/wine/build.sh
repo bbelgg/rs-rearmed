@@ -1,7 +1,7 @@
 #!/bin/sh
 # lp-crt.tar.xz, from Wine's source: what make.sh runs in its container.
 #
-#   build.sh OUT      a folder; wine-11.0.tar.xz is downloaded into it when it isn't there
+#   build.sh OUT      a folder; wine-11.0.tar.xz is downloaded into it when it isn't there, or isn't that file
 #
 # 1. Wine's release, checked against its SHA-256, with wine-11.0-lp.patch, and the export lists cut to what is asked for
 #    (exports.py, *.names).
@@ -20,11 +20,18 @@ jobs=${JOBS:-2}
 export SOURCE_DATE_EPOCH=1768320000 LC_ALL=C TZ=UTC    # (the day of Wine's release)
 
 tarball=$out/wine-$version.tar.xz
-if [ ! -f "$tarball" ]; then    # (.part: a download that was cut off isn't taken for the file)
-    curl -fL --retry 3 -o "$tarball.part" https://dl.winehq.org/wine/source/$version/wine-$version.tar.xz
+url=https://dl.winehq.org/wine/source/$version/wine-$version.tar.xz
+# (a file that isn't the one expected is fetched again; .part: a download that was cut off isn't taken for the file)
+if [ ! -f "$tarball" ] || [ "$(sha256sum "$tarball" | cut -d' ' -f1)" != "$sha256" ]; then
+    curl -fL --retry 3 -o "$tarball.part" "$url"
+    got=$(sha256sum "$tarball.part" | cut -d' ' -f1)
+    if [ "$got" != "$sha256" ]; then
+        echo "lp-crt: $url is not the file expected (SHA-256 $got)" >&2
+        rm -f "$tarball.part"
+        exit 1
+    fi
     mv "$tarball.part" "$tarball"
 fi
-echo "$sha256  $tarball" | sha256sum -c -
 rm -rf "$out/work"
 mkdir -p "$out/work/build"
 cd "$out/work"

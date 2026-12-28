@@ -118,8 +118,6 @@ rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 
 // (a program without them runs on our own C runtime)
 extern rc32_module msvcr100_rc32_mod __attribute__((weak)), msvcp100_rc32_mod __attribute__((weak));
-void rs_feed_start(const char *home);  // overrides/mods/feed.c
-void rs_mods_rest(void);  // overrides/mods/mods_shared.c
 // The file of a DLL that the program has in it, and what the log calls the pair: win-x86/crt/wine/lp_crt.c's, linked in
 // with Wine's C runtime, to compare with. These answer in a program without it, whose translated pair is Microsoft's
 __attribute__((weak)) const unsigned char *lp_crt_file(const char *dll, size_t *n) { return 0; }
@@ -127,6 +125,8 @@ __attribute__((weak)) const char *lp_crt_name(void) { return "Microsoft's, trans
 rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
 // optional: without them the game's D3DX and Bink imports go to the seam's native ones (win32_d3dx.c, win32_bink.c)
 extern rc32_module d3dx9_42_rc32_mod __attribute__((weak)), d3dcompiler_42_rc32_mod __attribute__((weak));
+void rs_feed_start(const char *home);  // overrides/mods/feed.c
+void rs_mods_rest(void);  // overrides/mods/mods_shared.c
 extern rc32_module bink2w32_rc32_mod __attribute__((weak));
 
 static char exe_dir[PATH_MAX];

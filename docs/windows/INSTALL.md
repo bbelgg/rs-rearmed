@@ -212,8 +212,6 @@ as the first install; the release notes say when.
   Play.
 - It uses more CPU and memory than the Mac edition.
 - Two crashes have each been seen once.
-- On the Mac, the credits (**OPTIONS**, **CREDITS**) and one of lesson 8's videos can close the game. On Linux they
-  play.
 - The first time you play a Guitarcade game, and maybe some venues, the picture can stall for a moment.
 - After a macOS update, the game stutters until its shaders are compiled again. Click **Build & Install** again to do
   it before you play.

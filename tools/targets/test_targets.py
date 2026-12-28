@@ -14,8 +14,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check  # noqa: E402
-import mod_use  # noqa: E402
 import hot  # noqa: E402
+import mod_use  # noqa: E402
 import targets  # noqa: E402
 
 

@@ -442,7 +442,7 @@ The game links `D3DXCompileShader` but never calls it ([D3DX](#d3dx)).
 
 **Pairs.** A vertex shader's GLSL depends on the pixel shader it is linked with, so a program is a pair.
 
-- By their semantics, 103,012 pairs could happen: far too many to make. The game has used 119.
+- By their semantics, 103,012 pairs could happen: far too many to make. The game has used 143.
 - Every effect program seen is the vertex and pixel shader of one `.fxo`, or a `.vso` and `.pso` of one name. So all
   of those pairs are made (208).
 - For Scaleform's and the standard material's shaders, nothing in the files says which pairs. Those come from runs.
@@ -807,9 +807,8 @@ differ). It is for the fixes since 2012: the game has no such picture among its 
   dropping the host's frames between.
 - `LP_NATIVE_PNG=0` and `LP_NATIVE_JPEG=0` run the game's own, translated. There is no check of the two as the game
   runs, as a picture's file can be read once only. The test is `pictures_compare` ([TESTING.md](TESTING.md)).
-- The game's own JPEG reader stops the program on the Mac, and in 1.24.0 on Linux: the start of its Huffman decoder is a
-  function the translator couldn't read ([PLAN.md](details/PLAN.md#open-issues)). On Linux a JPEG can be read now, by
-  either library.
+- The game's own JPEG reader stopped the program in 1.24.0: the start of its Huffman decoder is a function the
+  translator couldn't read ([PLAN.md](details/PLAN.md#open-issues)). A JPEG can be read now, by either library.
 
 **The game's Lua stays its own**, translated, where the Mac game's is native. It is the same version. Its compiler has
 put pieces of the library's interface into 915 of the game's functions, so those work on Lua's state themselves
@@ -1089,6 +1088,8 @@ with two patches. The DLL is neither translated nor loaded.
   as the game gets them. The sound is the same too, but for one sample in 2,700, which is one off (of 32,768).
 - FFmpeg's patch was not that close. Blocks of a moving picture lost their smoothing, and the difference grew from
   frame to frame. `ffmpeg-bink2-exact.patch` has what was missing, found by comparing what the two decoders make.
+- The Mac game's library makes other pictures where a vector points outside the picture. `RSBinkAsDll`, which
+  `win32_bink.c` calls once, asks for the DLL's.
 - **The file** is read about a megabyte ahead, 64 KB at a time, while the player waits for a frame's time. That is on the
   game's own thread, where the DLL has one for it. So a disk that takes longer than a frame for a piece can hold a frame
   up. The system reads ahead of the player too, and no run has shown it.
@@ -1100,9 +1101,9 @@ with two patches. The DLL is neither translated nor loaded.
 **On the Mac, iPhone and iPad** the DLL from the game folder is rebased to `0x12000000` and translated as a fifth
 module. The native player is the same source, and hasn't been run there.
 
-**The translated DLL ends the game on two videos**: lesson 8's `ge_video_8i.bk2` and the credits. They are in an older
-form of Bink 2 (`KB2f`), and the translation of one of its jump tables lacks three of eleven cases
-([PLAN.md](PLAN.md#open-issues)).
+**The translated DLL ended the game on two videos** in 1.24.0: lesson 8's `ge_video_8i.bk2` and the credits. They are in
+an older form of Bink 2 (`KB2f`), and the translation of one of its jump tables lacked three of eleven cases. It has them
+now ([PLAN.md](details/PLAN.md#open-issues)).
 
 ## Steam
 

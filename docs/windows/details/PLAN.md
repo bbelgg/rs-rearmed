@@ -190,14 +190,11 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **The native Vorbis decoder and Kiss FFT on the Mac** (not released): `win32_vorbis.c` and `win32_kissfft.c` are in
   the Mac's build too, and run the game's own there. What is owed is in [the Mac plan](../../mac/details/PLAN.md).
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
-- **A JPEG picture would end the program**, except on Linux (native there, not released). The translator reads one word
-  too many of a jump table in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and leaves the
-  function out. Neither the game nor any of 2,242 custom songs has a JPEG, so nobody meets it.
-  - That word is one of those in `tools/targets/win-x86/false_relocs.map`, which only look like addresses. A build without
-    the dead code, as Linux's is, knows them, so it has the function, and it agrees with the native one. The Mac's will
-    have it with `RS_BUILD_ONLINE=0` (below).
-  - The table's own bound applied (`xlat/x86_32.py`: `_jt_resolve`) does it too. 53 other functions have such a table;
-    there the words too many only add cases that nothing reaches.
+- **A JPEG picture ended the program**, on every edition of 1.24.0. The translator read one word too many of a jump table
+  in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and left the function out. The table
+  now ends where its compare says (`xlat/x86_32.py`: `_jt_resolve`, not released), so the function is there with and
+  without the dead code. Neither the game nor any of 2,242 custom songs has a JPEG, so nobody has met it. On a Mac it
+  has not been tried.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each. The Mac edition takes 2.3 to
   3.3 ms an archive. Three things differ, none of them measured apart:
   - 2,100 of these archives are the Mac edition's, which a mod serves in this game's form as they are opened.
@@ -410,13 +407,11 @@ Being looked into, with no promise of if or when:
   their own (0x17bb150, 0x17be840). A light, a bone and a value worked out from two others still go through the engine's
   own functions, one by one. A whole song with `LP_NATIVE_DRAW=check` logged no difference on Linux; the game thread's
   time with `=1` and with `=0` is owed.
-- **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
-  already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
-  inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not
-  found yet; it is likely near `input_bind`, 0x1344640. The same fix takes the cables out here too, once these are
-  known:
-  - the function's address;
-  - its entry's layout: `input_list_entry`, `_index`, `_cable`, and the 32-bit string's.
+- **No Real Tone Cable in the device list of Microphone and Direct Connect** (not released), as in the Mac game since
+  1.24.0. This game's list is 0x1344300, found by the ten inputs it goes through (0x1f0c2d8) and the two questions it
+  asks each. The built-in fix is the Mac's, now for either width of a pointer. Seen on Linux on 2026-12-28 with two
+  made-up cables and two microphones: the lists of both modes had the microphones alone, and the one chosen was the one
+  used, with `[rs-mods] input list: 2 Real Tone Cables left out` in the log.
 - **The CRT's native strings, numbers and calendar on Apple's systems** (not released). They are on by default on Linux,
   and off on the Mac, iPhone and iPad, where nobody has run them yet ([DESIGN.md](../DESIGN.md#libraries)). What is
   owed there: `crt_probe` (it must say `0 functions with differences`), a run through the menus and a song with
@@ -617,8 +612,6 @@ Being looked into, with no promise of if or when:
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. The switch,
   `RS_AUDIO_INPUT_LEAN`, is for the game's own buffer of the guitar here (`win32_lastmoment.c`; a trial).
-- **HDR**, as Learn & Play has it on Linux (`RS_HDR`, not released). On a Mac it would come with the Mac game's, in the
-  shared Metal renderer ([Mac plan](../../mac/details/PLAN.md#next-work)).
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them. Their rows
   take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game starts.
   It would need what the Mac's presenter does (`rsp_live_switch`): the layer set again by the next present after a

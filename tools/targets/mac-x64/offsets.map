@@ -557,9 +557,9 @@ colours_rgb                        0x690       # 0x1006eacc0
 colours_packed                     0x1110      # 0x1006ead17
 song_part_player                   0xc         # 0x100262719
 song_part_time                     0x4dc       # 0x10041d6b8, 0x10041e021
-part_camera_id                     0x8         # 0x10041d1c2 (its maker 0x10041cfe0)
 song_part_ahead                    0x51c       # 0x100433f0f: (1 - speed / 100) * -0.08; added with +0x518 to the highway's time alone (0x10043878e, 0x10043bb7c)
 song_part_lag                      0x518       # 0x1004333e4 (VisualLagCalibration / 1000)
+part_camera_id                     0x8         # 0x10041d1c2 (its maker 0x10041cfe0)
 song_part_tick_slot                0x26        # 0x100433e90 in the vtables 0x101800730 (its own class's), 0x101800980 (Learn a Song's), 0x101808448 (Score Attack's), 0x1017fef30 (a lesson's); it asks the song's player for the time +0x4dc, which has it from GetSourcePlayPosition (0x100246210)
 guitar_entry_state                 0x20        # 0x1001a9d14
 guitar_state_stage                 0x28        # 0x1001a81f9
@@ -715,19 +715,6 @@ gatherer_view                  0x48    # 0x10088a3cc
 gatherer_list                  0xf8    # 0x10088a3ae: the places, how many are used (+8), how many there are, how many more to make
 object_class_slot              0x3     # 0x10088a272
 object_gathered_slot           0x24    # 0x10088a3c5
-property_kind_slot             0x13    # 0x100e3b1e2
-object_drawn_slot              0x25    # 0x100e88d5a
-gatherer_planes                0xa8    # 0x10088a2f9, 0x10088a34d
-mesh_modifiers                 0x190   # 0x100f21213
-mesh_modifiers_on              0x1e1   # 0x100f21200
-modifier_submits               0x20    # 0x100f21367
-modifier_completes             0x30    # 0x100f21229
-modifier_submit_slot           0x19    # 0x100f213a2
-modifier_complete_slot         0x1a    # 0x100f2125e
-update_tasks                   0x10    # 0x100f212f4
-update_modifiers               0x1d    # 0x100f21306
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 crowd_sprites                  0x28108 # 0x1000be283
 sprite_size                    0x30    # 0x1000be28e
 sprite_far                     0x0     # 0x1000be38b
@@ -754,20 +741,6 @@ requests                       0x28    # 0x100a3bb01
 request_answered               0x4     # 0x100a3bb2d
 steam_request_known_slot       unsupported  not looked for: those native loops are Learn & Play's
 steam_request_answer_slot      unsupported  not looked for: those native loops are Learn & Play's
-tree_value                     0x28    # 0x1011ef8aa
-crowd_shown                    0x14    # 0x1000be251
-streams_format                 0x8     # 0x100f16a04
-streams_meanings               0x18    # 0x100f16a16
-format_count                   0x4c    # 0x100f16a08
-numbered_tree                  0x60    # 0x1011ef85f
-made_tree                      0x10    # 0x1011cac45
-thing_number                   0x78    # 0x1011cac42
-followers_tree                 0x78    # 0x101171974
-followed_sphere                0x50    # 0x1011719ef
-follower_centre                0x4     # 0x1011719fd
-follower_radius                0x14    # 0x101171a33
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_end                        0x4     # 0x10010c15f
 dsp_lags                       0x8     # 0x10010bda1
 dsp_sound_count                0x20    # 0x10010bc0a
@@ -808,52 +781,6 @@ efd_pool_used                    0x8     # 0x1012e1957
 efd_pool_block                   0x18    # 0x1012e1953
 efd_pool_lock                    0x58    # 0x1012e1921
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
-# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
-judged_note_chart                  0x38        # 0x10040b5e4
-judged_note_hit_time               0xf8        # as Learn & Play's, by the match of the two loops
-sng_note_fret                      0x11        # 0x100438cc5's log
-sng_note_iteration                 0x20        # 0x100438cde
-# --- What a song does and how it is played: end
-# --- The note highway (built in: overrides/mods/highway.c): begin
-song_game_live                     0x548       # 0x10043e1c0
-song_game_levels                   0x98        # 0x10043d4d0's loop
-level_table_rows                   0x30        # 0x10043d4d0's loop
-level_row_size                     0x40        # 0x10043d4d0's shift by 6
-level_row_level                    0x4         # 0x10043d4d0's loop
-learned_game                       0x10        # 0x10023e750
-finger_marks_game                  0xa0        # 0x100197310's first call
-gem_off                            0x0         # 0x100016d30 passes over one with it
-sng_load_entry                     unsupported        # rcx is the entry's file name already (0x10020786d)
-song_entry_file                    0x38        # 0x1002077d0
-song_entry_id                      0x27c       # 0x100202e20's comparison
-live_note_time                     0x50        # 0x10000d890
-sng_song_phrases                   0x88        # 0x1001eb520
-sng_song_iterations                0xa0        # 0x10043d4d0's loop
-sng_phrase_size                    0x2c        # 0x1001eb520
-sng_phrase_most                    0x4         # the file's layout
-sng_iteration_size                 0x18        # 0x10043d4d0's loop
-sng_iteration_phrase               0x0         # the file's layout
-sng_iteration_time                 0x4         # 0x10043d4d0's loop
-live_note_chord                    0x6a        # 0x10000d890
-live_note_beat                     0x6e        # 0x10000c160
-live_note_early                    0xcc        # 0x10000d890
-live_note_late                     0xc8        # 0x10000d890
-live_note_from                     0xd0        # 0x10000d890
-live_note_to                       0xd4        # 0x10000d890
-live_note_test_from                0xd8        # 0x10000d890
-live_note_test_to                  0xdc        # 0x10000d890
-live_note_missed_at                0xe4        # 0x10000d890
-live_note_gems                     0x1c0       # 0x100016d30
-gem_string                         0xc         # 0x100016d30
-gem_entity                         0x80        # 0x10040953c
-note_colour_note                   0x18        # 0x100409778
-note_colour_state                  0x20        # 0x100409840
-note_colour_rgb                    0x28        # 0x1004095e7
-note_colour_by_row                 0x38        # 0x10040954e
-note_colour_row                    0x3c        # compared in 0x100409730, given to the gem in 0x100409510
-note_colour_string                 0x40        # 0x100409798
-gem_fades_by_name                  0x39        # 0x10001743d
-# --- The note highway: end
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
 draw_sphere                      unsupported  not looked for: the native drawing is Learn & Play's
 draw_effects                     unsupported  not looked for: the native drawing is Learn & Play's
@@ -926,7 +853,7 @@ renderer_states                  unsupported  not looked for: the native drawing
 renderer_textures                unsupported  not looked for: the native drawing is Learn & Play's
 renderer_lights                  unsupported  not looked for: the native drawing is Learn & Play's
 renderer_place                   0x538   # 0x10110c5b4
-renderer_view                    unsupported  not looked for: the native drawing is Learn & Play's
+renderer_draw_view                 unsupported  not looked for: the native drawing is Learn & Play's
 renderer_projection              unsupported  not looked for: the native drawing is Learn & Play's
 states_blends                    unsupported  not looked for: the native drawing is Learn & Play's
 states_alpha_tests               unsupported  not looked for: the native drawing is Learn & Play's
@@ -1060,179 +987,6 @@ shader_after_pass_slot           unsupported  not looked for: the native drawing
 shader_next_pass_slot            unsupported  not looked for: the native drawing is Learn & Play's
 shader_after_mesh_slot           unsupported  not looked for: the native drawing is Learn & Play's
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
-shared_text_lock                 0x3018  # 0x1012e4148
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
-stream_elements_used             unsupported  not looked for: mesh_stream_of has its own names
-stream_ref_names                 unsupported  not looked for: mesh_stream_of has its own names
-gatherer_camera                  0x40    # 0x10088a19e
-gatherer_roots                   0x58    # 0x10088a20b
-gatherer_picture_planes          0x78    # 0x10088a1ed; each plane at +8, 0x14 apart
-camera_view                      0x168   # 0x10088a1d7: camera_frustum
-view_begin_slot                  6       # +0x30 (0x10088a208)
-view_end_slot                    7       # +0x38 (0x10088a243)
-highway_depths                   0x118   # 0x100889ec9
-timed_wait                       0xc4    # 0x1004a1412
-timed_ready                      0xc8    # 0x1004a1566
-timed_rows                       0x28    # 0x1004a1787
-timed_begin                      0x8     # 0x1004a17f5
-timed_end                        0xc     # 0x1004a17fb
-timed_fade_at                    0x28    # 0x1004a1730
-timed_run_slot                   5       # +0x28 (0x1004a1813)
-stream_close_slot                0x1f    # +0xf8 (0x1003a5d99)
-stream_data_each_slot            0x13    # +0x98 (0x1003a5bee), of the stream itself
-keyed_root                       0x20    # 0x100413efd
-keyed_less                       0x10    # 0x100413f34
-keyed_more                       0x18    # 0x100413f29
-keyed_key                        0x20    # 0x100413f20
-keyed_refs                       0x28    # 0x100413f6b
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-gatherer_planes                  unsupported  not looked for: the native highway is Learn & Play's
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
-entity_class                     0xb0    # 0x1011c9a8e
-entity_values_map                0x10    # 0x1011c93f6
-entity_state                     0x140   # 0x1011c943f
-entity_properties_map            0x60    # 0x1011c9aa1, of the class
-entity_property_type             0x70    # 0x1011c9abf
-entity_property_name             0x78    # 0x1011c93f3
-entity_property_flags            0x7c    # 0x1011cabc6
-entity_property_start            0x88    # 0x1011c94ae
-entity_value_set_slot            3       # +0x18 (0x1011cac00)
-entity_value_set_two_slot        5       # +0x28 (0x1011caef3)
-entity_property_changed_slot     10      # +0x50 (0x1011cac18)
-entity_value_get_slot            8       # +0x40 (0x1011c936d)
-numbered_kept_map                0xa8    # 0x1012fd5a4, its root
-events_busy                      0x198   # 0x1012f1362
-events_late                      0x19e   # 0x1012f136f
-events_by_id                     0x1a0   # 0x1012f1578
-events_by_other_id               0x1d0   # 0x1012f1571
-events_by_kind                   0x200   # 0x1012f1620
-events_catch_up_slot             34      # +0x110 (0x1012f137f)
-event_kind_slot                  7       # +0x38 (0x1012f1609)
-event_handle_slot                2       # +0x10 (0x1012f16c7)
-box_least                        0x34    # 0x100a63108, of what draws the particles
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
-object_draw_slot               unsupported  not looked for: the native scene is Learn & Play's
-object_draw_sorted_slot          0x26    # 0x100e88dcc
-mesh_modifiers                 unsupported  not looked for: the native scene is Learn & Play's
-mesh_modifiers_running         unsupported  not looked for: the native scene is Learn & Play's
-modifier_begin_steps           unsupported  not looked for: the native scene is Learn & Play's
-modifier_begin_count           unsupported  not looked for: the native scene is Learn & Play's
-modifier_end_steps             unsupported  not looked for: the native scene is Learn & Play's
-modifier_end_count             unsupported  not looked for: the native scene is Learn & Play's
-modifier_end_slot              unsupported  not looked for: the native scene is Learn & Play's
-scene_entries                  unsupported  not looked for: the native scene is Learn & Play's
-scene_entries_end              unsupported  not looked for: the native scene is Learn & Play's
-scene_entries_used             unsupported  not looked for: the native scene is Learn & Play's
-scene_entries_more             unsupported  not looked for: the native scene is Learn & Play's
-scene_entries_more_end         unsupported  not looked for: the native scene is Learn & Play's
-scene_entry_key                unsupported  not looked for: the native scene is Learn & Play's
-scene_entry_of                 unsupported  not looked for: the native scene is Learn & Play's
-scene_entry_on                 unsupported  not looked for: the native scene is Learn & Play's
-scene_entry_number             unsupported  not looked for: the native scene is Learn & Play's
-property_kind_slot             unsupported  not looked for: the native scene is Learn & Play's
-state_properties                 0x10    # 0x100e9f630
-object_find_slot                 0x19    # 0x100e89171
-object_properties_count          0x100   # 0x100e3bb47
-skin_bones                       0x50    # 0x100f1a1aa
-skin_bones_used                  0x5c    # 0x100f1a12a
-skin_bone_sizes                  0x430   # 0x100f1a298
-skin_moved                       0x4cd   # 0x100f1a13b
-bone_sizes                       0x148   # 0x100f24754
-mesh_bones                       0x1c8   # 0x100f1a149
-mesh_primitives_known            0x1e8   # 0x100f1a75e
-stream_can_lock_slot             0x1c    # 0x100f12d00
-stream_lock_slot                 0x1e    # 0x100f12d0d
-stream_unlock_slot               0x1f    # 0x100f1a732
-stream_locked                    0x62    # 0x100f1a724
-work_streams                     0x0     # 0x100f92036
-work_written                     0xc     # 0x100f92032
-work_count                       0x10    # 0x100f92046
-work_stream_size                 0x18    # 0x100f92039
-entry_visitor_scene              0x8     # 0x101174857
-scene_numbers_known              0x48    # 0x101174864
-scene_records                    unsupported  followers_tree is it
-scene_changed_list               unsupported  sphere_followed leaves it to the game's own
-scene_has_changed                unsupported  sphere_followed leaves it to the game's own
-tree_root                      unsupported  not looked for: the native scene is Learn & Play's
-tree_less                      unsupported  not looked for: the native scene is Learn & Play's
-tree_more                      unsupported  not looked for: the native scene is Learn & Play's
-tree_number                    unsupported  not looked for: the native scene is Learn & Play's
-tree_value                     unsupported  not looked for: the native scene is Learn & Play's
-record_radius                    unsupported  follower_radius is it
-record_node                      unsupported  sphere_followed leaves it to the game's own
-scene_node_new_slot              0x12    # 0x101174934
-list_item_new_slot               2       # +0x10 (0x100e3be54)
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
-props_textures                   unsupported  not looked for: the native drawing is Learn & Play's
-textures_list                    unsupported  not looked for: the native drawing is Learn & Play's
-textures_count                   unsupported  not looked for: the native drawing is Learn & Play's
-textures_more                    unsupported  not looked for: the native drawing is Learn & Play's
-more_list                        unsupported  not looked for: the native drawing is Learn & Play's
-more_count                       unsupported  not looked for: the native drawing is Learn & Play's
-use_flags                        unsupported  not looked for: the native drawing is Learn & Play's
-use_sharp                        unsupported  not looked for: the native drawing is Learn & Play's
-use_texture                      unsupported  not looked for: the native drawing is Learn & Play's
-stage_which                      unsupported  not looked for: the native drawing is Learn & Play's
-stage_light                      unsupported  not looked for: the native drawing is Learn & Play's
-map_stage_count                  unsupported  not looked for: the native drawing is Learn & Play's
-map_stage_own_count              unsupported  not looked for: the native drawing is Learn & Play's
-map_sampler_count                unsupported  not looked for: the native drawing is Learn & Play's
-map_sampler_own_count            unsupported  not looked for: the native drawing is Learn & Play's
-map_sampler_saved_count          unsupported  not looked for: the native drawing is Learn & Play's
-map_has_sampler_saved            unsupported  not looked for: the native drawing is Learn & Play's
-lights_list                      unsupported  not looked for: the native drawing is Learn & Play's
-lights_cast                      unsupported  not looked for: the native drawing is Learn & Play's
-lights_shadows_cast              unsupported  not looked for: the native drawing is Learn & Play's
-lights_around                    unsupported  not looked for: the native drawing is Learn & Play's
-lights_fog                       unsupported  not looked for: the native drawing is Learn & Play's
-light_on                         unsupported  not looked for: the native drawing is Learn & Play's
-light_kind                       unsupported  not looked for: the native drawing is Learn & Play's
-light_shadows                    unsupported  not looked for: the native drawing is Learn & Play's
-shadows_map_of                   unsupported  not looked for: the native drawing is Learn & Play's
-shadows_map                      unsupported  not looked for: the native drawing is Learn & Play's
-cast_texture                     unsupported  not looked for: the native drawing is Learn & Play's
-cast_filter                      unsupported  not looked for: the native drawing is Learn & Play's
-cast_clamp                       unsupported  not looked for: the native drawing is Learn & Play's
-cast_sharp                       unsupported  not looked for: the native drawing is Learn & Play's
-makers_list                      unsupported  not looked for: the native drawing is Learn & Play's
-makers_now                       unsupported  not looked for: the native drawing is Learn & Play's
-maker_noise                      unsupported  not looked for: the native drawing is Learn & Play's
-pair_made                        unsupported  not looked for: the native drawing is Learn & Play's
-pair_first                       unsupported  not looked for: the native drawing is Learn & Play's
-pair_second                      unsupported  not looked for: the native drawing is Learn & Play's
-renderer_sharpest                unsupported  not looked for: the native drawing is Learn & Play's
-renderer_device                  unsupported  not looked for: the native drawing is Learn & Play's
-renderer_directions              unsupported  not looked for: the native drawing is Learn & Play's
-renderer_directions_here         unsupported  not looked for: the native drawing is Learn & Play's
-states_blend_none                unsupported  not looked for: the native drawing is Learn & Play's
-states_normals_long              unsupported  not looked for: the native drawing is Learn & Play's
-mesh_material_maker              0x10    # 0x10110b225
-mesh_material_asked              0x50    # 0x100e81b67
-mesh_materials_change            0x14c   # 0x100e81b75
-renderer_still                   unsupported  not looked for: the native drawing is Learn & Play's
-batch_room                       0xc     # 0x10110ce09
-renderer_batch                   0x700   # 0x10110cdf6
-mesh_material_shader             0x8     # 0x100e81d0b
-pass_programs                    0x70    # 0x1011076ad
-pass_constants                   0x40    # 0x1011076b6
-shader_batch_slot                0x1c    # 0x100eb2177
-renderer_camera                  unsupported  not looked for: the native drawing is Learn & Play's
-values_camera                    unsupported  not looked for: the native drawing is Learn & Play's
-camera_near                      unsupported  not looked for: the native drawing is Learn & Play's
-camera_far                       unsupported  not looked for: the native drawing is Learn & Play's
-camera_most                      unsupported  not looked for: the native drawing is Learn & Play's
-fog_depth                        unsupported  not looked for: the native drawing is Learn & Play's
-fog_colour                       unsupported  not looked for: the native drawing is Learn & Play's
-use_colour                       unsupported  not looked for: the native drawing is Learn & Play's
-props_row                        unsupported  not looked for: the native drawing is Learn & Play's
-row_there                        unsupported  not looked for: the native drawing is Learn & Play's
-texture_settled                  unsupported  not looked for: the native drawing is Learn & Play's
-shader_passes_listed             unsupported  not looked for: the native drawing is Learn & Play's
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_program_kind                  0xc  # a Cg program: u32, 0 a vertex program
 draw_program_handle                0x28  # a Cg program: Cg's handle
@@ -1354,6 +1108,202 @@ draw_thing_owner                   0x38  # a thing of those lists: whose it is
 draw_thing_flags                   0x70  # a thing of those lists: u8, 1: on
 draw_owner_id                      0xa0  # whose it is: the first word that is given with the question
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+shared_text_lock                 0x3018  # 0x1012e4148
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+stream_elements_used             unsupported  not looked for: mesh_stream_of has its own names
+stream_ref_names                 unsupported  not looked for: mesh_stream_of has its own names
+gatherer_camera                  0x40    # 0x10088a19e
+gatherer_roots                   0x58    # 0x10088a20b
+gatherer_picture_planes          0x78    # 0x10088a1ed; each plane at +8, 0x14 apart
+camera_view                      0x168   # 0x10088a1d7: camera_frustum
+view_begin_slot                  6       # +0x30 (0x10088a208)
+view_end_slot                    7       # +0x38 (0x10088a243)
+highway_depths                   0x118   # 0x100889ec9
+timed_wait                       0xc4    # 0x1004a1412
+timed_ready                      0xc8    # 0x1004a1566
+timed_rows                       0x28    # 0x1004a1787
+timed_begin                      0x8     # 0x1004a17f5
+timed_end                        0xc     # 0x1004a17fb
+timed_fade_at                    0x28    # 0x1004a1730
+timed_run_slot                   5       # +0x28 (0x1004a1813)
+stream_close_slot                0x1f    # +0xf8 (0x1003a5d99)
+stream_data_each_slot            0x13    # +0x98 (0x1003a5bee), of the stream itself
+keyed_root                       0x20    # 0x100413efd
+keyed_less                       0x10    # 0x100413f34
+keyed_more                       0x18    # 0x100413f29
+keyed_key                        0x20    # 0x100413f20
+keyed_refs                       0x28    # 0x100413f6b
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_class                     0xb0    # 0x1011c9a8e
+entity_values_map                0x10    # 0x1011c93f6
+entity_state                     0x140   # 0x1011c943f
+entity_properties_map            0x60    # 0x1011c9aa1, of the class
+entity_property_type             0x70    # 0x1011c9abf
+entity_property_name             0x78    # 0x1011c93f3
+entity_property_flags            0x7c    # 0x1011cabc6
+entity_property_start            0x88    # 0x1011c94ae
+entity_value_set_slot            3       # +0x18 (0x1011cac00)
+entity_value_set_two_slot        5       # +0x28 (0x1011caef3)
+entity_property_changed_slot     10      # +0x50 (0x1011cac18)
+entity_value_get_slot            8       # +0x40 (0x1011c936d)
+numbered_kept_map                0xa8    # 0x1012fd5a4, its root
+events_busy                      0x198   # 0x1012f1362
+events_late                      0x19e   # 0x1012f136f
+events_by_id                     0x1a0   # 0x1012f1578
+events_by_other_id               0x1d0   # 0x1012f1571
+events_by_kind                   0x200   # 0x1012f1620
+events_catch_up_slot             34      # +0x110 (0x1012f137f)
+event_kind_slot                  7       # +0x38 (0x1012f1609)
+event_handle_slot                2       # +0x10 (0x1012f16c7)
+box_least                        0x34    # 0x100a63108, of what draws the particles
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+object_draw_slot               unsupported  not looked for: the native scene is Learn & Play's
+object_draw_sorted_slot          0x26    # 0x100e88dcc
+mesh_modifiers                 0x190   # 0x100f21213
+mesh_modifiers_on              0x1e1   # 0x100f21200
+modifier_submits               0x20    # 0x100f21367
+modifier_completes             0x30    # 0x100f21229
+modifier_submit_slot           0x19    # 0x100f213a2
+modifier_complete_slot         0x1a    # 0x100f2125e
+update_tasks                   0x10    # 0x100f212f4
+update_modifiers               0x1d    # 0x100f21306
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+mesh_modifiers_running         unsupported  not looked for: the native scene is Learn & Play's
+modifier_begin_steps           unsupported  not looked for: the native scene is Learn & Play's
+modifier_begin_count           unsupported  not looked for: the native scene is Learn & Play's
+modifier_end_steps             unsupported  not looked for: the native scene is Learn & Play's
+modifier_end_count             unsupported  not looked for: the native scene is Learn & Play's
+modifier_end_slot              unsupported  not looked for: the native scene is Learn & Play's
+scene_entries                  unsupported  not looked for: the native scene is Learn & Play's
+scene_entries_end              unsupported  not looked for: the native scene is Learn & Play's
+scene_entries_used             unsupported  not looked for: the native scene is Learn & Play's
+scene_entries_more             unsupported  not looked for: the native scene is Learn & Play's
+scene_entries_more_end         unsupported  not looked for: the native scene is Learn & Play's
+scene_entry_key                unsupported  not looked for: the native scene is Learn & Play's
+scene_entry_of                 unsupported  not looked for: the native scene is Learn & Play's
+scene_entry_on                 unsupported  not looked for: the native scene is Learn & Play's
+scene_entry_number             unsupported  not looked for: the native scene is Learn & Play's
+property_kind_slot             0x13    # 0x100e3b1e2
+object_drawn_slot              0x25    # 0x100e88d5a
+gatherer_planes                0xa8    # 0x10088a2f9, 0x10088a34d
+state_properties                 0x10    # 0x100e9f630
+object_find_slot                 0x19    # 0x100e89171
+object_properties_count          0x100   # 0x100e3bb47
+skin_bones                       0x50    # 0x100f1a1aa
+skin_bones_used                  0x5c    # 0x100f1a12a
+skin_bone_sizes                  0x430   # 0x100f1a298
+skin_moved                       0x4cd   # 0x100f1a13b
+bone_sizes                       0x148   # 0x100f24754
+mesh_bones                       0x1c8   # 0x100f1a149
+mesh_primitives_known            0x1e8   # 0x100f1a75e
+stream_can_lock_slot             0x1c    # 0x100f12d00
+stream_lock_slot                 0x1e    # 0x100f12d0d
+stream_unlock_slot               0x1f    # 0x100f1a732
+stream_locked                    0x62    # 0x100f1a724
+work_streams                     0x0     # 0x100f92036
+work_written                     0xc     # 0x100f92032
+work_count                       0x10    # 0x100f92046
+work_stream_size                 0x18    # 0x100f92039
+entry_visitor_scene              0x8     # 0x101174857
+scene_numbers_known              0x48    # 0x101174864
+scene_records                    unsupported  followers_tree is it
+scene_changed_list               unsupported  sphere_followed leaves it to the game's own
+scene_has_changed                unsupported  sphere_followed leaves it to the game's own
+tree_root                      unsupported  not looked for: the native scene is Learn & Play's
+tree_less                      unsupported  not looked for: the native scene is Learn & Play's
+tree_more                      unsupported  not looked for: the native scene is Learn & Play's
+tree_number                    unsupported  not looked for: the native scene is Learn & Play's
+tree_value                     0x28    # 0x1011ef8aa
+crowd_shown                    0x14    # 0x1000be251
+streams_format                 0x8     # 0x100f16a04
+streams_meanings               0x18    # 0x100f16a16
+format_count                   0x4c    # 0x100f16a08
+numbered_tree                  0x60    # 0x1011ef85f
+made_tree                      0x10    # 0x1011cac45
+thing_number                   0x78    # 0x1011cac42
+followers_tree                 0x78    # 0x101171974
+followed_sphere                0x50    # 0x1011719ef
+follower_centre                0x4     # 0x1011719fd
+follower_radius                0x14    # 0x101171a33
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
+record_radius                    unsupported  follower_radius is it
+record_node                      unsupported  sphere_followed leaves it to the game's own
+scene_node_new_slot              0x12    # 0x101174934
+list_item_new_slot               2       # +0x10 (0x100e3be54)
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+props_textures                   unsupported  not looked for: the native drawing is Learn & Play's
+textures_list                    unsupported  not looked for: the native drawing is Learn & Play's
+textures_count                   unsupported  not looked for: the native drawing is Learn & Play's
+textures_more                    unsupported  not looked for: the native drawing is Learn & Play's
+more_list                        unsupported  not looked for: the native drawing is Learn & Play's
+more_count                       unsupported  not looked for: the native drawing is Learn & Play's
+use_flags                        unsupported  not looked for: the native drawing is Learn & Play's
+use_sharp                        unsupported  not looked for: the native drawing is Learn & Play's
+use_texture                      unsupported  not looked for: the native drawing is Learn & Play's
+stage_which                      unsupported  not looked for: the native drawing is Learn & Play's
+stage_light                      unsupported  not looked for: the native drawing is Learn & Play's
+map_stage_count                  unsupported  not looked for: the native drawing is Learn & Play's
+map_stage_own_count              unsupported  not looked for: the native drawing is Learn & Play's
+map_sampler_count                unsupported  not looked for: the native drawing is Learn & Play's
+map_sampler_own_count            unsupported  not looked for: the native drawing is Learn & Play's
+map_sampler_saved_count          unsupported  not looked for: the native drawing is Learn & Play's
+map_has_sampler_saved            unsupported  not looked for: the native drawing is Learn & Play's
+lights_list                      unsupported  not looked for: the native drawing is Learn & Play's
+lights_cast                      unsupported  not looked for: the native drawing is Learn & Play's
+lights_shadows_cast              unsupported  not looked for: the native drawing is Learn & Play's
+lights_around                    unsupported  not looked for: the native drawing is Learn & Play's
+lights_fog                       unsupported  not looked for: the native drawing is Learn & Play's
+light_on                         unsupported  not looked for: the native drawing is Learn & Play's
+light_kind                       unsupported  not looked for: the native drawing is Learn & Play's
+light_shadows                    unsupported  not looked for: the native drawing is Learn & Play's
+shadows_map_of                   unsupported  not looked for: the native drawing is Learn & Play's
+shadows_map                      unsupported  not looked for: the native drawing is Learn & Play's
+cast_texture                     unsupported  not looked for: the native drawing is Learn & Play's
+cast_filter                      unsupported  not looked for: the native drawing is Learn & Play's
+cast_clamp                       unsupported  not looked for: the native drawing is Learn & Play's
+cast_sharp                       unsupported  not looked for: the native drawing is Learn & Play's
+makers_list                      unsupported  not looked for: the native drawing is Learn & Play's
+makers_now                       unsupported  not looked for: the native drawing is Learn & Play's
+maker_noise                      unsupported  not looked for: the native drawing is Learn & Play's
+pair_made                        unsupported  not looked for: the native drawing is Learn & Play's
+pair_first                       unsupported  not looked for: the native drawing is Learn & Play's
+pair_second                      unsupported  not looked for: the native drawing is Learn & Play's
+renderer_sharpest                unsupported  not looked for: the native drawing is Learn & Play's
+renderer_device                  unsupported  not looked for: the native drawing is Learn & Play's
+renderer_directions              unsupported  not looked for: the native drawing is Learn & Play's
+renderer_directions_here         unsupported  not looked for: the native drawing is Learn & Play's
+states_blend_none                unsupported  not looked for: the native drawing is Learn & Play's
+states_normals_long              unsupported  not looked for: the native drawing is Learn & Play's
+mesh_material_maker              0x10    # 0x10110b225
+mesh_material_asked              0x50    # 0x100e81b67
+mesh_materials_change            0x14c   # 0x100e81b75
+renderer_still                   unsupported  not looked for: the native drawing is Learn & Play's
+batch_room                       0xc     # 0x10110ce09
+renderer_batch                   0x700   # 0x10110cdf6
+mesh_material_shader             0x8     # 0x100e81d0b
+pass_programs                    0x70    # 0x1011076ad
+pass_constants                   0x40    # 0x1011076b6
+shader_batch_slot                0x1c    # 0x100eb2177
+renderer_draw_camera             unsupported  not looked for: the native drawing is Learn & Play's
+values_camera                    unsupported  not looked for: the native drawing is Learn & Play's
+camera_near                      unsupported  not looked for: the native drawing is Learn & Play's
+camera_far                       unsupported  not looked for: the native drawing is Learn & Play's
+camera_most                      unsupported  not looked for: the native drawing is Learn & Play's
+fog_depth                        unsupported  not looked for: the native drawing is Learn & Play's
+fog_colour                       unsupported  not looked for: the native drawing is Learn & Play's
+use_colour                       unsupported  not looked for: the native drawing is Learn & Play's
+props_row                        unsupported  not looked for: the native drawing is Learn & Play's
+row_there                        unsupported  not looked for: the native drawing is Learn & Play's
+texture_settled                  unsupported  not looked for: the native drawing is Learn & Play's
+shader_passes_listed             unsupported  not looked for: the native drawing is Learn & Play's
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
 ak_sink_places                   unsupported  Learn & Play's sound sink and guitar input
 ak_sink_play                     unsupported  Learn & Play's sound sink and guitar input
@@ -1372,3 +1322,49 @@ guitar_lock                      unsupported  Learn & Play's sound sink and guit
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
 ak_idle_ms                       unsupported  Learn & Play's: the Mac game's is in its code (the edit groups wwise_block_N)
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+judged_note_chart                  0x38        # 0x10040b5e4
+judged_note_hit_time               0xf8        # as Learn & Play's, by the match of the two loops
+sng_note_fret                      0x11        # 0x100438cc5's log
+sng_note_iteration                 0x20        # 0x100438cde
+# --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c): begin
+song_game_live                     0x548       # 0x10043e1c0
+song_game_levels                   0x98        # 0x10043d4d0's loop
+level_table_rows                   0x30        # 0x10043d4d0's loop
+level_row_size                     0x40        # 0x10043d4d0's shift by 6
+level_row_level                    0x4         # 0x10043d4d0's loop
+learned_game                       0x10        # 0x10023e750
+finger_marks_game                  0xa0        # 0x100197310's first call
+gem_off                            0x0         # 0x100016d30 passes over one with it
+sng_load_entry                     unsupported        # rcx is the entry's file name already (0x10020786d)
+song_entry_file                    0x38        # 0x1002077d0
+song_entry_id                      0x27c       # 0x100202e20's comparison
+live_note_time                     0x50        # 0x10000d890
+sng_song_phrases                   0x88        # 0x1001eb520
+sng_song_iterations                0xa0        # 0x10043d4d0's loop
+sng_phrase_size                    0x2c        # 0x1001eb520
+sng_phrase_most                    0x4         # the file's layout
+sng_iteration_size                 0x18        # 0x10043d4d0's loop
+sng_iteration_phrase               0x0         # the file's layout
+sng_iteration_time                 0x4         # 0x10043d4d0's loop
+live_note_chord                    0x6a        # 0x10000d890
+live_note_beat                     0x6e        # 0x10000c160
+live_note_early                    0xcc        # 0x10000d890
+live_note_late                     0xc8        # 0x10000d890
+live_note_from                     0xd0        # 0x10000d890
+live_note_to                       0xd4        # 0x10000d890
+live_note_test_from                0xd8        # 0x10000d890
+live_note_test_to                  0xdc        # 0x10000d890
+live_note_missed_at                0xe4        # 0x10000d890
+live_note_gems                     0x1c0       # 0x100016d30
+gem_string                         0xc         # 0x100016d30
+gem_entity                         0x80        # 0x10040953c
+note_colour_note                   0x18        # 0x100409778
+note_colour_state                  0x20        # 0x100409840
+note_colour_rgb                    0x28        # 0x1004095e7
+note_colour_by_row                 0x38        # 0x10040954e
+note_colour_row                    0x3c        # compared in 0x100409730, given to the gem in 0x100409510
+note_colour_string                 0x40        # 0x100409798
+gem_fades_by_name                  0x39        # 0x10001743d
+# --- The note highway: end

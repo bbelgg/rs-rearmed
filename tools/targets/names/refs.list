@@ -781,6 +781,98 @@ pixel_shader_handle_of    # (shader): Direct3D's pixel shader
 d3dx_multiply             # data: the import of D3DXMatrixMultiply
 d3dx_inverse              # data: the import of D3DXMatrixInverse
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
+draw_stage_texture           # a stage's texture by its kind, and its sampler states
+draw_stage_texture_alone     # the same without the states
+draw_texture_ready           # its data in GL, made the first time
+draw_texture_name_make       # a texture's name in GL, made
+draw_sampler_state_put       # into a stage's list of sampler states
+draw_buffer_send             # a vertex buffer's changes to GL
+draw_constant_kind1          # a constant of kind 1 << 28; 0, or what went wrong, as from the next three
+draw_constant_kind3          # of kind 3, by its name from the mesh
+draw_constant_kind4          # of kind 4
+draw_constant_kind5          # of kind 5
+draw_effect_find             # a light or another effect on a mesh
+draw_effect_value            # a constant's value from it
+draw_constants_array_set     # an array of constants set
+draw_says_wrong              # to the engine's log
+draw_says                    # to the engine's log
+draw_constant_groups         # the bit of each group of constants (0x10111cba4)
+draw_values_defined          # what knows the constants of kind 2: an array of objects at +8 (0x10111ccbf)
+draw_effect_kinds            # a constant's kind of effect to the engine's (0x10111cd57)
+draw_effect_values           # of each value of an effect: -, its kind for draw_constant_set, there is one (0x10111cdb6)
+draw_effect_scratch          # where a value is made (0x10111cdde)
+draw_effect_missing_said     # an effect that isn't there is said (0x10111cf19)
+draw_said_kind               # 0x10111ceac
+draw_said_not_set            # 0x10111cecc
+draw_said_unknown            # 0x10111cef0
+draw_said_no_effect          # 0x10111cf3a
+draw_said_failed             # 0x10111cf60
+draw_mesh_wait               # until the work on a mesh for a moment of the frame is done; when: {-, u16 begun by, u16 done by}
+draw_mesh_streams_make       # a mesh's streams for its shader, counted
+draw_mesh_vertices           # its first stream of vertices, 0: none
+draw_mesh_copies_parts       # how many parts a mesh drawn many times at once has
+draw_mesh_copies             # how many times it is drawn
+draw_drawing                 # what the meshes are drawn by (0x10111a283)
+draw_index_buffer_bound      # GL's index buffer (0x10111a505)
+draw_primitives              # a mesh's kind of primitive to GL's (0x10111a49d)
+draw_renderer                # the engine's renderer (0x1010fe8a0)
+draw_samplers                # the sampler states on their way: each now, and before (0x1011106d0)
+draw_sizes_checked           # 0: a texture of any size may be repeated (0x10112db3b)
+draw_buffer_bound            # GL's vertex buffer (0x10111b4d7)
+draw_stencil_there           # the target has a depth and stencil buffer (0x10110eece, 0x10110edfe)
+draw_blend_forced            # on, from, to, equation: in the place of every mesh's (0x10110ec80)
+draw_blend_equation          # the equation otherwise (0x10110ec90)
+draw_kept_alpha_func         # function, reference; what it was 16 bytes on, as in each of these (0x10110ebc4)
+draw_kept_alpha_test         # 0x10110ec04
+draw_kept_blend              # 0x10110ec34
+draw_kept_blend_func         # 0x10110ec66
+draw_kept_cull               # 0x10110ed94
+draw_kept_depth_func         # 0x10110edc4
+draw_kept_depth_mask         # 0x10110ede4
+draw_kept_depth_test         # 0x10110ee14
+draw_kept_dither             # kept alone, GL isn't told (0x10110ee44)
+draw_kept_front_face         # 0x10110ee64
+draw_kept_polygon_mode       # 0x10110ee86
+draw_kept_stencil_func       # function, reference, mask (0x10110eefa)
+draw_kept_stencil_test       # 0x10110eeb4
+draw_kept_stencil_op         # 0x10110ef34
+draw_blend_factors           # a property's number to GL's (0x1010fdfcc)
+draw_alpha_functions         # 0x1010fe001
+draw_stencil_functions       # 0x10112991d
+draw_stencil_actions         # 0x10112993d
+draw_wraps_across            # a map's clamp mode to GL's (0x10112d9b1)
+draw_wraps_down              # 0x10112d9d9
+draw_filters_small           # a map's filter to GL's, without mipmaps and with (0x10112da41)
+draw_filters_large           # 0x10112da6c
+gl_active_texture_at                 # glActiveTexture, by the place its address is at
+gl_alpha_func_at                     # glAlphaFunc, by the place its address is at
+gl_bind_buffer_at                    # glBindBuffer, by the place its address is at
+gl_blend_equation_at                 # glBlendEquation, by the place its address is at
+gl_blend_func_at                     # glBlendFunc, by the place its address is at
+gl_draw_arrays_at                    # glDrawArrays, by the place its address is at
+gl_draw_arrays_instanced_arb_at      # glDrawArraysInstancedARB, by the place its address is at
+gl_draw_elements_at                  # glDrawElements, by the place its address is at
+gl_draw_elements_instanced_arb_at    # glDrawElementsInstancedARB, by the place its address is at
+gl_depth_func_at                     # glDepthFunc, by the place its address is at
+gl_depth_mask_at                     # glDepthMask, by the place its address is at
+gl_disable_at                        # glDisable, by the place its address is at
+gl_enable_at                         # glEnable, by the place its address is at
+gl_front_face_at                     # glFrontFace, by the place its address is at
+gl_polygon_mode_at                   # glPolygonMode, by the place its address is at
+gl_stencil_func_separate_at          # glStencilFuncSeparate, by the place its address is at
+gl_stencil_op_at                     # glStencilOp, by the place its address is at
+gl_tex_parameterf_at                 # glTexParameterf, by the place its address is at
+gl_tex_parameteri_at                 # glTexParameteri, by the place its address is at
+gl_vertex_attrib_divisor_arb_at      # glVertexAttribDivisorARB, by the place its address is at
+cg_gl_enable_client_state_at         # cgGLEnableClientState, by the place its address is at
+cg_gl_enable_texture_parameter_at    # cgGLEnableTextureParameter, by the place its address is at
+cg_gl_set_matrix_parameterfr_at      # cgGLSetMatrixParameterfr, by the place its address is at
+cg_gl_set_parameter4fv_at            # cgGLSetParameter4fv, by the place its address is at
+cg_gl_set_parameter_pointer_at       # cgGLSetParameterPointer, by the place its address is at
+cg_gl_set_texture_parameter_at       # cgGLSetTextureParameter, by the place its address is at
+cg_gl_setup_sampler_at               # cgGLSetupSampler, by the place its address is at
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
 sound_limiter             # (this, buffer): the peak limiter, one gain for all channels
 sound_limiter_each        # (this, buffer): the peak limiter, a gain for each channel
@@ -918,98 +1010,6 @@ root_table                # data: the square roots that a vector is made one lon
 half_turn                 # data: pi as a float
 import_rand               # data: the word the game calls rand by
 # --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
-# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
-draw_stage_texture           # a stage's texture by its kind, and its sampler states
-draw_stage_texture_alone     # the same without the states
-draw_texture_ready           # its data in GL, made the first time
-draw_texture_name_make       # a texture's name in GL, made
-draw_sampler_state_put       # into a stage's list of sampler states
-draw_buffer_send             # a vertex buffer's changes to GL
-draw_constant_kind1          # a constant of kind 1 << 28; 0, or what went wrong, as from the next three
-draw_constant_kind3          # of kind 3, by its name from the mesh
-draw_constant_kind4          # of kind 4
-draw_constant_kind5          # of kind 5
-draw_effect_find             # a light or another effect on a mesh
-draw_effect_value            # a constant's value from it
-draw_constants_array_set     # an array of constants set
-draw_says_wrong              # to the engine's log
-draw_says                    # to the engine's log
-draw_constant_groups         # the bit of each group of constants (0x10111cba4)
-draw_values_defined          # what knows the constants of kind 2: an array of objects at +8 (0x10111ccbf)
-draw_effect_kinds            # a constant's kind of effect to the engine's (0x10111cd57)
-draw_effect_values           # of each value of an effect: -, its kind for draw_constant_set, there is one (0x10111cdb6)
-draw_effect_scratch          # where a value is made (0x10111cdde)
-draw_effect_missing_said     # an effect that isn't there is said (0x10111cf19)
-draw_said_kind               # 0x10111ceac
-draw_said_not_set            # 0x10111cecc
-draw_said_unknown            # 0x10111cef0
-draw_said_no_effect          # 0x10111cf3a
-draw_said_failed             # 0x10111cf60
-draw_mesh_wait               # until the work on a mesh for a moment of the frame is done; when: {-, u16 begun by, u16 done by}
-draw_mesh_streams_make       # a mesh's streams for its shader, counted
-draw_mesh_vertices           # its first stream of vertices, 0: none
-draw_mesh_copies_parts       # how many parts a mesh drawn many times at once has
-draw_mesh_copies             # how many times it is drawn
-draw_drawing                 # what the meshes are drawn by (0x10111a283)
-draw_index_buffer_bound      # GL's index buffer (0x10111a505)
-draw_primitives              # a mesh's kind of primitive to GL's (0x10111a49d)
-draw_renderer                # the engine's renderer (0x1010fe8a0)
-draw_samplers                # the sampler states on their way: each now, and before (0x1011106d0)
-draw_sizes_checked           # 0: a texture of any size may be repeated (0x10112db3b)
-draw_buffer_bound            # GL's vertex buffer (0x10111b4d7)
-draw_stencil_there           # the target has a depth and stencil buffer (0x10110eece, 0x10110edfe)
-draw_blend_forced            # on, from, to, equation: in the place of every mesh's (0x10110ec80)
-draw_blend_equation          # the equation otherwise (0x10110ec90)
-draw_kept_alpha_func         # function, reference; what it was 16 bytes on, as in each of these (0x10110ebc4)
-draw_kept_alpha_test         # 0x10110ec04
-draw_kept_blend              # 0x10110ec34
-draw_kept_blend_func         # 0x10110ec66
-draw_kept_cull               # 0x10110ed94
-draw_kept_depth_func         # 0x10110edc4
-draw_kept_depth_mask         # 0x10110ede4
-draw_kept_depth_test         # 0x10110ee14
-draw_kept_dither             # kept alone, GL isn't told (0x10110ee44)
-draw_kept_front_face         # 0x10110ee64
-draw_kept_polygon_mode       # 0x10110ee86
-draw_kept_stencil_func       # function, reference, mask (0x10110eefa)
-draw_kept_stencil_test       # 0x10110eeb4
-draw_kept_stencil_op         # 0x10110ef34
-draw_blend_factors           # a property's number to GL's (0x1010fdfcc)
-draw_alpha_functions         # 0x1010fe001
-draw_stencil_functions       # 0x10112991d
-draw_stencil_actions         # 0x10112993d
-draw_wraps_across            # a map's clamp mode to GL's (0x10112d9b1)
-draw_wraps_down              # 0x10112d9d9
-draw_filters_small           # a map's filter to GL's, without mipmaps and with (0x10112da41)
-draw_filters_large           # 0x10112da6c
-gl_active_texture_at                 # glActiveTexture, by the place its address is at
-gl_alpha_func_at                     # glAlphaFunc, by the place its address is at
-gl_bind_buffer_at                    # glBindBuffer, by the place its address is at
-gl_blend_equation_at                 # glBlendEquation, by the place its address is at
-gl_blend_func_at                     # glBlendFunc, by the place its address is at
-gl_draw_arrays_at                    # glDrawArrays, by the place its address is at
-gl_draw_arrays_instanced_arb_at      # glDrawArraysInstancedARB, by the place its address is at
-gl_draw_elements_at                  # glDrawElements, by the place its address is at
-gl_draw_elements_instanced_arb_at    # glDrawElementsInstancedARB, by the place its address is at
-gl_depth_func_at                     # glDepthFunc, by the place its address is at
-gl_depth_mask_at                     # glDepthMask, by the place its address is at
-gl_disable_at                        # glDisable, by the place its address is at
-gl_enable_at                         # glEnable, by the place its address is at
-gl_front_face_at                     # glFrontFace, by the place its address is at
-gl_polygon_mode_at                   # glPolygonMode, by the place its address is at
-gl_stencil_func_separate_at          # glStencilFuncSeparate, by the place its address is at
-gl_stencil_op_at                     # glStencilOp, by the place its address is at
-gl_tex_parameterf_at                 # glTexParameterf, by the place its address is at
-gl_tex_parameteri_at                 # glTexParameteri, by the place its address is at
-gl_vertex_attrib_divisor_arb_at      # glVertexAttribDivisorARB, by the place its address is at
-cg_gl_enable_client_state_at         # cgGLEnableClientState, by the place its address is at
-cg_gl_enable_texture_parameter_at    # cgGLEnableTextureParameter, by the place its address is at
-cg_gl_set_matrix_parameterfr_at      # cgGLSetMatrixParameterfr, by the place its address is at
-cg_gl_set_parameter4fv_at            # cgGLSetParameter4fv, by the place its address is at
-cg_gl_set_parameter_pointer_at       # cgGLSetParameterPointer, by the place its address is at
-cg_gl_set_texture_parameter_at       # cgGLSetTextureParameter, by the place its address is at
-cg_gl_setup_sampler_at               # cgGLSetupSampler, by the place its address is at
-# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
 ak_sink_callback          # (in, out, frames, time, flags, sink) -> 0: PortAudio's callback for the output: the sink's next piece copied out, then the engine's thread woken
 ak_sink_needed            # (sink, uint32 *pieces) -> 1: how many pieces the engine is to mix now: as many as are short of LatencyBuffer's

@@ -623,8 +623,6 @@ device `xcrun devicectl list devices` lists is used, and a locked one refuses th
 - It has had far less testing than the Mac edition. Not tested yet: the Workshop beyond the tone designer, and the DLC
   preview ([PLAN.md](PLAN.md#status)).
 - Two crashes have been seen once each, and not reproduced yet.
-- The credits and one of lesson 8's videos end the game where its video DLL is translated, so on the Mac
-  ([PLAN.md](PLAN.md#open-issues)). On Linux they play (not released): 1.24.0 there had the same fault.
 - It uses more memory than the Mac edition (1.4 GB against 1.3 GB) and more CPU (about 7-8 points of a core in a
   song).
 - The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so

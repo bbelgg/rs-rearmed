@@ -540,7 +540,7 @@ typedef struct {
 static const uint32_t *matrix(run *r, uint32_t renderer, uint32_t which) {
   static matrix_kept kept[13];
   static const uint8_t of[6] = {4, 2, 1, 3, 6, 7};  // the place 1, the view 2, the projection 4
-  const uint32_t from[3] = {renderer + RC_OFF(renderer_place), renderer + RC_OFF(renderer_view),
+  const uint32_t from[3] = {renderer + RC_OFF(renderer_place), renderer + RC_OFF(renderer_draw_view),
                             renderer + RC_OFF(renderer_projection)};
   uint32_t need = of[(which - 1) / 2];
   if (which < 6 && (which & 1)) return RC32_H(from[which == 1 ? 2 : which == 3 ? 1 : 0]);
@@ -606,7 +606,7 @@ static int named_row(uint32_t call, uint32_t values, uint32_t which, float v[4])
       return 1;
     case CAMERA_AT:
     case CAMERA_LOOKS:
-      from = rd(values + RC_OFF(values_renderer)) + RC_OFF(renderer_camera) + (which == CAMERA_AT ? 48 : 32);
+      from = rd(values + RC_OFF(values_renderer)) + RC_OFF(renderer_draw_camera) + (which == CAMERA_AT ? 48 : 32);
       break;
     case FOG_SCALE:
     case FOG_RANGE: {

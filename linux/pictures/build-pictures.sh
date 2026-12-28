@@ -26,13 +26,18 @@ for tool in curl tar; do
 done
 src=$prefix/src
 mkdir -p "$src"
-fetch() {  # NAME URL SHA256: the release's source in $src/NAME
-  local tarball=$src/$1.tar.gz
-  if [ ! -f "$tarball" ]; then
+fetch() {  # NAME URL SHA256: the release's source in $src/NAME (a file that isn't the one expected is fetched again)
+  local tarball=$src/$1.tar.gz got
+  if [ ! -f "$tarball" ] || [ "$(sha256sum "$tarball" | cut -d' ' -f1)" != "$3" ]; then
     curl -fL --retry 3 --retry-all-errors -o "$tarball.part" "$2"
+    got=$(sha256sum "$tarball.part" | cut -d' ' -f1)
+    if [ "$got" != "$3" ]; then
+      echo "build-pictures: $2 is not the file expected (SHA-256 $got)" >&2
+      rm -f "$tarball.part"
+      exit 1
+    fi
     mv "$tarball.part" "$tarball"
   fi
-  echo "$3  $tarball" | sha256sum -c - >/dev/null
   rm -rf "${src:?}/$1"
   mkdir -p "$src/$1"
   tar -xzf "$tarball" -C "$src/$1" --strip-components=1 --no-same-owner

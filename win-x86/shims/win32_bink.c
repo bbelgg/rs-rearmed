@@ -27,7 +27,7 @@
 
 // --- the library ---------------------------------------------------------------------------------------------------
 #define FUNCTIONS(F) F(BinkOpen) F(BinkClose) F(BinkSetIO) F(BinkDoFrame) F(BinkNextFrame) F(BinkWait) F(BinkCopyToBuffer) \
-  F(BinkGetSummary) F(BinkOpenTrack) F(BinkCloseTrack) F(BinkGetTrackData) F(BinkGetTrackID) F(BinkGetError)
+  F(BinkGetSummary) F(BinkOpenTrack) F(BinkCloseTrack) F(BinkGetTrackData) F(BinkGetTrackID) F(BinkGetError) F(RSBinkAsDll)
 #define F(n) static __typeof__(&n) p_##n;
 FUNCTIONS(F)
 #undef F
@@ -43,6 +43,7 @@ int w32_bink_native(void) {
 #define F(n) if (on && !(p_##n = (__typeof__(&n))dlsym(lib, #n))) on = 0, fprintf(stderr, "w32: " BINK_LIBRARY " has no " #n "\n");
   FUNCTIONS(F)
 #undef F
+  if (on) p_RSBinkAsDll(1);
   return on;
 }
 

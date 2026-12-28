@@ -34,6 +34,8 @@ tools/targets/
   targets.py         reads the tables; `gen` writes what one build needs, `addr NAME...` prints addresses
   check.py           the lists, the maps and the code agree (below)
   hot.py             makes hot.map from recordings of the game, and reads it
+  mod_use.py         what the released mods of other projects use is still there: mods/*.use, one file a mod,
+                     made from its library with --read
   test_targets.py    check.py on the committed tables, and that it catches what it should (ctest: targets.check)
 ```
 
@@ -173,7 +175,7 @@ These prototypes are refused too:
 - a stdcall, thiscall or fastcall function whose stack arguments don't match its own `ret N`.
 
 A cdecl or `custom` function's `ret` says nothing about its arguments, so nothing checks those prototypes. In
-`win-x86`'s table, 10 of the 21 points for mods are like this, 3 of the 4 for the lock, and 62 of the 130 for a third
+`win-x86`'s table, 10 of the 20 points for mods are like this, 3 of the 4 for the lock, and 62 of the 130 for a third
 and a fourth player.
 
 ## Edits and mid points

@@ -76,7 +76,6 @@ $(LP_TGT)/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/win-x86/*
 # wrote it, and leaves rt_rc_target.o with the tables of the time before)
 $(LP_TGT)/rc_target.c: $(LP_TGT)/rc_target_names.h
 	@:
-	@:
 $(LPO)/overlay_text.o: LP_CFLAGS += $(TEXT_CFLAGS)
 LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/gl_pass.h \
     $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h $(OVERRIDES)/mods/json_values.h) $(BINK)/bink2_abi.h
@@ -324,7 +323,7 @@ $(LPO)/bink_probe $(LPO)/bink_probe_dll: $(LP)/bink/tests/bink_probe.c $(LPO)/lp
 	$(CC) $(LP_CFLAGS) -pie -rdynamic -o $@ $< $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(BINK_PROBE_DLL) -L$(OUT) -lRSOpenGL \
 	    -l:libSDL3.so.0 $(if $(LP_SOUND_OBJ),-l:libasound.so.2) -l:libstdc++.so.6 -lz -ldl -lm -pthread -Wl,-rpath,'$$ORIGIN/..'
 check-lp-bink: $(LPO)/bink_probe
-	$(PYTHON) -I $(BINK)/test/made_up.py $(LPO)/bink_probe -hash -
+	$(PYTHON) -I $(BINK)/test/made_up.py --dll $(LPO)/bink_probe -hash -
 check: check-lp-bink
 
 .PHONY: lp lp-check check-lp-menu check-lp-program check-lp-crt check-lp-resize check-lp-d3dx check-lp-bink

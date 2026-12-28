@@ -99,7 +99,7 @@ qemu-user there, and on the M1:
 | Compile | 491 s, 249 objects; `libgame_rc.a` 138 MB |
 | Thunks and link | 2.5 s and 0.2 s: 1,383 slots, 445 typed, 57 untyped (each a `stub` row) |
 | The program | 108 MB, with its host part's debug information; 145 MB on the M1 with its libraries and the image |
-| `--bind-only` | `imports: 681 (597 called)`: 243 the host's own, 178 the Darwin layer's, 162 the project's libraries' (Bink's 16 among them, not released), 98 stubs. The same lines as x86-64's on the same image, under qemu-user; 1.24.0's were on the M1 too. 40 functions replaced, 21 hook points, 25 mid points with a hook |
+| `--bind-only` | `imports: 681 (597 called)`: 241 the host's own, 180 the Darwin layer's, 162 the project's libraries' (Bink's 16 among them, not released), 98 stubs. The same lines as x86-64's on the same image, under qemu-user; 1.24.0's were on the M1 too. 40 functions replaced, 21 hook points, 25 mid points with a hook |
 | `--init-only` | 3,487 of 3,487 initializers ran, translated: in 2.2 s under qemu-user (the whole run 2.4 s), in 2-5 ms on the M1 (110 MB resident). x86-64's own code takes 2 ms on the PC |
 
 **On the M1** (16 KB pages, Fedora's glibc 2.44), the program ran in a home of its own. Its libraries were beside it as
@@ -458,8 +458,8 @@ The classes:
 | **refuse** | the network |
 | **stub** | nothing the app runs calls it |
 
-The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 243 the
-host's own, 178 the Darwin layer's, 162 the project's libraries' (with Bink's 16, [Video](#video-bink)), and 98 stubs
+The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 241 the
+host's own, 180 the Darwin layer's, 162 the project's libraries' (with Bink's 16, [Video](#video-bink)), and 98 stubs
 that stop the run and name themselves.
 
 **What a stub rests on.** The Mac app replaces the game's own `main` and its Cocoa shell classes. It never starts the

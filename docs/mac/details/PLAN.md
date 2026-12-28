@@ -456,9 +456,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - the colours in other modes (they were checked in one song);
   - the stuck tone that the tone change hook is for, a rare bug that has not been met.
 - **The videos' new decoder** (not released): the second FFmpeg patch and the sound's whole first frame
-  ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux, where the Mac game now plays its videos with
-  this library. All 394 come out as RAD's library for the Mac makes them. On a Mac, still to do: the build,
-  `ctest -R '^bink\.'`, a lesson's video in the game with its sound, and the same on iPhone and iPad.
+  ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux. There the Mac game now
+  plays its videos with this library. On an M1 (macOS 26, 2026-12-28) it
+  built, `ctest -R '^bink\.'` passed, and a video in the game looked and sounded right. Still to do: iPhone and iPad.
 - **Screen shape**: full screen on a 16:10 or ultrawide screen.
 - **Hardware**: Macs and GPUs other than the M2 and M1 MacBook Air, 120 Hz ProMotion displays, sleep and wake,
   unplugging a display, the Retina mouse in songs, and a fresh player's first answer to macOS's question about another
@@ -524,16 +524,6 @@ Being looked into, with no promise of if or when:
   profile. Whether the row is there for the game's two with the setting off is open.
 - **Performance**: what the profile found to work on, with `dsp_fft` and the two Vorbis functions still fenced first
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)).
-- **HDR**, as Linux has it (not released; [its design](../../linux/DESIGN.md#hdr)): stage lamps brighter than white on a
-  screen with room for it, a MacBook Pro's or an HDR display's. Not begun here.
-  - Shared already: `shims/platform/include/rsp_hdr.h`, with the lift, the end, PQ and the shaders. The Metal core would
-    take the formulas into its own shaders, and `platform.hdr` tests them.
-  - Left: a `CAMetalLayer` of half floats with `wantsExtendedDynamicRangeContent`, its room from the screen's
-    `maximumExtendedDynamicRangeColorComponentValue`, and an end for it in `rsp_hdr.h`, whose 1 is white. In the Metal
-    core, the draw that ends the stage, the lessons' videos, which aren't lifted, and a cut at white in the fragment
-    functions that draw over the stage (`glClampColor` does it on Linux). For Real glow, the float targets and those
-    functions' ends. The same for Learn & Play and the iPhone and iPad app.
-  - The switch would be Linux's `RS_HDR`. **Colour**'s Vivid (`RS_METAL_COLORS`) is one of its levels there.
 - **The Vorbis decoder and the Kiss FFT both games share on Linux** (`shims/game/src/ak_vorbis.c` and
   `third_party/kissfft-131.2.0`, the override modules `vorbis` and `kissfft`, not released) would do here too. They are
   portable C, and nothing of them is fenced. Learn & Play on the Mac has both files in its build, switched off

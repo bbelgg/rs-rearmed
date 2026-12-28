@@ -853,8 +853,8 @@ archives. It had a made-up Real Tone Cable with notes played into it
 8. TONE DESIGNER: EDIT TONE and a pedal, LOAD TONE from a song, TONE ASSIGNMENT.
 9. ENUMERATE with a new archive in the folder that `dlc_from` names.
 10. Tools (Space): SHOP, STATS with its seven pages, TECHNIQUE GUIDE, CHORD BOOK, OPTIONS and its pages. This was
-    another run's. The CREDITS among them ended it, as they do in 1.24.0 and wherever the Bink DLL is translated
-    (`rc_fail: jump table at 0x12028b3e`): there, take them last. With the native videos they play.
+    another run's. The CREDITS among them ended it, as they do in 1.24.0 (`rc_fail: jump table at 0x12028b3e`). They
+    play now.
 11. The missions, which come up by themselves on the way: MISSION COMPLETE, what it unlocks, NEW MISSION.
 12. EXIT GAME, Return on "Yes, quit": `w32: ExitProcess(0)` and exit status 0.
 
@@ -1136,6 +1136,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_STEAM_LOG=1` | The Steam face's calls (`[steam-shim]`). |
 | `RS_FILE_LOG=1` | Each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). |
 | `RS_FOLDER_CACHE=0` | On Linux: a folder read for each name that isn't there as the game writes it, as before the folders' names were kept ([Linux design](../linux/DESIGN.md#platform)). |
+| `RS_MODS_TIME=1` | How long each mod's hooks took, in lines that start `[rc] mod time:`. |
 | `RC_HOOK_TRACE=NAME,NAME` | The raw calls of those hook points, the first 8 of each, refused ones too: return address, `ecx edx esi edi`, four stack words, then `eax` and `st0`. It is the way to check a table's address and prototype in a run. |
 | `RS_NETGUARD_BT=1` | With mods: the backtrace of each call the network guard refuses, in `netguard.log`. |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | The texture log, as on the Mac. |

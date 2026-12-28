@@ -564,9 +564,9 @@ colours_rgb                        0x350       # 0x109a195 in string_colour
 colours_packed                     0x890       # 0x100f56a, where the Mac's 0x1003c12e0 calls string_colour_at
 song_part_player                   0x8         # 0x1374cc6
 song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
-part_camera_id                     0x8         # 0x1371119 (its maker 0x13710d0)
 song_part_ahead                    0x3f4       # 0x135f2e5: (1 - speed / 100) * -0.08; added with +0x3f0 to the highway's time alone (0x1362d3b, 0x13652bd)
 song_part_lag                      0x3f0       # 0x135e9de (VisualLagCalibration / 1000)
+part_camera_id                     0x8         # 0x1371119 (its maker 0x13710d0)
 song_part_tick_slot                0x25        # 0x135f250 in the vtables 0x1d52a70 (GamePlaysong), 0x1d52c60 (GamePlaysongLAS), 0x1d21f18 (GamePlaysongSA), 0x1d22388 (GRGame_PlaySong_GE), as the Mac's; the song's player has the time from GetSourcePlayPosition (0xfcc550)
 guitar_entry_state                 0x10        # 0x1117281, 0x1118216
 guitar_state_stage                 0x28        # 0x1118219
@@ -722,19 +722,6 @@ gatherer_view                  0x28    # 0x10b5393
 gatherer_list                  0xa8    # 0x10b53ae: the places, how many are used, how many there are, how many more to make
 object_class_slot              0x2     # 0x10b52fa
 object_gathered_slot           0x23    # 0x10b538b
-property_kind_slot             unsupported  not looked for: the native scene calls what uses it
-object_drawn_slot              unsupported  not looked for: the native scene calls what uses it
-gatherer_planes                0x64    # 0x10b522d; the second at 0x74
-mesh_modifiers                 0x11c   # 0x16422d7
-mesh_modifiers_on              0x145   # 0x16422e8
-modifier_submits               unsupported  not looked for: the native scene calls what uses it
-modifier_completes             unsupported  not looked for: the native scene calls what uses it
-modifier_submit_slot           unsupported  not looked for: the native scene calls what uses it
-modifier_complete_slot         unsupported  not looked for: the native scene calls what uses it
-update_tasks                   unsupported  not looked for: the native scene calls what uses it
-update_modifiers               unsupported  not looked for: the native scene calls what uses it
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 crowd_sprites                  0x1e0cc # 0x138a96e
 sprite_size                    0x20    # 0x138a95e
 sprite_far                     0x0     # 0x138aa35
@@ -761,20 +748,6 @@ requests                       0x18    # 0x1448376
 request_answered               0x4     # 0x145c65a
 steam_request_known_slot       0x1c    # 0x145b1fe
 steam_request_answer_slot      0x1a    # 0x145b227
-tree_value                     unsupported  not looked for: the native loop is the Mac game's
-crowd_shown                    unsupported  not looked for: the native loop is the Mac game's
-streams_format                 unsupported  not looked for: the native loop is the Mac game's
-streams_meanings               unsupported  not looked for: the native loop is the Mac game's
-format_count                   unsupported  not looked for: the native loop is the Mac game's
-numbered_tree                  unsupported  not looked for: the native loop is the Mac game's
-made_tree                      unsupported  not looked for: the native loop is the Mac game's
-thing_number                   unsupported  not looked for: the native loop is the Mac game's
-followers_tree                 unsupported  not looked for: the native loop is the Mac game's
-followed_sphere                unsupported  not looked for: the native loop is the Mac game's
-follower_centre                unsupported  not looked for: the native loop is the Mac game's
-follower_radius                unsupported  not looked for: the native loop is the Mac game's
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_end                        0x4     # 0x13f3aba
 dsp_lags                       0x8     # 0x13f39c0
 dsp_sound_count                0x14    # 0x13f36cb
@@ -815,52 +788,6 @@ efd_pool_used                    0x4     # 0x149e1c6
 efd_pool_block                   0xc     # 0x149e1c3
 efd_pool_lock                    0x2c    # 0x149e19f
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
-# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
-judged_note_chart                  0x2c        # 0x131e19e, 0x131f1d5
-judged_note_hit_time               0xc4        # 0x1363545
-sng_note_fret                      0x11        # 0x13635a4
-sng_note_iteration                 0x20        # 0x1367517
-# --- What a song does and how it is played: end
-# --- The note highway (built in: overrides/mods/highway.c): begin
-song_game_live                     0x41c       # 0x1366c60
-song_game_levels                   0x7c        # 0x13667be
-level_table_rows                   0x18        # 0x13667e3
-level_row_size                     0x40        # 0x13667f6
-level_row_level                    0x4         # 0x1366816
-learned_game                       0xc         # 0xfba0d0
-finger_marks_game                  0x6c        # 0x110e384
-gem_off                            0x0         # 0x1325a60 passes over one with it
-sng_load_entry                     0x4         # 0x10ea310: param_2[1]
-song_entry_file                    0x24        # 0x10ea310
-song_entry_id                      0x1d0       # 0x10e7c10's comparison
-live_note_time                     0x38        # 0x131e028
-sng_song_phrases                   0x58        # 0x10d9e34
-sng_song_iterations                0x64        # 0x1366664
-sng_phrase_size                    0x2c        # 0x10d9e5a
-sng_phrase_most                    0x4         # the file's layout
-sng_iteration_size                 0x18        # 0x13666d7
-sng_iteration_phrase               0x0         # the file's layout
-sng_iteration_time                 0x4         # 0x13666c8
-live_note_chord                    0x52        # 0x131e010's
-live_note_beat                     0x56        # 0x131d1d0
-live_note_early                    0x98        # 0x131e010
-live_note_late                     0x94        # 0x131e010
-live_note_from                     0x9c        # 0x131e010
-live_note_to                       0xa0        # 0x131e010
-live_note_test_from                0xa4        # 0x131e13f
-live_note_test_to                  0xa8        # 0x131e010
-live_note_missed_at                0xb0        # 0x131e139
-live_note_gems                     0x148       # 0x1325a60
-gem_string                         0xc         # 0x1325a60
-gem_entity                         0x74        # 0x1329b1e
-note_colour_note                   0xc         # 0x1329ce0
-note_colour_state                  0x10        # 0x1329d67
-note_colour_rgb                    0x18        # 0x1329b86
-note_colour_by_row                 0x28        # 0x1329b2c
-note_colour_row                    0x2c        # compared in 0x1329cb0, given to the gem in 0x1329af0
-note_colour_string                 0x30        # 0x1329d07
-gem_fades_by_name                  0x39        # 0x132612e
-# --- The note highway: end
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
 draw_sphere                      0x4     # 0x176afdc
 draw_effects                     0x8     # 0x176afe7
@@ -933,7 +860,7 @@ renderer_states                  0x75c   # 0x176ae7c
 renderer_textures                0x760   # 0x1770dc5
 renderer_lights                  0x764   # 0x176b423
 renderer_place                   0x7f0   # 0x1775d60
-renderer_view                    0x830   # 0x1775d35
+renderer_draw_view               0x830   # 0x1775d35
 renderer_projection              0x870   # 0x1775cd2
 states_blends                    0x20    # 0x1761642
 states_alpha_tests               0x4c    # 0x1761703
@@ -1067,178 +994,6 @@ shader_after_pass_slot           14      # +0x38 (0x176b25d)
 shader_next_pass_slot            15      # +0x3c (0x176b26b)
 shader_after_mesh_slot           16      # +0x40 (0x176b284)
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
-shared_text_lock                 0x180c  # 0x149b5e6
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
-stream_elements_used             0x2c    # 0x10c7336
-stream_ref_names                 0x8     # 0x10c7344
-gatherer_camera                  0x24    # 0x10b5269
-gatherer_roots                   0x30    # 0x10b5296
-gatherer_planes                  0x44    # 0x10b5281
-camera_view                      0x114   # 0x10b526e
-view_begin_slot                  6       # +0x18 (0x10b5291)
-view_end_slot                    7       # +0x1c (0x10b52be)
-highway_depths                   0xbc    # 0x10b4e78
-timed_wait                       0x84    # 0x10d050a
-timed_ready                      0x88    # 0x10d0555
-timed_rows                       0x18    # 0x10d063b
-timed_begin                      0x4     # 0x10d06a0
-timed_end                        0x8     # 0x10d06ac
-timed_fade_at                    0x28    # 0x10d05ec
-timed_run_slot                   4       # +0x10 (0x10d06e1)
-stream_close_slot                0x16    # +0x58 (0x1093fd3)
-stream_data_each_slot            2       # +8 (0x1093eb3)
-keyed_root                       0x14    # 0x10c1ed6
-keyed_less                       0x8     # 0x10c1efb
-keyed_more                       0xc     # 0x10c1f00
-keyed_key                        0x10    # 0x10c1ef4
-keyed_refs                       0x14    # 0x10c1f10
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
-entity_class                     0x5c    # 0x14c139f
-entity_values_map                0x8     # 0x14c1c22
-entity_state                     0xa8    # 0x14c1c5e
-entity_properties_map            0x3c    # 0x14cc153
-entity_property_type             0x50    # 0x14c1441
-entity_property_name             0x58    # 0x14c1c18
-entity_property_flags            0x5c    # 0x14c1876
-entity_property_start            0x64    # 0x14c1bfd
-entity_value_set_slot            4       # +0x10 (0x14c18b1)
-entity_value_set_two_slot        3       # +0xc (0x14c19c2)
-entity_property_changed_slot     9       # +0x24 (0x14c18c5)
-entity_value_get_slot            7       # +0x1c (0x14c1219)
-numbered_kept_map                0x48    # 0x1479c46
-events_busy                      0xb4    # 0x147f5ee
-events_late                      0xba    # 0x147f601
-events_by_id                     0xbc    # 0x147f63f
-events_by_other_id               0xd4    # 0x147f637
-events_by_kind                   0xec    # 0x147f683
-events_catch_up_slot             32      # +0x80 (0x147f60c)
-event_kind_slot                  7       # +0x1c (0x147f66e)
-event_handle_slot                1       # +4 (0x147f711)
-box_least                        0x20    # 0x1478ed8
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
-object_draw_slot               0x24    # 0x155fc75
-object_draw_sorted_slot        0x25    # 0x155fcc5
-mesh_modifiers                 0x11c   # 0x164202b
-mesh_modifiers_running         0x145   # 0x164203a
-modifier_begin_steps           0x10    # 0x1642074
-modifier_begin_count           0x18    # 0x164206b
-modifier_end_steps             0x1c    # 0x16420b4
-modifier_end_count             0x24    # 0x16420ab
-modifier_end_slot              0x19    # 0x16420d6
-scene_entries                  0xa0    # 0x153c48e
-scene_entries_end              0xa4    # 0x153c487
-scene_entries_used             0x124   # 0x153c4a6
-scene_entries_more             0xac    # 0x153c4ef
-scene_entries_more_end         0xb0    # 0x153c4f5
-scene_entry_key                0x8     # 0x153c4c7
-scene_entry_of                 0x1c    # 0x153c4c1
-scene_entry_on                 0x38    # 0x153c4bb
-scene_entry_number             0x50    # 0x153c4c4
-property_kind_slot             0x12    # 0x1560ee1
-state_properties               0x8     # 0x1578f4f
-object_find_slot               0x18    # 0x15600b2
-object_properties_count        0xc0    # 0x15612c6
-skin_bones                     0x30    # 0x1664ec6
-skin_bones_used                0x38    # 0x1664e5b
-skin_bone_sizes                0x294   # 0x1664eef
-skin_moved                     0x311   # 0x1664e6a
-bone_sizes                     0xe4    # 0x1664ee3
-mesh_bones                     0x138   # 0x1664e7a
-mesh_primitives_known          0x14c   # 0x1664fd5
-stream_can_lock_slot           0x13    # 0x1664e84
-stream_lock_slot               0x15    # 0x1664e9d
-stream_unlock_slot             0x16    # 0x1664fa6
-stream_locked                  0x3e    # 0x1664f9e
-work_streams                   0x0     # 0x1670663
-work_written                   0x8     # 0x1670667
-work_count                     0xc     # 0x167066b
-work_stream_size               0x10    # 0x1670670
-entry_visitor_scene            0x4     # 0x154ddd7
-scene_numbers_known            0x24    # 0x154dddb
-scene_records                  0x3c    # 0x154dffe
-scene_changed_list             0xa8    # 0x154e0e6
-scene_has_changed              0xdc    # 0x154e0fb
-tree_root                      0x4     # 0x14c4420
-tree_less                      0x8     # 0x14c443e
-tree_more                      0xc     # 0x14c4443
-tree_number                    0x10    # 0x14c4437
-tree_value                     0x18    # 0x154e00d
-record_radius                  0x10    # 0x154e07a
-record_node                    0x28    # 0x154e09b
-scene_node_new_slot            0x11    # 0x154de39
-list_item_new_slot               unsupported  list_put does it (0x16a02f0)
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
-props_textures                   0x28    # 0x1768ed3
-textures_list                    0x28    # 0x1768f27
-textures_count                   0x2e    # 0x176901d
-textures_more                    0x34    # 0x1769042
-more_list                        0x4     # 0x15e335f
-more_count                       0xa     # 0x1769050
-use_flags                        0x4     # 0x1768f35
-use_sharp                        0x6     # 0x1768f39
-use_texture                      0x8     # 0x1768f3d
-stage_which                      0x10    # 0x1768ea0
-stage_light                      0x60    # 0x1768ea9
-map_stage_count                  0x4     # 0x176a511
-map_stage_own_count              0xb4    # 0x176a50b
-map_sampler_count                0x164   # 0x1770607
-map_sampler_own_count            0x1b4   # 0x1770634
-map_sampler_saved_count          0x204   # 0x17705f7
-map_has_sampler_saved            0x208   # 0x17705ef
-lights_list                      0x8     # 0x17690f5
-lights_cast                      0xc     # 0x1769289
-lights_shadows_cast              0x10    # 0x17691d8
-lights_around                    0x14    # 0x17691d0
-lights_fog                       0x18    # 0x17692bb
-light_on                         0xd4    # 0x1769111
-light_kind                       0xd5    # 0x1769105
-light_shadows                    0xe4    # 0x176912b
-shadows_map_of                   0x38    # 0x1769131
-shadows_map                      0x58    # 0x157ce38
-cast_texture                     0x168   # 0x1769213
-cast_filter                      0x16c   # 0x1769219
-cast_clamp                       0x170   # 0x176921f
-cast_sharp                       0x19c   # 0x176920c
-makers_list                      0x9c    # 0x1571323
-makers_now                       0xa8    # 0x1571316
-maker_noise                      0x2b0   # 0x17692d5
-pair_made                        0x20    # 0x1769083
-pair_first                       0x10    # 0x176908e
-pair_second                      0x14    # 0x17690c1
-renderer_sharpest                0x100   # 0x1770879
-renderer_device                  0x15c   # 0x174f8b2
-renderer_directions              0x500   # 0x174f936
-renderer_directions_here         0x518   # 0x174f9b4
-states_blend_none                0xc     # 0x176b481
-states_normals_long              0x20f4  # 0x1761dbd
-mesh_material_maker              0x4     # 0x17510df
-mesh_material_asked              0x28    # 0x16010d1
-mesh_materials_change            0xec    # 0x16010e3
-renderer_still                   0x5a8   # 0x1750dd4
-batch_room                       0x8     # 0x10b6223
-renderer_batch                   unsupported  batch_of_one is it
-mesh_material_shader             0x0     # 0x17510c0
-pass_programs                    unsupported  not looked for: the native drawing has its own
-pass_constants                   unsupported  not looked for: the native drawing has its own
-shader_batch_slot                27      # +0x6c (0x1750e23)
-renderer_camera                  0x8b0   # 0x1776472
-values_camera                    0x60    # 0x1776749
-camera_near                      0x78    # 0x1776757
-camera_far                       0x7c    # 0x1776754
-camera_most                      0x84    # 0x17767ea
-fog_depth                        0x24    # 0x17624d0
-fog_colour                       0x28    # 0x17624b8
-use_colour                       0x18    # 0x17768aa
-props_row                        0x40    # 0x1776af5
-row_there                        0x20    # 0x1776b1e
-texture_settled                  0x4c    # 0x175a1a8
-shader_passes_listed             0x6e    # 0x1768e1e
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_program_kind                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 draw_program_handle                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
@@ -1360,6 +1115,202 @@ draw_thing_owner                   unsupported  the native drawing is the Mac ga
 draw_thing_flags                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 draw_owner_id                      unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+shared_text_lock                 0x180c  # 0x149b5e6
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+stream_elements_used             0x2c    # 0x10c7336
+stream_ref_names                 0x8     # 0x10c7344
+gatherer_camera                  0x24    # 0x10b5269
+gatherer_roots                   0x30    # 0x10b5296
+gatherer_picture_planes          0x44    # 0x10b5281
+camera_view                      0x114   # 0x10b526e
+view_begin_slot                  6       # +0x18 (0x10b5291)
+view_end_slot                    7       # +0x1c (0x10b52be)
+highway_depths                   0xbc    # 0x10b4e78
+timed_wait                       0x84    # 0x10d050a
+timed_ready                      0x88    # 0x10d0555
+timed_rows                       0x18    # 0x10d063b
+timed_begin                      0x4     # 0x10d06a0
+timed_end                        0x8     # 0x10d06ac
+timed_fade_at                    0x28    # 0x10d05ec
+timed_run_slot                   4       # +0x10 (0x10d06e1)
+stream_close_slot                0x16    # +0x58 (0x1093fd3)
+stream_data_each_slot            2       # +8 (0x1093eb3)
+keyed_root                       0x14    # 0x10c1ed6
+keyed_less                       0x8     # 0x10c1efb
+keyed_more                       0xc     # 0x10c1f00
+keyed_key                        0x10    # 0x10c1ef4
+keyed_refs                       0x14    # 0x10c1f10
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_class                     0x5c    # 0x14c139f
+entity_values_map                0x8     # 0x14c1c22
+entity_state                     0xa8    # 0x14c1c5e
+entity_properties_map            0x3c    # 0x14cc153
+entity_property_type             0x50    # 0x14c1441
+entity_property_name             0x58    # 0x14c1c18
+entity_property_flags            0x5c    # 0x14c1876
+entity_property_start            0x64    # 0x14c1bfd
+entity_value_set_slot            4       # +0x10 (0x14c18b1)
+entity_value_set_two_slot        3       # +0xc (0x14c19c2)
+entity_property_changed_slot     9       # +0x24 (0x14c18c5)
+entity_value_get_slot            7       # +0x1c (0x14c1219)
+numbered_kept_map                0x48    # 0x1479c46
+events_busy                      0xb4    # 0x147f5ee
+events_late                      0xba    # 0x147f601
+events_by_id                     0xbc    # 0x147f63f
+events_by_other_id               0xd4    # 0x147f637
+events_by_kind                   0xec    # 0x147f683
+events_catch_up_slot             32      # +0x80 (0x147f60c)
+event_kind_slot                  7       # +0x1c (0x147f66e)
+event_handle_slot                1       # +4 (0x147f711)
+box_least                        0x20    # 0x1478ed8
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+object_draw_slot               0x24    # 0x155fc75
+object_draw_sorted_slot        0x25    # 0x155fcc5
+mesh_modifiers                 0x11c   # 0x164202b
+mesh_modifiers_on              0x145   # 0x16422e8
+modifier_submits               unsupported  not looked for: the native scene calls what uses it
+modifier_completes             unsupported  not looked for: the native scene calls what uses it
+modifier_submit_slot           unsupported  not looked for: the native scene calls what uses it
+modifier_complete_slot         unsupported  not looked for: the native scene calls what uses it
+update_tasks                   unsupported  not looked for: the native scene calls what uses it
+update_modifiers               unsupported  not looked for: the native scene calls what uses it
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+mesh_modifiers_running         0x145   # 0x164203a
+modifier_begin_steps           0x10    # 0x1642074
+modifier_begin_count           0x18    # 0x164206b
+modifier_end_steps             0x1c    # 0x16420b4
+modifier_end_count             0x24    # 0x16420ab
+modifier_end_slot              0x19    # 0x16420d6
+scene_entries                  0xa0    # 0x153c48e
+scene_entries_end              0xa4    # 0x153c487
+scene_entries_used             0x124   # 0x153c4a6
+scene_entries_more             0xac    # 0x153c4ef
+scene_entries_more_end         0xb0    # 0x153c4f5
+scene_entry_key                0x8     # 0x153c4c7
+scene_entry_of                 0x1c    # 0x153c4c1
+scene_entry_on                 0x38    # 0x153c4bb
+scene_entry_number             0x50    # 0x153c4c4
+property_kind_slot             0x12    # 0x1560ee1
+object_drawn_slot              unsupported  not looked for: the native scene calls what uses it
+gatherer_planes                0x64    # 0x10b522d; the second at 0x74
+state_properties               0x8     # 0x1578f4f
+object_find_slot               0x18    # 0x15600b2
+object_properties_count        0xc0    # 0x15612c6
+skin_bones                     0x30    # 0x1664ec6
+skin_bones_used                0x38    # 0x1664e5b
+skin_bone_sizes                0x294   # 0x1664eef
+skin_moved                     0x311   # 0x1664e6a
+bone_sizes                     0xe4    # 0x1664ee3
+mesh_bones                     0x138   # 0x1664e7a
+mesh_primitives_known          0x14c   # 0x1664fd5
+stream_can_lock_slot           0x13    # 0x1664e84
+stream_lock_slot               0x15    # 0x1664e9d
+stream_unlock_slot             0x16    # 0x1664fa6
+stream_locked                  0x3e    # 0x1664f9e
+work_streams                   0x0     # 0x1670663
+work_written                   0x8     # 0x1670667
+work_count                     0xc     # 0x167066b
+work_stream_size               0x10    # 0x1670670
+entry_visitor_scene            0x4     # 0x154ddd7
+scene_numbers_known            0x24    # 0x154dddb
+scene_records                  0x3c    # 0x154dffe
+scene_changed_list             0xa8    # 0x154e0e6
+scene_has_changed              0xdc    # 0x154e0fb
+tree_root                      0x4     # 0x14c4420
+tree_less                      0x8     # 0x14c443e
+tree_more                      0xc     # 0x14c4443
+tree_number                    0x10    # 0x14c4437
+tree_value                     0x18    # 0x154e00d
+crowd_shown                    unsupported  not looked for: the native loop is the Mac game's
+streams_format                 unsupported  not looked for: the native loop is the Mac game's
+streams_meanings               unsupported  not looked for: the native loop is the Mac game's
+format_count                   unsupported  not looked for: the native loop is the Mac game's
+numbered_tree                  unsupported  not looked for: the native loop is the Mac game's
+made_tree                      unsupported  not looked for: the native loop is the Mac game's
+thing_number                   unsupported  not looked for: the native loop is the Mac game's
+followers_tree                 unsupported  not looked for: the native loop is the Mac game's
+followed_sphere                unsupported  not looked for: the native loop is the Mac game's
+follower_centre                unsupported  not looked for: the native loop is the Mac game's
+follower_radius                unsupported  not looked for: the native loop is the Mac game's
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
+record_radius                  0x10    # 0x154e07a
+record_node                    0x28    # 0x154e09b
+scene_node_new_slot            0x11    # 0x154de39
+list_item_new_slot               unsupported  list_put does it (0x16a02f0)
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+props_textures                   0x28    # 0x1768ed3
+textures_list                    0x28    # 0x1768f27
+textures_count                   0x2e    # 0x176901d
+textures_more                    0x34    # 0x1769042
+more_list                        0x4     # 0x15e335f
+more_count                       0xa     # 0x1769050
+use_flags                        0x4     # 0x1768f35
+use_sharp                        0x6     # 0x1768f39
+use_texture                      0x8     # 0x1768f3d
+stage_which                      0x10    # 0x1768ea0
+stage_light                      0x60    # 0x1768ea9
+map_stage_count                  0x4     # 0x176a511
+map_stage_own_count              0xb4    # 0x176a50b
+map_sampler_count                0x164   # 0x1770607
+map_sampler_own_count            0x1b4   # 0x1770634
+map_sampler_saved_count          0x204   # 0x17705f7
+map_has_sampler_saved            0x208   # 0x17705ef
+lights_list                      0x8     # 0x17690f5
+lights_cast                      0xc     # 0x1769289
+lights_shadows_cast              0x10    # 0x17691d8
+lights_around                    0x14    # 0x17691d0
+lights_fog                       0x18    # 0x17692bb
+light_on                         0xd4    # 0x1769111
+light_kind                       0xd5    # 0x1769105
+light_shadows                    0xe4    # 0x176912b
+shadows_map_of                   0x38    # 0x1769131
+shadows_map                      0x58    # 0x157ce38
+cast_texture                     0x168   # 0x1769213
+cast_filter                      0x16c   # 0x1769219
+cast_clamp                       0x170   # 0x176921f
+cast_sharp                       0x19c   # 0x176920c
+makers_list                      0x9c    # 0x1571323
+makers_now                       0xa8    # 0x1571316
+maker_noise                      0x2b0   # 0x17692d5
+pair_made                        0x20    # 0x1769083
+pair_first                       0x10    # 0x176908e
+pair_second                      0x14    # 0x17690c1
+renderer_sharpest                0x100   # 0x1770879
+renderer_device                  0x15c   # 0x174f8b2
+renderer_directions              0x500   # 0x174f936
+renderer_directions_here         0x518   # 0x174f9b4
+states_blend_none                0xc     # 0x176b481
+states_normals_long              0x20f4  # 0x1761dbd
+mesh_material_maker              0x4     # 0x17510df
+mesh_material_asked              0x28    # 0x16010d1
+mesh_materials_change            0xec    # 0x16010e3
+renderer_still                   0x5a8   # 0x1750dd4
+batch_room                       0x8     # 0x10b6223
+renderer_batch                   unsupported  batch_of_one is it
+mesh_material_shader             0x0     # 0x17510c0
+pass_programs                    unsupported  not looked for: the native drawing has its own
+pass_constants                   unsupported  not looked for: the native drawing has its own
+shader_batch_slot                27      # +0x6c (0x1750e23)
+renderer_draw_camera             0x8b0   # 0x1776472
+values_camera                    0x60    # 0x1776749
+camera_near                      0x78    # 0x1776757
+camera_far                       0x7c    # 0x1776754
+camera_most                      0x84    # 0x17767ea
+fog_depth                        0x24    # 0x17624d0
+fog_colour                       0x28    # 0x17624b8
+use_colour                       0x18    # 0x17768aa
+props_row                        0x40    # 0x1776af5
+row_there                        0x20    # 0x1776b1e
+texture_settled                  0x4c    # 0x175a1a8
+shader_passes_listed             0x6e    # 0x1768e1e
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
 ak_sink_places                   0x28    # 0x1a7685f, 0x1a76858
 ak_sink_play                     0xac    # 0x1a76852
@@ -1378,3 +1329,49 @@ guitar_lock                      0x404c  # 0x17c5239
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
 ak_idle_ms                       0x14    # 0x1a76bd7, 0x1a76c4f
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+judged_note_chart                  0x2c        # 0x131e19e, 0x131f1d5
+judged_note_hit_time               0xc4        # 0x1363545
+sng_note_fret                      0x11        # 0x13635a4
+sng_note_iteration                 0x20        # 0x1367517
+# --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c): begin
+song_game_live                     0x41c       # 0x1366c60
+song_game_levels                   0x7c        # 0x13667be
+level_table_rows                   0x18        # 0x13667e3
+level_row_size                     0x40        # 0x13667f6
+level_row_level                    0x4         # 0x1366816
+learned_game                       0xc         # 0xfba0d0
+finger_marks_game                  0x6c        # 0x110e384
+gem_off                            0x0         # 0x1325a60 passes over one with it
+sng_load_entry                     0x4         # 0x10ea310: param_2[1]
+song_entry_file                    0x24        # 0x10ea310
+song_entry_id                      0x1d0       # 0x10e7c10's comparison
+live_note_time                     0x38        # 0x131e028
+sng_song_phrases                   0x58        # 0x10d9e34
+sng_song_iterations                0x64        # 0x1366664
+sng_phrase_size                    0x2c        # 0x10d9e5a
+sng_phrase_most                    0x4         # the file's layout
+sng_iteration_size                 0x18        # 0x13666d7
+sng_iteration_phrase               0x0         # the file's layout
+sng_iteration_time                 0x4         # 0x13666c8
+live_note_chord                    0x52        # 0x131e010's
+live_note_beat                     0x56        # 0x131d1d0
+live_note_early                    0x98        # 0x131e010
+live_note_late                     0x94        # 0x131e010
+live_note_from                     0x9c        # 0x131e010
+live_note_to                       0xa0        # 0x131e010
+live_note_test_from                0xa4        # 0x131e13f
+live_note_test_to                  0xa8        # 0x131e010
+live_note_missed_at                0xb0        # 0x131e139
+live_note_gems                     0x148       # 0x1325a60
+gem_string                         0xc         # 0x1325a60
+gem_entity                         0x74        # 0x1329b1e
+note_colour_note                   0xc         # 0x1329ce0
+note_colour_state                  0x10        # 0x1329d67
+note_colour_rgb                    0x18        # 0x1329b86
+note_colour_by_row                 0x28        # 0x1329b2c
+note_colour_row                    0x2c        # compared in 0x1329cb0, given to the gem in 0x1329af0
+note_colour_string                 0x30        # 0x1329d07
+gem_fades_by_name                  0x39        # 0x132612e
+# --- The note highway: end

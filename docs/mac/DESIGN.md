@@ -254,7 +254,10 @@ minimal static FFmpeg 7.1.2. The build downloads FFmpeg, checks its checksum, an
   makes, bit for bit. One sample of the sound in 2,700 is one off (of 32,768).
 
 Learn & Play's `bink2w32.dll` makes other pictures where a vector points outside the picture. The library makes those
-when it is told to (`RSBinkAsDll`), which only the test does: Learn & Play plays its videos with the translated DLL.
+when it is told to (`RSBinkAsDll`, [Windows design](../windows/DESIGN.md#video-bink)).
+
+On Linux it is `libRSBink.so`, and plays both games' videos (not released, [Linux
+design](../linux/DESIGN.md#video-bink)).
 
 ## Steam
 
@@ -1512,9 +1515,12 @@ What a mod has:
     events ([below](#what-the-game-is-doing)).
   - 168 are for three and four players, a beta, and free to change. This game has 154 of them. The other 14 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
-    which the same `players*.c` hook there. Learn & Play has 125 of the 164.
+    which the same `players*.c` hook there. Learn & Play has 130 of the 168.
   - `sz_folder_decode` and `sz_crc_update` are for the Linux edition's native 7-Zip decoder (not released). Both games
     have them, and nothing hooks them here ([PLAN.md](details/PLAN.md#next-work)).
+  - Four, in both games, are for [the lock on the menus' sound parameters](#a-lock-on-the-menus-sound-parameters) (not
+    released). A mod's hook there may look on, but has to leave the call to the game: the fix holds its lock from its
+    hook before to its hook after, and a call the mod answers itself would leave it taken.
 
   `rc_hook_add` with a game address keeps working. `rc_target()` returns `mac-x64`.
 - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables

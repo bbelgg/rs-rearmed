@@ -774,12 +774,9 @@ The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../../linux/install/rs_settings.py); a test holds it to the Mac installer's
 source).
 
-- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
-  CoreAudio's device scan and Learn & Play's desktop size.
-- **Linux's own twelve**:
-  - **Resolution** ([Window modes](#window-modes)), for Learn & Play its own Resolutions setting.
-  - **Graphics card** (`RS_GRAPHICS_CARD`), on a PC with more than one
-    ([More than one graphics card](#more-than-one-graphics-card)).
+- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice, CoreAudio's device scan and
+  Learn & Play's desktop size.
+- **Linux's own seven**:
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
@@ -796,29 +793,9 @@ shows on hover, or in a bubble at a click or a touch. The bubble also names the 
 The groups are the Mac's. The switches tried for less delay or a lighter picture are in their groups here, not under
 Advanced, where the Mac keeps them:
 
-- in Audio and guitar input: **ALSA output**, **Calibration boost**, **Drop stale guitar input** and **Real-time audio
-  thread**;
-- in Picture: **Render scale**, **Texture filtering** and **Low-latency presentation**;
-- in Startup and logging: the logs, together at its end (not released).
-
-**Every heading folds** (not released). Click one to hide what is under it, for example **Built-in mods** if you never
-change those. The page remembers it for the next time, for both games. **HDR white brightness** and **HDR peak
-brightness** show once **HDR** is on, or with the arrow beside it.
-
-**Options that go together** (not released):
-
-- **Multithreaded GL engine** (`RS_GL_MTENGINE`) is right under **Renderer**. It is OpenGL's alone, so it is greyed with
-  Vulkan, whose renderer always works on a thread of its own.
-- With **Exclusive mode** on, **Sound system** is greyed and shows ALSA, which exclusive mode always uses. What you had
-  chosen is kept, and is back once exclusive mode is off. In Learn & Play it is on by default.
-- **Lower guitar latency** has the other options that shorten
-  the guitar's delay under its arrow. Turning it on turns them all on, and you can switch off any of them again. Turning
-  it off puts them back. **Sound engine block** stays a choice of its own, as it goes with the output device buffer.
-
-**An empty field shows what it comes to** (not released), in dimmer letters: the game's own latency buffer, the output
-buffer that follows from it, the screen's frame rate, the account's name. Nothing is set until you type a value, and
-emptying the field goes back to it. `auto` stands for what only the running game knows. In the same way **Window mode**
-names the game's own setting, and so does Learn & Play's **Exclusive mode**.
+- in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
+  input**, **Real-time audio thread** and [the trials for less guitar delay](#less-guitar-delay-trials);
+- in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**.
 
 Advanced has the rest: the guitar input's file and list, the Steam account's settings and the logs.
 
@@ -904,9 +881,6 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_METAL_ANISO=N` | 16 (1 on a Raspberry Pi, not released) | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |
 | `RS_METAL_MSAA=N` | 1 (off) | MSAA on the game's 3D picture: 2, 4 or 8. Off by default on Linux, unlike the Mac's 4, as graphics built into the processor pay for it. |
 | `RS_METAL_SHARPEN=N` | 0 | Sharpen the picture on the screen by N%, 0-100, after any scaling ([its cost](PERFORMANCE.md#renderer)). |
-| `RS_HDR=auto`, `glow` or `vivid` | off | HDR: Auto HDR, Real glow or Vivid colours ([HDR](#hdr)). `RS_METAL_COLORS=vivid`, the Mac's switch, counts as `vivid` where `RS_HDR` isn't set. |
-| `RS_HDR_WHITE=N` | the desktop's white | How bright white is in HDR, 50 to 1000 nits. |
-| `RS_HDR_PEAK=N` | the screen's, as the desktop says, else 1000 | How bright the brightest lights are in HDR, 100 to 10000 nits. No more than the desktop says the screen can show. |
 | `RS_METAL_DRAWABLES=2` | off: one finished picture waits | Low-latency presentation: with vsync, each frame is finished before the next one starts, and none waits for the screen. Each is there up to a refresh sooner (not released). Where frames then come late, one waits again for a while. |
 | `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load. With NVIDIA's driver it leaves out the graphics' readings, which make the picture hitch once a second there (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`: MangoHud's own settings file, without them), unless `MANGOHUD_CONFIG` is set. |
 | `RS_WINDOW_ANY_SHAPE=0` | on | A window keeps 16:9, as in the original ([Window modes](#window-modes)). |
@@ -1001,9 +975,8 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **The trials for less guitar delay**, not released ([above](#less-guitar-delay-trials)): **Sound engine block**
   (`RS_WWISE_BLOCK`; 128, 64 and 32 here), **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`) and the four
   named **Guitar delay**, as on the Mac game's page.
-- **Nine of Linux's own**:
+- **Six of Linux's own**:
   - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
-  - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive
     mode.

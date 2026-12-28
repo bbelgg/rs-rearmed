@@ -204,8 +204,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - The counters' wait and wake (`rs_audio_bell.h`), between two threads. On a Mac it is the Mach semaphore's test.
 - **The guitar's sound in smaller blocks**: `audio.slot` (`shims/coreaudio/test`). `audio_chan.c` on made-up buffers of 32
   to 512 frames, with the game taking 128, 64 and 32 at a time: every frame gets there once, in order.
-- **Platform shell**: `platform.core.*`, `platform.hdr.*`, `platform.shell.*`, `platform.overlay.*`,
-  `platform.present.*`, `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`).
+- **Platform shell**: `platform.core.*`, `platform.shell.*`, `platform.overlay.*`, `platform.present.*`,
+  `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`).
   - The shell's logic, paths and `Rocksmith.ini`.
   - The renderer decision and fallback (`rsp_renderer_decide`).
   - The render scale's sizes and `RS_METAL_SCALE`.

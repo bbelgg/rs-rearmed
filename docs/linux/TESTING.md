@@ -162,6 +162,9 @@ What each test checks:
   The program goes on. Without the warning, the kernel would end it with SIGKILL at 200 ms. Where no thread can be
   made real-time, the test says so and passes. That is the case in a container, or in a program started over SSH,
   which RTKit turns away. Through the user's service manager (`systemd-run --user --wait`), it gets one.
+- **Exclusive mode's device list** (not released): `make -C linux check` (`linux/test/listing_test.c`). Four threads
+  ask for the inputs at once, over a sound server made up in the test, which must never be asked by two of them at the
+  same time. It needs no sound server and no sound card.
 - **The wait for the display** (not released): `make -C linux check` (`linux/test/wait_test.c`), against a desktop and a
   graphics card made up in the test, with no window.
   - The rule that lets one more picture wait where frames come late (`rsl_more_waits`). The games are light ones, a busy
@@ -965,6 +968,13 @@ The program plays its own script, with no input device, or takes its keys one at
   in six digits. With `--picture-frame N`, frame N is saved as `FILE`; without either, frame 1. A picture is the window
   as shown, as a PPM: after the render scale's scaling, the sharpening, and the mods' overlay and colour grade. Each
   comes with a line `[rs-rearmed] frame saved: PATH (W x H)`.
+- **Into a song of the Mac game** without a guitar, at 60 frames a second, with one profile saved: `--keys
+  1300:return,1800:return,2300:ctrl,2600:down,2700:left,3100:escape,3400:return,4000:return,4600:return,5000:return,5400:return,5800:return,6200:return,6600:return,7000:return`.
+  It chooses Disconnected Mode under Path/Input, then the first song of Learn a Song, which plays from about frame
+  5700.
+- **Into a lesson of the Mac game**, the same way: `--keys
+  1300:return,1800:return,2300:down,2360:down,2420:down,2480:down,2600:return,3000:down,3200:return,3600:return`. The
+  video of Attaching Your Strap plays from about frame 3750.
 - **No sound**: `RS_AUDIO=silent` asks no sound system. The game's sound is asked for and dropped, on the layer's own
   clock.
 - **Real sound, not on the speakers**: a null sink, as `latency_test.py` makes its output, through PipeWire's
@@ -1143,6 +1153,89 @@ unplugged" covers each after a few seconds.
   each of the notice's two pages. "TUNE UP!" takes a Return. It greys out Session Mode, Lessons, the Guitarcade and the
   Tone Designer, so visit those before.
 
+**The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released; 2026-12-24, the Bazzite PC, offscreen,
+`RS_AUDIO=silent`). The check is [the Mac's](../mac/TESTING.md#unattended-runs): `sound_list_mod.so` alone in
+`RS_MODS_PATH`, at the title.
+
+| Game, x86-64 | Lock | The list changed | Result |
+|---|---|---|---|
+| the Mac game | off | 3 to 13 million times | crashed in four of four runs, after 14 to 114 s: `Segmentation fault: address 0x18, at 0x101328177 (the game's code)`, on the thread `rs-wwise` |
+| | on | 35 million times in 310 s, and 124 million in 315 s | no fault, a clean quit both times |
+| Learn & Play | off | 1 to 12 million times | crashed in three of three runs, after 43 to 49 s: `lp: signal 11: guest address 0xc`, in `W_17cf690` |
+| | on | 75 million times in 200 s, and 116 million in 320 s | no fault, a clean quit both times |
+
+- One of the Mac game's four crashes was the program as it was before the lock.
+- Three of those four, and the Mac game's first run with the lock, changed the list for 2 ms of a frame
+  (`SOUND_LIST_US=2000`), the others for the mod's 8 ms. An early form of the mod, a tenth as fast, didn't crash the Mac
+  game in two minutes.
+- Under 8 ms of changes a frame, 9% of the walks were left out, in either game.
+- **The list has to become empty for the crash**, as it does when a page closes. A second mod, not in the repository,
+  changed the list in a random order, and looked the whole of it over after every frame.
+  - While it always left some entries in, neither game crashed without the lock, in two minutes and more than 110
+    million changes.
+  - With the list emptied now and then, the program as it was before the lock crashed within 40 s of its start: in four
+    of four runs of the Mac game, three of them on the Ubuntu 26.04 PC, and in two of two of Learn & Play. Learn & Play
+    with `RS_MODS_SOUND_LOCK=0` crashed too, after two minutes.
+  - With the lock, the Mac game ran three times (two on that PC) for two and a half to four minutes, and Learn & Play
+    twice for four. Each run had 110 to 260 million changes. None crashed, and the list was whole every time.
+- **What the lock costs the sound thread**: a build that timed it, with twelve busy loops beside the game, one for each
+  of the PC's processors.
+  - Taking the lock, or being refused it, took the sound thread 1.2 µs on average in the Mac game and 0.3 in Learn &
+    Play. Giving it back took half of one. The longest of these took 53. In longer runs on a busy PC a few took up to
+    6 ms: the sound thread, which had no real-time priority in these runs, lost its own processor there.
+  - Meanwhile the game thread lost its processor with the lock in hand, for up to 26 ms. 15% of the walks were left out.
+- **The game's own changes** (`SOUND_LIST_US=0`):
+  - In both games, seven on a route from the title to the main menu, into a song, out of it and back.
+  - In the Mac game, 109 with Session Mode in and out four times, a song to its end, the song again and out of it. In
+    Learn & Play, 63 with Session Mode in and out three times. Both had a made-up Real Tone Cable, in a PipeWire of its
+    own, and notes played into that moved Session Mode's meters. A change waited a microsecond or so at most for the
+    lock, and no walk was left out.
+  - Every change and every read of the list was on the game's main thread, and the walks alone on the sound engine's, in
+    Session Mode too: in the Mac game by a debugger, in Learn & Play by a build that logged them.
+  - rearmed-mods 0.23.0 was loaded beside both games, with all its hook points. Both quit cleanly.
+- **On arm64** the Mac game's translation was run under qemu-user alone. No mod loads there, as the system-call filter
+  can't be set. So the mod was linked into a test program, which ran with no network. Without the lock it crashed after
+  30 s, in the walk (`W_1013280b0`, address 0x18). With it, it ran six minutes through 4 million changes, and quit
+  cleanly.
+
+**A tone's sound banks** (`RS_MODS_TONE_BANKS`, not released; 2026-12-28, the Bazzite PC, offscreen, sound to an empty
+sink of its own). A player on an arm64 laptop had reported that the main menu stayed an empty room after Multiplayer,
+where a new profile had just been made.
+
+- **What it needs**: a Player 2 whose tone has effects Player 1's hasn't. Player 1's PATH was set to Bass for that.
+  Player 2 signs in at PROFILE, with Right, and stays signed in. Their tone is loaded again at each visit.
+- **A visit** is Return on MULTIPLAYER, 5.5 s, Escape, 3 s. A script sent these keys, and compared a picture of the
+  menu's words after each visit with the one before the first.
+- **Every bank early.** A bank that comes before the game has noted that it asked for it is rare by itself: with the
+  Mac game kept to one processor (`taskset -acp`), the first visit of one run left the empty room, but 12 of another
+  were fine. So something that isn't in the repository held the game thread for 30 ms after each bank it asked for: in
+  the Mac game a build with two more names and a mod, in Learn & Play a library in `LD_PRELOAD`.
+
+| Game | `RS_MODS_TONE_BANKS` | Visits with every bank early |
+|---|---|---|
+| Mac | off | the first one left the empty room |
+| | on | 12, and the menu came back every time |
+| Learn & Play | off | the first one left the empty room, as in a build without the fix |
+| | on | 12, and the menu came back every time |
+
+- **A song** in the Mac game, with the fix on: played, paused, left, played again, and left for another. Nothing was
+  out of place, and the game quit cleanly.
+- **Not run on arm64**, where it was reported.
+
+**The archives of a long sitting** (`RS_MODS_LONG_PLAY`, not released; 2026-12-28, the same PC, the same visits to
+Multiplayer). In the Mac game a mod that isn't in the repository logged the numbers in use, and the free places for
+archives.
+
+| Game | `RS_MODS_LONG_PLAY` | Visits |
+|---|---|---|
+| Mac | off | crashed on the 36th in two of two runs, of a build without the fix: `Segmentation fault: address 0x20, at 0x100377f72 (the game's code)`. The free places fell from 13 to none once all 100 numbers were taken |
+| | on | 45, and a clean quit. 146 numbers were in use by then, and 11 to 13 places free all the time |
+| Learn & Play | off | crashed on the 36th: `lp: signal 11: guest address 0x6f687024` |
+| | on | 45, and a clean quit |
+
+- rearmed-mods 0.22.0 loaded beside both fixes in both games, and named no missing hook point.
+- **Not run**: 110 songs in one sitting, nor any of this on arm64.
+
 #### Every screen, with traps in the dead code
 
 A list of functions the game can't reach (`tools/targets/mac-x64/drops.map`,
@@ -1274,7 +1367,7 @@ What was learned on the way:
   and DISCONNECTED there leads to the main menu.
 - **An archive's AppID decides whether Enumerate's song is listed.** A custom song (248750) is. One with an AppID the
   copy hasn't, or the game's own (221680), is mounted and not listed.
-- **OPTIONS' CREDITS end the game** where Bink's DLL is translated (`rc_fail: jump table at 0x12028b3e`), as in 1.24.0.
+- **OPTIONS' CREDITS end the game** in 1.24.0 (`rc_fail: jump table at 0x12028b3e`). They play now.
 
 **Learn & Play's menus' pauses.** `LP_FRAME_LOG=100` logs each frame over 100 ms with the game thread's CPU.
 `perf record -k CLOCK_MONOTONIC` says what ran in it, by the log's `ends at` times. The route through Learn a Song, the
@@ -1567,6 +1660,8 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_FOLDER_CACHE=0` | a folder read for each name that isn't there as the game writes it, as before the folders' names were kept ([Design](DESIGN.md#platform)). Learn & Play's too |
 | `RS_NATIVE_ARCHIVES=0` | the Mac game's own look-up of a file in all archives ([Design](DESIGN.md#libraries)). On arm64 the same steps, natively |
 | `RS_NATIVE_TEXT=0` | the Mac game's strings counted by its own functions ([Design](DESIGN.md#libraries)), or on arm64 a character at a time as they do. Learn & Play's switch is `LP_NATIVE_TEXT` |
+| `RC_HOOK_TRACE=NAME,NAME` | the raw calls of those hook points, the first 8 of each, refused ones too |
+| `RS_MODS_TIME=1` | how long each mod's hooks took, in lines that start `[rc] mod time:` |
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_NATIVE_JSON=0`, `=check` | the game's JSON read by its own code, or by both and compared: what differs is logged and counted (`native JSON: ... different`), with counts after each save of the profile. In `check` the pauses are longer than either way's. Learn & Play's is `LP_NATIVE_JSON` |
@@ -1580,8 +1675,6 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NATIVE_GLUE=0`, `=check` | the same for its particles. Learn & Play's is `LP_NATIVE_GLUE` |
 | `RS_NATIVE_THINGS=0`, `=check` | the same for its searches for the scene's things. Learn & Play's is `LP_NATIVE_THINGS` |
 | `RS_NATIVE_DETECT=0`, `=check` | the same for the note detection's own sums. Learn & Play's is `LP_NATIVE_DETECT` |
-| `RS_HDR_TEST=WHITE,PEAK` | with `RS_HDR=auto` or `glow`, a screen of that white and peak in nits, in place of the desktop's word. HDR then runs with no HDR screen, and offscreen too. |
-| `RS_HDR_BITS=10`, `16` or `8` | with HDR, a window of that format alone, 16 being half floats |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |
 | `RS_GL_TILES=1`, `0` or `poison` | what a tile-based graphics chip need not load or store, given up on any chip, or on none (`linux/gl/tile_gl.c`, not released; by default on a Raspberry Pi's alone). `poison` fills it with magenta, and a depth with 0.5, first: magenta in the picture, or anything drawn otherwise than with `0`, is a mistake |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format. The lines have the seconds since the start where the Mac's have the frame, and there is no `FILE.draws`. Each content is saved to DIR. Textures of those hashes are drawn solid magenta. |
@@ -1672,7 +1765,8 @@ The setup (`linux/install/`) and the machine report (`linux/first_run.py`) are P
 for a run alone. The C tests (`linux/test/`) call for the build alone. A run is of each game the change reaches.
 
 The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`,
-`test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`, `test_lp_build_linux.py`,
+`test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`,
+`test_lp_build_linux.py`,
 `test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py` and `test_rs_mac.py`. `tools/release/check.py` runs them on
 the machine at hand. On a Mac, their x86-64 builds and game runs skip. So `check.py` lists Linux's build and run as owed, not passed,
 and `checks.json` keeps them for the release commit.

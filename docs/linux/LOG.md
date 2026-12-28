@@ -1753,34 +1753,6 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   The layer's names are now the process's (`g_shims` in `imports.c`). The run after has the line
   `written (the game saved its players)`, and the copy kept beside the file. Learn & Play had its own way and wrote
   them.
-- **2026-12-24, a crash as a menu opens or closes** (not released). A test build crashed on the sound thread under load,
-  16 seconds after a song's end. The fault is the original game's, in both games: the menus change a list of sound
-  parameters on the game thread while the sound thread reads it, and nothing keeps the two apart.
-  - The crash comes when the list becomes empty in the middle of a read. With a test mod that filled and emptied it all
-    the time, each game crashed within two minutes, the Mac game in its own code, untranslated.
-  - A lock is now between the two, in the fixes every edition shares ([Mac
-    design](../mac/DESIGN.md#a-lock-on-the-menus-sound-parameters)). The sound thread only tries it. With it, neither
-    game crashed ([TESTING.md](TESTING.md#unattended-runs)).
-  - Four new hook points, so Learn & Play, and the Mac game on arm64, have to be built again. Not run on a Mac or on arm64
-    hardware.
-- **2026-12-27, the mod interface of 1.25.0 in the Mac game** (not released). Run on x86-64 (Fedora-based, Mesa, OpenGL),
-  offscreen, silent and without a guitar, into Learn a Song.
-  - With a build of rearmed-mods that uses the shared file edits, the `note_names` and `trail` samples and a small mod
-    with two settings: the mods loaded, the names were on the notes, and the settings page opened over a song, changed
-    both and closed. The feed gave a client `selected`, `start`, `time` and `pause`.
-  - With rearmed-mods 0.23.1 as released: it loads, and makes its tunings and default tones as before.
-  - It showed that Escape, held on the settings page, went on to pause the song. A held key is now whose its first press
-    was, until it is let go (`mod_keys.c`, every edition). Shown by `test_mod_api`; not run in a game since.
-  - Not tried: a real Control+O, the page's row in the game's menu, three or four players, a guitar, Learn & Play.
-- **2026-12-28, the DLC downloads with Steam's window in front far less often** (not released). Steam brings its window
-  to the front for each command line it is handed, started with `-silent` or not, and the setup handed it one or two for
-  each DLC: 310 for the 219 of one account.
-  - **Looked at on a hidden screen** (Xvfb with openbox) with a signed-in Steam on the Bazzite PC: the window is in
-    front 0.1 seconds after the line. A line with four `+download_depot` brings it up once, and Steam runs all four at
-    the same time. A failure's line has no depot's number.
-  - **So the DLC go 20 to a line** (`gamefiles.DlcFetch`, `rs_install.steam_commands`). The installer's own code asked
-    that Steam for eight depots: two lines, six downloaded and two without a depot, in four seconds. The account had no
-    DLC of the game there, so those were free ones (Steam's own runtimes). A whole setup with an account's DLC is owed.
 - **2026-12-24, Learn & Play's SSE on x86-64 is the processor's own** (not released). The recompiler's vector code was
   for arm64 alone. On x86-64 each SSE instruction of the game's ran as four operations in C, with a NaN check each. Its
   helpers are now the instructions they are named for ([the recompiler's SSE](../recompiler/README.md#sse)).
@@ -1919,7 +1891,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     pass before left in it.
   - The figures: [Performance](details/PERFORMANCE.md#a-raspberry-pi-5). Not timed in play yet.
 - **2026-12-24, all of it together** (not released). The day's changes above were made and checked each on its own. They
-  are in one tree now, with the frame's hand-over on GNOME 48 and HDR.
+  are in one tree now, with the frame's hand-over on GNOME 48.
   - **What the entries above say of an update holds for each change alone.** Together they have six new hook points and
     leave out code by a list, so Learn & Play is built again, whole, and the Mac game on arm64 too: linking what 1.24.0
     built is refused, with the window that says so.
@@ -1931,9 +1903,8 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     ([figures](details/PERFORMANCE.md#learn--plays-build)).
   - **In a song** on an i7-4790S, four runs each: Learn & Play takes 117% of a core, 159 in 1.24.0. The Mac game takes 79,
     and 78 in 1.24.0, which is the same within the runs' spread ([figures](details/PERFORMANCE.md#learn--plays-route)).
-  - **HDR and the rules for a tile-based chip** both work around the game's drawing calls. HDR's test passes with those
-    rules on, too, and with what they give up filled with magenta. Seven recordings of both games' OpenGL calls, 6,500
-    pictures, are the same byte for byte as before any of it.
+  - **The rules for a tile-based chip** work around the game's drawing calls. Seven recordings of both games' OpenGL
+    calls, 6,500 pictures, are the same byte for byte as before any of it.
   - The Mac game's program for arm64 was translated too, not compiled: 55,309 functions with code of their own, and none
     of them calls one that was left out.
   - A test nobody had run found that the Mac game's video library no longer compiled for x86-64 after the change of the
@@ -1941,11 +1912,11 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **Played** on the Bazzite PC, offscreen and silent, with the pictures looked at: the title, the main menu, a minute of
     a song, a lesson's video and the credits in each game, in two runs. The second had rearmed-mods 0.23.0 loaded. One
     run ended by EXIT GAME and one by the window's button, all with exit status 0. Each game's song was played once
-    more with Real glow and the rules for a tile-based chip together, Learn & Play's with the mods' displays over it.
+    more with the rules for a tile-based chip, Learn & Play's with the mods' displays over it.
   - **Compared as they played**: a song in each game, with every part that has a `check` switched to it. In Learn & Play
     that was 65,536 calls of the encryption, 8,192 of the inflate, 8 million of the C runtime, 15.7 million of the
     allocator, 31,821 of the song records and 4,096 of the 7-Zip archives; in the Mac game 8,192 of the archives. None
-    differed. Then a song in each with the parts switched off, HDR on, and the settings from their files.
+    differed. Then a song in each with the parts switched off, and the settings from their files.
   - The five tests against the games' own code passed on this tree too: `crypto_test` and `libraries_test`,
     `natives_compare` (5.8 million checks), `pictures_compare` (838,458) and `d3dx_compare` (267 million).
   - Not run: either game on an arm64 PC, and anything on a Mac.
@@ -2245,6 +2216,24 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     again, unseen, and with nothing drawn.
   - **The translator's own tests**: its cases of dropped code, exceptions and x87, and three other Windows DLLs
     against Unicorn, 4,141 functions, none different.
+- **2026-12-27, the mod interface of 1.25.0 in the Mac game** (not released). Run on x86-64 (Fedora-based, Mesa, OpenGL),
+  offscreen, silent and without a guitar, into Learn a Song.
+  - With a build of rearmed-mods that uses the shared file edits, the `note_names` and `trail` samples and a small mod
+    with two settings: the mods loaded, the names were on the notes, and the settings page opened over a song, changed
+    both and closed. The feed gave a client `selected`, `start`, `time` and `pause`.
+  - With rearmed-mods 0.23.1 as released: it loads, and makes its tunings and default tones as before.
+  - It showed that Escape, held on the settings page, went on to pause the song. A held key is now whose its first press
+    was, until it is let go (`mod_keys.c`, every edition). Shown by `test_mod_api`; not run in a game since.
+  - Not tried: a real Control+O, the page's row in the game's menu, three or four players, a guitar, Learn & Play.
+- **2026-12-28, the DLC downloads with Steam's window in front far less often** (not released). Steam brings its window
+  to the front for each command line it is handed, started with `-silent` or not, and the setup handed it one or two for
+  each DLC: 310 for the 219 of one account.
+  - **Looked at on a hidden screen** (Xvfb with openbox) with a signed-in Steam on the Bazzite PC: the window is in
+    front 0.1 seconds after the line. A line with four `+download_depot` brings it up once, and Steam runs all four at
+    the same time. A failure's line has no depot's number.
+  - **So the DLC go 20 to a line** (`gamefiles.DlcFetch`, `rs_install.steam_commands`). The installer's own code asked
+    that Steam for eight depots: two lines, six downloaded and two without a depot, in four seconds. The account had no
+    DLC of the game there, so those were free ones (Steam's own runtimes). A whole setup with an account's DLC is owed.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

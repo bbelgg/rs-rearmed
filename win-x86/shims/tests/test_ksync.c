@@ -136,25 +136,7 @@ int __wrap_clock_gettime(clockid_t clock, struct timespec *t) {
   if (clock == CLOCK_REALTIME && atomic_exchange(&set_back, 0)) t->tv_sec += 3;
   return r;
 }
-
-static uint32_t section;
-static atomic_int in_section;
-static void *holds(void *arg) {  // the section, until the thread that waits for it lets the context go: 2 s at most
-  rc_ctx *c = rc32_thread_ctx();
-  w32_cs_enter(c, section);
-  atomic_store(&in_section, 1);
-  for (int k = 0; k < 2000 && !atomic_load(&parks); k++) usleep(1000);
-  w32_cs_leave(section);
-  rc32_thread_end();
-  return arg;
-}
 #endif
-
-static uint64_t at_40(void *arg, uint64_t now, uint64_t end) {
-  CHECK(end - now == 1000000);
-  ++*(int *)arg;
-  return now + 40000000;
-}
 
 // Critical sections first used without InitializeCriticalSection: several threads count under one, each holding it twice
 static uint32_t section, counter;
@@ -169,6 +151,18 @@ static void *counts(void *arg) {
   rc32_thread_end();
   return 0;
 }
+#ifdef __linux__
+static atomic_int in_section;
+static void *holds(void *arg) {  // the section, until the thread that waits for it lets the context go: 2 s at most
+  rc_ctx *c = rc32_thread_ctx();
+  w32_cs_enter(c, section);
+  atomic_store(&in_section, 1);
+  for (int k = 0; k < 2000 && !atomic_load(&parks); k++) usleep(1000);
+  w32_cs_leave(section);
+  rc32_thread_end();
+  return arg;
+}
+#endif
 static int lines_logged(uint32_t debug, uint32_t lock_count) {  // by the threads' use of the section with these first two words
   int fd[2], err = dup(2), n = 0;
   char text[4096];
@@ -185,6 +179,12 @@ static int lines_logged(uint32_t debug, uint32_t lock_count) {  // by the thread
   close(fd[0]);
   CHECK(w32_rd32(counter) == 80000);
   return n;
+}
+
+static uint64_t at_40(void *arg, uint64_t now, uint64_t end) {
+  CHECK(end - now == 1000000);
+  ++*(int *)arg;
+  return now + 40000000;
 }
 
 int main(int argc, char **argv) {
@@ -367,8 +367,15 @@ int main(int argc, char **argv) {
   CHECK(atomic_load(&parks) == 0);
   CHECK(w32_wait_multiple(1, &parked, 0, 30) == TIMEOUT);
   CHECK(atomic_load(&parks) == 1);
-  // 15. the wall clock set back while a wait sleeps, and in the first 2 ms of a contended critical section
-  section = w32_galloc(24);
+#endif
+  // 15. a critical section of zeros is a fault of the program's, logged once; one initialised in its data (Wine's own
+  // are: a pointer to debug information, a LockCount of -1) is as good as any, and is not
+  section = w32_galloc(24), counter = w32_galloc(4);
+  CHECK(lines_logged(0, 0) == 1);
+  CHECK(lines_logged(0x78bc1234, 0xffffffffu) == 0);
+  CHECK(lines_logged(0, 0xffffffffu) == 0);
+#ifdef __linux__
+  // 16. the wall clock set back while a wait sleeps, and in the first 2 ms of a contended critical section
   atomic_store(&set_back, 1);
   t0 = now_ms();
   CHECK(w32_wait_multiple(1, &never, 0, 100) == TIMEOUT);
@@ -385,12 +392,6 @@ int main(int argc, char **argv) {
   pthread_join(t, 0);
   atomic_store(&set_back, 0);
 #endif
-  // 15. a critical section of zeros is a fault of the program's, logged once; one initialised in its data (Wine's own
-  // are: a pointer to debug information, a LockCount of -1) is as good as any, and is not
-  section = w32_galloc(24), counter = w32_galloc(4);
-  CHECK(lines_logged(0, 0) == 1);
-  CHECK(lines_logged(0x78bc1234, 0xffffffffu) == 0);
-  CHECK(lines_logged(0, 0xffffffffu) == 0);
   printf("ok%s\n", herd ? " (LP_WAKE_ALL=1)" : "");
   return 0;
 }

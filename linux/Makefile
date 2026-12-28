@@ -518,6 +518,7 @@ $(OUT)/bink_play: $(BINK)/test/bink_play.c $(BINK)/bink2_abi.h $(OUT)/libRSBink.
 	    -L$(OUT) -lRSBink -Wl,-rpath,'$$ORIGIN'
 check-bink: $(OUT)/bink_play
 	$(PYTHON) -I $(BINK)/test/made_up.py $(OUT)/bink_play --io --hash
+	$(PYTHON) -I $(BINK)/test/made_up.py --dll $(OUT)/bink_play --as-dll --io --hash
 check: check-bink
 
 # The Vorbis decoder both games share, by itself (test/vorbis_test.c): sounds made up on the spot, whose sum is the same

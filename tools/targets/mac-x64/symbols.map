@@ -1664,13 +1664,6 @@ class_drawn                0x10191d410  data  void *  # NiRenderObject's record:
 class_on_screen            0x10191e660  data  void *  # NiMeshScreenElements'; 0x10088a2bc
 class_node                 0x10191bb10  data  void *  # NiNode's; 0x10088a3f1
 class_faces_you            0x10191b3b8  data  void *  # NiBillboardNode's; 0x10088a425
-object_property            0x100e3b1b0  sysv  void *(const void *object, int kind)  # the first in the list (+0xf0) whose slot 19 answers the kind
-node_gathered              0x100e88cc0  sysv  void(void *node, void *view)  # slot 36 of the nodes: the same of each child, unless the node is hidden
-node_drawn                 0x100e88d20  sysv  void(void *node)  # slot 37 of the nodes: the same
-mesh_modifiers_step        0x100f20e20  sysv  void(void *mesh, const void *step)  # slot 26 of each modifier in use that has the step's two (+4, +6) in its lists; 0x8000: any
-mesh_tasks_go              0x100f86dc0  sysv  void(void *tasks, uint32_t step, uint32_t which)  # 0x100f2145e, 0x100f21491
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 steam_connection           unsupported  not needed: the native loop has the requests (steam_request_of)
 steam_request_known        unsupported  steam_request_of is what the loop over the packs asks
 steam_request_answer       unsupported  the same
@@ -1701,10 +1694,6 @@ sound_power_scale          unsupported  expander_gain has its scale as a number 
 peak_limiter_linked        0x100a9b382  sysv    void(void *self, void *sound)  # one gain for all channels; peak_limiter_follower's fields
 dc_filter                  0x100a6f48e  sysv    void(void *self, float *p, uint32_t n)  # y = x - x1 + k y1
 dc_filter_gain             0x100a6f4e2  sysv    void(void *self, float *p, uint32_t n, float gain)  # the same of the sound times a gain
-delay_swap                 0x100aa3c22  sysv    void(void *self, float *p, uint32_t n)  # a delay line: size, +8 the line, +0x10 the place
-flanger_delay              0x100a6d050  sysv    void(void *self, float *p, uint32_t n, const float *sway, float *line)
-la_expf                    0x1017ea500  data    void *  # the import of expf, asked by expander_gain at 0x100a6a2d5
-# --- The sound engine's effects, natively (overrides/src/effects_glue.c; Learn & Play's are win-x86/shims/win32_effects.c): end
 # --- The game's allocator, natively (overrides/src/alloc_glue.c; Learn & Play's is win-x86/shims/win32_efd.c): begin
 efd_heap_alloc             0x100178f70  sysv  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 2 of 0x1018779f8; up to 0x200 bytes a pool (0x1012e1910)
 efd_heap_free              0x1001790f0  sysv  void(void *heap, void *block, int hint, size_t size)  # slot 3; a size of -1 is read before the block; the pool's 0x1012e1d60
@@ -1722,44 +1711,6 @@ string_make                unsupported  in line at each of its callers (0x100019
 string_assign              unsupported  in line at each of its callers
 string_append              0x10000a310  sysv  void *(void *s, const char *begin, const char *end)  # more room: what it had, twice that or the text, and one (0x10000a398)
 # --- The game's allocator, natively (overrides/src/alloc_glue.c; Learn & Play's is win-x86/shims/win32_efd.c): end
-# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
-note_judged                0x100438c20  sysv  void(void *game, bool hit, void *note)  # its own log's words 0x100438c9e; callers 0x100439ae0 (hit), 0x100439b0b (miss), 0x100438006 (on pausing)
-song_play_begin            0x100435d70  sysv  void(void *game)  # the vtables' +0x148; 0x1003b5bbe, 0x1004443b5, 0x10063f53e
-song_play_end              0x100435e30  sysv  void(void *game)  # +0x158; 0x1003b5e75, 0x100445a44, 0x10063f7a4
-song_play_pause            0x100437f60  sysv  void(void *game)  # +0xe8; 0x100445df2, 0x10063fff3
-song_play_resume           0x1004383e0  sysv  void(void *game)  # +0xf0; 0x100445ea4, 0x1006402e7
-song_play_reset            0x100437ce0  sysv  void(void *game)  # +0x110, every class's
-# --- What a song does and how it is played: end
-# --- The note highway (built in: overrides/mods/highway.c, the mods' rc_highway.h, rc_notes.h, rc_play.h): begin
-highway_spawn              0x10043d4d0  sysv  void(void *game, float from, float to)  # 0x1003b5cf4 and the three other updates; the window by 0x100433a40
-highway_make_note          0x1007d9af0  sysv  void *(void *factory, void *game, const void *note, float seconds)  # 0x10043dc9c; answers 0 itself at 0x1007d9b28
-highway_make_chord         0x1007d9b90  sysv  void *(void *factory, void *game, const void *note, const void *tpl, const void *chord_notes, int level, float seconds)  # 0x10043dbe0; then the note's index on the stack
-highway_place              0x1004386e0  sysv  void(void *game, float time)  # 0x1003b5dfb, 0x100445a13, 0x10063f76b, 0x10089aa1b
-highway_place_note         0x100016b70  sysv  void(void *note, void *game, float time, float end)  # its four calls are in highway_place
-highway_point              0x1001b2620  sysv  void(const void *track, uint8_t fret, float *out, float at)  # guitar +0x30; the lane's point and direction x length x scale x at
-highway_seconds            0x1002ba1c0  sysv  float(void *settings, int player)  # EffectiveDelay; its cache at +0x18 and +0x1c is one for all
-note_is_hit                0x100438b00  sysv  bool(void *game, void *note)  # slot 61 of the games' vtables (+0x1e8), called in 0x1004393e0
-level_save                 0x1004251f0  sysv  void(void *levels, int player, void *table, const void *arrangement)  # 0x10023e8bb, 0x10023e99d
-level_save_phrases         0x10023e9d0  sysv  void(void *learned)  # 0x10023e946, unless the profile has DDOverrideMax
-song_stats_save            0x10024e600  sysv  void(void *learned)  # 0x10024b4b5
-score_attack_save          0x1006941b0  sysv  void(void *scoring)  # 0x1006928cd, which looks at no answer
-level_core                 0x1004265f0  sysv  void(void *levels, void *table, void *request)  # 0x1004265bc, 0x10042afb1
-level_copy                 0x10023e750  sysv  void(void *learned)  # 0x10023e6eb, 0x10024027a, 0x1002409ef; its copy at +0x44
-chord_name_make            0x10000fea0  sysv  void(void *note, void *game, int name, float time, float end)  # 0x10000ee72, 0x100014307
-finger_marks_show          0x100197310  sysv  void(void *marks, int chord, uint8_t on)  # 0x100196d95, 0x1001972bb
-next_note_marks            0x10043baf0  sysv  void(void *game, float time)  # 0x1003b5e0b, 0x100445a23, 0x10063f77b
-highway_fret_number        0x10000d020  sysv  int(void *note, void *game, uint8_t fret, float time, int style, uint8_t animate, int what)  # 0x10000cb3a; what: 0x32 there, 0x17 in others
-hit_feedback               0x10041fea0  sysv  void(void *feedback, void *note)  # 0x100439b3a
-gem_add                    0x100014b10  sysv  void *(void *note, uint32_t name, uint8_t create)
-clip_fade_load             0x1004134f0  sysv  void(void *fades, void *settings, void *origin)  # 0x10043021e
-sng_song_load              0x1001eb6a0  sysv  uint8_t(void *song, void *reader, int version, void *where)  # 0x100207870 (rcx = the arrangement's entry + 0x38, its file's name)
-highway_make_beat          0x1007d9a40  sysv  void *(void *factory, void *game, const void *beat, int index, float seconds)  # 0x10043dffb; answers 0 itself at 0x1007d9ad9
-note_colour                0x100409730  sysv  int(void *colour)  # the updater's own method; it applies what it has (0x100409510), then works out the next
-lane_light                 0x1001b3000  sysv  void(void *light, const void *anchor, float time)  # 0x10043c170's; the light is at guitar +0x30, +8
-entity_set_alpha           0x1002a0ef0  sysv  void(void *entity, float alpha)  # a gem's fade 0x10001745b
-entity_set_visible         0x1002a29b0  sysv  void(void *entity, uint8_t on)  # 0x1000e2e49, which guitar_piece_on calls
-entity_set_float           0x1002a1330  sysv  void(void *entity, const char *name, float value)  # the other gems' 0x100017451, g_alphaFade
-# --- The note highway: end
 # The 7-Zip archives of a start (names/hooks.list): the LZMA SDK 9.20's, between the packages' code and the archive reader's
 sz_folder_decode           0x10018a8d0  sysv  int(const void *folder, const void *pack_sizes, void *stream, uint64_t start, void *out, uint64_t out_size, void *alloc)  # its two callers: SzArEx_Extract 0x10018d610 and the packed header in SzArEx_Open 0x10018ba80; a folder of 0x38 bytes, its coders of 0x20
 sz_crc_update              0x10018a7e0  sysv  uint32_t(uint32_t crc, const void *data, uint64_t size, const void *table)  # CrcGenerateTable 0x10018a650 puts it in 0x10194ba08, or 0x10018a8c0, which jumps to it; CrcCalc 0x10018a620 calls it by that
@@ -1841,160 +1792,6 @@ pixel_shader_handle_of     unsupported  not looked for: the native drawing is Le
 d3dx_multiply              unsupported  not looked for: the native drawing is Learn & Play's
 d3dx_inverse               unsupported  not looked for: the native drawing is Learn & Play's
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
-sound_limiter              unsupported  peak_limiter_linked is it
-sound_limiter_each         unsupported  peak_limiter_follower is it
-sound_delay_swept          unsupported  flanger_delay is it
-sound_shaper               unsupported  level_shaper is it
-# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
-# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
-delay_swap                 unsupported  not looked for: the native reverbs are Learn & Play's
-mix_ramp                   unsupported  in line in mix_stereo_ramp
-# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
-detection_angle            0x1012dde50  sysv  float(float y, float x)  # atan2 by a polynomial; 0x1002213b0 and 0x10130a0a0 call it
-detection_between          0x10010d940  sysv  float(float a, float b, float c, float d, float t)  # 0x100224570 and 0x100224970 call it
-detection_strength         0x100224570  sysv  float(void *self, int tone, const void *row)  # 0x1002213b0 calls it
-detection_block            0x1002213b0  sysv  void(void *self, const void *sound, void *answer)  # 0x100220ba0 calls it
-detection_sorted           0x100229080  sysv  void(float *first, float *end, uint64_t, int64_t deep, void *larger)  # std::sort's own loop, which leaves the last of it to its caller; 0x1002213b0
-detection_larger           0x100228a90  sysv  int(float a, float b)  # the order it is given: 0x100221ddf
-sound_ring_read            unsupported  in line in 0x100233db0, the detection's thread's
-sound_ring_write           unsupported  in line in 0x1002334f0, what the guitar's sound is given to
-detection_peak             unsupported  in line in detection_pitch, 0x1002240a0 and 0x100227490
-detection_pitch            0x100224970  sysv  struct { float hertz, height; int at; }(void *self, uint64_t, int tone)  # 0x100222b40 calls it; detection_peak and detection_between are in it
-detection_marked           unsupported  note_repeats
-detection_notes_left       unsupported  note_levels
-shared_text_find           0x1012e4090  sysv  const char *(void *table, const char *text, uint64_t length)  # 0x1012e3ef0 calls it
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
-mesh_stream_find           unsupported  mesh_stream_of is it (0x100f16a00)
-highway_gather             0x10088a190  sysv  void(void *highway)  # slot 15 of its vtable (0x101816158)
-camera_planes              0x100e6d170  sysv  void(void *planes, const float *view, const void *world)  # frustum_planes, below
-highway_sort               0x100889ea0  sysv  void(void *highway, void **const *meshes, int32_t first, int32_t last)  # calls itself; 0x10088aae4 calls it
-timed_run                  0x1004a13f0  sysv  void(void *timed, void *fades, uint32_t which, float time)  # 0x1001436d0 calls it
-timed_whole                0x1018e6790  data  uint8_t  # 0x1004a1720
-timed_fade                 unsupported  a number of 0x1004a173a's: 1.5
-two_refs_set               unsupported  in line at each of its callers
-keyed_ref                  unsupported  in line at each of its callers (highway_mesh_ref, 0x100413ea0)
-line_drawn                 0x1003a5b00  sysv  void(void *line)
-mesh_stream_open           0x100f15b40  sysv  void *(void *opened, void *mesh, const void *name, uint32_t number, uint32_t kind, uint32_t how)  # 0x1003a5bce
-name_position              0x10191b448  data  const char *  # 0x1003a5bb8
-name_index                 0x10191b4c0  data  const char *  # 0x100f1a786
-named_next                 unsupported  in line at each of its callers (named_let_go, 0x100ed19c0)
-beam_step                  0x1005133a0  sysv  void(void *beam, const float *colour, const float *eye, const float *loud, float time, float by, float part, float run)
-beam_turn                  unsupported  a number of 0x100513641's: two pi
-beam_turn_from             unsupported  a number of 0x10051364d's: half of pi, less
-beams_white                0x1018f5a88  data  uint8_t  # 0x100513707
-beams_mixed                0x1018f5a89  data  uint8_t  # 0x100513906
-beams_mix                  0x1018f5a8c  data  float[3]  # 0x10051390f
-highway_sphere_out         0x100885740  sysv  uint8_t(void *highway, const void *object)  # 0x100886c80 calls it twice
-highway_mesh_ref           0x100413ea0  sysv  void(void *table, void *mesh, uint32_t unused)  # 0x10088a870 calls it for each mesh, twice
-keyed_owner                0x1018e52a8  data  void *  # 0x100413eea; its tree of keys at +0x18
-named_let_go               0x100ed19c0  sysv  void(void *names)  # slot 6 of 0x101847250
-named_lock                 0x10191ded0  data  void *[]  # 0x100ed19d4: a mutex, at +0x40 who has it, at +0x48 how many times
-beam_numbers               0x101883a84  data  float[]  # 0x10051361b, 0x100513749, 0x100513853, 0x100513710
-thread_self_at             0x1017ea860  data  void *  # the import of pthread_self
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
-entity_property_find       unsupported  numbered_find does it (0x1011ef850, the same for every map with a number for a key)
-entity_property_of_type    0x1011c9a70  sysv  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # 0x1011cab90 calls it
-entity_property_value      unsupported  numbered_or_made does it (0x1011cac30)
-entity_property_current    0x1011c93e0  sysv  void *(void *entity, void *what)  # 0x1011c9300 calls it
-entity_property_put        0x1011cadf0  sysv  unsigned(void *entity, uint32_t name, const void *value, uint32_t type)
-entity_property_set        0x1011cab90  sysv  unsigned(void *entity, uint32_t name, const void *value, uint32_t type)
-entity_property_set_two    0x1011cae80  sysv  unsigned(void *entity, uint32_t name, const void *a, const void *b, uint32_t type)
-entity_property_get        0x1011c9300  sysv  unsigned(void *entity, uint32_t name, void *out)
-numbered_place             unsupported  in line where a map gets an entry
-by_object_place            unsupported  in line where a map gets an entry
-named_find                 0x1011f4fa0  sysv  void *(void *map, const void *name)  # a map's find by a string; 0x1011f06b0 calls it
-numbered_kept              0x1012fd5a0  sysv  double(void *object, uint32_t number)  # with the answer of what it keeps: a method of it; 30 calls
-events_hand_out            0x1012f1330  sysv  void(void *events, void *event, const void *id, uint8_t other)  # slot 15 of the events
-box_with_point             0x100a63100  sysv  void(void *drawer, const float point[3])  # slot 5 of 0x1018244d0; drawer_grows
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
-node_gathered              unsupported  not looked for: the native scene is Learn & Play's
-node_draw                  unsupported  node_drawn is it (0x100e88d20)
-node_draw_sorted           0x100e88d80  sysv  void(void *node, void *list)  # slot 38 of the nodes; what isn't hidden below it
-scene_entries_visit        unsupported  draw_any_shown is it (0x101188320)
-object_property            unsupported  not looked for: the native scene is Learn & Play's
-object_named_as            0x100e8bbf0  sysv  void *(void *object, const void *const *name)  # 42 calls; +0x30 in the order of their names' addresses
-state_copy                 0x100e9f570  sysv  void(void *state, const void *from)  # vtable 0x101844fe0, fifteen properties from +0x10
-state_end                  0x100e9f690  sysv  void(void *state)
-object_state               0x100e3bb30  sysv  void **(void **out, const void *object, void *above, bool of_its_own)  # efd_alloc of 0x88, state_copy or state_defaults, then the object's properties in their places
-node_find                  0x100e89120  sysv  void(void *node, const void *class, void *list)  # slot 25 of the nodes
-object_find                0x100e3be10  sysv  void(void *object, const void *class, void *list)  # slot 25 of the rest
-state_defaults             0x100e9f4b0  sysv  void(void *state)  # a state with the engine's own fifteen
-list_put                   unsupported  in line in object_find
-state_vtable               0x101844fe0  data  void *[]  # 0x100e9f5a4
-refobject_vtable           0x10186dd70  data  void *[]  # 0x100e9f581
-refobjects                 0x10191d258  data  int32_t  # 0x100e9f593
-frustum_planes             0x100e6d170  sysv  void(void *planes, const float *view, const void *world)  # six planes: near, far, left, right, and the other two
-bone_matrix                unsupported  in line in skin_bones_set
-skin_bones_set             0x100f1a110  sysv  void(void *skin, void *mesh, bool sphere)  # a matrix for each bone, and the sphere around the mesh in all of them
-mesh_primitive_count       unsupported  in line in skin_bones_set, but for its last step (mesh_primitives_in)
-mesh_primitives_in         0x100f21d50  sysv  uint32_t(const void *mesh, uint32_t points)  # by the mesh's kind of primitive
-shapes_mix                 0x100f92010  sysv  void(void *kernel, const void *work)  # work: the streams (+0x0), which of them is written (+0xc, 16 bits), how many points (+0x10)
-mesh_draw_now              0x100f217b0  sysv  void(void *mesh, void *renderer)  # slot 41 of the meshes
-mesh_hand_over             0x100ea7a70  sysv  void(void *renderer, void *mesh)  # its material and its effect, then the renderer's slot 111
-scene_entry_new            0x101174840  sysv  bool(void *visitor, const uint64_t *number, void *const *of)  # slot 0 of the visitor's vtable (0x1018cf5a8): draw_any_shown
-scene_node_new             unsupported  sphere_followed is it (0x101171950)
-scene_list_grow            unsupported  in line in sphere_followed
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
-mesh_textures_find         unsupported  draw_stages_textures is it (0x1011043b0)
-mesh_textures_find_plain   unsupported  draw_stages_textures_alone is it (0x10112ec60)
-mesh_drawn                 0x10110cdc0  sysv  void(void *renderer, void *mesh)  # slot 111 of the renderer
-batch_of_one               unsupported  in the renderer itself (renderer_batch)
-mesh_place_set             0x10111ac10  sysv  uint32_t(void *shader, void *call)  # slot 11 of the shaders
-renderer_place_set         0x10110c5b0  sysv  void(void *renderer, const void *place, uint32_t)  # 0x10112df70 the matrix
-scale_least                unsupported  not looked for: the native drawing is Learn & Play's
-scale_most                 unsupported  not looked for: the native drawing is Learn & Play's
-fog_depth_given            unsupported  not looked for: the native drawing is Learn & Play's
-fog_given_depth            unsupported  not looked for: the native drawing is Learn & Play's
-fog_given_colour           unsupported  not looked for: the native drawing is Learn & Play's
-fog_range_given            unsupported  not looked for: the native drawing is Learn & Play's
-fog_given_near             unsupported  not looked for: the native drawing is Learn & Play's
-fog_given_far              unsupported  not looked for: the native drawing is Learn & Play's
-shadow_map_of              unsupported  not looked for: the native drawing is Learn & Play's
-texture_clamps             unsupported  not looked for: the native drawing is Learn & Play's
-texture_filters            unsupported  not looked for: the native drawing is Learn & Play's
-texture_renderer           unsupported  not looked for: the native drawing is Learn & Play's
-shadow_makers              unsupported  not looked for: the native drawing is Learn & Play's
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
-# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
-sprite_corners             0x1000baf90  sysv  void(void *sprite, float *corners, float *first, float *second, float *strengths, float *ones, float _Complex turn, float _Complex more, int32_t size, const float *cells, const float *others)  # the turn: two floats each in xmm0 and xmm1; 0x1000bb500 calls it for each sprite
-particles_step             0x100a40070  sysv  void(void *list, int32_t first, int32_t count)
-particle_moved             0x100a3e8b0  sysv  void(void *particle, float time)  # 0x100a40070 calls it
-particle_shaped            0x100a3f6b0  sysv  void(void *particle, void *emitter, float time)  # 0x100a40070 calls it
-particle_chance            0x1018a6080  data  uint32_t
-particle_line              0x1018a6020  data  uint32_t  # 0x100a440a0 reads it
-whole_by_sse               unsupported  the Mac's compiler makes a number whole with SSE itself
-emitter_step               0x100a3d820  sysv  void(void *emitter, float time)  # emitters_step calls it for each emitter
-emitter_shaped             0x100a3e190  sysv  void(void *emitter, float time)  # 0x100a3d820 calls it
-emitter_faded              unsupported  in line in emitter_step
-emitter_fades_from         0x1018a6070  data  float
-emitter_fades_to           0x1018a6074  data  float
-emitter_fades_with         0x1018a6078  data  float  # times the distance's square
-emitter_fades_by           0x1018a606c  data  float
-particles_weight           0x1018a6060  data  float[3]
-emitters_fade              0x1018a607c  data  uint32_t
-sprites_job                0x1000bb500  sysv  void(void *self, void *job)  # slot 2 of 0x1017f3bc8
-emitters_step              0x100a40660  sysv  void(void *list, float time)
-emitter_begun              0x100a497e0  sysv  void(void *emitter)  # 0x100a40660 calls it twice
-bytes_compared             unsupported  the C library's memcmp there
-steps_taken                0x1004092d0  sysv  int(void *group)  # slot 2 of 0x101800328
-particles_drawn            0x100a59fb0  sysv  void(void *drawer, void *emitter, float *places, float *in_sheet, float *colours)
-sprites_step               0x1000b4b20  sysv  void(void *sprites, float time)
-sprites_moved_step         0x1000b5660  sysv  void(void *records, float time)
-effect_tracks              0x100a4cba0  sysv  void(void *effect, float time)  # calls itself for the effects in it
-emitter_track              0x100a442a0  sysv  void(void *track, float time)  # 0x100a4cba0 calls it
-effect_track               0x100a440b0  sysv  void(void *track, float time)  # 0x100a4cba0 calls it
-drawer_grows               0x100a63100  sysv  void(void *drawer, const float point[3])  # slot 5 of 0x1018244d0
-drawer_turns               0x100a631f0  sysv  int(void *drawer, const float *wide, const float *high, const float *axis)  # slot 8 of the same
-root_table                 0x10193e6f8  data  uint32_t *  # efd_sqrt_table
-half_turn                  unsupported  a number of particles_drawn's own: pi / 180 as a float
-import_rand                0x1017ea8a0  data  void *  # the import of rand
-# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_constant_set            0x1010fe770  sysv  bool(void *program, void *constant, const void *value, uint32_t kind)  # a constant of a Cg program set: 1 four floats, 3 and 4 a matrix; its handle is looked up once (0x1010ff9c0)
 draw_states_set              0x10110c540  sysv  void(void *renderer, void *states)  # a mesh's blending 0x1010fdfb0, dithering 0x101102d60, stencil 0x1011298f0, wireframe 0x10112e2b0 and depth 0x10112e410, each called here alone
@@ -2096,6 +1893,168 @@ cg_gl_set_parameter_pointer_at       0x1017e9048  data  void *  # the import of 
 cg_gl_set_texture_parameter_at       0x1017e9050  data  void *  # the import of cgGLSetTextureParameter
 cg_gl_setup_sampler_at               0x1017e9058  data  void *  # the import of cgGLSetupSampler
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
+sound_limiter              unsupported  peak_limiter_linked is it
+sound_limiter_each         unsupported  peak_limiter_follower is it
+sound_delay_swept          unsupported  flanger_delay is it
+sound_shaper               unsupported  level_shaper is it
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
+delay_swap                 0x100aa3c22  sysv    void(void *self, float *p, uint32_t n)  # a delay line: size, +8 the line, +0x10 the place
+flanger_delay              0x100a6d050  sysv    void(void *self, float *p, uint32_t n, const float *sway, float *line)
+la_expf                    0x1017ea500  data    void *  # the import of expf, asked by expander_gain at 0x100a6a2d5
+# --- The sound engine's effects, natively (overrides/src/effects_glue.c; Learn & Play's are win-x86/shims/win32_effects.c): end
+mix_ramp                   unsupported  in line in mix_stereo_ramp
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+detection_angle            0x1012dde50  sysv  float(float y, float x)  # atan2 by a polynomial; 0x1002213b0 and 0x10130a0a0 call it
+detection_between          0x10010d940  sysv  float(float a, float b, float c, float d, float t)  # 0x100224570 and 0x100224970 call it
+detection_strength         0x100224570  sysv  float(void *self, int tone, const void *row)  # 0x1002213b0 calls it
+detection_block            0x1002213b0  sysv  void(void *self, const void *sound, void *answer)  # 0x100220ba0 calls it
+detection_sorted           0x100229080  sysv  void(float *first, float *end, uint64_t, int64_t deep, void *larger)  # std::sort's own loop, which leaves the last of it to its caller; 0x1002213b0
+detection_larger           0x100228a90  sysv  int(float a, float b)  # the order it is given: 0x100221ddf
+sound_ring_read            unsupported  in line in 0x100233db0, the detection's thread's
+sound_ring_write           unsupported  in line in 0x1002334f0, what the guitar's sound is given to
+detection_peak             unsupported  in line in detection_pitch, 0x1002240a0 and 0x100227490
+detection_pitch            0x100224970  sysv  struct { float hertz, height; int at; }(void *self, uint64_t, int tone)  # 0x100222b40 calls it; detection_peak and detection_between are in it
+detection_marked           unsupported  note_repeats
+detection_notes_left       unsupported  note_levels
+shared_text_find           0x1012e4090  sysv  const char *(void *table, const char *text, uint64_t length)  # 0x1012e3ef0 calls it
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+mesh_stream_find           unsupported  mesh_stream_of is it (0x100f16a00)
+highway_gather             0x10088a190  sysv  void(void *highway)  # slot 15 of its vtable (0x101816158)
+camera_planes              0x100e6d170  sysv  void(void *planes, const float *view, const void *world)  # frustum_planes, below
+highway_sort               0x100889ea0  sysv  void(void *highway, void **const *meshes, int32_t first, int32_t last)  # calls itself; 0x10088aae4 calls it
+timed_run                  0x1004a13f0  sysv  void(void *timed, void *fades, uint32_t which, float time)  # 0x1001436d0 calls it
+timed_whole                0x1018e6790  data  uint8_t  # 0x1004a1720
+timed_fade                 unsupported  a number of 0x1004a173a's: 1.5
+two_refs_set               unsupported  in line at each of its callers
+keyed_ref                  unsupported  in line at each of its callers (highway_mesh_ref, 0x100413ea0)
+line_drawn                 0x1003a5b00  sysv  void(void *line)
+mesh_stream_open           0x100f15b40  sysv  void *(void *opened, void *mesh, const void *name, uint32_t number, uint32_t kind, uint32_t how)  # 0x1003a5bce
+name_position              0x10191b448  data  const char *  # 0x1003a5bb8
+name_index                 0x10191b4c0  data  const char *  # 0x100f1a786
+named_next                 unsupported  in line at each of its callers (named_let_go, 0x100ed19c0)
+beam_step                  0x1005133a0  sysv  void(void *beam, const float *colour, const float *eye, const float *loud, float time, float by, float part, float run)
+beam_turn                  unsupported  a number of 0x100513641's: two pi
+beam_turn_from             unsupported  a number of 0x10051364d's: half of pi, less
+beams_white                0x1018f5a88  data  uint8_t  # 0x100513707
+beams_mixed                0x1018f5a89  data  uint8_t  # 0x100513906
+beams_mix                  0x1018f5a8c  data  float[3]  # 0x10051390f
+highway_sphere_out         0x100885740  sysv  uint8_t(void *highway, const void *object)  # 0x100886c80 calls it twice
+highway_mesh_ref           0x100413ea0  sysv  void(void *table, void *mesh, uint32_t unused)  # 0x10088a870 calls it for each mesh, twice
+keyed_owner                0x1018e52a8  data  void *  # 0x100413eea; its tree of keys at +0x18
+named_let_go               0x100ed19c0  sysv  void(void *names)  # slot 6 of 0x101847250
+named_lock                 0x10191ded0  data  void *[]  # 0x100ed19d4: a mutex, at +0x40 who has it, at +0x48 how many times
+beam_numbers               0x101883a84  data  float[]  # 0x10051361b, 0x100513749, 0x100513853, 0x100513710
+thread_self_at             0x1017ea860  data  void *  # the import of pthread_self
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_property_find       unsupported  numbered_find does it (0x1011ef850, the same for every map with a number for a key)
+entity_property_of_type    0x1011c9a70  sysv  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # 0x1011cab90 calls it
+entity_property_value      unsupported  numbered_or_made does it (0x1011cac30)
+entity_property_current    0x1011c93e0  sysv  void *(void *entity, void *what)  # 0x1011c9300 calls it
+entity_property_put        0x1011cadf0  sysv  unsigned(void *entity, uint32_t name, const void *value, uint32_t type)
+entity_property_set        0x1011cab90  sysv  unsigned(void *entity, uint32_t name, const void *value, uint32_t type)
+entity_property_set_two    0x1011cae80  sysv  unsigned(void *entity, uint32_t name, const void *a, const void *b, uint32_t type)
+entity_property_get        0x1011c9300  sysv  unsigned(void *entity, uint32_t name, void *out)
+numbered_place             unsupported  in line where a map gets an entry
+by_object_place            unsupported  in line where a map gets an entry
+named_find                 0x1011f4fa0  sysv  void *(void *map, const void *name)  # a map's find by a string; 0x1011f06b0 calls it
+numbered_kept              0x1012fd5a0  sysv  double(void *object, uint32_t number)  # with the answer of what it keeps: a method of it; 30 calls
+events_hand_out            0x1012f1330  sysv  void(void *events, void *event, const void *id, uint8_t other)  # slot 15 of the events
+box_with_point             0x100a63100  sysv  void(void *drawer, const float point[3])  # slot 5 of 0x1018244d0; drawer_grows
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+node_gathered              0x100e88cc0  sysv  void(void *node, void *view)  # slot 36 of the nodes: the same of each child, unless the node is hidden
+node_drawn                 0x100e88d20  sysv  void(void *node)  # slot 37 of the nodes: the same
+mesh_modifiers_step        0x100f20e20  sysv  void(void *mesh, const void *step)  # slot 26 of each modifier in use that has the step's two (+4, +6) in its lists; 0x8000: any
+mesh_tasks_go              0x100f86dc0  sysv  void(void *tasks, uint32_t step, uint32_t which)  # 0x100f2145e, 0x100f21491
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+node_draw                  unsupported  node_drawn is it (0x100e88d20)
+node_draw_sorted           0x100e88d80  sysv  void(void *node, void *list)  # slot 38 of the nodes; what isn't hidden below it
+scene_entries_visit        unsupported  draw_any_shown is it (0x101188320)
+object_property            0x100e3b1b0  sysv  void *(const void *object, int kind)  # the first in the list (+0xf0) whose slot 19 answers the kind
+object_named_as            0x100e8bbf0  sysv  void *(void *object, const void *const *name)  # 42 calls; +0x30 in the order of their names' addresses
+state_copy                 0x100e9f570  sysv  void(void *state, const void *from)  # vtable 0x101844fe0, fifteen properties from +0x10
+state_end                  0x100e9f690  sysv  void(void *state)
+object_state               0x100e3bb30  sysv  void **(void **out, const void *object, void *above, bool of_its_own)  # efd_alloc of 0x88, state_copy or state_defaults, then the object's properties in their places
+node_find                  0x100e89120  sysv  void(void *node, const void *class, void *list)  # slot 25 of the nodes
+object_find                0x100e3be10  sysv  void(void *object, const void *class, void *list)  # slot 25 of the rest
+state_defaults             0x100e9f4b0  sysv  void(void *state)  # a state with the engine's own fifteen
+list_put                   unsupported  in line in object_find
+state_vtable               0x101844fe0  data  void *[]  # 0x100e9f5a4
+refobject_vtable           0x10186dd70  data  void *[]  # 0x100e9f581
+refobjects                 0x10191d258  data  int32_t  # 0x100e9f593
+frustum_planes             0x100e6d170  sysv  void(void *planes, const float *view, const void *world)  # six planes: near, far, left, right, and the other two
+bone_matrix                unsupported  in line in skin_bones_set
+skin_bones_set             0x100f1a110  sysv  void(void *skin, void *mesh, bool sphere)  # a matrix for each bone, and the sphere around the mesh in all of them
+mesh_primitive_count       unsupported  in line in skin_bones_set, but for its last step (mesh_primitives_in)
+mesh_primitives_in         0x100f21d50  sysv  uint32_t(const void *mesh, uint32_t points)  # by the mesh's kind of primitive
+shapes_mix                 0x100f92010  sysv  void(void *kernel, const void *work)  # work: the streams (+0x0), which of them is written (+0xc, 16 bits), how many points (+0x10)
+mesh_draw_now              0x100f217b0  sysv  void(void *mesh, void *renderer)  # slot 41 of the meshes
+mesh_hand_over             0x100ea7a70  sysv  void(void *renderer, void *mesh)  # its material and its effect, then the renderer's slot 111
+scene_entry_new            0x101174840  sysv  bool(void *visitor, const uint64_t *number, void *const *of)  # slot 0 of the visitor's vtable (0x1018cf5a8): draw_any_shown
+scene_node_new             unsupported  sphere_followed is it (0x101171950)
+scene_list_grow            unsupported  in line in sphere_followed
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+mesh_textures_find         unsupported  draw_stages_textures is it (0x1011043b0)
+mesh_textures_find_plain   unsupported  draw_stages_textures_alone is it (0x10112ec60)
+mesh_drawn                 0x10110cdc0  sysv  void(void *renderer, void *mesh)  # slot 111 of the renderer
+batch_of_one               unsupported  in the renderer itself (renderer_batch)
+mesh_place_set             0x10111ac10  sysv  uint32_t(void *shader, void *call)  # slot 11 of the shaders
+renderer_place_set         0x10110c5b0  sysv  void(void *renderer, const void *place, uint32_t)  # 0x10112df70 the matrix
+scale_least                unsupported  not looked for: the native drawing is Learn & Play's
+scale_most                 unsupported  not looked for: the native drawing is Learn & Play's
+fog_depth_given            unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_depth            unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_colour           unsupported  not looked for: the native drawing is Learn & Play's
+fog_range_given            unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_near             unsupported  not looked for: the native drawing is Learn & Play's
+fog_given_far              unsupported  not looked for: the native drawing is Learn & Play's
+shadow_map_of              unsupported  not looked for: the native drawing is Learn & Play's
+texture_clamps             unsupported  not looked for: the native drawing is Learn & Play's
+texture_filters            unsupported  not looked for: the native drawing is Learn & Play's
+texture_renderer           unsupported  not looked for: the native drawing is Learn & Play's
+shadow_makers              unsupported  not looked for: the native drawing is Learn & Play's
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
+sprite_corners             0x1000baf90  sysv  void(void *sprite, float *corners, float *first, float *second, float *strengths, float *ones, float _Complex turn, float _Complex more, int32_t size, const float *cells, const float *others)  # the turn: two floats each in xmm0 and xmm1; 0x1000bb500 calls it for each sprite
+particles_step             0x100a40070  sysv  void(void *list, int32_t first, int32_t count)
+particle_moved             0x100a3e8b0  sysv  void(void *particle, float time)  # 0x100a40070 calls it
+particle_shaped            0x100a3f6b0  sysv  void(void *particle, void *emitter, float time)  # 0x100a40070 calls it
+particle_chance            0x1018a6080  data  uint32_t
+particle_line              0x1018a6020  data  uint32_t  # 0x100a440a0 reads it
+whole_by_sse               unsupported  the Mac's compiler makes a number whole with SSE itself
+emitter_step               0x100a3d820  sysv  void(void *emitter, float time)  # emitters_step calls it for each emitter
+emitter_shaped             0x100a3e190  sysv  void(void *emitter, float time)  # 0x100a3d820 calls it
+emitter_faded              unsupported  in line in emitter_step
+emitter_fades_from         0x1018a6070  data  float
+emitter_fades_to           0x1018a6074  data  float
+emitter_fades_with         0x1018a6078  data  float  # times the distance's square
+emitter_fades_by           0x1018a606c  data  float
+particles_weight           0x1018a6060  data  float[3]
+emitters_fade              0x1018a607c  data  uint32_t
+sprites_job                0x1000bb500  sysv  void(void *self, void *job)  # slot 2 of 0x1017f3bc8
+emitters_step              0x100a40660  sysv  void(void *list, float time)
+emitter_begun              0x100a497e0  sysv  void(void *emitter)  # 0x100a40660 calls it twice
+bytes_compared             unsupported  the C library's memcmp there
+steps_taken                0x1004092d0  sysv  int(void *group)  # slot 2 of 0x101800328
+particles_drawn            0x100a59fb0  sysv  void(void *drawer, void *emitter, float *places, float *in_sheet, float *colours)
+sprites_step               0x1000b4b20  sysv  void(void *sprites, float time)
+sprites_moved_step         0x1000b5660  sysv  void(void *records, float time)
+effect_tracks              0x100a4cba0  sysv  void(void *effect, float time)  # calls itself for the effects in it
+emitter_track              0x100a442a0  sysv  void(void *track, float time)  # 0x100a4cba0 calls it
+effect_track               0x100a440b0  sysv  void(void *track, float time)  # 0x100a4cba0 calls it
+drawer_grows               0x100a63100  sysv  void(void *drawer, const float point[3])  # slot 5 of 0x1018244d0
+drawer_turns               0x100a631f0  sysv  int(void *drawer, const float *wide, const float *high, const float *axis)  # slot 8 of the same
+root_table                 0x10193e6f8  data  uint32_t *  # efd_sqrt_table
+half_turn                  unsupported  a number of particles_drawn's own: pi / 180 as a float
+import_rand                0x1017ea8a0  data  void *  # the import of rand
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
 ak_sink_callback           unsupported  Learn & Play's sound sink and guitar input: the Mac game's are ak_sink_ring_init, ak_lengine_thread and input_queue_read
 ak_sink_needed             unsupported  Learn & Play's sound sink and guitar input: the Mac game's are ak_sink_ring_init, ak_lengine_thread and input_queue_read
@@ -2103,6 +2062,44 @@ ak_render_piece            unsupported  Learn & Play's sound sink and guitar inp
 guitar_source_fill         unsupported  Learn & Play's sound sink and guitar input: the Mac game's are ak_sink_ring_init, ak_lengine_thread and input_queue_read
 ak_audio_mgr               unsupported  Learn & Play's sound sink and guitar input: the Mac game's are ak_sink_ring_init, ak_lengine_thread and input_queue_read
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+note_judged                0x100438c20  sysv  void(void *game, bool hit, void *note)  # its own log's words 0x100438c9e; callers 0x100439ae0 (hit), 0x100439b0b (miss), 0x100438006 (on pausing)
+song_play_begin            0x100435d70  sysv  void(void *game)  # the vtables' +0x148; 0x1003b5bbe, 0x1004443b5, 0x10063f53e
+song_play_end              0x100435e30  sysv  void(void *game)  # +0x158; 0x1003b5e75, 0x100445a44, 0x10063f7a4
+song_play_pause            0x100437f60  sysv  void(void *game)  # +0xe8; 0x100445df2, 0x10063fff3
+song_play_resume           0x1004383e0  sysv  void(void *game)  # +0xf0; 0x100445ea4, 0x1006402e7
+song_play_reset            0x100437ce0  sysv  void(void *game)  # +0x110, every class's
+# --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c, the mods' rc_highway.h, rc_notes.h, rc_play.h): begin
+highway_spawn              0x10043d4d0  sysv  void(void *game, float from, float to)  # 0x1003b5cf4 and the three other updates; the window by 0x100433a40
+highway_make_note          0x1007d9af0  sysv  void *(void *factory, void *game, const void *note, float seconds)  # 0x10043dc9c; answers 0 itself at 0x1007d9b28
+highway_make_chord         0x1007d9b90  sysv  void *(void *factory, void *game, const void *note, const void *tpl, const void *chord_notes, int level, float seconds)  # 0x10043dbe0; then the note's index on the stack
+highway_place              0x1004386e0  sysv  void(void *game, float time)  # 0x1003b5dfb, 0x100445a13, 0x10063f76b, 0x10089aa1b
+highway_place_note         0x100016b70  sysv  void(void *note, void *game, float time, float end)  # its four calls are in highway_place
+highway_point              0x1001b2620  sysv  void(const void *track, uint8_t fret, float *out, float at)  # guitar +0x30; the lane's point and direction x length x scale x at
+highway_seconds            0x1002ba1c0  sysv  float(void *settings, int player)  # EffectiveDelay; its cache at +0x18 and +0x1c is one for all
+note_is_hit                0x100438b00  sysv  bool(void *game, void *note)  # slot 61 of the games' vtables (+0x1e8), called in 0x1004393e0
+level_save                 0x1004251f0  sysv  void(void *levels, int player, void *table, const void *arrangement)  # 0x10023e8bb, 0x10023e99d
+level_save_phrases         0x10023e9d0  sysv  void(void *learned)  # 0x10023e946, unless the profile has DDOverrideMax
+song_stats_save            0x10024e600  sysv  void(void *learned)  # 0x10024b4b5
+score_attack_save          0x1006941b0  sysv  void(void *scoring)  # 0x1006928cd, which looks at no answer
+level_core                 0x1004265f0  sysv  void(void *levels, void *table, void *request)  # 0x1004265bc, 0x10042afb1
+level_copy                 0x10023e750  sysv  void(void *learned)  # 0x10023e6eb, 0x10024027a, 0x1002409ef; its copy at +0x44
+chord_name_make            0x10000fea0  sysv  void(void *note, void *game, int name, float time, float end)  # 0x10000ee72, 0x100014307
+finger_marks_show          0x100197310  sysv  void(void *marks, int chord, uint8_t on)  # 0x100196d95, 0x1001972bb
+next_note_marks            0x10043baf0  sysv  void(void *game, float time)  # 0x1003b5e0b, 0x100445a23, 0x10063f77b
+highway_fret_number        0x10000d020  sysv  int(void *note, void *game, uint8_t fret, float time, int style, uint8_t animate, int what)  # 0x10000cb3a; what: 0x32 there, 0x17 in others
+hit_feedback               0x10041fea0  sysv  void(void *feedback, void *note)  # 0x100439b3a
+gem_add                    0x100014b10  sysv  void *(void *note, uint32_t name, uint8_t create)
+clip_fade_load             0x1004134f0  sysv  void(void *fades, void *settings, void *origin)  # 0x10043021e
+sng_song_load              0x1001eb6a0  sysv  uint8_t(void *song, void *reader, int version, void *where)  # 0x100207870 (rcx = the arrangement's entry + 0x38, its file's name)
+highway_make_beat          0x1007d9a40  sysv  void *(void *factory, void *game, const void *beat, int index, float seconds)  # 0x10043dffb; answers 0 itself at 0x1007d9ad9
+note_colour                0x100409730  sysv  int(void *colour)  # the updater's own method; it applies what it has (0x100409510), then works out the next
+lane_light                 0x1001b3000  sysv  void(void *light, const void *anchor, float time)  # 0x10043c170's; the light is at guitar +0x30, +8
+entity_set_alpha           0x1002a0ef0  sysv  void(void *entity, float alpha)  # a gem's fade 0x10001745b
+entity_set_visible         0x1002a29b0  sysv  void(void *entity, uint8_t on)  # 0x1000e2e49, which guitar_piece_on calls
+entity_set_float           0x1002a1330  sysv  void(void *entity, const char *name, float value)  # the other gems' 0x100017451, g_alphaFade
+# --- The note highway: end
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
 ak_block_frames            unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)
 ak_block_ms                unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)

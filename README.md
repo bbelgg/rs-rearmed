@@ -147,7 +147,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |
 | Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off | ⚠️ on OpenGL; not compared with them off |
 | Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried | ✅ on OpenGL |
-| HDR: lights brighter than white on an HDR screen (off by default; not released) | ❌ | ❌ | ⚠️ Auto HDR and Real glow, on a Wayland desktop; measured, not yet seen on an HDR screen: [how](docs/linux/INSTALL.md#hdr) |
+
 | A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried | ✅ MangoHud's, where it is installed; ⚠️ low-latency presentation |
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ one frame a refresh of the display at 60 Hz ([measured](docs/linux/details/PERFORMANCE.md#measured-runs)); ⚠️ other rates |
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
@@ -194,7 +194,6 @@ On the Mac (both editions):
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal. Use one that draws through the overlay API, or the Mac
   game's OpenGL renderer.
-- In Learn & Play, the credits can close the game.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 
 On Linux:

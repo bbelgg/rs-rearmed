@@ -803,7 +803,7 @@ static void world(void) {
   uint32_t eye = pick(3);
   if (seldom())
     for (uint32_t k = 0; k < 32; k++) camera[eye][k] = number();
-  memcpy(RC32_H(R + RC_OFF(renderer_view)), camera[eye], 64);
+  memcpy(RC32_H(R + RC_OFF(renderer_draw_view)), camera[eye], 64);
   memcpy(RC32_H(R + RC_OFF(renderer_projection)), camera[seldom() ? pick(3) : eye] + 16, 64);
   // the record of Direct3D's states
   for (uint32_t k = 0; k < 0x2300; k += 4) w32_wr32(S + k, few());
@@ -841,7 +841,7 @@ static void world(void) {
     w32_wr32(at + RC_OFF(store_from) + 8 * ps, from), w32_wr32(at + RC_OFF(store_to) + 8 * ps, to),
         w32_wr32(at + RC_OFF(store_most) + 4 * ps, most);
   }
-  for (uint32_t k = 0; k < 16; k++) w32_wr32(R + RC_OFF(renderer_camera) + 4 * k, number());
+  for (uint32_t k = 0; k < 16; k++) w32_wr32(R + RC_OFF(renderer_draw_camera) + 4 * k, number());
   // the engine's globals
   *(uint8_t *)RC32_H(RC_ADDR(fog_depth_given)) = (uint8_t)(pick(3) == 0);
   *(uint8_t *)RC32_H(RC_ADDR(fog_range_given)) = (uint8_t)pick(2);

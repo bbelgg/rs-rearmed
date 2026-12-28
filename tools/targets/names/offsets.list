@@ -574,9 +574,9 @@ colours_rgb                         # their table of three floats, by pointer: [
 colours_packed                      # and the same as a u32
 song_part_player                    # a Learn a Song game: its player, a u32
 song_part_time                      # the part: where the song is now, in seconds, a float
-part_camera_id                      # what a part of the song has its camera in: the camera's entity id, 64 bits
 song_part_ahead                     # the part: what is added to that for everything its highway draws, made anew each frame (song_part_tick_slot): 0 at the song's speed, to -80 ms slowed down, a float in seconds
 song_part_lag                       # and what is added besides: the profile's Display Lag Correction (VisualLagCalibration), read as the song is loaded, a float in seconds
+part_camera_id                      # what a part of the song has its camera in: the camera's entity id, 64 bits
 song_part_tick_slot                 # (part): the method that makes the part's times for this frame, the same one in the vtables of all its classes
 guitar_entry_state                  # a guitar's entry: how far it has come, a pointer
 guitar_state_stage                  # in that: 0 asked for, 1 loading, 2 being put together, 3 made
@@ -732,19 +732,6 @@ gatherer_view                       # what gathers the meshes to draw: what each
 gatherer_list                       # what gathers the meshes to draw: its list
 object_class_slot                   # a scene's object: (object), its class's record
 object_gathered_slot                # a scene's object: (object, view), it will be drawn
-property_kind_slot                  # what kind of property it is: (property), a number
-object_drawn_slot                   # a scene's object: (object), it is drawn now
-gatherer_planes                     # what gathers the meshes to draw: two planes, four floats each, and one to spare in the Mac's
-mesh_modifiers                      # a mesh: what changes its streams, pointers
-mesh_modifiers_on                   # a mesh: a byte, a bit for each of those in use
-modifier_submits                    # what changes a mesh: the steps it begins something at: 16 bits each, a pointer, how many at +0xc
-modifier_completes                  # what changes a mesh: the steps it has to be done at, laid out the same
-modifier_submit_slot                # what changes a mesh: (it, mesh, step, tasks) -> bool, it begins
-modifier_complete_slot              # what changes a mesh: (it, mesh, step), it finishes
-update_tasks                        # an update of the scene: who does what the modifiers begin
-update_modifiers                    # an update of the scene: a byte, the modifiers begin
-# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 crowd_sprites                       # the crowd: its sprites in the order they are drawn
 sprite_size                         # one of those
 sprite_far                          # a sprite: how far away it is, a float
@@ -771,20 +758,6 @@ requests                            # that: where the requests begin and end, po
 request_answered                    # a request, whose first word is its number: a byte, its answer has come
 steam_request_known_slot            # the connection with Steam: (it, number) -> bool, there is such a request
 steam_request_answer_slot           # the connection with Steam: (it, number, string) -> bool, its answer has come and is in the string
-tree_value                          # a tree's node: what its key stands for
-crowd_shown                         # the crowd: a byte, it is on the picture
-streams_format                      # a mesh's streams: what each of them is
-streams_meanings                    # a mesh's streams: the meaning of each, 0x18 bytes: the name at +8, its number at +0x10
-format_count                        # that: how many
-numbered_tree                       # what is looked up by numbers (numbered_find): the tree
-made_tree                           # what makes a thing for a number (numbered_or_made): the tree
-thing_number                        # a thing it is asked for: its number
-followers_tree                      # what follows the spheres of objects: the tree
-followed_sphere                     # an object: its sphere, the centre and the radius, floats
-follower_centre                     # what follows one: the centre it has
-follower_radius                     # what follows one: the radius it has
-# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
-# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_end                             # the note detection's spectra, whose first word is the length of a block: that of the shorter one, taken from its end
 dsp_lags                            # the note detection's spectra: how many places the second one is given for, -1: all
 dsp_sound_count                     # the note detection's spectra: how many samples the last block had
@@ -825,52 +798,6 @@ efd_pool_used                            # pool: the bytes handed out
 efd_pool_block                           # pool: the size of its blocks
 efd_pool_lock                            # pool: its critical section
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
-# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
-judged_note_chart                   # a live note: its note in the chart (sng_note_*), in the level's own array
-judged_note_hit_time                # the song's time when the hit was found, a float; for a hit alone
-sng_note_fret                       # SNG note: u8, the fret, 0 open
-sng_note_iteration                  # SNG note: i32, the phrase iteration it is in; -1: not counted
-# --- What a song does and how it is played: end
-# --- The note highway (built in: overrides/mods/highway.c): begin
-song_game_live                      # song game: the vector of what is on the highway, notes, chords and beats, null where one is gone
-song_game_levels                    # song game: the player's level table
-level_table_rows                    # level table: the vector of the phrase iterations' rows
-level_row_size                      # one row
-level_row_level                     # row: i32, the level its notes are taken from
-learned_game                        # what is kept of a song (level_copy): whose, their song game
-finger_marks_game                   # the finger marks: whose, their song game
-gem_off                             # a gem: u8, not placed any more
-sng_load_entry                      # where of sng_song_load: the arrangement's entry; without it, `where` is that at song_entry_file
-song_entry_file                     # an arrangement's entry: efd string, its chart's file
-song_entry_id                       # its PersistentID, 16 bytes
-live_note_time                      # a live note: its time in the song, a float; a beat's too
-sng_song_phrases                    # SNG_Song: std::vector of phrases
-sng_song_iterations                 # SNG_Song: std::vector of phrase iterations, by time
-sng_phrase_size                     # SNG phrase
-sng_phrase_most                     # SNG phrase: i32, its hardest level
-sng_iteration_size                  # SNG phrase iteration
-sng_iteration_phrase                # SNG phrase iteration: i32, which phrase it is
-sng_iteration_time                  # SNG phrase iteration: float, where it begins
-live_note_chord                     # live note: u8, it is a chord
-live_note_beat                      # live note: u8, it is a beat's line
-live_note_early                     # live note: float, the seconds before its time it can be hit from, less than 0
-live_note_late                      # live note: float, and the seconds after
-live_note_from                      # live note: float, the song's time it can be hit from
-live_note_to                        # live note: float, and till, its tail with it
-live_note_test_from                 # live note: float, the same for the test of it
-live_note_test_to                   # live note: float, the same for the test of it
-live_note_missed_at                 # live note: float, the time it is a miss from
-live_note_gems                      # live note: the vector of its gems
-gem_string                          # gem: its string
-gem_entity                          # gem: its entity
-note_colour_note                    # a gem's colour: its live note
-note_colour_state                   # a gem's colour: i32, 1 while it has yet to be applied
-note_colour_rgb                     # a gem's colour: three floats
-note_colour_by_row                  # a gem's colour: u8, it is a row of the strings' colours and not those floats
-note_colour_row                         # a gem's colour: float, which row of them, as a place down the picture (0 to 1), of one by row
-note_colour_string                  # a gem's colour: u8, the string whose it is
-gem_fades_by_name                   # gem: u8, its fade is g_alphaFade of its shader and not its material's alpha
-# --- The note highway: end
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
 draw_sphere                      # what a shader is called with for a mesh, whose first word is the mesh: the sphere around it, a copy
 draw_effects                     # that: the mesh's lights and other effects
@@ -943,7 +870,7 @@ renderer_states                  # the engine's renderer: the record of what it 
 renderer_textures                # the engine's renderer: its textures' keeper
 renderer_lights                  # the engine's renderer: its lights' keeper
 renderer_place                   # the engine's renderer: the matrix of what is drawn now, its place in the world
-renderer_view                    # the engine's renderer: the camera's matrix
+renderer_draw_view               # the engine's renderer: the camera's matrix
 renderer_projection              # the engine's renderer: the projection's
 states_blends                    # the record of Direct3D's states: Direct3D's number for each of the engine's ways to blend
 states_alpha_tests               # that: for its alpha tests
@@ -1077,178 +1004,6 @@ shader_after_pass_slot           # a shader: (shader, call), after a pass
 shader_next_pass_slot            # a shader: (shader), the next pass; how many are left
 shader_after_mesh_slot           # a shader: (shader, call), after the mesh
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
-shared_text_lock                         # the engine's table of shared strings (efd_string_table): its lock
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
-stream_elements_used             # a mesh's stream: how many elements each of its entries has
-stream_ref_names                 # a mesh's hold on a stream: its elements' names, {name, number} each
-gatherer_camera                  # the gatherer: its camera
-gatherer_roots                   # the gatherer: the list of what is at the top of its scene
-gatherer_planes                  # the gatherer: the planes of its picture
-camera_view                      # a camera: how it looks, thirteen numbers
-view_begin_slot                  # a view: (view), before anything is gathered
-view_end_slot                    # a view: (view), when all is gathered
-highway_depths                   # the highway: how far away each of its meshes is
-timed_wait                       # what is on at a time: how long until it starts; under 0: it has
-timed_ready                      # what is on at a time: a byte, it is ready
-timed_rows                       # what is on at a time: four rows of lists, each {first, end, room}
-timed_begin                      # a thing with a time: when it begins
-timed_end                        # a thing with a time: when it ends
-timed_fade_at                    # what fades it: when it is gone
-timed_run_slot                   # a thing with a time: (thing, whose, time, how much)
-stream_close_slot                # a mesh's stream: (stream, how), done with its data
-stream_data_each_slot            # a stream's data: (data), how long one vertex is
-keyed_root                       # whoever keeps references by key: the root of their tree
-keyed_less                       # a place in that tree: the ones with a smaller key
-keyed_more                       # a place in that tree: the ones with a larger key
-keyed_key                        # a place in that tree: its key
-keyed_refs                       # a place in that tree: two references
-# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
-entity_class                     # an entity: its class
-entity_values_map                # an entity: its own values, a sorted tree by the hash of the property's name
-entity_state                     # an entity: its flags, a byte
-entity_properties_map            # a class: what properties there are, a sorted tree by the hash of the name
-entity_property_type             # what a property is: its type
-entity_property_name             # what a property is: the hash of its name
-entity_property_flags            # what a property is: its flags
-entity_property_start            # what a property is: the value it starts with
-entity_value_set_slot            # a value: (name, value to set)
-entity_value_set_two_slot        # a value: (name, two words to set)
-entity_property_changed_slot     # an entity: (name, value), a property has another value now
-entity_value_get_slot            # a value: (name, where to put it)
-numbered_kept_map                # an object with numbered_kept: what it keeps, a sorted tree by a number
-events_busy                      # the events: how many are being handed out
-events_late                      # the events: something waits to be done before the next, a byte
-events_by_id                     # the events: who asked, by the id of what it is about, a sorted tree
-events_by_other_id               # the events: the same for the other sort of id
-events_by_kind                   # the events: the handlers, by the kind of an event, a sorted tree
-events_catch_up_slot             # the events: does what waits
-event_kind_slot                  # an event: its kind
-event_handle_slot                # an event's handler: (who asked, event, id of two words)
-box_least                        # particles: their box, three least and three greatest coordinates
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
-object_draw_slot                    # a scene's object: (object), it and all below it are drawn now
-object_draw_sorted_slot             # a scene's object: (object, list), the same, but what is seen through goes into the list, to be drawn after the rest
-mesh_modifiers                      # a mesh: its modifiers (skinning and the like), pointers
-mesh_modifiers_running              # a mesh: a byte, a bit for each modifier that has begun
-modifier_begin_steps                # a modifier: the steps of a frame it can begin at, 16 bits each
-modifier_begin_count                # a modifier: how many those are
-modifier_end_steps                  # a modifier: the steps it has to be done by
-modifier_end_count                  # a modifier: how many those are
-modifier_end_slot                   # a modifier: (it, mesh, which steps), it ends what it began
-scene_entries                       # what holds a scene's entries: the first list of them, pointers
-scene_entries_end                   # where that list ends
-scene_entries_used                  # a word for each entry of the first list: 0, it isn't in use
-scene_entries_more                  # the second list of entries, all in use
-scene_entries_more_end              # where that one ends
-scene_entry_key                     # a scene's entry: what a visitor is told of it
-scene_entry_of                      # a scene's entry: what it is an entry of
-scene_entry_on                      # a scene's entry: a byte, bit 0: it is visited
-scene_entry_number                  # what a scene's entry is of: its number, 64 bits
-property_kind_slot                  # a property: (it), which of the fifteen kinds it is
-state_properties                    # what holds an object's fifteen properties: the first of them
-object_find_slot                    # a scene's object: (object, class, list), it and all below it of the class are put into the list
-object_properties_count             # a scene's object: how many properties its list has
-skin_bones                          # a skin (a mesh's modifier that moves it with its bones): its bones, pointers
-skin_bones_used                     # a skin: how many bones
-skin_bone_sizes                     # a skin: a float for each bone, its size, null: not kept
-skin_moved                          # a skin: a byte, a bone has moved since the last time
-bone_sizes                          # a bone: three floats, its size along each axis
-mesh_bones                          # a mesh: what refers to the stream of its bones' matrices
-mesh_primitives_known               # a mesh: how many triangles it has, kept; all bits set: to be counted
-stream_can_lock_slot                # a stream: (it, how): may it be written now
-stream_lock_slot                    # a stream: (it, how): where to write
-stream_unlock_slot                  # a stream: (it, how): it is written
-stream_locked                       # a stream: a byte, it is locked
-work_streams                        # a piece of the engine's work: its streams, each {offset, base, a word, how far from one entry to the next}
-work_written                        # a piece of work: the number of the stream it writes, 16 bits
-work_count                          # a piece of work: how many entries
-work_stream_size                    # how far the entries of those streams are apart
-entry_visitor_scene                 # a visitor of a scene's entries: the scene it looks for them in
-scene_numbers_known                 # a scene: the entries it knows already, a tree in the order of their numbers
-scene_records                       # a scene: the same of what it keeps of each
-scene_changed_list                  # a scene: the records that changed: the first, where the last ends, where the room ends
-scene_has_changed                   # a scene: a byte, there are such
-tree_root                           # a tree in the order of 64-bit numbers: its first node
-tree_less                           # its node: those before it
-tree_more                           # its node: those after it
-tree_number                         # its node: the number
-tree_value                          # its node: what has the number
-record_radius                       # a scene's record of a node: its sphere's radius, the middle first of all
-record_node                         # a scene's record of a node: the node
-scene_node_new_slot                 # a scene: (scene, node, number), a node with that number is there
-list_item_new_slot                  # a list of the engine's: (list), a new entry for it
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
-props_textures                   # a mesh's properties: the one with its textures
-textures_list                    # the property with a mesh's textures: a pointer to each use of one
-textures_count                   # the property with a mesh's textures: how many
-textures_more                    # the property with a mesh's textures: a second list, or none
-more_list                        # that second list: its pointers
-more_count                       # that second list: how many
-use_flags                        # the use of a texture: two bytes, how it is sampled and by which coordinates
-use_sharp                        # the use of a texture: how sharp it is from the side
-use_texture                      # the use of a texture: the texture
-stage_which                      # a stage of a pass: which of a mesh's textures it samples
-stage_light                      # a stage of a pass: two bytes, which of a light's
-map_stage_count                  # a stage's map of states: how many states of its own the pass has set
-map_stage_own_count              # a stage's map of states: and how many others have
-map_sampler_count                # a stage's map of states: how many of a sampler's are the pass's
-map_sampler_own_count            # a stage's map of states: how many of a sampler's are the mesh's
-map_sampler_saved_count          # a stage's map of states: how many of a sampler's are kept from before
-map_has_sampler_saved            # a stage's map of states: a byte for each of those
-lights_list                      # what lights a mesh: the lights, a list
-lights_cast                      # what lights a mesh: the textures that light casts, a list
-lights_shadows_cast              # what lights a mesh: the textures that are cast as shadow, a list
-lights_around                    # what lights a mesh: the texture of what is around it
-lights_fog                       # what lights a mesh: the texture of the fog
-light_on                         # a light: a byte, it is on
-light_kind                       # a light: a byte, its kind
-light_shadows                    # a light: what makes its shadows
-shadows_map_of                   # what makes a light's shadows: the function that says which map a mesh samples
-shadows_map                      # what makes a light's shadows: the map
-cast_texture                     # a texture that is cast: the texture
-cast_filter                      # a texture that is cast: how it is made larger and smaller
-cast_clamp                       # a texture that is cast: how it goes on past its sides
-cast_sharp                       # a texture that is cast: two bytes, how sharp it is from the side
-makers_list                      # the makers of shadows: a list
-makers_now                       # the makers of shadows: which one is in use, below 0: none
-maker_noise                      # a maker of shadows: the use of its noise's texture
-pair_made                        # a mesh's property of kind 14: its two textures, once they are made
-pair_first                       # those two: the first
-pair_second                      # those two: the second
-renderer_sharpest                # the renderer: two bytes, the sharpest a texture can be from the side here
-renderer_device                  # the renderer: Direct3D's device
-renderer_directions              # the renderer: two directions, three floats each
-renderer_directions_here         # the renderer: the two as the mesh being drawn has them
-states_blend_none                # what Direct3D has: its number for a mesh without bones
-states_normals_long              # what Direct3D has: two bytes, the normals are to be made one long for other reasons
-mesh_material_maker              # a material a mesh can wear: what has made its shader, or none yet
-mesh_material_asked              # a material a mesh can wear: 1: its maker is to be asked again, 2: it has been
-mesh_materials_change            # a mesh: a byte, its materials' makers are to be asked for every draw
-renderer_still                   # the renderer: a byte, nothing is drawn now
-batch_room                       # a batch, {list, how many}: how many there is room for
-renderer_batch                   # the engine's renderer: a batch of its own, for a mesh drawn alone
-mesh_material_shader             # a material a mesh can wear: the shader made of it
-pass_programs                    # a pass: its programs, one of each kind or null
-pass_constants                   # a pass: the constants each of those wants
-shader_batch_slot                # a shader: (shader, batch), its meshes are drawn
-renderer_camera                  # the renderer: the camera's matrix, the view's inverse
-values_camera                    # the constants of a program: the camera
-camera_near                      # the camera: where what it sees begins
-camera_far                       # the camera: where that ends
-camera_most                      # the camera: a factor for the fog
-fog_depth                        # a mesh's fog: how much of the way it takes
-fog_colour                       # a mesh's fog: its colour
-use_colour                       # the use of a texture: four floats
-props_row                        # a mesh's properties: the one with a row of the mesh's own
-row_there                        # that property: the row, or none
-texture_settled                  # a texture: a byte, it need not see to itself before each use
-shader_passes_listed             # a shader: two bytes, how many places its list of passes has
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_program_kind                  # a Cg program: u32, 0 a vertex program
 draw_program_handle                # a Cg program: Cg's handle
@@ -1370,6 +1125,202 @@ draw_thing_owner                   # a thing of those lists: whose it is
 draw_thing_flags                   # a thing of those lists: u8, 1: on
 draw_owner_id                      # whose it is: the first word that is given with the question
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+shared_text_lock                         # the engine's table of shared strings (efd_string_table): its lock
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+stream_elements_used             # a mesh's stream: how many elements each of its entries has
+stream_ref_names                 # a mesh's hold on a stream: its elements' names, {name, number} each
+gatherer_camera                  # the gatherer: its camera
+gatherer_roots                   # the gatherer: the list of what is at the top of its scene
+gatherer_picture_planes          # the gatherer: the planes of its picture
+camera_view                      # a camera: how it looks, thirteen numbers
+view_begin_slot                  # a view: (view), before anything is gathered
+view_end_slot                    # a view: (view), when all is gathered
+highway_depths                   # the highway: how far away each of its meshes is
+timed_wait                       # what is on at a time: how long until it starts; under 0: it has
+timed_ready                      # what is on at a time: a byte, it is ready
+timed_rows                       # what is on at a time: four rows of lists, each {first, end, room}
+timed_begin                      # a thing with a time: when it begins
+timed_end                        # a thing with a time: when it ends
+timed_fade_at                    # what fades it: when it is gone
+timed_run_slot                   # a thing with a time: (thing, whose, time, how much)
+stream_close_slot                # a mesh's stream: (stream, how), done with its data
+stream_data_each_slot            # a stream's data: (data), how long one vertex is
+keyed_root                       # whoever keeps references by key: the root of their tree
+keyed_less                       # a place in that tree: the ones with a smaller key
+keyed_more                       # a place in that tree: the ones with a larger key
+keyed_key                        # a place in that tree: its key
+keyed_refs                       # a place in that tree: two references
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_class                     # an entity: its class
+entity_values_map                # an entity: its own values, a sorted tree by the hash of the property's name
+entity_state                     # an entity: its flags, a byte
+entity_properties_map            # a class: what properties there are, a sorted tree by the hash of the name
+entity_property_type             # what a property is: its type
+entity_property_name             # what a property is: the hash of its name
+entity_property_flags            # what a property is: its flags
+entity_property_start            # what a property is: the value it starts with
+entity_value_set_slot            # a value: (name, value to set)
+entity_value_set_two_slot        # a value: (name, two words to set)
+entity_property_changed_slot     # an entity: (name, value), a property has another value now
+entity_value_get_slot            # a value: (name, where to put it)
+numbered_kept_map                # an object with numbered_kept: what it keeps, a sorted tree by a number
+events_busy                      # the events: how many are being handed out
+events_late                      # the events: something waits to be done before the next, a byte
+events_by_id                     # the events: who asked, by the id of what it is about, a sorted tree
+events_by_other_id               # the events: the same for the other sort of id
+events_by_kind                   # the events: the handlers, by the kind of an event, a sorted tree
+events_catch_up_slot             # the events: does what waits
+event_kind_slot                  # an event: its kind
+event_handle_slot                # an event's handler: (who asked, event, id of two words)
+box_least                        # particles: their box, three least and three greatest coordinates
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+object_draw_slot                    # a scene's object: (object), it and all below it are drawn now
+object_draw_sorted_slot             # a scene's object: (object, list), the same, but what is seen through goes into the list, to be drawn after the rest
+mesh_modifiers                      # a mesh: what changes its streams (skinning and the like), pointers
+mesh_modifiers_on                   # a mesh: a byte, a bit for each of those in use
+modifier_submits                    # what changes a mesh: the steps it begins something at: 16 bits each, a pointer, how many at +0xc
+modifier_completes                  # what changes a mesh: the steps it has to be done at, laid out the same
+modifier_submit_slot                # what changes a mesh: (it, mesh, step, tasks) -> bool, it begins
+modifier_complete_slot              # what changes a mesh: (it, mesh, step), it finishes
+update_tasks                        # an update of the scene: who does what the modifiers begin
+update_modifiers                    # an update of the scene: a byte, the modifiers begin
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+mesh_modifiers_running              # a mesh: a byte, a bit for each modifier that has begun
+modifier_begin_steps                # a modifier: the steps of a frame it can begin at, 16 bits each
+modifier_begin_count                # a modifier: how many those are
+modifier_end_steps                  # a modifier: the steps it has to be done by
+modifier_end_count                  # a modifier: how many those are
+modifier_end_slot                   # a modifier: (it, mesh, which steps), it ends what it began
+scene_entries                       # what holds a scene's entries: the first list of them, pointers
+scene_entries_end                   # where that list ends
+scene_entries_used                  # a word for each entry of the first list: 0, it isn't in use
+scene_entries_more                  # the second list of entries, all in use
+scene_entries_more_end              # where that one ends
+scene_entry_key                     # a scene's entry: what a visitor is told of it
+scene_entry_of                      # a scene's entry: what it is an entry of
+scene_entry_on                      # a scene's entry: a byte, bit 0: it is visited
+scene_entry_number                  # what a scene's entry is of: its number, 64 bits
+property_kind_slot                  # a property: (it), which of the fifteen kinds it is
+object_drawn_slot                   # a scene's object: (object), it is drawn now
+gatherer_planes                     # what gathers the meshes to draw: two planes, four floats each, and one to spare in the Mac's
+state_properties                    # what holds an object's fifteen properties: the first of them
+object_find_slot                    # a scene's object: (object, class, list), it and all below it of the class are put into the list
+object_properties_count             # a scene's object: how many properties its list has
+skin_bones                          # a skin (a mesh's modifier that moves it with its bones): its bones, pointers
+skin_bones_used                     # a skin: how many bones
+skin_bone_sizes                     # a skin: a float for each bone, its size, null: not kept
+skin_moved                          # a skin: a byte, a bone has moved since the last time
+bone_sizes                          # a bone: three floats, its size along each axis
+mesh_bones                          # a mesh: what refers to the stream of its bones' matrices
+mesh_primitives_known               # a mesh: how many triangles it has, kept; all bits set: to be counted
+stream_can_lock_slot                # a stream: (it, how): may it be written now
+stream_lock_slot                    # a stream: (it, how): where to write
+stream_unlock_slot                  # a stream: (it, how): it is written
+stream_locked                       # a stream: a byte, it is locked
+work_streams                        # a piece of the engine's work: its streams, each {offset, base, a word, how far from one entry to the next}
+work_written                        # a piece of work: the number of the stream it writes, 16 bits
+work_count                          # a piece of work: how many entries
+work_stream_size                    # how far the entries of those streams are apart
+entry_visitor_scene                 # a visitor of a scene's entries: the scene it looks for them in
+scene_numbers_known                 # a scene: the entries it knows already, a tree in the order of their numbers
+scene_records                       # a scene: the same of what it keeps of each
+scene_changed_list                  # a scene: the records that changed: the first, where the last ends, where the room ends
+scene_has_changed                   # a scene: a byte, there are such
+tree_root                           # a tree in the order of 64-bit numbers: its first node
+tree_less                           # its node: those before it
+tree_more                           # its node: those after it
+tree_number                         # its node: the number
+tree_value                          # a tree's node: what its key stands for
+crowd_shown                         # the crowd: a byte, it is on the picture
+streams_format                      # a mesh's streams: what each of them is
+streams_meanings                    # a mesh's streams: the meaning of each, 0x18 bytes: the name at +8, its number at +0x10
+format_count                        # that: how many
+numbered_tree                       # what is looked up by numbers (numbered_find): the tree
+made_tree                           # what makes a thing for a number (numbered_or_made): the tree
+thing_number                        # a thing it is asked for: its number
+followers_tree                      # what follows the spheres of objects: the tree
+followed_sphere                     # an object: its sphere, the centre and the radius, floats
+follower_centre                     # what follows one: the centre it has
+follower_radius                     # what follows one: the radius it has
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
+record_radius                       # a scene's record of a node: its sphere's radius, the middle first of all
+record_node                         # a scene's record of a node: the node
+scene_node_new_slot                 # a scene: (scene, node, number), a node with that number is there
+list_item_new_slot                  # a list of the engine's: (list), a new entry for it
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+props_textures                   # a mesh's properties: the one with its textures
+textures_list                    # the property with a mesh's textures: a pointer to each use of one
+textures_count                   # the property with a mesh's textures: how many
+textures_more                    # the property with a mesh's textures: a second list, or none
+more_list                        # that second list: its pointers
+more_count                       # that second list: how many
+use_flags                        # the use of a texture: two bytes, how it is sampled and by which coordinates
+use_sharp                        # the use of a texture: how sharp it is from the side
+use_texture                      # the use of a texture: the texture
+stage_which                      # a stage of a pass: which of a mesh's textures it samples
+stage_light                      # a stage of a pass: two bytes, which of a light's
+map_stage_count                  # a stage's map of states: how many states of its own the pass has set
+map_stage_own_count              # a stage's map of states: and how many others have
+map_sampler_count                # a stage's map of states: how many of a sampler's are the pass's
+map_sampler_own_count            # a stage's map of states: how many of a sampler's are the mesh's
+map_sampler_saved_count          # a stage's map of states: how many of a sampler's are kept from before
+map_has_sampler_saved            # a stage's map of states: a byte for each of those
+lights_list                      # what lights a mesh: the lights, a list
+lights_cast                      # what lights a mesh: the textures that light casts, a list
+lights_shadows_cast              # what lights a mesh: the textures that are cast as shadow, a list
+lights_around                    # what lights a mesh: the texture of what is around it
+lights_fog                       # what lights a mesh: the texture of the fog
+light_on                         # a light: a byte, it is on
+light_kind                       # a light: a byte, its kind
+light_shadows                    # a light: what makes its shadows
+shadows_map_of                   # what makes a light's shadows: the function that says which map a mesh samples
+shadows_map                      # what makes a light's shadows: the map
+cast_texture                     # a texture that is cast: the texture
+cast_filter                      # a texture that is cast: how it is made larger and smaller
+cast_clamp                       # a texture that is cast: how it goes on past its sides
+cast_sharp                       # a texture that is cast: two bytes, how sharp it is from the side
+makers_list                      # the makers of shadows: a list
+makers_now                       # the makers of shadows: which one is in use, below 0: none
+maker_noise                      # a maker of shadows: the use of its noise's texture
+pair_made                        # a mesh's property of kind 14: its two textures, once they are made
+pair_first                       # those two: the first
+pair_second                      # those two: the second
+renderer_sharpest                # the renderer: two bytes, the sharpest a texture can be from the side here
+renderer_device                  # the renderer: Direct3D's device
+renderer_directions              # the renderer: two directions, three floats each
+renderer_directions_here         # the renderer: the two as the mesh being drawn has them
+states_blend_none                # what Direct3D has: its number for a mesh without bones
+states_normals_long              # what Direct3D has: two bytes, the normals are to be made one long for other reasons
+mesh_material_maker              # a material a mesh can wear: what has made its shader, or none yet
+mesh_material_asked              # a material a mesh can wear: 1: its maker is to be asked again, 2: it has been
+mesh_materials_change            # a mesh: a byte, its materials' makers are to be asked for every draw
+renderer_still                   # the renderer: a byte, nothing is drawn now
+batch_room                       # a batch, {list, how many}: how many there is room for
+renderer_batch                   # the engine's renderer: a batch of its own, for a mesh drawn alone
+mesh_material_shader             # a material a mesh can wear: the shader made of it
+pass_programs                    # a pass: its programs, one of each kind or null
+pass_constants                   # a pass: the constants each of those wants
+shader_batch_slot                # a shader: (shader, batch), its meshes are drawn
+renderer_draw_camera             # the renderer: the camera's matrix, the view's inverse
+values_camera                    # the constants of a program: the camera
+camera_near                      # the camera: where what it sees begins
+camera_far                       # the camera: where that ends
+camera_most                      # the camera: a factor for the fog
+fog_depth                        # a mesh's fog: how much of the way it takes
+fog_colour                       # a mesh's fog: its colour
+use_colour                       # the use of a texture: four floats
+props_row                        # a mesh's properties: the one with a row of the mesh's own
+row_there                        # that property: the row, or none
+texture_settled                  # a texture: a byte, it need not see to itself before each use
+shader_passes_listed             # a shader: two bytes, how many places its list of passes has
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
 ak_sink_places                   # the sink: 16 places, each a pointer to a piece and a byte, 1 while it is ready
 ak_sink_play                     # the sink: u32 the place played next
@@ -1388,3 +1339,49 @@ guitar_lock                      # the guitar input: its CRITICAL_SECTION
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
 ak_idle_ms                       # the silent output: u32 the whole milliseconds of a piece, what its time is divided by
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end
+# --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
+judged_note_chart                   # a live note: its note in the chart (sng_note_*), in the level's own array
+judged_note_hit_time                # the song's time when the hit was found, a float; for a hit alone
+sng_note_fret                       # SNG note: u8, the fret, 0 open
+sng_note_iteration                  # SNG note: i32, the phrase iteration it is in; -1: not counted
+# --- What a song does and how it is played: end
+# --- The note highway (built in: overrides/mods/highway.c): begin
+song_game_live                      # song game: the vector of what is on the highway, notes, chords and beats, null where one is gone
+song_game_levels                    # song game: the player's level table
+level_table_rows                    # level table: the vector of the phrase iterations' rows
+level_row_size                      # one row
+level_row_level                     # row: i32, the level its notes are taken from
+learned_game                        # what is kept of a song (level_copy): whose, their song game
+finger_marks_game                   # the finger marks: whose, their song game
+gem_off                             # a gem: u8, not placed any more
+sng_load_entry                      # where of sng_song_load: the arrangement's entry; without it, `where` is that at song_entry_file
+song_entry_file                     # an arrangement's entry: efd string, its chart's file
+song_entry_id                       # its PersistentID, 16 bytes
+live_note_time                      # a live note: its time in the song, a float; a beat's too
+sng_song_phrases                    # SNG_Song: std::vector of phrases
+sng_song_iterations                 # SNG_Song: std::vector of phrase iterations, by time
+sng_phrase_size                     # SNG phrase
+sng_phrase_most                     # SNG phrase: i32, its hardest level
+sng_iteration_size                  # SNG phrase iteration
+sng_iteration_phrase                # SNG phrase iteration: i32, which phrase it is
+sng_iteration_time                  # SNG phrase iteration: float, where it begins
+live_note_chord                     # live note: u8, it is a chord
+live_note_beat                      # live note: u8, it is a beat's line
+live_note_early                     # live note: float, the seconds before its time it can be hit from, less than 0
+live_note_late                      # live note: float, and the seconds after
+live_note_from                      # live note: float, the song's time it can be hit from
+live_note_to                        # live note: float, and till, its tail with it
+live_note_test_from                 # live note: float, the same for the test of it
+live_note_test_to                   # live note: float, the same for the test of it
+live_note_missed_at                 # live note: float, the time it is a miss from
+live_note_gems                      # live note: the vector of its gems
+gem_string                          # gem: its string
+gem_entity                          # gem: its entity
+note_colour_note                    # a gem's colour: its live note
+note_colour_state                   # a gem's colour: i32, 1 while it has yet to be applied
+note_colour_rgb                     # a gem's colour: three floats
+note_colour_by_row                  # a gem's colour: u8, it is a row of the strings' colours and not those floats
+note_colour_row                         # a gem's colour: float, which row of them, as a place down the picture (0 to 1), of one by row
+note_colour_string                  # a gem's colour: u8, the string whose it is
+gem_fades_by_name                   # gem: u8, its fade is g_alphaFade of its shader and not its material's alpha
+# --- The note highway: end

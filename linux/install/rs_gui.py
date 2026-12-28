@@ -16,6 +16,7 @@ For a test with no person at hand: --screenshot FILE draws the window, saves a p
 with --page mods the third-party mods' (with nothing asked of the network).
 """
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -618,6 +619,15 @@ def section_step(line):
     return SECTION_STEPS.get(name, name) + "…" if name else None
 
 
+def plain_notes(notes):
+    """A release's notes for a window: without the part every release has, a paragraph on one line, which the window
+    wraps, and none of Markdown's marks for bold, links and headings."""
+    notes = notes.replace("\r\n", "\n").split("\n## Install")[0]
+    notes = re.sub(r"(?<=\S)\n[ ]*(?![ ]*(?:[-*#>|]|\d+\.) )(?=\S)", " ", notes)
+    notes = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", notes)
+    return re.sub(r"(?m)^#+ +|\*\*|`", "", notes).strip()
+
+
 class Installer(Gtk.Window):
     def __init__(self, home=None, steam=None):
         super().__init__(title="%s v%s" % (TITLE, version()))
@@ -649,11 +659,12 @@ class Installer(Gtk.Window):
         v.set_valign(Gtk.Align.END)
         v.set_margin_bottom(4)
         head.pack_start(v, False, False, 0)
-        # A newer release, when there is one (ask_release): a link to its page, as the Mac installer's title row has
+        # A newer release, when there is one (ask_release): it opens the offer, as in the Mac installer's title row
         self.newer = styled(Gtk.LinkButton(uri=rs_install.PROJECT_URL + "/releases", label=""), "rs-newer")
+        self.update = None       # its version, its page and its notes
         self.newer.set_valign(Gtk.Align.END)
         self.newer.set_margin_bottom(4)  # (on the version's line, and no taller than the title, so nothing moves)
-        self.newer.connect("activate-link", lambda w: self.open_uri(w.get_uri()) or True)
+        self.newer.connect("activate-link", lambda w: self.offer_release() or True)
         self.newer.set_no_show_all(True)
         head.pack_end(self.newer, False, False, 0)
         box.pack_start(head, False, False, 0)
@@ -809,19 +820,61 @@ class Installer(Gtk.Window):
         self.suggest_usb_steady()
 
     def ask_release(self):
-        """The newest release, asked of GitHub away from the window's thread: when it is newer than this build, a
-        link to its page in the title row."""
+        """The newest release, asked of GitHub away from the window's thread: when it is newer than this build, it
+        is offered, as the Mac installer does at its start."""
         def ask():
             found = rs_install.latest_release()
             if found:
                 GLib.idle_add(lambda: self.show_release(*found) and False)
         threading.Thread(target=ask, daemon=True).start()
 
-    def show_release(self, newest, page):
-        self.newer.set_label("Version %s is available" % newest)
+    def show_release(self, newest, page, notes=""):
+        """Offered once, and in the title row from then on for whoever chose Later."""
+        self.update = newest, page, notes
+        self.newer.set_label("Version %s is available: get it" % newest)
         self.newer.set_uri(page)
-        self.newer.set_tooltip_text("You are running v%s. The link opens the release's page." % version())
+        self.newer.set_tooltip_text("You are running v%s." % version())
         self.newer.show()
+        self.offer_when_free()
+
+    def offer_when_free(self):
+        """The offer, once no setup runs and no page or question is open over the window."""
+        if self.child is not None or any(w.get_modal() and w.get_visible() for w in Gtk.Window.list_toplevels()):
+            GLib.timeout_add(500, lambda: self.offer_when_free() and False)
+        else:
+            self.offer_release()
+
+    def offer_release(self):
+        """The release's page, with what is new in it, after the Mac installer's offer. This build isn't replaced: an
+        AppImage carries no signature it could check a download by."""
+        newest, page, notes = self.update
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO,
+                              text="Version %s is available" % newest)
+        d.format_secondary_text(
+            "You are running v%s. Download the new AppImage from its page, make it executable and open it once: it "
+            "takes this one's place in the applications menu. Your saves, settings and game files are kept."
+            % version())
+        notes = plain_notes(notes)
+        if notes:
+            text = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+            text.get_buffer().set_text(notes)
+            for side in ("left", "right", "top", "bottom"):
+                getattr(text, "set_%s_margin" % side)(8)
+            scroll = styled(Gtk.ScrolledWindow(), "rs-hint")
+            scroll.set_shadow_type(Gtk.ShadowType.IN)
+            scroll.set_size_request(460, 200)
+            scroll.add(text)
+            scroll.show_all()
+            for side in ("start", "end"):
+                getattr(scroll, "set_margin_" + side)(20)
+            d.get_content_area().pack_start(scroll, True, True, 0)
+        d.add_button("Later", Gtk.ResponseType.CANCEL)
+        d.add_button("Open Download Page", Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.OK)
+        answer = d.run()
+        d.destroy()
+        if answer == Gtk.ResponseType.OK:
+            self.open_uri(page)
 
     # --- the third-party mods
 

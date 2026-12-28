@@ -2175,9 +2175,17 @@ class NewerRelease(Base):
 
     def test_a_newer_release_is_told_with_its_page(self):
         self.answer({"tag_name": "v1.23.0", "html_url": "https://example.com/a-test", "body": "notes"})
-        self.assertEqual(rs_install.latest_release(), ("1.23.0", "https://example.com/a-test"))  # (a test's page)
+        self.assertEqual(rs_install.latest_release(), ("1.23.0", "https://example.com/a-test", "notes"))  # (its page)
         self.answer({"tag_name": "1.22.1", "html_url": self.PAGE})
-        self.assertEqual(rs_install.latest_release(), ("1.22.1", self.PAGE))
+        self.assertEqual(rs_install.latest_release(), ("1.22.1", self.PAGE, ""))
+
+    def test_a_build_between_releases(self):
+        """A trial build (git's v1.22.0-268-g… beside VERSION's 1.22.0) isn't offered the release it came after."""
+        with mock.patch.object(rs_install, "version", lambda build=True: "1.22.0-268-g0123abc" if build else "1.22.0"):
+            self.answer({"tag_name": "v1.22.0", "html_url": self.PAGE})
+            self.assertIsNone(rs_install.latest_release())
+            self.answer({"tag_name": "v1.23.0", "html_url": self.PAGE, "body": None})
+            self.assertEqual(rs_install.latest_release(), ("1.23.0", self.PAGE, ""))
 
     def test_this_release_or_an_older_one_is_not(self):
         for tag in ("v1.22.0", "v1.21.9", "1.22", "v0.99.0"):
@@ -2197,7 +2205,7 @@ class NewerRelease(Base):
     def test_an_answer_too_large_is_not_read(self):
         self.answer({"tag_name": "v9.0.0", "html_url": self.PAGE, "body": "x" * 1000})
         self.assertIsNone(rs_install.latest_release(limit=500))
-        self.assertEqual(rs_install.latest_release(limit=5000), ("9.0.0", self.PAGE))
+        self.assertEqual(rs_install.latest_release(limit=5000), ("9.0.0", self.PAGE, "x" * 1000))
 
     def github(self, body, status=200):
         """GitHub's answer stood in for: what it was asked is kept in self.asked."""
@@ -2215,12 +2223,12 @@ class NewerRelease(Base):
 
     def test_githubs_answer_and_a_page_not_the_projects(self):
         with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE}):
-            self.assertEqual(rs_install.latest_release(), ("1.23.0", self.PAGE))
+            self.assertEqual(rs_install.latest_release(), ("1.23.0", self.PAGE, ""))
         self.assertEqual(self.asked, [(rs_install.RELEASES_URL, "application/vnd.github+json", 10)])
         for page in ("https://example.com/rs-rearmed/releases/tag/v1.23.0", "https://github.com/bbelgg/rs-rearmed-x/",
                      "https://github.com/bbelgg/rs-rearmed/releases"):
             with self.github({"tag_name": "v1.23.0", "html_url": page}):
-                self.assertEqual(rs_install.latest_release(), ("1.23.0", rs_install.PROJECT_URL + "/releases"))
+                self.assertEqual(rs_install.latest_release(), ("1.23.0", rs_install.PROJECT_URL + "/releases", ""))
         with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE}, status=203):
             self.assertIsNone(rs_install.latest_release())
 

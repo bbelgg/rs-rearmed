@@ -696,7 +696,8 @@ python3 linux/install/rs_install.py installer --home DIR --run install --screens
 
 The window asks GitHub for the newest release when it opens. A picture (`--screenshot`) asks only `RS_UPDATE_URL`'s
 answer. A test's answer is `RS_UPDATE_URL=file:///…/latest.json`: a release's JSON as GitHub's API gives it. With a
-newer `tag_name` and its `html_url`, the title row shows **Version … is available**.
+newer `tag_name`, its `html_url` and its `body`, the window offers it, and the title row shows **Version … is
+available: get it**.
 
 The window needs a display and GTK 3 for Python. Without them, `installer` says so, and says that `setup`, `refresh`
 and `run` do the same from a terminal. Its work is `rs_install.py`'s own commands, run as a child with

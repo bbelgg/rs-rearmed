@@ -252,7 +252,7 @@ detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).
 
 ## Update and uninstall
 
-**Update**: when a newer version is out, the installer shows **Version … is available**. Download the new AppImage
+**Update**: when a newer version is out, the installer offers it when it opens. Download the new AppImage
 from the [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable
 ([step 2](#2-open-it)) and open it once. Your saves, settings and game files are kept.
 

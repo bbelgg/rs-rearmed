@@ -1805,8 +1805,8 @@ def version_is_newer(a, b):
 
 
 def latest_release(timeout=10, limit=4 << 20):
-    """The newest release when it is newer than this build: (its version, its page), else None, whatever went wrong.
-    The page is the project's own, else its list of releases (a test's answer may name any)."""
+    """The newest release when it is newer than this build: (its version, its page, what it says of itself), else None,
+    whatever went wrong. The page is the project's own, else its list of releases (a test's answer may name any)."""
     import http.client
     import urllib.request
     test = os.environ.get("RS_UPDATE_URL")
@@ -1826,7 +1826,9 @@ def latest_release(timeout=10, limit=4 << 20):
     newest = tag[1:] if tag.startswith("v") else tag
     if not version_is_newer(newest, version(build=False)):
         return None
-    return newest, page if test or page.startswith(PROJECT_URL + "/releases/") else PROJECT_URL + "/releases"
+    notes = release.get("body")
+    return (newest, page if test or page.startswith(PROJECT_URL + "/releases/") else PROJECT_URL + "/releases",
+            notes if isinstance(notes, str) else "")
 
 
 # --- the applications menu -----------------------------------------------------------------------------------

@@ -95,8 +95,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   - `install/rs_install.py` sets the game up from the player's own Steam: the Mac depot, the DLC, and the first
     Rocksmith's DLC the account owns. It puts the game in the applications menu, and starts it.
   - Its window (`install/rs_gui.py`, GTK) follows the Mac installer's. Settings and switches has every option the
-    Linux build has. It tells of a newer release as the Mac's does, with a link to its page, though it doesn't replace
-    itself.
+    Linux build has. It offers a newer release at its start as the Mac's does, with a button to its page, though it
+    doesn't replace itself: that needs a signature of the AppImage in each release
+    ([DESIGN.md](../DESIGN.md#installer-and-build)).
   - The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
 - **Asked for** on 2026-11-27, in the project's issue 18: a Linux build, as an AppImage, by a player on Bazzite with
   KDE.

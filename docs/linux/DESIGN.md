@@ -1480,12 +1480,17 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     AppImage opened before the icon was installed, and then shows no icon for the entry's windows.
 - **A release** builds the AppImage on x86-64 Linux (`tools/release/linux.sh`, the Release workflow's Linux job), and
   publishes it beside the Mac installer, from 1.23.0.
-- **A newer release, told** (`latest_release`, as the Mac installer's `latestRelease`).
+- **A newer release, offered** (`latest_release`, as the Mac installer's `latestRelease`).
   - The installer's window asks GitHub's API for the newest release when it opens, in a thread of its own, with 10 s
     and 4 MB at most.
-  - When the release is newer than the build (version numbers compared one by one), **Version … is available** shows
-    in the title row. It links to the release's page: the project's own, else its list of releases.
-  - Nothing is downloaded or replaced. The Mac installer's self-update replaces a signed app, which has no Linux form.
+  - When the release is newer than the build (version numbers compared one by one), the window offers it once
+    (new, not released): what is new in it, **Open Download Page** and **Later**. The offer waits while a setup runs or
+    another page is open. The title row then has **Version … is available: get it**, which opens it again.
+  - The page is the release's own, on the project's, else the project's list of releases.
+  - A build between releases (`git describe`'s number after the version) counts as the release it came after.
+  - Nothing is downloaded or replaced. The Mac installer's self-update replaces a signed app, with the signature of its
+    zip checked first. A release's AppImage has no signature yet. With one (`tools/release/linux.sh`, by the same key),
+    the window could check it with OpenSSL, as the Release workflow does the zip's, and replace the AppImage's file.
   - The game asks nothing, and its network guard isn't involved.
   - `RS_UPDATE_URL` names a test's answer, a `file:` address too.
 - **Learn & Play** (new in 1.24.0; [the plan](details/PLAN.md#status)). It is `setup --learn-play`, or Learn & Play

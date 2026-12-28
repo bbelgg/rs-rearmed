@@ -232,6 +232,64 @@ class Window(unittest.TestCase):
         self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_FRAMES": "128"})
         self.assertFalse(os.path.exists(self.lp))
 
+    def offered(self, answer, do):
+        """DO, with the offer it opens answered with ANSWER: (the offer's texts, the pages opened)."""
+        seen = []
+
+        def press():
+            for w in Gtk.Window.list_toplevels():
+                if isinstance(w, Gtk.MessageDialog) and w.get_visible():
+                    words = [w.get_property("text"), w.get_property("secondary-text")]
+
+                    def look(child):
+                        if isinstance(child, Gtk.TextView):
+                            b = child.get_buffer()
+                            words.append(b.get_text(b.get_start_iter(), b.get_end_iter(), False))
+                        elif isinstance(child, Gtk.Container):
+                            child.forall(look)
+                    look(w.get_content_area())
+                    seen.append(words)
+                    w.response(answer)
+                    return False
+            return True
+        timer = GLib.timeout_add(50, press)
+        with mock.patch.object(self.win, "open_uri") as opened:
+            do()
+        if not seen:
+            GLib.source_remove(timer)
+        return seen, [c[0][0] for c in opened.call_args_list]
+
+    def test_a_newer_release_is_offered(self):
+        page = "https://example.com/v99"
+        notes = ("## What's new\r\n\r\n- **A thing**\r\n  with [more](https://a.b/c).\r\n  - And `this`\r\n\r\n"
+                 "## Install\r\n\r\nAs always")
+        seen, opened = self.offered(Gtk.ResponseType.CANCEL, lambda: self.win.show_release("99.0.0", page, notes))
+        self.assertEqual(seen[0][0], "Version 99.0.0 is available")
+        self.assertIn("You are running v", seen[0][1])
+        self.assertEqual(seen[0][2], "What's new\n\n- A thing with more.\n  - And this")
+        self.assertEqual(opened, [])  # (Later: it stays in the title row)
+        self.assertTrue(self.win.newer.get_visible())
+        seen, opened = self.offered(Gtk.ResponseType.OK, lambda: self.win.newer.emit("activate-link"))
+        self.assertEqual((len(seen), opened), (1, [page]))
+        seen, _ = self.offered(Gtk.ResponseType.CANCEL, lambda: self.win.show_release("99.0.0", page))
+        self.assertEqual(len(seen[0]), 2)  # (a release that says nothing of itself: no empty box)
+
+    def test_the_offer_waits_for_what_runs_or_is_open(self):
+        waits = mock.Mock()
+        with mock.patch.object(rs_gui.GLib, "timeout_add", waits), \
+                mock.patch.object(self.win, "offer_release") as offer:
+            self.win.child = object()
+            self.win.show_release("99.0.0", "https://example.com/v99")
+            self.win.child = None
+            page = self.win.settings_page()
+            page.show()
+            self.win.offer_when_free()
+            self.assertEqual(waits.call_count, 2)
+            offer.assert_not_called()
+            page.destroy()
+            self.win.offer_when_free()
+            offer.assert_called_once()
+
     def test_play_clicked_again_while_the_game_starts(self):
         for game, home in (("mac", self.home), ("learnplay", self.lp)):
             self.choose(game)

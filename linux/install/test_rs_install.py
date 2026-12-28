@@ -841,6 +841,36 @@ class Setup(Base):
         self.assertEqual(asked[1], (self.steam, "dlc-fetched.json", rs_install.GAME_NAME, 30.0))
         self.assertEqual(read(os.path.join(self.home, "game", "dlc", "later_m.psarc")), "later")
 
+    def test_a_setup_with_the_dlc_there_does_not_wait_for_steam(self):
+        """Steam closed: it isn't opened to ask for new DLC. Open: it has a refresh's time to sign in."""
+        gamefiles, asked, running = self.tools(), [], [False]
+
+        class Fetch:
+            def __init__(self, steam, state, progress, guide, wait, game=None):
+                asked.append((wait, game))
+
+            def run(self):
+                asked.append(self.skip())
+                os.kill(os.getpid(), signal.SIGUSR1)  # the window's Skip the Rest
+                asked.append(self.skip())
+        os.environ["RS_DLC_FETCH"] = "1"
+        said, before = [], signal.getsignal(signal.SIGUSR1)
+        self.addCleanup(signal.signal, signal.SIGUSR1, before)
+        with mock.patch.object(gamefiles, "DlcFetch", Fetch), \
+                mock.patch.object(gamefiles, "steam_running", lambda: running[0]):
+            def fetch(wait):
+                asked.clear()
+                said.clear()
+                rs_install.fetch_dlc(gamefiles, self.steam, self.home, True, said.append, wait, "learn-play")
+                return list(asked)
+            self.assertEqual(fetch(120.0), [(120.0, gamefiles.GAME_LP), False, True])  # none yet: Steam has its time
+            write(os.path.join(self.home, "dlc-fetched.json"), '{"done": [258348]}')
+            self.assertEqual(fetch(120.0), [])
+            self.assertIn("Steam is closed", said[0])
+            self.assertEqual(fetch(30.0)[0][0], 30.0)  # (a refresh asks all the same)
+            running[0] = True
+            self.assertEqual(fetch(120.0)[0][0], 30.0)
+
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
     def test_a_refresh_takes_the_steam_in_use_and_records_it(self):
         gamefiles = self.tools()

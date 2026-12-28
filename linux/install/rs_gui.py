@@ -765,10 +765,11 @@ class ModsPage(Gtk.Dialog):
 
 # --- the window -----------------------------------------------------------------------------------------------
 
+SKIP = "Skip the Rest"
 GUIDE_BUTTON = {"steam-missing": "Get Steam", "steam-starting": "Open Steam", "sign-in": "Open Steam",
                 "wrong-account": "Open Steam", "wrong-account-mac": "Open Steam", "steam-offline": "Open Steam",
                 "installing-game": "Open Steam", "download-stalled": "Try Again", "download-failed": "Try Again",
-                "paste": "Try Again"}
+                "paste": "Try Again", "downloading-dlc": SKIP}
 
 
 # Learn & Play's setup's sections (rs_lp.py, as learn-play.sh's) by the Mac installer's titles of the same steps
@@ -875,7 +876,6 @@ class Installer(Gtk.Window):
                         "learnplay": rs_install.chosen_folder(rs_lp.home_of(self.home)) or ""}
         self.shown_game = self.game.get_active_id()
         self.game_dir.set_text(self.folders[self.shown_game])
-        self.game_dir.connect("changed", lambda w: self.update_dlc())
         self.game_dir.set_placeholder_text("Steam's download folder")
         line.pack_start(self.game_dir, True, True, 0)
         self.browse = Gtk.Button(label="Browse…")
@@ -945,12 +945,8 @@ class Installer(Gtk.Window):
         self.mods.connect("clicked", lambda w: self.show_mods())
         line.pack_end(self.mods, False, False, 0)
         box.pack_start(line, False, False, 0)
-
-        self.dlc = Gtk.CheckButton(label="Download my DLC with Steam")
-        self.dlc.set_margin_top(6)
-        self.dlc.set_active(True)
-        box.pack_start(self.dlc, False, False, 0)
         self.menu = Gtk.CheckButton(label="Add the game to the applications menu")
+        self.menu.set_margin_top(6)
         self.menu.set_active(True)
         box.pack_start(self.menu, False, False, 0)
         self.cleanup = Gtk.CheckButton()
@@ -1431,14 +1427,6 @@ class Installer(Gtk.Window):
             self.offer_mods()
         self.update_buttons()
 
-    def update_dlc(self):
-        """The DLC box, which is for a game from Steam: with a game folder chosen, Install downloads none."""
-        own = bool(self.game_dir.get_text().strip())
-        self.dlc.set_sensitive(self.child is None and not own)
-        self.dlc.set_tooltip_text("With a game folder chosen, Install downloads no DLC." if own else
-                                  "Each DLC the Steam account owns, a few seconds apiece. Refresh Game Files gets the "
-                                  "ones bought later.")
-
     def is_set_up(self):
         return rs_lp.installed(self.edition_home()) if self.learn_play() else rs_install.set_up(self.home)
 
@@ -1492,7 +1480,6 @@ class Installer(Gtk.Window):
         for w in (self.game, self.game_dir, self.browse, self.menu, self.build_dir, self.build_browse,
                   self.place, self.cleanup, *self.choices.values()):
             w.set_sensitive(not running)
-        self.update_dlc()
         self.settings.set_sensitive(not running)
         self.mods.set_sensitive(not running)
         self.install.set_sensitive(not running)
@@ -1527,6 +1514,7 @@ class Installer(Gtk.Window):
         self.guide_text.set_text(text)
         self.guide_action.set_label(action)
         self.guide_action.set_visible(bool(action))
+        self.guide_action.set_sensitive(True)
         self.guide_second.set_label(second)
         self.guide_second.set_visible(bool(second))
         self.guide.show()
@@ -1546,6 +1534,11 @@ class Installer(Gtk.Window):
             return
         if self.guide_code == "steam-missing":
             self.open_uri(STEAM_PAGE if rs_install.runs_as_is() else STEAM_PAGE_ARM64)
+        elif self.guide_code == "downloading-dlc":
+            self.child.send_signal(signal.SIGUSR1)  # (rs_install.fetch_dlc)
+            self.guide_action.set_sensitive(False)
+            self.guide_text.set_text("Skipping: the DLC Steam is downloading now are finished first. Refresh Game "
+                                     "Files gets the others later.")
         elif self.guide_code in ("download-stalled", "download-failed", "paste"):
             try:
                 self.child.send_signal(signal.SIGUSR1)  # (gamefiles.mac_game: the download's Try Again)
@@ -1615,8 +1608,6 @@ class Installer(Gtk.Window):
             argv += ["--learn-play"]
         if what == "install" and self.game_dir.get_text().strip():
             argv += ["--game", os.path.expanduser(self.game_dir.get_text().strip())]
-        if not self.dlc.get_active():
-            argv += ["--no-dlc"]
         if self.place_chosen != rs_places.place_now(self.edition_home()):
             argv += ["--game-files", self.place_chosen if self.place_chosen == rs_places.HOME or not self.learn_play()
                      else os.path.dirname(self.place_chosen)]

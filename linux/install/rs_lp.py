@@ -638,11 +638,7 @@ def setup(args, run_child=None):
         say(r.FOLDER_NO_DLC)
     if not args.game and not args.no_dlc and not args.no_download and os.environ.get("RS_DLC_FETCH", "1") != "0":
         say("== Your DLC")
-        try:
-            gamefiles.DlcFetch(steam, os.path.join(lp, "dlc-fetched.json"), gamefiles.Progress(lines),
-                               gamefiles.Guide(lines), 120.0, game=gamefiles.GAME_LP).run()
-        except (gamefiles.Failure, OSError) as e:
-            say("note: the DLC was not downloaded (%s). A refresh gets it later." % e)
+        r.fetch_dlc(gamefiles, steam, lp, lines, say, 120.0, "learn-play")
     say("== The app's own copy of the game files")
     try:
         game = lpi.game_copy(cfg, steam, game, os.path.join(lp, "game"), progress=gamefiles.Progress(lines))
@@ -725,12 +721,8 @@ def refresh(args):
     rs_places.move(lp, "learn-play", progress)
     info = gamefiles.read_json(os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)) or {}
     steam = info.get("steam")
-    if steam and not args.no_dlc and os.environ.get("RS_DLC_FETCH", "1") != "0":
-        try:  # never fails the refresh: what is missing comes with a later one
-            gamefiles.DlcFetch(steam, os.path.join(lp, "dlc-fetched.json"), gamefiles.Progress(lines),
-                               gamefiles.Guide(lines), 30.0, game=gamefiles.GAME_LP).run()
-        except (gamefiles.Failure, OSError) as e:
-            progress.say("note: the DLC was not downloaded (%s)." % e)
+    if steam and not args.no_dlc:  # never fails the refresh: what is missing comes with a later one
+        r.fetch_dlc(gamefiles, steam, lp, lines, progress.say, 30.0, "learn-play")
     try:
         gamefiles.refresh(dest, progress)
     except gamefiles.Failure as e:

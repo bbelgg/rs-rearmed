@@ -668,15 +668,31 @@ def the_tools():
 
 # --- setup ---------------------------------------------------------------------------------------------------
 
-def fetch_dlc(gamefiles, steam, home, lines, say, wait):
+def fetch_dlc(gamefiles, steam, home, lines, say, wait, edition=None):
     """The DLC the signed-in account owns, into Steam's downloads: the Mac archives are in each DLC's own depot,
     and Steam for Linux installs only the Windows ones. Never fails the setup: a refresh gets what is missing. WAIT:
-    the seconds Steam has to start and sign in, as the Mac installer gives it: 120 at a setup, 30 at a refresh."""
+    the seconds Steam has to start and sign in, as the Mac installer gives it: 120 at a setup, 30 at a refresh. A setup
+    over one that has its DLC only looks for new ones, so it doesn't open a closed Steam for that, and doesn't wait
+    longer than a refresh does. EDITION: Learn & Play's, in its own HOME. The window's Skip is SIGUSR1."""
     if os.environ.get("RS_DLC_FETCH", "1") == "0":
         return
+    state = os.path.join(home, "dlc-fetched.json")
+    if wait > 30 and (gamefiles.read_json(state) or {}).get("done"):
+        if not gamefiles.steam_running():
+            say("Steam is closed, so it wasn't asked for DLC you bought since the last time. Refresh Game Files gets "
+                "it.")
+            return
+        wait = 30.0
+    skipped = []
+    try:  # (stays: a press that comes late must not end the setup)
+        signal.signal(signal.SIGUSR1, lambda *_: skipped.append(True))
+    except ValueError:  # (not the main thread: a test's)
+        pass
     try:
-        gamefiles.DlcFetch(steam, os.path.join(home, "dlc-fetched.json"), gamefiles.Progress(lines),
-                           gamefiles.Guide(lines), wait, game=gamefiles.GAME_MAC).run()
+        fetch = gamefiles.DlcFetch(steam, state, gamefiles.Progress(lines), gamefiles.Guide(lines), wait,
+                                   game=gamefiles.GAME_LP if edition == "learn-play" else gamefiles.GAME_MAC)
+        fetch.skip = lambda: bool(skipped)
+        fetch.run()
     except (gamefiles.Failure, OSError) as e:
         say("note: the DLC was not downloaded (%s). `refresh` gets it later." % e)
 

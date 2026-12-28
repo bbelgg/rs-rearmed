@@ -142,6 +142,8 @@ as root, it says so and stops.
    - The list of what the account owns comes from its ownership ticket, where Steam wrote one. Else it comes from
      Steam's caches: the licenses in its package cache whose app info names the game as their parent.
    - A DLC that fails doesn't stop the setup. Refresh Game Files gets it later.
+   - A setup over one that has DLC only looks for new ones. Where Steam is closed it doesn't open it for that. Where
+     Steam isn't signed in it waits 30 seconds, not two minutes (not released). Refresh Game Files does open Steam.
 4. **Copying the game files.** This makes RS Re-ARMed's own copy of the game, `~/.local/share/rs-rearmed/game`
    ([Game files](#game-files)), with the [title logo](#the-title-logo) and the menu overlay. On btrfs the Bazzite PC's
    312 files, 7.7 GB, were cloned in eight seconds.
@@ -168,8 +170,9 @@ The window's other controls:
 - Each game has its own choice of renderer. It is saved as you make it, and applies the next time the game starts.
 - **Settings and switches…** sets the game's other switches ([Settings and switches](#settings-and-switches)). A change
   applies the next time the game starts, with nothing to reinstall.
-- **Download my DLC with Steam** is on by default. Off, the setup leaves the DLC. A later refresh with it on fetches
-  them.
+- **Your DLC** is always downloaded, as on the Mac (not released; before, a checkbox could leave it). With a game folder
+  chosen, no DLC is downloaded. While it downloads, **Skip the Rest** in the box ends that step once Steam has
+  finished those it is at, and Refresh Game Files gets the others later.
 - **Refresh Game Files** shows once the game is set up. It has Steam fetch DLC you bought since, and syncs the copy
   with Steam's folders again ([Game files](#game-files)).
 - **Show Log File** opens the `logs` folder, with `installer.log`. Every setup and refresh writes it. The one before is
@@ -373,7 +376,7 @@ python3 linux/install/rs_install.py machine   # what this machine has of what th
 The AppImage takes the same commands: `./RS_Re-ARMed-<version>-x86_64.AppImage status`.
 
 - `setup --game DIR` takes the Mac game from a folder, such as a copy from a Mac.
-- `--no-download` asks nothing of Steam. `--no-dlc` leaves the DLC.
+- `--no-download` asks nothing of Steam. `--no-dlc` leaves the DLC, which the window has no choice for.
 - `--home DIR` (before the command) uses another home folder.
 - `--steam DIR` uses another Steam folder. Setup, refresh, run and status all take it.
 

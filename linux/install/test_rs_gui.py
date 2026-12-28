@@ -900,13 +900,22 @@ class Window(unittest.TestCase):
         self.assertEqual(argv[argv.index("--game") + 1], win)
         self.assertNotIn("--game", again.command("refresh"))
 
-    def test_the_dlc_box_is_for_a_game_from_steam(self):
-        self.assertTrue(self.win.dlc.get_sensitive())
-        self.win.game_dir.set_text("/a/folder")
-        self.assertFalse(self.win.dlc.get_sensitive())
-        self.assertIn("downloads no DLC", self.win.dlc.get_tooltip_text())
-        self.choose("learnplay")
-        self.assertTrue(self.win.dlc.get_sensitive())
+    def test_the_dlc_is_always_part_of_it(self):
+        """As on the Mac: no choice in the window, and what is left of a long download can be skipped."""
+        for what in ("install", "refresh"):
+            self.assertNotIn("--no-dlc", self.win.command(what))
+        self.win.child = mock.Mock()
+        self.win.line("guide\tdownloading-dlc\tSteam is downloading your DLC\tNothing to do here")
+        self.win.line("progress 0.1 Downloading your DLC… 20 of 187")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Downloading your DLC…", "20 of 187"))
+        self.assertEqual(self.win.guide_action.get_label(), rs_gui.SKIP)
+        self.win.guide_action.clicked()
+        self.win.child.send_signal.assert_called_once_with(rs_gui.signal.SIGUSR1)
+        self.assertFalse(self.win.guide_action.get_sensitive())
+        self.assertIn("Skipping", self.win.guide_text.get_text())
+        self.win.line("guide\tsteam-offline\tSteam is offline\tGo online")
+        self.assertTrue(self.win.guide_action.get_sensitive())
+        self.win.child = None
 
     def test_the_mac_games_build_is_a_step_too(self):
         # (rs_mac.py's section, on arm64: the step line as Learn & Play's build has it)

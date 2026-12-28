@@ -264,6 +264,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Learn & Play** (new in 1.24.0):
   - Steam's window comes to the front for each command line the setup hands it, `-silent` or not. Steam's own
     behaviour. The DLC go 20 to a line (not released), so it comes up about 15 times for 220 DLC, not over 300.
+    - **Owed on the Mac**: Skip the Rest, and no wait for a closed Steam when a build runs again with the DLC there.
+      `gamefiles.DlcFetch` has `skip` for the first. The second is in Linux's `rs_install.fetch_dlc`.
     - **Owed**: a setup with that and an account's own DLC, on a PC, on arm64 (the snap's Steam, and Asahi's in its
       small virtual machine). There Steam is the same program, but it hasn't been seen.
   - `learn-play/game-dir` names the game folder by its whole path. So a copy of the home reads the first home's game

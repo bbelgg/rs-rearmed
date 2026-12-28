@@ -176,3 +176,7 @@ empties this file. -->
   either game on another drive, or brings it back. **Build folder** says where a game that is built on your PC is built:
   Learn & Play, and the Mac game on arm64. **Delete build files after install** frees about 0.5 GB. The next version may
   then have to build the game again.
+
+- **The Linux installer always downloads your DLC**, as the Mac's does, so its checkbox for that is gone. **Skip the
+  Rest** leaves what is still to come for later: **Refresh Game Files** gets it. **Install Again** no longer waits for a
+  closed Steam when your DLC is there.

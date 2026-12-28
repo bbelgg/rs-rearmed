@@ -2273,11 +2273,12 @@ class DlcFetch:
         if not send_many and not send and steam_commands:
             self.send_many = lambda pairs: steam_commands(steam, [("download_depot", str(a), str(d)) for a, d in pairs])
         self.batch = batch or dlc_batch()
+        self.skip = lambda: False  # true: the user wants no more of them now (Linux's window has a button for it)
 
     def ready(self):
         start = self.clock()
         while not self.gate.ready():
-            if self.clock() - start >= self.wait:
+            if self.skip() or self.clock() - start >= self.wait:
                 return False
             self.sleep(2.0)
         return True
@@ -2356,6 +2357,8 @@ class DlcFetch:
         for own in (False, True):
             again = []
             while asking:
+                if self.skip():  # (between batches: what Steam is at would be half a file)
+                    return sorted(left + again + asking)
                 part, asking = asking[:self.batch], asking[self.batch:]
                 if not self.ready():
                     return sorted(left + again + part + asking)
@@ -2442,9 +2445,14 @@ class DlcFetch:
             return failed
         self.guide("downloading-dlc")
         single = self.batches(todo, memo)
+        skipped = 0
         for i, dlc in enumerate(single):
             self.count(len(todo) - len(single) + i, len(todo))
-            if not self.ready():
+            there = self.ready()
+            if self.skip():
+                skipped = len(single) - i
+                break
+            if not there:
                 failed += [(d, "Steam isn't signed in") for d in single[i:]]
                 break
             self.guide("downloading-dlc")
@@ -2452,9 +2460,12 @@ class DlcFetch:
             if why:
                 failed.append((dlc, why))
         # Steam's content servers fail now and then ("No connection"): once more, before saying so.
-        failed = [(d, w) for d, w in ((d, self.fetch(d, memo) if self.gate.ready() else w) for d, w in failed) if w]
-        self.count(len(todo), len(todo))
+        again = lambda: not self.skip() and self.gate.ready()  # noqa: E731
+        failed = [(d, w) for d, w in ((d, self.fetch(d, memo) if again() else w) for d, w in failed) if w]
+        self.count(len(todo) - skipped, len(todo))
         self.guide.clear()
+        if skipped:
+            self.progress.say("%d DLC skipped. Refresh Game Files gets them later." % skipped)
         if failed:
             self.progress.say("note: %d of your %d DLC could not be downloaded (%s: %s). Refresh Game Files tries them "
                               "again." % (len(failed), len(todo), failed[0][0], failed[0][1]))

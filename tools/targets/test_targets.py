@@ -369,6 +369,10 @@ class Inner(Tree, unittest.TestCase):
         t, names = targets.Target("mac-x64", self.base), ["wide_128", "wide_64"]
         self.assertEqual([e[0] for e in targets.inner_points(t, {"edits": names, "mids": ["pick"]})[0].values()], [0])
         self.assertEqual([targets.first_of_sizes(g, names) for g in names], [True, False])
+        # of which a target may have the last alone
+        self.write("mac-x64/edits.map", "wide_128 unsupported not here\nwide_64 0x1004 6:0123abcd +2=6403\n")
+        t = targets.Target("mac-x64", self.base)
+        self.assertEqual([e[0] for e in targets.inner_points(t, {"edits": names, "mids": ["pick"]})[0].values()], [1])
         self.write("mac-x64/edits.map", "wide 0x1004 6:0123abcd +2=6402\n")
         for text, want in (("pick 0x1008 (int n@st0)\n", "x87 values are a 32-bit guest's"),
                            ("pick 0x1008 (float x@rax)\n", "a float in a float register"),

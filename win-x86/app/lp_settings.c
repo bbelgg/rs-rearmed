@@ -27,14 +27,16 @@ const char *const lp_options_keys[] = {
     "RS_MODS_OFF", "RS_FEED", "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG", "RS_MODS_TIME", NULL,
 };
 #ifdef __linux__
-// The Linux edition's own switches, which its installer's page offers for Learn & Play too (linux/install/rs_settings.py,
-// LP_OFFERED): the program's sound reads the first four there (linux/src/audio_select.c, audio_exclusive.c,
-// linux/lp/lp_audio.c) and RS_AUDIO_LAST_MOMENT (lp_audio.c, win32_lastmoment.c), the built-in fixes the four of the
-// guitar's delay (overrides/mods/guitar_delay.c) and the notes' (note_timing.c there).
-// Read from options.env as the others, after them. RS_AUDIO_MIN_QUANTUM and
-// RS_WIFI_POWER_SAVE_OFF are the start's and the last one the setup's (linux/install/rs_lp.py), here for the log.
+// The Linux edition's own switches, which its installer's page offers for Learn & Play too
+// (linux/install/rs_settings.py, LP_OFFERED): the program's sound reads the first five there (linux/src/audio_select.c,
+// audio_exclusive.c, linux/lp/lp_audio.c), its sound engine RS_WWISE_BLOCK (win32_block.c), and RS_AUDIO_LAST_MOMENT is
+// what the first trial builds called RS_AUDIO_ONE_CALLBACK and RS_AUDIO_INPUT_LEAN together (lp_audio.c); the built-in
+// fixes read the four of the guitar's delay (overrides/mods/guitar_delay.c) and the notes' (note_timing.c there).
+// Read from options.env as the others, after them.
+// RS_AUDIO_MIN_QUANTUM and RS_WIFI_POWER_SAVE_OFF are the start's and the last one the setup's
+// (linux/install/rs_lp.py), here for the log.
 const char *const lp_linux_options_keys[] = {
-    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
+    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_WWISE_BLOCK", "RS_AUDIO_ONE_CALLBACK",
     "RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER",
     "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING",
     "RS_BUILD_ONLINE", NULL,  // (the last: the setup's)

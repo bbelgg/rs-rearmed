@@ -690,6 +690,7 @@ void lp_window_loop(void);  // lp_window.m
 void lp_mods_init(void);     // win32_overrides.c
 void lp_display_init(void);  // win32_overrides.c
 void w32_loops_init(void);   // win32_loops.c
+void w32_block_init(void);   // win32_block.c
 void w32_archives_init(void);  // win32_archive.c
 
 #ifndef __linux__  // (Linux: lp_host_warm_shaders)
@@ -767,6 +768,7 @@ int main(int argc, char **argv) {
   lp_mods_init();
   lp_display_init();  // a saved Exclusive Fullscreen resolution that isn't a display mode here
   w32_loops_init();   // the game's long loops with nothing to do in them
+  w32_block_init();   // the sound engine's block (RS_WWISE_BLOCK), whose edits come before the mods
   w32_archives_init();  // of the mounted archives, those that have a file are asked for it
 #ifdef __linux__
   // the sound (linux/lp/lp_audio.c): its system chosen with the guard's filter in force and before the image, as

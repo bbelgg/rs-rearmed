@@ -1139,8 +1139,8 @@ alone are compiled as they are.
 
   The cabinets need more than an edit. Their responses are stored as spectra of 256 frames, and the convolution plugin
   refuses another block, so the guitar would play without its cabinet. `overrides/src/audio_conv.c` does the same
-  convolution for a smaller block, with no delay of its own, for 256 / N times the work. The offsets it reads are the
-  Mac game's, so Learn & Play has none of this yet. A translated Mac game would have the edits for 128 alone.
+  convolution for a smaller block, with no delay of its own, for 256 / N times the work. A translated Mac game would
+  have the edits for 128 alone. Learn & Play has its own way to smaller blocks (below).
 - **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, is
   compiled as it is.
   - The Real Tone Cable comes first. Then each channel of an interface (a device that plays and records), as an input
@@ -1238,8 +1238,8 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
     and the output's buffer it asks for.
   - The notes and the lyrics are drawn as much sooner (`note_timing.c`). When a note counts as hit stays as it is.
     `RS_MODS_NOTE_SYNC=0` is the original, and `RS_MODS_LOG=1` logs the difference.
-- **Mixing at the last moment** (`RS_AUDIO_LAST_MOMENT=1`; a trial, off, not released). The guitar waits in this game
-  behind sound that is already finished.
+- **Mixing at the last moment** (`RS_AUDIO_ONE_CALLBACK=1`; a trial, off, not released). It is what the switch does in
+  the Mac game, for this game's own way of making sound. Here the guitar waits behind sound that is already finished.
   - The game's own sink has 16 places. Its engine's thread keeps as many of them filled as the game's `LatencyBuffer`.
     PortAudio's callback takes the next one, copies it into the stream's buffer and wakes the engine, which mixes one
     more. The stream's buffer has a piece or two as well. So a piece is played three or four pieces after it was mixed,
@@ -1255,15 +1255,41 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
     output waits no more until a piece has come.
   - The guitar's sound of the same moment is given to the game first. Where the backend hands inputs over on the
     output's thread, the request waits half a millisecond at most for the game to take it (`inputs_taken`).
-  - The game keeps the guitar's sound in a buffer that it trims only above 14 pieces. So what a slow moment left there
-    was heard late for the rest of the run. On, one piece is kept, and what more waited at every read of the last 85 ms
-    is dropped, with a crossfade over 5 ms at most. After a read that finds too little, a piece more is kept, until it
-    has gone unneeded for 22 seconds, and twice as long each time.
+  - `RS_AUDIO_INPUT_LEAN=1` is the guitar's half of it, as in the Mac game. The game keeps the guitar's sound in a
+    buffer that it trims only above 14 pieces. So what a slow moment left there was heard late for the rest of the run.
+    On, one piece is kept, and what more waited at every read of the last 85 ms is dropped, with a crossfade over 5 ms
+    at most. After a read that finds too little, a piece more is kept, until it has gone unneeded for 22 seconds, and
+    twice as long each time.
   - A computer can be too busy for it. After three late pieces in ten seconds the output asks for the next piece as soon
     as it has played one, so that one is ready and has a whole period to come: 2.7 ms more delay at 128 frames. That
     lasts half a minute, and twice as long each time soon after.
   - `RS_AUDIO_LOG=1` says how long the pieces took, how many were late, and what was given up of the guitar's buffer.
-  - It takes the place of `RS_AUDIO_ONE_CALLBACK` in this game, and works on every backend.
+  - It works on every backend. With `RS_AUDIO_ONE_CALLBACK` not set, the output waits for sound as above on PulseAudio
+    and ALSA, and nothing is mixed later than the game does it. `RS_AUDIO_LAST_MOMENT=1`, from the trial's first builds,
+    is this switch and the lean one together.
+- **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=64` or 32; a trial, off, not released). This game's Wwise
+  renders 128 frames at a time, half of the Mac game's 256, so 128 is the original here.
+  - This version of the engine has the size in a variable, which the game sets just before it starts the engine (128, or
+    256 with `Win32UltraLowLatencyMode=0`), and nearly everything goes by it: the voices, the effects, the sink and
+    PortAudio's stream. A native function in front of the engine's start (`win-x86/shims/win32_block.c`) writes the
+    smaller one there.
+  - A fade's length is divided by the whole milliseconds of a block, in five places. 128 frames have two, 64 have one, and
+    32 have none, which stopped the game. So with 32 the engine keeps the two of 128, and five edits (`wwise_block_32` in
+    `tools/targets/win-x86/edits.map`) count four blocks for each. A fade then lasts as long as at 128.
+  - The cabinets refuse any block but 128 and 256, as in the Mac game. Their plug-in is told the block it was made for,
+    and its convolution of a piece is a native one, with the Mac game's own mathematics (`shims/coreaudio/rs_audio_block.h`
+    has it for both) and the game's own FFT and its multiplication of spectra. The memory for the pieces of its response's
+    past comes from the engine, as before. `RS_MODS_LOG=1` says how many pieces a cabinet has, and the log names a cabinet
+    that is left out.
+  - The guitar's input has its stream opened with 128 frames of its own, from a second variable. A native function in
+    front of its opening writes the smaller block there too, or the input would be handed over two or four blocks at a
+    time, and most of it be heard later than it need be.
+  - A sound system can still give the input in larger pieces than such a block. The game drops all of its input buffer
+    once more than 14 blocks wait, which at 32 frames is less than one piece of some inputs. So its limit is kept in
+    frames.
+  - The note detection reads the same 128 frames as before, from a buffer of its own.
+  - `RS_AUDIO_ONE_CALLBACK` is on with it by default, and `RS_AUDIO_FRAMES` says the output's buffer, both as in the Mac
+    game.
 - **Inputs**: each capture stream hangs off its entry's I/O procedure. The entry's channel, the settings' gain and the
   level are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
   backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs
@@ -1273,8 +1299,6 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
 - **Not here**:
   - the Mac's test input
   - WASAPI's notice of a new default output. The backends follow the desktop's default themselves.
-  - Lower guitar latency (`RS_AUDIO_INPUT_LEAN`). The guitar's queue is the Mac game's, and Learn & Play's input is its
-    own stream's ring. `RS_AUDIO_LAST_MOMENT` keeps that at one piece.
 
 ### Your own plug-in
 

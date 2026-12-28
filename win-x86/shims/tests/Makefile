@@ -8,7 +8,8 @@
 #                tests/test_heap (the guest's heap, win32_heap.c), then the heap before it (LP_HEAP=old),
 #                tests/test_frames (the host frames a diagnostic follows, rc32_seh.c), tests/test_kernel32
 #                (what the C runtimes alone ask of kernel32 and ntdll), on Linux tests/test_lastmoment (each
-#                piece of sound mixed as the output asks for it, win32_lastmoment.c), and
+#                piece of sound mixed as the output asks for it, win32_lastmoment.c) and tests/test_block (the
+#                sound engine's smaller blocks, the cabinets with them, win32_block.c), and
 #                tests/test_d3dx (the native D3DX on a made-up compiled effect, whole and damaged, under the
 #                address sanitizer)
 #
@@ -79,6 +80,10 @@ LAST     := $(OUT)/test_lastmoment
 $(LAST): test_lastmoment.c ../win32_lastmoment.c ../win32_shims.h ../audio/wa_engine.h $(OUT)/target/rc_target_names.h \
     $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
 	$(CC) $(CFLAGS) -I$(OUT)/target -I$(root)/shims/coreaudio $(filter %.c %.o,$^) -lm -o $@
+BLOCK    := $(OUT)/test_block
+$(BLOCK): test_block.c ../win32_block.c ../win32_shims.h ../win32_efd.h $(root)/shims/coreaudio/rs_audio_block.h \
+    $(OUT)/target/rc_target_names.h $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
+	$(CC) $(CFLAGS) -I$(OUT)/target -I$(root)/shims/coreaudio $(filter %.c %.o,$^) -lm -o $@
 $(OUT)/compat.o: $(compat)/compat.c $(wildcard $(compat)/*.h $(compat)/*/*.h) | $(OUT)
 	$(CC) -O2 -Wall -Wextra -I$(compat) -c $< -o $@
 endif
@@ -86,7 +91,7 @@ $(OUT):
 	mkdir -p $@
 
 test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits \
-      $(OUT)/test_crt $(OUT)/test_d3dx $(OUT)/test_heap $(OUT)/test_frames $(OUT)/test_kernel32 $(LAST)
+      $(OUT)/test_crt $(OUT)/test_d3dx $(OUT)/test_heap $(OUT)/test_frames $(OUT)/test_kernel32 $(LAST) $(BLOCK)
 	$(OUT)/test_ksync
 	$(OUT)/test_ksync herd
 	$(OUT)/test_nofile
@@ -101,6 +106,8 @@ test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $
 	$(OUT)/test_frames
 	$(OUT)/test_kernel32
 	$(LAST)
+	$(if $(LAST),$(LAST) 32)
+	$(if $(BLOCK),$(BLOCK) 128 && $(BLOCK) 64 && $(BLOCK) 32)
 
 clean:
 	rm -rf $(OUT)

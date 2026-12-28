@@ -1065,6 +1065,11 @@ four_players  0x013ddb93  3:089f106b  +2=ff       # CO36 in 0x13dd9e0: the check
 
 # the numbers of loaded archives, which are never free again: 100 to 199 in the original, 100 to 999 here
 archive_numbers  0x01023ad4  6:8564436d  +2=e8030000            # the search for a free number: its end
-wwise_block_128  unsupported the Mac game's alone so far
-wwise_block_64   unsupported the Mac game's alone so far
-wwise_block_32   unsupported the Mac game's alone so far
+wwise_block_128  unsupported the block is a variable here, ak_block_frames (win-x86/shims/win32_block.c)
+wwise_block_64   unsupported the block is a variable here, ak_block_frames (win-x86/shims/win32_block.c)
+# (its milliseconds of a block, a whole number, would be 0 with 32: win32_block.c)
+wwise_block_32   0x01a579c3  7:513b7d9f  =8d4417ff99f7ffc1e002  # milliseconds to blocks: as at 128, so many for each (a fade begun over another one)
+wwise_block_32   0x01a57a1f  7:513b7d9f  =8d4417ff99f7ffc1e002  # milliseconds to blocks: as at 128, so many for each (a fade)
+wwise_block_32   0x01a7e446  2:043b5c16  =c1e00285c0  # milliseconds to blocks: as at 128, so many for each (a path's first stretch)
+wwise_block_32   0x01a7e7cf  7:00103224  =8d440aff99f7f9c1e002  # milliseconds to blocks: as at 128, so many for each (a path's next one)
+wwise_block_32   0x01a82a9d  7:28b894b9  =8d443aff99f7ffc1e002  # milliseconds to blocks: as at 128, so many for each (a fade of a parameter)

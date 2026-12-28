@@ -2083,3 +2083,12 @@ ak_render_piece            unsupported  Learn & Play's sound sink and guitar inp
 guitar_source_fill         unsupported  Learn & Play's sound sink and guitar input: the Mac game's are ak_sink_ring_init, ak_lengine_thread and input_queue_read
 ak_audio_mgr               unsupported  Learn & Play's sound sink and guitar input: the Mac game's are ak_sink_ring_init, ak_lengine_thread and input_queue_read
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
+ak_block_frames            unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)
+ak_block_ms                unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)
+guitar_input_frames        unsupported  Learn & Play's: the Mac game's is a number in its code (the edit groups wwise_block_N)
+ak_conv_init               unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)
+ak_conv_room               unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)
+ak_conv_clear              unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)
+ak_effect_block            unsupported  Learn & Play's: the Mac game's block is a number in its code (the edit groups wwise_block_N, audio_conv.c)
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end

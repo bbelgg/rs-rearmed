@@ -15,13 +15,16 @@
 // When the output asks for more than a render stream's ring holds (PulseAudio's three game buffers at once, a quantum
 // PipeWire or JACK forces, a card that tells of a period too late and then of two), a piece the ring has not got yet is
 // waited for: the game is told there is room and its write is waited for, for three quarters of the request's time at
-// most (RS_AUDIO_ONE_CALLBACK, on where the Linux edition has it on, dw_audio_render_when_asked, and with ALSA; =0 off).
-// A wait that runs out is not tried again until the game writes, so a game that has stopped writing costs one wait.
+// most (RS_AUDIO_ONE_CALLBACK not set, where the Linux edition has it on, dw_audio_render_when_asked, and with ALSA; =0
+// off). A wait that runs out is not tried again until the game writes, so a game that has stopped writing costs one
+// wait.
 //
-// Mixing at the last moment (RS_AUDIO_LAST_MOMENT=1, a trial, off): nothing of the game's sound is kept ready. The game
-// is told of room only when the output asks for a piece, and its write is waited for as above, each time. What an input
-// gave by then goes to the game first, which is given a moment to take it. The other half of it is in the game's sound
-// engine (win-x86/shims/win32_lastmoment.c), which mixes that piece only then, with the guitar's sound of this moment.
+// Mixing at the last moment (RS_AUDIO_ONE_CALLBACK=1, a trial, off; on with a smaller block, RS_WWISE_BLOCK, as in the
+// Mac game): nothing of the game's sound is kept ready. The game is told of room only when the output asks for a piece,
+// and its write is waited for as above, each time. What an input gave by then goes to the game first, which is given a
+// moment to take it. The other half of it is in the game's sound engine (win-x86/shims/win32_lastmoment.c), which mixes
+// that piece only then, with the guitar's sound of this moment. RS_AUDIO_INPUT_LEAN=1 has its buffer of that sound kept
+// to a piece. (RS_AUDIO_LAST_MOMENT=1 is both, the name of the trial's first builds.)
 //
 // The graph runs while a render stream runs, and while a capture runs on a backend that hands its inputs over on the
 // output's thread (PulseAudio, ALSA, exclusive mode), so that the guitar is heard before the game's sound starts.
@@ -41,6 +44,7 @@
 #include "dw.h"
 #include "dw_audio.h"
 #include "lp_audio.h"
+#include "rs_audio_block.h"
 #include "rs_audio_host.h"
 #include "rs_audio_input.h"
 #include "rsl.h"
@@ -255,13 +259,14 @@ static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32
 // system, and on to its playing as far as that goes with the size of what is asked:
 //
 //   here   what the guest is ahead of the device after a write (wa_render_ahead, measured: the stream's ring, the
-//          device's calls), and the pieces its engine keeps ready in its own sink behind that: REFILLS with the one being
-//          mixed, each of what it writes at a time. Mixing at the last moment it keeps none, and what it writes is what
-//          it has just mixed.
+//          device's calls), and the pieces its engine keeps ready in its own sink behind that: REFILLS with the one
+//          being mixed, each of what it writes at a time. Mixing at the last moment it keeps none, and what it writes
+//          is what it has just mixed.
 //   there  its engine keeps a ring of REFILLS pieces of 256 full (linux/src/audio_glue.c, audio_ring.c), of which the
-//          output takes its buffer at a time: 256, or half the ring. A call that takes some has the next piece mixed, which
-//          then has the ring before it and this call. Rendering when it is asked (RS_AUDIO_ONE_CALLBACK), it is mixed before
-//          the call takes its share.
+//          output takes its buffer at a time: 256, or half the ring. A call that takes some has the next piece mixed,
+//          which then has the ring before it and this call. Rendering when it is asked (RS_AUDIO_ONE_CALLBACK), it is
+//          mixed before the call takes its share. With a smaller block (RS_WWISE_BLOCK) the pieces are of that, it
+//          renders when it is asked unless told not to, and the ring may be read whole.
 #define THEIR_PIECE 256u  // the Mac game's (AK_REFILL_FRAMES, overrides/src/audio.h)
 
 // What the sound system asks for at a time, all the calls of one go together: smoothed, for the log and the reckoning
@@ -295,13 +300,15 @@ double lp_audio_notes_early(unsigned refills) {
   pthread_mutex_unlock(&g_mu);
   if (ahead == INT64_MIN || !piece || !asked || !ours) return known ? mean : NAN;
   if (!refills || refills > 16) refills = 4;  // (what the engine takes for 0)
-  uint32_t ring = refills * THEIR_PIECE, theirs = rs_audio_frames_wanted(THEIR_PIECE);
+  const uint32_t small = rs_audio_block_wanted(), block = small ? small : THEIR_PIECE;
+  int when_asked = wa_host_asks() || rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", small || dw_audio_render_when_asked());
+  uint32_t ring = refills * block, theirs = rs_audio_frames_wanted(THEIR_PIECE);
+  const uint32_t most = small && when_asked ? ring : ring / 2;
   if (!theirs) theirs = THEIR_PIECE;
-  if (theirs > ring / 2) theirs = ring / 2;
+  if (theirs > most) theirs = most;
   // More than was asked for is the sound system's own size, and the Mac game's too
   uint32_t their_asked = asked > ours + ours / 4 && asked > theirs ? asked : theirs;
-  int when_asked = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked());
-  double there = (double)their_asked + ring - THEIR_PIECE - (when_asked ? theirs : 0);
+  double there = (double)their_asked + ring - block - (when_asked ? theirs : 0);
   double before = (double)ahead * 48000 / 1e9;  // (no more than the stream holds, and what is being played)
   if (before < 0) before = 0;
   if (before > held + asked) before = held + asked;
@@ -444,10 +451,24 @@ static void inputs_taken(int64_t deadline) {
 int wa_host_entries_budget(void) { return 0; }  // (the layer's 'dev#' is the list of entries already)
 int wa_host_applies_input(void) { return 1; }   // (the layer has applied the channel, the gain and the level)
 int wa_host_wakes_polls(void) { return 1; }
+// (each read once: the engine's half asks for each piece)
 int wa_host_asks(void) {
-  static _Atomic int on = -1;  // (read once: the engine's half asks for each piece)
+  static _Atomic int on = -1;
   int v = atomic_load_explicit(&on, memory_order_relaxed);
-  if (v < 0) atomic_store(&on, v = rs_audio_env_on("RS_AUDIO_LAST_MOMENT", 0));
+  if (v < 0) {
+    const int by_default = rs_audio_block_wanted() && rs_audio_block_wanted() < 128;
+    v = rs_audio_env_on("RS_AUDIO_LAST_MOMENT", 0) || rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", by_default);
+    atomic_store(&on, v);
+  }
+  return v;
+}
+int wa_host_lean(void) {
+  static _Atomic int on = -1;
+  int v = atomic_load_explicit(&on, memory_order_relaxed);
+  if (v < 0) {
+    v = rs_audio_env_on("RS_AUDIO_LAST_MOMENT", 0) || rs_audio_env_on("RS_AUDIO_INPUT_LEAN", 0);
+    atomic_store(&on, v);
+  }
   return v;
 }
 uint32_t wa_host_capture_room(void) { return 4096; }  // (a PipeWire or JACK piece: up to a quantum of 4096)

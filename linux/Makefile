@@ -622,7 +622,7 @@ check-d3d9: gl
 # and the backends, as the Mac game's program has them. Where the program has its sound (SDL 3 and ALSA to build with).
 # `make -C linux check-lp-audio` (run by check): the layer's test, test_audio, with no sound system, and on a made-up
 # one (lp/test/made_up_backend.c) with its inputs as they come and handed over, each without and with
-# RS_AUDIO_LAST_MOMENT.
+# RS_AUDIO_ONE_CALLBACK=1.
 ifneq ($(AUDIO_CFLAGS),)
 LPA = $(LP)/shims/audio
 LPOUT = $(OUT)/lp

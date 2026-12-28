@@ -411,6 +411,9 @@ RULES = {
     # (the guitar input's policy, which Linux's audio layer compiles)
     **{"shims/coreaudio/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.audio", "lp.audio"])
        for f in ("rs_audio_input.c", "rs_audio_input.h", "rs_audio_host.h", "rs_audio_fake.h")},
+    # (the sound engine's smaller blocks: the Mac game's on Linux, overrides/src/audio_conv.c, and Learn & Play's,
+    # win-x86/shims/win32_block.c)
+    "shims/coreaudio/rs_audio_block.h": rule(LP_GAME, build=ALL, run=LP_GAME, suites=["lp.shims", "linux"]),
     # (Learn & Play's Present paces its frames on the shell's clock, include/rsp_fps.h, and its window takes the render
     # scale, include/rsp_scale.h; Linux's shell compiles the shell's C half)
     "shims/platform/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.platform", "lp.screen", "lp.d3d9"]),
@@ -525,7 +528,7 @@ RULES = {
                  "win32_trail.h", "win32_loops.c", "win32_spectrum.c", "win32_archive.c", "win32_effects.c",
                  "win32_detect.c", "win32_glue.c", "win32_highway.c", "win32_reverb.c",
                  "win32_scene2.c", "win32_scene_walk.h", "win32_things.c",
-                 "win32_sound.c", "win32_sound.h")},
+                 "win32_sound.c", "win32_sound.h", "win32_block.c", "win32_lastmoment.c")},
     # (the native drawing, on the D3D9 layer's own functions; win-x86/test/draw_compare.sh holds it to the game's own,
     # by hand, as it takes an install's build of the game)
     **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "lp.d3d9", "linux"])

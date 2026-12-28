@@ -1,15 +1,13 @@
-// The cabinets (and rooms) with a block smaller than 256 frames: RS_WWISE_BLOCK=1, an experiment (audio.h).
-//
-// Wwise's convolution plugin takes a response cut into pieces of 256 frames, each as a spectrum of 512 made when the
-// sound banks were, and works on blocks of 256 alone: with another block its Init refuses, the engine drops the effect,
-// and the guitar's amplifier plays without its cabinet. The edits (wwise_block_N) let Init pass and give the plugin's ring
-// of sums more room; a block then goes through here. It is the same convolution with nothing later than before: a
-// block of N frames, with zeros up to 512, times each piece, whose result belongs S = 256 / N blocks further on for each
-// piece, and of what comes out the first N frames are this block's, the rest is added to the next ones.
+// The cabinets (and rooms) with a block smaller than 256 frames: RS_WWISE_BLOCK, a trial (audio.h). What it does and
+// why is in rs_audio_block.h, which has the sums, the same as Learn & Play's (win-x86/shims/win32_block.c). The
+// plug-in's pieces are of 256 frames here, and the edits (wwise_block_N) let its Init pass and give its ring of sums
+// more room; a block then goes through here.
 #include <string.h>
 
 #include "audio.h"
 #include "rc_hook.h"
+#define RS_AUDIO_BLOCK_CONVOLUTION
+#include "rs_audio_block.h"
 
 // The plugin's convolution, as 0x100a68d14 reads it
 typedef struct {
@@ -33,41 +31,30 @@ _Static_assert(__builtin_offsetof(convolution, response) == 0x28 && __builtin_of
                __builtin_offsetof(convolution, piece_bins) == 0x88, "the convolution's fields");
 
 #define P(p) ((uint64_t)(uintptr_t)(p))
-
-static void block(convolution *v, float *io, uint32_t n, float *time, float *freq, uint32_t channel, uint32_t response) {
-  const uint32_t steps = v->block / n, slots = steps * v->pieces, each = v->bins * 2u;
-  float *ring = v->ring[channel], *rest = ring + (size_t)slots * each, *now = ring + (size_t)(v->at % slots) * each;
-  const float *piece = v->response[response];
-  memcpy(time, io, n * sizeof *time);
-  memset(time + n, 0, (v->size - n) * sizeof *time);
-  OV_GUEST(ak_conv_fft, P(v->fft), P(time), P(freq));
-  for (uint32_t k = 0; k < v->pieces; k++) {
-    float *sum = ring + (size_t)((v->at + steps * k) % slots) * each;
-    OV_GUEST(ak_conv_multiply, P(v), P(sum), P(freq), P(piece), v->piece_bins[k]);
-    piece += v->piece_bins[k] * 2u;
-  }
-  memcpy(freq, now, each * sizeof *freq);
-  memset(freq + each, 0, (v->size + 2 - each) * sizeof *freq);
-  memset(now, 0, each * sizeof *now);
-  OV_GUEST(ak_conv_ifft, P(v->ifft), P(freq), P(time));
-  const float scale = 1.0f / (float)v->size, *out = time + v->block;
-  for (uint32_t i = 0; i < n; i++) io[i] = out[i] * scale + rest[i];
-  for (uint32_t i = n; i < v->block; i++) rest[i - n] = out[i] * scale + rest[i];
-  memset(rest + v->block - n, 0, n * sizeof *rest);
+static void rs_conv_to(const rs_conv *v, const float *time, float *freq) {
+  OV_GUEST(ak_conv_fft, P(((convolution *)v->user)->fft), P(time), P(freq));
+}
+static void rs_conv_back(const rs_conv *v, const float *freq, float *time) {
+  OV_GUEST(ak_conv_ifft, P(((convolution *)v->user)->ifft), P(freq), P(time));
+}
+static void rs_conv_add(const rs_conv *v, float *sum, const float *freq, const float *piece, uint32_t bins) {
+  OV_GUEST(ak_conv_multiply, P(v->user), P(sum), P(freq), P(piece), bins);
 }
 
 static int before_block(rc_ctx *c, void *user) {
   (void)user;
   const uint32_t *stack = (const uint32_t *)(uintptr_t)(c->r[4] + 8);  // (the return address first)
   convolution *v = (convolution *)(uintptr_t)c->r[7];
-  uint32_t n = (uint32_t)c->r[2];
+  uint32_t n = AK_REFILL_FRAMES, given = (uint32_t)c->r[2];
   static _Atomic int said;
-  if (v->block != 256 || v->size != 512 || !n || n > 256 || 256 % n || !v->pieces || v->pieces * v->bins * (256 / n) * 8 < 1024) {
+  if (v->block != 256 || v->size != 512 || !v->pieces || v->pieces * v->bins * (256 / n) * 8 < 1024) {
     if (!atomic_exchange(&said, 1)) rs_audio_log("a convolution of %u, %u frames: left as it is", v->block, n);
     return 0;
   }
   if (!atomic_exchange(&said, 1)) rs_audio_log("cabinets: pieces of 256 frames, %u of them here, in blocks of %u", v->pieces, n);
-  block(v, (float *)(uintptr_t)c->r[6], n, (float *)(uintptr_t)c->r[1], (float *)(uintptr_t)c->r[8], stack[0], stack[2]);
+  const rs_conv r = {v->block, v->size, v->pieces, v->bins, v->piece_bins, v->response[stack[2]], v->ring[stack[0]], v};
+  rs_conv_block(&r, v->at, (float *)(uintptr_t)c->r[6], given < n ? given : n, n, (float *)(uintptr_t)c->r[1],
+                (float *)(uintptr_t)c->r[8]);
   return 1;
 }
 

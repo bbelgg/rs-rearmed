@@ -2,7 +2,7 @@
 // a guitar's buffer of the test's own, laid out as the game's, with an engine's thread that waits for its event and an
 // output that calls back every 2.7 ms. With the switch off, the pieces are the game's: as many ready as LatencyBuffer
 // says. With it on, each piece is mixed after its callback began, none is lost, and an engine that is late has its
-// piece played late.
+// piece played late. An argument is the frames of a piece: 128 without, as the game has its engine.
 #include <math.h>
 #include <pthread.h>
 #include <semaphore.h>
@@ -14,6 +14,7 @@
 #include <time.h>
 
 #include "rc_abi.h"
+#include "win32_efd.h"
 #include "win32_guestobj.h"
 #include "win32_shims.h"
 
@@ -22,6 +23,7 @@
 // --- what the file under test calls ---
 static _Atomic int g_on;
 int wa_host_asks(void) { return g_on; }
+int wa_host_lean(void) { return g_on; }
 int rs_audio_env_on(const char *name, int dflt) { return dflt; }
 static int g_realtime, g_lines;
 void rs_audio_make_realtime(uint32_t frames, double rate, const char *who) { g_realtime++; }
@@ -49,7 +51,8 @@ void RC_FN(ak_sink_callback)(rc_ctx *c);
 void RC_FN(ak_sink_needed)(rc_ctx *c);
 void RC_FN(ak_render_piece)(rc_ctx *c);
 void RC_FN(guitar_source_fill)(rc_ctx *c);
-enum { FRAMES = 128, PLACES = 16, READY = 2 };  // (READY: LatencyBuffer)
+static int FRAMES = 128;
+enum { PLACES = 16, READY = 2 };  // (READY: LatencyBuffer)
 static double ms_now(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -122,7 +125,7 @@ static void *engine(void *arg) {
 // start
 static struct { double serial, mixed_after; } g_played[400];
 static void play(int calls, int late_at) {
-  static const uint32_t args[6] = {0, OUT, FRAMES, 0, 0, SINK};
+  const uint32_t args[6] = {0, OUT, (uint32_t)FRAMES, 0, 0, SINK};
   double next = ms_now();
   for (int k = 0; k < calls; k++) {
     if (k == late_at) atomic_store(&g_slow, 25);  // (longer than the callback waits)
@@ -171,7 +174,7 @@ static void output(void) {
   after = 0;
   for (int k = 50; k < 100; k++) after += g_played[k].mixed_after >= 0;
   printf("lastmoment: %d silent callbacks for a piece 25 ms late\n", silent);
-  CHECK(silent >= 1 && silent <= 5 && after == 50);
+  CHECK(silent >= 1 && silent <= 5 * 128 / FRAMES && after == 50);
 
   nanosleep(&(struct timespec){0, 200000000}, NULL);  // no callback for a while: as the game has it
   w32_event_signal(EVENT);
@@ -192,6 +195,12 @@ static void guitar_write(int pieces) {
     memcpy((uint8_t *)RC32_H(GUITAR + RC_OFF(guitar_data)) + *waiting, &v, 4);
   }
 }
+static uint32_t g_heard;
+static void heard(rc_ctx *c) {  // (the note detection's: each piece, with whose it is)
+  CHECK(w32_arg(c, 1) == 2 && w32_arg(c, 2) == SOUND && w32_arg(c, 3) == (uint32_t)FRAMES);
+  g_heard++;
+  w32_guest_ret(c, 0, 0);
+}
 static void guitar_read(void) {
   static const uint32_t arg = BUFFER;
   static float last;
@@ -200,10 +209,11 @@ static void guitar_read(void) {
   const float *x = RC32_H(SOUND);
   for (int i = 0; i < FRAMES; i++) g_most_step = fmax(g_most_step, fabsf(x[i] - last)), last = x[i];
 }
-static uint32_t guitar_waiting_now(void) { return w32_rd32(GUITAR + RC_OFF(guitar_waiting)) / (FRAMES * 4); }
+static uint32_t guitar_waiting_now(void) { return w32_rd32(GUITAR + RC_OFF(guitar_waiting)) / ((uint32_t)FRAMES * 4); }
 
 static void guitar(void) {
-  uint16_t bytes = 4, most = FRAMES;
+  uint16_t bytes = 4, most = (uint16_t)FRAMES;
+  const int look = 4096 / FRAMES, lower = 524288 / FRAMES;  // (reads)
   memcpy(RC32_H(GUITAR + RC_OFF(guitar_frame_bytes)), &bytes, 2);
   memcpy(RC32_H(BUFFER + RC_OFF(ak_buffer_most)), &most, 2);
   w32_wr32(BUFFER, SOUND);
@@ -212,44 +222,66 @@ static void guitar(void) {
   for (int k = 0; k < 200; k++) guitar_write(1), guitar_read();
   CHECK(guitar_waiting_now() == 3);
 
-  g_on = 1;  // on: gone after 32 reads that never needed it, without a jump in the sound: one piece left at each read
+  g_on = 1;  // on: gone after 85 ms of reads that never needed it, without a jump in the sound: one left at each read
   g_most_step = 0;
   int k = 0;
   for (; k < 200 && guitar_waiting_now(); k++) guitar_write(1), guitar_read();
   double step = 2 * M_PI * 100 / 48000;
   printf("lastmoment: 3 pieces of the guitar's given up at the read %d, no step over %.1f of the sine's own\n", k,
          g_most_step / step);
-  CHECK(k == 32 && g_most_step < 3 * step && g_lines == 1);
+  CHECK(k == look && g_most_step < (FRAMES < 64 ? 6 : 3) * step && g_lines == 1);
   for (k = 0; k < 200; k++) guitar_write(1), guitar_read();
   CHECK(!guitar_waiting_now());
 
   guitar_read();  // a read too many: the input doesn't come evenly, and one more is left from then on
   guitar_write(3);
   for (k = 0; k < 200 && guitar_waiting_now() > 1; k++) guitar_write(1), guitar_read();
-  CHECK(k <= 32);
+  CHECK(k <= look);
   for (k = 0; k < 2000; k++) guitar_write(1), guitar_read();
   CHECK(guitar_waiting_now() == 1);
   for (k = 0; k < 100; k++) guitar_read(), guitar_write(2), guitar_read();  // (it was needed: never short again)
-  for (k = 0; k < 9000 && guitar_waiting_now(); k++) guitar_write(1), guitar_read();
-  CHECK(k > 8100 && k < 8300);  // and gone once 8,192 reads in a row had it and didn't need it
+  for (k = 0; k < 3 * lower && guitar_waiting_now(); k++) guitar_write(1), guitar_read();
+  CHECK(k > 2 * lower - 100 && k < 2 * lower + 108);  // and gone once as many reads in a row had it and didn't need it
 
   for (k = 0; k < 500; k++) guitar_read();  // an input that has stopped: one short read, not 500
   guitar_write(6);
   for (k = 0; k < 200; k++) guitar_write(1), guitar_read();
   CHECK(guitar_waiting_now() == 1);
+  if (FRAMES == 128) return;
+
+  // a piece smaller than the game's: an input that gives 1,024 frames at once is not dropped as too much, and more than
+  // 1,792 are; the note detection hears each piece
+  w32_wr32(GUITAR + RC_OFF(guitar_waiting), 0);
+  const uint32_t fn = w32_hostfn_direct("heard", heard), all = 1024 / (uint32_t)FRAMES;
+  w32_wr32(GUITAR + RC_OFF(guitar_heard), fn), w32_wr32(GUITAR + RC_OFF(guitar_player), 2);
+  g_on = 0;
+  g_heard = 0;
+  for (k = 0; k < 20; k++) {
+    guitar_write((int)all);
+    for (uint32_t i = 0; i < all; i++) {
+      CHECK(guitar_waiting_now() == all - i);
+      guitar_read();
+    }
+  }
+  CHECK(!guitar_waiting_now() && g_heard == 20 * all);
+  guitar_write(1824 / FRAMES + 1), guitar_read();
+  CHECK(!guitar_waiting_now());
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+  if (argc > 1) FRAMES = atoi(argv[1]);
   CHECK(!rc32_mem_init());
   CHECK(!mprotect(RC32_H(DATA), 0x40000, PROT_READ | PROT_WRITE));
   CHECK(!mprotect(RC32_H(RC_ADDR(ak_audio_mgr) & ~0xffffu), 0x10000, PROT_READ | PROT_WRITE));
   w32_wr32(RC_ADDR(ak_audio_mgr), ENGINE);
+  CHECK(!mprotect(RC32_H(RC_ADDR(ak_block_frames) & ~0xffffu), 0x10000, PROT_READ | PROT_WRITE));
+  w32_wr32(RC_ADDR(ak_block_frames), (uint32_t)FRAMES);
   w32_wr32(ENGINE + RC_OFF(ak_mgr_wake), EVENT);
   for (int k = 0; k < PLACES; k++) w32_wr32(SINK + RC_OFF(ak_sink_places) + 8 * k, PIECES + k * FRAMES * 8);
   uint16_t frame = 8;
   memcpy(RC32_H(SINK + RC_OFF(ak_sink_frame_bytes)), &frame, 2);
   output();
   guitar();
-  printf("lastmoment: ok\n");
+  printf("lastmoment: pieces of %d frames: ok\n", FRAMES);
   return 0;
 }

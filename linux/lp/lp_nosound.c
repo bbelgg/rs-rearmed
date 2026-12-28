@@ -25,3 +25,4 @@ uint32_t wa_propvariant_clear(uint32_t p) { (void)p; return 0; }
 int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) { (void)pre, (void)post, (void)user, (void)order; return -1; }
 void wa_default_changed(void) {}
 int wa_host_asks(void) { return 0; }
+int wa_host_lean(void) { return 0; }

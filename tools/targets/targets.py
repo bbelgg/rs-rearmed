@@ -577,11 +577,17 @@ def first_of_sizes(g, groups):
     return not any(alternatives(g, g2) for g2 in groups[:groups.index(g)])
 
 
+def edit_groups(t, groups):
+    """Those of names/edits.list's groups that have edits on this target: what first_of_sizes chooses from."""
+    here = {e[0] for e in t.edits}
+    return [g for g in groups if g in here]
+
+
 def inner_points(t, lists):
     """What the generators put inside functions: ({addr: (group index, length, check, patches, where)} of
     names/edits.list's groups, {addr: (point index, [continuation addrs], name)} of names/mids.list's points). The
     index is the name's place in its list, the same on every target. Of a group that comes in several numbers the
-    translated code has the first of the list (first_of_sizes)."""
+    translated code has the first of the list that this target has (first_of_sizes)."""
     groups, points = lists.get("edits", []), lists.get("mids", [])
     if len(groups) > MAX_EDIT_GROUPS or len(points) > MAX_MID_POINTS:
         raise TargetError("names/edits.list and mids.list: at most %d groups and %d points (rc_mid.h: RC_EDIT_GROUPS, "
@@ -590,7 +596,7 @@ def inner_points(t, lists):
     for g, a, n, check, patches, where in t.edits:
         if g not in groups:
             raise TargetError("%s: group %s is not in names/edits.list" % (where, g))
-        if not first_of_sizes(g, groups):
+        if not first_of_sizes(g, edit_groups(t, groups)):
             continue
         edits[a] = (groups.index(g), n, check, patches, where)
     mids = {}
@@ -653,7 +659,7 @@ def gen_runtime_c(t, lists):
     for g in lists.get("edits", []):
         n = sum(1 for e in t.edits if e[0] == g)
         why = t.inner_unsupported.get(g) or (None if n else "no edits on this target")
-        if n and not first_of_sizes(g, lists["edits"]):
+        if n and not first_of_sizes(g, edit_groups(t, lists["edits"])):
             why = "the translated game has the first of these sizes alone"
         L.append('  {"%s", %d, %s},' % (g, n, _c_string(why) if why else "0"))
     L += ["  {0, 0, 0},", "};", "",

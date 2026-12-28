@@ -16,7 +16,7 @@
 // when it asks for more than the ring holds, the hand-over, real time, and an input pulled out and put back while it
 // runs. With "hand" after --made-up, the backend hands its inputs over on the
 // output's thread (hand_input), as PulseAudio's, ALSA's and exclusive mode's do. With "last" (after "hand" or not),
-// only lp_audio_last_moment: the output's side of RS_AUDIO_LAST_MOMENT, a game that writes a piece only when it is
+// only lp_audio_last_moment: the output's side of RS_AUDIO_ONE_CALLBACK=1, a game that writes a piece only when it is
 // asked for one.
 #include <math.h>
 #include <pthread.h>
@@ -307,7 +307,8 @@ static void *writer(void *arg) {
 }
 
 // The output asked as BURST and FORCE say, for 1.5 s, with the waits for the game's sound or without: the underruns
-// after the first 0.5 s, and the loudest the output played
+// after the first 0.5 s, and the loudest the output played. (With the waits alone, as Automatic has them on some sound
+// systems: whether each piece is asked for has been read long before.)
 static uint32_t paced(int waits, int burst, uint32_t force, float *peak) {
   setenv("RS_AUDIO_ONE_CALLBACK", waits ? "1" : "0", 1);
   atomic_store(&g_burst, burst), atomic_store(&g_force, force), atomic_store(&g_out_peak, 0);
@@ -444,7 +445,7 @@ static void notes_early(uint32_t frames, unsigned refills, int want) {
   printf("SKIP the sound against the Mac game's: a machine too busy for it\n");
 }
 
-// --- mixing at the last moment (RS_AUDIO_LAST_MOMENT) ---
+// --- mixing at the last moment (RS_AUDIO_ONE_CALLBACK=1) ---
 // The game's two threads: one takes what the guitar's input gives when it is told of some, the other writes a piece
 // when it is told of room; told by their events, or looking for room as PortAudio does in a shared stream
 static wa_stream *g_guitar;
@@ -520,7 +521,7 @@ static int asked(int events, int hand) {
          written, calls, ahead, dry, late, early);
   if (!busy) {
     CHECK(abs((int)written - calls) <= 1 && piece == 256 && ahead > 128 && ahead < 384 && wa_render_queued(out) <= 256);
-    CHECK(fabs(early - 1024) < 128 && (!hand || late <= 2));
+    CHECK(fabs(early - 768) < 128 && (!hand || late <= 2));
   }
 
   // a game that writes nothing for a while: silence, and no more kept ready after it than before

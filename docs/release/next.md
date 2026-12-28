@@ -206,10 +206,11 @@ empties this file. -->
 - **The Mac game on arm64 Linux has its busiest functions as native code**, 51 of them: the walk through the scene, the
   drawing, the sound engine's effects and the note detection. Nothing looks or sounds different.
 
-- **Both games on Linux: trials for less guitar delay**, in **Settings and switches**. Four switches take 1 to 2 ms each
-  off the way through the game's sound engine, and in the Mac game on a PC **Sound engine block** makes the engine work
-  in smaller steps. In Learn & Play **Guitar delay: mix at the last moment** takes off the most, 11 to 16 ms, and leaves
-  the sound as it is. All are off by default. Choose Off again if the guitar ticks or sounds wrong.
+- **Both games on Linux: trials for less guitar delay**, in **Settings and switches**, the same ones for both. Four
+  switches take 1 to 2 ms each off the way through the game's sound engine. **Sound engine block** makes the engine work
+  in smaller steps (in the Mac game on a PC, not on arm64). **Render sound when it is needed** is new in Learn & Play in
+  what it does: it takes off the most there, 8 to 16 ms, and leaves the sound as it is. All are off by default. Choose
+  Off again if the guitar ticks or sounds wrong.
 
 - **For mod authors: seven more hook points** in both games. In `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update`
   and `audio_service_end` a hook has to leave the call to the game, as a lock is held around it. `ak_action_delay`,

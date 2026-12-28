@@ -291,7 +291,7 @@ What each test checks:
   - It runs first with no sound system: the output on the layer's clock, and a 44.1 kHz render refused.
   - Then it runs four times on a made-up one (`linux/lp/test/made_up_backend.c`: the cable, a four-channel interface, a
     microphone and a virtual input): with the inputs as they come, and handed over on the output's thread, each without
-    and with `RS_AUDIO_LAST_MOMENT` (not released).
+    and with `RS_AUDIO_ONE_CALLBACK=1` (not released).
   - The shared test covers the endpoints, render, capture, waveIn and `si_io`.
   - Then come the list's order and game names, the tone through each input, the settings' gain once, the cable's control
     and another input's level with calibration's mark, 1024-frame input pieces with none dropped, the output's frames a
@@ -301,7 +301,7 @@ What each test checks:
   - How much sooner the sound leaves after its mixing than the Mac game's (`lp_audio_notes_early`; not released): for
     pieces of 128 and 256 frames, and with the audio engine setting at 1. And how far ahead of the output a stream says
     it is, once the output has taken sound without playing it, as one does that ran dry.
-  - With `RS_AUDIO_LAST_MOMENT` a stream gets its event once a request, has the room of one piece then and none
+  - With `RS_AUDIO_ONE_CALLBACK=1` a stream gets its event once a request, has the room of one piece then and none
     otherwise, and what it writes goes out with that request. A game that is late again and again has a piece ready from
     then on.
   - 3 x 256 and 1024 frames are asked at once with no underrun (and many with `RS_AUDIO_ONE_CALLBACK=0`). The graph runs

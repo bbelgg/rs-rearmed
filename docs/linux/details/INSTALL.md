@@ -625,10 +625,10 @@ Systems differ. On a Steam Deck as SteamOS ships, the delay was 34.1 to 38.5 ms 
 
 #### Less guitar delay: trials
 
-Five switches on the pages of Settings and switches, all off and not released, change the game's sound engine for less
-delay between the guitar and its sound. They are there to be compared by ear: switch on one at a time, start the game
-again and play. The first adds nothing to hear but the delay. The others could change the sound a little, and what to
-listen for is in the last column.
+Switches on the pages of Settings and switches, the same ones for both games, all off and not released, change the
+game's sound engine for less delay between the guitar and its sound. They are there to be compared by ear: switch on one
+at a time, start the game again and play. The first adds nothing to hear but the delay. The others could change the
+sound a little, and what to listen for is in the last column.
 
 | Switch | Less delay | Listen for |
 |---|---|---|
@@ -636,13 +636,17 @@ listen for is in the last column.
 | Guitar delay: limiters without look-ahead | 2 ms | the very start of a hard pick stroke, with a loud guitar |
 | Guitar delay: a quicker noise gate | about 2 ms for a note after a silence | clicks or crackling as a quiet note starts or a string is touched |
 | Guitar delay: last limiter without look-ahead | 1 ms, for the song too | the loudest moments of a song |
-| Sound engine block (the Mac game), at 64 with the output device buffer at 64 | about 5 ms, for the song too | crackles, gaps |
+| Render sound when it is needed | the Mac game 3 ms, Learn & Play 8 to 11 | crackles, gaps |
+| Sound engine block, at 64 with the output device buffer at 64 | the Mac game about 5 ms, Learn & Play 1 to 3 on top of the one above, which goes on with it | crackles, gaps |
 
-Learn & Play has one more on its page, off and not released too: **Guitar delay: mix at the last moment**
-(`RS_AUDIO_LAST_MOMENT`). It takes off more than the others together, and changes nothing in the sound itself. The game
-then has no finished sound in hand, so a PC that is too slow or too busy for it has crackles or gaps. If you hear any,
-switch it off, or set a larger **Output device buffer**. With it on, the game's own latency buffer (`LatencyBuffer`)
-makes no difference.
+The last two change nothing in the sound itself, but leave the PC less time to make it. **Lower guitar latency** goes
+with them.
+
+- **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`): the game then has no finished sound in hand, so a PC that
+  is too slow or too busy for it has crackles or gaps. If you hear any, switch it off, or set a larger **Output device
+  buffer**. In Learn & Play the game's own latency buffer (`LatencyBuffer`) makes no difference with it.
+- **Sound engine block** (`RS_WWISE_BLOCK`): the Mac game makes 256 frames of sound at a time as it comes, Learn & Play
+  128. Both can make 64 or 32. It only helps with the **Output device buffer** at the same number.
 
 `RS_MODS_LOG=1` (**Log the built-in fixes**) has a line in `last-run.log` for each number that was changed. How they
 work: [Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine) and [Linux design](../DESIGN.md#audio).
@@ -772,7 +776,7 @@ source).
 
 - **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
   CoreAudio's device scan and Learn & Play's desktop size.
-- **Linux's own seventeen**:
+- **Linux's own sixteen**:
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Sound engine block (trial)** (`RS_WWISE_BLOCK`).
@@ -780,8 +784,6 @@ source).
   - Four more trials for less guitar delay, not released ([Less guitar delay: trials](#less-guitar-delay-trials)):
     **Guitar delay** (`RS_AUDIO_GUITAR_START`, `RS_AUDIO_GUITAR_LIMITERS`, `RS_AUDIO_GUITAR_GATE`,
     `RS_AUDIO_LAST_LIMITER`).
-  - On Learn & Play's page alone, a trial too and not released: **Guitar delay: mix at the last moment**
-    (`RS_AUDIO_LAST_MOMENT`).
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
@@ -901,12 +903,12 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_LATENCY_BUFFER=N` | the game's setting | The game's `LatencyBuffer`, 1-16, which each start then writes ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_RT=0` | on | The game's audio thread is not a real-time thread. |
 | `RS_AUDIO_INPUT_TRIM=0` | on | Stale guitar audio is not dropped. |
-| `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK. Best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway: it is handed to the game as the output asks. |
+| `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK. Best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway: it is handed to the game as the output asks. In Learn & Play it keeps the game's own buffer of the guitar at one block, with every sound system (not released). |
 | `RS_AUDIO_INPUT_HAND_OVER=0` | on | With PulseAudio, exclusive mode and ALSA: the guitar input is handed to the game as it comes, as with PipeWire and JACK. It is not kept and handed over as the output asks ([DESIGN.md](../DESIGN.md#audio)). |
-| `RS_WWISE_BLOCK=64` | 256 | Sound engine block (trial): 128, 64 or 32 frames made at a time in place of 256, for less guitar delay ([DESIGN.md](../DESIGN.md#audio)). It goes with the same `RS_AUDIO_FRAMES`, and switches `RS_AUDIO_ONE_CALLBACK` on unless that is set. Not in Learn & Play. Not released. |
-| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play the output waits for sound the game hasn't written yet; on with PulseAudio, ALSA and exclusive mode (the last two not released). |
+| `RS_WWISE_BLOCK=64` | 256; Learn & Play 128 | Sound engine block (trial): 128, 64 or 32 frames made at a time in place of the game's own number, for less guitar delay ([DESIGN.md](../DESIGN.md#audio)). It goes with the same `RS_AUDIO_FRAMES`, and switches `RS_AUDIO_ONE_CALLBACK` on unless that is set. Not released. |
+| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play each piece of the game's sound is mixed as the sound system asks for it, and none is kept ready ([DESIGN.md](../DESIGN.md#audio), [PERFORMANCE.md](PERFORMANCE.md#learn--play-the-same-switches); not released). Not set, its output waits for sound the game hasn't written yet with PulseAudio, ALSA and exclusive mode (the last two not released). `=0` turns both off. |
 | `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | A trial, not released: 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)). In the window, both games: four switches named Guitar delay ([Less guitar delay: trials](#less-guitar-delay-trials)). |
-| `RS_AUDIO_LAST_MOMENT=1` | off | Guitar delay: mix at the last moment (trial), Learn & Play only, not released. Each piece of the game's sound is mixed when the sound system asks for it, with the newest guitar sound in it, and none is kept ready ([DESIGN.md](../DESIGN.md#audio), [PERFORMANCE.md](PERFORMANCE.md#learn--play-mixing-at-the-last-moment)). The game has three quarters of a buffer's time to mix each piece. Off if the sound crackles or drops out. |
+| `RS_AUDIO_LAST_MOMENT=1` | off | Learn & Play: `RS_AUDIO_ONE_CALLBACK=1` and `RS_AUDIO_INPUT_LEAN=1` together, as the trial's first builds called them. The window writes those two in its place. |
 | `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
 | `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio. Saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber. Off removes it. A lower delay, the same at every start, with an interface or the Real Tone cable ([Audio latency](#audio-latency)). |
@@ -977,12 +979,13 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **Latency buffer** (`RS_LATENCY_BUFFER`), as on the Mac game's page. Each start writes it into
   `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty is the game's own setting, which you can
   also change in its Audio settings.
-- **Fourteen of Linux's own**:
+- **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN`), as on the Mac game's page (a trial here, not released).
+- **Fifteen of Linux's own**:
   - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
   - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
-  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio, and
-    with ALSA and its exclusive mode, not released).
+  - **Sound engine block (trial)** (`RS_WWISE_BLOCK`), as on the Mac game's page, with 128, 64 and 32 (not released).
+  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`), as on the Mac game's page (not released).
   - The four trials named **Guitar delay**, not released ([above](#less-guitar-delay-trials)).
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive
     mode.
@@ -998,8 +1001,8 @@ is on as the Windows game comes. So the game takes its sound cards through ALSA 
 
 Not on the page:
 
-- **Lower guitar latency**, **Stable device identities** and **Set devices to 48 kHz**. They belong to the Mac game's
-  sound. Learn & Play's input is its own stream's ring, it copies a device's identity, and its sound is always 48 kHz.
+- **Stable device identities** and **Set devices to 48 kHz**. They belong to the Mac game's sound. Learn & Play copies a
+  device's identity, and its sound is always 48 kHz.
 - **Steady latency for USB audio.** This is a WirePlumber rule for every program, which the Mac game's page writes or
   removes. Where it is on, Learn & Play has it too.
 

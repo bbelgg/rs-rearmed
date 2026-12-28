@@ -316,17 +316,7 @@ LINUX_ONLY = (
            "which then builds the game again.",
            toggle(False), STARTUP, True, "yes"),
 )
-# And Learn & Play's alone, which its page offers (LP_OFFERED) and the Mac game's doesn't
-LP_ONLY = (
-    Option("RS_AUDIO_LAST_MOMENT", "Guitar delay: mix at the last moment (trial)",
-           "The game keeps finished sound ready for the sound card, about 8 ms of it, and the guitar in it is that old "
-           "when it is heard. On: each piece of sound is mixed only when the sound system asks for it, with the newest "
-           "guitar sound, and nothing is kept ready. The sound itself doesn't change. The game then has about 2 ms to "
-           "mix each piece: if the sound crackles or drops out, switch it off, or set a larger output device buffer. "
-           "Off: as the game has it.",
-           toggle(False), AUDIO, False, "no"),
-)
-ALL_OPTIONS = OPTIONS + LINUX_ONLY + LP_ONLY
+ALL_OPTIONS = OPTIONS + LINUX_ONLY
 # What the setup reads, not the game: a build made on this PC, Learn & Play's and on arm64 the Mac game's. The Mac game's
 # page on x86-64 leaves them out, as nothing is built there (BUILDS_MAC_GAME).
 BUILD_OPTIONS = ("RS_BUILD_ONLINE",)
@@ -430,7 +420,7 @@ LINUX_ORDER = (
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
     "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
     "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_WWISE_BLOCK", "RS_AUDIO_GUITAR_START",
-    "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_RT",
+    "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT",
     "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
@@ -449,17 +439,17 @@ SOON = "Not in the Linux build yet."
 # (lp_linux_options_keys). Each with the source that reads it (test_rs_settings.py looks for its name there), in the
 # Mac list's order, then Linux's. Its start (rs_lp.run) does what the Mac game's does for its switches: MangoHud around
 # the program for the performance overlay, the latency buffer in the game's Rocksmith.ini, and PipeWire's minimum buffer
-# and Wi-Fi's power saving for the run. Not here: what is the Mac game's audio's, the lean guitar input (the Mac game's
-# input queue), stable device identities (what they fix is the Mac game's, which keeps the string it was given, where
-# Learn & Play copies a device's identity), the sound engine's block size (the Mac game's code) and the rate set
-# to 48 kHz (always so here: nothing to set). Steady latency for USB audio is a rule of WirePlumber's for every program,
-# written from the Mac game's page: Learn & Play has it too where it is written, and its page leaves it to that one, so
-# that one rule has one switch.
+# and Wi-Fi's power saving for the run. Not here: what is the Mac game's audio's, stable device identities (what they
+# fix is the Mac game's, which keeps the string it was given, where Learn & Play copies a device's identity) and the
+# rate set to 48 kHz (always so here: nothing to set). The switches for less guitar delay are the same on both pages.
+# Steady latency for USB audio is a rule of WirePlumber's for every program, written from the Mac game's page: Learn &
+# Play has it too where it is written, and its page leaves it to that one, so that one rule has one switch.
 LP_OFFERED = {
     "RS_AUDIO_FRAMES": "linux/darwin/dw_audio.c",
     "RS_LATENCY_BUFFER": "linux/install/rs_lp.py",
     "RS_AUDIO_RT": "win-x86/shims/audio/wa_com.c",
     "RS_AUDIO_INPUT_TRIM": "win-x86/shims/audio/wa_com.c",
+    "RS_AUDIO_INPUT_LEAN": "linux/lp/lp_audio.c",  # (and in the game's sound engine: win-x86/shims/win32_lastmoment.c)
     "RS_AUDIO_INPUT": "shims/coreaudio/rs_audio_input.c",
     "RS_AUDIO_INPUT_CHANNEL": "shims/coreaudio/rs_audio_input.c",
     "RS_AUDIO_INPUT_GAIN_DB": "shims/coreaudio/rs_audio_input.c",
@@ -500,12 +490,12 @@ LP_OFFERED = {
     "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
-    "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",
+    "RS_WWISE_BLOCK": "shims/coreaudio/rs_audio_block.h",  # (for win-x86/shims/win32_block.c)
+    "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",  # (and win-x86/shims/win32_lastmoment.c)
     "RS_AUDIO_GUITAR_START": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_GUITAR_LIMITERS": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_GUITAR_GATE": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
     "RS_AUDIO_LAST_LIMITER": "tools/ws7/recomp/overrides/mods/guitar_delay.c",
-    "RS_AUDIO_LAST_MOMENT": "linux/lp/lp_audio.c",  # (and in the engine: win-x86/shims/win32_lastmoment.c)
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
     "RS_NOTE_TIMING": "tools/ws7/recomp/overrides/mods/note_timing.c",
@@ -528,23 +518,35 @@ LP_DETAIL = {
     "RS_AUDIO_MIN_QUANTUM": "Only helps with Exclusive mode set to Off. Exclusive mode is on as the game comes, and does "
                             "not use PipeWire. "
                             + OPTION["RS_AUDIO_MIN_QUANTUM"].detail,
-    "RS_AUDIO_ONE_CALLBACK": "When the sound system asks for more sound than the game has ready, the game is asked for "
-                             "the rest and waited for, for up to three quarters of the time asked for, instead of the "
-                             "gap playing as silence. Automatic: on with PulseAudio and in exclusive mode, which can "
-                             "ask for several blocks at once; otherwise off. A trial: if the guitar ticks or drops "
-                             "out, choose Off.",
+    "RS_AUDIO_INPUT_LEAN": "Keeps no more of the guitar's sound waiting in the game than the block it renders next "
+                           "needs. Off: after a slow moment the guitar can stay up to 37 ms late, until the input "
+                           "starts again. If the guitar crackles, switch it off.",
+    "RS_WWISE_BLOCK": "How many frames of sound the game's sound engine makes at a time. This game makes 128, half of "
+                      "what the Mac game does. With a smaller one the guitar comes out sooner. Set the output device "
+                      "buffer to the same number, and turn on Lower guitar latency. Render sound when it is needed "
+                      "goes on with it, unless that is off. 32 is for an interface that runs at 32 frames, and may "
+                      "drop out.",
+    "RS_AUDIO_ONE_CALLBACK": "The game keeps finished sound ready for the sound card, about 8 ms of it, and the guitar "
+                             "in it is that old when it is heard. On: the sound engine renders each block of sound "
+                             "when the sound system asks for it, with the latest guitar input, and nothing is kept "
+                             "ready. Automatic: on with a sound engine block of 64 or 32, otherwise off, as the "
+                             "original game; with PulseAudio and in exclusive mode, which can ask for several blocks "
+                             "at once, the game is then waited for when its sound runs short, but in no other case. A "
+                             "trial: if the guitar ticks or drops out, choose Off.",
 }
 LP_BRIEF = {
-    "RS_AUDIO_LAST_MOMENT": "Trial: much less guitar delay, with no sound kept ready. Off if it crackles or drops out.",
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
-    "RS_AUDIO_ONE_CALLBACK": "Trial: waits for the game's sound when the sound system asks for more. Off if it ticks.",
+    "RS_AUDIO_INPUT_LEAN": "After a slow moment the guitar doesn't stay late. Off if the guitar crackles.",
+    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 too. 128 if it crackles.",
+    "RS_AUDIO_ONE_CALLBACK": "Trial: much less guitar delay, no sound is kept ready. Off if it ticks or drops out.",
     "RS_AUDIO_EXCLUSIVE": "Lower delay; other programs can't use the game's sound cards. Default: the game's own, on.",
     "RS_AUDIO_MIN_QUANTUM": "Only with Exclusive mode off: limits PipeWire's buffers to the game's size while you play.",
 }
 # Where Learn & Play's choices are others than this page's: exclusive mode, which without the switch follows
 # ExclusiveMode in its own Rocksmith.ini (linux/lp/lp_audio.c, audio_exclusive.c), on as the Windows game comes, so
-# that Off has to be written to be off.
+# that Off has to be written to be off; and the sound engine's block, which is 128 frames in the Windows game.
 LP_CHOICES = {
+    "RS_WWISE_BLOCK": (("128, as the original", ""), ("64", "64"), ("32", "32")),
     "RS_AUDIO_EXCLUSIVE": (("Default (the game's setting)", ""), ("On", "1"), ("Off", "0")),
 }
 
@@ -817,21 +819,30 @@ def save_mods_off(home, off):
                  "\"Settings and switches\".\n" + "".join("%s=0\n" % k for k in off))
 
 
+# One switch of the trial builds before the two games had the same ones, Learn & Play's: it was both of these
+RENAMED = {"RS_AUDIO_LAST_MOMENT": ("RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_INPUT_LEAN")}
+
+
 def read_options(home):
     """options.env's values by key: ends trimmed, # a comment, the first of a key counts, a toggle 0 or 1 (any
-    other value of one did nothing, and is not kept: saving it would turn it into "off")."""
-    out = {}
+    other value of one did nothing, and is not kept: saving it would turn it into "off"). A switch that has other names
+    now is read as those (RENAMED), and so saved as them."""
+    out, old = {}, []
     for raw in _lines(options_file(home)):
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
         key, value = key.strip(), value.strip()
+        if value == "1":
+            old += RENAMED.get(key, ())
         if key not in OPTION or not value or key in out:
             continue
         if OPTION[key].kind[0] == "toggle" and value not in ("0", "1"):
             continue
         out[key] = value
+    for key in old:
+        out.setdefault(key, "1")
     return out
 
 

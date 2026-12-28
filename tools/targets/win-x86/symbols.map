@@ -46,13 +46,13 @@ autosave_warning                                                 0x0120adf0  thi
 tone_change                                                      0x01352620  custom    void(void *self@ecx, int player@eax, int tone)  # ret 4; RSMods' PreventStuckTone jumps past its check at 0x135263a; Meter_Tone_Balance's caller 0x135245c
 song_list_name                                                   0x010d2470  custom    bool(void *lists, void *out@edi, int id@ecx)  # ret 4; the lists object the one stack argument (its +0xc the array, the Mac's +0x18); RSMods' Custom Song List Titles patches it at 0x10d24fb (the key "$[36969]SONG LIST", 0x1d29f30), 0x10d2544 and 0x10d2585 (the " " and the "%u" of id - 1 it appends)
 ak_src_submit                                                    0x01a98ed0  thiscall  void(void *src, int16_t *samples, uint16_t frames, uint32_t rate, uint32_t channel_mask, void *state)  # ret 0x14; the AkPipelineBuffer's fields at +0 data, +4 mask, +0xc/+0xe max/valid frames, +0x18 position, +0x28 result (the Mac's +0x30); called at the end of the Vorbis file source's GetBuffer (slot 10 of vtable 0x1ca4d10, from create_file 0x1aaa3a0, registered at 0x17cb34d) through 0x1aa96b0, as the Mac's 0x100b2a3b5
-ak_conv_block                                                    unsupported  the smaller block is the Mac game's alone so far
+ak_conv_block                                                    0x01a03c00  thiscall  void(void *conv, float *io, uint32_t frames, float *time, float *freq, uint32_t unused, uint32_t channel, uint32_t response)  # ret 0x1c; 0x1a030bd and 0x1a03180, once a channel
 ak_action_delay                                                  0x01a86fc0  thiscall  int(void *action)  # asked at 0x1a668e7, as the Mac's at 0x100ab8c37
 ak_limiter_settings                                              0x01a351d0  thiscall  int(void *settings, const void *block, uint32_t size)  # ret 8
 ak_expander_settings                                             0x01a07e60  thiscall  int(void *settings, const void *block, uint32_t size)  # ret 8
-ak_conv_fft                                                      unsupported  the smaller block is the Mac game's alone so far
-ak_conv_ifft                                                     unsupported  the smaller block is the Mac game's alone so far
-ak_conv_multiply                                                 unsupported  the smaller block is the Mac game's alone so far
+ak_conv_fft                                                      0x01a057e0  cdecl     void(void *plan, const float *time, float *freq)
+ak_conv_ifft                                                     0x01a058f0  cdecl     void(void *plan, const float *freq, float *time)
+ak_conv_multiply                                                 0x01a03d60  thiscall  void(void *conv, float *sum, const float *a, const float *b, uint32_t bins)  # ret 0x10
 
 # --- names/refs.list
 scaleform_keycode_table                                          unsupported  Mac-only (macOS keycode -> Scaleform key); LP maps Windows virtual keys
@@ -2126,3 +2126,12 @@ ak_render_piece            0x01a458b0  cdecl     void(void)  # 0x1a69ea4, in the
 guitar_source_fill         0x017c5220  thiscall  void(void *input, void *buffer)  # ret 4; what 0x17c4f20, the input's callback, left at +0x40
 ak_audio_mgr               0x1ed27a0  data      void *
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
+ak_block_frames            0x01e626e4  data      uint32_t  # written at 0x17c47f0: 128, or 256 with Win32UltraLowLatencyMode=0
+ak_block_ms                0x01ed298c  data      int32_t   # made at 0x1a564cc as the engine starts: 2 with 128 frames, 1 with 64, 0 with 32
+guitar_input_frames        0x01e626e0  data      uint32_t  # written at 0x17c4d72, as ak_block_frames; given to Pa_OpenStream at 0x17c5078
+ak_conv_init               0x01a03a80  thiscall  int(void *conv, void *memory, void *context, const void *format, void *engine)  # ret 0x10; its one caller 0x1a02546
+ak_conv_room               0x01a039e0  thiscall  int(void *conv, void *memory, uint32_t channels)  # ret 8; from Init, and when the channels change (0x1a027a3)
+ak_conv_clear              0x01a03980  thiscall  void(void *conv)  # 0x1a026c6 (Reset), 0x1a027ba
+ak_effect_block            0x01a87c50  thiscall  uint16_t(void *context)  # the contexts' method +8, in three tables (0x1ca3b48, 0x1ca3b98, 0x1ca3be8)
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end

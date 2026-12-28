@@ -48,6 +48,7 @@ void wa_watch_default_output(void (*fn)(void)) {
 int wa_host_applies_input(void) { return 0; }  // (the core applies the input's settings)
 int wa_host_wakes_polls(void) { return 0; }  // (not tried on Core Audio yet)
 int wa_host_asks(void) { return 0; }         // (nor this)
+int wa_host_lean(void) { return 0; }
 uint32_t wa_host_capture_room(void) { return 0; }  // (a unit's pieces are its I/O buffer, within a period)
 
 // An input's level is wa_com.c's own software gain here (wa_engine.h): the other two are never called.

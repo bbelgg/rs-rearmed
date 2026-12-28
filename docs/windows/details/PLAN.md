@@ -263,8 +263,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
     ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
   - `RS_NOTE_TIMING`: [the Mac plan](../../mac/details/PLAN.md#open-issues).
   - The four switches of [the guitar's delay in the sound engine](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine),
-    a trial: [the Mac plan](../../mac/details/PLAN.md#open-issues). The smaller blocks of the sound engine
-    (`RS_WWISE_BLOCK`) are the Mac game's alone.
+    a trial: [the Mac plan](../../mac/details/PLAN.md#open-issues). And the smaller blocks of the sound engine
+    (`RS_WWISE_BLOCK`), which `options.env` doesn't take on a Mac yet.
   - The notes drawn as the Mac game's lie against the music. The stream's part of the figure is shared
     (`wa_render_ahead`). Core Audio's part has to be written, as `lp_audio_notes_early` is for Linux.
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
@@ -612,14 +612,16 @@ Being looked into, with no promise of if or when:
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no
-  switch to keep less. The installer offers Lower guitar latency to the Mac edition only. `lp_settings.c` already reads
-  its switch, `RS_AUDIO_INPUT_LEAN`.
+  switch to keep less on a Mac. The installer there offers Lower guitar latency to the Mac edition only. On Linux Learn &
+  Play has the switch, `RS_AUDIO_INPUT_LEAN`, for the game's own buffer of the guitar (`win32_lastmoment.c`; a trial).
+- **HDR**, as Learn & Play has it on Linux (`RS_HDR`, not released). On a Mac it would come with the Mac game's, in the
+  shared Metal renderer ([Mac plan](../../mac/details/PLAN.md#next-work)).
 - **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it. There it saved
   2.7 ms on made-up devices and 2.6 through an interface, with the render asked of the engine's thread with a deadline
   of three quarters of a period. The [Mac plan](../../mac/details/PLAN.md#next-work) has it too. Here the Windows
   game's Wwise mixes on its own thread into its sink, and PortAudio's callback takes the pieces from there to WASAPI's
   buffer.
-  - On Linux each piece is mixed as the output asks for it, with `RS_AUDIO_LAST_MOMENT=1` (a trial, off, not released;
+  - On Linux each piece is mixed as the output asks for it, with the same switch (a trial, off, not released;
     [Linux design](../../linux/DESIGN.md#audio)). The game's side of it is in `win-x86/shims/win32_lastmoment.c`.
   - On a Mac, the host (`wa_coreaudio.c`) would have to ask and wait on Core Audio's thread, as Linux's
     `ask_for` does (`wa_host_asks`). Not tried. An app with the switch set does nothing.

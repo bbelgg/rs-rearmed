@@ -1077,30 +1077,48 @@ output's callback and the lean queue in the Mac game; in Learn & Play the game's
   and without.
 - **Not shown**: a real guitar or interface, a whole song, how it sounds to a player.
 
-### Learn & Play: mixing at the last moment
+### Learn & Play: the same switches
 
-`RS_AUDIO_LAST_MOMENT=1` ([DESIGN.md](../DESIGN.md#audio)), a trial, off, not released. Measured like the trials above,
-on the Bazzite PC in the night to 2026-12-26: the Tone Designer, silent, PipeWire at 128 frames, made-up devices, from
-the game's input to its output. An interface's own delay comes on top.
+`RS_AUDIO_ONE_CALLBACK=1`, `RS_AUDIO_INPUT_LEAN=1` and `RS_WWISE_BLOCK` in Learn & Play ([DESIGN.md](../DESIGN.md#audio)),
+trials, off, not released. Measured like the trials above, on the Bazzite PC, the first two in the night to 2026-12-26
+and the blocks on 2026-12-28: the Tone Designer, silent, PipeWire, made-up devices, `LatencyBuffer=2`, from the game's
+input to its output. An interface's own delay comes on top. "Both" is `RS_AUDIO_ONE_CALLBACK=1` and
+`RS_AUDIO_INPUT_LEAN=1`, "the four" are the trials above.
 
-| Learn & Play, clicks | `LatencyBuffer=2` | `LatencyBuffer=4`, the game's own |
+| Learn & Play | Clicks | Strings |
 |---|---|---|
-| As the game has it | 20.6 ms | 25.9 ms |
-| `RS_AUDIO_LAST_MOMENT=1` | 9.9 | 9.9 |
-| The four trials above | 13.8 | |
-| The four and `RS_AUDIO_LAST_MOMENT=1` | 3.1 | |
+| As the game has it, 128 frames asked for | 20.6 and 17.9 ms (two starts) | |
+| Both | 9.9 (three starts) | 8.0 to 10.7 ms sooner |
+| Both, 64 frames asked for, blocks of 128 | 12.6 | |
+| Both, 64 frames and `RS_WWISE_BLOCK=64` | 8.6 | 2.7 ms sooner than both alone |
+| Both, 32 frames and `RS_WWISE_BLOCK=32` | 7.0 | 3.3 ms sooner than both alone |
+| The four | 13.8 | |
+| The four and both | 3.1 | |
+| The four and both, 64 frames and `RS_WWISE_BLOCK=64` | 1.8 | |
+| The four and both, 32 frames and `RS_WWISE_BLOCK=32` | 3.8 (2.5 to 3.8), with a block kept ready | |
 
-- **The sound is the same.** The made-up strings came 10.7 ms sooner in each part. What is left of the recording after
-  taking the other from it is 56 dB below the guitar or less.
-- **The game's own latency buffer** (`LatencyBuffer`) makes no difference with it.
-- **How long a piece takes**: in a run of four minutes, through the menus and two minutes of a song with a recorded
-  guitar, 99.97% of 97,260 pieces were there within 0.75 ms of being asked for, of the 2 ms they have. Three came too
-  late, all while the game was starting. The guitar's input was never short.
-- **On a computer that is busy with other work it has gaps.** With builds beside the game, runs of two to three minutes
-  had from 7 to 238 late pieces, most of them in moments in which the whole PC stood still for 20 ms and more. The
-  game's threads had no real-time priority in these runs, as nobody was signed in at the PC.
-- **Not shown**: a real guitar or interface, ALSA and exclusive mode on a card, a whole song, a player's desktop, where
-  the threads are real-time.
+- **The sound is the same.** The made-up strings had the same level to 0.01 dB in each run without the four. Where the
+  recordings can be laid over each other, what is left after taking one from the other is 38 dB below the guitar or
+  less.
+- **The game's own latency buffer** (`LatencyBuffer`) makes no difference with it: 9.9 ms at 4, the game's own, which
+  is 25.9 without the switches.
+- **A smaller buffer without a smaller block doesn't help.** The engine still makes 128 frames at a time, and the output
+  has to ask for them earlier.
+- **A computer that is late for it keeps one block ready**, which costs a block's length for half a minute or more
+  ([DESIGN.md](../DESIGN.md#audio)). The last line of the table was measured in such a time. So were some of the runs
+  that are left out here, in which 64 frames with the four took 4.5 ms.
+- **How long a piece takes**: at 128 frames, in a run of four minutes through the menus and two minutes of a song with a
+  recorded guitar, 99.97% of 97,260 pieces were there within 0.75 ms of being asked for, of the 2 ms they have. Three
+  came too late, all while the game was starting. The guitar's input was never short. In runs of the same kind with
+  smaller blocks and other work on the PC, 97.98% were there within 0.5 ms at 64 frames, of the 1 ms they have, and
+  99.43% within 0.25 ms at 32, of 0.5.
+- **Gaps**: those two runs had 15 late pieces at 64 frames and 35 at 32. In the 163 seconds of the song that were
+  recorded, that was 6 gaps of 1.3 to 2.7 ms at 64, and 28 of mostly 0.7 ms at 32. With builds beside the game, runs of
+  two to three minutes at 128 frames had from 7 to 238 late pieces, most of them in moments in which the whole PC stood
+  still for 20 ms and more. The game's threads had no real-time priority in any of these runs, as nobody was signed in
+  at the PC.
+- **Not shown**: a real guitar or interface, ALSA and exclusive mode on a card, a player's desktop, where the threads are
+  real-time.
 
 ### How it is measured
 

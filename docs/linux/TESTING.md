@@ -242,9 +242,10 @@ What each test checks:
   | `highway_test.c` | pictures, meshes, beams, lines and the maps they are looked up in | 400,007 | 292,002 |
   | `particles_test.c` | emitters, particles of every age and what is written of them for the picture | 2,929,704 | 2,403,898 |
   | `things_test.c` | an entity, its properties and values, and who listens to an event | 443,455 | 243,714 |
+  | `detect_test.c` | spectra, whole blocks of sound, half tones and shared texts | 972,000 | 940,000 |
 
   Each passes on x86-64 with its switch at `0` and `check` too (`RS_NATIVE_SCENE=check build/linux/scene_test IMAGE`).
-  The last four were spoilt line by line as well, to see that the test notices.
+  The last five were spoilt line by line as well, to see that the test notices.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -1576,6 +1577,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NATIVE_HIGHWAY=0`, `=check` | the same for what it does around the note highway |
 | `RS_NATIVE_GLUE=0`, `=check` | the same for its particles. Learn & Play's is `LP_NATIVE_GLUE` |
 | `RS_NATIVE_THINGS=0`, `=check` | the same for its searches for the scene's things. Learn & Play's is `LP_NATIVE_THINGS` |
+| `RS_NATIVE_DETECT=0`, `=check` | the same for the note detection's own sums. Learn & Play's is `LP_NATIVE_DETECT` |
 | `RS_HDR_TEST=WHITE,PEAK` | with `RS_HDR=auto` or `glow`, a screen of that white and peak in nits, in place of the desktop's word. HDR then runs with no HDR screen, and offscreen too. |
 | `RS_HDR_BITS=10`, `16` or `8` | with HDR, a window of that format alone, 16 being half floats |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |

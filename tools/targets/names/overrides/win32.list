@@ -218,7 +218,7 @@ biquad_scalar wrap
 mix_ramp wrap
 fft_complex_mac wrap
 # --- The sound engine's reverbs: end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
 # What the note detection makes of a block's sound and spectra (win32_detect.c), on the x87. The original for
 # LP_NATIVE_DETECT=0, and on the Mac and iOS.
 detection_angle wrap
@@ -232,7 +232,7 @@ detection_marked wrap
 detection_notes_left wrap
 # The engine's shared strings, looked up (in the same file, under the same switch).
 shared_text_find wrap
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 # What the game thread does around the note highway (win32_highway.c). The original for LP_NATIVE_HIGHWAY=0, and on the
 # Mac and iOS.

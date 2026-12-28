@@ -798,19 +798,21 @@ biquad_scalar             # (this, samples, how many, 0): the same, one by one
 mix_ramp                  # (this, from, to, loudness, step): a channel mixed into another
 fft_complex_mac           # (this, sum, one, other, how many): a spectrum times another, onto a third
 # --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
 detection_angle           # (y, x): the angle of a point
 detection_between         # (four places, how far): the value of a curve through them between the first two
 detection_strength        # (this, half tone, row of the second spectrum): how strong it is
 detection_block           # (this, sound, answer): what a block's sound and spectra say, before the notes are looked for
 detection_sorted          # (first@edi, end): floats in order
+detection_larger          # (a, b): whether a is over b
 sound_ring_read           # (ring, samples, how many): out of the ring that carries the guitar's sound to the detection
 sound_ring_write          # (ring, samples, how many): into it
 detection_peak            # (this, lowest half tone, out, highest): the highest peak of a stretch of the second spectrum
+detection_pitch           # (this, nothing, half tone): its own pitch in hertz, how strong it is, and -1
 detection_marked          # (this, answer): how many of the last second's blocks have a mark, and since when
 detection_notes_left      # (this, answer): what is left of each of 128 notes
 shared_text_find          # (table, text, length): the engine's own of a text, or none
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 mesh_stream_find          # (mesh, where a name is, its number, stream, element): which of the mesh's streams has it
 highway_gather            # (highway): what of its scene is in the picture

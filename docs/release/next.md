@@ -218,6 +218,7 @@ empties this file. -->
   walk through the scene, the drawing, small blocks of memory, the note highway, the particles, the sound engine's
   effects and the note detection. Nothing looks or sounds different.
 - **The Mac game on Linux has its busiest functions as native code**, on a PC and on arm64: 89 of them. They are the
+- **The Mac game on Linux has its busiest functions as native code**, on a PC and on arm64: 95 of them. They are the
   walk through the scene, the drawing, small blocks of memory, the note highway, the particles, the searches for the
   scene's things, the sound engine's effects and the note detection. Nothing looks or sounds different.
 

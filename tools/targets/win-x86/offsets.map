@@ -1067,9 +1067,9 @@ shader_after_pass_slot           14      # +0x38 (0x176b25d)
 shader_next_pass_slot            15      # +0x3c (0x176b26b)
 shader_after_mesh_slot           16      # +0x40 (0x176b284)
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
 shared_text_lock                 0x180c  # 0x149b5e6
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 stream_elements_used             0x2c    # 0x10c7336
 stream_ref_names                 0x8     # 0x10c7344

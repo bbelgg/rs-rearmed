@@ -332,6 +332,12 @@ scene_thing_held	0x1011684f0	6	yes
 named_find	0x1011f4fa0	6	yes	
 events_hand_out	0x1012f1330	6	yes	
 box_with_point	0x100a63100	8	yes	
+detection_angle	0x1012dde50	7	yes	
+detection_between	0x10010d940	12	yes	
+detection_strength	0x100224570	6	yes	
+detection_block	0x1002213b0	6	yes	
+detection_pitch	0x100224970	6	yes	
+shared_text_find	0x1012e4090	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	
 seven_cbget	0x1006eac80	6	yes	

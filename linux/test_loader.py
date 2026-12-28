@@ -642,10 +642,10 @@ class Picture(unittest.TestCase):
         self.assertEqual(r.returncode, 0, out + err)
         # nine functions of the online services, three of the audio module, zlib's eight, AES's four, libpng's 26,
         # libjpeg's ten, Lua's 106, the Vorbis decoder's three, Kiss FFT's three, the JSON's fourteen, two that count
-        # strings, three that look for a file, the 89 busiest and the thirteen of the built-in fixes are replaced;
+        # strings, three that look for a file, the 95 busiest and the thirteen of the built-in fixes are replaced;
         # every hook point is in, and the thirty-eight mid points the fixes have hooks on, with four players on, as they
         # are by default
-        self.assertIn("replaced: 293 game functions with native ones", out)
+        self.assertIn("replaced: 299 game functions with native ones", out)
         self.assertIn("hook points: 218; mid points with a hook: 42", out)
         self.assertNotIn("left as it is", err)
 

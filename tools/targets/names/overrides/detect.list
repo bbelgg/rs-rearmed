@@ -1,0 +1,10 @@
+# Override module `detect`: the note detection's own sums (overrides/src/detect_glue.c), the counterpart of the lines of
+# win32.list for win32_detect.c; detection_marked and detection_notes_left are the loops' note_repeats and note_levels,
+# and the sound's ring stands in line in the Mac game. On Linux so far. The game's own beside each, for
+# RS_NATIVE_DETECT=0 and =check, and for what the native one leaves to it.
+detection_angle wrap
+detection_between wrap
+detection_strength wrap
+detection_block wrap
+detection_pitch wrap
+shared_text_find wrap

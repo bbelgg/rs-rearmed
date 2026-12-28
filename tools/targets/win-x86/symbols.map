@@ -1900,19 +1900,21 @@ sound_shaper               0x01ac9dc0  cdecl     void(void *state, const float *
 delay_swap                 0x01a3c820  thiscall  void(void *line, float *samples, uint32_t count)  # Wwise's: ret 8; RoomVerb's process functions call it, 0x1a39d43
 mix_ramp                   0x01a8fa60  thiscall  void(const uint16_t *samples, const float *from, float *to, float loud, float step)  # Wwise's: ret 0x10; mix_stereo_ramp calls it for each channel
 # --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
 detection_angle            0x0149b960  cdecl     float(float y, float x)  # ret; atan2 by a polynomial; 0x105f420 and 0x147bb70 call it
 detection_between          0x0106c270  cdecl     float(float a, float b, float c, float d, float t)  # ret; 0x1060268, 0x1061f70
 detection_strength         0x01060160  custom    float(void *self@eax, int tone, const void *row)  # ret 8; 0x105ff5a
 detection_block            0x0105f420  stdcall   void(void *self, const void *sound, void *answer)  # ret 0xc; the Mac's 0x1002213b0; 0x105f000 calls it
 detection_sorted           0x010647a0  custom    void(float *first@edi, float *end)  # ret; std::sort; 0x105fed8
+detection_larger           unsupported  in line in detection_sorted
 sound_ring_read            0x0106b6d0  thiscall  int(void *ring, float *samples, int count)  # ret 8; 0x106b690, 0x1096280
 sound_ring_write           0x0106b590  thiscall  int(void *ring, const float *samples, int count)  # ret 8; 0x106b160
 detection_peak             0x010622d0  custom    void(void *self@ecx, int low@edx, void *out, int high)  # ret 8; {value, height, place}; 0x1060280, 0x1061f70, 0x1062a50, 0x1062e20
+detection_pitch            unsupported  0x1061f70: detection_peak and detection_between, which it calls, are native
 detection_marked           0x010630d0  custom    void(void *self@edi, void *answer)  # ret 4; 0x105f000
 detection_notes_left       0x01061cf0  stdcall   void(void *self, const void *answer)  # ret 8; 0x1061b40
 shared_text_find           0x0149b5d0  custom    const char *(void *table@eax, const char *text, uint32_t length)  # ret 8; 0x149b480
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 mesh_stream_find           0x010c7310  custom    uint8_t(void *mesh [eax], void *const *name, uint32_t number, uint32_t *stream, uint32_t *element)  # ret 0x10
 highway_gather             0x010b5260  thiscall  void(void *highway)  # slot 15 of its vtable

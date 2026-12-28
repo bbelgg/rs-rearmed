@@ -1683,7 +1683,7 @@ sphere_followed            0x101171950  sysv  void(void *followers, void **objec
 # --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
 dsp_spectrum               0x10010bbc0  sysv  void(void *self, const void *sound, uint64_t, void *out, uint64_t, void *re, void *im, bool rooted)  # the window 0x10010da10, vpowf, dsp_fft
-dsp_end_spectrum           unsupported  0x10010c150, 80 bytes: one call of dsp_fft, which is native
+dsp_end_spectrum           0x10010c150  sysv  void(void *spectra, const void *sound, void *re, void *im)  # one call of dsp_fft; 0x1002218d2
 dsp_third                  0x1013ead50  data  float[4]  # 1/3; 0x10010bcbf
 la_vpowf                   0x1017e8b70  data  void *
 dsp_forward                0x10010bf80  sysv  void(void *spectra, const void *sound, const void *sound_im, void *re, void *im)  # vDSP_fft_zop (0x1013e4ad0), with a part of zeros for the one that is missing; left as it is: the host's library is most of it
@@ -1851,19 +1851,21 @@ sound_shaper               unsupported  level_shaper is it
 delay_swap                 unsupported  not looked for: the native reverbs are Learn & Play's
 mix_ramp                   unsupported  in line in mix_stereo_ramp
 # --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
-detection_angle            unsupported  not looked for: the native sums are Learn & Play's
-detection_between          unsupported  not looked for: the native sums are Learn & Play's
-detection_strength         unsupported  not looked for: the native sums are Learn & Play's
-detection_block            unsupported  not looked for: the native sums are Learn & Play's
-detection_sorted           unsupported  not looked for: the native sums are Learn & Play's
-sound_ring_read            unsupported  not looked for: the native sums are Learn & Play's
-sound_ring_write           unsupported  not looked for: the native sums are Learn & Play's
-detection_peak             unsupported  not looked for: the native sums are Learn & Play's
-detection_marked           unsupported  not looked for: the native sums are Learn & Play's
-detection_notes_left       unsupported  not looked for: the native sums are Learn & Play's
-shared_text_find           unsupported  not looked for: the native sums are Learn & Play's
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+detection_angle            0x1012dde50  sysv  float(float y, float x)  # atan2 by a polynomial; 0x1002213b0 and 0x10130a0a0 call it
+detection_between          0x10010d940  sysv  float(float a, float b, float c, float d, float t)  # 0x100224570 and 0x100224970 call it
+detection_strength         0x100224570  sysv  float(void *self, int tone, const void *row)  # 0x1002213b0 calls it
+detection_block            0x1002213b0  sysv  void(void *self, const void *sound, void *answer)  # 0x100220ba0 calls it
+detection_sorted           0x100229080  sysv  void(float *first, float *end, uint64_t, int64_t deep, void *larger)  # std::sort's own loop, which leaves the last of it to its caller; 0x1002213b0
+detection_larger           0x100228a90  sysv  int(float a, float b)  # the order it is given: 0x100221ddf
+sound_ring_read            unsupported  in line in 0x100233db0, the detection's thread's
+sound_ring_write           unsupported  in line in 0x1002334f0, what the guitar's sound is given to
+detection_peak             unsupported  in line in detection_pitch, 0x1002240a0 and 0x100227490
+detection_pitch            0x100224970  sysv  struct { float hertz, height; int at; }(void *self, uint64_t, int tone)  # 0x100222b40 calls it; detection_peak and detection_between are in it
+detection_marked           unsupported  note_repeats
+detection_notes_left       unsupported  note_levels
+shared_text_find           0x1012e4090  sysv  const char *(void *table, const char *text, uint64_t length)  # 0x1012e3ef0 calls it
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 mesh_stream_find           unsupported  mesh_stream_of is it (0x100f16a00)
 highway_gather             0x10088a190  sysv  void(void *highway)  # slot 15 of its vtable (0x101816158)

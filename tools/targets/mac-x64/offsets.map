@@ -1060,9 +1060,9 @@ shader_after_pass_slot           unsupported  not looked for: the native drawing
 shader_next_pass_slot            unsupported  not looked for: the native drawing is Learn & Play's
 shader_after_mesh_slot           unsupported  not looked for: the native drawing is Learn & Play's
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
-shared_text_lock                 unsupported  not looked for: the native sums are Learn & Play's
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+shared_text_lock                 0x3018  # 0x1012e4148
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 stream_elements_used             unsupported  not looked for: mesh_stream_of has its own names
 stream_ref_names                 unsupported  not looked for: mesh_stream_of has its own names

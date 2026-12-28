@@ -1077,9 +1077,9 @@ shader_after_pass_slot           # a shader: (shader, call), after a pass
 shader_next_pass_slot            # a shader: (shader), the next pass; how many are left
 shader_after_mesh_slot           # a shader: (shader, call), after the mesh
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
 shared_text_lock                         # the engine's table of shared strings (efd_string_table): its lock
-# --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 stream_elements_used             # a mesh's stream: how many elements each of its entries has
 stream_ref_names                 # a mesh's hold on a stream: its elements' names, {name, number} each

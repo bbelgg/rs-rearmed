@@ -232,7 +232,8 @@ class Window(unittest.TestCase):
         self.assertTrue(page.lp)
         self.assertEqual(page.home, self.lp)
         self.assertEqual(set(page.controls) | {"RS_GRAPHICS_CARD"},  # (there with more than one card)
-                         {"RS_RESOLUTION"} | set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW))
+                         ({"renderer"} if rs_settings.has_vulkan() else set()) | {"RS_RESOLUTION"}
+                         | set(rs_settings.LP_OFFERED))
         self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
         # (none greyed, as all work there, but the sound system: exclusive mode is on as the game comes. And the
         # resolution, which is a line of the game's own file, not there yet)
@@ -250,7 +251,7 @@ class Window(unittest.TestCase):
 
     def test_the_renderer_is_in_the_window(self):
         """As in the Mac installer's: each game's own, in its file as soon as it is chosen, with the rest as it was."""
-        self.assertEqual(self.rows() - {"RS_GL_MTENGINE"}, {"renderer"} if rs_settings.has_vulkan() else set())
+        self.assertEqual(self.rows(), {"renderer"} if rs_settings.has_vulkan() else set())
         renderer = self.win.choices["renderer"]
         with mock.patch.object(rs_settings, "has_vulkan", return_value=True):
             for game, home in (("mac", self.home), ("learnplay", self.lp)):
@@ -267,9 +268,22 @@ class Window(unittest.TestCase):
             self.assertEqual(read(rs_settings.renderer_file(self.lp)), "opengl\n")
             self.choose("mac")
             self.assertEqual(renderer.get_active_id(), "vulkan")
-            # Settings and switches leaves it, saved with every control at its default
-            self.assertTrue(self.save(self.win.settings_page(), lambda page: page.reset()))
-            self.assertEqual(rs_settings.read_options(self.home), {"renderer": "vulkan"})
+            # Settings and switches has it too: the same setting, which Cancel leaves and Save changes in the window
+            for answer, chosen in ((Gtk.ResponseType.CANCEL, "vulkan"), (Gtk.ResponseType.OK, "default")):
+                page = self.win.settings_page()
+                self.addCleanup(page.destroy)
+                self.assertEqual(page.controls["renderer"].get_active_id(), "vulkan")
+
+                def press():
+                    page.controls["renderer"].set_active_id("default")
+                    page.response(answer)
+                    return False
+                GLib.idle_add(press)
+                with mock.patch.object(self.win, "settings_page", return_value=page):
+                    self.win.show_settings(None)
+                self.assertEqual(renderer.get_active_id(), chosen)
+                self.assertEqual(rs_settings.read_options(self.home).get("renderer", "default"), chosen)
+            renderer.set_active_id("vulkan")
             # a game that went back to OpenGL by itself, with the window open: seen when the user is back in it
             with open(rs_settings.renderer_file(self.home), "w") as f:
                 f.write("opengl\n")
@@ -277,30 +291,26 @@ class Window(unittest.TestCase):
             self.assertEqual(renderer.get_active_id(), "default")
 
     def test_opengls_threads_are_under_the_renderer(self):
-        """In the window, saved at once, greyed with Vulkan and kept; not on the page."""
-        renderer, threads = self.win.choices["renderer"], self.win.threads
+        """On the page alone, greyed with Vulkan, and kept as they were set."""
+        self.assertFalse(hasattr(self.win, "threads"))
+        key, both = "RS_GL_MTENGINE", {"RS_GL_MTENGINE": "1", "renderer": "vulkan"}
         with mock.patch.object(rs_settings, "has_vulkan", return_value=True):
             for game, home in (("mac", self.home), ("learnplay", self.lp)):
-                self.win.game.set_active_id("learnplay" if game == "mac" else "mac")
-                self.choose(game)
-                self.assertIn("RS_GL_MTENGINE", self.rows())
-                self.assertFalse(threads.get_active())
+                page = self.page(game)
+                renderer, threads = page.controls["renderer"], page.controls[key]
                 threads.set_active(True)
-                self.assertEqual(rs_settings.read_options(home), {"RS_GL_MTENGINE": "1"})
                 renderer.set_active_id("vulkan")
-                self.assertFalse(threads.is_sensitive())
-                self.assertTrue(threads.get_active())
-                self.assertEqual(rs_settings.read_options(home), {"RS_GL_MTENGINE": "1", "renderer": "vulkan"})
-                self.assertNotIn("RS_GL_MTENGINE", self.page(game).controls)
-                self.assertTrue(self.save(self.win.settings_page(), lambda page: page.reset()))
-                self.assertEqual(rs_settings.read_options(home), {"RS_GL_MTENGINE": "1", "renderer": "vulkan"})
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (False, True))
+                self.assertEqual(page.lines[key].hint.get_text(), "For OpenGL only.")
+                self.assertTrue(self.save(page))
+                self.assertEqual({k: rs_settings.read_options(home).get(k) for k in both}, both)
+                page = self.page(game)
+                renderer, threads = page.controls["renderer"], page.controls[key]
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (False, True))
                 renderer.set_active_id("default")
-                self.assertTrue(threads.is_sensitive())
-                threads.set_active(False)
-                self.assertEqual(rs_settings.read_options(home), {})
-            rs_settings.save_options(self.lp, {"RS_GL_MTENGINE": "1"})  # (in the game's own menu, say)
-            self.win.load_choices(changed_only=True)
-            self.assertTrue(threads.get_active())
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (True, True))
+                page.reset()
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (True, False))
 
     def test_the_graphics_cards_are_this_pcs(self):
         """On each game's page, not in the window, there with two cards or one chosen: the cards here, and the one set
@@ -435,13 +445,16 @@ class Window(unittest.TestCase):
         self.choose("mac")
         two = [{"id": i, "at": "0000:0%d:00.0" % n, "driver": "amdgpu", "node": "/dev/dri/renderD12%d" % n}
                for n, i in enumerate(("1002:67b1", "1002:1638"))]
+        p = mock.patch.object(rs_settings, "has_vulkan", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
         with mock.patch.object(rs_cards, "cards", return_value=two):
             page = self.win.settings_page()
         self.addCleanup(page.destroy)
         page.import_other()
         self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_MODS_FRAME_RATE"})
         wanted = {"RS_AUDIO_USB_STEADY": "1", "RS_AUDIO_FRAMES": "128", "RS_AUDIO_EXCLUSIVE": "1",
-                  "RS_METAL_ANISO": "3", "RS_GRAPHICS_CARD": "1002:67b1"}
+                  "RS_METAL_ANISO": "3", "RS_GRAPHICS_CARD": "1002:67b1", "renderer": "vulkan"}
         self.assertEqual(page.shown_values(), wanted)
         self.assertEqual(rs_settings.read_options(self.home)["RS_AUDIO_FRAMES"], "512")
         # the other way round, where the page has a switch of its own set and not saved
@@ -452,9 +465,9 @@ class Window(unittest.TestCase):
         page.import_other()
         self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_REARMED"})
         self.assertEqual(page.shown_values(), {"RS_AUDIO_RS_NAMES": "0", "RS_FPS": "90", "RS_AUDIO_FRAMES": "512"})
-        # (the window's own choice is no part of it, and Save leaves it)
-        _, values, bad = page.read()
-        self.assertEqual((values["renderer"], bad), ("vulkan", None))
+        # (the renderer and the card too: the Mac game's have no choice here)
+        self.assertEqual(page.controls["renderer"].get_active_id(), "default")
+        self.assertIsNone(page.read()[2])
 
     def test_import_then_save_or_cancel(self):
         """The button pressed in the open page, which stays open until the next answer."""

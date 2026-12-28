@@ -345,7 +345,8 @@ LINUX_ONLY = (
 )
 # The renderer (being built, not released): the one choice with a file of its own, <home>/renderer, as on the Mac. Both programs
 # read it there (linux/src/renderer.c), Learn & Play's in learn-play/, and set it back to OpenGL when two games in a row drawn
-# with Vulkan ended in a crash. In the installer's window (MAIN_WINDOW), where this build has the renderer (has_vulkan).
+# with Vulkan ended in a crash. In the installer's window, as on the Mac, and on
+# the page too, where this build has the renderer (has_vulkan).
 RENDERER = Option(
     "renderer", "Renderer",
     "What the game draws with. Vulkan is new, and is meant to look the same as OpenGL. It needs a graphics driver with "
@@ -516,34 +517,34 @@ MOD_BRIEF = {
 # What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
 # sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's,
 # and the logs, which are looked for under Startup and logging.
-LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEVEL",
-                      "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_METAL_SCALE", "RS_METAL_ANISO",
-                      "RS_METAL_DRAWABLES", "RS_MODS_LOG", "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG")
+LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_EXCLUSIVE_OUTPUT",
+                      "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES", "RS_MODS_LOG",
+                      "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG", "RS_MODS_TIME")
 # A group's order on this page, where the list's is not it; the rest follow in the list's order.
 LINUX_ORDER = (
     # the sound system and its buffers, the guitar's input, then what steadies the sound
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
     "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_TRIM", "RS_WWISE_BLOCK",
-    "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
+    "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
     "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT",
     "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
-    # what draws, the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
-    "RS_GRAPHICS_CARD", "RS_FULLSCREEN", "RS_RESOLUTION", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING",
+    # what draws (what is OpenGL's alone under it), the window, its frame rate and the notes in it, how much is drawn,
+    # how it is smoothed, then the rest
+    "renderer", "RS_GL_MTENGINE", "RS_GRAPHICS_CARD", "RS_FULLSCREEN", "RS_RESOLUTION", "RS_WINDOW_ANY_SHAPE",
+    "RS_FPS", "RS_NOTE_TIMING",
     "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
     "RS_METAL_DRAWABLES", "RS_METAL_HUD",
-    # the start's two, then the logs together
-    "RS_LOAD_MODS", "RS_MODS_BUDGET_MS",
+    # the mods' start. The logs come last by themselves: in_group
+    "RS_LOAD_MODS", "RS_MODS_OFF", "RS_FEED", "RS_MODS_BUDGET_MS",
 )
 # Options that are for another one alone, and wait behind its arrow until it is on (rs_gui.SettingsPage.option_rows)
 UNDER = {"RS_HDR": ("RS_HDR_WHITE", "RS_HDR_PEAK")}
 # What shortens the guitar's delay together. The first of them a page has goes for the others too, which are behind its
 # arrow: turning it on turns them on, and each can be switched off again (rs_gui.SettingsPage.turn_on_together). Not the
 # sound engine's block, a size to choose, which goes with the output device buffer.
-GUITAR_DELAY = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
+GUITAR_DELAY = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
                 "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER")
-# What the installer's window has itself, as the Mac's has its Renderer row, and so not the page (main_window)
-MAIN_WINDOW = ("renderer", "RS_GL_MTENGINE")
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
@@ -664,9 +665,9 @@ LP_DETAIL = {
                              "trial: if the guitar ticks or drops out, choose Off.",
 }
 LP_BRIEF = {
-    "RS_RESOLUTION": LINUX_BRIEF["RS_RESOLUTION"],
     "RS_AUDIO_INPUT_LEAN": "Off if the guitar crackles.",
     "RS_WWISE_BLOCK": LINUX_BRIEF["RS_WWISE_BLOCK"],
+    "RS_RESOLUTION": LINUX_BRIEF["RS_RESOLUTION"],
     "RS_AUDIO_FRAMES": LINUX_BRIEF["RS_AUDIO_FRAMES"],
     "RS_AUDIO_RS_NAMES": "Only the cable is called Rocksmith.",
     "RS_AUDIO_ONE_CALLBACK": "A trial: much less delay. Off if the guitar ticks.",
@@ -900,20 +901,14 @@ def advanced(option):
 
 
 def shown(lp=False, builds=None):
-    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options) and those
-    in the installer's window itself (MAIN_WINDOW), and the build's only where the Mac game is built (BUILDS: this
+    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options), the
+    renderer only where this build has one to choose, and the build's only where the Mac game is built (BUILDS: this
     PC)."""
     if lp:
-        return [o for o in lp_options() if o.key not in MAIN_WINDOW]
+        return lp_options()
     builds = BUILDS_MAC_GAME if builds is None else builds
     return [o for o in ALL_OPTIONS if o.linux != "no" and (builds or o.key not in BUILD_OPTIONS)
-            and o.key not in MAIN_WINDOW]
-
-
-def main_window():
-    """The choices the installer's window has itself (MAIN_WINDOW), of the game it is on: the renderer where this
-    build has one, and OpenGL's multithreaded engine."""
-    return ([RENDERER] if has_vulkan() else []) + [OPTION["RS_GL_MTENGINE"]]
+            and (o is not RENDERER or has_vulkan())]
 
 
 def offered(option, values):
@@ -943,7 +938,8 @@ def in_group(group, under_advanced=False, lp=False):
     (LP: Learn & Play's page, in the same order)."""
     place = {k: i for i, k in enumerate(LINUX_ORDER)}
     rows = [o for o in shown(lp) if o.group == group and advanced(o) == under_advanced]
-    return sorted(rows, key=lambda o: place.get(o.key, len(place)))  # (sorted keeps the rest in the list's order)
+    # (sorted keeps the rest in the list's order; the logs stay together after all else, whatever is added)
+    return sorted(rows, key=lambda o: (o.title.startswith("Log "), place.get(o.key, len(place))))
 
 
 def valid(option, value, lp=False):
@@ -1043,10 +1039,10 @@ def read_options(home):
             continue
         if key != RENDERER.key:  # (it has a file of its own)
             out[key] = value
-    if _lines(renderer_file(home))[:1] and _lines(renderer_file(home))[0].strip().lower() == "vulkan":
-        out[RENDERER.key] = "vulkan"
     for key in old:
         out.setdefault(key, "1")
+    if _lines(renderer_file(home))[:1] and _lines(renderer_file(home))[0].strip().lower() == "vulkan":
+        out[RENDERER.key] = "vulkan"
     return out
 
 

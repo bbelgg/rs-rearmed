@@ -172,10 +172,10 @@ empties this file. -->
 - **A Raspberry Pi starts with low picture settings**, in both games, when a game is installed there for the first time.
   They can be raised in the game's Visual Settings and in **Settings and switches**.
 
-- **The Linux installer's settings say what is in effect.** An empty field shows the value the game uses, such as
-  its own latency buffer, until you type another. With Exclusive mode on, the sound system is greyed and shows ALSA.
-  Lower guitar latency turns on the other options that shorten the guitar's delay, and you can switch any of them off
-  again. Multithreaded GL engine is in the installer's window now, under the renderer.
+- **The Linux installer's settings say what is in effect.** An empty field shows the value the game uses, such as its
+  own latency buffer, until you type another. With Exclusive mode on, the sound system is greyed and shows ALSA. Lower
+  guitar latency turns on the other options that shorten the guitar's delay, and you can switch any of them off again.
+  The renderer is there too, with Multithreaded GL engine under it, which is greyed with Vulkan.
 
 - **The Linux installer has the Mac's Game files, Build folder and clean-up.** **Game files** puts RS Re-ARMed's copy of
   either game on another drive, or brings it back. **Build folder** says where a game that is built on your PC is built:

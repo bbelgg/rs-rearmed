@@ -473,6 +473,10 @@ class SettingsPage(Gtk.Dialog):
         on = rs_in_effect.exclusive(self.home, self.lp, self.value("RS_AUDIO_EXCLUSIVE"))
         self.hold("RS_AUDIO_BACKEND", "alsa" if on else None, "Exclusive mode always uses ALSA.")
         self.hold("RS_RESOLUTION", *self.resolution_held())
+        # OpenGL's multithreaded engine, as it was once OpenGL is chosen again
+        threads, vulkan = "RS_GL_MTENGINE", "renderer" in self.controls and self.value("renderer") == "vulkan"
+        kept = self.held[threads] if threads in self.held else self.value(threads)
+        self.hold(threads, kept if vulkan else None, "For OpenGL only.")
         size = self.controls.get("RS_RESOLUTION")
         if size and "RS_RESOLUTION" not in self.held:
             offered = rs_in_effect.sizes(self.screens(), self.full_screen())
@@ -848,6 +852,8 @@ def plain_notes(notes):
     notes = re.sub(r"(?<=\S)\n[ ]*(?![ ]*(?:[-*#>|]|\d+\.) )(?=\S)", " ", notes)
     notes = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", notes)
     return re.sub(r"(?m)^#+ +|\*\*|`", "", notes).strip()
+
+
 def no_title_bars(env=os.environ):
     """gamescope shows this window, as a Steam Deck's Game Mode does: with no title bar, and so no X to close it."""
     return bool(env.get("GAMESCOPE_WAYLAND_DISPLAY")) or "gamescope" in env.get("XDG_CURRENT_DESKTOP", "").lower()
@@ -966,13 +972,6 @@ class Installer(Gtk.Window):
         row = self.choice_rows["renderer"] = self.option_line(
             "Renderer:", control, "Takes effect at the next start of the game", names)
         line.pack_start(row, True, True, 0)
-        # Under it what is OpenGL's alone, greyed with Vulkan
-        o = rs_settings.OPTION["RS_GL_MTENGINE"]
-        self.threads = Gtk.CheckButton(label=rs_settings.title(o))
-        self.threads.connect("toggled", self.threads_changed)
-        row = self.choice_rows[o.key] = self.option_line("", self.threads,
-                                                         "OpenGL only, and not with NVIDIA's driver", names)
-        box.pack_start(row, False, False, 0)
         # The Mac's Game files: where RS Re-ARMed's own copy is
         self.place = rs_dropdown.Dropdown()
         self.place.connect("changed", self.place_changed)
@@ -995,6 +994,7 @@ class Installer(Gtk.Window):
         self.mods.connect("clicked", lambda w: self.show_mods())
         line.pack_end(self.mods, False, False, 0)
         box.pack_start(line, False, False, 0)
+
         self.menu = Gtk.CheckButton(label="Add the game to the applications menu")
         self.menu.set_margin_top(6)
         self.menu.set_active(True)
@@ -1113,16 +1113,14 @@ class Installer(Gtk.Window):
         return line
 
     def load_choices(self, changed_only=False):
-        """The renderer and what goes with it as the chosen game has them, each row there where there is a choice
-        (rs_settings.main_window). CHANGED_ONLY: only when the game's files say something else than the lists."""
+        """The renderer as the chosen game has it, its row there where there is a choice. CHANGED_ONLY: only when the
+        game's files say something else than the list, as after Settings and switches, which has it too."""
         home, lp = self.edition_home(), self.learn_play()
         values = rs_settings.read_options(home)
-        threads = rs_settings.OPTION["RS_GL_MTENGINE"]
-        if changed_only and self.threads.get_active() == (values.get(threads.key) == "1") \
-                and all((control.get_active_id() or "default") == (values.get(key) or "default")
-                        for key, control in self.choices.items()):
+        if changed_only and all((control.get_active_id() or "default") == (values.get(key) or "default")
+                                for key, control in self.choices.items()):
             return
-        there = [o.key for o in rs_settings.main_window()]
+        there = rs_settings.has_vulkan()
         self.loading = True
         for key, control in self.choices.items():
             o, value = rs_settings.OPTION[key], values.get(key, "")
@@ -1133,20 +1131,9 @@ class Installer(Gtk.Window):
             if control.get_active() < 0:
                 control.set_active(0)
             control.set_tooltip_text("%s\n\n%s" % (rs_settings.detail(o, lp), rs_settings.where(o, home)))
-            self.choice_rows[key].set_visible(key in there)
-        self.threads.set_active(values.get(threads.key) == "1")
-        self.threads.set_tooltip_text("%s\n\n%s" % (rs_settings.detail(threads, lp), rs_settings.where(threads, home)))
-        self.choice_rows[threads.key].set_visible(threads.key in there)
-        self.options_row.set_visible("renderer" not in there)
+            self.choice_rows[key].set_visible(there)
+        self.options_row.set_visible(not there)
         self.loading = False
-        self.threads_apply()
-
-    def threads_apply(self):
-        """The multithreaded engine is OpenGL's: greyed with Vulkan, and as it was once OpenGL is chosen again."""
-        self.threads.set_sensitive(self.choices["renderer"].get_active_id() != "vulkan")
-
-    def threads_changed(self, _):
-        self.save_choice("RS_GL_MTENGINE", "1" if self.threads.get_active() else "")
 
     def choice_changed(self, control, key):
         """A choice is the chosen game's at once, as Play needs no Install before it: its file has it, and the rest of
@@ -1154,7 +1141,6 @@ class Installer(Gtk.Window):
         chosen = control.get_active_id()
         if chosen is not None:
             self.save_choice(key, "" if chosen == "default" else chosen)
-            self.threads_apply()
 
     def save_choice(self, key, value):
         if self.loading:
@@ -1821,6 +1807,7 @@ class Installer(Gtk.Window):
         page = self.settings_page()
         page.run_page()
         page.destroy()
+        self.load_choices(changed_only=True)
 
     def browse_game(self, _):
         folder = self.choose_folder("The %s game's folder" % ("Windows" if self.learn_play() else "Mac"))

@@ -148,7 +148,7 @@ class Page(unittest.TestCase):
             self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX, o.key)
         shown = {o.key for o in rs_settings.shown(builds=True)}
         for key, line in rs_settings.LINUX_BRIEF.items():
-            self.assertIn(key, shown | set(rs_settings.MAIN_WINDOW))
+            self.assertIn(key, shown | {"renderer"})
             self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
         for mod in rs_settings.MODS:
             self.assertNotEqual(rs_settings.MOD_BRIEF.get(mod.key), mod.detail, mod.key)
@@ -162,7 +162,21 @@ class Page(unittest.TestCase):
         for key in rs_settings.LINUX_NOT_ADVANCED:  # (the Mac's Advanced, which this page shows in the group)
             self.assertTrue(rs_settings.OPTION[key].advanced, key)
         self.assertEqual(len(set(rs_settings.LINUX_ORDER)), len(rs_settings.LINUX_ORDER))
-        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()} | {rs_settings.RENDERER.key})
+        alone = {rs_settings.RENDERER.key}
+        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()} | alone)
+
+    def test_the_logs_are_together_whatever_is_added(self):
+        new = rs_settings.Option("RS_NEW", "Something new", "What it does.", rs_settings.toggle(False),
+                                 rs_settings.STARTUP, False, "yes")
+        for lp in (False, True):
+            shown = rs_settings.shown(lp)
+            log = [o.key for o in shown if o.title.startswith("Log ")]
+            self.assertGreater(len(log), 3)
+            with mock.patch.object(rs_settings, "shown", lambda *_: shown + [new]):
+                keys = [o.key for o in rs_settings.in_group(rs_settings.STARTUP, lp=lp)]
+            self.assertEqual(keys[0], "RS_LOAD_MODS")
+            self.assertEqual(sorted(keys[-len(log):]), sorted(log))
+            self.assertIn("RS_NEW", keys)
 
     def test_the_switches_tried_for_delay_or_the_picture_are_in_their_groups(self):
         groups = {g: [o.key for o in rs_settings.in_group(g)] for g in rs_settings.GROUPS}
@@ -243,7 +257,7 @@ class Files(unittest.TestCase):
         mac = {o.key for o in rs_settings.OPTIONS}
         for o in rs_settings.LINUX_ONLY:
             self.assertNotIn(o.key, mac)
-            self.assertEqual(o in rs_settings.shown(builds=True), o.key not in rs_settings.MAIN_WINDOW)
+            self.assertIn(o, rs_settings.shown(builds=True))
             self.assertIn(o.group, rs_settings.GROUPS)
         rs_settings.save_options(self.home, {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
         self.assertEqual(rs_settings.read_options(self.home),
@@ -350,11 +364,10 @@ class Renderer(unittest.TestCase):
     def test_the_row_is_there_with_the_library_alone(self):
         o = rs_settings.RENDERER
         for lp in (False, True):
-            for there in (False, True):  # (never on the page: it is in the installer's window)
+            for there in (False, True):  # (on the page too, first in Picture, with what is OpenGL's alone under it)
                 with mock.patch.object(rs_settings, "has_vulkan", lambda: there):
-                    self.assertEqual(o in rs_settings.main_window(), there)
-                    self.assertIn(rs_settings.OPTION["RS_GL_MTENGINE"], rs_settings.main_window())
-                    self.assertNotIn(o, rs_settings.shown(lp))
+                    first = [o.key for o in rs_settings.in_group(rs_settings.PICTURE, lp=lp)][:1 + there]
+                    self.assertEqual(first, ["renderer"] * there + ["RS_GL_MTENGINE"])
         self.assertEqual(rs_settings.choices(o), (("OpenGL (default)", ""), ("Vulkan", "vulkan")))
         self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX)
         self.assertEqual(rs_settings.where(o, self.home), self.file)
@@ -602,12 +615,12 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_every_option_once_in_its_group_or_under_advanced(self):
         rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a, True)]
-        self.assertEqual(sorted(rows), sorted({"RS_RESOLUTION"} | set(rs_settings.LP_OFFERED)
-                                              - set(rs_settings.MAIN_WINDOW)))
+        self.assertEqual(sorted(rows), sorted({"RS_RESOLUTION"} | set(rs_settings.LP_OFFERED)))
         groups = {g: [o.key for o in rs_settings.in_group(g, lp=True)] for g in rs_settings.GROUPS}
         self.assertEqual(groups[rs_settings.AUDIO][:4], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
                                                          "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES"])
-        self.assertEqual(groups[rs_settings.PICTURE][:2], ["RS_GRAPHICS_CARD", "RS_FULLSCREEN"])
+        self.assertEqual(groups[rs_settings.PICTURE][:3],
+                         ["RS_GL_MTENGINE", "RS_GRAPHICS_CARD", "RS_FULLSCREEN"])
         self.assertIn("RS_D3D9_DISPLAY", [o.key for o in rs_settings.in_group(rs_settings.PICTURE, True, True)])
 
     def test_its_files_are_in_its_own_folder(self):

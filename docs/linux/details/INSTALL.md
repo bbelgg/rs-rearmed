@@ -155,9 +155,8 @@ The window's other controls:
   somewhere else, such as a copy from a Mac. The installer remembers it for the next **Install Again**, for each game.
   With a folder chosen, no DLC is downloaded.
 - **Renderer**, as in the Mac's window: OpenGL or Vulkan (being built, not released). It is there only where
-  the build has the Vulkan renderer. Its choice is in a file of its own, `renderer`, as the Mac's is.
-- **Multithreaded GL engine** (`RS_GL_MTENGINE`) is under it (not released; in 1.24.0 it is on the page). It is OpenGL's
-  alone, and greyed with Vulkan, whose renderer always works on a thread of its own.
+  the build has the Vulkan renderer. Its choice is in a file of its own, `renderer`, as the Mac's is. **Settings and
+  switches** has the same setting.
 - **Build folder** (not released), for a game that is built on your PC: Learn & Play, and the Mac game on arm64. With
   **Browse…** you choose another folder, on another drive too. The installer makes `rs-rearmed-build` in it. Its path
   can't have a space in it. The build files in the folder before are deleted once the new build is installed.
@@ -895,10 +894,9 @@ In Game Mode, with the game added to Steam as a non-Steam game, the same setting
 
 ## Settings and switches
 
-The installer's **Settings and switches…** sets every `RS_*` switch below. **Renderer** and **Multithreaded GL engine**
-are in the installer's window itself, and **Reset to Defaults** here leaves them as they are. The applications menu's
-Installer and Settings opens it too. The exceptions are `RS_NATIVE_HOME`, `RS_MODS_PATH`, and the diagnostics switches
-in [TESTING.md](../TESTING.md#diagnostics).
+The installer's **Settings and switches…** sets every `RS_*` switch below, and the **Renderer** (the same setting
+as in the installer's window). The applications menu's Installer and Settings opens it too. The exceptions are
+`RS_NATIVE_HOME`, `RS_MODS_PATH`, and the diagnostics switches in [TESTING.md](../TESTING.md#diagnostics).
 
 The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../../linux/install/rs_settings.py); a test holds it to the Mac installer's
@@ -920,7 +918,7 @@ source).
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
 - **Import from Learn & Play**, on the Mac game's page, copies Learn & Play's settings and switches into the page.
-  Learn & Play's page has **Import from Mac**. What only this page's game has stays as it is, and so does the renderer.
+  Learn & Play's page has **Import from Mac**. What only this page's game has stays as it is.
   Nothing else is copied: no saves, songs or mods.
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files. Until then,
   neither button has changed anything, and **Cancel** leaves the settings as they were.
@@ -935,7 +933,7 @@ here, not under Advanced, where the Mac keeps them:
 - in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
   input**, **Real-time audio thread** and [the trials for less guitar delay](#less-guitar-delay-trials);
 - in Picture: **Render scale**, **Texture filtering** and **Low-latency presentation**;
-- in Startup and logging: the four logs (not released).
+- in Startup and logging: the logs, together at its end (not released).
 
 **Every heading folds** (not released). Click one to hide what is under it, for example **Built-in mods** if you never
 change those. The page remembers it for the next time, for both games. **HDR white brightness** and **HDR peak
@@ -943,6 +941,8 @@ brightness** show once **HDR** is on, or with the arrow beside it.
 
 **Options that go together** (not released):
 
+- **Multithreaded GL engine** (`RS_GL_MTENGINE`) is right under **Renderer**. It is OpenGL's alone, so it is greyed with
+  Vulkan, whose renderer always works on a thread of its own.
 - With **Exclusive mode** on, **Sound system** is greyed and shows ALSA, which exclusive mode always uses. What you had
   chosen is kept, and is back once exclusive mode is off. In Learn & Play it is on by default.
 - **Lower guitar latency** (in Learn & Play **Guitar delay: mix at the last moment**) has the other options that shorten
@@ -1123,8 +1123,8 @@ network calls refused; the network guard in the program; the Uplay sign-in promp
 With **Game: Learn & Play** chosen, **Settings and switches…** opens Learn & Play's own page, laid out
 as this one. It writes `settings.env` and `options.env` in `learn-play/`. Its program reads them at every start, as the
 Mac's Learn & Play app does (the `[settings]` and `[options]` lines of `learn-play/logs/last-run.log`). The Mac game's
-files are not touched. **Renderer**, in the installer's window, is Learn & Play's own too while it is the chosen
-game (`learn-play/renderer`).
+files are not touched. **Renderer** is each game's own too (`learn-play/renderer`), here and in the installer's
+window.
 
 It has the same built-in mods, with **Faster loading and other fixes** in Learn & Play's words: it has no keyboard keys
 of the Mac game's. It also has the switches its program reads on Linux:

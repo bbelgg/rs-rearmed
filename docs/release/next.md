@@ -153,3 +153,6 @@ empties this file. -->
 
 - **Learn & Play on Linux: ANTI-ALIASING turned on in the game's menu smooths the whole picture at once.** Before, it
   smoothed only the stage until the next start, and not the note highway, the menus and the text.
+
+- **Settings and switches on Linux is easier to find your way in.** Every heading folds, and stays as you left it. HDR's
+  two brightness settings show once HDR is on.

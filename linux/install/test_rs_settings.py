@@ -192,6 +192,19 @@ class Files(unittest.TestCase):
         rs_settings.save_options(self.home, {})
         self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
 
+    def test_the_headings_left_open_or_folded(self):
+        """One file for both games' pages, in the Mac game's home, which is there before a setup or not."""
+        lp = os.path.join(self.home, "new", "learn-play")
+        self.assertEqual(rs_settings.read_folds(lp, True), {})
+        rs_settings.save_folds(lp, {"Built-in mods": False, "Picture": True}, True)
+        self.assertEqual(rs_settings.read_folds(os.path.dirname(lp)), {"Built-in mods": False, "Picture": True})
+        self.assertFalse(os.path.exists(lp))
+        self.write("settings-page", "# x\nPicture=no\n=\nMultiplayer=folded\n")
+        self.assertEqual(rs_settings.read_folds(self.home)["Multiplayer"], False)
+        self.assertNotIn("Picture", rs_settings.read_folds(self.home))
+        self.write("file", "")
+        rs_settings.save_folds(os.path.join(self.home, "file"), {"Picture": True})  # (no place for it: no failure)
+
     def test_linux_only_options(self):
         """Linux's own (exclusive mode): keys the Mac's list has not got, on the page, written and read as the others."""
         mac = {o.key for o in rs_settings.OPTIONS}

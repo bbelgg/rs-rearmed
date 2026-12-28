@@ -492,6 +492,8 @@ LINUX_ORDER = (
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
     "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
+# Options that are for another one alone, and wait behind its arrow until it is on (rs_gui.SettingsPage.option_rows)
+UNDER = {"RS_HDR": ("RS_HDR_WHITE", "RS_HDR_PEAK")}
 # What the installer's window has itself, as the Mac's has its Renderer row, and so not the page (main_window)
 MAIN_WINDOW = ("renderer", "RS_GRAPHICS_CARD")
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
@@ -972,6 +974,28 @@ def save_options(home, values):
                  "the game. Each line is KEY=value; the switches are in docs/linux/details/INSTALL.md, \"Settings and "
                  "switches\".\n"
            + "".join("%s=%s\n" % (o.key, values[o.key]) for o in ALL_OPTIONS if o.key in values))
+
+
+def folds_file(home, lp=False):
+    """Which headings of the page are open: one file for both games' pages, in the Mac game's home."""
+    return os.path.join(os.path.dirname(home) if lp else home, "settings-page")
+
+
+def read_folds(home, lp=False):
+    """{heading: whether it is open}, of those the player has opened or folded."""
+    pairs = [line.partition("=") for line in _lines(folds_file(home, lp))]
+    return {name: state == "open" for name, _, state in pairs if state in ("open", "folded")}
+
+
+def save_folds(home, folds, lp=False):
+    """Never fails: a page that can't keep them opens as it comes."""
+    path = folds_file(home, lp)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _write(path, "# The headings opened and folded in the RS Re-ARMed Installer's Settings and switches\n"
+               + "".join("%s=%s\n" % (name, "open" if folds[name] else "folded") for name in sorted(folds)))
+    except OSError:
+        pass
 
 
 def build_environment(home, env):

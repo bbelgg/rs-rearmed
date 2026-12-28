@@ -478,6 +478,7 @@ In the table, `…` is `~/.local/share/rs-rearmed`. Where `$XDG_DATA_HOME` is se
 | `…/steam/<account>/221680/remote/` | your profiles and progress |
 | `…/logs/` | `last-run.log` and `previous-run.log` (the game's); `installer.log` and `previous-installer.log` (the setup's and the refresh's); `netguard.log` (the network guard's refusals); `seed.log` (the saves copied from Steam's) |
 | `…/mods/` | mods loaded at startup |
+| `…/settings-page` | if you folded or opened a heading of that page: which are open |
 | `…/settings.env` | if you switched any off: the built-in mods switched off ([Settings and switches](#settings-and-switches)) |
 | `…/options.env` | if you set any: every other switch set ([Settings and switches](#settings-and-switches)) |
 | `…/renderer` | if you chose one: what the game draws with, `opengl` or `vulkan` (being built, not released). With Vulkan also `vulkan-session`, while the game runs, `vulkan-stopped`, from a game whose graphics card was lost or full to the next start, `renderer-fallback.txt`, after two crashes in a row, and `cache/vulkan/`: the game's shaders, taken from its files at the first start with Vulkan, as they came and as the graphics card takes them. Learn & Play has all of these in `learn-play/`. `cache/` can be deleted: the next start makes it again ([Settings and switches](#settings-and-switches)) |
@@ -892,6 +893,10 @@ Advanced, where the Mac keeps them:
 - in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
   input**, **Real-time audio thread** and [the trials for less guitar delay](#less-guitar-delay-trials);
 - in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**.
+
+**Every heading folds** (not released). Click one to hide what is under it, for example **Built-in mods** if you never
+change those. The page remembers it for the next time, for both games. **HDR white brightness** and **HDR peak
+brightness** show once **HDR** is on, or with the arrow beside it.
 
 Advanced has the rest: the guitar input's file and list, the Steam account's settings and the logs.
 

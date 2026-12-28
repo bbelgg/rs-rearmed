@@ -165,7 +165,7 @@ class SettingsPage(Gtk.Dialog):
         apply_style(self)
         self.home, self.lp = home, lp
         self.set_default_size(640, 620)
-        self.mods, self.controls = {}, {}
+        self.mods, self.controls, self.unders = {}, {}, {}
         self.names = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)  # the options' names one width: fields in a column
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("start", "end", "top", "bottom"):
@@ -179,42 +179,33 @@ class SettingsPage(Gtk.Dialog):
                              "effects, and problems with other values are not supported: Reset to Defaults before "
                              "reporting one.", wrap=True), False, False, 0)
 
-        box.pack_start(self.heading("Built-in mods"), False, False, 0)
+        self.sections, self.folds, self.unfolding = {}, [], False  # (the headings by name; every arrow, with what it folds)
+        self.folded = rs_settings.read_folds(home, lp)
+        self.section_of = {}  # an option's heading, by its key
+        mods = self.section(box, "Built-in mods")
         off = rs_settings.read_mods_off(home)
         for mod in rs_settings.MODS:
             check = Gtk.CheckButton(label=mod.title)
             check.set_active(mod.key not in off)
             check.set_tooltip_text("%s in %s" % (mod.key, rs_settings.settings_file(home)))
             self.mods[mod.key] = check
-            box.pack_start(self.row(check, rs_settings.detail(mod, lp)), False, False, 0)
+            mods.pack_start(self.row(check, rs_settings.detail(mod, lp)), False, False, 0)
 
         values = rs_settings.read_options(home)
         self.infos = []
         for group in rs_settings.GROUPS:
             rows = rs_settings.in_group(group, lp=lp)
             if rows:
-                box.pack_start(self.heading(group), False, False, 0)
-                for o in rows:
-                    box.pack_start(self.option_row(o, values), False, False, 0)
+                self.option_rows(self.section(box, group), group, rows, values)
 
-        # Advanced: one section, collapsed by default, as the Mac sheet has it
-        self.advanced_check = Gtk.Expander()
-        self.advanced_check.set_label_widget(styled(label("Advanced"), "rs-section"))
-        self.advanced_check.set_margin_top(12)
-        self.advanced_check.connect("notify::expanded", lambda w, _: self.open_advanced(w.get_expanded()))
-        box.pack_start(self.advanced_check, False, False, 0)
-        self.advanced = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.advanced.set_no_show_all(True)
+        # Advanced: folded by default, as the Mac sheet has it, unless an option in it is set
+        under = [o for group in rs_settings.GROUPS for o in rs_settings.in_group(group, True, lp)]
+        self.advanced = self.section(box, "Advanced", any(o.key in values for o in under))
+        self.advanced_check = self.sections["Advanced"]
         self.advanced.pack_start(label(
             "These turn off fixes or change how the game is run. Leave them alone unless you are tracking down a "
-            "problem. The defaults are what RS Re-ARMed is tested with: Reset to Defaults before reporting one.",
-            dim=True, small=True, wrap=True), False, False, 0)
-        under = [o for group in rs_settings.GROUPS for o in rs_settings.in_group(group, True, lp)]
-        for o in under:
-            self.advanced.pack_start(self.option_row(o, values), False, False, 0)
-        box.pack_start(self.advanced, False, False, 0)
-        if any(o.key in values for o in under):
-            self.advanced_check.set_expanded(True)
+            "problem.", dim=True, small=True, wrap=True), False, False, 0)
+        self.option_rows(self.advanced, "Advanced", under, values)
 
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -245,21 +236,66 @@ class SettingsPage(Gtk.Dialog):
                 area.set_child_non_homogeneous(b, True)  # each its own width, as the Mac's
         self.set_default_response(Gtk.ResponseType.OK)
         self.show_all()
-        for child in self.advanced.get_children():
-            child.show_all()
-        self.advanced.set_visible(self.advanced_check.get_expanded())
+        for head, body in self.folds:
+            for child in body.get_children():
+                child.show_all()
+            body.set_visible(head.get_expanded())
         save.grab_focus()
 
-    def open_advanced(self, shown):
-        self.advanced.set_visible(shown)
+    def section(self, box, name, opened=True):
+        """A heading in BOX whose arrow folds what is under it, the box returned. Open or folded as the player left it
+        the last time, on either game's page, else as OPENED says."""
+        head = Gtk.Expander()
+        head.set_label_widget(styled(label(name), "rs-section"))
+        head.set_margin_top(12)
+        head.set_expanded(self.folded.get(name, opened))
+        box.pack_start(head, False, False, 0)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.pack_start(body, False, False, 0)
+        self.sections[name] = head
+        self.fold(head, body)
+        head.connect("notify::expanded", lambda *_: self.keep_fold(name))
+        return body
+
+    def fold(self, head, body):
+        """BODY is shown while HEAD's arrow is open."""
+        body.set_no_show_all(True)
+        self.folds.append((head, body))
+        head.connect("notify::expanded", lambda *_: self.show_body(head, body))
+
+    def show_body(self, head, body):
+        body.set_visible(head.get_expanded())
         for name in self.names.get_widgets():  # (the names' column measured again: it was measured without these)
             name.queue_resize()
 
-    @staticmethod
-    def heading(text):
-        w = styled(label(text), "rs-section")
-        w.set_margin_top(12)
-        return w
+    def keep_fold(self, name):
+        if not self.unfolding:
+            self.folded[name] = self.sections[name].get_expanded()
+            rs_settings.save_folds(self.home, self.folded, self.lp)
+
+    def unfold(self, key):
+        """The option KEY in sight, for this time: how the player left its heading is kept."""
+        self.unfolding = True
+        self.section_of[key].set_expanded(True)
+        self.unfolding = False
+        for first, under in self.unders.items():
+            if key in rs_settings.UNDER[first]:
+                under.set_expanded(True)
+
+    def option_rows(self, box, name, rows, values):
+        """ROWS under the heading NAME. An option that others are for (rs_settings.UNDER) has an arrow of its own, open
+        while it is on, or by hand, with those behind it."""
+        keys = [o.key for o in rows]
+        behind = {k: first for first, others in rs_settings.UNDER.items() if first in keys for k in others}
+        bodies = {}
+        for o in rows:
+            self.section_of[o.key] = self.sections[name]
+            row = self.option_row(o, values)
+            bodies.get(behind.get(o.key), box).pack_start(row, False, False, 0)
+            if o.key in behind.values():
+                bodies[o.key] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                box.pack_start(bodies[o.key], False, False, 0)
+                self.fold(self.unders[o.key], bodies[o.key])
 
     @staticmethod
     def row(control, detail, sensitive=True, info=None):
@@ -335,6 +371,17 @@ class SettingsPage(Gtk.Dialog):
         line.pack_start(control, False, False, 0)
         if info:
             line.pack_start(info, False, False, 0)
+        if o.key in rs_settings.UNDER:  # (a list: its arrow left of the name, in the margin)
+            arrow = self.unders[o.key] = Gtk.Expander()
+            arrow.set_tooltip_text("More about %s" % rs_settings.title(o))
+            arrow.set_halign(Gtk.Align.START)
+            arrow.set_valign(Gtk.Align.CENTER)
+            arrow.set_expanded(bool(value))
+            control.connect("changed", lambda w: arrow.set_expanded(w.get_active_id() not in (None, "default")))
+            over = Gtk.Overlay()
+            over.add(line)
+            over.add_overlay(arrow)
+            line = over
         return self.row(line, text, there)
 
     def fill(self, o, control, value):
@@ -360,8 +407,9 @@ class SettingsPage(Gtk.Dialog):
         for key, control in self.controls.items():
             self.fill(rs_settings.OPTION[key], control, values.get(key, ""))
         # An advanced option that is set is in effect: it is not left out of sight
-        if any(rs_settings.advanced(rs_settings.OPTION[key]) for key in self.controls if key in values):
-            self.advanced_check.set_expanded(True)
+        for key in self.controls:
+            if key in values and rs_settings.advanced(rs_settings.OPTION[key]):
+                self.unfold(key)
 
     def reset(self):
         self.show_values(set(), {})
@@ -426,6 +474,7 @@ class SettingsPage(Gtk.Dialog):
                 return False
             off, values, bad = self.read()
             if bad:
+                self.unfold(bad.key)
                 alert(self, "%s isn't valid" % rs_settings.title(bad), rs_settings.detail(bad, self.lp))
                 continue
             try:

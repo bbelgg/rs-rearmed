@@ -352,6 +352,65 @@ class Window(unittest.TestCase):
         page.import_other()
         self.assertTrue(page.advanced_check.get_expanded())
 
+    def page(self, game="mac"):
+        self.choose(game)
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        return page
+
+    def test_every_heading_folds_and_stays_as_it_was_left(self):
+        page = self.page()
+        groups = {g for g in rs_settings.GROUPS if rs_settings.in_group(g)}
+        self.assertEqual(set(page.sections), {"Built-in mods", "Advanced"} | groups)
+        self.assertEqual([n for n, h in page.sections.items() if not h.get_expanded()], ["Advanced"])
+        for head, body in page.folds:
+            self.assertEqual(body.get_visible(), head.get_expanded())
+        self.assertTrue(page.mods["RS_MODS_INTRO"].is_visible())
+        page.sections["Built-in mods"].set_expanded(False)
+        page.sections["Advanced"].set_expanded(True)
+        self.assertFalse(page.mods["RS_MODS_INTRO"].is_visible())
+        self.assertTrue(page.controls["RS_AUDIO_LOG"].is_visible())
+        page.sections["Advanced"].set_expanded(False)
+        rs_settings.save_options(self.lp, {"RS_AUDIO_LOG": "1"})  # (folded by hand: not opened, though one is set)
+        for game in ("mac", "learnplay"):
+            page = self.page(game)
+            self.assertEqual([n for n, h in page.sections.items() if not h.get_expanded()], ["Built-in mods", "Advanced"])
+        self.assertTrue(self.save(page, lambda p: p.mods["RS_MODS_INTRO"].set_active(False)))  # (folded, and saved)
+        self.assertEqual(rs_settings.read_mods_off(self.lp), {"RS_MODS_INTRO"})
+
+    def test_a_value_that_isnt_taken_is_brought_in_sight(self):
+        """For that time: how its heading was left is kept."""
+        page = self.page()
+        page.sections[rs_settings.PICTURE].set_expanded(False)
+        page.controls["RS_HDR_WHITE"].set_text("5")
+        GLib.idle_add(lambda: page.response(Gtk.ResponseType.OK) and False)
+        GLib.timeout_add(200, lambda: page.response(Gtk.ResponseType.CANCEL) and False)
+        with mock.patch.object(rs_gui, "alert") as alert:
+            self.assertFalse(page.run_page())
+        self.assertIn("HDR white", alert.call_args[0][1])
+        self.assertTrue(page.controls["RS_HDR_WHITE"].is_visible())
+        self.assertFalse(self.page().sections[rs_settings.PICTURE].get_expanded())
+
+    def test_hdrs_two_values_wait_until_it_is_on(self):
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            page = self.page(game)
+            hdr, others = page.controls["RS_HDR"], [page.controls[k] for k in ("RS_HDR_WHITE", "RS_HDR_PEAK")]
+
+            def seen():
+                return [w.is_visible() for w in others]
+            self.assertEqual(seen(), [False, False])
+            hdr.set_active_id("auto")
+            self.assertEqual(seen(), [True, True])
+            hdr.set_active_id("default")
+            self.assertEqual(seen(), [False, False])
+            page.unders["RS_HDR"].set_expanded(True)  # (by its arrow, HDR off)
+            self.assertEqual(seen(), [True, True])
+            page.reset()
+            rs_settings.save_options(home, {"RS_HDR": "glow", "RS_HDR_PEAK": "800"})
+            page = self.page(game)
+            self.assertTrue(page.controls["RS_HDR_PEAK"].is_visible())
+            self.assertEqual(page.shown_values(), {"RS_HDR": "glow", "RS_HDR_PEAK": "800"})
+
     def test_the_usb_suggestion_names_the_page_with_the_switch(self):
         with mock.patch.object(rs_settings, "usb_rule_suggested", return_value=["An Interface"]), \
                 mock.patch.object(self.win, "is_set_up", return_value=True), \

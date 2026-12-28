@@ -1,5 +1,5 @@
-// What the tests of the native forms of the Mac game's busiest functions share (overrides/src/busy.h): scene_test.c,
-// drawing_test.c, effects_test.c, loops_test.c.
+// What the tests of the native forms of the Mac game's busiest functions share (overrides/src/busy.h): a test
+// of each module's, <module>_test.c. busy_told.h has more, for the ones that go from object to object.
 //
 //   <module>_test IMAGE [--write FILE | --against FILE]
 //
@@ -41,6 +41,64 @@ static inline uint64_t busy_rnd(uint64_t n) {
   return n ? busy_seed % n : busy_seed;
 }
 
+// A case has to be the same whichever compiler builds the test, as the answers of one are held against the other's.
+// Which of a call's arguments, or of an operator's sides, is worked out first is the compiler's to say. So a write
+// (busy_at.h) has its place made up before its number here, BOTH_OF makes up two numbers in the order they stand in,
+// and nowhere else are two made up in one call or sum.
+#define BOTH_OF(a, op, b) ({ const __auto_type first_ = (a); first_ op (b); })
+#if defined(RS_BUSY_AT_H)
+#define w64(a, v) ({ const uint64_t to_ = (a); w64(to_, v); })
+#define w32(a, v) ({ const uint64_t to_ = (a); w32(to_, v); })
+#define w16(a, v) ({ const uint64_t to_ = (a); w16(to_, v); })
+#define w8(a, v) ({ const uint64_t to_ = (a); w8(to_, v); })
+#define wf(a, v) ({ const uint64_t to_ = (a); wf(to_, v); })
+#endif
+
+// BUSY_TIME=1, on x86-64: how long the calls of each function took, the game's own and the native one's, in the
+// processor's own ticks (the middle of each case's, as a call of the test's may be held up), on cases without odd
+// numbers, as a song's are: with them more is made twice
+typedef struct {
+  const void *of;
+  uint32_t n, ticks[1 << 14];
+} busy_times;
+static busy_times busy_timed[2][64];
+static int busy_timing;
+#if defined(__x86_64__)
+#include <x86intrin.h>
+static inline uint64_t busy_ticks(void) {
+  unsigned aux;
+  _mm_lfence();
+  const uint64_t t = __rdtscp(&aux);
+  _mm_lfence();
+  return t;
+}
+#else
+static inline uint64_t busy_ticks(void) { return 0; }
+#endif
+static inline void busy_took(int native, const void *of, uint64_t ticks) {
+  busy_times *t = busy_timed[native];
+  int i = 0;
+  while (i < 63 && t[i].of && t[i].of != of) i++;
+  t[i].of = of;
+  if (t[i].n < sizeof t[i].ticks / sizeof *t[i].ticks)
+    t[i].ticks[t[i].n++] = ticks > UINT32_MAX ? UINT32_MAX : (uint32_t)ticks;
+}
+static int busy_less(const void *a, const void *b) {
+  const uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+  return (x > y) - (x < y);
+}
+static inline void busy_times_said(void) {
+  for (int k = 0; k < 2; k++)
+    for (int i = 0; i < 64 && busy_timed[k][i].of; i++) {
+      busy_times *t = &busy_timed[k][i];
+      double sum = 0;
+      qsort(t->ticks, t->n, sizeof *t->ticks, busy_less);
+      for (uint32_t j = t->n / 10; j < t->n - t->n / 10; j++) sum += t->ticks[j];
+      printf("%-7s %14p %6u calls, the middle one %7u ticks, on the average %9.1f\n", k ? "native" : "game's", t->of,
+             t->n, t->ticks[t->n / 2], sum / (t->n - 2 * (t->n / 10) ? t->n - 2 * (t->n / 10) : 1));
+    }
+}
+
 // The answers' file
 static FILE *busy_file;
 static int busy_reading;
@@ -68,7 +126,13 @@ static inline void busy_native(rc_fn fn, const uint64_t *ints, int ni, const uin
   for (int i = 0; i < nf && i < 8; i++) c->x[i] = (rc_v128){fl[i], 0};
   *--sp = 0x5e7;
   c->r[4] = (uint64_t)(uintptr_t)sp;
-  fn(c);
+  if (busy_timing) {
+    const uint64_t t = busy_ticks();
+    fn(c);
+    busy_took(1, (const void *)(uintptr_t)fn, busy_ticks() - t);
+  } else {
+    fn(c);
+  }
   int same = c->r[4] == (uint64_t)(uintptr_t)(sp + 1);
   for (int i = 0; i < 6; i++) same &= c->r[kept[i]] == 0x5a5a5a5a00000000ull + (uint64_t)kept[i];
   BUSY_CHECK(same, "a native function left the caller's registers or stack otherwise");
@@ -80,7 +144,9 @@ static inline void busy_native(rc_fn fn, const uint64_t *ints, int ni, const uin
 #include "rsl.h"
 // The game's own machine code. 1: it ran
 static inline int busy_game(uint64_t addr, const uint64_t *ints, int ni, const uint64_t *fl, int nf, uint64_t out[4]) {
+  const uint64_t t = busy_timing ? busy_ticks() : 0;
   rc_call_guest_ex(RC_A(addr), ints, ni, fl, nf, out);
+  if (busy_timing) busy_took(0, (const void *)(uintptr_t)addr, busy_ticks() - t);
   return 1;
 }
 static inline int busy_image(const char *path, int argc, char **argv, char **envp) {
@@ -131,7 +197,9 @@ static inline int busy_main(const char *what, void (*run)(void), int argc, char 
   if (!busy_reading) return fprintf(stderr, "on arm64 --against FILE, the answers x86-64's --write kept\n"), 2;
 #endif
   if (busy_image(argv[1], argc, argv, envp)) return 1;
+  busy_timing = getenv("BUSY_TIME") && !strcmp(getenv("BUSY_TIME"), "1");
   run();
+  if (busy_timing) busy_times_said();
   if (busy_file && busy_reading && fgetc(busy_file) != EOF) BUSY_CHECK(0, "the answers' file has more than was asked");
   if (busy_file && fclose(busy_file)) return perror(argv[3]), 2;
   if (busy_failures) printf("%s: %d of %d checks failed\n", what, busy_failures, busy_checks);

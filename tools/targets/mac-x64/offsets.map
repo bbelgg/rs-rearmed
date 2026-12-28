@@ -1152,16 +1152,16 @@ work_count                     unsupported  not looked for: the native scene is 
 work_stream_size               unsupported  not looked for: the native scene is Learn & Play's
 entry_visitor_scene            unsupported  not looked for: the native scene is Learn & Play's
 scene_numbers_known            unsupported  not looked for: the native scene is Learn & Play's
-scene_records                  unsupported  not looked for: the native scene is Learn & Play's
-scene_changed_list             unsupported  not looked for: the native scene is Learn & Play's
-scene_has_changed              unsupported  not looked for: the native scene is Learn & Play's
+scene_records                    unsupported  followers_tree is it
+scene_changed_list               unsupported  sphere_followed leaves it to the game's own
+scene_has_changed                unsupported  sphere_followed leaves it to the game's own
 tree_root                      unsupported  not looked for: the native scene is Learn & Play's
 tree_less                      unsupported  not looked for: the native scene is Learn & Play's
 tree_more                      unsupported  not looked for: the native scene is Learn & Play's
 tree_number                    unsupported  not looked for: the native scene is Learn & Play's
 tree_value                     unsupported  not looked for: the native scene is Learn & Play's
-record_radius                  unsupported  not looked for: the native scene is Learn & Play's
-record_node                    unsupported  not looked for: the native scene is Learn & Play's
+record_radius                    unsupported  follower_radius is it
+record_node                      unsupported  sphere_followed leaves it to the game's own
 scene_node_new_slot            unsupported  not looked for: the native scene is Learn & Play's
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin

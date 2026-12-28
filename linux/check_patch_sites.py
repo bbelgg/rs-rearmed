@@ -101,15 +101,16 @@ class Game:
             or any(op.type == X.X86_OP_MEM and op.mem.base == X.X86_REG_RIP for op in ins.operands)
 
 
-def json_functions():
-    """The JSON's functions (json.list; patch.c's rsl_install_json)."""
-    with open(os.path.join(ROOT, "tools", "targets", "names", "overrides", "json.list"), encoding="utf-8") as f:
+def functions_of(module):
+    """A module's functions (tools/targets/names/overrides/MODULE.list)."""
+    with open(os.path.join(ROOT, "tools", "targets", "names", "overrides", module + ".list"), encoding="utf-8") as f:
         return [ln.split()[0] for ln in f if ln.strip() and not ln.startswith("#")]
 
 
 # The overrides whose start is moved, so that the native one can still call the game's (patch.c's own_function): a jump
-# is written there as at a hook point.
-MOVED_STARTS = ("sng_verify", *json_functions())
+# is written there as at a hook point. The JSON's (rsl_install_json) and the busiest functions' (rsl_install_busy).
+MOVED = ("json", "scene", "drawing", "effects", "loops")
+MOVED_STARTS = ("sng_verify", *(n for m in MOVED for n in functions_of(m)))
 
 
 def sites(game):

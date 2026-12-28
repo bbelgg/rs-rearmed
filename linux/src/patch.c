@@ -85,6 +85,40 @@ __asm__(".text\n"
         "  .cfi_endproc\n"
         ".size rsl_override_entry, .-rsl_override_entry\n");
 
+// The same for one of the game's busiest functions (rsl_install_busy), called a quarter of a million times a second:
+// only what those are given and look at, up to six whole numbers and four floats.
+void rsl_busy_entry(void);
+__asm__(".text\n"
+        ".globl rsl_busy_entry\n"
+        ".type rsl_busy_entry,@function\n"
+        "rsl_busy_entry:\n"
+        "  .cfi_startproc\n"
+        "  subq $408, %rsp\n"
+        "  .cfi_adjust_cfa_offset 408\n"
+        "  leaq 408(%rsp), %r11\n"
+        "  movq %rcx, 8(%rsp)\n"
+        "  movq %rdx, 16(%rsp)\n"
+        "  movq %r11, 32(%rsp)\n"
+        "  movq %rsi, 48(%rsp)\n"
+        "  movq %rdi, 56(%rsp)\n"
+        "  movq %r8, 64(%rsp)\n"
+        "  movq %r9, 72(%rsp)\n"
+        "  movaps %xmm0, 128(%rsp)\n"
+        "  movaps %xmm1, 144(%rsp)\n"
+        "  movaps %xmm2, 160(%rsp)\n"
+        "  movaps %xmm3, 176(%rsp)\n"
+        "  movq %rsp, %rdi\n"
+        "  callq *%r10\n"
+        "  movq 0(%rsp), %rax\n"
+        "  movq 16(%rsp), %rdx\n"
+        "  movaps 128(%rsp), %xmm0\n"
+        "  movaps 144(%rsp), %xmm1\n"
+        "  addq $408, %rsp\n"
+        "  .cfi_adjust_cfa_offset -408\n"
+        "  retq\n"
+        "  .cfi_endproc\n"
+        ".size rsl_busy_entry, .-rsl_busy_entry\n");
+
 // r10d: the hook point's index. The same context; then rsl_hook_dispatch(context, index), which runs the hooks
 // around the function (rc_hook.h).
 void rsl_hook_entry(void);
@@ -364,9 +398,12 @@ static int write_trap(uint64_t address, const uint8_t *stub, const char *name) {
   return 0;
 }
 
-int rsl_override(uint64_t address, void (*native)(rc_ctx *), const char *name) {
-  uint8_t *stub = far_jump_with(0x49ba, (uint64_t)(uintptr_t)native, rsl_override_entry);
+static int override_by(void (*entry)(void), uint64_t address, void (*native)(rc_ctx *), const char *name) {
+  uint8_t *stub = far_jump_with(0x49ba, (uint64_t)(uintptr_t)native, entry);
   return stub ? write_jump(address, stub, name) : -1;
+}
+int rsl_override(uint64_t address, void (*native)(rc_ctx *), const char *name) {
+  return override_by(rsl_override_entry, address, native, name);
 }
 
 // The function at ADDRESS becomes NATIVE, a function of the same C type: jmp [rip], the address after it.
@@ -982,6 +1019,78 @@ int rsl_install_json(void) {
   return n;
 }
 
+// The game's busiest functions (overrides/src/busy.h, the modules below), each native one in front of the game's own as
+// the JSON's are. One with plain arguments (BUSY_PLAIN) is a C function of the same type, and takes the place by a jump
+// alone. With a module's switch at 0 none of it is put in.
+typedef uint64_t (*plain_fn)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+#define OV(name)               \
+  void RC_FN(name)(rc_ctx *);  \
+  uint64_t rs_plain_##name(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) __attribute__((weak));
+#include "overrides_scene.inc"
+#include "overrides_drawing.inc"
+#include "overrides_effects.inc"
+#include "overrides_loops.inc"
+#undef OV
+static struct {
+  uint64_t address;
+  rc_fn native;
+  plain_fn plain;
+  const char *name;
+  rc_fn own;
+  plain_fn own_plain;
+} g_busy[] = {
+#define OV(name) {RC_ADDR_##name, RC_FN_##name, rs_plain_##name, #name, NULL, NULL},
+#define SWITCH(name) {0, NULL, NULL, name, NULL, NULL},
+#include "overrides_scene.inc"
+    SWITCH("RS_NATIVE_SCENE")
+#include "overrides_drawing.inc"
+    SWITCH("RS_NATIVE_DRAWING")
+#include "overrides_effects.inc"
+    SWITCH("RS_NATIVE_EFFECTS")
+#include "overrides_loops.inc"
+    SWITCH("RS_NATIVE_LOOPS")
+#undef SWITCH
+#undef OV
+};
+#define BUSY_COUNT ((int)(sizeof g_busy / sizeof *g_busy))
+
+rc_fn rs_busy_own(uint64_t address) {
+  for (int i = 0; i < BUSY_COUNT; i++)
+    if (g_busy[i].address == address) return g_busy[i].own;
+  return NULL;
+}
+plain_fn rs_busy_own_plain(uint64_t address) {
+  for (int i = 0; i < BUSY_COUNT; i++)
+    if (g_busy[i].address == address) return g_busy[i].own_plain;
+  return NULL;
+}
+
+int rsl_install_busy(void) {
+  int n = 0;
+  for (int from = 0, to = 0; from < BUSY_COUNT; from = ++to) {
+    while (g_busy[to].address) to++;  // (the module's switch comes after its functions)
+    const char *off = getenv(g_busy[to].name);
+    if (off && !strcmp(off, "0")) {
+      printf("the game's own run: the functions of %s=0\n", g_busy[to].name);
+      continue;
+    }
+    for (int i = from; i < to; i++) {
+      if (g_busy[i].plain) {
+        uint8_t *go_on = moved_start(g_busy[i].address, g_busy[i].name);
+        if (!go_on) continue;
+        g_busy[i].own_plain = (plain_fn)(uintptr_t)go_on;
+        if (rsl_replace(g_busy[i].address, (const void *)(uintptr_t)g_busy[i].plain, g_busy[i].name)) return -1;
+        n++;
+        continue;
+      }
+      if (!(g_busy[i].own = own_function(g_busy[i].address, g_busy[i].name))) continue;  // left as it is, with a line
+      if (override_by(rsl_busy_entry, g_busy[i].address, g_busy[i].native, g_busy[i].name)) return -1;
+      n++;
+    }
+  }
+  return n;
+}
+
 int rsl_install_overrides(void) {
 #define OV(name) {RC_ADDR_##name, RC_FN_##name, #name},
   static const struct {
@@ -1032,7 +1141,7 @@ int rsl_install_overrides(void) {
   }
   for (int i = 0; i < OV_MODS_COUNT; i++) {
     const ov_entry *e = &ov_mods_entries[i];
-    if (!strcmp(e->name, "sng_verify")) {  // its override runs the function itself for most callers (direct.c)
+    if (!strcmp(e->name, "sng_verify")) {  // its override makes the check for most callers (above)
       void (*original)(rc_ctx *) = own_function(e->vmaddr, e->name);
       if (!original) continue;  // not replaced: the game checks every signature, as without the fixes
       sng_verify_original = original;
@@ -1041,7 +1150,8 @@ int rsl_install_overrides(void) {
     n++;
   }
   int libraries = rsl_install_libraries(), json = libraries < 0 ? -1 : rsl_install_json();
-  return json < 0 ? -1 : n + libraries + json;
+  int busy = json < 0 ? -1 : rsl_install_busy();
+  return busy < 0 ? -1 : n + libraries + json + busy;
 }
 
 // How many hook points were put in; one whose first instructions this build does not move is left out, with a line.

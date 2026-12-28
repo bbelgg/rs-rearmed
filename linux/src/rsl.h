@@ -139,6 +139,8 @@ int rsl_install_libraries(void);
 int rsl_install_overrides(void);
 // Of those the game's JSON (overrides/src/json_glue.c), which x86-64's tests put in alone. How many functions, or -1.
 int rsl_install_json(void);
+// And the game's busiest functions (overrides/src/busy.h), x86-64's alone. How many, or -1.
+int rsl_install_busy(void);
 // A hook point (rc_hook.h) at the function at ADDRESS, with the index rc_hook.c knows it by. 0, or -1.
 int rsl_hook_point(uint64_t address, int index, const char *name);
 // Every hook point of the tables. How many were put in.

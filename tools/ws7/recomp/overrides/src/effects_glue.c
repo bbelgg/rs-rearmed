@@ -1,4 +1,4 @@
-// Override module `effects`: the busiest sums of the Mac game's sound engine (Wwise), natively, on arm64 Linux
+// Override module `effects`: the busiest sums of the Mac game's sound engine (Wwise), natively, on Linux
 // (busy.h says how such a module works). RS_NATIVE_EFFECTS=0 is the game's own.
 //
 // Each computes what the game's code does, to the last bit: its sums in their order, each in single precision, none
@@ -961,8 +961,12 @@ typedef struct {
   v4 y[4], to[4];
   float left, right, sum, first;
 } wide_made;
-RC_AI wide_made wide_step(const wide *s, const v4 tap[4], const v4 was[4], float x1, float y1, float left, float right,
-                          float dry, float wet, float each, int e) {
+typedef struct {  // what doesn't change within a block
+  v4 gain[4], back[4];
+  float a1;
+} wide_set;
+RC_AI wide_made wide_step(const wide_set *s, const v4 tap[4], const v4 was[4], float x1, float y1, float left,
+                          float right, float dry, float wet, float each, int e) {
   const v4 l = {1, -1, 1, -1}, r = {1, 1, -1, -1};
   wide_made m;
   for (int k = 0; k < 4; k++) m.y[k] = add4(mul4(tap[k], s->gain[k], e), mul4(was[k], s->back[k], e), e);
@@ -981,10 +985,19 @@ RC_AI wide_made wide_step(const wide *s, const v4 tap[4], const v4 was[4], float
   m.first = add(sub(mul(y1, s->a1, e), x1, e), m.sum, e);
   return m;
 }
-static __attribute__((noinline, cold)) wide_made wide_exact(const wide *s, const v4 tap[4], const v4 was[4], float x1,
-                                                            float y1, float left, float right, float dry, float wet,
-                                                            float each) {
+static __attribute__((noinline, cold)) wide_made wide_exact(const wide_set *s, const v4 tap[4], const v4 was[4],
+                                                            float x1, float y1, float left, float right, float dry,
+                                                            float wet, float each) {
   return wide_step(s, tap, was, x1, y1, left, right, dry, wet, each, EXACT);
+}
+// A place in a line goes on by fours, and at the line's end from its start again. In a run none of them gets there
+// before the last step.
+static inline float *wide_goes_on(float *at, uint32_t by, float *start, const float *end) {
+  return by && at + by >= end ? start : at + by;
+}
+static inline uint32_t wide_run(uint32_t run, const float *at, const float *end) {
+  const ptrdiff_t left = end - at;
+  return left <= 4 ? 4 : left < (ptrdiff_t)run ? (uint32_t)(left + 3) & ~3u : run;
 }
 PARTS_OF(delay_network_wide) {
   wide *s = ARG0(c, wide);
@@ -1009,42 +1022,57 @@ void RC_FN(delay_network_wide)(rc_ctx *c) {
     const float dry_step = quo(sub(s->asked->dry, dry, EXACT), rooms, EXACT);
     const float wet_step = quo(sub(s->asked->wet, wet, EXACT), rooms, EXACT);
     float *p = b->p, *delay_at = s->delay_at, x1 = s->x1, y1 = s->y1, delayed = s->delayed;
+    float *const delay = s->delay, *const delay_end = s->delay_end;
+    const float in_now = s->in, in_before = s->in_before;
+    wide_set set;
+    memcpy(set.gain, s->gain, sizeof set.gain), memcpy(set.back, s->back, sizeof set.back), set.a1 = s->a1;
+    float *from[4][4], *to_at[4], *line[4], *end[4];
+    memcpy(from, s->from, sizeof from), memcpy(to_at, s->to, sizeof to_at);
+    memcpy(line, s->line, sizeof line), memcpy(end, s->end, sizeof end);
     v4 was[4] = {s->was[0], s->was[1], s->was[2], s->was[3]};
-    for (uint32_t i = 0; i < n; i++, p++) {
-      v4 tap[4];
-      for (int k = 0; k < 4; k++) tap[k] = (v4){*s->from[k][0], *s->from[k][1], *s->from[k][2], *s->from[k][3]};
-      const float right = p[room], left = *p;
-      dry = add(dry, dry_step, EXACT), wet = add(wet, wet_step, EXACT);
-      wide_made m = wide_step(s, tap, was, x1, y1, left, right, dry, wet, each, 0);
-      if (odd4i((v4i)(m.to[0] == m.to[0]) & (v4i)(m.to[1] == m.to[1]) & (v4i)(m.to[2] == m.to[2]) &
-                (v4i)(m.to[3] == m.to[3])) || odd(m.left) || odd(m.right) || odd(m.first))
-        m = wide_exact(s, tap, was, x1, y1, left, right, dry, wet, each);
-      *p = m.left;
-      p[room] = m.right;
-      for (int k = 0; k < 4; k++) {
-        was[k] = m.y[k];
-        for (int l = 0; l < 4; l++) {
-          float *q = s->from[k][l] + 4;
-          s->from[k][l] = q >= s->end[k] ? s->line[k] + l : q;
+    for (uint32_t i = 0, run = 0, r = 0; i < n; i++, p++, r += 4) {
+      if (r == run) {  // to the next place where one of the lines starts again
+        for (int k = 0; k < 4; k++) {
+          for (int l = 0; l < 4; l++) from[k][l] = wide_goes_on(from[k][l], r, line[k] + l, end[k]);
+          to_at[k] = wide_goes_on(to_at[k], r, line[k], end[k]);
+        }
+        run = 4 * (n - i), r = 0;
+        for (int k = 0; k < 4; k++) {
+          for (int l = 0; l < 4; l++) run = wide_run(run, from[k][l], end[k]);
+          run = wide_run(run, to_at[k], end[k]);
         }
       }
+      v4 tap[4];
+      for (int k = 0; k < 4; k++) tap[k] = (v4){from[k][0][r], from[k][1][r], from[k][2][r], from[k][3][r]};
+      const float right = p[room], left = *p;
+      dry = add(dry, dry_step, EXACT), wet = add(wet, wet_step, EXACT);
+      wide_made m = wide_step(&set, tap, was, x1, y1, left, right, dry, wet, each, 0);
+      if (odd4i((v4i)(m.to[0] == m.to[0]) & (v4i)(m.to[1] == m.to[1]) & (v4i)(m.to[2] == m.to[2]) &
+                (v4i)(m.to[3] == m.to[3])) || odd(m.left) || odd(m.right) || odd(m.first))
+        m = wide_exact(&set, tap, was, x1, y1, left, right, dry, wet, each);
+      *p = m.left;
+      p[room] = m.right;
+      for (int k = 0; k < 4; k++) was[k] = m.y[k];
       x1 = m.sum, y1 = m.first;
       float now = m.first;
-      if (s->delay) {
+      if (delay) {
         now = *delay_at, *delay_at = m.first;
-        if (++delay_at == s->delay_end) delay_at = s->delay;
+        if (++delay_at == delay_end) delay_at = delay;
       }
-      const v4 more = all4(add(mul(delayed, s->in_before, EXACT), mul(now, s->in, EXACT), EXACT));
+      const v4 more = all4(add(mul(delayed, in_before, EXACT), mul(now, in_now, EXACT), EXACT));
       delayed = now;
       for (int k = 0; k < 4; k++) {
         v4 to = add4(m.to[k], more, 0);
         if (odd4(to)) to = add4(m.to[k], more, EXACT);
-        float *q = s->to[k];
-        put4(q, to);
-        q += 4;
-        s->to[k] = q >= s->end[k] ? s->line[k] : q;
+        put4(to_at[k] + r, to);
+      }
+      if (i + 1 < n) continue;
+      for (int k = 0; k < 4; k++) {
+        for (int l = 0; l < 4; l++) from[k][l] = wide_goes_on(from[k][l], r + 4, line[k] + l, end[k]);
+        to_at[k] = wide_goes_on(to_at[k], r + 4, line[k], end[k]);
       }
     }
+    memcpy(s->from, from, sizeof from), memcpy(s->to, to_at, sizeof to_at);
     s->delayed = delayed, s->x1 = x1, s->y1 = y1, s->delay_at = delay_at;
     for (int k = 0; k < 4; k++) s->was[k] = was[k];
   }
@@ -1193,20 +1221,23 @@ void RC_FN(peak_limiter_linked)(rc_ctx *c) {  // one gain for all channels, by t
     const float slope = limiter_slope(s->asked->ratio), threshold = s->asked->threshold;
     const float attack = s->attack, release = s->release;
     float want = limiter_over(k.peak, threshold);
-    for (uint32_t j = 0; j < n; j++) {
-      float late[18], *line = s->line + (size_t)at * channels, peak = 0.0f;
-      for (uint32_t i = 0; i < channels; i++) {
-        const float x = p[room * i + j];
-        late[i] = line[i], line[i] = x;
-        peak = rc_maxf(peak, fabsf(x));
-      }
-      if (++at == ahead) at = 0;
-      if (k.hold && !(peak > k.peak)) k.hold--;
-      else want = limiter_over(peak, threshold), k.peak = peak, k.hold = ahead;
-      k.gain = limiter_next(k.gain, want, attack, release);
-      const float scale = limiter_scale(k.gain, slope);
-      for (uint32_t i = 0; i < channels; i++) p[room * i + j] = mul(late[i], scale, EXACT);
-    }
+#define LIMITED(channels)                                                                  \
+  for (uint32_t j = 0; j < n; j++) {                                                       \
+    float late[18], *line = s->line + (size_t)at * (channels), peak = 0.0f;                \
+    for (uint32_t i = 0; i < (channels); i++) {                                            \
+      const float x = p[room * i + j];                                                     \
+      late[i] = line[i], line[i] = x;                                                      \
+      peak = rc_maxf(peak, fabsf(x));                                                      \
+    }                                                                                      \
+    if (++at == ahead) at = 0;                                                             \
+    if (k.hold && !(peak > k.peak)) k.hold--;                                              \
+    else want = limiter_over(peak, threshold), k.peak = peak, k.hold = ahead;              \
+    k.gain = limiter_next(k.gain, want, attack, release);                                  \
+    const float scale = limiter_scale(k.gain, slope);                                      \
+    for (uint32_t i = 0; i < (channels); i++) p[room * i + j] = mul(late[i], scale, EXACT); \
+  }
+    if (channels == 2) LIMITED(2u) else LIMITED(channels)  // (a player's sound has two)
+#undef LIMITED
   }
   *s->kept = k;
   s->at = at;

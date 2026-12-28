@@ -39,7 +39,7 @@ static uint64_t odd_one = 400;  // one float of so many is an odd one
 static float some(void) {
   static const uint32_t odd[] = {0x7fc00001, 0xffc12345, 0x7f800000, 0xff800000, 0x7f800001, 0xffa00003, 0, 0x80000000,
                                  1, 0x80012345, 0x7f7fffff, 0x7fd55555};
-  if (!busy_rnd(odd_one)) return rc_f32(odd[busy_rnd(COUNT(odd))]);
+  if (!busy_rnd(odd_one) && !busy_timing) return rc_f32(odd[busy_rnd(COUNT(odd))]);
   const float x = (float)busy_rnd(1 << 24) / (1 << 23) - 1;
   return busy_rnd(4) ? x : x * 300;
 }

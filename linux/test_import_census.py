@@ -256,7 +256,7 @@ SOUND = ("AudioToolbox", "AudioUnit", "CoreAudio")  # the libraries of its CoreA
 WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split()
 sys.path.insert(0, os.path.join(ROOT, "tools", "targets"))
 import targets  # noqa: E402  (read_list: the build's own reader of the names lists)
-from check_patch_sites import MOVED_STARTS  # noqa: E402  (the overrides whose start is moved, a site each)
+from check_patch_sites import MOVED_STARTS, functions_of  # noqa: E402  (the overrides whose start is moved, a site each)
 
 
 def rows_of(path):
@@ -343,7 +343,12 @@ class Docs(unittest.TestCase):
                          for m in ("online", "audio", "zlib", "crypto", "vorbis", "kissfft", "json")]
         # (whole lists: the libraries src/libraries.c puts in, and the built-in fixes)
         cls.overrides += [len(targets.read_list(os.path.join(NAMES, "overrides", m + ".list")))
-                          for m in ("text", "archive", "png", "jpeg", "lua", "mods")]
+                          for m in ("text", "archive", "png", "jpeg", "lua")]
+        # (the busiest functions: the lists of the Makefile's BUSY)
+        with open(os.path.join(HERE, "Makefile"), encoding="utf-8") as f:
+            busy = re.search(r"^BUSY = (.*)$", f.read(), re.M).group(1).split()
+        cls.overrides.append(sum(len(functions_of(m)) for m in busy))
+        cls.overrides.append(len(targets.read_list(os.path.join(NAMES, "overrides", "mods.list"))))
         with open(DESIGN, encoding="utf-8") as f:
             cls.design = f.read()
         cls.overview = section(cls.design, "Overview")
@@ -399,7 +404,7 @@ class Docs(unittest.TestCase):
         self.says(o, "the built-in fixes' (%d points are theirs" % self.fixes_mids, where)
         self.says(o, "At the %s where a branch" % spelled(len(self.trapped)), where)
         self.says(o, "| Override | online %d, audio %d, zlib %d, AES %d, Vorbis %d, Kiss FFT %d, JSON %d, the strings %d, the archives %d, libpng %d, libjpeg %d, Lua %d, "
-                     "the built-in fixes %d |"
+                     "the busiest functions %d, the built-in fixes %d |"
                   % tuple(self.overrides), "the Overview's table")
         self.says(o, "| Hook point | %d |" % self.hook_points, "the Overview's table")
         self.says(o, "| Mid point | %d, written where hooked, %d of them the built-in fixes'; %d need a breakpoint |"

@@ -1,4 +1,4 @@
-// The Mac game's drawing, natively, on arm64 Linux (busy.h; names/overrides/drawing.list): what the engine does of its
+// The Mac game's drawing, natively, on Linux (busy.h; names/overrides/drawing.list): what the engine does of its
 // own between two calls of OpenGL for every mesh of every frame. A mesh's states, its textures and their sampler
 // states, its vertex streams, a shader's constants given to Cg, and the loop that draws a list of meshes with a shader.
 //
@@ -151,6 +151,7 @@ void RC_FN(draw_constants_set)(rc_ctx *c) {
     const uint32_t n = r16(group + 12);
     for (uint32_t i = 0; i < n; i++) {
       const uint64_t constant = r64(r64(group) + 8 * (uint64_t)i);
+      if (i + 1 < n) busy_soon(r64(r64(group) + 8 * (uint64_t)(i + 1)), RC_OFF(draw_constant_handle_count) + 2);
       if (!constant) continue;
       if (U32(constant, draw_value_place) == 0xffffffff && !PTR(constant, draw_value_text)) continue;
       const uint32_t which = U32(constant, draw_value_which);
@@ -562,6 +563,10 @@ void RC_FN(draw_streams_set)(rc_ctx *c) {
     do {
       const uint64_t element = r64(layout) + 32 * (uint64_t)i;
       const uint64_t stream = r64(PTR(mesh, draw_mesh_streams) + 8 * (uint64_t)r32(element));
+      if (i + 1u < r16(layout + 8)) {
+        const uint64_t next = r64(PTR(mesh, draw_mesh_streams) + 8 * (uint64_t)r32(element + 32));
+        busy_soon(PTR(next, draw_stream_buffer), 0x70), busy_soon(PTR(next, draw_stream_parts), 1);
+      }
       const uint64_t buffer = PTR(stream, draw_stream_buffer);
       const uint32_t range = r16(PTR(stream, draw_stream_parts) + 2 * (uint64_t)U32(call, draw_call_part));
       const uint32_t first = r32(PTR(buffer, draw_buffer_ranges) + 8 * (uint64_t)range);

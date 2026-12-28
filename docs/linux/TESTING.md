@@ -225,11 +225,12 @@ What each test checks:
   native ones: a save's text, members by name, printed texts, and keys taken and let go by four threads. The answers
   and the counts have to be the same. It runs again with `RS_NATIVE_JSON=check`. `JSON_PROFILE=` a profile's file (a copy
   of a save, `<id>_PRFLDB`) adds that. It prints the time of each side.
-- **The Mac game's busiest functions, native on arm64**: `make -C linux busy-check IMAGE=… BUSY_ANSWERS=FOLDER`, part of
+- **The Mac game's busiest functions, native**: `make -C linux busy-check IMAGE=… BUSY_ANSWERS=FOLDER`, part of
   `make -C linux check`. On x86-64 the game's own machine code and the native functions get the same made-up cases, NaNs
   and infinities among them, and have to give the same bits. The folder keeps the game's answers. On arm64, with that
   folder, the native functions are held to them, so far under qemu-user. What the native ones leave to the game's own
   function wants the translation, and is left out there. Neither says anything of the order of memory between threads.
+  `BUSY_TIME=1` prints each function's time on x86-64, native and the game's own, with no odd numbers among its cases.
 
   | Test (`linux/test`) | What it makes up | Checks on x86-64 | for arm64 |
   |---|---|---|---|
@@ -1562,7 +1563,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_NATIVE_JSON=0`, `=check` | the game's JSON read by its own code, or by both and compared: what differs is logged and counted (`native JSON: ... different`), with counts after each save of the profile. In `check` the pauses are longer than either way's. Learn & Play's is `LP_NATIVE_JSON` |
 | `RS_NATIVE_CRYPTO=0`, `=check` | on x86-64, the Mac game's AES and its check of a song's signature by its own code; `check` makes the signature's check twice and logs whether the answers agree |
-| `RS_NATIVE_SCENE=0`, `=check` | on arm64, the Mac game's walks through its scene by its own code, translated, or by both and compared: what differs is logged and counted (`... calls compared, ... different`; [Design](DESIGN.md#libraries)) |
+| `RS_NATIVE_SCENE=0`, `=check` | the Mac game's walks through its scene by its own code (on arm64 its translation), or by both and compared: what differs is logged and counted (`... calls compared, ... different`; [Design](DESIGN.md#libraries)) |
 | `RS_NATIVE_DRAWING=0`, `=check` | the same for its drawing; `check` compares the stages' textures and states alone |
 | `RS_NATIVE_EFFECTS=0`, `=check` | the same for the sound engine's effects |
 | `RS_NATIVE_LOOPS=0`, `=check` | the same for the note detection's spectra and the longest loops |

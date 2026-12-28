@@ -1786,14 +1786,14 @@ ak_fftr                    0x100a66410  sysv      void(void *plan, const float *
 ak_fftri                   0x100a66512  sysv      void(void *plan, const void *spectrum, float *time)  # kiss_fftri
 # --- Wwise's Kiss FFT, natively: end
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
-mesh_streams_set           unsupported  not looked for: the native drawing is Learn & Play's
-properties_set             unsupported  not looked for: the native drawing is Learn & Play's
+mesh_streams_set           unsupported  draw_streams_set is it (0x10111b410)
+properties_set             unsupported  draw_states_set is it (0x10110c540)
 state_group_set            unsupported  not looked for: the native drawing is Learn & Play's
 pass_textures_set          unsupported  not looked for: the native drawing is Learn & Play's
 pass_programs_set          unsupported  not looked for: the native drawing is Learn & Play's
-constants_set              unsupported  not looked for: the native drawing is Learn & Play's
-constants_send             unsupported  not looked for: the native drawing is Learn & Play's
-batch_draw                 unsupported  not looked for: the native drawing is Learn & Play's
+constants_set              unsupported  draw_constants_set is it (0x10111cb50)
+constants_send             unsupported  in line in draw_constants_set and draw_constant_set
+batch_draw                 unsupported  draw_meshes is it (0x10111a250)
 layout_stride_of           unsupported  not looked for: the native drawing is Learn & Play's
 shader_states_set          unsupported  not looked for: the native drawing is Learn & Play's
 shader_pass_first          unsupported  not looked for: the native drawing is Learn & Play's
@@ -1807,7 +1807,7 @@ pass_states_back           unsupported  not looked for: the native drawing is Le
 lights_set                 unsupported  not looked for: the native drawing is Learn & Play's
 fog_states_set             unsupported  not looked for: the native drawing is Learn & Play's
 mesh_modifiers_ready       unsupported  not looked for: the native drawing is Learn & Play's
-mesh_shader_of             unsupported  not looked for: the native drawing is Learn & Play's
+mesh_shader_of             unsupported  draw_mesh_streams_make is it (0x10110b1f0)
 engine_says                unsupported  not looked for: the native drawing is Learn & Play's
 said_no_streams            unsupported  not looked for: the native drawing is Learn & Play's
 renderer                   unsupported  not looked for: the native drawing is Learn & Play's
@@ -1828,22 +1828,22 @@ object_kinds               unsupported  not looked for: the native drawing is Le
 object_of                  unsupported  not looked for: the native drawing is Learn & Play's
 extra_floats_table         unsupported  not looked for: the native drawing is Learn & Play's
 extra_colour_table         unsupported  not looked for: the native drawing is Learn & Play's
-vertex_constant_set        unsupported  not looked for: the native drawing is Learn & Play's
-pixel_constant_set         unsupported  not looked for: the native drawing is Learn & Play's
+vertex_constant_set        unsupported  draw_constant_set is it (0x1010fe770)
+pixel_constant_set         unsupported  draw_constant_set is it (0x1010fe770)
 vertex_shader_handle_of    unsupported  not looked for: the native drawing is Learn & Play's
 pixel_shader_handle_of     unsupported  not looked for: the native drawing is Learn & Play's
 d3dx_multiply              unsupported  not looked for: the native drawing is Learn & Play's
 d3dx_inverse               unsupported  not looked for: the native drawing is Learn & Play's
 # --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
-sound_limiter              unsupported  not looked for: the native limiter is Learn & Play's
-sound_limiter_each         unsupported  not looked for: the native limiter is Learn & Play's
-sound_delay_swept          unsupported  not looked for: the native delay is Learn & Play's
-sound_shaper               unsupported  not looked for: the native shaper is Learn & Play's (level_shaper is the Mac's)
+sound_limiter              unsupported  peak_limiter_linked is it
+sound_limiter_each         unsupported  peak_limiter_follower is it
+sound_delay_swept          unsupported  flanger_delay is it
+sound_shaper               unsupported  level_shaper is it
 # --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
 # --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
 delay_swap                 unsupported  not looked for: the native reverbs are Learn & Play's
-mix_ramp                   unsupported  not looked for: the native reverbs are Learn & Play's
+mix_ramp                   unsupported  in line in mix_stereo_ramp
 # --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
 detection_angle            unsupported  not looked for: the native sums are Learn & Play's
@@ -1898,7 +1898,7 @@ box_with_point             unsupported  not looked for: the native searches are 
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
 node_gathered              unsupported  not looked for: the native scene is Learn & Play's
-node_draw                  unsupported  not looked for: the native scene is Learn & Play's
+node_draw                  unsupported  node_drawn is it (0x100e88d20)
 node_draw_sorted           unsupported  not looked for: the native scene is Learn & Play's
 scene_entries_visit        unsupported  not looked for: the native scene is Learn & Play's
 object_property            unsupported  not looked for: the native scene is Learn & Play's
@@ -1909,24 +1909,24 @@ object_state               unsupported  not looked for: the native scene is Lear
 node_find                  unsupported  not looked for: the native scene is Learn & Play's
 object_find                unsupported  not looked for: the native scene is Learn & Play's
 state_defaults             unsupported  not looked for: the native scene is Learn & Play's
-list_put                   unsupported  not looked for: the native scene is Learn & Play's
+list_put                   unsupported  in line in object_find
 state_vtable               unsupported  not looked for: the native scene is Learn & Play's
 refobject_vtable           unsupported  not looked for: the native scene is Learn & Play's
 refobjects                 unsupported  not looked for: the native scene is Learn & Play's
 frustum_planes             unsupported  not looked for: the native scene is Learn & Play's
-bone_matrix                unsupported  not looked for: the native scene is Learn & Play's
+bone_matrix                unsupported  in line in skin_bones_set
 skin_bones_set             unsupported  not looked for: the native scene is Learn & Play's
-mesh_primitive_count       unsupported  not looked for: the native scene is Learn & Play's
+mesh_primitive_count       unsupported  in line in skin_bones_set, but for its last step (mesh_primitives_in)
 shapes_mix                 unsupported  not looked for: the native scene is Learn & Play's
 mesh_draw_now              unsupported  not looked for: the native scene is Learn & Play's
 mesh_hand_over             unsupported  not looked for: the native scene is Learn & Play's
 scene_entry_new            unsupported  not looked for: the native scene is Learn & Play's
 scene_node_new             unsupported  not looked for: the native scene is Learn & Play's
-scene_list_grow            unsupported  not looked for: the native scene is Learn & Play's
+scene_list_grow            unsupported  in line in sphere_followed
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
-mesh_textures_find         unsupported  not looked for: the native drawing is Learn & Play's
-mesh_textures_find_plain   unsupported  not looked for: the native drawing is Learn & Play's
+mesh_textures_find         unsupported  draw_stages_textures is it (0x1011043b0)
+mesh_textures_find_plain   unsupported  draw_stages_textures_alone is it (0x10112ec60)
 mesh_drawn                 unsupported  not looked for: the native drawing is Learn & Play's
 batch_of_one               unsupported  not looked for: the native drawing is Learn & Play's
 mesh_place_set             unsupported  not looked for: the native drawing is Learn & Play's

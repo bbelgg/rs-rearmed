@@ -1,6 +1,6 @@
 # Override module `scene`: the Mac game's walks through its scene (overrides/src/scene_glue.c), the counterpart of the
-# scene's lines of win32.list. On arm64 Linux, where the game is translated. `wrap`: the translation stays beside the
-# native function, for RS_NATIVE_SCENE=0 and =check and for what the native one leaves to it.
+# scene's lines of win32.list. On Linux. `wrap`: the game's own stays beside the native function (on arm64 its
+# translation), for RS_NATIVE_SCENE=0 and =check and for what the native one leaves to it.
 object_animate wrap
 object_property wrap
 object_place wrap

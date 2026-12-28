@@ -47,8 +47,8 @@ MACDIR = $(OUT)/mac-game
 # (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. What the others stand in for is not in the translation, so
 # there is no switch for it as the game runs: `make -C linux mac MAC_MODULES="zlib crypto online audio mods hooks"`
 # leaves the others to the translation, whose build reads modules.txt.
-# (`scene`, `drawing`, `effects` and `loops`, the game's busiest functions, overrides/src/busy.h: each once its list is
-# there, linux/Makefile's BUSY_HERE)
+# (and the game's busiest functions, overrides/src/busy.h: each module once its list is there, linux/Makefile's
+# BUSY_HERE)
 MAC_MODULES = $(strip zlib lua png jpeg efd efd_qi crypto vorbis kissfft online dsp audio text archive json \
     $(BUSY_HERE) mods hooks)
 EFD_OBJ = $(EFD_SRC:%=$(OUT)/native/game_%.o)

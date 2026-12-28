@@ -1,5 +1,5 @@
-# Override module `effects`: the busiest sums of the Mac game's sound engine (overrides/src/effects_glue.c). Linux's on
-# arm64 alone so far. `wrap`: the game's own stays beside each, for RS_NATIVE_EFFECTS=0.
+# Override module `effects`: the busiest sums of the Mac game's sound engine (overrides/src/effects_glue.c),
+# on Linux so far. `wrap`: the game's own stays beside each, for RS_NATIVE_EFFECTS=0.
 expander_gain wrap
 parametric_eq_biquad wrap
 roomverb_fdn wrap

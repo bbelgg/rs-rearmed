@@ -56,7 +56,12 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_conv.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
     $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(VORBIS_OBJ) $(KISSFFT_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o \
-    $(LUA_OBJ) $(TEXT_OBJ) $(ARCHIVE_OBJ) $(JSON_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(LUA_OBJ) $(TEXT_OBJ) $(ARCHIVE_OBJ) $(JSON_OBJ) $(BUSY:%=$(OUT)/native/%_glue.o) \
+    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+# The game's busiest functions (overrides/src/busy.h): override modules of their own, each native function in front of
+# the game's own (RS_NATIVE_SCENE, _DRAWING, _EFFECTS, _LOOPS).
+# mac/mac.mk has them for arm64.
+BUSY = scene drawing effects loops
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -149,7 +154,8 @@ $(OUT)/target/overrides_crypto.inc: $(TARGET)/names/overrides/crypto.list Makefi
 # looked for in all archives (RS_NATIVE_ARCHIVES)
 TEXT_OBJ = $(OUT)/native/text_glue.o
 ARCHIVE_OBJ = $(OUT)/native/archive_glue.o
-$(OUT)/target/overrides_text.inc $(OUT)/target/overrides_archive.inc: $(OUT)/target/overrides_%.inc: $(TARGET)/names/overrides/%.list
+$(OUT)/target/overrides_text.inc $(OUT)/target/overrides_archive.inc $(BUSY:%=$(OUT)/target/overrides_%.inc): \
+    $(OUT)/target/overrides_%.inc: $(TARGET)/names/overrides/%.list
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
 $(TEXT_OBJ) $(ARCHIVE_OBJ): $(OUT)/native/%.o: $(OVERRIDES)/src/%.c $(OVERRIDES)/src/utf8_text.h $(OUT)/target/rc_target_names.h
@@ -281,7 +287,7 @@ $(OUT)/native/mods.o $(OUT)/native/native_common.o: $(OUT)/native/%.o: src/%.c s
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
     $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc \
-    $(OUT)/target/overrides_text.inc $(OUT)/target/overrides_archive.inc \
+    $(OUT)/target/overrides_text.inc $(OUT)/target/overrides_archive.inc $(BUSY:%=$(OUT)/target/overrides_%.inc) \
     $(OUT)/target/overrides_vorbis.inc $(OUT)/target/overrides_kissfft.inc $(OUT)/target/mids.inc $(OUT)/target/edits.inc
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -731,23 +737,24 @@ $(OUT)/json_test: $(OUT)/test/json_test.o $(filter-out $(OUT)/src/main.o,$(OBJ))
 	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
 	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
-# The Mac game's busiest functions run natively where its code is translated (arm64: mac/mac.mk has the modules in its
-# program), each module there once its list is: `make -C linux busy-check IMAGE=... BUSY_ANSWERS=FOLDER`. On x86-64
+# The Mac game's busiest functions run natively: `make -C linux busy-check IMAGE=... BUSY_ANSWERS=FOLDER`. On x86-64
 # each test calls the game's own machine code and the native function, and keeps the game's answers in the folder; on
 # arm64 the native one is held to those.
-BUSY = scene drawing effects loops
 BUSY_HERE = $(strip $(foreach m,$(BUSY),$(if $(wildcard $(TARGET)/names/overrides/$m.list),$m)))
 BUSY_ANSWERS ?= $(OUT)/busy-answers
-$(BUSY:%=$(OUT)/native/%_glue.o): $(OUT)/native/%_glue.o: $(OVERRIDES)/src/%_glue.c $(OVERRIDES)/src/busy.h \
-    $(OUT)/target/rc_target_names.h
+# (on x86-64 they stand in for what clang made of the same sums at -O3, four side by side where it could: gcc does that
+# at -O3, and once no sum has to set the processor's flags. The answers stay the same to the bit: the tests)
+BUSY_FAST = $(if $(filter x86_64,$(ARCH)),-O3 -fno-trapping-math -fno-math-errno)
+$(BUSY:%=$(OUT)/native/%_glue.o): $(OUT)/native/%_glue.o: $(OVERRIDES)/src/%_glue.c \
+    $(wildcard $(OVERRIDES)/src/busy*.h) $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CC) $(NATIVE_CFLAGS) -Wno-unused-variable -ffp-contract=off -c -o $@ $<
-$(BUSY:%=$(OUT)/test/%_test.o): $(OUT)/test/%_test.o: test/%_test.c test/busy_test.h $(OVERRIDES)/src/busy.h \
-    $(OUT)/target/rc_target_names.h
+	$(CC) $(NATIVE_CFLAGS) $(BUSY_FAST) -Wno-unused-variable -ffp-contract=off -c -o $@ $<
+$(BUSY:%=$(OUT)/test/%_test.o): $(OUT)/test/%_test.o: test/%_test.c $(wildcard test/busy_*.h) \
+    $(wildcard $(OVERRIDES)/src/busy*.h) $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/test
 	$(CC) $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -Wno-unused-variable -ffp-contract=off -c -o $@ $<
 ifeq ($(ARCH),x86_64)
-$(BUSY:%=$(OUT)/%_test): $(OUT)/%_test: $(OUT)/test/%_test.o $(OUT)/native/%_glue.o \
+$(BUSY:%=$(OUT)/%_test): $(OUT)/%_test: $(OUT)/test/%_test.o \
     $(filter-out $(OUT)/src/main.o,$(OBJ)) $(NATIVE_OBJ) $(SHELL_OBJ) $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
 	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
 	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'

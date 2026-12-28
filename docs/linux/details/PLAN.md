@@ -385,11 +385,13 @@ To do before a release, and after it, with no promise of when:
     two look-ups by a text, which are newer. Not run in the game there, and not measured.
   - **Owed**: a player's session with `RS_NATIVE_JSON=check`, with Seven-String Guitar on.
   - **The Mac, iPhone and iPad** don't have it ([the Mac's plan](../../mac/details/PLAN.md#next-work)).
-- **The Mac game's busiest functions natively on arm64** (not released): 51 of them, in the modules `scene`, `drawing`,
-  `effects` and `loops` ([DESIGN.md](../DESIGN.md#libraries)). They passed their tests on x86-64 against the game's own
-  code, and for arm64 under qemu-user.
-  - **Owed**: the whole translation with them, a song on an arm64 PC with each switch at `check`, then at `0` against
-    none for the time a frame, the sound engine and the note detection take. What gains nothing goes out again.
+- **The Mac game's busiest functions natively** (not released): 51 of them, on x86-64 and arm64
+  ([DESIGN.md](../DESIGN.md#libraries)). They passed their tests on x86-64 against the game's own code, and a song
+  played with every switch at `check` had no difference. For arm64 they passed them under qemu-user.
+  - **Owed**: the counterparts of the others that are native in Learn & Play, whether they gain time or not: the two
+    games are to be as alike as they can be.
+  - **Owed on arm64**: the whole translation with all of them, and a song on an arm64 PC with each switch at `check`,
+    then at `0` against none for the time a frame, the sound engine and the note detection take.
   - **Not shown**: the order of memory between threads. It was read, and an emulator can't show it.
   - **The Mac, iPhone and iPad** don't have them ([the Mac's plan](../../mac/details/PLAN.md#next-work)).
 - **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21.

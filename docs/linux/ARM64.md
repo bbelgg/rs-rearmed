@@ -84,9 +84,9 @@ How it is made:
   linked natively and left out of the translation ([Libraries](#libraries)). The game's own JSON functions stay
   translated beside the native ones, which call them for what they don't know. The edits and mid points are written into
   the translation.
-  - The game's busiest functions are native too, on arm64 alone (not released): 51 of them in the modules `scene`,
-    `drawing`, `effects` and `loops` ([Design](DESIGN.md#libraries)). Their translation stays beside them. They have
-    passed their tests under qemu-user. No program with them has been built or run yet.
+  - The game's busiest functions are native too (not released): 51 of them, the same ones as on x86-64
+    ([Design](DESIGN.md#libraries)). Their translation stays beside them. They have passed their tests under qemu-user.
+    No program with all of them has been built or run yet.
 - **The videos** are played natively, by the same library as on x86-64 (not released; [Video](#video-bink)). In 1.24.0
   the game's own Bink library plays them, translated beside the game. That was checked on the M1.
 

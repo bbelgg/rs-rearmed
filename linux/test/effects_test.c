@@ -59,7 +59,7 @@ static void begin(int t) {
   odd_one_in = 0;
   room(64);  // (a place of 0 is no pointer)
   static const int often[] = {0, 0, 0, 0, 2000, 300, 40, 6};
-  odd_one_in = often[busy_rnd(8)], odd_sound = (int)busy_rnd(2);
+  odd_one_in = busy_timing ? 0 : often[busy_rnd(8)], odd_sound = (int)busy_rnd(2);
 }
 static void turn(uint8_t *m, int into) {
   for (int i = 0; i < pointers_n; i++) {
@@ -293,7 +293,7 @@ static void network_of_sixteen(int t) {
     PUT(s + 0x30, uint64_t, 0);
   }
   for (int k = 0; k < 4; k++) {
-    const uint32_t size = 1 + busy_rnd(60);
+    const uint32_t size = 1 + busy_rnd(busy_timing ? 500 : 60);  // (a song's are some hundreds long)
     const size_t p = floats(4 * size);
     for (int l = 0; l < 4; l++) pointer(s + 0x98 + 32 * k + 8 * l, p + 16 * busy_rnd(size) + 4 * l);
     pointer(s + 0x118 + 8 * k, p), pointer(s + 0x138 + 8 * k, p + 16 * busy_rnd(size));

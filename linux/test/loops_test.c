@@ -28,7 +28,7 @@ static float some(int odd) {
   static const uint32_t those[] = {0x7fc00001, 0xffc12345, 0x7f800000, 0xff800000, 0x7f800001, 0xff812345,
                                    0,          0x80000000, 1,          0x80000001, 0x7f7fffff, 0x7effffff};
   union { uint32_t u; float f; } v;
-  if (odd && !busy_rnd((uint64_t)odd)) return v.u = those[busy_rnd(12)], v.f;
+  if (odd && !busy_timing && !busy_rnd((uint64_t)odd)) return v.u = those[busy_rnd(12)], v.f;
   // (one busy_rnd a statement, here and below: which of two in one comes first is the compiler's choice)
   const float a = (float)busy_rnd(1 << 24) / (1 << 23) - 1;
   return busy_rnd(8) ? a : a * 100.0f;

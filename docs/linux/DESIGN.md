@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>204 overrides, 189 hook points,<br>and those in use of<br>191 mid points and<br>161 longer edits"]
+      stubs["Patch stubs, past the image<br>255 overrides, 189 hook points,<br>and those in use of<br>191 mid points and<br>161 longer edits"]
     end
     bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
@@ -217,7 +217,7 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, JSON 14, the strings 2, the archives 3, libpng 26, libjpeg 10, Lua 106, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, JSON 14, the strings 2, the archives 3, libpng 26, libjpeg 10, Lua 106, the busiest functions 51, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 189 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 161 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
@@ -338,7 +338,7 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`. The
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
 | `bink-imports.tsv` | for `RS_NATIVE_BINK=0`, the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables, and the moved starts of `sng_verify` and the JSON's functions (395: 189 hook points, 15 moved starts, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables, and the moved starts of `sng_verify`, the JSON's and the busiest functions (446: 189 hook points, 66 moved starts, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (161): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
@@ -359,7 +359,7 @@ The classes of `darwin-imports.tsv`:
 which follows a switch's table, with the target's edits and mid points in. That is needed because the bytes at a site
 can't tell whether a branch lands inside the covered bytes.
 
-Of the 395 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
+Of the 446 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
 `seven_pubgb`, `seven_tu_ret`, `seven_al1`). They are mid points, and get a breakpoint. A hook point or a moved start
 marked so would stop the build (`gen_mids.py`), as the program has no other way to write one. And a jump can be
 written at all 161 longer edits.
@@ -416,7 +416,8 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
   within reach of a 32-bit displacement both ways.
   - An **override** (`rc_ov.h`) takes the function's place. The stub puts the CPU's registers into an `rc_ctx`, whose
     layout a static assertion holds to the stub's offsets. It calls the native function, and returns `rax`, `rdx`,
-    `xmm0` and `xmm1` to the game's caller. None of the function's instructions run.
+    `xmm0` and `xmm1` to the game's caller. None of the function's instructions run. For the busiest functions the
+    stub saves only the registers they are given.
   - A **hook point** (`rc_hook.h`) makes the same context, and calls the runtime's own `rc_hook_call`. Its `orig` runs
     the function from the context: the argument registers loaded, eight words of stack arguments copied, the
     instructions the jump covered moved behind the stubs, then a jump to the rest.
@@ -947,22 +948,26 @@ that reads them. These of the game's functions now read the same values in place
   ([recompiler](../recompiler/README.md#the-64-bit-front-end-mac)).
 - `RS_NATIVE_JSON=0` turns them off. `RS_NATIVE_JSON=check` runs both and logs any difference.
 
-**The Mac game's busiest functions, on arm64 alone** (not released; `tools/ws7/recomp/overrides/src/busy.h` and the
-modules `scene`, `drawing`, `effects` and `loops`). x86-64 runs the game's own code as it is. On arm64 that code is
-translated, and nearly every read and write has a fence, for x86's order of memory. 51 functions that take much of the
-time in the profiles from an x86-64 PC are native there, each written from the game's own instructions.
+**The Mac game's busiest functions** (not released; `tools/ws7/recomp/overrides/src/busy.h` and the modules named
+below). 51 functions are native, each written from the game's own instructions: those that take much of the time in the
+profiles from an x86-64 PC. On arm64 they stand in for translated code, where nearly every read and write has a fence,
+for x86's order of memory. On x86-64 they stand in for the game's own machine code: not to be faster there, but so that
+both games, on both kinds of processor, run the same parts as code that can be read and changed.
 
 - They give the game's bits: the same sums in single precision, in its order, each rounded by itself. Where a sum is no
   number, it is made again by x86's rule for which NaN is kept.
 - A fence stands at each function's edges and around each call of the game's code. To another thread each stretch
   between two fences is one step. That is enough for code that waits for no other thread and tells none anything by
   plain memory. Each function was read for that. No test shows it.
-- The translation of each stays beside it. `RS_NATIVE_SCENE`, `_DRAWING`, `_EFFECTS` or `_LOOPS=0` runs it, and
-  `=check` runs both and logs any difference.
+- The game's own function stays beside each: on arm64 its translation, on x86-64 its code, entered past the jump
+  written at its start (`rsl_install_busy` in `linux/src/patch.c`). A switch for each group runs it (`=0`), and on
+  x86-64 then no jump is written. `=check` runs both and logs any difference. The switches are `RS_NATIVE_SCENE`,
+  `_DRAWING`, `_EFFECTS` and `_LOOPS` ([Testing](TESTING.md#diagnostics)).
 - Each module has a test that holds it to the game's own machine code on x86-64, and to the answers of that under
-  qemu-user ([Testing](TESTING.md)). No program with them has run a game yet, and no time on arm64 is measured.
-- Learn & Play's counterparts are other code, for another compiler's game
-  ([Windows design](../windows/DESIGN.md#libraries)).
+  qemu-user ([Testing](TESTING.md)). On x86-64 a song was played with all of them at `check`, with no difference. On
+  arm64 no program with them has run a game yet, and no time is measured.
+- Learn & Play's counterparts are other code, for another compiler's game ([Windows
+  design](../windows/DESIGN.md#libraries)).
 
 *The walks through the scene* (`scene_glue.c`), 14 functions: what animates an object, its place, the spheres around
 things, the update of nodes and meshes, a mesh's modifiers, and the list of what is there to draw.
@@ -975,7 +980,7 @@ things, the update of nodes and meshes, a mesh's modifiers, and the list of what
 delay network, reflections and all-pass, two limiters, a network of sixteen delay lines, the flanger, a mix with a
 ramp, a curve on the level, small filters and delays, and the convolution reverb's sum of products. On the x86-64 PC
 they were about 61% of the sound engine's thread. The translation asks after every sum whether it is a NaN. A native
-one asks a step's last results.
+one asks a step's last results, on either processor.
 
 *The note detection's spectra and the longest loops* (`loops_glue.c`), 10 functions:
 
@@ -992,7 +997,7 @@ one asks a step's last results.
   which Learn & Play's has, would give other bits. On the x86-64 PC it takes a quarter of the time of the game's own
   code (4,096 points: 20 us and 79 us).
 - An answer that has come, a thing not made yet and a sphere that has changed go to the game's own function.
-- The copy of the ring of samples (0x100233db0) stays translated. Its places are what one thread tells another, and
+- The copy of the ring of samples (0x100233db0) stays the game's own. Its places are what one thread tells another, and
   fences at a function's edges are not shown to be enough there.
 
 *The drawing* (`drawing_glue.c`), nine functions. For each mesh of each frame the engine goes through them between its
@@ -1010,7 +1015,7 @@ calls of OpenGL:
 
 - GL and Cg are called with the same arguments in the same order, through the image's import slots. So a mod or another
   renderer that stands there sees the same calls. The driver's part of the time stays what it was.
-- What is rare goes to the game's own function, whose translation is kept beside: a constant that isn't looked up yet, a
+- What is rare goes to the game's own function, kept beside: a constant that isn't looked up yet, a
   light's or an effect's texture, a texture that isn't GL's yet.
 - The references to a stage and to a mesh's streams are counted by atomic steps, as in the game.
 - `RS_NATIVE_DRAWING=check` compares the stages' textures and states alone, which can be found twice. The rest would

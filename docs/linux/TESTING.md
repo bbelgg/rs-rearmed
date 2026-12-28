@@ -659,6 +659,7 @@ player's folder out of it:
 | `LP_STEAM_PROCESS=NAME` | the process that counts as Steam running |
 | `RS_GAME_PROCESS=NAME` | the process that counts as the game running: a setup refuses while one runs, in any home |
 | `RS_DLC_FETCH=0` | the account's DLC not asked of Steam |
+| `RS_DLC_BATCH=1` | the DLC asked for one after another, as before, not 20 to a line |
 | `setup --game DIR`, `--no-download`, `--no-dlc` | a game folder from elsewhere; nothing asked of Steam; the game without its DLC |
 | `RS_NATIVE_SEED=0` | a start copies nothing of Steam's saves into `steam/`, for a prepared one |
 

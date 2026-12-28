@@ -456,11 +456,17 @@ def pipe_command(pipe, words):
 
 
 def steam_command(steam, *words):
-    """A console command for the Steam that is running, which runs it as its console would: written into its pipe
-    (steam_pipe), as Steam's own program would hand it on. Each start of that program shows a window ("Starting
-    Steam...") that takes the focus, once for each DLC; so the program only where no Steam reads the pipe (it ends
-    at once when Steam runs). The log says which way the first went, and each time that changes."""
-    words = ["+" + words[0]] + list(words[1:])
+    """A console command for the Steam that is running (steam_commands)."""
+    return steam_commands(steam, [words])
+
+
+def steam_commands(steam, commands):
+    """Console commands, each a list of words, for the Steam that is running, which runs them as its console would:
+    written into its pipe (steam_pipe) in one line, as Steam's own program would hand them on. Each start of that
+    program shows a window ("Starting Steam...") that takes the focus; so the program only where no Steam reads the
+    pipe (it ends at once when Steam runs). Steam brings its own window to the front for each line, so the DLC go
+    several to a line (gamefiles.DlcFetch). The log says which way the first went, and each time that changes."""
+    words = [w for c in commands for w in ["+" + c[0]] + list(c[1:])]
     pipe = steam_pipe(steam)
     if pipe_command(pipe, words):
         route("[steam] Steam's console commands go through its pipe (%s)." % tilde(pipe))
@@ -547,7 +553,7 @@ GUIDE = {
                     "Nothing to do here: leave Steam open. Steam's own window doesn't show this download, only the "
                     "progress here does. If it is stopped, the next setup continues from where it was."),
     "downloading-dlc": ("Steam is downloading your DLC",
-                        "Nothing to do here: leave Steam open. Its window can come to the front as each DLC starts, "
+                        "Nothing to do here: leave Steam open. Its window can come to the front now and then, "
                         "which is normal. It doesn't show this download: only the progress here does."),
     "download-stalled": ("The download has stopped moving",
                          "Nothing has arrived for a while. Check that this computer is on the internet, and that "
@@ -587,6 +593,7 @@ def the_tools():
     gamefiles.steam_running = steam_running
     gamefiles.steam_open = steam_open
     gamefiles.steam_command = steam_command
+    gamefiles.steam_commands = steam_commands
     gamefiles.running = game_running
     gamefiles.PROCESS["mac"] = PROGRAM
     gamefiles.GAME_MAC = GAME_NAME

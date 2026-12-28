@@ -62,3 +62,5 @@ empties this file. -->
   you. This version itself you still download from its page: the first update it can make is the one after it.
 - **The Mac game's videos on the Mac look as they were made.** The picture drifted as a video went on, and half a second
   of the sound near its start was missing.
+- **Linux: Steam's window comes up far less often while your DLC downloads.** It came to the front for each DLC. Now
+  Steam is asked for 20 at a time, and its window comes up once for each 20. The downloads run side by side too.

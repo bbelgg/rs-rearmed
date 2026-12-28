@@ -332,7 +332,7 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   sound server or display reached over the network (`PULSE_SERVER=tcp:…`, `ssh -X`) doesn't work. The usual local ones
   do.
 - **Learn & Play**:
-  - During setup, Steam's window comes to the front once for each DLC.
+  - During setup, Steam's window comes to the front now and then: once for every 20 DLC.
   - It hasn't been tried on a Steam Deck.
 - **arm64 (beta)**:
   - The only arm64 PCs tried are an M1 MacBook Air (both games) and a Raspberry Pi 5 (Learn & Play).

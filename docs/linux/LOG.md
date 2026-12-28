@@ -1772,3 +1772,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - It showed that Escape, held on the settings page, went on to pause the song. A held key is now whose its first press
     was, until it is let go (`mod_keys.c`, every edition). Shown by `test_mod_api`; not run in a game since.
   - Not tried: a real Control+O, the page's row in the game's menu, three or four players, a guitar, Learn & Play.
+- **2026-12-28, the DLC downloads with Steam's window in front far less often** (not released). Steam brings its window
+  to the front for each command line it is handed, started with `-silent` or not, and the setup handed it one or two for
+  each DLC: 310 for the 219 of one account.
+  - **Looked at on a hidden screen** (Xvfb with openbox) with a signed-in Steam on the Bazzite PC: the window is in
+    front 0.1 seconds after the line. A line with four `+download_depot` brings it up once, and Steam runs all four at
+    the same time. A failure's line has no depot's number.
+  - **So the DLC go 20 to a line** (`gamefiles.DlcFetch`, `rs_install.steam_commands`). The installer's own code asked
+    that Steam for eight depots: two lines, six downloaded and two without a depot, in four seconds. The account had no
+    DLC of the game there, so those were free ones (Steam's own runtimes). A whole setup with an account's DLC is owed.

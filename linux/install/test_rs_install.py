@@ -266,6 +266,23 @@ class Processes(Base):
         self.assertEqual(ran, [])  # (its program not run: no window)
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_the_dlc_of_a_batch_go_in_one_line(self):
+        """Into the pipe, or to Steam's program run once, where no Steam reads one."""
+        steam, pipe, ran = self.steam_with_pipe()
+        two = [("download_depot", "221680", "1"), ("download_depot", "2", "2")]
+        gamefiles = self.tools()
+        self.assertIs(gamefiles.steam_commands, rs_install.steam_commands)
+        fetch = gamefiles.DlcFetch(steam, os.path.join(self.tmp, "f.json"), None, None, gate=object())
+        reader = os.open(pipe, os.O_RDONLY | os.O_NONBLOCK)
+        fetch.send_many([(221680, 1), (2, 2)])
+        self.assertEqual(os.read(reader, 4096),
+                         b"'steam' '+download_depot' '221680' '1' '+download_depot' '2' '2'\n")
+        os.close(reader)
+        self.assertEqual(ran, [])
+        self.assertTrue(rs_install.steam_commands(steam, two))
+        self.assertEqual(ran, [["steam", "+download_depot", "221680", "1", "+download_depot", "2", "2"]])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
     def test_without_a_steam_reading_the_pipe_its_program_hands_it_on(self):
         steam, pipe, ran = self.steam_with_pipe()
         self.assertTrue(rs_install.steam_command(steam, "download_depot", "221680", "221682"))

@@ -1376,7 +1376,13 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
 
   Then the setup makes, in order:
   1. the Mac game, and its image decrypted
-  2. the account's DLC, fetched one depot at a time. `RS_DLC_FETCH=0` skips them.
+  2. the account's DLC, 20 depots to a command line (`gamefiles.DlcFetch`; `RS_DLC_BATCH` sets how many).
+     `RS_DLC_FETCH=0` skips them.
+     - Steam brings its window to the front once for each line, however many commands it has. It runs them all at once.
+     - Its line about a failure doesn't say which DLC it means. So a batch counts only where every command is answered,
+       and what failed has no depot. All else is asked for again, one DLC at a time.
+     - A batch in which Steam says nothing for 30 seconds, or writes nothing for ten minutes, is given up. What is left
+       then goes one at a time too.
   3. the copy in `<home>/game`, with its manifest (`gamefiles.py`, [Mac design](../mac/DESIGN.md#installer-and-build))
   4. the archives' key, from the image
   5. the title logo and the menu overlay

@@ -138,7 +138,8 @@ as root, it says so and stops.
    started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops. A copy of the game's own video
    library (`libBink2Macx64.dylib`) goes beside it. It plays the videos of the lessons and the calibration.
 3. **Downloading your DLC.** Steam for Linux doesn't install the Mac game, so nothing installs its DLC. The setup has
-   Steam fetch each DLC your account owns, one after another, each a download of its own ("12 of 187").
+   Steam fetch each DLC your account owns, each a download of its own, 20 at a time ("12 of 187"). Steam brings its
+   window to the front for each 20.
    - The list of what the account owns comes from its ownership ticket, where Steam wrote one. Else it comes from
      Steam's caches: the licenses in its package cache whose app info names the game as their parent.
    - A DLC that fails doesn't stop the setup. Refresh Game Files gets it later.
@@ -355,6 +356,7 @@ The AppImage takes the same commands: `./RS_Re-ARMed-<version>-x86_64.AppImage s
 | `RS_STEAM_DIR` | the folder of the Steam that runs; else of the one the copy was made with; else of the installed one used last (the system's, the Flatpak's or the snap's) | Steam's folder, and so which Steam. It is started by its own program. |
 | `RS_STEAM_EXE` | that Steam's own program (`steam`, `flatpak run com.valvesoftware.Steam`, the snap's `steam`) | a program that stands in for Steam, for a test. It is started and handed each command on its command line, not through Steam's pipe. |
 | `RS_DLC_FETCH` | on | `0`: no DLC asked of Steam |
+| `RS_DLC_BATCH` | 20 | how many DLC Steam is asked for at once, 1 to 100. `1`: one after another, with Steam's window in front for each |
 | `RS_ALLOW_ROOT` | off | `1`: run as root all the same, in a container whose root is you (rootless podman's) |
 | `RS_REARMED_BIN` | the AppImage's, else the clone's `build/linux/rs-rearmed` | the program to start |
 

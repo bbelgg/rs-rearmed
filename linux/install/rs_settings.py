@@ -287,7 +287,7 @@ LINUX_ONLY = (
            "With this on, PipeWire's minimum buffer is lowered to the game's while it runs, and restored when it "
            "ends. Other programs playing at the same time may use the smaller buffers too, for a little more "
            "processor time. If the minimum is already no larger than the game's buffer, nothing changes. If the "
-           "sound crackles or drops out, switch it off. Off: PipeWire's own minimum.",
+           "sound crackles or drops out, switch it off. On by default on a Steam Deck. Off: PipeWire's own minimum.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_WIFI_POWER_SAVE_OFF", "Wi-Fi power saving off while playing",
            "With power saving on, some Wi-Fi drivers hold a processor for milliseconds at a time while sending, and "
@@ -295,7 +295,7 @@ LINUX_ONLY = (
            "saving is off while the game runs and back on when it ends; if a run ends without that (power lost, "
            "session killed), the next start turns it back on. Needs steamos-manager, as on SteamOS (Steam's "
            "developer setting Enable Wi-Fi Power Management). Without it, or with power saving already off, nothing "
-           "changes. Off: as the system has it.",
+           "changes. On by default on a Steam Deck. Off: as the system has it.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_NOTE_TIMING", "Note timing",
            "Moves the notes and the lyrics against the music, in milliseconds, from -300 to 300. Above 0 they come "
@@ -669,6 +669,8 @@ def kind(option, lp=False):
     """An option's kind on this page (LP: on Learn & Play's, where a toggle can be a choice, LP_CHOICES)."""
     if lp and option.key in LP_CHOICES:
         return ("choice", LP_CHOICES[option.key])
+    if option.key in DECK_ON and steam_deck():
+        return toggle(True)
     return option.kind
 
 
@@ -693,6 +695,24 @@ def choices(option, value="", lp=False):
     if option.key in PI_CHOICES and raspberry_pi_graphics():
         return PI_CHOICES[option.key]
     return LINUX_CHOICES.get(option.key, option.kind[1])
+
+
+# On by default on a Steam Deck, in both games: SteamOS keeps PipeWire's buffers larger than the game's, and its Wi-Fi
+# driver's power saving makes the sound drop out. Each start does nothing where there is nothing to change
+# (rs_install.lower_quantum, wifi_awake).
+DECK_ON = ("RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF")
+
+
+def steam_deck(dmi="/sys/class/dmi/id"):
+    """Whether this computer is a Steam Deck, by its firmware: Valve's Jupiter (LCD) or Galileo (OLED)."""
+    vendor, product = ("".join(_lines(os.path.join(dmi, f))).strip() for f in ("sys_vendor", "product_name"))
+    return vendor == "Valve" and product in ("Jupiter", "Galileo")
+
+
+def machine_default(key):
+    """What an option that is set nowhere is on this computer, where that is another value than everywhere else, or
+    "": the starts' part of kind()."""
+    return "1" if key in DECK_ON and steam_deck() else ""
 
 
 def raspberry_pi_graphics(drm="/sys/class/drm"):
@@ -1053,6 +1073,10 @@ def start_environment(home, env):
             else:
                 env[key] = value
                 notes.append("[%s] %s=%s" % (name, key, value))
+    for key in DECK_ON:
+        if not env.get(key) and machine_default(key):
+            env[key] = machine_default(key)
+            notes.append("[options] %s=%s, the default on a Steam Deck" % (key, env[key]))
     return env, notes
 
 # --- Steady latency for USB audio: WirePlumber's rule -------------------------------------------------------------

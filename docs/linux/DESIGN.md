@@ -2225,7 +2225,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - Every heading of the page folds, as the Mac's Advanced does (not released). How the player left them is in
     `settings-page` in the home, for both games' pages. An option that is only for another one (`rs_settings.UNDER`)
     waits behind that one's arrow until it is on. A value that isn't valid is brought in sight, wherever it is.
-  - Three of Linux's own options reach outside the game's folders:
+  - Three of Linux's own options reach outside the game's folders. The first two are on by default on a
+    Steam Deck (`rs_settings.DECK_ON`, not released), which is known by its firmware's names, in both games:
     - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). At a start where PipeWire's
       `clock.min-quantum` is larger than the game's buffer, it sets it to the game's buffer, through PipeWire's
       settings metadata. A helper puts it back when the game ends, unless it was set again meanwhile. The helper

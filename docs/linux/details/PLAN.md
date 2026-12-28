@@ -481,11 +481,11 @@ To do before a release, and after it, with no promise of when:
     and 24.5, against 27.2 and 32.5.
   - Next: other interfaces, and a played session of songs. The installer's window suggests it while a USB audio device
     is plugged in.
-  - Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) is a switch for SteamOS's 256, off. The
-    window could suggest it where the minimum is above the game's buffer, now that a session of songs has played well
-    at 128 on the Deck. More sessions and other Decks first.
-  - Wi-Fi power saving off while playing (`RS_WIFI_POWER_SAVE_OFF`) is off too. The window could suggest it where
-    steamos-manager has power saving on. One Deck's Wi-Fi so far.
+  - Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) is a switch for SteamOS's 256. A
+    session of songs has played well at 128 on the Deck, so it is on by default there (not released), and off
+    elsewhere. Still to see: more sessions, and other Decks.
+  - Wi-Fi power saving off while playing (`RS_WIFI_POWER_SAVE_OFF`) is on by default on a Deck too (not released).
+    Tried with one Deck's Wi-Fi so far, the LCD model's.
   - With the cable, in the output's callback, the lean queue keeps a second slot of the cable's sound, as the cable is
     a clock of its own. To find out: whether it can be taken off without empty reads.
 - **The settings page's layout on the Mac** (the maintainer's to say). This page shows the switches tried for less

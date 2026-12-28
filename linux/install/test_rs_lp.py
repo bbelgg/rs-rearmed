@@ -30,6 +30,7 @@ sys.path.insert(0, HERE)
 import lp_driver  # noqa: E402
 import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
+import rs_settings  # noqa: E402
 import test_rs_install  # noqa: E402
 from test_rs_install import read, write  # noqa: E402
 
@@ -882,6 +883,19 @@ class Start(Base):
         self.assertEqual(seen, [(os.path.join(self.lp, "userdata", "game"), env),
                                 (os.path.join(self.home, "logs", rs_install.WIFI_MARK), env)])
         self.assertTrue(os.path.isdir(os.path.join(self.home, "logs")))
+
+    def test_pipewire_and_wifi_on_a_steam_deck(self):
+        """On there without a word of the player's; off where they switched it off."""
+        self.installed()
+        seen = []
+        with mock.patch.object(rs_install, "lower_quantum", lambda game, env, notes: seen.append(dict(env))), \
+                mock.patch.object(rs_install, "wifi_awake", lambda env, notes, mark: None), \
+                mock.patch.object(rs_settings, "steam_deck", return_value=True):
+            self.run_()
+            write(os.path.join(self.lp, "options.env"), "RS_AUDIO_MIN_QUANTUM=0\n")
+            self.run_()
+        self.assertEqual([(e["RS_AUDIO_MIN_QUANTUM"], e["RS_WIFI_POWER_SAVE_OFF"]) for e in seen],
+                         [("1", "1"), ("0", "1")])
 
     def test_a_relink_that_calls_for_a_build_says_to_install_again(self):
         """(the driver's exit 4: the kept archives were translated another way)"""

@@ -391,6 +391,17 @@ class Window(unittest.TestCase):
         self.assertTrue(page.controls["RS_HDR_WHITE"].is_visible())
         self.assertFalse(self.page().sections[rs_settings.PICTURE].get_expanded())
 
+    def test_a_steam_decks_two_are_on_until_switched_off(self):
+        keys = rs_settings.DECK_ON
+        with mock.patch.object(rs_settings, "steam_deck", return_value=True):
+            for game, home in (("mac", self.home), ("learnplay", self.lp)):
+                page = self.page(game)
+                self.assertTrue(all(page.controls[k].get_active() for k in keys))
+                self.assertEqual(page.shown_values(), {})
+                self.assertTrue(self.save(page, lambda p: [p.controls[k].set_active(False) for k in keys]))
+                self.assertEqual(rs_settings.read_options(home), {k: "0" for k in keys})
+                self.assertFalse(any(self.page(game).controls[k].get_active() for k in keys))
+
     def test_hdrs_two_values_wait_until_it_is_on(self):
         for game, home in (("mac", self.home), ("learnplay", self.lp)):
             page = self.page(game)

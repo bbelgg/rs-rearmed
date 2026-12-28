@@ -825,7 +825,7 @@ In the game, set the audio engine setting to 1 ([Audio latency](#audio-latency),
 | Lower guitar latency (`RS_AUDIO_INPUT_LEAN`) | On | no spare buffer of guitar input |
 | Steady latency for USB audio (`RS_AUDIO_USB_STEADY`) | On | with an audio interface or the Real Tone cable; it turns on the next one too |
 | Render sound when it is needed (trial) (`RS_AUDIO_ONE_CALLBACK`) | On | each block of sound made with the newest guitar input |
-| Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) | On | SteamOS keeps PipeWire's buffers at 256 frames or more; this lowers the minimum to the game's 128 while the game runs |
+| Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) | On, as it is by default on a Deck (not released) | SteamOS keeps PipeWire's buffers at 256 frames or more; this lowers the minimum to the game's 128 while the game runs |
 | Render scale (`RS_METAL_SCALE`) | 75% | less graphics work |
 | Sharper upscaling (`RS_METAL_UPSCALE`) | Off | |
 | Low-latency presentation (`RS_METAL_DRAWABLES`) | On (2) | |
@@ -838,18 +838,19 @@ playing. Then turn off Render sound when it is needed.
 
 In Game Mode, with the game added to Steam as a non-Steam game, the same settings hold. Two things differ:
 
-- **Turn Wi-Fi power management off.**
+- **Wi-Fi power management has to be off.**
   - With it on, as SteamOS has it, the LCD model's Wi-Fi driver (Realtek's, `rtw88`) holds a processor for up to 4 ms
     at a time while it sends. The game's sound threads, which have to run every 2.7 ms, wait for it.
   - Game Mode keeps the network busier than the desktop does. There, a thread like the game's sound threads was held
     up 16 times by more than 1 ms in 3 minutes, and the sound dropped out. With power management off, it was never
     held up by more than 0.35 ms, and the same song played without a glitch.
-  - To turn it off in Steam: Settings, System, Enable Developer Mode. Then Settings, Developer, and turn Enable Wi-Fi
-    Power Management off. SteamOS keeps that in NetworkManager's settings, so it holds after a restart.
-  - Or turn on **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) in Settings and switches, to have
-    it off only while the game runs. SteamOS keeps the setting, so a run that ends without switching it back on
-    (the battery ran out, the session was killed) would leave it off. The next start of the game switches it on again
-    and says so in its log ("left off by an earlier run").
+  - On a Steam Deck the game does it by default (not released): **Wi-Fi power saving off while playing**
+    (`RS_WIFI_POWER_SAVE_OFF`) in Settings and switches is on there. Power saving is then off while the game runs, and
+    on again after. SteamOS keeps the setting, so a run that ends without switching it back on (the battery ran out,
+    the session was killed) would leave it off. The next start of the game switches it on again and says so in its log
+    ("left off by an earlier run").
+  - To turn it off for good, in Steam: Settings, System, Enable Developer Mode. Then Settings, Developer, and turn
+    Enable Wi-Fi Power Management off. SteamOS keeps that in NetworkManager's settings, so it holds after a restart.
   - Not tried: the OLED model, whose Wi-Fi is another maker's.
 - **The performance overlay is Steam's.** Under gamescope, Performance overlay (`RS_METAL_HUD`) shows nothing.
   gamescope gives MangoHud a configuration that hides it, for Steam's own overlay. Use the Performance Overlay Level in
@@ -1011,8 +1012,8 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play each piece of the game's sound is mixed as the sound system asks for it, and none is kept ready ([DESIGN.md](../DESIGN.md#audio), [PERFORMANCE.md](PERFORMANCE.md#learn--play-the-same-switches); not released). Not set, its output waits for sound the game hasn't written yet with PulseAudio, ALSA and exclusive mode (the last two not released). `=0` turns both off. |
 | `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | A trial, not released: 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)). In the window, both games: four switches named Guitar delay ([Less guitar delay: trials](#less-guitar-delay-trials)). |
 | `RS_AUDIO_LAST_MOMENT=1` | off | Learn & Play: `RS_AUDIO_ONE_CALLBACK=1` and `RS_AUDIO_INPUT_LEAN=1` together, as the trial's first builds called them. The window writes those two in its place. |
-| `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
-| `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
+| `RS_AUDIO_MIN_QUANTUM=1` | off (on a Steam Deck on, not released) | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
+| `RS_WIFI_POWER_SAVE_OFF=1` | off (on a Steam Deck on, not released) | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio. Saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber. Off removes it. A lower delay, the same at every start, with an interface or the Real Tone cable ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | The guitar input's channel, gain, level and list: [Guitar input](#guitar-input). |
 | `RS_AUDIO_WAKE=0` | on | Learn & Play with `ExclusiveMode=0` (not released): the game's sound thread looks for room every millisecond, as in the original, and not as the output takes its sound. The notes then move less evenly ([DESIGN.md](../DESIGN.md#audio)). |

@@ -801,12 +801,13 @@ def start_game(args, home, lp, execve, run_child):
         except OSError as e:
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     r.no_credentials(lp)
-    # A switch of the program's is the environment's, else options.env's, as the program reads them (lp_settings.c)
+    # A switch of the program's is the environment's, else options.env's, as the program reads them (lp_settings.c); of
+    # the start's own, some have another default on a Steam Deck
     import rs_settings
     options = rs_settings.read_options(lp)
 
     def setting(key):
-        return env.get(key) or options.get(key) or ""
+        return env.get(key) or options.get(key) or rs_settings.machine_default(key)
     # The menu overlay made again by a newer AppImage's cache_overlay.py, and when Players (RS_MODS_PLAYERS: 4 when not
     # set) has been changed since it was made, as the Mac game's start does it (and the Mac's Learn & Play, in
     # lp_main.c). Where the files of players 3 and 4 could not be made, the program starts for two and says so

@@ -100,6 +100,32 @@ class Lists(unittest.TestCase):
                 self.assertEqual([v for _, v in rs_settings.choices(o)], [v for _, v in o.kind[1]])
         self.assertIn("Raspberry Pi", rs_settings.detail(o))
 
+    def test_a_steam_deck_is_known_by_its_firmware(self):
+        with tempfile.TemporaryDirectory() as dmi:
+            self.assertFalse(rs_settings.steam_deck(os.path.join(dmi, "none")))
+            for vendor, product, deck in (("Valve", "Jupiter", True), ("Valve", "Galileo", True),
+                                          ("Valve", "Fremont", False), ("LENOVO", "Jupiter", False)):
+                for name, words in (("sys_vendor", vendor), ("product_name", product)):
+                    with open(os.path.join(dmi, name), "w", encoding="utf-8") as f:
+                        f.write(words + "\n")
+                self.assertEqual(rs_settings.steam_deck(dmi), deck, product)
+
+    def test_a_steam_decks_own_defaults(self):
+        """On there in both games, unless the page or the environment says off; anywhere else as before."""
+        for deck in (False, True):
+            with mock.patch.object(rs_settings, "steam_deck", return_value=deck), tempfile.TemporaryDirectory() as home:
+                for key in rs_settings.DECK_ON:
+                    for lp in (False, True):
+                        self.assertEqual(rs_settings.kind(rs_settings.OPTION[key], lp), ("toggle", deck))
+                    self.assertEqual(rs_settings.machine_default(key), "1" if deck else "")
+                    self.assertEqual(rs_settings.start_environment(home, {})[0].get(key), "1" if deck else None)
+                    self.assertEqual(rs_settings.start_environment(home, {key: "0"})[0][key], "0")
+                self.assertEqual(rs_settings.machine_default("RS_AUDIO_USB_STEADY"), "")
+                rs_settings.save_options(home, {k: "0" for k in rs_settings.DECK_ON})
+                env, notes = rs_settings.start_environment(home, {})
+                self.assertEqual([env[k] for k in rs_settings.DECK_ON], ["0", "0"])
+                self.assertFalse([n for n in notes if "Steam Deck" in n])
+
     def test_no_detail_shown_names_the_macs_things(self):
         for o in rs_settings.shown():
             for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple"):
@@ -109,7 +135,8 @@ class Lists(unittest.TestCase):
 
     def test_no_detail_shown_is_about_one_machine(self):  # (what one test machine measured is for the notes)
         for o in rs_settings.shown():
-            for word in ("Ryzen", "Radeon", "GeForce", "Intel", "Bazzite", "Steam Deck", "Blender"):
+            deck = () if o.key in rs_settings.DECK_ON else ("Steam Deck",)  # (those two are for it)
+            for word in ("Ryzen", "Radeon", "GeForce", "Intel", "Bazzite", "Blender") + deck:
                 self.assertNotIn(word, rs_settings.detail(o), o.key)
                 self.assertNotIn(word, rs_settings.brief(o), o.key)
 

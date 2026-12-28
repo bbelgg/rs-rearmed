@@ -59,9 +59,9 @@ How to set each one: [Audio latency](details/INSTALL.md#audio-latency). Each mea
 ![A Steam Deck from the interface's input to its output: 38.5 ms as SteamOS ships, 29.5 ms with PipeWire's minimum buffer lowered, 25.5 ms with Steady latency for USB audio, 21.1 ms with both](../images/linux-latency-deck.svg)
 
 SteamOS keeps PipeWire's buffer at 256 frames or more. In Settings and switches, turn on **Lower guitar latency**,
-**Steady latency for USB audio** and **Lower PipeWire's minimum buffer while playing**. With the first alone the Deck
-took 38.5 ms, from the interface's input to its output. All three bring it to 21.1 ms, within a millisecond or two of
-the Bazzite PC. With the Real Tone cable: from 37.9 ms to 22.2 ms.
+**Steady latency for USB audio** and **Lower PipeWire's minimum buffer while playing**, which is on by default on a
+Deck (not released). With the first alone the Deck took 38.5 ms, from the interface's input to its output. All three
+bring it to 21.1 ms, within a millisecond or two of the Bazzite PC. With the Real Tone cable: from 37.9 ms to 22.2 ms.
 [Its settings](details/INSTALL.md#on-a-steam-deck).
 
 ## Renderer

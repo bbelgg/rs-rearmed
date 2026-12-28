@@ -818,13 +818,13 @@ block_marked                        # a block: a byte, a mark
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_listed                            # the two questions' frames, from the stack's top: the list of what is asked, {mount, path} each
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
 efd_pools                                # the allocator: its pools, one after another by size
 efd_pool_size                            # a pool's size
 efd_pool_used                            # pool: the bytes handed out
 efd_pool_block                           # pool: the size of its blocks
 efd_pool_lock                            # pool: its critical section
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
 # --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
 judged_note_chart                   # a live note: its note in the chart (sng_note_*), in the level's own array
 judged_note_hit_time                # the song's time when the hit was found, a float; for a hit alone

@@ -705,15 +705,20 @@ sound_power_made          # whether the next is there
 sound_power_scale         # what the quick power of ten multiplies by
 la_expf                   # the Mac's import of expf (overrides/src/effects_glue.c)
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
 efd_pool_refill           # (pool, thread's list): eight blocks more in the list
 efd_heap                  # data: the allocator's place
 efd_heap_set              # data: a byte, set once that is the game's own (before, one made by the first call)
+efd_heap_vtable           # data: its class's functions
+efd_heap_make             # (): a new allocator (linux/test/alloc_test.c)
+efd_heap_gone             # data: a byte, set once the allocator is gone, as the program ends
 efd_pool_lists_on         # data: a byte, set once threads have lists of blocks of their own
 efd_pool_tls_index        # data: the TLS index of a thread's lists
+mutex_lock_at             # data: the word the game calls pthread_mutex_lock by
+mutex_unlock_at           # data: the same of pthread_mutex_unlock
 string_assign             # (string, const char *begin, const char *end): the game's small string is that text
 string_append             # (string, const char *begin, const char *end): and has it added
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
 # the 7-Zip reader around sz_folder_decode (hooks.list): the tests' (linux/test/crypto_test.c, win-x86/test/natives_compare.c)
 sz_crc_table
 sz_open

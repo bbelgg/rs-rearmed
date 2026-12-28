@@ -67,6 +67,7 @@ MAC_OV_audio = $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native
 MAC_OV_text = $(TEXT_OBJ)
 MAC_OV_archive = $(ARCHIVE_OBJ)
 MAC_OV_json = $(JSON_OBJ)
+MAC_OV_alloc = $(OUT)/native/alloc_glue.o
 MAC_OV_scene = $(OUT)/native/scene_glue.o
 MAC_OV_drawing = $(OUT)/native/drawing_glue.o
 MAC_OV_effects = $(OUT)/native/effects_glue.o

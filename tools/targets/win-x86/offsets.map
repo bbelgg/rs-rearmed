@@ -808,13 +808,13 @@ block_marked                   unsupported  not looked for: the native loop is t
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_listed                  0x3c    # 0x141ca74, 0x141d175
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
 efd_pools                        0xc     # 0x1309e8d
 efd_pool_size                    0x44    # 0x1309e83: 17 * 4
 efd_pool_used                    0x4     # 0x149e1c6
 efd_pool_block                   0xc     # 0x149e1c3
 efd_pool_lock                    0x2c    # 0x149e19f
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
 # --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
 judged_note_chart                  0x2c        # 0x131e19e, 0x131f1d5
 judged_note_hit_time               0xc4        # 0x1363545

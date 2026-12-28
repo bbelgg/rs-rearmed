@@ -1704,18 +1704,23 @@ delay_swap                 0x100aa3c22  sysv    void(void *self, float *p, uint3
 flanger_delay              0x100a6d050  sysv    void(void *self, float *p, uint32_t n, const float *sway, float *line)
 la_expf                    0x1017ea500  data    void *  # the import of expf, asked by expander_gain at 0x100a6a2d5
 # --- The sound engine's effects, natively (overrides/src/effects_glue.c; Learn & Play's are win-x86/shims/win32_effects.c): end
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
-efd_heap_alloc             unsupported  not looked for: the native allocator is Learn & Play's
-efd_heap_free              unsupported  not looked for: the native allocator is Learn & Play's
-efd_pool_refill            unsupported  not looked for: the native allocator is Learn & Play's
-efd_heap                   unsupported  not looked for: the native allocator is Learn & Play's
-efd_heap_set               unsupported  not looked for: the native allocator is Learn & Play's
-efd_pool_lists_on          unsupported  not looked for: the native allocator is Learn & Play's
-efd_pool_tls_index         unsupported  not looked for: the native allocator is Learn & Play's
-string_make                unsupported  not looked for: the native allocator is Learn & Play's
-string_assign              unsupported  not looked for: the native allocator is Learn & Play's
+# --- The game's allocator, natively (overrides/src/alloc_glue.c; Learn & Play's is win-x86/shims/win32_efd.c): begin
+efd_heap_alloc             0x100178f70  sysv  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 2 of 0x1018779f8; up to 0x200 bytes a pool (0x1012e1910)
+efd_heap_free              0x1001790f0  sysv  void(void *heap, void *block, int hint, size_t size)  # slot 3; a size of -1 is read before the block; the pool's 0x1012e1d60
+efd_pool_refill            0x1012e1990  sysv  void(void *pool, void *list)  # 0x1012e1940, under the pool's lock
+efd_heap                   0x10193a8b8  data  void **  # 0x1012ef892
+efd_heap_set               0x10197fd91  data  uint8_t  # 0x1012ef886
+efd_heap_vtable            0x1018779f8  data  void *[]  # 0x100178c51
+efd_heap_make              0x100178b10  sysv  void *(void)  # 0x1012ef8d9
+efd_heap_gone              0x10197fd90  data  uint8_t  # 0x1012efab0; set as the program ends (0x1012ef867)
+efd_pool_lists_on          0x10193a8c0  data  uint8_t  # 0x100178fc0; set at 0x1001799f5
+efd_pool_tls_index         0x10193a8c8  data  pthread_key_t  # 0x100178fcd
+mutex_lock_at              0x1017ea830  data  void *  # the import of pthread_mutex_lock
+mutex_unlock_at            0x1017ea840  data  void *  # the import of pthread_mutex_unlock
+string_make                unsupported  in line at each of its callers (0x100019985)
+string_assign              unsupported  in line at each of its callers
 string_append              0x10000a310  sysv  void *(void *s, const char *begin, const char *end)  # more room: what it had, twice that or the text, and one (0x10000a398)
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- The game's allocator, natively (overrides/src/alloc_glue.c; Learn & Play's is win-x86/shims/win32_efd.c): end
 # --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
 note_judged                0x100438c20  sysv  void(void *game, bool hit, void *note)  # its own log's words 0x100438c9e; callers 0x100439ae0 (hit), 0x100439b0b (miss), 0x100438006 (on pausing)
 song_play_begin            0x100435d70  sysv  void(void *game)  # the vtables' +0x148; 0x1003b5bbe, 0x1004443b5, 0x10063f53e

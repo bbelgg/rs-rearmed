@@ -243,6 +243,14 @@ json_key_of	0x1000f52e0	6	yes
 json_key_release	0x1000f56f0	6	yes	
 json_get_text	0x100105ee0	6	yes	
 json_list_has	0x1008c35f0	6	yes	
+efd_heap_alloc	0x100178f70	6	yes	
+efd_heap_free	0x1001790f0	6	yes	
+efd_malloc	0x1012eff00	6	yes	
+efd_alloc	0x1012efc90	6	yes	
+efd_free	0x1012f00f0	6	yes	
+efd_delete	0x1012efc50	6	yes	
+efd_str_destroy	0x10000a060	5	yes	
+string_append	0x10000a310	6	yes	
 object_animate	0x100e3b5e0	6	yes	
 object_property	0x100e3b1b0	6	yes	
 object_place	0x100f11810	8	yes	

@@ -208,6 +208,9 @@ empties this file. -->
 - **The Mac game on Linux has its busiest functions as native code**, on a PC and on arm64: 51 of them. They are the
   walk through the scene, the drawing, the sound engine's effects and the note detection. Nothing looks or sounds
   different.
+- **The Mac game on Linux has its busiest functions as native code**, on a PC and on arm64: 59 of them. They are the
+  walk through the scene, the drawing, small blocks of memory, the sound engine's effects and the note detection.
+  Nothing looks or sounds different.
 
 - **Both games on Linux: trials for less guitar delay**, in **Settings and switches**, the same ones for both. Four
   switches take 1 to 2 ms each off the way through the game's sound engine. **Sound engine block** makes the engine work

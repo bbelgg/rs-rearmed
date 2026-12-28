@@ -1026,6 +1026,7 @@ typedef uint64_t (*plain_fn)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, u
 #define OV(name)               \
   void RC_FN(name)(rc_ctx *);  \
   uint64_t rs_plain_##name(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) __attribute__((weak));
+#include "overrides_alloc.inc"
 #include "overrides_scene.inc"
 #include "overrides_drawing.inc"
 #include "overrides_effects.inc"
@@ -1041,6 +1042,8 @@ static struct {
 } g_busy[] = {
 #define OV(name) {RC_ADDR_##name, RC_FN_##name, rs_plain_##name, #name, NULL, NULL},
 #define SWITCH(name) {0, NULL, NULL, name, NULL, NULL},
+#include "overrides_alloc.inc"
+    SWITCH("RS_NATIVE_ALLOC")
 #include "overrides_scene.inc"
     SWITCH("RS_NATIVE_SCENE")
 #include "overrides_drawing.inc"

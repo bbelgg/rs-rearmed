@@ -801,13 +801,13 @@ block_marked                   0x7b5   # 0x100223ea5
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
 mounts_listed                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
 # --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
-efd_pools                        unsupported  not looked for: the native allocator is Learn & Play's
-efd_pool_size                    unsupported  not looked for: the native allocator is Learn & Play's
-efd_pool_used                    unsupported  not looked for: the native allocator is Learn & Play's
-efd_pool_block                   unsupported  not looked for: the native allocator is Learn & Play's
-efd_pool_lock                    unsupported  not looked for: the native allocator is Learn & Play's
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
+efd_pools                        0x18    # 0x100179023
+efd_pool_size                    0x98    # 0x10017901c
+efd_pool_used                    0x8     # 0x1012e1957
+efd_pool_block                   0x18    # 0x1012e1953
+efd_pool_lock                    0x58    # 0x1012e1921
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
 # --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
 judged_note_chart                  0x38        # 0x10040b5e4
 judged_note_hit_time               0xf8        # as Learn & Play's, by the match of the two loops

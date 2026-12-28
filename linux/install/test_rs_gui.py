@@ -705,6 +705,7 @@ class ThirdPartyMods(unittest.TestCase):
                       mock.patch.dict(os.environ, {"XDG_DATA_HOME": os.path.join(self.home, "data")}),
                       mock.patch.object(rs_mods, "latest", self.latest),
                       mock.patch.object(rs_mods, "install", self.install),
+                      mock.patch.object(rs_mods, "refuse_running", lambda: None),  # (a game may run on this PC)
                       mock.patch.object(rs_mods, "open_app", lambda mod, home: self.opened.append((mod["id"], home)) or True)):
             patch.start()
             self.addCleanup(patch.stop)

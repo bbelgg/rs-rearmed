@@ -607,6 +607,8 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - Esc asks "Calibrate now?" for a new input. Down, then Return on "Not now", saves the profile. A second Esc
     cancels the question, and stays on Path/Input.
   - The choice reaches the profile only when the game saves it: a kill loses it.
+- **LEARN A SONG's list.** Shift is SEARCH, Tab SORT BY and Alt FILTER BY, whose last row is Edit Song Lists: Left and
+  Right go through the lists there, Return ticks the song, and Esc leaves the song list filtered by that list.
 - **In a song.** Esc opens the pause menu (LearnASong_Pause): RESUME, RESTART, TUNER, MIXER, CHORDS, EXIT.
   - TUNER and MIXER are greyed without an input, but the Downs still step on them: five reach EXIT. Look at a snapshot
     before Return.
@@ -618,6 +620,7 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
 - **The other modes.**
   - SESSION MODE: a first visit shows two notices. Space starts it, then the tuner. Esc, Down, Return ends it.
   - NONSTOP PLAY: Return on START, the tuner, then the song. Esc pauses, with SKIP on top.
+    - Three Downs reach SONG LIST, and Right steps through ALL SONGS, FAVORITES and the profile's first six lists.
     - **A long run by itself**, on a profile whose input is DISCONNECTED: Down twice to PLAY TIME, Right to its end (60
       minutes), Up twice, and Return. The list counts ten seconds down to each song, and TUNE UP! wants a Return before
       each. A Return every 97 seconds does that, as a song in play takes no notice of it.

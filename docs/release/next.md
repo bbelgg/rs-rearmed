@@ -68,3 +68,4 @@ empties this file. -->
   Mac game leaves it out already. For mod authors, the hook point `input_list` works in Learn & Play too.
 - **Learn & Play: players 3 and 4 have the string colours of their own profile.** A third or fourth player whose
   colour-blind setting was neither Player 1's nor Player 2's saw Player 1's colours. The Mac game had it right.
+- **Player 4's strings light up as a note comes to them**, in both games, as the other three players' do.

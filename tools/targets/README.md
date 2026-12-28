@@ -103,12 +103,12 @@ mods: 21 in its table and these four. It lacks:
 Four more are for the lock on the menus' sound parameters (`rtpc_cache_add` to `audio_service_end`, not released). Both
 games have them.
 
-There are 165 more hook points for a third and a fourth player (new in 1.24.0). The Mac game has 151 of them and Learn &
-Play 128.
+There are 167 more hook points for a third and a fourth player (new in 1.24.0). The Mac game has 153 of them and Learn &
+Play 129.
 
 - 14 are Learn & Play's own shapes of a Mac function, and `unsupported` in the Mac's table. Examples are an entity's id
   where the Mac passes its address, a string by value, `scene_add_id` and `notification_show_by_value`.
-- The 37 that Learn & Play lacks are the Mac's functions that it has inlined or in another shape. Each line says which
+- The 38 that Learn & Play lacks are the Mac's functions that it has inlined or in another shape. Each line says which
   name, edit or mid point does its work there. For example, the mid points `colours_player1` to `19` do
   `string_colour_at`'s.
 
@@ -123,7 +123,7 @@ These prototypes are refused too:
 - a stdcall, thiscall or fastcall function whose stack arguments don't match its own `ret N`.
 
 A cdecl or `custom` function's `ret` says nothing about its arguments, so nothing checks those prototypes. In
-`win-x86`'s table, 10 of the 20 points for mods are like this, 3 of the 4 for the lock, and 59 of the 125 for a third
+`win-x86`'s table, 10 of the 21 points for mods are like this, 3 of the 4 for the lock, and 62 of the 129 for a third
 and a fourth player.
 
 ## Edits and mid points

@@ -156,6 +156,7 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_chart`: charts made there, read, changed and written, and thousands of broken ones; the edits as a song loads.
   - `test_choice64`, `test_choice32`: inputs, profiles, arrangements and variants, with either game's layout.
   - `test_scene64`, `test_scene32`: a mod's own drawing in the scene, from the game's pipeline to the renderer.
+  - `test_players_view`: Player 4's guitar gets the camera of their part of the song, and nobody else's does.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
     needs its spare slot leaves the other's alone.
   - It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs, and the sample

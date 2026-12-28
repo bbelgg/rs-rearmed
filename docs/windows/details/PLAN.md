@@ -129,8 +129,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   - **The three not here** are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This
     game has them in place. The other four of the seven, `input_list` (not released), `mp_options_select`,
     `mp_main_select` and `mp_main_back`, are here.
-  - **For a third and a fourth player** (new in 1.24.0) there are 165 more, and 128 of them have an address here. The
-    other 37 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
+  - **For a third and a fourth player** (new in 1.24.0) there are 167 more, and 129 of them have an address here. The
+    other 38 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
     names of that shape, edits or mid points (`string_colour_at`'s by the mid points `colours_player1` to `19`).
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
 - **Edits and mid points, and 7-string charts**: as the Mac edition, with this game's tables
@@ -355,7 +355,7 @@ Being looked into, with no promise of if or when:
     - players 3 and 4's profiles written back by the game's save code. What they choose is kept in `players.txt` in
       this edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
   - **In the tables** (`tools/targets/win-x86`): the functions were found by matching them with the Mac's, and the
-    evidence is with each name. 128 of the 166 hook points of a song have an address.
+    evidence is with each name. 129 of the 167 hook points of a song have an address.
     - 14 of those are this game's own shapes of a Mac function: an entity's id where the Mac passes its address, a
       string by value, a value last on the stack. Among them are `scene_add_id`, `song_camera_id`,
       `notification_show_by_value` and `tone_knob_moved`. The Mac's table has them `unsupported`.
@@ -385,6 +385,10 @@ Being looked into, with no promise of if or when:
     2026-12-28 in a song for four, players 1 and 2 on the usual colours, 3 and 4 on the colour-blind ones: each
     player's strings, notes and open notes had their own. The glow of a string about to be played has the colours of
     Player 1's set for everybody, as in the original and in the Mac game.
+  - **The glow of Player 4's strings** (not released): in 1.24.0 they stayed dark in both games as a note came to them,
+    as the game has places for three of the song's cameras alone
+    ([the Mac's design](../../mac/DESIGN.md#a-third-and-a-fourth-player), The picture). Seen on Linux on 2026-12-28 in a
+    song for four, in both games: they light up with the other three players'.
   - **Left**:
     1. **The rest of a game run.**
        - Run so far: the overlay, the options' two pages and the tuner twice; a song for four to its end and the
@@ -398,9 +402,7 @@ Being looked into, with no promise of if or when:
          was seen on Linux with `RS_METAL_SCALE=150`.
     2. **More players' word**, as on the Mac, and what three and four highways cost here
        ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
-    3. **Player 4's strings don't glow** as a note comes to them, where the other three's do. In 1.24.0 too. Not looked
-       into, nor at whether the Mac game has it.
-    4. **What the Mac's plan has left** holds here too: the difficulty players 3 and 4 reach, Nonstop Play's favourites
+    3. **What the Mac's plan has left** holds here too: the difficulty players 3 and 4 reach, Nonstop Play's favourites
        and tuning filter for them, and what the review of the code found.
 - **iPhone and iPad** ([ios/README.md](../../../ios/README.md), not released).
   - **Where it is**: built and run on an iPhone 15 Plus with a free Apple account. The game starts, draws through Metal

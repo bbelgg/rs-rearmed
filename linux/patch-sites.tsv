@@ -77,6 +77,7 @@ entity_group_now	0x1000e3ad0	6	yes
 part_group	0x1000e3d10	11	yes	
 entity_spawn	0x1007d83e0	6	yes	
 song_camera	0x100290840	5	yes	
+part_camera_on	0x10041d290	8	yes	
 scene_add_to	0x1002925c0	6	yes	
 scene_remove_from	0x100292770	6	yes	
 scene_remove_all	0x100292520	6	yes	

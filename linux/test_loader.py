@@ -617,7 +617,7 @@ class Picture(unittest.TestCase):
         # thirteen of the built-in fixes are replaced; every hook point is in, and the thirty-eight mid points the fixes
         # have hooks on, with four players on, as they are by default
         self.assertIn("replaced: 37 game functions with native ones", out)
-        self.assertIn("hook points: 215; mid points with a hook: 42", out)
+        self.assertIn("hook points: 216; mid points with a hook: 42", out)
         self.assertNotIn("left as it is", err)
 
         def light(frame):

@@ -77,7 +77,7 @@ static uint64_t g_pipeline;   // the one the two were made in
 static uint8_t g_room[ROOM_STEPS];  // what they were
 static float g_was[RS_PLAYERS_GAME][4];  // what the game shows of its two
 static uint8_t *g_mem;        // room in the game's memory
-enum { OUT = 0, ID = 16, FRUSTUM = 32, CLIP = 96, ENTITY = 112, SIZE = 128 };
+enum { OUT = 0, ID = 16, FRUSTUM = 32, CLIP = 96, ENTITY = 112, NAME = 128, SIZE = 192 };
 
 static uint64_t ref(uint64_t object) {
   if (object) __atomic_add_fetch(&AT(int32_t, object, RC_OFF(scene_object_refs)), 1, __ATOMIC_ACQ_REL);
@@ -454,6 +454,31 @@ static void after_cameras(rc_ctx *c, void *user) {
   }
 }
 
+// The step for the objects' effects draws the glow of a guitar's strings through the camera that the guitar was given
+// (guitar_camera), and a part of the song gives its guitar its own as that camera is turned on. The game has places for
+// three such cameras (0x13d4310 in Learn & Play). The fourth part's gets none of them, so that part finds no camera to
+// give, and Player 4's strings didn't glow. But the camera is there, as every picture of ours is drawn through it: the
+// guitar gets it here, under the name by which the part takes it back as it ends.
+#define SONG_CAMERAS 3
+static int before_camera_on(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  const uint64_t part = RS_G_ARG(a);
+  if (!g_mem || !part) return 0;
+  uint64_t id;
+  memcpy(&id, &AT(uint8_t, part, RC_OFF(part_camera_id)), sizeof id);
+  for (int p = SONG_CAMERAS; p < g_players; p++) {
+    if (g_v[p - RS_PLAYERS_GAME].camera != id) continue;
+    const uint64_t camera = camera_of(p - RS_PLAYERS_GAME), guitar = rs_players_guitar(p);
+    if (!camera || !guitar) return 0;
+    char *text = strcpy((char *)g_mem + NAME + RS_G_STRING, "GamePlaysong");
+    rs_g_string_over(g_mem + NAME, text, SIZE - NAME - RS_G_STRING);
+    OV_GUEST(guitar_camera, guitar, camera, U64(g_mem + NAME));
+    return 0;
+  }
+  return 0;
+}
+
 // A song camera's own picture is for a whole screen, and every picture is drawn over the whole of it, as the game's
 // two are: the glow of the strings is a step of its own that takes each for that. So a player's picture gets to its
 // place in the camera: what the camera sees is made as much wider and higher as the place is smaller, on the sides
@@ -671,7 +696,7 @@ void rs_players_view_song(int players) {
 }
 
 // The step of the frame for the objects' effects keeps a camera for each guitar it draws them for, as the song had
-// them: the game's two halves', and Player 3's. Its pictures are over the whole of the target, so while the tuner has
+// them: the game's two halves', and ours. Its pictures are over the whole of the target, so while the tuner has
 // the picture another camera's would be a third or a fourth over the tuner's two: the first of ours at the game's
 // pair, and the halves' of the song at the pair of ours, whose guitars the step takes back to them. Those cameras see
 // nothing then, to the side of where they look, for as long as the tuner is on; what they saw is given back after.
@@ -805,6 +830,7 @@ int rs_players_view_start(void) {
       rc_hook_add_name("scene_remove_all", before_remove_all, NULL, NULL) ||
       !rs_players_skyline_start() ||
       rc_hook_add_name(RS_G64() ? "song_camera" : "song_camera_id", before_song_camera, NULL, NULL) ||
+      rc_hook_add_name("part_camera_on", before_camera_on, NULL, NULL) ||
       rc_hook_add_name("scene_cameras", NULL, after_cameras, NULL) ||
       rc_hook_add_name("camera_set_frustum", before_frustum, NULL, NULL) ||
       own_way()) {

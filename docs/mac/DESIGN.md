@@ -738,6 +738,10 @@ has a view (a list of what is drawn) and a click (a view drawn through a camera 
   strings is a step of its own that takes every picture for a whole screen. So each picture is drawn over the whole of
   it, and gets to its place in the camera. That camera's frustum is made as much wider as the place is smaller
   (`rs_players_see`).
+- That step draws the strings of a guitar through the camera the guitar was given. A part of the song gives its guitar
+  its own camera (`guitar_camera`) once the game's service for cameras has turned that on, and the service has places
+  for three. Player 4's camera is turned away there, so their strings had no glow in 1.24.0. `before_camera_on` gives
+  the guitar the camera at the same moment (`part_camera_on`), under the name by which the part takes it back.
 - The game hands OpenGL a scissor box and never turns the test on, as two pictures one above the other don't meet.
   Here it is on for a click that has a part of the screen. It is off before the next target is begun, whose clearing
   it would cut.
@@ -819,7 +823,7 @@ profiles, inputs, names and own necks. Inside an event sent from there, the answ
   light in the guitar's list.
 - The pause menu's tuner has the game's picture for two, pair by pair. The song's highways come back as it is left.
 - The objects' effects (the strings' glow, the headstocks' mask) are drawn once for each camera their step was given,
-  over the whole picture. The step has Player 3's camera from the song.
+  over the whole picture. The step has players 3 and 4's cameras from the song.
   - For the second pair, the game's two guitars go back to the song's cameras of the two halves.
   - While the tuner is on, the cameras that no half draws with look far to the side and see nothing. They are set so
     again each frame, and are given back what they saw as the tuner is left.
@@ -1334,9 +1338,9 @@ What a mod has:
   - 28 are there for mods. Learn & Play has 25 of them.
   - 6 are for what a song does and how it is played (`note_judged`, `song_play_*`), in both games. Mods get the same as
     events ([below](#what-the-game-is-doing)).
-  - 165 are for three and four players, a beta, and free to change. This game has 151 of them. The other 14 are
+  - 167 are for three and four players, a beta, and free to change. This game has 153 of them. The other 14 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
-    which the same `players*.c` hook there. Learn & Play has 128 of the 165.
+    which the same `players*.c` hook there. Learn & Play has 129 of the 167.
   - Four, in both games, are for [the lock on the menus' sound parameters](#a-lock-on-the-menus-sound-parameters) (not
     released). A mod's hook there may look on, but has to leave the call to the game: the fix holds its lock from its
     hook before to its hook after, and a call the mod answers itself would leave it taken.

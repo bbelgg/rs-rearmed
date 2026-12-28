@@ -171,7 +171,7 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 - **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28). A mod
   built with `rc_mod.h` is one dylib for this app and Learn & Play, as `rearmed-mods.dylib` is.
-  - 164 more are for three and four players (new in 1.24.0). 151 of them have an address in this game. The other 13 are
+  - 167 more are for three and four players (new in 1.24.0). 153 of them have an address in this game. The other 14 are
     Learn & Play's own shapes of a Mac function.
 - **Files a mod serves**: a mod's file provider answers for the files the game opens, their sizes and folder listings
   (`rc_file.h`, [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)). The interface is the same in both editions.
@@ -561,6 +561,9 @@ Each part has run in this game. The runs were on the test input unless it says o
     the players with a guitar in their channel, and next to none for the one in silence. In the pause menu, each one's
     own note was at the output in turn. The tone changes of the third player's arrangement came.
   - Also run: pause, restart, a second song, ten songs in one run, eight fresh starts in a row, and the way out.
+  - Player 4's strings light up as a note comes to them (not released; they stayed dark in 1.24.0). Seen on Linux on
+    2026-12-28 in two songs, after a pause and a restart too. The arm64 game has to be translated again for the hook
+    point (`part_camera_on`), and is not run with it yet.
   - Those runs were on OpenGL. Since then, ninety seconds of a song each on Metal, with four and with three.
   - With four on Metal, on an M2 and its own 60 Hz screen (1470x956 upscaled to 2940x1912): 60 frames a second, 6.5 ms
     of the game's work a frame, the GPU busy 87% of the time, 70% of a core.

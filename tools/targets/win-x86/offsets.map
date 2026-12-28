@@ -549,6 +549,7 @@ colours_rgb                        0x350       # 0x109a195 in string_colour
 colours_packed                     0x890       # 0x100f56a, where the Mac's 0x1003c12e0 calls string_colour_at
 song_part_player                   0x8         # 0x1374cc6
 song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
+part_camera_id                     0x8         # 0x1371119 (its maker 0x13710d0)
 guitar_entry_state                 0x10        # 0x1117281, 0x1118216
 guitar_state_stage                 0x28        # 0x1118219
 guitar_keeper_busy                 0x19        # 0x11173cd

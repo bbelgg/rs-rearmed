@@ -559,6 +559,7 @@ colours_rgb                         # their table of three floats, by pointer: [
 colours_packed                      # and the same as a u32
 song_part_player                    # a Learn a Song game: its player, a u32
 song_part_time                      # the part: where the song is now, in seconds, a float
+part_camera_id                      # what a part of the song has its camera in: the camera's entity id, 64 bits
 guitar_entry_state                  # a guitar's entry: how far it has come, a pointer
 guitar_state_stage                  # in that: 0 asked for, 1 loading, 2 being put together, 3 made
 guitar_keeper_busy                  # a guitar is being made, a byte

@@ -88,6 +88,7 @@ part_group                # (holder) -> that group: 0, 10 or 11
 entity_spawn              # (&out, spawner, name, bool, int): an entity is made from a stored one
 song_camera               # (pipeline, &entity id, u16 part): the camera of a part of the song
 song_camera_id            # (pipeline, the id in two words, u16 part): song_camera the same way
+part_camera_on            # (what the part has its camera in): the camera of a part of the song is turned on, as the part begins and as it gets another
 scene_add_to              # (pipeline, int group, node): put in the view of a group: what is drawn many at once, and is no entity's
 scene_remove_from         # (pipeline, int group, node): out of it again
 scene_remove_all          # (pipeline, &entity id, node): out of the single picture's view and both halves'

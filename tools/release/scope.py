@@ -360,11 +360,11 @@ RULES = {
                                                     suites=["targets", "linux"]),
     # (the Mac game's busiest functions: Linux's program on arm64 and x86-64, and the tests against the game's own code)
     **{"tools/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64], suites=["targets", "linux"])
-       for m in ("scene", "drawing", "effects", "loops", "alloc")
+       for m in ("scene", "drawing", "effects", "loops", "alloc", "highway")
        for f in ("ws7/recomp/overrides/src/%s_glue.c" % m, "targets/names/overrides/%s.list" % m)},
     **{"tools/ws7/recomp/overrides/src/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64],
                                                    suites=["targets", "linux"])
-       for f in ("busy.h", "busy_scene.h")},
+       for f in ("busy.h", "busy_at.h", "busy_scene.h")},
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     # (the Mac game's import thunks: the Mac's build and iOS's, ios/build_mac.sh; their prototypes from clang's AST)
     # (and arm64 Linux's, gen_thunks.py --host linux)

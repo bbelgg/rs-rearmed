@@ -109,7 +109,7 @@ def functions_of(module):
 
 # The overrides whose start is moved, so that the native one can still call the game's (patch.c's own_function): a jump
 # is written there as at a hook point. The JSON's (rsl_install_json) and the busiest functions' (rsl_install_busy).
-MOVED = ("json", "alloc", "scene", "drawing", "effects", "loops")
+MOVED = ("json", "alloc", "scene", "drawing", "effects", "loops", "highway")
 MOVED_STARTS = ("sng_verify", *(n for m in MOVED for n in functions_of(m)))
 
 

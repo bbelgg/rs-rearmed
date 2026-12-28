@@ -302,6 +302,15 @@ numbered_find	0x1011ef850	8	yes
 numbered_or_made	0x1011cac30	6	yes	
 sphere_followed	0x101171950	6	yes	
 steam_request_of	0x100a3baf0	6	yes	
+frustum_planes	0x100e6d170	6	yes	
+highway_gather	0x10088a190	6	yes	
+highway_sphere_out	0x100885740	6	yes	
+highway_sort	0x100889ea0	6	yes	
+timed_run	0x1004a13f0	6	yes	
+highway_mesh_ref	0x100413ea0	6	yes	
+named_let_go	0x100ed19c0	6	yes	
+beam_step	0x1005133a0	6	yes	
+line_drawn	0x1003a5b00	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	
 seven_cbget	0x1006eac80	6	yes	

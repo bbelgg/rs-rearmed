@@ -1080,7 +1080,7 @@ shader_after_mesh_slot           # a shader: (shader, call), after the mesh
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
 shared_text_lock                         # the engine's table of shared strings (efd_string_table): its lock
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 stream_elements_used             # a mesh's stream: how many elements each of its entries has
 stream_ref_names                 # a mesh's hold on a stream: its elements' names, {name, number} each
 gatherer_camera                  # the gatherer: its camera
@@ -1104,7 +1104,7 @@ keyed_less                       # a place in that tree: the ones with a smaller
 keyed_more                       # a place in that tree: the ones with a larger key
 keyed_key                        # a place in that tree: its key
 keyed_refs                       # a place in that tree: two references
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
 entity_class                     # an entity: its class
 entity_values_map                # an entity: its own values, a sorted tree by the hash of the property's name

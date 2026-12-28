@@ -1070,7 +1070,7 @@ shader_after_mesh_slot           16      # +0x40 (0x176b284)
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
 shared_text_lock                 0x180c  # 0x149b5e6
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 stream_elements_used             0x2c    # 0x10c7336
 stream_ref_names                 0x8     # 0x10c7344
 gatherer_camera                  0x24    # 0x10b5269
@@ -1094,7 +1094,7 @@ keyed_less                       0x8     # 0x10c1efb
 keyed_more                       0xc     # 0x10c1f00
 keyed_key                        0x10    # 0x10c1ef4
 keyed_refs                       0x14    # 0x10c1f10
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
 entity_class                     0x5c    # 0x14c139f
 entity_values_map                0x8     # 0x14c1c22

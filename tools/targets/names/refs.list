@@ -716,6 +716,12 @@ efd_pool_lists_on         # data: a byte, set once threads have lists of blocks 
 efd_pool_tls_index        # data: the TLS index of a thread's lists
 mutex_lock_at             # data: the word the game calls pthread_mutex_lock by
 mutex_unlock_at           # data: the same of pthread_mutex_unlock
+highway_mesh_ref          # (table, mesh, ...): a mesh's place in the highway's table, with keyed_ref's look-up in line
+keyed_owner               # data: whose tree of references by key highway_mesh_ref looks in
+named_let_go              # (names): an engine's map of names lets go of what nobody else holds, a walk of named_next's
+named_lock                # data: that map's lock
+beam_numbers              # data: the numbers beam_step goes by, floats
+thread_self_at            # data: the word the game calls pthread_self by
 string_assign             # (string, const char *begin, const char *end): the game's small string is that text
 string_append             # (string, const char *begin, const char *end): and has it added
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
@@ -804,7 +810,7 @@ detection_marked          # (this, answer): how many of the last second's blocks
 detection_notes_left      # (this, answer): what is left of each of 128 notes
 shared_text_find          # (table, text, length): the engine's own of a text, or none
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 mesh_stream_find          # (mesh, where a name is, its number, stream, element): which of the mesh's streams has it
 highway_gather            # (highway): what of its scene is in the picture
 camera_planes             # (where a camera stands, planes, view): the planes that bound its picture
@@ -825,7 +831,7 @@ beams_white               # a byte: all beams of light are white
 beams_mixed               # a byte: the beams have the three numbers of beams_mix in place of the music's
 beams_mix
 highway_sphere_out        # (highway, object): its sphere is out of the highway's picture
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
 entity_property_find      # (class, hash of a name): what the property of that name is, or 0
 entity_property_of_type   # the same in an entity's class, if it has that type: 0, or what is wrong

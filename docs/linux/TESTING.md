@@ -239,9 +239,10 @@ What each test checks:
   | `effects_test.c` | the state and the sound of 18 effects' functions | 52,000 | 52,000 |
   | `loops_test.c` | sounds, detected notes, crowds and trees | 43,648 | 41,750 |
   | `alloc_test.c` | blocks of every size taken and let go, by four threads too, and strings added to | 1,392,640 | 661,632 |
+  | `highway_test.c` | pictures, meshes, beams, lines and the maps they are looked up in | 400,007 | 292,002 |
 
   Each passes on x86-64 with its switch at `0` and `check` too (`RS_NATIVE_SCENE=check build/linux/scene_test IMAGE`).
-  The last one was spoilt line by line as well, to see that the test notices.
+  The last two were spoilt line by line as well, to see that the test notices.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -1570,6 +1571,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NATIVE_EFFECTS=0`, `=check` | the same for the sound engine's effects |
 | `RS_NATIVE_LOOPS=0`, `=check` | the same for the note detection's spectra and the longest loops |
 | `RS_NATIVE_ALLOC=0`, `=check` | the same for its blocks of memory of 8 to 512 bytes and its small string |
+| `RS_NATIVE_HIGHWAY=0`, `=check` | the same for what it does around the note highway |
 | `RS_HDR_TEST=WHITE,PEAK` | with `RS_HDR=auto` or `glow`, a screen of that white and peak in nits, in place of the desktop's word. HDR then runs with no HDR screen, and offscreen too. |
 | `RS_HDR_BITS=10`, `16` or `8` | with HDR, a window of that format alone, 16 being half floats |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |

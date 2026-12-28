@@ -385,7 +385,7 @@ To do before a release, and after it, with no promise of when:
     two look-ups by a text, which are newer. Not run in the game there, and not measured.
   - **Owed**: a player's session with `RS_NATIVE_JSON=check`, with Seven-String Guitar on.
   - **The Mac, iPhone and iPad** don't have it ([the Mac's plan](../../mac/details/PLAN.md#next-work)).
-- **The Mac game's busiest functions natively** (not released): 59 of them, on x86-64 and arm64
+- **The Mac game's busiest functions natively** (not released): 68 of them, on x86-64 and arm64
   ([DESIGN.md](../DESIGN.md#libraries)). They passed their tests on x86-64 against the game's own code, and a song
   played with every switch at `check` had no difference. For arm64 they passed them under qemu-user.
   - **Owed**: the counterparts of the others that are native in Learn & Play, whether they gain time or not: the two

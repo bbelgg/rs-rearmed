@@ -1758,6 +1758,12 @@ efd_heap_make              unsupported  not looked for: the Mac game's test make
 efd_heap_gone              unsupported  not looked for: its efd_free is in line at its callers
 mutex_lock_at              unsupported  a critical section there (win32_efd.c)
 mutex_unlock_at            unsupported  a critical section there (win32_efd.c)
+highway_mesh_ref           unsupported  in line at 0x10b57e0
+keyed_owner                0x01ee147c  data      void *  # 0x10b5b04
+named_let_go               0x0156a820  thiscall  void(void *names)
+named_lock                 0x01f04d74  data      void *[]  # 0x156a829: a critical section, at +0x18 who has it, at +0x1c how many times
+beam_numbers               unsupported  not looked for: numbers in the code of 0x10b7a40
+thread_self_at             unsupported  GetCurrentThreadId there
 efd_pool_lists_on          0x1f0c1fa   data      uint8_t  # 0x1309e35; set at 0x130a2f0
 efd_pool_tls_index         0x1f0f680   data      uint32_t  # 0x1309e42
 string_make                0x00f87920  custom    void(void *s@eax, const char *begin, const char *end)  # ret 8; a new string of the text, its two ends set to its own room by the caller
@@ -1906,7 +1912,7 @@ detection_marked           0x010630d0  custom    void(void *self@edi, void *answ
 detection_notes_left       0x01061cf0  stdcall   void(void *self, const void *answer)  # ret 8; 0x1061b40
 shared_text_find           0x0149b5d0  custom    const char *(void *table@eax, const char *text, uint32_t length)  # ret 8; 0x149b480
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
 mesh_stream_find           0x010c7310  custom    uint8_t(void *mesh [eax], void *const *name, uint32_t number, uint32_t *stream, uint32_t *element)  # ret 0x10
 highway_gather             0x010b5260  thiscall  void(void *highway)  # slot 15 of its vtable
 camera_planes              0x01577050  custom    void(void *world [eax], float *planes [esi], const float *view [edi])
@@ -1927,7 +1933,7 @@ beams_white                0x01ee0595  data      uint8_t  # 0x10b7ce0
 beams_mixed                0x01ee0596  data      uint8_t  # 0x10b7e3c
 beams_mix                  0x01ee059c  data      float[3]  # 0x10b7f1c
 highway_sphere_out         0x010affd0  thiscall  uint8_t(void *highway, void *object)  # ret 4
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
 entity_property_find       0x014cc150  custom    void *(void *class_@ecx, uint32_t name@esi)  # a map's find; called from 0x14c1380
 entity_property_of_type    0x014c1380  thiscall  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # ret 0xc; called from 0x14c1850

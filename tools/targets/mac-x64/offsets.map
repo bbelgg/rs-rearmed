@@ -1063,31 +1063,32 @@ shader_after_mesh_slot           unsupported  not looked for: the native drawing
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): begin
 shared_text_lock                 unsupported  not looked for: the native sums are Learn & Play's
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
-stream_elements_used             unsupported  not looked for: the native highway is Learn & Play's
-stream_ref_names                 unsupported  not looked for: the native highway is Learn & Play's
-gatherer_camera                  unsupported  not looked for: the native highway is Learn & Play's
-gatherer_roots                   unsupported  not looked for: the native highway is Learn & Play's
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+stream_elements_used             unsupported  not looked for: mesh_stream_of has its own names
+stream_ref_names                 unsupported  not looked for: mesh_stream_of has its own names
+gatherer_camera                  0x40    # 0x10088a19e
+gatherer_roots                   0x58    # 0x10088a20b
+gatherer_picture_planes          0x78    # 0x10088a1ed; each plane at +8, 0x14 apart
+camera_view                      0x168   # 0x10088a1d7: camera_frustum
+view_begin_slot                  6       # +0x30 (0x10088a208)
+view_end_slot                    7       # +0x38 (0x10088a243)
+highway_depths                   0x118   # 0x100889ec9
+timed_wait                       0xc4    # 0x1004a1412
+timed_ready                      0xc8    # 0x1004a1566
+timed_rows                       0x28    # 0x1004a1787
+timed_begin                      0x8     # 0x1004a17f5
+timed_end                        0xc     # 0x1004a17fb
+timed_fade_at                    0x28    # 0x1004a1730
+timed_run_slot                   5       # +0x28 (0x1004a1813)
+stream_close_slot                0x1f    # +0xf8 (0x1003a5d99)
+stream_data_each_slot            0x13    # +0x98 (0x1003a5bee), of the stream itself
+keyed_root                       0x20    # 0x100413efd
+keyed_less                       0x10    # 0x100413f34
+keyed_more                       0x18    # 0x100413f29
+keyed_key                        0x20    # 0x100413f20
+keyed_refs                       0x28    # 0x100413f6b
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
 gatherer_planes                  unsupported  not looked for: the native highway is Learn & Play's
-camera_view                      unsupported  not looked for: the native highway is Learn & Play's
-view_begin_slot                  unsupported  not looked for: the native highway is Learn & Play's
-view_end_slot                    unsupported  not looked for: the native highway is Learn & Play's
-highway_depths                   unsupported  not looked for: the native highway is Learn & Play's
-timed_wait                       unsupported  not looked for: the native highway is Learn & Play's
-timed_ready                      unsupported  not looked for: the native highway is Learn & Play's
-timed_rows                       unsupported  not looked for: the native highway is Learn & Play's
-timed_begin                      unsupported  not looked for: the native highway is Learn & Play's
-timed_end                        unsupported  not looked for: the native highway is Learn & Play's
-timed_fade_at                    unsupported  not looked for: the native highway is Learn & Play's
-timed_run_slot                   unsupported  not looked for: the native highway is Learn & Play's
-stream_close_slot                unsupported  not looked for: the native highway is Learn & Play's
-stream_data_each_slot            unsupported  not looked for: the native highway is Learn & Play's
-keyed_root                       unsupported  not looked for: the native highway is Learn & Play's
-keyed_less                       unsupported  not looked for: the native highway is Learn & Play's
-keyed_more                       unsupported  not looked for: the native highway is Learn & Play's
-keyed_key                        unsupported  not looked for: the native highway is Learn & Play's
-keyed_refs                       unsupported  not looked for: the native highway is Learn & Play's
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
 entity_class                     unsupported  not looked for: the native searches are Learn & Play's
 entity_values_map                unsupported  not looked for: the native searches are Learn & Play's

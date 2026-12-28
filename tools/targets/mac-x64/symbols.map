@@ -1863,28 +1863,34 @@ detection_marked           unsupported  not looked for: the native sums are Lear
 detection_notes_left       unsupported  not looked for: the native sums are Learn & Play's
 shared_text_find           unsupported  not looked for: the native sums are Learn & Play's
 # --- The note detection's sums, natively (win-x86/shims/win32_detect.c; Learn & Play's alone): end
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): begin
-mesh_stream_find           unsupported  not looked for: the native highway is Learn & Play's
-highway_gather             unsupported  not looked for: the native highway is Learn & Play's
-camera_planes              unsupported  not looked for: the native highway is Learn & Play's
-highway_sort               unsupported  not looked for: the native highway is Learn & Play's
-timed_run                  unsupported  not looked for: the native highway is Learn & Play's
-timed_whole                unsupported  not looked for: the native highway is Learn & Play's
-timed_fade                 unsupported  not looked for: the native highway is Learn & Play's
-two_refs_set               unsupported  not looked for: the native highway is Learn & Play's
-keyed_ref                  unsupported  not looked for: the native highway is Learn & Play's
-line_drawn                 unsupported  not looked for: the native note highway is Learn & Play's
-mesh_stream_open           unsupported  not looked for: the native note highway is Learn & Play's
-name_position              unsupported  not looked for: the native note highway is Learn & Play's
-named_next                 unsupported  not looked for: the native note highway is Learn & Play's
-beam_step                  unsupported  not looked for: the native note highway is Learn & Play's
-beam_turn                  unsupported  not looked for: the native note highway is Learn & Play's
-beam_turn_from             unsupported  not looked for: the native note highway is Learn & Play's
-beams_white                unsupported  not looked for: the native note highway is Learn & Play's
-beams_mixed                unsupported  not looked for: the native note highway is Learn & Play's
-beams_mix                  unsupported  not looked for: the native note highway is Learn & Play's
-highway_sphere_out         unsupported  not looked for: the native highway is Learn & Play's
-# --- The note highway, natively (win-x86/shims/win32_highway.c; Learn & Play's alone): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+mesh_stream_find           unsupported  mesh_stream_of is it (0x100f16a00)
+highway_gather             0x10088a190  sysv  void(void *highway)  # slot 15 of its vtable (0x101816158)
+camera_planes              0x100e6d170  sysv  void(void *planes, const float *view, const void *world)  # frustum_planes, below
+highway_sort               0x100889ea0  sysv  void(void *highway, void **const *meshes, int32_t first, int32_t last)  # calls itself; 0x10088aae4 calls it
+timed_run                  0x1004a13f0  sysv  void(void *timed, void *fades, uint32_t which, float time)  # 0x1001436d0 calls it
+timed_whole                0x1018e6790  data  uint8_t  # 0x1004a1720
+timed_fade                 unsupported  a number of 0x1004a173a's: 1.5
+two_refs_set               unsupported  in line at each of its callers
+keyed_ref                  unsupported  in line at each of its callers (highway_mesh_ref, 0x100413ea0)
+line_drawn                 0x1003a5b00  sysv  void(void *line)
+mesh_stream_open           0x100f15b40  sysv  void *(void *opened, void *mesh, const void *name, uint32_t number, uint32_t kind, uint32_t how)  # 0x1003a5bce
+name_position              0x10191b448  data  const char *  # 0x1003a5bb8
+named_next                 unsupported  in line at each of its callers (named_let_go, 0x100ed19c0)
+beam_step                  0x1005133a0  sysv  void(void *beam, const float *colour, const float *eye, const float *loud, float time, float by, float part, float run)
+beam_turn                  unsupported  a number of 0x100513641's: two pi
+beam_turn_from             unsupported  a number of 0x10051364d's: half of pi, less
+beams_white                0x1018f5a88  data  uint8_t  # 0x100513707
+beams_mixed                0x1018f5a89  data  uint8_t  # 0x100513906
+beams_mix                  0x1018f5a8c  data  float[3]  # 0x10051390f
+highway_sphere_out         0x100885740  sysv  uint8_t(void *highway, const void *object)  # 0x100886c80 calls it twice
+highway_mesh_ref           0x100413ea0  sysv  void(void *table, void *mesh, uint32_t unused)  # 0x10088a870 calls it for each mesh, twice
+keyed_owner                0x1018e52a8  data  void *  # 0x100413eea; its tree of keys at +0x18
+named_let_go               0x100ed19c0  sysv  void(void *names)  # slot 6 of 0x101847250
+named_lock                 0x10191ded0  data  void *[]  # 0x100ed19d4: a mutex, at +0x40 who has it, at +0x48 how many times
+beam_numbers               0x101883a84  data  float[]  # 0x10051361b, 0x100513749, 0x100513853, 0x100513710
+thread_self_at             0x1017ea860  data  void *  # the import of pthread_self
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
 entity_property_find       unsupported  not looked for: the native searches are Learn & Play's
 entity_property_of_type    unsupported  not looked for: the native searches are Learn & Play's
@@ -1918,7 +1924,7 @@ list_put                   unsupported  in line in object_find
 state_vtable               unsupported  not looked for: the native scene is Learn & Play's
 refobject_vtable           unsupported  not looked for: the native scene is Learn & Play's
 refobjects                 unsupported  not looked for: the native scene is Learn & Play's
-frustum_planes             unsupported  not looked for: the native scene is Learn & Play's
+frustum_planes             0x100e6d170  sysv  void(void *planes, const float *view, const void *world)  # six planes: near, far, left, right, and the other two
 bone_matrix                unsupported  in line in skin_bones_set
 skin_bones_set             unsupported  not looked for: the native scene is Learn & Play's
 mesh_primitive_count       unsupported  in line in skin_bones_set, but for its last step (mesh_primitives_in)

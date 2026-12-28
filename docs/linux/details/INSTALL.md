@@ -892,18 +892,19 @@ source).
 Under each option is one short line. The ⓘ after it has the whole description. It
 shows on hover, or in a bubble at a click or a touch. The bubble also names the option's key and file.
 
-The groups are the Mac's. The switches tried for less delay or a lighter picture are in their groups here, not under
-Advanced, where the Mac keeps them:
+The groups are the Mac's. The switches tried for less delay or a lighter picture, and the logs, are in their groups
+here, not under Advanced, where the Mac keeps them:
 
 - in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
   input**, **Real-time audio thread** and [the trials for less guitar delay](#less-guitar-delay-trials);
-- in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**.
+- in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**;
+- in Startup and logging: the four logs (not released).
 
 **Every heading folds** (not released). Click one to hide what is under it, for example **Built-in mods** if you never
 change those. The page remembers it for the next time, for both games. **HDR white brightness** and **HDR peak
 brightness** show once **HDR** is on, or with the arrow beside it.
 
-Advanced has the rest: the guitar input's file and list, the Steam account's settings and the logs.
+Advanced has the rest: the guitar input's file and list, and the Steam account's settings.
 
 **The files.** The page writes the built-in mods to `settings.env`, and every other switch to `options.env`. Both are
 in `~/.local/share/rs-rearmed/`, or in the home folder the page was opened with. Every start reads them. Without the

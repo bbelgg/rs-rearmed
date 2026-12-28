@@ -173,7 +173,10 @@ class Page(unittest.TestCase):
             self.assertIn(key, groups[rs_settings.AUDIO])
         self.assertEqual(groups[rs_settings.AUDIO][:3], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
                                                          "RS_AUDIO_EXCLUSIVE_OUTPUT"])
-        self.assertIn("RS_AUDIO_LOG", [o.key for o in rs_settings.in_group(rs_settings.STARTUP, True)])
+        for lp in (False, True):  # (each log under the heading that names them, in both games)
+            logs = [o.key for o in rs_settings.in_group(rs_settings.STARTUP, lp=lp)]
+            for key in ("RS_MODS_LOG", "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG"):
+                self.assertIn(key, logs)
 
     def test_the_values_an_option_takes(self):
         v, o = rs_settings.valid, rs_settings.OPTION

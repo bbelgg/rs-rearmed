@@ -498,10 +498,11 @@ MOD_BRIEF = {
     "RS_MODS_FRAME_RATE": "Off: they go wrong above 60 Hz.",
 }
 # What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
-# sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's.
+# sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's,
+# and the logs, which are looked for under Startup and logging.
 LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEVEL",
                       "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO",
-                      "RS_METAL_DRAWABLES")
+                      "RS_METAL_DRAWABLES", "RS_MODS_LOG", "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG")
 # A group's order on this page, where the list's is not it; the rest follow in the list's order.
 LINUX_ORDER = (
     # the sound system and its buffers, the guitar's input, then what steadies the sound
@@ -514,6 +515,8 @@ LINUX_ORDER = (
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
     "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
+    # the start's two, then the logs together
+    "RS_LOAD_MODS", "RS_MODS_BUDGET_MS",
 )
 # Options that are for another one alone, and wait behind its arrow until it is on (rs_gui.SettingsPage.option_rows)
 UNDER = {"RS_HDR": ("RS_HDR_WHITE", "RS_HDR_PEAK")}

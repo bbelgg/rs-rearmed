@@ -344,7 +344,7 @@ class Window(unittest.TestCase):
             self.assertEqual(page.controls["RS_AUDIO_FRAMES"].get_text(), "300")
 
     def test_an_imported_advanced_option_is_in_sight(self):
-        rs_settings.save_options(rs_gui.rs_lp.home_of(self.home), {"RS_AUDIO_LOG": "1"})
+        rs_settings.save_options(rs_gui.rs_lp.home_of(self.home), {"RS_STEAM_LANGUAGE": "german"})
         self.choose("mac")
         page = self.win.settings_page()
         self.addCleanup(page.destroy)
@@ -369,9 +369,9 @@ class Window(unittest.TestCase):
         page.sections["Built-in mods"].set_expanded(False)
         page.sections["Advanced"].set_expanded(True)
         self.assertFalse(page.mods["RS_MODS_INTRO"].is_visible())
-        self.assertTrue(page.controls["RS_AUDIO_LOG"].is_visible())
+        self.assertTrue(page.controls["RS_STEAM_LANGUAGE"].is_visible())
         page.sections["Advanced"].set_expanded(False)
-        rs_settings.save_options(self.lp, {"RS_AUDIO_LOG": "1"})  # (folded by hand: not opened, though one is set)
+        rs_settings.save_options(self.lp, {"RS_STEAM_LANGUAGE": "german"})  # (folded by hand: not opened, though one is set)
         for game in ("mac", "learnplay"):
             page = self.page(game)
             self.assertEqual([n for n, h in page.sections.items() if not h.get_expanded()], ["Built-in mods", "Advanced"])

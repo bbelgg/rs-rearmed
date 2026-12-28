@@ -1783,7 +1783,7 @@ A switch for the game goes in one of two places:
 
 - the environment of `rs_install.py run`, or of the AppImage. This wins over the files.
 - `options.env`, through the installer's Settings and switches
-  ([INSTALL.md](details/INSTALL.md#settings-and-switches)). The four logs are under Advanced there.
+  ([INSTALL.md](details/INSTALL.md#settings-and-switches)). The four logs are under Startup and logging there.
 
 The files take only the page's keys, so the other switches below come from the environment alone. All are off unless
 set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.

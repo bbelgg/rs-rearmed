@@ -583,6 +583,9 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - the progress window's lines
   - the newest release asked for: a test's answer through `RS_UPDATE_URL`, GitHub's stood in for, a page that isn't
     the project's, an answer too large or not 200, and versions compared number by number
+  - the AppImage replaced with a newer one, with a key made for the test: a good signature; another key's, a garbled or
+    an empty one, and a changed file, none of which is ever run; another version than the release says; a download cut
+    off; a folder that can't be written to; and the public key the Mac installer's
 
   It takes `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_` and `LP_` variable out of its environment. So
   when it is started without a terminal (by `systemd-run`, or from an editor), it opens no zenity dialog and no
@@ -697,7 +700,12 @@ python3 linux/install/rs_install.py installer --home DIR --run install --screens
 The window asks GitHub for the newest release when it opens. A picture (`--screenshot`) asks only `RS_UPDATE_URL`'s
 answer. A test's answer is `RS_UPDATE_URL=file:///…/latest.json`: a release's JSON as GitHub's API gives it. With a
 newer `tag_name`, its `html_url` and its `body`, the window offers it, and the title row shows **Version … is
-available: get it**.
+available: get it**. With the AppImage and its `.sig` among its `assets` (`name`, `browser_download_url`), an AppImage
+offers **Update Now**.
+
+Tried on 2026-12-28 with two AppImages packed again with a test's public key and numbered 1.24.0 and 1.25.0: Update Now
+replaced the first with the second, which opened. Signed with another key, it was refused, and the first stayed as it
+was.
 
 The window needs a display and GTK 3 for Python. Without them, `installer` says so, and says that `setup`, `refresh`
 and `run` do the same from a terminal. Its work is `rs_install.py`'s own commands, run as a child with

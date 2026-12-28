@@ -39,6 +39,7 @@ if GTK:
 import rs_lp  # noqa: E402
 import rs_mac  # noqa: E402
 import rs_settings  # noqa: E402
+from rs_install import Failure, Release  # noqa: E402
 
 
 def read(path):
@@ -263,7 +264,8 @@ class Window(unittest.TestCase):
         page = "https://example.com/v99"
         notes = ("## What's new\r\n\r\n- **A thing**\r\n  with [more](https://a.b/c).\r\n  - And `this`\r\n\r\n"
                  "## Install\r\n\r\nAs always")
-        seen, opened = self.offered(Gtk.ResponseType.CANCEL, lambda: self.win.show_release("99.0.0", page, notes))
+        seen, opened = self.offered(Gtk.ResponseType.CANCEL,
+                                    lambda: self.win.show_release(Release("99.0.0", page, notes)))
         self.assertEqual(seen[0][0], "Version 99.0.0 is available")
         self.assertIn("You are running v", seen[0][1])
         self.assertEqual(seen[0][2], "What's new\n\n- A thing with more.\n  - And this")
@@ -271,15 +273,53 @@ class Window(unittest.TestCase):
         self.assertTrue(self.win.newer.get_visible())
         seen, opened = self.offered(Gtk.ResponseType.OK, lambda: self.win.newer.emit("activate-link"))
         self.assertEqual((len(seen), opened), (1, [page]))
-        seen, _ = self.offered(Gtk.ResponseType.CANCEL, lambda: self.win.show_release("99.0.0", page))
+        seen, _ = self.offered(Gtk.ResponseType.CANCEL, lambda: self.win.show_release(Release("99.0.0", page)))
         self.assertEqual(len(seen[0]), 2)  # (a release that says nothing of itself: no empty box)
+
+    def test_update_now_only_for_a_release_it_can_check(self):
+        page, signed = "https://example.com/v99", ("https://a/app", "https://a/app.sig")
+        for release, blocked, words in ((Release("99.0.0", page), "", "Download the new AppImage"),
+                                        (Release("99.0.0", page, "", *signed), "a reason", "Download the new AppImage"),
+                                        (Release("99.0.0", page, "", *signed), "", "Update Now replaces")):
+            with mock.patch.object(rs_gui.rs_install, "update_blocked", return_value=blocked), \
+                    mock.patch.object(self.win, "update_now") as now:
+                seen, opened = self.offered(Gtk.ResponseType.ACCEPT, lambda: self.win.show_release(release))
+            self.assertIn(words, seen[0][1])
+            self.assertEqual((opened, now.call_count), ([], 1))  # (ACCEPT: the button's answer, there or not)
+
+    def test_update_now(self):
+        """What it does while the new one comes, when it is there, and when it is refused."""
+        self.win.update = Release("99.0.0", "https://example.com/v99", "", "https://a/app", "https://a/app.sig")
+
+        def run(result):
+            left = []
+            with mock.patch.object(rs_gui.rs_install, "install_update", side_effect=result), \
+                    mock.patch.object(rs_gui.rs_install, "open_updated", return_value=True) as opened, \
+                    mock.patch.object(rs_gui.Gtk, "main_quit", lambda: left.append(1)):
+                self.win.update_now()
+                self.assertTrue(self.win.updating)
+                self.assertFalse(self.win.install.get_sensitive())
+                self.assertIn("Getting version 99.0.0", self.win.newer.get_label())
+                loop, end = GLib.MainContext.default(), GLib.get_monotonic_time() + 5000000
+                while not left and self.win.updating and GLib.get_monotonic_time() < end:
+                    loop.iteration(False)
+            return left, opened.call_args
+        left, opened = run(["/a/new.AppImage"])
+        self.assertEqual((left, opened[0][:2]), ([1], ("/a/new.AppImage", self.home)))
+        seen, pages = self.offered(Gtk.ResponseType.OK, lambda: run([Failure("Not signed.")]))
+        self.assertEqual(seen[0][0], "RS Re-ARMed was not updated")
+        self.assertIn("Not signed.", seen[0][1])
+        self.assertEqual(pages, ["https://example.com/v99"])
+        self.assertFalse(self.win.updating)
+        self.assertTrue(self.win.install.get_sensitive())
+        self.assertIn("is available", self.win.newer.get_label())
 
     def test_the_offer_waits_for_what_runs_or_is_open(self):
         waits = mock.Mock()
         with mock.patch.object(rs_gui.GLib, "timeout_add", waits), \
                 mock.patch.object(self.win, "offer_release") as offer:
             self.win.child = object()
-            self.win.show_release("99.0.0", "https://example.com/v99")
+            self.win.show_release(Release("99.0.0", "https://example.com/v99"))
             self.win.child = None
             page = self.win.settings_page()
             page.show()

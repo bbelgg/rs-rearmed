@@ -1484,13 +1484,23 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - The installer's window asks GitHub's API for the newest release when it opens, in a thread of its own, with 10 s
     and 4 MB at most.
   - When the release is newer than the build (version numbers compared one by one), the window offers it once
-    (new, not released): what is new in it, **Open Download Page** and **Later**. The offer waits while a setup runs or
-    another page is open. The title row then has **Version … is available: get it**, which opens it again.
+    (new, not released): what is new in it, **Update Now**, **Open Download Page** and **Later**. The offer
+    waits while a setup runs or another page is open. The title row then has **Version … is available: get it**, which
+    opens it again.
   - The page is the release's own, on the project's, else the project's list of releases.
   - A build between releases (`git describe`'s number after the version) counts as the release it came after.
-  - Nothing is downloaded or replaced. The Mac installer's self-update replaces a signed app, with the signature of its
-    zip checked first. A release's AppImage has no signature yet. With one (`tools/release/linux.sh`, by the same key),
-    the window could check it with OpenSSL, as the Release workflow does the zip's, and replace the AppImage's file.
+  - **Update Now** (`install_update`; new, not released) replaces the AppImage, as the Mac installer replaces itself:
+    - The release has a signature beside each AppImage, made with the key that signs the Mac installer's zip
+      ([The update signature](../release/README.md#the-update-signature)).
+    - The new AppImage is downloaded beside the old one. The signature is checked with the `openssl` program (3.0 and
+      up) against `UPDATE_KEY`, before anything of the download runs. No variable changes that key.
+    - The signature says whose the file is, not which. So the version is then read from the AppImage itself, and has to
+      be the release's: an old one with a good signature is refused.
+    - Then it takes the old one's place in one step and keeps the file's name, as a menu, Steam or a script may start it
+      by that. After any failure the old one is as it was.
+    - The new one opens and says so. If it isn't the applications menu's copy, that copy becomes the new version too.
+  - Without a signature in the release, from a checkout, in a folder that can't be written to or without `openssl`, the
+    window offers the page alone.
   - The game asks nothing, and its network guard isn't involved.
   - `RS_UPDATE_URL` names a test's answer, a `file:` address too.
 - **Learn & Play** (new in 1.24.0; [the plan](details/PLAN.md#status)). It is `setup --learn-play`, or Learn & Play

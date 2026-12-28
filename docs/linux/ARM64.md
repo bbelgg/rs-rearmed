@@ -925,7 +925,7 @@ shell reads the settings files (`settings.env` with 9 keys, `options.env` with 3
 the keys are Metal's or CoreAudio's, and mean nothing on Linux.
 
 **The installer app** is Swift and AppKit. Its steps are shell commands that a command-line installer can run in the
-same order. Its self-update, a signed zip of an app, has no Linux form yet.
+same order. On Linux its self-update replaces the AppImage.
 
 ## Learn & Play
 

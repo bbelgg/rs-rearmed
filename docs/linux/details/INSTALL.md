@@ -161,9 +161,9 @@ The window's other controls:
 - **Show Log File** opens the `logs` folder, with `installer.log`. Every setup and refresh writes it. The one before is
   kept as `previous-installer.log`.
 - Closing the window while it works asks first (**Stop and Close** or **Keep Going**).
-- When a newer release is out, the window offers it when it opens, with what is new in it. **Open Download Page** goes
-  to the release's page. After **Later**, **Version … is available: get it** stays beside the title and opens the offer
-  again ([Update and uninstall](#update-and-uninstall)).
+- When a newer release is out, the window offers it when it opens, with what is new in it. **Update Now** replaces this
+  AppImage with it, and **Open Download Page** goes to the release's page. After **Later**, **Version … is available:
+  get it** stays beside the title and opens the offer again ([Update and uninstall](#update-and-uninstall)).
 
 When a run ends, the box above the log says how it went:
 
@@ -930,8 +930,12 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
 **Update.**
 
 - The installer's window asks GitHub for the newest release when it opens. When there is a newer one, it
-  offers it, with what is new in it and a button to the release's page. It doesn't replace itself.
-- Download the new AppImage, or build again (`sh build-from-git.sh` updates the source and builds).
+  offers it, with what is new in it.
+- **Update Now** downloads the new AppImage and checks that it carries RS Re-ARMed's signature. It puts it in this
+  one's place, under the same file name, and opens it. If anything goes wrong, this one stays as it was.
+- Some offer only the release's page: 1.24.0 and earlier, a build in a checkout, an AppImage in a folder that can't be
+  written to, and a system without the `openssl` program.
+- By hand, download the new AppImage, or build again (`sh build-from-git.sh` updates the source and builds).
 - Open the new AppImage once. With the game set up, it opens the installer's window, and the applications menu's copy
   in `app/` becomes that version. From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage menu`.
 - Its first start makes the copy's menu overlay again, where the tool for it changed ([Game files](#game-files)).

@@ -241,7 +241,8 @@ Linux yet). For DLC bought since the install, click **Refresh Game Files** in th
 
 - Mac and Learn & Play: open the installer. It offers the new release and replaces itself. Then click
   **Build & Install**.
-- Linux: download the new AppImage, make it executable and open it once. Sometimes a game that was built on your PC has
+- Linux: open the installer. It offers the new release, and **Update Now** replaces the AppImage. In 1.24.0 and earlier,
+  download the new AppImage, make it executable and open it once. Sometimes a game that was built on your PC has
   to be built again, and a message says so ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
 
 Your saves are kept.

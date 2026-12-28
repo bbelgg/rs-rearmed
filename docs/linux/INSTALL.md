@@ -252,9 +252,12 @@ detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).
 
 ## Update and uninstall
 
-**Update**: when a newer version is out, the installer offers it when it opens. Download the new AppImage
-from the [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable
-([step 2](#2-open-it)) and open it once. Your saves, settings and game files are kept.
+**Update**: when a newer version is out, the installer offers it when it opens. Click **Update Now**: the new version
+takes this one's place and opens. Your saves, settings and game files are kept.
+
+If there is no **Update Now** (1.24.0 and earlier don't have it), download the new AppImage from the
+[latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable ([step 2](#2-open-it)) and
+open it once.
 
 For Learn & Play, and the Mac game on arm64, the first start after an update takes a few seconds longer.
 If a message says the game has to be built again, open the installer, choose the game under **Game**, and click

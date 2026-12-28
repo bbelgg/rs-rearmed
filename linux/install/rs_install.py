@@ -58,6 +58,8 @@ Steam that runs, else the one the copy was made with, else the installed one use
 program, and the game's Steam layer is given its folder (RS_STEAM_DIR).
 """
 import argparse
+import base64
+import collections
 import contextlib
 import errno
 import fcntl
@@ -74,6 +76,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -1790,10 +1793,17 @@ def status(args, out=sys.stdout):
 
 # --- a newer release, told -----------------------------------------------------------------------------------
 # The installer's window asks GitHub for the newest release at each start, as the Mac installer does (latestRelease
-# in tools/installer/RSReARMedInstaller.swift), and shows a link to its page; the game asks nothing. RS_UPDATE_URL:
-# another answer to that question (a test's, a file: address too).
+# in tools/installer/RSReARMedInstaller.swift), and offers it; the game asks nothing. RS_UPDATE_URL: another answer to
+# that question (a test's, a file: address too); the AppImage it names is checked against UPDATE_KEY all the same.
 RELEASES_URL = "https://api.github.com/repos/bbelgg/rs-rearmed/releases/latest"
 PROJECT_URL = "https://github.com/bbelgg/rs-rearmed"
+# Whose signature a newer AppImage has to carry before this one is replaced with it: the public half of the maintainer's
+# key, the Mac installer's updatePublicKey (test_rs_install.py holds the two together).
+UPDATE_KEY = "PquA+2nIGSvLrGRK4l8NFAaYxfXMTSZ6nUdvVJdJQgc="
+
+# A newer release: its version, its page, what it says of itself, and the addresses of its AppImage for this machine and
+# of that file's signature ("": it has none this one could check)
+Release = collections.namedtuple("Release", "version page notes appimage signature", defaults=("", "", ""))
 
 
 def version_is_newer(a, b):
@@ -1805,8 +1815,8 @@ def version_is_newer(a, b):
 
 
 def latest_release(timeout=10, limit=4 << 20):
-    """The newest release when it is newer than this build: (its version, its page, what it says of itself), else None,
-    whatever went wrong. The page is the project's own, else its list of releases (a test's answer may name any)."""
+    """The newest release when it is newer than this build (Release), else None, whatever went wrong. The page and the
+    files are the project's own (a test's answer may name any)."""
     import http.client
     import urllib.request
     test = os.environ.get("RS_UPDATE_URL")
@@ -1826,9 +1836,124 @@ def latest_release(timeout=10, limit=4 << 20):
     newest = tag[1:] if tag.startswith("v") else tag
     if not version_is_newer(newest, version(build=False)):
         return None
+
+    def ours(url):
+        return bool(test) or url.startswith(PROJECT_URL + "/releases/")
+    files = {}
+    assets = release.get("assets")
+    for a in assets if isinstance(assets, list) else []:
+        name, url = (a.get("name"), a.get("browser_download_url")) if isinstance(a, dict) else (None, None)
+        if isinstance(name, str) and isinstance(url, str) and ours(url):
+            files[name] = url
+    name = "RS_Re-ARMed-%s-%s.AppImage" % (newest, MACHINE)
+    both = (files[name], files[name + ".sig"]) if name in files and name + ".sig" in files else ("", "")
     notes = release.get("body")
-    return (newest, page if test or page.startswith(PROJECT_URL + "/releases/") else PROJECT_URL + "/releases",
-            notes if isinstance(notes, str) else "")
+    return Release(newest, page if ours(page) else PROJECT_URL + "/releases", notes if isinstance(notes, str) else "",
+                   *both)
+
+
+def update_blocked():
+    """Why this copy can't be replaced with a newer one ("" when it can): the release's page is the way then."""
+    appimage = os.environ.get("APPIMAGE")
+    if not appimage or not os.path.isfile(appimage):
+        return "This copy doesn't run from an AppImage."
+    if not os.access(os.path.dirname(os.path.realpath(appimage)), os.W_OK):
+        return "This AppImage is in a folder that can't be written to."
+    if not shutil.which("openssl"):
+        return "Checking a download needs the openssl program, which isn't on this system."
+    return ""
+
+
+def signature_is_good(path, signature, key=None):
+    """SIGNATURE (a .sig file's bytes) is KEY's (UPDATE_KEY) of the file PATH: Ed25519, by OpenSSL 3, as the release's
+    scripts check it (tools/release/lib.sh, rel_signed). Anything that goes wrong is no."""
+    try:
+        sig = base64.b64decode(signature.strip(), validate=True)
+        raw = base64.b64decode(key or UPDATE_KEY, validate=True)
+    except ValueError:
+        return False
+    if len(sig) != 64 or len(raw) != 32:
+        return False
+    with tempfile.TemporaryDirectory(prefix="rs-rearmed-") as d:
+        public, given = os.path.join(d, "key.der"), os.path.join(d, "sig")
+        with open(public, "wb") as f:
+            f.write(bytes.fromhex("302a300506032b6570032100") + raw)  # (the DER of an Ed25519 public key)
+        with open(given, "wb") as f:
+            f.write(sig)
+        try:
+            return subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", public, "-keyform", "DER",
+                                   "-rawin", "-in", path, "-sigfile", given], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+
+def appimage_version(path):
+    """The version an AppImage says it is, read from its own files; None when it can't be read here. It runs the
+    AppImage's own unpacker: only for one whose signature is good."""
+    with tempfile.TemporaryDirectory(prefix="rs-rearmed-") as d:
+        try:
+            subprocess.run([path, "--appimage-extract", "usr/share/rs-rearmed/VERSION"], cwd=d, timeout=60, check=True,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            with open(os.path.join(d, "squashfs-root", "usr", "share", "rs-rearmed", "VERSION"), encoding="utf-8") as f:
+                return f.readline().strip()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+
+
+def fetch(url, limit, timeout=60):
+    """What is at URL, whole; a Failure when it can't be had or is larger than LIMIT."""
+    import http.client
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as answer:
+            data = answer.read(limit + 1)
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        raise Failure("The download failed (%s). Check that this computer is on the internet." % e)
+    if len(data) > limit:
+        raise Failure("The download is larger than an AppImage of RS Re-ARMed.")
+    return data
+
+
+def install_update(release):
+    """The AppImage this window runs from replaced with RELEASE's: downloaded beside it, its signature checked before
+    anything of it runs, then its version, as the signature says whose it is and not which. Returns its path. After a
+    Failure this copy is as it was. The file keeps its name: menus, Steam and scripts may start it by it."""
+    why = update_blocked()
+    if why:
+        raise Failure(why)
+    if not release.appimage or not release.signature:
+        raise Failure("Version %s has no signed AppImage on its page." % release.version)
+    path = os.path.realpath(os.environ["APPIMAGE"])
+    data, signature = fetch(release.appimage, 128 << 20), fetch(release.signature, 4096)
+    new = path + ".update"
+    try:
+        if os.path.lexists(new):  # (an update that was cut off)
+            os.unlink(new)
+        with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if not signature_is_good(new, signature):
+            raise Failure("What was downloaded doesn't carry RS Re-ARMed's signature. Nothing of it was run.")
+        os.chmod(new, 0o755)
+        if appimage_version(new) != release.version:
+            raise Failure("What was downloaded is not version %s of RS Re-ARMed for this computer." % release.version)
+        os.replace(new, path)
+    except OSError as e:
+        raise Failure("The new AppImage could not be put in place: %s" % e)
+    finally:
+        if os.path.lexists(new):
+            os.unlink(new)
+    return path
+
+
+def open_updated(path, home, steam=None):
+    """The AppImage that replaced this one, opened as its window. A download is opened as such, which makes the
+    applications menu's copy its version too (start, renew_menu)."""
+    argv = [path, "--home", home] + (["--steam", steam] if steam else [])
+    return spawn(argv + ([] if opened_download(home) else ["installer"]),
+                 dict(os.environ, RS_UPDATED_FROM=version(False)))
 
 
 # --- the applications menu -----------------------------------------------------------------------------------

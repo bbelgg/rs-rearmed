@@ -6,6 +6,7 @@ runs on any machine: what only Linux has (clones by FICLONE, /proc) is checked f
     python3 linux/install/test_rs_install.py
 """
 import argparse
+import base64
 import contextlib
 import io
 import json
@@ -2175,9 +2176,10 @@ class NewerRelease(Base):
 
     def test_a_newer_release_is_told_with_its_page(self):
         self.answer({"tag_name": "v1.23.0", "html_url": "https://example.com/a-test", "body": "notes"})
-        self.assertEqual(rs_install.latest_release(), ("1.23.0", "https://example.com/a-test", "notes"))  # (its page)
+        self.assertEqual(rs_install.latest_release(),
+                         rs_install.Release("1.23.0", "https://example.com/a-test", "notes"))  # (its page)
         self.answer({"tag_name": "1.22.1", "html_url": self.PAGE})
-        self.assertEqual(rs_install.latest_release(), ("1.22.1", self.PAGE, ""))
+        self.assertEqual(rs_install.latest_release(), rs_install.Release("1.22.1", self.PAGE))
 
     def test_a_build_between_releases(self):
         """A trial build (git's v1.22.0-268-g… beside VERSION's 1.22.0) isn't offered the release it came after."""
@@ -2185,7 +2187,7 @@ class NewerRelease(Base):
             self.answer({"tag_name": "v1.22.0", "html_url": self.PAGE})
             self.assertIsNone(rs_install.latest_release())
             self.answer({"tag_name": "v1.23.0", "html_url": self.PAGE, "body": None})
-            self.assertEqual(rs_install.latest_release(), ("1.23.0", self.PAGE, ""))
+            self.assertEqual(rs_install.latest_release(), rs_install.Release("1.23.0", self.PAGE))
 
     def test_this_release_or_an_older_one_is_not(self):
         for tag in ("v1.22.0", "v1.21.9", "1.22", "v0.99.0"):
@@ -2205,7 +2207,7 @@ class NewerRelease(Base):
     def test_an_answer_too_large_is_not_read(self):
         self.answer({"tag_name": "v9.0.0", "html_url": self.PAGE, "body": "x" * 1000})
         self.assertIsNone(rs_install.latest_release(limit=500))
-        self.assertEqual(rs_install.latest_release(limit=5000), ("9.0.0", self.PAGE, "x" * 1000))
+        self.assertEqual(rs_install.latest_release(limit=5000), rs_install.Release("9.0.0", self.PAGE, "x" * 1000))
 
     def github(self, body, status=200):
         """GitHub's answer stood in for: what it was asked is kept in self.asked."""
@@ -2223,14 +2225,37 @@ class NewerRelease(Base):
 
     def test_githubs_answer_and_a_page_not_the_projects(self):
         with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE}):
-            self.assertEqual(rs_install.latest_release(), ("1.23.0", self.PAGE, ""))
+            self.assertEqual(rs_install.latest_release(), rs_install.Release("1.23.0", self.PAGE))
         self.assertEqual(self.asked, [(rs_install.RELEASES_URL, "application/vnd.github+json", 10)])
         for page in ("https://example.com/rs-rearmed/releases/tag/v1.23.0", "https://github.com/bbelgg/rs-rearmed-x/",
                      "https://github.com/bbelgg/rs-rearmed/releases"):
             with self.github({"tag_name": "v1.23.0", "html_url": page}):
-                self.assertEqual(rs_install.latest_release(), ("1.23.0", rs_install.PROJECT_URL + "/releases", ""))
+                self.assertEqual(rs_install.latest_release(),
+                                 rs_install.Release("1.23.0", rs_install.PROJECT_URL + "/releases"))
         with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE}, status=203):
             self.assertIsNone(rs_install.latest_release())
+
+    def test_the_appimage_and_its_signature(self):
+        """This machine's of the release, only with its signature, and only from the project's own releases."""
+        base = "https://github.com/bbelgg/rs-rearmed/releases/download/v1.23.0/"
+        name = "RS_Re-ARMed-1.23.0-%s.AppImage" % rs_install.MACHINE
+
+        def found(*files):
+            with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE, "assets": [
+                    {"name": n, "browser_download_url": u} for n, u in files]}):
+                release = rs_install.latest_release()
+            self.assertEqual(release[:2], ("1.23.0", self.PAGE))
+            return release[3:]
+        app, sig = (name, base + name), (name + ".sig", base + name + ".sig")
+        self.assertEqual(found(app, sig), (app[1], sig[1]))
+        self.assertEqual(found(app), ("", ""))
+        self.assertEqual(found(sig), ("", ""))
+        self.assertEqual(found(app, (sig[0], "https://example.com/" + sig[0])), ("", ""))
+        self.assertEqual(found(app, (sig[0], None)), ("", ""))
+        self.assertEqual(found(("RS_Re-ARMed-1.23.0-riscv64.AppImage", base), sig), ("", ""))
+        for assets in (None, "x", [None, "x", {}]):
+            with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE, "assets": assets}):
+                self.assertEqual(rs_install.latest_release()[3:], ("", ""))
 
     def test_versions_compared_number_by_number(self):
         newer = rs_install.version_is_newer
@@ -2311,6 +2336,129 @@ class Window(Base):
             code, _ = rs_install.setup_in_window([], self.child(
                 ["progress 0.1000 Downloading"], 0, "sleep 0.5\nprintf 'progress 0.2000 Downloading\\n'\nsleep 30\n"))
         self.assertEqual(code, 130)
+
+
+
+def openssl_3():
+    """OpenSSL's own program from 3.0 (macOS's openssl is LibreSSL, which signs no Ed25519 this way)."""
+    try:
+        said = subprocess.run(["openssl", "version"], capture_output=True, text=True).stdout.split()
+    except OSError:
+        return False
+    return len(said) > 1 and said[0] == "OpenSSL" and int(said[1].split(".")[0]) >= 3
+
+
+@unittest.skipUnless(openssl_3(), "no OpenSSL 3")
+class UpdateNow(Base):
+    """The AppImage replaced with a newer release's (install_update): made-up AppImages, signed with a key made here."""
+
+    def setUp(self):
+        super().setUp()
+        self.key, self.public = self.make_key("key.pem")
+        p = mock.patch.object(rs_install, "UPDATE_KEY", self.public)
+        p.start()
+        self.addCleanup(p.stop)
+        self.app = self.appimage(os.path.join(self.tmp, "Downloads", "RS.AppImage"), "1.22.0")
+        os.environ["APPIMAGE"] = self.app
+        self.ran = os.path.join(self.tmp, "ran")
+
+    def make_key(self, name):
+        path = os.path.join(self.tmp, name)
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-out", path], check=True, capture_output=True)
+        der = subprocess.run(["openssl", "pkey", "-in", path, "-pubout", "-outform", "DER"], check=True,
+                             capture_output=True).stdout
+        return path, base64.b64encode(der[-32:]).decode()
+
+    def appimage(self, path, version):
+        """What answers --appimage-extract as an AppImage does, and leaves a mark that it ran."""
+        write(path, "#!/bin/sh\necho >> '%s'\nmkdir -p squashfs-root/usr/share/rs-rearmed\n"
+                    "echo %s > squashfs-root/usr/share/rs-rearmed/VERSION\n" % (os.path.join(self.tmp, "ran"), version))
+        os.chmod(path, 0o755)
+        return path
+
+    def release(self, version="1.23.0", inside=None, key=None, signature=None):
+        new = self.appimage(os.path.join(self.tmp, "site", "new.AppImage"), inside or version)
+        made = os.path.join(self.tmp, "made")
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key or self.key, "-in", new, "-out", made],
+                       check=True, capture_output=True)
+        with open(made, "rb") as f:
+            sig = base64.b64encode(f.read()) + b"\n"
+        write(new + ".sig", sig if signature is None else signature)
+        return rs_install.Release(version, "https://example.com/", "", "file://" + new, "file://" + new + ".sig")
+
+    def refused(self, release, words, ran=False):
+        """It says WORDS, and this AppImage is as it was, with nothing beside it; RAN: the new one was run or not."""
+        before = read(self.app)
+        with self.assertRaises(rs_install.Failure) as e:
+            rs_install.install_update(release)
+        self.assertIn(words, str(e.exception))
+        self.assertEqual(read(self.app), before)
+        self.assertEqual(os.listdir(os.path.dirname(self.app)), ["RS.AppImage"])
+        self.assertEqual(os.path.exists(self.ran), ran)
+
+    def test_replaced(self):
+        write(self.app + ".update", "one that was cut off")
+        self.assertEqual(rs_install.install_update(self.release()), os.path.realpath(self.app))
+        self.assertIn("echo 1.23.0 ", read(self.app))
+        self.assertTrue(os.access(self.app, os.X_OK))
+        self.assertEqual(os.listdir(os.path.dirname(self.app)), ["RS.AppImage"])
+
+    def test_a_link_to_the_appimage_stays_one(self):
+        link = os.path.join(self.tmp, "link")
+        os.symlink(self.app, link)
+        os.environ["APPIMAGE"] = link
+        rs_install.install_update(self.release())
+        self.assertTrue(os.path.islink(link))
+        self.assertIn("echo 1.23.0 ", read(self.app))
+
+    def test_not_signed_with_the_key_is_never_run(self):
+        other = self.make_key("other.pem")[0]
+        for release in (dict(key=other), dict(signature=b""), dict(signature=b"\xff not base64"),
+                        dict(signature=base64.b64encode(b"x" * 63)), dict(signature=base64.b64encode(b"x" * 64))):
+            self.refused(self.release(**release), "doesn't carry RS Re-ARMed's signature")
+        changed = self.release()
+        with open(changed.appimage[len("file://"):], "a", encoding="utf-8") as f:
+            f.write("# one more line\n")
+        self.refused(changed, "doesn't carry RS Re-ARMed's signature")
+
+    def test_another_version_than_the_release_says(self):
+        # (an old release's AppImage carries a good signature too)
+        self.refused(self.release(inside="1.21.0"), "is not version 1.23.0", ran=True)
+
+    def test_a_download_that_fails(self):
+        release = self.release()
+        os.remove(release.signature[len("file://"):])
+        self.refused(release, "The download failed")
+        self.refused(rs_install.Release("1.23.0", "https://example.com/"), "no signed AppImage")
+        with self.assertRaises(rs_install.Failure):
+            rs_install.fetch(release.appimage, 10)
+
+    def test_what_cannot_be_replaced(self):
+        self.assertEqual(rs_install.update_blocked(), "")
+        with mock.patch.object(rs_install.os, "access", return_value=False):
+            self.refused(self.release(), "can't be written to")
+        with mock.patch.object(rs_install.shutil, "which", return_value=None):
+            self.assertIn("openssl", rs_install.update_blocked())
+        del os.environ["APPIMAGE"]
+        self.assertIn("doesn't run from an AppImage", rs_install.update_blocked())
+
+    def test_the_new_one_opened(self):
+        """A download as the download it is, which renews the menu's copy; the menu's copy as the installer."""
+        with mock.patch.object(rs_install, "spawn", return_value=True) as spawn:
+            rs_install.open_updated(self.app, self.home, "/steam")
+            self.assertEqual(spawn.call_args[0][0], [self.app, "--home", self.home, "--steam", "/steam"])
+            self.assertEqual(spawn.call_args[0][1]["RS_UPDATED_FROM"], rs_install.version(False))
+            keep = rs_install.kept_app(self.home)
+            write(keep, "the menu's")
+            os.environ["APPIMAGE"] = keep
+            rs_install.open_updated(keep, self.home)
+            self.assertEqual(spawn.call_args[0][0], [keep, "--home", self.home, "installer"])
+
+
+class UpdateKey(unittest.TestCase):
+    def test_the_mac_installers_key(self):
+        swift = os.path.join(rs_install.HERE, "..", "..", "tools", "installer", "RSReARMedInstaller.swift")
+        self.assertIn('\nlet updatePublicKey = "%s"\n' % rs_install.UPDATE_KEY, read(swift))
 
 
 if __name__ == "__main__":

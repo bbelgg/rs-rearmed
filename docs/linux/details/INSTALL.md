@@ -165,9 +165,7 @@ The window's other controls:
   make that a matter of seconds. On the Mac this box is the Mac game's alone, and Learn & Play's build cleans up by
   itself.
 - **Game files** (not released): where RS Re-ARMed's copy of the game goes ([Game files](#game-files)).
-- **Graphics card** is there on a PC with more than one (not released;
-  [More than one graphics card](#more-than-one-graphics-card)).
-- Each game has its own choice of these two. It is saved as you make it, and applies the next time the game starts.
+- Each game has its own choice of renderer. It is saved as you make it, and applies the next time the game starts.
 - **Settings and switches…** sets the game's other switches ([Settings and switches](#settings-and-switches)). A change
   applies the next time the game starts, with nothing to reinstall.
 - **Download my DLC with Steam** is on by default. Off, the setup leaves the DLC. A later refresh with it on fetches
@@ -588,9 +586,10 @@ paths it takes on a Mac.
 
 #### More than one graphics card
 
-New, and not released. **Graphics card** in the installer's window (`RS_GRAPHICS_CARD`) says which card the game draws
-on, with OpenGL and with Vulkan. It is there when the PC has more than one, or when one was chosen before. Each game has
-its own choice. It has been tested with made-up cards and on PCs with one card, not yet on a PC with two.
+New, and not released. **Graphics card** in **Settings and switches**, under Picture (`RS_GRAPHICS_CARD`), says which
+card the game draws on, with OpenGL and with Vulkan. It is there when the PC has more than one, or when one was chosen
+before. Each game has its own choice. It has been tested with made-up cards and on PCs with one card, not yet on a PC
+with two.
 
 - **Automatic**, the default: OpenGL takes the card the desktop draws with, and Vulkan the first one the system lists.
   Which screen is the main one makes no difference.
@@ -881,11 +880,10 @@ In Game Mode, with the game added to Steam as a non-Steam game, the same setting
 
 ## Settings and switches
 
-The installer's **Settings and switches…** sets every `RS_*` switch below. **Renderer**, **Multithreaded GL
-engine** and **Graphics card** are in the installer's window itself, and **Reset to Defaults** here leaves them as they
-are. The applications menu's Installer and
-Settings opens it too. The exceptions are `RS_NATIVE_HOME`, `RS_MODS_PATH`, and the diagnostics switches in
-[TESTING.md](../TESTING.md#diagnostics).
+The installer's **Settings and switches…** sets every `RS_*` switch below. **Renderer** and **Multithreaded GL engine**
+are in the installer's window itself, and **Reset to Defaults** here leaves them as they are. The applications menu's
+Installer and Settings opens it too. The exceptions are `RS_NATIVE_HOME`, `RS_MODS_PATH`, and the diagnostics switches
+in [TESTING.md](../TESTING.md#diagnostics).
 
 The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../../linux/install/rs_settings.py); a test holds it to the Mac installer's
@@ -893,7 +891,9 @@ source).
 
 - **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
   CoreAudio's device scan and Learn & Play's desktop size.
-- **Linux's own ten**:
+- **Linux's own eighteen**:
+  - **Graphics card** (`RS_GRAPHICS_CARD`), on a PC with more than one
+    ([More than one graphics card](#more-than-one-graphics-card)).
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
@@ -904,8 +904,8 @@ source).
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
 - **Import from Learn & Play**, on the Mac game's page, copies Learn & Play's settings and switches into the page.
-  Learn & Play's page has **Import from Mac**. What only this page's game has stays as it is, and so do the renderer and
-  the graphics card. Nothing else is copied: no saves, songs or mods.
+  Learn & Play's page has **Import from Mac**. What only this page's game has stays as it is, and so does the renderer.
+  Nothing else is copied: no saves, songs or mods.
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files. Until then,
   neither button has changed anything, and **Cancel** leaves the settings as they were.
 
@@ -1106,8 +1106,8 @@ network calls refused; the network guard in the program; the Uplay sign-in promp
 With **Game: Learn & Play** chosen, **Settings and switches…** opens Learn & Play's own page, laid out
 as this one. It writes `settings.env` and `options.env` in `learn-play/`. Its program reads them at every start, as the
 Mac's Learn & Play app does (the `[settings]` and `[options]` lines of `learn-play/logs/last-run.log`). The Mac game's
-files are not touched. **Renderer** and **Graphics card**, in the installer's window, are Learn & Play's own too while
-it is the chosen game (`learn-play/renderer` and `learn-play/options.env`).
+files are not touched. **Renderer**, in the installer's window, is Learn & Play's own too while it is the chosen
+game (`learn-play/renderer`).
 
 It has the same built-in mods, with **Faster loading and other fixes** in Learn & Play's words: it has no keyboard keys
 of the Mac game's. It also has the switches its program reads on Linux:

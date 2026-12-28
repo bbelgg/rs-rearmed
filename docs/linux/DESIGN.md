@@ -2213,9 +2213,10 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   fetch gives Steam 120 s to start and sign in at a setup, and 30 s at a refresh, as the Mac installer does.
 - **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's. It has Install, Refresh
   Game Files, and Settings and switches.
-  - **The renderer's row** (not released) is where the Mac's is, with the graphics card's under it
-    (`rs_settings.MAIN_WINDOW`). Play needs no Install before it here, so a choice is written as it is made. The window
-    reads both files again when it gets the focus, as a game may have gone back to OpenGL meanwhile.
+  - **The renderer's row** (not released) is where the Mac's is (`rs_settings.MAIN_WINDOW`). The graphics card's is on the
+    settings page, where there is more than one or one was chosen (`rs_settings.offered`). Play needs no Install before
+    it here, so a choice is written as it is made. The window reads both files again when it gets the focus, as a game
+    may have gone back to OpenGL meanwhile.
   - The settings come from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the Swift source).
     Each option is marked with whether the Linux build has it.
   - The page's layout is Linux's own, over the Mac's lists. Under each option is a line of at most 60 characters

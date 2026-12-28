@@ -143,8 +143,9 @@ empties this file. -->
   **Import from Learn & Play**, or **Import from Mac** on Learn & Play's page. Nothing is written until you click
   **Save**.
 
-- **Both games on Linux: choose the graphics card.** On a PC with more than one, **Graphics card** in the
-  installer's window says which one the game draws on. Each game has its own choice. Automatic, the default, is as
+- **Both games on Linux: choose the graphics card.** On a PC with more than one, **Graphics card** in
+  **Settings and switches** says which one the game draws on. Each game has its own choice. Automatic, the default, is
+  as
   before. If the chosen card is taken out, the game takes one by itself. It hasn't been tried on a PC with two cards
   yet: tell us how it goes.
 

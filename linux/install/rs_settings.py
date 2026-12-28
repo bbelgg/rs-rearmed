@@ -512,8 +512,8 @@ LINUX_ORDER = (
     "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
     "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT",
     "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
-    # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
-    "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
+    # what draws, the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
+    "RS_GRAPHICS_CARD", "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
     "RS_METAL_DRAWABLES", "RS_METAL_HUD",
     # the start's two, then the logs together
@@ -527,7 +527,7 @@ UNDER = {"RS_HDR": ("RS_HDR_WHITE", "RS_HDR_PEAK")}
 GUITAR_DELAY = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
                 "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER")
 # What the installer's window has itself, as the Mac's has its Renderer row, and so not the page (main_window)
-MAIN_WINDOW = ("renderer", "RS_GL_MTENGINE", "RS_GRAPHICS_CARD")
+MAIN_WINDOW = ("renderer", "RS_GL_MTENGINE")
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
@@ -887,12 +887,18 @@ def shown(lp=False, builds=None):
             and o.key not in MAIN_WINDOW]
 
 
-def main_window(values):
-    """The options the installer's window shows itself, with VALUES set: the renderer where this build has a choice of
-    one, OpenGL's multithreaded engine, and the graphics card on a PC with more than one, or with one chosen."""
-    card = OPTION["RS_GRAPHICS_CARD"]
-    several = len(choices(card, values.get(card.key, ""))) > 2 or values.get(card.key)  # (Automatic is one of them)
-    return ([RENDERER] if has_vulkan() else []) + [OPTION["RS_GL_MTENGINE"]] + ([card] if several else [])
+def main_window():
+    """The choices the installer's window has itself (MAIN_WINDOW), of the game it is on: the renderer where this
+    build has one, and OpenGL's multithreaded engine."""
+    return ([RENDERER] if has_vulkan() else []) + [OPTION["RS_GL_MTENGINE"]]
+
+
+def offered(option, values):
+    """The page has a row for OPTION: there is something to choose. For the graphics card that is a PC with more than
+    one, or one chosen before (VALUES: the options as the files have them)."""
+    if option.key != "RS_GRAPHICS_CARD":
+        return True
+    return bool(values.get(option.key)) or len(choices(option)) > 2  # (Automatic is one of them)
 
 
 def under(keys):

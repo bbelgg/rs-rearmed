@@ -231,7 +231,8 @@ class Window(unittest.TestCase):
         self.addCleanup(page.destroy)
         self.assertTrue(page.lp)
         self.assertEqual(page.home, self.lp)
-        self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW))
+        self.assertEqual(set(page.controls) | {"RS_GRAPHICS_CARD"},  # (there with more than one card)
+                         set(rs_settings.LP_OFFERED) - set(rs_settings.MAIN_WINDOW))
         self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
         # (none greyed, as all work there, but the sound system: exclusive mode is on as the game comes)
         self.assertEqual([k for k, c in page.controls.items() if not c.is_sensitive()], ["RS_AUDIO_BACKEND"])
@@ -247,8 +248,7 @@ class Window(unittest.TestCase):
 
     def test_the_renderer_is_in_the_window(self):
         """As in the Mac installer's: each game's own, in its file as soon as it is chosen, with the rest as it was."""
-        self.assertEqual(self.rows() - {"RS_GRAPHICS_CARD", "RS_GL_MTENGINE"},
-                         {"renderer"} if rs_settings.has_vulkan() else set())
+        self.assertEqual(self.rows() - {"RS_GL_MTENGINE"}, {"renderer"} if rs_settings.has_vulkan() else set())
         renderer = self.win.choices["renderer"]
         with mock.patch.object(rs_settings, "has_vulkan", return_value=True):
             for game, home in (("mac", self.home), ("learnplay", self.lp)):
@@ -301,28 +301,29 @@ class Window(unittest.TestCase):
             self.assertTrue(threads.get_active())
 
     def test_the_graphics_cards_are_this_pcs(self):
-        """Each game's own choice, there with two cards or one chosen: the cards here, and the one set where it was
-        taken out."""
+        """On each game's page, not in the window, there with two cards or one chosen: the cards here, and the one set
+        where it was taken out. A choice made earlier, in the window, is the page's."""
         amd = {"id": "1002:67b1", "at": "0000:03:00.0", "driver": "amdgpu", "node": "/dev/dri/renderD128"}
         nvidia = {"id": "10de:1e07", "at": "0000:65:00.0", "driver": "nvidia", "node": "/dev/dri/renderD129"}
-        control = self.win.choices["RS_GRAPHICS_CARD"]
-        with mock.patch.object(rs_cards, "cards", return_value=[amd]):
-            self.win.load_choices()
-            self.assertNotIn("RS_GRAPHICS_CARD", self.rows())
+        key = "RS_GRAPHICS_CARD"
+        self.assertNotIn(key, self.win.choices)
         for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            with mock.patch.object(rs_cards, "cards", return_value=[amd]):
+                self.assertNotIn(key, self.page(game).controls)
             with mock.patch.object(rs_cards, "cards", return_value=[amd, nvidia]):
-                self.choose(game)
-                self.win.load_choices()
-                self.assertIn("RS_GRAPHICS_CARD", self.rows())
+                page = self.page(game)
+                control = page.controls[key]
                 self.assertEqual([r[1] for r in control.get_model()], ["default", "1002:67b1", "10de:1e07"])
-                control.set_active_id("10de:1e07")
-                self.assertEqual(rs_settings.read_options(home), {"RS_GRAPHICS_CARD": "10de:1e07"})
+                self.assertTrue(self.save(page, lambda page: page.controls[key].set_active_id("10de:1e07")))
+                self.assertEqual(rs_settings.read_options(home), {key: "10de:1e07"})
             with mock.patch.object(rs_cards, "cards", return_value=[amd]):  # taken out: still the choice
-                self.win.load_choices()
-                self.assertIn("RS_GRAPHICS_CARD", self.rows())
+                control = self.page(game).controls[key]
                 self.assertEqual(control.get_active_id(), "10de:1e07")
                 self.assertIn("not found", control.get_active_text())
-                control.set_active(0)  # Automatic: nothing is written
+                self.assertTrue(self.save(self.win.settings_page(), lambda page: None))
+                self.assertEqual(rs_settings.read_options(home), {key: "10de:1e07"})
+                # Automatic: nothing is written
+                self.assertTrue(self.save(self.win.settings_page(), lambda page: page.controls[key].set_active(0)))
                 self.assertEqual(rs_settings.read_options(home), {})
 
     def test_the_choices_wait_while_a_setup_runs(self):
@@ -346,7 +347,8 @@ class Window(unittest.TestCase):
         self.addCleanup(page.destroy)
         self.assertFalse(page.lp)
         self.assertEqual(page.home, self.home)
-        self.assertEqual(set(page.controls), {o.key for o in rs_settings.shown()})
+        self.assertEqual(set(page.controls) | {"RS_GRAPHICS_CARD"},  # (there with more than one card)
+                         {o.key for o in rs_settings.shown()})
 
     def test_learn_and_plays_page_writes_its_own_files_and_leaves_the_usb_rule(self):
         os.makedirs(self.lp)
@@ -405,12 +407,15 @@ class Window(unittest.TestCase):
         rs_settings.save_mods_off(self.home, {"RS_REARMED"})
         rs_settings.save_options(self.home, {"RS_AUDIO_USB_STEADY": "1", "RS_FPS": "90", "RS_AUDIO_FRAMES": "512"})
         self.choose("mac")
-        page = self.win.settings_page()
+        two = [{"id": i, "at": "0000:0%d:00.0" % n, "driver": "amdgpu", "node": "/dev/dri/renderD12%d" % n}
+               for n, i in enumerate(("1002:67b1", "1002:1638"))]
+        with mock.patch.object(rs_cards, "cards", return_value=two):
+            page = self.win.settings_page()
         self.addCleanup(page.destroy)
         page.import_other()
         self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_MODS_FRAME_RATE"})
         wanted = {"RS_AUDIO_USB_STEADY": "1", "RS_AUDIO_FRAMES": "128", "RS_AUDIO_EXCLUSIVE": "1",
-                  "RS_METAL_ANISO": "3"}
+                  "RS_METAL_ANISO": "3", "RS_GRAPHICS_CARD": "1002:67b1"}
         self.assertEqual(page.shown_values(), wanted)
         self.assertEqual(rs_settings.read_options(self.home)["RS_AUDIO_FRAMES"], "512")
         # the other way round, where the page has a switch of its own set and not saved
@@ -421,9 +426,9 @@ class Window(unittest.TestCase):
         page.import_other()
         self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_REARMED"})
         self.assertEqual(page.shown_values(), {"RS_AUDIO_RS_NAMES": "0", "RS_FPS": "90", "RS_AUDIO_FRAMES": "512"})
-        # (the window's own choices are no part of it, and Save leaves them)
+        # (the window's own choice is no part of it, and Save leaves it)
         _, values, bad = page.read()
-        self.assertEqual((values["renderer"], values["RS_GRAPHICS_CARD"], bad), ("vulkan", "1002:67b1", None))
+        self.assertEqual((values["renderer"], bad), ("vulkan", None))
 
     def test_import_then_save_or_cancel(self):
         """The button pressed in the open page, which stays open until the next answer."""

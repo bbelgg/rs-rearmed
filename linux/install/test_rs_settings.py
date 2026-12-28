@@ -352,8 +352,8 @@ class Renderer(unittest.TestCase):
         for lp in (False, True):
             for there in (False, True):  # (never on the page: it is in the installer's window)
                 with mock.patch.object(rs_settings, "has_vulkan", lambda: there):
-                    self.assertEqual(o in rs_settings.main_window({}), there)
-                    self.assertIn(rs_settings.OPTION["RS_GL_MTENGINE"], rs_settings.main_window({}))
+                    self.assertEqual(o in rs_settings.main_window(), there)
+                    self.assertIn(rs_settings.OPTION["RS_GL_MTENGINE"], rs_settings.main_window())
                     self.assertNotIn(o, rs_settings.shown(lp))
         self.assertEqual(rs_settings.choices(o), (("OpenGL (default)", ""), ("Vulkan", "vulkan")))
         self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX)
@@ -604,7 +604,7 @@ class LearnAndPlay(unittest.TestCase):
         groups = {g: [o.key for o in rs_settings.in_group(g, lp=True)] for g in rs_settings.GROUPS}
         self.assertEqual(groups[rs_settings.AUDIO][:4], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
                                                          "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES"])
-        self.assertEqual(groups[rs_settings.PICTURE][0], "RS_FULLSCREEN")
+        self.assertEqual(groups[rs_settings.PICTURE][:2], ["RS_GRAPHICS_CARD", "RS_FULLSCREEN"])
         self.assertIn("RS_D3D9_DISPLAY", [o.key for o in rs_settings.in_group(rs_settings.PICTURE, True, True)])
 
     def test_its_files_are_in_its_own_folder(self):

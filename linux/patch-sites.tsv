@@ -241,6 +241,8 @@ string_format	0x101303c20	6	yes
 json_key_make	0x1000f5950	5	yes	
 json_key_of	0x1000f52e0	6	yes	
 json_key_release	0x1000f56f0	6	yes	
+json_get_text	0x100105ee0	6	yes	
+json_list_has	0x1008c35f0	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	
 seven_cbget	0x1006eac80	6	yes	

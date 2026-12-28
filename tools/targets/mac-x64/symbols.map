@@ -1636,7 +1636,7 @@ json_keys                  unsupported  json_key_table
 json_key_lock              unsupported  json_key_table_lock
 json_keys_shared           0x1018760a8  data  uint8_t  # 0x1000f5326: 0, and no lock is taken and nothing counted atomically
 json_key_of                0x1000f52e0  sysv  void *(void *text)  # the interned key of a game string, counted; json_key_make is this after a string of the text (0x1000f5810)
-json_list_has              unsupported  not looked for: the native JSON is Learn & Play's
+json_list_has              0x1008c35f0  sysv  bool(void *owner, const void *text)  # the array at owner+0x18, each text made a string and compared (0x100105830); 5 callers, as Learn & Play's 0xfb0f20 has
 song_stats_of              0x100577630  sysv  void **(void **out, void *statistics, int player, const void *id, int part, bool make)  # "Stats" (0x1005779f0), "Songs", the id by "%02X"; of that part 1 "Max", 2 "Min" (0x100577b70), else itself; song_stat_get, whose how it is
 json_reference_vtable      0x1017f5528  data  void *[]  # 0x1000f1f90; its slot 0xc is itself, and the value it is for 0x1000f21b0
 json_key_release           0x1000f56f0  sysv  int(void *key)  # the count after it; at 0 the key leaves the table (0x1000f5490); json_key_free is this of the key at a place

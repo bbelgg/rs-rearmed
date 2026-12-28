@@ -738,7 +738,7 @@ foundation) and `dsp` (the note detection's window).
 
 - With Vorbis, Kiss FFT, the counting of strings, the look-up of files in the archives and the JSON, 743 of the game's
   functions are native instead of 40. 767 more, which only those called, are left out of the translation.
-- What they replace isn't in the program, so no switch puts it back as the game runs, but for the JSON's twelve, whose
+- What they replace isn't in the program, so no switch puts it back as the game runs, but for the JSON's fourteen, whose
   own functions stay beside them. `make -C linux mac MAC_MODULES="zlib crypto online audio mods hooks"` leaves the others
   to the translation.
 - `efd_ds`, the engine's data stream, stays translated, as in the Mac app. The native one takes its memory from another

@@ -688,7 +688,7 @@ json_node_members_slot           0x1e    # +0xf0: 0x1000fc800 in the object's vt
 json_object_members              0x20    # 0x1000f9b5b: a std::deque: map, map size, first and end {pair, its block, the block's end, its place in the map}; 32 pairs a block
 json_bool_value                  0xc     # 0x1000f3677
 profile_members                  0x70    # 0x1000a0c1e: std::vector of 0x20-byte strings
-json_list_array                  unsupported  not looked for: the native JSON is Learn & Play's
+json_list_array                  0x18    # 0x1008c3604
 # --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
 object_flags                   0x3c    # 0x10088a2a3; bit 9 (0x100e87b24), nothing below it is updated

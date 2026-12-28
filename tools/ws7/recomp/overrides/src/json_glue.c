@@ -21,9 +21,10 @@
 extern const rc_mid_name rc_target_mids[];  // rc_target.c
 
 // --- RS_NATIVE_JSON -------------------------------------------------------------------------------
-enum { N_MEMBER, N_RECORD, N_TUNING, N_PROFILE, N_FORMAT, N_KEY, N_STATS, N_PLACE, N_KINDS };
-static const char *const kind_name[N_KINDS] = {"members", "records by id", "tuning names", "profile texts",
-                                                 "formats", "keys", "song records", "members put in place"};
+enum { N_MEMBER, N_RECORD, N_TUNING, N_PROFILE, N_FORMAT, N_KEY, N_STATS, N_PLACE, N_TEXT, N_LIST, N_KINDS };
+static const char *const kind_name[N_KINDS] = {"members", "records by id", "tuning names", "profile texts", "formats",
+                                                 "keys", "song records", "members put in place", "texts by name",
+                                                 "texts of a list"};
 static struct { uint64_t native, own, bad; } count[N_KINDS];
 static int mode_ = -1;  // 0 the game's own, 1 native, 2 both, compared
 static void counts(void) {
@@ -294,6 +295,56 @@ static void assign(uint64_t s, const char *t) {
   *(char *)RC_HOST(b) = 0;
   RC_ST(uint64_t, s + 16, b);
   OV_GUEST(string_append, s, G(t), G(t + strlen(t)));
+}
+
+// --- an object's text of a name -------------------------------------------------------------------
+// json_get_text (string *out, object, const char *name): out is that text, and 1; or 0
+void RC_FN(json_get_text)(rc_ctx *c) {
+  int md = mode(), r = -1;
+  const uint64_t out = c->r[7], obj = c->r[6], name = c->r[2];
+  const char *t = 0;
+  if (md && obj && name && !strchr(jv_chars(name), '.')) {
+    jv_name n = jv_name_of(jv_chars(name));
+    r = jv_text(obj, &n, &t);
+    fence_read();
+  }
+  if (r < 0 || md == 2) {
+    OWN(json_get_text, c);
+    if (md == 2)
+      checked(N_TEXT, r >= 0, r < 0 || ((uint8_t)c->r[0] == r && (!r || !strcmp(jv_chars(jv_str_begin(out)), t))));
+    return;
+  }
+  if (r) assign(out, t);
+  ov_ret_u32(c, (uint32_t)r);
+}
+
+// --- a text among an array's ----------------------------------------------------------------------
+// json_list_has (owner, const string *text): one of the array's texts is that one. The array is the owner's; the song
+// list asks it of each song.
+static int list_has(uint64_t array, uint64_t s) {
+  jv_each e;
+  if (!array || jv_holds(array) != 2 || !jv_each_of(array, &e)) return -1;
+  uint64_t b = jv_str_begin(s), n = jv_str_end(s) - b;
+  const char *t = jv_chars(b);
+  while (e.k < e.n) {
+    jv v = jv_each_next(&e);
+    if (!v) continue;
+    if (v == JV_NOT_KNOWN || !(v = jv_string(v)) || v == JV_NOT_KNOWN) return -1;
+    if (!(v = jv_rd(v + RC_OFF(json_string_text)))) return -1;
+    const char *x = jv_key_text(v);
+    if (strlen(x) == n && !memcmp(x, t, n)) return 1;
+  }
+  return 0;
+}
+void RC_FN(json_list_has)(rc_ctx *c) {
+  int md = mode(), r = md ? list_has(jv_rd(c->r[7] + RC_OFF(json_list_array)), c->r[6]) : -1;
+  fence_read();
+  if (r < 0 || md == 2) {
+    OWN(json_list_has, c);
+    if (md == 2) checked(N_LIST, r >= 0, r < 0 || (uint8_t)c->r[0] == r);
+    return;
+  }
+  ov_ret_u32(c, (uint32_t)r);
 }
 
 // --- a printf into a game string ------------------------------------------------------------------

@@ -381,8 +381,8 @@ To do before a release, and after it, with no promise of when:
 - **The Mac game's JSON read natively** (not released): members, tunings, song records, lessons' songs, the profile's
   text and the keys ([DESIGN.md](../DESIGN.md#libraries)). Measured on x86-64
   ([PERFORMANCE.md](PERFORMANCE.md#the-menus-pauses)).
-  - **On arm64** its functions gave the game's answers in `json_test`, on the translation, under emulation. Not run in
-    the game there, and not measured.
+  - **On arm64** its functions gave the game's answers in `json_test`, on the translation, under emulation, but for the
+    two look-ups by a text, which are newer. Not run in the game there, and not measured.
   - **Owed**: a player's session with `RS_NATIVE_JSON=check`, with Seven-String Guitar on.
   - **The Mac, iPhone and iPad** don't have it ([the Mac's plan](../../mac/details/PLAN.md#next-work)).
 - **The Mac game's busiest functions natively on arm64** (not released): 51 of them, in the modules `scene`, `drawing`,

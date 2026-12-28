@@ -13,3 +13,5 @@ string_format wrap
 json_key_make wrap
 json_key_of wrap
 json_key_release wrap
+json_get_text wrap
+json_list_has wrap

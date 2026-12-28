@@ -279,6 +279,60 @@ static void formats(void) {
 #undef F
 }
 
+// --- a text by its name, and among a list's -------------------------------------------------------------------------
+// (string *out, object, name) of every question about a member, the strings with what they had before, short, long and
+// in place; and a list's texts, each asked for, and some that are nearly there
+enum { LISTS = 5 };
+static uint64_t *lists[LISTS];
+static void lists_make(void) {
+  static const int sizes[LISTS] = {0, 1, 7, 64, 900};
+  for (int k = 0; k < LISTS; k++) {
+    mn = 0;
+    put("[", 1);
+    for (int j = 0; j < sizes[k]; j++)
+      PUT("%s\"%s%d\"", j ? ", " : "", j % 3 ? "Song" : j ? "A song with a name of its own " : "", j ? j : 5);
+    put("]", 1);
+    lists[k] = parse(mt);
+    CHECK(lists[k], "no list of %d", sizes[k]);
+  }
+}
+static void texts_ask(double took[2]) {
+  gstr s[2];
+  gstr_make(&s[0]), gstr_set(&s[1], "a text that is too long for the string itself");
+  size_t n = 0, there = 0;
+  double t = now();
+  for (int again = 0; again < 8; again++)
+    for (size_t i = 0; i < nq; i++, n++) {
+      uint64_t r = OV_GUEST(json_get_text, A(&s[i & 1]), A(qs[i].object), A(qs[i].name)) & 0xff;
+      if (!again) {
+        PUT("\n%d ", (int)r);
+        put(gstr_begin(&s[i & 1]), gstr_len(&s[i & 1]));
+      }
+      there += r;
+    }
+  took[0] = (now() - t) / (double)n;
+  PUT("\n%zu there; nothing: %d %d\n", there, (int)(OV_GUEST(json_get_text, A(&s[0]), 0, A("a")) & 0xff),
+      (int)(OV_GUEST(json_get_text, A(&s[0]), A(qs[0].object), 0) & 0xff));
+  took[1] = 0, n = 0;
+  for (int k = 0; k < LISTS; k++) {
+    uint64_t *owner[8] = {0};
+    owner[RC_OFF(json_list_array) / 8] = lists[k];
+    for (int j = 0; j < 60; j++, n++) {
+      char name[80];
+      snprintf(name, sizeof name, j % 4 == 3 ? "Son%d" : j % 3 ? "Song%d" : "A song with a name of its own %d",
+               j * (k + 1));
+      gstr_free(&s[0]), gstr_set(&s[0], j == 1 ? "" : j == 2 ? "5" : name);
+      t = now();
+      int r = (int)(OV_GUEST(json_list_has, A(owner), A(&s[0])) & 0xff);
+      took[1] += now() - t;
+      PUT("%d", r);
+    }
+    PUT("\n");
+  }
+  took[1] /= (double)n;
+  gstr_free(&s[0]), gstr_free(&s[1]);
+}
+
 // --- the interned keys ----------------------------------------------------------------------------------------------
 // Four threads take and let go the same few hundred names, so that a key comes, stays and goes all the time
 enum { KEY_STEPS = 100000 };
@@ -592,7 +646,8 @@ int main(int argc, char **argv, char **envp) {
   }
 
   menus_make(&docs[0]);
-  double lookups[2] = {0, 0}, keys_took[2], menus_took[2][3];
+  lists_make();
+  double lookups[2] = {0, 0}, keys_took[2], menus_took[2][3], texts_took[2][2];
   static uint64_t answers[2][1024];
   static char names[2][8192];
   size_t nanswers[2];
@@ -625,6 +680,7 @@ int main(int argc, char **argv, char **envp) {
     }
     mn = 0;
     formats();
+    texts_ask(texts_took[side]);
     formatted[side] = strdup(mt);
     held[side] = objects(&objects_took[side]);
     keys_took[side] = keys();
@@ -646,8 +702,11 @@ int main(int argc, char **argv, char **envp) {
   const double ns = 1e9 / AGAIN / (double)nq, key_ns = 1e9 / (4 * KEY_STEPS);
   printf("members by name: %zu asked, %zu there; the game's %.0f ns each, the native %.0f\n", nq, found,
          lookups[0] * ns, lookups[1] * ns);
-  CHECK(!strcmp(formatted[0], formatted[1]), "the formatted texts differ: %s | %s", formatted[0], formatted[1]);
   size_t at = 0;
+  while (formatted[0][at] && formatted[0][at] == formatted[1][at]) at++;
+  CHECK(formatted[0][at] == formatted[1][at], "the texts differ at %zu: %.60s | %.60s", at, formatted[0] + at,
+        formatted[1] + at);
+  at = 0;
   while (held[0][at] && held[0][at] == held[1][at]) at++;
   CHECK(held[0][at] == held[1][at], "what objects hold differs at %zu: %.60s | %.60s", at, held[0] + at, held[1] + at);
   CHECK(nanswers[0] == nanswers[1] && !memcmp(answers[0], answers[1], 8 * nanswers[0]),
@@ -658,6 +717,9 @@ int main(int argc, char **argv, char **envp) {
   static const char *const what[3] = {"a player's record of a song", "a lesson's song", "a tuning's name"};
   for (int k = 0; k < 3; k++)
     printf("%s: the game's %.1f us, the native %.1f\n", what[k], menus_took[0][k] * 1e6, menus_took[1][k] * 1e6);
+  printf("a text by its name: the game's %.0f ns, the native %.0f; "
+         "a text among a list's: the game's %.1f us, the native %.1f\n",
+         texts_took[0][0] * 1e9, texts_took[1][0] * 1e9, texts_took[0][1] * 1e6, texts_took[1][1] * 1e6);
   printf("keys taken and let go by four threads: the game's %.0f ns each, the native %.0f\n", keys_took[0] * key_ns,
          keys_took[1] * key_ns);
   double game = 0, mine = 0;
@@ -670,6 +732,9 @@ int main(int argc, char **argv, char **envp) {
            (double)docs[0].want_n / 1e6, docs[0].game * 1e3, docs[0].mine * 1e3);
   rs_json_set_mode(2);
   songs_come_and_go();
+  double unused[2];
+  texts_ask(unused);
+  for (int k = 0; k < LISTS; k++) let_go(lists[k]);
   for (int k = 0; k < n; k++) let_go(docs[k].document);
   CHECK(!rs_json_different(), "the two ways differ (RS_NATIVE_JSON=check)");
   if (failures) printf("json test: %d of %d checks failed\n", failures, checks);

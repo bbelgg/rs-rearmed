@@ -93,11 +93,10 @@ si_open             0x017c50a0  custom    bool<zero>(void *self@edi, int slot, .
 
 A point that a map marks `unsupported` can still run: the platform layer takes it with `rc_hook_add_seam`. Learn &
 Play does this for `input_sink`, `set_app_focus` and `input_mode_is_cable` (`win-x86/shims/win32_input.c`), and for
-`si_io` on its capture stream (`win-x86/shims/audio/wa_engine.c`). So Learn & Play has 24 of the 28 hook points for
-mods: 20 in its table and these four. It lacks:
+`si_io` on its capture stream (`win-x86/shims/audio/wa_engine.c`). So Learn & Play has 25 of the 28 hook points for
+mods: 21 in its table and these four. It lacks:
 
 - `cables_can_swap`, inlined into its callers;
-- `input_list`, not found in it yet;
 - `play_detect_input` and `detect_for_input`, the two lookups of a note detector. Learn & Play has them in place
   wherever a detector is asked for.
 

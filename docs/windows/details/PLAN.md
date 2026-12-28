@@ -121,13 +121,13 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 **Mods**
 
-- **Loading and hook points**: 24 of the Mac's 28 hook points for mods. The latest released is `si_io`, a guitar
+- **Loading and hook points**: 25 of the Mac's 28 hook points for mods. The latest released is `si_io`, a guitar
   input's buffers before the game has them (new in 1.18.0). The Mac game's CoreAudio input function has no counterpart
   here, so the capture stream runs the hooks. The overlay API, the render API, the `mods/` folder and one mod ABI with
   the Mac ([DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)): `rearmed-mods.dylib` runs as the same file. No mod code
   runs without the network guard.
-  - **The four not here** are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This
-    game has them in place, or they are not found yet. The other three of the seven, `mp_options_select`,
+  - **The three not here** are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This
+    game has them in place. The other four of the seven, `input_list` (not released), `mp_options_select`,
     `mp_main_select` and `mp_main_back`, are here.
   - **For a third and a fourth player** (new in 1.24.0) there are 165 more, and 128 of them have an address here. The
     other 37 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
@@ -326,13 +326,11 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 Being looked into, with no promise of if or when:
 
-- **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
-  already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
-  inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not
-  found yet; it is likely near `input_bind`, 0x1344640. The same fix takes the cables out here too, once these are
-  known:
-  - the function's address;
-  - its entry's layout: `input_list_entry`, `_index`, `_cable`, and the 32-bit string's.
+- **No Real Tone Cable in the device list of Microphone and Direct Connect** (not released), as in the Mac game since
+  1.24.0. This game's list is 0x1344300, found by the ten inputs it goes through (0x1f0c2d8) and the two questions it
+  asks each. The built-in fix is the Mac's, now for either width of a pointer. Seen on Linux on 2026-12-28 with two
+  made-up cables and two microphones: the lists of both modes had the microphones alone, and the one chosen was the one
+  used, with `[rs-mods] input list: 2 Real Tone Cables left out` in the log.
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how

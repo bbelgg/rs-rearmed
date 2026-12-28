@@ -172,7 +172,7 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **No Real Tone Cable in the device list** of Microphone and Direct Connect (Path/Input's AVAILABLE INPUTS). The game
   lists every open input there. For a cable, it asks to go to Real Tone Cable mode, the one mode that runs it. A
   built-in fix (`mods_shared.c`, a hook after the hook point `input_list`) takes the cables' entries out. The rows left
-  keep their inputs' numbers. Not in Learn & Play yet (its list is not found).
+  keep their inputs' numbers. Learn & Play has the same (not released).
 - **An input's level.** Calibration raises the level in small steps until its meter reaches the top. The game sets
   a device's level through its `volm` property. Most interfaces have no `volm`, so calibration never finished on them.
   On the rest, `volm` is the player's own setting.
@@ -1331,7 +1331,7 @@ What a mod has:
 
 - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points are
   listed in `tools/targets/names/hooks.list`:
-  - 28 are there for mods. Learn & Play has 24 of them.
+  - 28 are there for mods. Learn & Play has 25 of them.
   - 6 are for what a song does and how it is played (`note_judged`, `song_play_*`), in both games. Mods get the same as
     events ([below](#what-the-game-is-doing)).
   - 165 are for three and four players, a beta, and free to change. This game has 151 of them. The other 14 are

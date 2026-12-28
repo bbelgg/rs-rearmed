@@ -67,7 +67,9 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x10}, {"boot_i
                                              {"menu_page_focus_lists", 0x214}, {"las_page_records", 0x388},
                                              {"las_page_records2", 0x394}, {"las_page_selected", 0x3a0},
                                              {"las_page_slot_counter", 0x3a4}, {"arr_record_size", 0xfc},
-                                             {"arr_coop_records", 0x370}, {"arr_coop_selected", 0x37c}, {0, 0}};
+                                             {"arr_coop_records", 0x370}, {"arr_coop_selected", 0x37c},
+                                             {"input_list_entry", 0x20}, {"input_list_index", 0x18},
+                                             {"input_list_cable", 0x1c}, {0, 0}};
 // stdcall bool(void *boot), thiscall bool(void *steam, int app), and custom void(int input@eax, int force=0)
 const rc_hook_name rc_target_hooks[] = {
     {"boot_intro_update", ADDR(INTRO), 1, 0, RC_CC_STDCALL, 'b', 4, 1, {{'p', 0}}},
@@ -79,10 +81,12 @@ const rc_hook_name rc_target_hooks[] = {
     {"rtpc_cache_drop", ADDR(CACHE_AT + 1), 6, 0, RC_CC_CUSTOM, 'v', -1, 2, {{'p', 0}, {'p', ~0}}},
     {"rtpc_cache_update", ADDR(CACHE_AT + 2), 7, 0, RC_CC_CDECL, 'v', 0, 1, {{'b', 0}}},
     {"audio_service_end", ADDR(CACHE_AT + 3), 8, 0, RC_CC_THISCALL, 'i', 0, 1, {{'p', ~1}}},
+    {"input_list", ADDR(LIST_AT), 9, 0, RC_CC_THISCALL, 'p', 0, 1, {{'p', ~1}}},  // void *(void *out)
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NALL] = {4, 4, 0, 0, [CACHE_ADD] = 4, [CACHE_DROP] = 4};  // (from DETECT to CHOSEN they are the 64-bit game's alone)
+  // (from DETECT to CHOSEN they are the 64-bit game's, but for LIST)
+  static const short pops[NALL] = {4, 4, 0, 0, [CACHE_ADD] = 4, [CACHE_DROP] = 4};
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -386,7 +390,7 @@ static void game_profile_string(uint32_t player, const char *key, uint8_t *out) 
 }
 // efd_str_destroy(string *): frees the text unless it is in place, as the game's own callers do once they have
 // read the string; what was there is gone
-static uint8_t *list_heap[8];  // the input list's test: texts it allocated, each freed once (null then)
+static uint8_t *list_heap[8];  // the input list's test: the texts its entries hold, each freed once (null then)
 static int list_destroys;
 static void game_str_destroy(uint8_t *s) {
   uint8_t *end = s + rc_off("efd_str_size"), *in_place = s + rc_off("efd_str_inline");
@@ -396,7 +400,6 @@ static void game_str_destroy(uint8_t *s) {
     int k = 0;
     while (k < 7 && list_heap[k] != get_ptr(s)) k++;
     CHECK(k < 7);
-    free(list_heap[k]);
     list_heap[k] = 0;
     return;
   }
@@ -1509,76 +1512,6 @@ static uint64_t call_many(uint64_t from, uint8_t *screen) {
   ctx->r[13] = r13;
   return ctx->r[0] & 0xff;
 }
-// The input list: the game fills the vector at `vec` and returns it (o_list); the fix takes the cables out
-static uint8_t *list_vec;
-static void o_list(rc_ctx *c) {
-  orig_ran++;
-  c->r[0] = (uint64_t)(uintptr_t)list_vec;
-  c->r[4] += 8;
-}
-// entries: a name each ('*' first: a cable), inline up to 15 bytes, else on the heap
-static uint8_t *list_fill(uint8_t *vec, uint8_t *entries, const char *const *names, int n) {
-  for (int k = 0; k < n; k++) {
-    uint8_t *e = entries + 0x28 * k;
-    const char *name = names[k] + (names[k][0] == '*');
-    size_t len = strlen(name);
-    memset(e, 0x55, 0x28);
-    if (len < 16) {
-      memcpy(e, name, len + 1);
-      put_ptr(e + 0x10, e + len);
-      put_ptr(e + 0x18, e + 0x10);
-    } else {
-      uint8_t *t = malloc(len + 1);
-      memcpy(t, name, len + 1);
-      int h = 0;
-      while (list_heap[h]) h++;
-      list_heap[h] = t;
-      put_ptr(e, t);
-      put_ptr(e + 0x10, t + len);
-      put_ptr(e + 0x18, t + len + 1);
-    }
-    *(int32_t *)(e + 0x20) = 10 + k;
-    e[0x24] = names[k][0] == '*';
-    e[0x25] = 0;
-  }
-  put_ptr(vec, entries);
-  put_ptr(vec + 8, entries + 0x28 * n);
-  put_ptr(vec + 16, entries + 0x28 * 8);
-  return vec;
-}
-// -> how many entries are left; each one's name and index checked against `want` ("name:index")
-static int list_run(const char *const *names, int n, const char *const *want, int nwant) {
-  static uint8_t vec[24], entries[0x28 * 8];
-  list_heap[7] = (uint8_t *)1;
-  list_destroys = 0;
-  list_vec = list_fill(vec, entries, names, n);
-  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
-  stack_[8] = RET;
-  orig_ran = 0;
-  rc_hook_call(LIST, ctx, o_list);
-  CHECK(orig_ran && ctx->r[0] == (uint64_t)(uintptr_t)vec && get_ptr(vec) == entries);
-  int left = (int)(((uint8_t *)get_ptr(vec + 8) - entries) / 0x28);
-  CHECK_EQ((uint64_t)left, (uint64_t)nwant);
-  for (int k = 0; k < left; k++) {
-    uint8_t *e = entries + 0x28 * k;
-    uint8_t *text = get_ptr(e + 0x18) == e + 0x10 ? e : get_ptr(e);  // inline: the size word's address at +0x18
-    char line[64];
-    const long len = (long)((uint8_t *)get_ptr(e + 0x10) - text);  // the end word: in the text, at its zero
-    CHECK(len >= 0 && len < 48 && text[len] == 0 && strlen((const char *)text) == (size_t)len);
-    snprintf(line, sizeof line, "%.*s:%d", (int)len, (const char *)text, *(int32_t *)(e + 0x20));
-    if (strcmp(line, want[k])) { fprintf(stderr, "entry %d: %s, not %s\n", k, line, want[k]); exit(1); }
-    CHECK(!e[0x24]);
-  }
-  CHECK_EQ((uint64_t)list_destroys, (uint64_t)(n - nwant));
-  for (int k = 0; k < left; k++) {  // what is left is the caller's to destroy: its heap texts are still there
-    uint8_t *e = entries + 0x28 * k;
-    if (get_ptr(e + 0x18) != e + 0x10) game_str_destroy(e);
-  }
-  for (int h = 0; h < 7; h++) CHECK(!list_heap[h]);  // every heap text freed once, the cables' by the fix
-  list_heap[7] = 0;
-  return left;
-}
-
 static void o_cable(rc_ctx *c) {  // "is the player on a Real Tone Cable?": the game says no
   orig_ran++;
   c->r[0] = 0;
@@ -1734,6 +1667,101 @@ static int rows_come(const char *const *ids, const char *const *want) {
 rc_ctx *rc_thread_ctx(void) { return ctx; }  // the runtime's (rc_thread.c): this test's one context
 #define OBJ_AS_GIVEN ((uint32_t)(uintptr_t)obj)
 #endif
+
+// The input list: the game fills the vector at `vec` and returns it (o_list); the fix takes the cables out
+static uint8_t *list_vec, *list_text[8];  // (the texts in the game's memory, kept from run to run)
+#define LIST_TEXT 48
+static void o_list(rc_ctx *c) {
+  orig_ran++;
+#ifdef RC_GUEST32
+  CHECK_EQ(c->r[1], as_game(list_vec));  // the place in ecx, `ret`
+  ret32(c, (uint32_t)as_game(list_vec), 0);
+#else
+  c->r[0] = as_game(list_vec);
+  c->r[4] += 8;
+#endif
+}
+static void call_list(void) {
+#ifdef RC_GUEST32
+  const uint32_t sp = esp0 - 256;
+  ctx->r[4] = sp;
+  ctx->ret_to = 0;
+  ctx->r[1] = as_game(list_vec);
+  wr(sp, RET);
+#else
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+#endif
+  orig_ran = 0;
+  rc_hook_call(LIST, ctx, o_list);
+  CHECK(orig_ran && ctx->r[0] == as_game(list_vec));
+#ifdef RC_GUEST32
+  CHECK(ctx->ret_to == RET && (uint32_t)ctx->r[4] == sp + 4);
+#endif
+}
+// entries: a name each ('*' first: a cable), inline up to 15 bytes, else on the heap
+static uint8_t *list_fill(uint8_t *vec, uint8_t *entries, const char *const *names, int n) {
+  const uint32_t size = OFF("input_list_entry"), end_at = OFF("efd_str_size"), cap_at = OFF("efd_str_inline");
+  for (int k = 0; k < n; k++) {
+    uint8_t *e = entries + size * k;
+    const char *name = names[k] + (names[k][0] == '*');
+    size_t len = strlen(name);
+    memset(e, 0x55, size);
+    if (len < 16) {
+      memcpy(e, name, len + 1);
+      put_ptr(e + end_at, e + len);
+      put_ptr(e + cap_at, e + end_at);
+    } else {
+      int h = 0;
+      while (list_heap[h]) h++;
+      if (!list_text[h]) list_text[h] = game_alloc(LIST_TEXT);
+      uint8_t *t = list_heap[h] = list_text[h];
+      CHECK(len < LIST_TEXT);
+      memcpy(t, name, len + 1);
+      put_ptr(e, t);
+      put_ptr(e + end_at, t + len);
+      put_ptr(e + cap_at, t + len + 1);
+    }
+    *(int32_t *)(e + OFF("input_list_index")) = 10 + k;
+    e[OFF("input_list_cable")] = names[k][0] == '*';
+    e[OFF("input_list_cable") + 1] = 0;
+  }
+  put_ptr(vec, entries);
+  put_ptr(vec + rc_guest_ptr_size, entries + size * n);
+  put_ptr(vec + 2 * rc_guest_ptr_size, entries + size * 8);
+  return vec;
+}
+// -> how many entries are left; each one's name and index checked against `want` ("name:index")
+static int list_run(const char *const *names, int n, const char *const *want, int nwant) {
+  static uint8_t *vec, *entries;
+  const uint32_t size = OFF("input_list_entry"), end_at = OFF("efd_str_size"), cap_at = OFF("efd_str_inline");
+  if (!vec) vec = game_alloc(24), entries = game_alloc(size * 8);
+  list_heap[7] = (uint8_t *)1;
+  list_destroys = 0;
+  list_vec = list_fill(vec, entries, names, n);
+  call_list();
+  CHECK(get_ptr(vec) == entries);
+  int left = (int)(((uint8_t *)get_ptr(vec + rc_guest_ptr_size) - entries) / size);
+  CHECK_EQ((uint64_t)left, (uint64_t)nwant);
+  for (int k = 0; k < left; k++) {
+    uint8_t *e = entries + size * k;
+    uint8_t *text = get_ptr(e + cap_at) == e + end_at ? e : get_ptr(e);  // inline: the size word's address after it
+    char line[64];
+    const long len = (long)((uint8_t *)get_ptr(e + end_at) - text);  // the end word: in the text, at its zero
+    CHECK(len >= 0 && len < 48 && text[len] == 0 && strlen((const char *)text) == (size_t)len);
+    snprintf(line, sizeof line, "%.*s:%d", (int)len, (const char *)text, *(int32_t *)(e + OFF("input_list_index")));
+    if (strcmp(line, want[k])) { fprintf(stderr, "entry %d: %s, not %s\n", k, line, want[k]); exit(1); }
+    CHECK(!e[OFF("input_list_cable")]);
+  }
+  CHECK_EQ((uint64_t)list_destroys, (uint64_t)(n - nwant));
+  for (int k = 0; k < left; k++) {  // what is left is the caller's to destroy: its heap texts are still there
+    uint8_t *e = entries + size * k;
+    if (get_ptr(e + cap_at) != e + end_at) game_str_destroy(e);
+  }
+  for (int h = 0; h < 7; h++) CHECK(!list_heap[h]);  // every heap text freed once, the cables' by the fix
+  list_heap[7] = 0;
+  return left;
+}
 
 // Skip Tuner in a Guitarcade game's tuner: at the point the game has its answer, 0 for a tuner that goes on to a
 // Guitarcade game. The hook makes it 1 and lets the game's own test run; switched off, the answer is the game's.
@@ -3699,20 +3727,6 @@ static void player_inputs(void) {
       CHECK(call_many(ADDR(MANY_NOTICE), screen) && orig_ran && screen[0x1f3] == 1);
       CHECK(rs_players_choose(2, third) && (!*fourth || rs_players_choose(3, fourth)));
     }
-    // the Microphone and Direct Connect device list: no Real Tone Cable, first, between or last; inline and heap
-    // names moved down whole, each with its own input index; nothing but cables: nothing
-    {
-      const char *a[] = {"*Rocksmith USB Guitar Adapter", "Mic", "*Rocksmith USB Guitar Adapter", "A long interface name 1",
-                         "B", "*C"};
-      const char *a_left[] = {"Mic:11", "A long interface name 1:13", "B:14"};
-      CHECK(list_run(a, 6, a_left, 3) == 3);
-      const char *b[] = {"Mic", "A long interface name 1"};
-      const char *b_left[] = {"Mic:10", "A long interface name 1:11"};
-      CHECK(list_run(b, 2, b_left, 2) == 2);
-      const char *c[] = {"*Rocksmith USB Guitar Adapter", "*C"};
-      CHECK(list_run(c, 2, c, 0) == 0);
-      CHECK(list_run(c, 0, c, 0) == 0);
-    }
     // two inputs of one name (two Real Tone Cables): each by its number among them, as the game's lookup by the name
     // finds the first alone. Player 2 has the first; Player 4 takes the second, and keeps it by its name
     in_list("Cable", "Cable", "C");
@@ -5193,6 +5207,21 @@ static void sound_lock_off(void) {
   CHECK_EQ(status, 0);
 }
 
+// the Microphone and Direct Connect device list: no Real Tone Cable, first, between or last; inline and heap
+// names moved down whole, each with its own input index; nothing but cables: nothing
+static void input_list(void) {
+  const char *a[] = {"*Rocksmith USB Guitar Adapter", "Mic", "*Rocksmith USB Guitar Adapter", "A long interface name 1",
+                     "B", "*C"};
+  const char *a_left[] = {"Mic:11", "A long interface name 1:13", "B:14"};
+  CHECK(list_run(a, 6, a_left, 3) == 3);
+  const char *b[] = {"Mic", "A long interface name 1"};
+  const char *b_left[] = {"Mic:10", "A long interface name 1:11"};
+  CHECK(list_run(b, 2, b_left, 2) == 2);
+  const char *c[] = {"*Rocksmith USB Guitar Adapter", "*C"};
+  CHECK(list_run(c, 2, c, 0) == 0);
+  CHECK(list_run(c, 0, c, 0) == 0);
+}
+
 int main(void) {
 #ifdef RC_GUEST32
   CHECK(!rc32_mem_init());
@@ -5238,6 +5267,7 @@ int main(void) {
   intro();
   ownership();
   saved_input();
+  input_list();
   skip_tuner();
   menu_retry();
   alt_scroll();

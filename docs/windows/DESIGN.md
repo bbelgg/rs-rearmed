@@ -494,8 +494,8 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
   - Two inputs of one name are told apart as on the Mac: "NAME 2" for the later one by its UID, never a cable. The
     number (`rs_audio_dev_number`) is asked for where an endpoint is filled in, so the default endpoint and the list
     without channels have it too.
-  - The device list of Microphone and Direct Connect still offers a Real Tone Cable here, as the game does. The Mac's
-    fix (the hook point `input_list`) has no address in this game yet ([PLAN.md](details/PLAN.md#next-work)).
+  - The device list of Microphone and Direct Connect has no Real Tone Cable, where the game offers it (not released).
+    The Mac's built-in fix does it (`mods_shared.c`, a hook after the hook point `input_list`, here 0x1344300).
 - **The test input** (`RS_AUDIO_FAKE_INPUT`) is the Mac edition's device, from the same code
   (`shims/coreaudio/rs_audio_fake.c`). The endpoints, rates and buffer sizes here reach it through the same
   `rs_audio_hal_*` calls. A capture stream on it has no HAL unit. The device calls the stream's I/O function
@@ -884,9 +884,9 @@ What differs here, part by part:
 
 **Hook points.** `rc_hook_add_name` works as on the Mac. The hooks run on a view of the call, the Mac's SysV one, made
 from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 28 hook points
-for mods (`tools/targets/names/hooks.list`), 24 work here:
+for mods (`tools/targets/names/hooks.list`), 25 work here:
 
-- Twenty are functions of this game, some of them in this game's own shape, adapted in `symbols.map`.
+- Twenty-one are functions of this game, some of them in this game's own shape, adapted in `symbols.map`.
 - Four have no function here, and the platform layer runs them instead. `input_mode_is_cable` (new in 1.25.0) is
   inlined into a caller the built-in fix replaces, so the fix's own code runs the hooks. `input_sink` and `set_app_focus` are
   `win32_input.c`'s, as the game has window messages and an inlined tick. They have the Mac's values: macOS key codes,
@@ -894,9 +894,8 @@ for mods (`tools/targets/names/hooks.list`), 24 work here:
   through PortAudio ([Audio](#audio); new in 1.18.0). It has the Mac's arguments: a buffer a hook may change in place,
   on the device's I/O thread.
 
-The other four are `unsupported`. A hook on one gives -1 and a log line. `cables_can_swap`, `input_list`,
-`play_detect_input` and `detect_for_input` came with the Mac's work on inputs and players. They are in place in this
-game, or not found.
+The other three are `unsupported`. A hook on one gives -1 and a log line. `cables_can_swap`, `play_detect_input` and
+`detect_for_input` came with the Mac's work on inputs and players. They are in place in this game.
 
 The list has 166 more, for a third and a fourth player (new in 1.24.0). 128 of them have an address here
 ([the others](#a-third-and-a-fourth-player-in-this-edition)). The 31 for what a song does and how it is

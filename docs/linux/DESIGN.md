@@ -863,7 +863,7 @@ alone are compiled as they are.
   ([Mac design](../mac/DESIGN.md#audio)).
 
   The device list of Microphone and Direct Connect has no Real Tone Cable, by the Mac's built-in fix on the hook point
-  `input_list`.
+  `input_list`. In Learn & Play too (not released).
 - **An input's level.**
   - The cable's level is its ALSA capture control. The game's level is the control's place in its range
     (`linux/src/audio_alsa.c`).

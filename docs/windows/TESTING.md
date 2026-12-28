@@ -416,11 +416,19 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - Down to INPUT. Right steps through REAL TONE CABLE, MICROPHONE, DISCONNECTED and DIRECT CONNECT.
   - On DIRECT CONNECT, Down and Return list the inputs: 10 rows and no more, with no scrolling. Return takes one,
     shown as CURRENT INPUT.
+  - The list has no Real Tone Cable (not released), and with one plugged in the log has `[rs-mods] input list: N Real
+    Tone Cable… left out`. MICROPHONE has the same list. Taking one there shows three pages on microphones, a Return
+    each. With two cables, REAL TONE CABLE says that two were found, for some seconds.
+  - On Linux an input can be made up on a sound server: `pw-loopback` with `--playback-props "media.class=Audio/Source
+    node.name=NAME node.description=\"Its name\" audio.position=[MONO]"`, and for a cable
+    `device.vendor.id=0x12ba device.product.id=0x00ff device.bus=usb` in it too. The `--capture-props` say
+    `media.class=Audio/Sink`: what is played into that sink is what the input hears.
   - Esc asks "Calibrate now?" for a new input. Down, then Return on "Not now", saves the profile. A second Esc
     cancels the question, and stays on Path/Input.
   - The choice reaches the profile only when the game saves it: a kill loses it.
 - **In a song.** Esc opens the pause menu (LearnASong_Pause): RESUME, RESTART, TUNER, MIXER, CHORDS, EXIT.
-  - TUNER and MIXER are greyed without an input, and four Downs reach EXIT: look at a snapshot before Return.
+  - TUNER and MIXER are greyed without an input, but the Downs still step on them: five reach EXIT. Look at a snapshot
+    before Return.
   - EXIT leaves for the song's page in about 8 s, with no dialog. Esc there is the list. Esc again clears its search.
   - Space in the pause menu is Riff Repeater (LearnASong_RiffRepeater, with a notice the first time). Down twice to
     SPEED, Left moves it, and `key fwddelete` resumes.

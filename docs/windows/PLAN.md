@@ -71,8 +71,6 @@ With no promise of when:
   highways cost, and hear from more players.
 - Try the faster menus (new in 1.24.0) on a Mac. On a Linux PC with about 2,000 songs, Learn a Song opens in 0.12 s
   instead of 0.49, and Lessons in 0.07 s instead of 0.49.
-- Leave the Real Tone Cable out of the device list of Microphone and Direct Connect. The Mac game does this already
-  (new in 1.24.0).
 - iPhone and iPad: finish the touch layout, play a song to the end, and restore the sound after a call. Then test the
   shared app on a device.
 - The checks the Mac edition has had: long sessions, and the guitar's delay measured.

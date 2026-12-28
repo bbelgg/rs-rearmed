@@ -808,6 +808,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_MODS_MENU_RETRY=0` | on | If the game asks for a menu before its file index has that menu's file, it doesn't ask again, as in the original. The screen can stay white for good. |
 | `RS_MODS_ARRANGEMENTS=0` | on | Learn a Song's page fills a slot for every arrangement of a song, as in the original. A song with more than five crashes it. |
 | `RS_MODS_SOUND_LOCK=0` | on | The menus and the sound share a list with no lock between them, as in the original. The game can crash now and then as a menu opens or closes. |
+| `RS_MODS_TONE_BANKS=0` | on | A guitar tone can miss that one of its sounds has loaded, as in the original. The main menu can then stay an empty room after Multiplayer. |
 | `RS_MODS_LOG=1` | off | Log what the built-in fixes apply to `logs/last-run.log`. |
 | `RS_STEAM_DLC=LIST`, or `none` | your DLC, and the AppID of every archive in the copy's `dlc/` | Only these AppIDs (or none) count as the game's DLC, in place of the list the copy keeps. For tests ([How the game finds DLC](#how-the-game-finds-dlc)). |
 | `RS_STEAM_ID=N` | the account the copy recorded: on Linux mostly the one Steam last signed in | The Steam account the game plays as ([Game files](#game-files)). |

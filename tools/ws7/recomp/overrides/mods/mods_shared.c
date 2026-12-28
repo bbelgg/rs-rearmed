@@ -42,7 +42,7 @@
 // ------------------------------------------------------------------------------------------------
 rs_mods_config rs_mods_cfg = {.bypass = 1, .fixes = 1, .autosave = 1, .multiplayer = 1, .budget_s = 0.050,
                               .intro = 1, .overlay = 1, .guitarcade_skip = 1, .menu_retry = 1, .arrangements = 1,
-                              .sound_lock = 1};
+                              .sound_lock = 1, .tone_banks = 1};
 
 int rs_mods_env_on(const char *name, int dflt) {
   const char *v = getenv(name);
@@ -79,6 +79,7 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.menu_retry = rs_mods_env_on("RS_MODS_MENU_RETRY", 1);
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
   rs_mods_cfg.sound_lock = rs_mods_env_on("RS_MODS_SOUND_LOCK", 1);
+  rs_mods_cfg.tone_banks = rs_mods_env_on("RS_MODS_TONE_BANKS", 1);
   // (their pages and sound are the menu overlay's, and the original rule for two players' inputs is for two)
   rs_mods_cfg.players = players_here() && rs_mods_cfg.overlay && rs_mods_cfg.multiplayer ? rs_mods_players_asked() : 0;
   rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
@@ -1008,6 +1009,88 @@ static int cache_points(void) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// The sound banks of a tone (RS_MODS_TONE_BANKS=0 is the original). Each effect of a tone is in a sound bank of its
+// own, and the tone is put on when the last one it waits for is there. The game thread asks the sound engine for a
+// bank, and only then notes that the bank is on its way and which tone waits for it. The engine tells that a bank is
+// there on a thread of its own (tone_bank_loaded), which puts the tones on that wait for it. A bank that is there
+// before the notes are made finds no tone waiting, and the notes then say that it is still on its way: the tone waits
+// for good, its player's change of tone never ends (tone_change_busy), and a later one waits behind it. On the way
+// back from Multiplayer the main menu waits for Player 2's change to end, and stays a room without its words. A bank
+// is there within a millisecond on a fast disk, so it takes no more than the game thread losing its processor right
+// after it asked: with the game kept to one processor it was so at the first try. The fault is the original's, in
+// both games. The same thread could also put a tone on while the game thread does, having just found its banks there.
+//
+// Here the engine's thread only notes the bank's name, and the game thread tells the tone system, with the game's own
+// function, before and after the tone system's work of a frame (tone_update), which is where the banks are asked for:
+// so the game's notes are always made by then, a tone is put on by one thread, and at most a frame later.
+// ------------------------------------------------------------------------------------------------
+#define BANK_SLOTS 64   // far more than two tones have; with none left the engine's thread does it, as in the original
+#define BANK_NAME 128
+
+static struct {
+  pthread_mutex_t lock;
+  char name[BANK_SLOTS][BANK_NAME];
+  unsigned first;       // the oldest one's slot
+  atomic_uint n;
+} g_banks = {.lock = PTHREAD_MUTEX_INITIALIZER};
+static _Thread_local int t_bank_told;  // the call now running is ours
+
+static int before_bank_loaded(rc_ctx *c, void *user) {
+  (void)user;
+  if (t_bank_told) return 0;
+  OV_ARGS(a, c);
+  const void *s = OV_PTR(a, const void);
+  char name[BANK_NAME];
+  if (!s || !game_text(s, name, sizeof name)) return 0;
+  pthread_mutex_lock(&g_banks.lock);
+  const unsigned n = atomic_load(&g_banks.n);
+  if (n < BANK_SLOTS) {
+    memcpy(g_banks.name[(g_banks.first + n) % BANK_SLOTS], name, sizeof name);
+    atomic_store(&g_banks.n, n + 1);
+  }
+  pthread_mutex_unlock(&g_banks.lock);
+  if (n >= BANK_SLOTS) return 0;
+  ov_ret_void(c);
+  return 1;
+}
+
+static void tell_banks(void) {
+  static uint8_t *mem;  // a game string, and its text behind it
+  while (atomic_load(&g_banks.n)) {
+    if (!mem && !(mem = rc_guest_alloc(RS_G_STRING + BANK_NAME))) return;
+    char *text = (char *)mem + RS_G_STRING;
+    pthread_mutex_lock(&g_banks.lock);
+    memcpy(text, g_banks.name[g_banks.first], BANK_NAME);
+    g_banks.first = (g_banks.first + 1) % BANK_SLOTS;
+    atomic_fetch_sub(&g_banks.n, 1);
+    pthread_mutex_unlock(&g_banks.lock);
+    rs_g_string_over(mem, text, BANK_NAME);
+    t_bank_told = 1;
+    OV_GUEST(tone_bank_loaded, RC_GUEST(mem));
+    t_bank_told = 0;
+  }
+}
+
+static int before_tones(rc_ctx *c, void *user) {
+  (void)c, (void)user;
+  tell_banks();
+  return 0;
+}
+static void after_tones(rc_ctx *c, void *user) {
+  (void)user;
+  const uint64_t was = c->r[0];
+  tell_banks();
+  c->r[0] = was;
+}
+
+// 1 with both points there. The one that notes goes in last: what it notes has to be told.
+static int bank_points(void) {
+  if (!RC_HAS_OFF(efd_str_inline) || !RC_HAS_OFF(efd_str_size) || !RC_ADDR(tone_bank_loaded)) return 0;
+  return !rc_hook_add_name("tone_update", before_tones, after_tones, NULL) &&
+         !rc_hook_add_name("tone_bank_loaded", before_bank_loaded, NULL, NULL);
+}
+
+// ------------------------------------------------------------------------------------------------
 // Learn a Song with more than five arrangements (RS_MODS_ARRANGEMENTS=0 is the original). The page's builder fills a
 // slot, altArrangementsP1_slot%d, for each arrangement of the song but the selected one, and the movie
 // (las_songoptions.gfx) has four: the selected arrangement and four others. A fifth alternate asks Scaleform for a
@@ -1671,6 +1754,8 @@ void rs_mods_start(void) {
   rs_mods_logf("menu movie request again: %s", !g_menu.on ? "no points for it" : rs_mods_cfg.menu_retry ? "on" : "off");
   rs_mods_logf("lock on the menus' sound parameters: %s",
                !rs_mods_cfg.sound_lock ? "off" : cache_points() ? "on" : "no points for it");
+  rs_mods_logf("tones' sound banks told on the game's thread: %s",
+               !rs_mods_cfg.tone_banks ? "off" : bank_points() ? "on" : "no points for it");
   int alt = rc_mid_add_name("las_alt_slot", on_alt_slot, NULL);
   if (alt >= 0 && !rc_mid_is_none(alt)) {
     g_alt_filled = rc_mid_value(alt, "filled");

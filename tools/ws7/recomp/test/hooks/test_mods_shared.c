@@ -48,9 +48,10 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
        G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
        G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT, CABLE_AT,
-       ACCESS_AT, CHOSEN_AT, G_SBOOL, CACHE_AT };  // (PRESS_AT + 1, + 2: mid points'; CACHE_AT to + 3: the sound parameters')
+       ACCESS_AT, CHOSEN_AT, G_SBOOL, CACHE_AT, TONES_AT = CACHE_AT + 4, BANK_AT };  // (PRESS_AT + 1, + 2: mid points'; CACHE_AT to + 3:
+                                                                                    // the sound parameters')
 enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, ACCESS, CHOSEN, CACHE_ADD, CACHE_DROP, CACHE_UPDATE, SERVICE_END,
-       NALL };  // (the hook points of the menus, after the others, and those of the sound parameters)
+       TONES, BANK, NALL };  // (the hook points of the menus, after the others, those of the sound parameters and of a tone's banks)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -82,6 +83,8 @@ const rc_hook_name rc_target_hooks[] = {
     {"rtpc_cache_update", ADDR(CACHE_AT + 2), 7, 0, RC_CC_CDECL, 'v', 0, 1, {{'b', 0}}},
     {"audio_service_end", ADDR(CACHE_AT + 3), 8, 0, RC_CC_THISCALL, 'i', 0, 1, {{'p', ~1}}},
     {"input_list", ADDR(LIST_AT), 9, 0, RC_CC_THISCALL, 'p', 0, 1, {{'p', ~1}}},  // void *(void *out)
+    {"tone_update", ADDR(TONES_AT), 10, 0, RC_CC_CUSTOM, 'i', -1, 1, {{'p', ~0}}},  // int(void *manager@eax)
+    {"tone_bank_loaded", ADDR(BANK_AT), 11, 0, RC_CC_CDECL, 'v', 0, 1, {{'p', 0}}},
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
@@ -138,12 +141,14 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"rtpc_cache_add", ADDR(CACHE_AT), ADDR(CACHE_AT)},
                                         {"rtpc_cache_drop", ADDR(CACHE_AT + 1), ADDR(CACHE_AT + 1)},
                                         {"rtpc_cache_update", ADDR(CACHE_AT + 2), ADDR(CACHE_AT + 2)},
-                                        {"audio_service_end", ADDR(CACHE_AT + 3), ADDR(CACHE_AT + 3)}, {0, 0, 0}};
+                                        {"audio_service_end", ADDR(CACHE_AT + 3), ADDR(CACHE_AT + 3)},
+                                        {"tone_update", ADDR(TONES_AT), ADDR(TONES_AT)},
+                                        {"tone_bank_loaded", ADDR(BANK_AT), ADDR(BANK_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
                                             
-    {"efd_str_destroy", ADDR(DESTROY), CC(THISCALL)},
+    {"efd_str_destroy", ADDR(DESTROY), CC(THISCALL)}, {"tone_bank_loaded", ADDR(BANK_AT), CC(CDECL)},
     {"input_binding", DATA + D_BINDING, -1},     {"input_by_name", ADDR(BYNAME), CC(STDCALL)},
     {"input_key_direct", DATA + D_KEY_DIRECT, -1}, {"input_key_mic", DATA + D_KEY_MIC, -1},
     {"input_manager", ADDR(MANAGER), CC(CDECL)}, {"input_mode", ADDR(MODE), CC(CDECL)},
@@ -202,7 +207,8 @@ const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
                                    ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT),
                                    ADDR(LIST_AT), ADDR(CABLE_AT), ADDR(ACCESS_AT), ADDR(CHOSEN_AT), ADDR(CACHE_AT),
-                                   ADDR(CACHE_AT + 1), ADDR(CACHE_AT + 2), ADDR(CACHE_AT + 3), 0};
+                                   ADDR(CACHE_AT + 1), ADDR(CACHE_AT + 2), ADDR(CACHE_AT + 3), ADDR(TONES_AT),
+                                   ADDR(BANK_AT), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -564,6 +570,8 @@ static void f_cbuild(rc_ctx *c) { g_cbuild(as_host((uint32_t)c->r[1])); ret32(c,
 static void f_dtor(rc_ctx *c) { g_dtor(as_host((uint32_t)c->r[1])); ret32(c, 0, 0); }
 static void f_addref(rc_ctx *c) { g_ref(as_host((uint32_t)c->r[1]), 1); ret32(c, 0, 0); }
 static void f_release(rc_ctx *c) { g_ref(as_host((uint32_t)c->r[1]), 0); ret32(c, 0, 0); }
+static void bank_again(uint64_t name);
+static void f_bank(rc_ctx *c) { bank_again(arg32(c, 0)); ret32(c, 0, 0); }
 rc_fn rc32_lookup(uint32_t g) {
   if (g == ADDR(G_FIND)) return f_find;
   if (g == ADDR(G_REMOVE)) return f_remove;
@@ -577,6 +585,7 @@ rc_fn rc32_lookup(uint32_t g) {
   if (g == ADDR(G_DTOR)) return f_dtor;
   if (g == ADDR(G_ADDREF)) return f_addref;
   if (g == ADDR(G_RELEASE)) return f_release;
+  if (g == ADDR(BANK_AT)) return f_bank;
   return g == ADDR(MODE) ? f_mode : g == ADDR(PROFILE) ? f_profile : g == ADDR(MANAGER) ? f_manager
        : g == ADDR(BYNAME) ? f_by_name : g == ADDR(DESTROY) ? f_destroy : g == ADDR(FSEXISTS) ? f_fs_exists
        : g == ADDR(REQUEST) ? f_request : 0;
@@ -890,6 +899,9 @@ static void op_set(uint8_t *out, const void *object, const char *key, const char
   put_ptr(out, op_obj[OP_SET]);  // what was set, with a reference for the caller
   op_keys += 16;
 }
+#ifndef RC_GUEST32
+static void bank_again(uint64_t name);
+#endif
 uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *dbls, int ndbl, uint64_t *xmm0) {
   (void)xmm0;
   if (op_on) switch (fn - rc_slide) {
@@ -1045,6 +1057,10 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     case ADDR(BYNAME):
       CHECK_EQ(nint, 2);
       return as_game(game_by_name(as_host(ints[0]), as_host(ints[1])));
+    case ADDR(BANK_AT):
+      CHECK_EQ(nint, 1);
+      bank_again(ints[0]);
+      return 0;
     case ADDR(DESTROY):
       CHECK_EQ(nint, 1);
       game_str_destroy(as_host(ints[0]));
@@ -1170,7 +1186,7 @@ static const char *const SWITCHES[] = {"RS_MODS_LOG", "RS_MODS_BYPASS", "RS_MODS
                                        "RS_MODS_OVERLAY", "RS_MODS_AUTOSAVE", "RS_MODS_MULTIPLAYER",
                                        "RS_MODS_BUDGET_MS", "RS_MODS_FRAME_RATE", "RS_MODS_GUITARCADE_SKIP",
                                        "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_SOUND_LOCK",
-                                       "RS_MODS_PLAYERS"};
+                                       "RS_MODS_TONE_BANKS", "RS_MODS_PLAYERS"};
 static void no_switches(void) {
   for (size_t k = 0; k < sizeof SWITCHES / sizeof *SWITCHES; k++) unsetenv(SWITCHES[k]);
   setenv("RS_MODS_PLAYERS", "2", 1);  // (on by default: a test of players 3 and 4 asks for them, players())
@@ -1184,7 +1200,7 @@ static void switches(void) {
   const rs_mods_config *c = rs_mods_config_get();
   CHECK(c == &rs_mods_cfg);
   CHECK(c->bypass && c->fixes && c->intro && c->overlay && c->autosave && c->multiplayer && !c->log);
-  CHECK(c->guitarcade_skip && c->menu_retry && c->arrangements && c->sound_lock);
+  CHECK(c->guitarcade_skip && c->menu_retry && c->arrangements && c->sound_lock && c->tone_banks);
   CHECK(c->budget_s == RS_MODS_BUDGET_DEFAULT_S);
 #ifndef __linux__
   CHECK(c->budget_s == 0.050);  // the Mac's and Learn & Play's, as released
@@ -1207,9 +1223,10 @@ static void switches(void) {
   setenv("RS_MODS_MENU_RETRY", "0", 1);
   setenv("RS_MODS_ARRANGEMENTS", "no", 1);
   setenv("RS_MODS_SOUND_LOCK", "0", 1);
+  setenv("RS_MODS_TONE_BANKS", "0", 1);
   rs_mods_reload_config();
   CHECK(!c->intro && !c->bypass && c->log && c->fixes && c->overlay && c->autosave && c->multiplayer);
-  CHECK(!c->guitarcade_skip && !c->menu_retry && !c->arrangements && !c->sound_lock);
+  CHECK(!c->guitarcade_skip && !c->menu_retry && !c->arrangements && !c->sound_lock && !c->tone_banks);
   CHECK(c->budget_s == 0.008);
   setenv("RS_MODS_BUDGET_MS", "0", 1);  // a step a frame, as the original
   rs_mods_reload_config();
@@ -1256,6 +1273,7 @@ static void start(void) {
   CHECK_EQ(logged_lines("[rs-mods] Guitarcade Skip Tuner: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] menu movie request again: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] lock on the menus' sound parameters: on"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] tones' sound banks told on the game's thread: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] Learn a Song alternate arrangements: on, scrolling"), 1);
   CHECK_EQ(logged_lines("[rs-mods] co-op arrangement list: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] no intro hook point") + logged_lines("[rs-mods] no DLC ownership hook point") +
@@ -5214,6 +5232,165 @@ static void sound_lock_off(void) {
   CHECK_EQ(status, 0);
 }
 
+// The sound banks of a tone: the sound engine tells of one on its own thread, and the game hears of it on the game
+// thread, before or after the tone system's work of a frame, in the order they came
+#define BANKS_MOST 80
+static struct { char name[160]; pthread_t by; int in_update; } bank_heard[BANKS_MOST];
+static atomic_int banks_heard;
+static int updating, heard_before;  // the tone system's work runs now; the banks heard of as it began
+static uint8_t *bank_string;
+static char *bank_text;
+
+static void o_bank(rc_ctx *c) {
+  char name[160];
+#ifdef RC_GUEST32
+  const uint8_t *s = as_host(rd((uint32_t)c->r[4] + 4));
+#else
+  const uint8_t *s = as_host(c->r[7]);
+#endif
+  const int inside = get_ptr(s + rc_off("efd_str_inline")) == (void *)(s + rc_off("efd_str_size"));
+  const char *text = inside ? (const char *)s : get_ptr(s), *end = get_ptr(s + rc_off("efd_str_size"));
+  CHECK(end - text == (long)strlen(text) && strlen(text) < sizeof name);
+  strcpy(name, text);
+  const int k = atomic_fetch_add(&banks_heard, 1);
+  CHECK(k < BANKS_MOST);
+  strcpy(bank_heard[k].name, name);
+  bank_heard[k].by = pthread_self(), bank_heard[k].in_update = updating;
+#ifdef RC_GUEST32
+  c->ret_to = rd((uint32_t)c->r[4]), c->r[4] += 4;
+#else
+  c->r[4] += 8;
+#endif
+  c->r[0] = 77;
+}
+static void o_tones(rc_ctx *c) {
+  void (*const middle)(void) = ((cache_thread *)c)->middle;
+#ifdef RC_GUEST32
+  CHECK_EQ((uint32_t)c->r[0], obj_guest);
+#else
+  CHECK(as_host(c->r[7]) == obj);
+#endif
+  updating = 1, heard_before = banks_heard;
+  ((cache_thread *)c)->middle = NULL;
+  if (middle) middle();
+  updating = 0;
+#ifdef RC_GUEST32
+  c->ret_to = rd((uint32_t)c->r[4]), c->r[4] += 4;
+#else
+  c->r[4] += 8;
+#endif
+  c->r[0] = 2;
+}
+static void bank_or_tones(cache_thread *t, int point, uint64_t arg) {
+  t->sp[0] = (cache_stack)RET;
+#ifdef RC_GUEST32
+  t->sp[1] = (cache_stack)arg;
+  t->c.r[4] = as_game(t->sp), t->c.r[0] = arg, t->c.ret_to = 0;
+#else
+  t->c.r[4] = (uint64_t)(uintptr_t)t->sp, t->c.r[7] = (uint64_t)(uintptr_t)as_host(arg);
+#endif
+  rc_hook_call(point, &t->c, point == BANK ? o_bank : o_tones);
+#ifdef RC_GUEST32
+  CHECK_EQ(t->c.ret_to, RET);
+  CHECK_EQ((uint32_t)t->c.r[4], as_game(t->sp) + 4);
+#else
+  CHECK_EQ(t->c.r[4], (uint64_t)(uintptr_t)(t->sp + 1));
+#endif
+}
+static cache_thread again_thread;
+static void bank_again(uint64_t name) { bank_or_tones(&again_thread, BANK, name); }  // the fix's own call of it
+static void *bank_there(void *name) {  // the sound engine's thread: its string is gone after the call
+  const size_t n = strlen(name);
+  if (n < (size_t)rc_off("efd_str_size")) {
+    strcpy((char *)bank_string, name);
+    put_ptr(bank_string + rc_off("efd_str_size"), bank_string + n);
+    put_ptr(bank_string + rc_off("efd_str_inline"), bank_string + rc_off("efd_str_size"));
+  } else {
+    strcpy(bank_text, name);
+    put_ptr(bank_string, bank_text), put_ptr(bank_string + rc_off("efd_str_size"), bank_text + n);
+    put_ptr(bank_string + rc_off("efd_str_inline"), bank_text + 256);
+  }
+  bank_or_tones(&sound_thread, BANK, as_game(bank_string));
+  memset(bank_string, 0xee, 64), memset(bank_text, 0xee, 256);
+  return NULL;
+}
+static void bank_comes(const char *name) {
+  pthread_t t;
+  CHECK(!pthread_create(&t, NULL, bank_there, (void *)(uintptr_t)name) && !pthread_join(t, NULL));
+}
+static void bank_in_the_middle(void) { bank_comes("amp_in_the_middle_of_it.bnk"); }
+
+static void tone_banks(int on) {
+  alarm(60);
+  bank_string = game_alloc(64), bank_text = game_alloc(256);
+  game_thread.c = sound_thread.c = again_thread.c = *ctx;
+  cache_thread *const all[] = {&game_thread, &sound_thread, &again_thread};
+  for (int k = 0; k < 3; k++) all[k]->sp = (cache_stack *)game_alloc(256) + 16, all[k]->middle = NULL;
+  const pthread_t me = pthread_self();
+  // two that came before a frame's work: heard of on the game thread, before it, in their order
+  bank_comes("a.bnk"), bank_comes("pedal_germaniumdrive.bnk");
+  CHECK_EQ(banks_heard, on ? 0 : 2);
+  bank_or_tones(&game_thread, TONES, as_game(obj));
+  CHECK_EQ(game_thread.c.r[0], 2);
+  CHECK_EQ(banks_heard, 2);
+  CHECK_EQ(heard_before, 2);
+  CHECK(!strcmp(bank_heard[0].name, "a.bnk") && !strcmp(bank_heard[1].name, "pedal_germaniumdrive.bnk"));
+  for (int k = 0; k < 2; k++) CHECK(!!pthread_equal(bank_heard[k].by, me) == on);
+  // one that comes while the game asks for its banks: not until that is done, and in the same frame
+  game_thread.middle = bank_in_the_middle;
+  bank_or_tones(&game_thread, TONES, as_game(obj));
+  CHECK_EQ(game_thread.c.r[0], 2);  // (what the work gave back, not the bank's call)
+  CHECK_EQ(banks_heard, 3);
+  CHECK(!strcmp(bank_heard[2].name, "amp_in_the_middle_of_it.bnk") && bank_heard[2].in_update == !on);
+  CHECK(!!pthread_equal(bank_heard[2].by, me) == on);
+  bank_or_tones(&game_thread, TONES, as_game(obj));  // and each once
+  CHECK_EQ(banks_heard, 3);
+  if (on) {
+    // more than there is room for, and a name there is no room for: at once, as in the original
+    char name[160];
+    banks_heard = 0;
+    for (int k = 0; k < 66; k++) snprintf(name, sizeof name, "bank%02d.bnk", k), bank_comes(name);
+    CHECK_EQ(banks_heard, 2);
+    memset(name, 'x', 150), strcpy(name + 150, ".bnk");
+    bank_comes(name);
+    CHECK_EQ(banks_heard, 3);
+    CHECK(!strcmp(bank_heard[2].name, name) && !pthread_equal(bank_heard[2].by, me));
+    bank_or_tones(&game_thread, TONES, as_game(obj));
+    CHECK_EQ(banks_heard, 67);
+    CHECK_EQ(heard_before, 67);
+    for (int k = 0; k < 64; k++) {
+      snprintf(name, sizeof name, "bank%02d.bnk", k);
+      CHECK(!strcmp(bank_heard[3 + k].name, name));
+    }
+    bank_comes("after.bnk");  // and there is room again
+    CHECK_EQ(banks_heard, 67);
+    bank_or_tones(&game_thread, TONES, as_game(obj));
+    CHECK_EQ(banks_heard, 68);
+  }
+  alarm(0);
+}
+
+// With the switch off, the original: the engine's thread tells the game, whatever that is doing
+static void tone_banks_off(void) {
+  fflush(NULL);
+  const pid_t p = fork();
+  CHECK(p >= 0);
+  if (!p) {
+    no_switches();
+    setenv("RS_MODS_LOG", "1", 1);
+    setenv("RS_MODS_TONE_BANKS", "0", 1);
+    log_start();
+    rs_mods_start();
+    log_stop();
+    CHECK_EQ(logged_lines("[rs-mods] tones' sound banks told on the game's thread: off"), 1);
+    tone_banks(0);
+    _exit(0);
+  }
+  int status = -1;
+  CHECK_EQ(waitpid(p, &status, 0), p);
+  CHECK_EQ(status, 0);
+}
+
 // the Microphone and Direct Connect device list: no Real Tone Cable, first, between or last; inline and heap
 // names moved down whole, each with its own input index; nothing but cables: nothing
 static void input_list(void) {
@@ -5269,8 +5446,10 @@ int main(void) {
   switches();
   log_lines();
   sound_lock_off();
+  tone_banks_off();
   start();
   sound_lock(1);
+  tone_banks(1);
   intro();
   ownership();
   saved_input();

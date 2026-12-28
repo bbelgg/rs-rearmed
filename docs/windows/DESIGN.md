@@ -711,6 +711,9 @@ What differs, fix by fix:
 - **A lock on the menus' sound parameters**: the shared fix. The game has the same list and the same four functions
   (0x17cf760, 0x17cf7e0, 0x17cf690, 0x17cb520). Two take the parameter's name in `eax`. Wwise makes its sound in the
   device's callback here ([Audio](#audio)), so the walk that must not wait is on that thread.
+- **A tone's sound banks, told on the game's thread**: the shared fix. The game has the same gap, between asking for a
+  bank (0x1356330) and hearing that it is there (0x1356650). The tone system's work of a frame is 0x1352340, with its
+  object in `eax`.
 - **Learn a Song with more than five arrangements**: the shared fix, with this game's mid point `las_alt_slot`.
   - The slots filled so far are a local at `[esp+0x6c]` here. The Mac's is `[rbp-0x348]`.
   - The scroll of the other arrangements is shared too ([Mac design](../mac/DESIGN.md)). It uses this game's sites for

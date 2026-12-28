@@ -735,6 +735,15 @@ logged with `RS_MODS_LOG=1`.
   - `SOUND_LIST_US=0` only watches. The lines then count the game's own changes on a route through the menus, and say
     so if a thread other than the game's makes one.
   - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)). Not run on a Mac yet.
+- **A tone's sound banks** (`RS_MODS_TONE_BANKS`): the log has `[rs-mods] tones' sound banks told on the game's thread:
+  on`.
+  - The fault needs a second player whose tone isn't Player 1's: a new profile, or Player 1 with PATH set to Bass on
+    Multiplayer's options page. Each visit to Multiplayer signs Player 2 in. Escape from the options page goes back to
+    the main menu, whose words have to come.
+  - It also needs the game thread to lose its processor just after it asked for a bank, which is rare. On Linux a small
+    mod held it there for 30 ms each time ([Linux testing](../linux/TESTING.md#unattended-runs)).
+  - With `RS_MODS_TONE_BANKS=0` the main menu then stays an empty room. The game still draws, and quits.
+  - Run on Linux, with both games. Not run on a Mac yet.
 - **Learn a Song with more than five arrangements** (`RS_MODS_ARRANGEMENTS`): the log has `[rs-mods] Learn a Song
   alternate arrangements: on`.
   - The crash needs a song with six arrangements or more: a custom song with, say, Lead, Lead 2, Rhythm, Rhythm 2,

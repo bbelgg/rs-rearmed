@@ -1121,6 +1121,32 @@ Where the tuner menu sets up its buttons, it offers Skip Tuner unless the stage 
 - **The check** is a mod that changes the list all the time
   ([TESTING.md](TESTING.md#unattended-runs)).
 
+### A tone's sound banks, told on the game's thread
+
+`RS_MODS_TONE_BANKS=0` is the original. Shared: hooks on two of the game's functions, `tone_update` and
+`tone_bank_loaded`.
+
+- **The bug.** Each effect of a guitar tone is in a sound bank of its own. A tone waits for its banks, and goes on when
+  the last one is there.
+  - The game thread asks Wwise for a bank (0x1002c55d0). Only when that call is back does it note that the bank is on its
+    way, and which tone waits for it.
+  - Wwise tells that a bank is there on a thread of its own (`tone_bank_loaded`, 0x1002c04b0), which puts on the tones
+    that wait for it.
+  - A bank that is there before the notes are made finds no tone waiting. The notes then say that it is still on its way,
+    for good. The tone is never put on, and its player's change of tone never ends.
+- **What it does.** Back from Multiplayer, the main menu waits for Player 2's change of tone to end
+  (`tone_change_busy`). It then stays an empty room, without its words. The game still draws, and quits.
+- **When it happens.** A bank is there within a millisecond on a fast disk. So the game thread only has to lose its
+  processor just after it asked. Player 2's tone must need a bank that Player 1's hasn't loaded: a new profile's does, as
+  it starts with the default tone. The fault is the original's, in both games.
+- **The fix.** Wwise's thread only notes the bank's name. The game thread then calls the game's own `tone_bank_loaded`,
+  before and after the tone system's work of a frame (`tone_update`), which is where banks are asked for. The game's
+  notes are made by then, and a tone goes on a frame later at most.
+  - No lock is held across a call of the game's. One around the asking would be a deadlock: Wwise's thread tells of a
+    bank with the AudioService's lock held, and asking takes that lock.
+  - Room for 64 banks. With none left, Wwise's thread does it at once, as in the original.
+- **The check** holds the game thread after each bank it asks for ([TESTING.md](TESTING.md#unattended-runs)).
+
 ### Learn a Song with more than five arrangements
 
 `RS_MODS_ARRANGEMENTS=0` is the original. Shared: the mid point `las_alt_slot`.

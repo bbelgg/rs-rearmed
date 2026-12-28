@@ -1008,6 +1008,30 @@ menu, and -35 while the video talks.
   30 s, in the walk (`W_1013280b0`, address 0x18). With it, it ran six minutes through 4 million changes, and quit
   cleanly.
 
+**A tone's sound banks** (`RS_MODS_TONE_BANKS`, not released; 2026-12-28, the Bazzite PC, offscreen, sound to an empty
+sink of its own). A player on an arm64 laptop had reported that the main menu stayed an empty room after Multiplayer,
+where a new profile had just been made.
+
+- **What it needs**: a Player 2 whose tone has effects Player 1's hasn't. Player 1's PATH was set to Bass for that.
+  Player 2 signs in at PROFILE, with Right, and stays signed in. Their tone is loaded again at each visit.
+- **A visit** is Return on MULTIPLAYER, 5.5 s, Escape, 3 s. A script sent these keys, and compared a picture of the
+  menu's words after each visit with the one before the first.
+- **Every bank early.** A bank that comes before the game has noted that it asked for it is rare by itself: with the
+  Mac game kept to one processor (`taskset -acp`), the first visit of one run left the empty room, but 12 of another
+  were fine. So something that isn't in the repository held the game thread for 30 ms after each bank it asked for: in
+  the Mac game a build with two more names and a mod, in Learn & Play a library in `LD_PRELOAD`.
+
+| Game | `RS_MODS_TONE_BANKS` | Visits with every bank early |
+|---|---|---|
+| Mac | off | the first one left the empty room |
+| | on | 12, and the menu came back every time |
+| Learn & Play | off | the first one left the empty room, as in a build without the fix |
+| | on | 12, and the menu came back every time |
+
+- **A song** in the Mac game, with the fix on: played, paused, left, played again, and left for another. Nothing was
+  out of place, and the game quit cleanly.
+- **Not run on arm64**, where it was reported.
+
 **The song list against the Mac's.** With the same game files, the Mac and Linux list the same songs. The exception is
 custom songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)).
 

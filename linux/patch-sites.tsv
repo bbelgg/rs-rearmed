@@ -36,6 +36,7 @@ rtpc_cache_add	0x101336910	6	yes
 rtpc_cache_drop	0x101336aa0	6	yes	
 rtpc_cache_update	0x1013280b0	6	yes	
 audio_service_end	0x1013281c0	6	yes	
+tone_bank_loaded	0x1002c04b0	6	yes	
 split_game_def	0x1004488e0	6	yes	
 split_game_init	0x1004492b0	6	yes	
 split_game_load	0x100449670	6	yes	

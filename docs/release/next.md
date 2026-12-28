@@ -32,8 +32,9 @@ empties this file. -->
   game has too.
 - **Learn & Play has to be built again this time** (Learn & Play). On the Mac, click **Build & Install** as usual and
   allow about 25 minutes. On Linux, click **Install Again**, for the Mac game on arm64 too. Your saves are kept.
-- **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
-  `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.
+- **For mod authors: five more hook points** in both games. In `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update`
+  and `audio_service_end`, a hook has to leave the call to the game, as a lock is held around it. `tone_bank_loaded`
+  says, on the game's thread, that one of a guitar tone's sounds has loaded.
 - **Both games on Linux: no more crash now and then at the start in exclusive mode.** With the sound card opened for the
   game alone, a start could, rarely, end after a few seconds.
 - **Linux: both games run at full speed on GNOME 48 (Debian 13).** With vertical sync on, they ran at half the
@@ -71,3 +72,4 @@ empties this file. -->
 - **Player 4's strings light up as a note comes to them**, in both games, as the other three players' do.
 - **Rocksmith 2014 (Mac and Linux): the tuner shows players 3 and 4 which peg to turn.** It lights up red, as it does
   for players 1 and 2. And their strings no longer stay dark in a song after the pause menu's tuner.
+- **The main menu no longer stays an empty room after Multiplayer**, now and then: a fault the original game has too.

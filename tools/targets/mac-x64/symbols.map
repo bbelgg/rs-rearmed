@@ -1353,6 +1353,7 @@ rtpc_cache_add           0x101336910  sysv  void(void *service, const void *name
 rtpc_cache_drop          0x101336aa0  sysv  void(void *service, const void *name)  # UnregisterRTPCForCaching (0x10151181f): the node taken out of the map and freed; 21 calls
 rtpc_cache_update        0x1013280b0  sysv  void(bool last)  # given to Wwise in the service's start (0x101326c5d, 0x100ab5f20) and called by ak_render_loop once a block, with Wwise's lock (0x101907c50) held; walks the map and asks for each value (0x100af06e0)
 audio_service_end        0x1013281c0  sysv  int(void *service)  # slot 13 of AudioService's vtable (0x101862ff8): empties the map (0x1013282a9), then takes the callback back (0x1013282f4, 0x100ab5f60)
+tone_bank_loaded         0x1002c04b0  sysv  void(const void *name)  # what the game gives its AudioService to call back for a tone's bank (0x1002c568e, 0x1002bf489); 0x1002c55d0 asks for one, and notes it (+4 = 1) after that call
 
 # wave3 alts: the scrollable "Other arrangements" list (built in: overrides/mods/mods_shared.c)
 json_find_ecx            unsupported  the Mac's json_find takes the name as an argument: json_find

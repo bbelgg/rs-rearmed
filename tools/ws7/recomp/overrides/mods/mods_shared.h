@@ -34,6 +34,9 @@
 //                      arrow keys and the mouse wheel scroll the rest)
 //   RS_MODS_SOUND_LOCK=0 the menus change their list of sound parameters while the sound thread reads it, as in the
 //                      original: a rare crash as a page opens or closes (default: a lock between the two)
+//   RS_MODS_TONE_BANKS=0 a sound bank of a tone that is there before the game has noted that it asked for it is waited
+//                      for as long as the game runs, as in the original: the main menu may stay empty after
+//                      Multiplayer (default: the game hears of a bank on its own thread, once its notes are made)
 //   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (a beta; 4 by default, and any other value, as 2, is the game
 //                      as it is, with nothing of this read or run; never on iPhone and iPad). Their sound's data: the
 //                      sound banks and the tone manager's settings come from the overlay's players/ folder
@@ -75,6 +78,7 @@ typedef struct {
   int menu_retry;       // a rejected menu movie request asked again
   int arrangements;     // four alternate arrangements at a time on Learn a Song's page, scrolled by the arrows and the wheel
   int sound_lock;       // a lock on the list of sound parameters the menus follow
+  int tone_banks;       // the tones' sound banks that are there, told on the game's own thread
   int players;          // 3 or 4: a third and a fourth player; 0: the game's two
 } rs_mods_config;
 // The switches as they were last read; the defaults until then.
@@ -129,8 +133,8 @@ int rs_mods_open_file(const char *path, int (*open)(void *ctx, const char *name)
 // of dlc/ owned while it is mounted (RS_MODS_BYPASS), the batched mounting's song manifests and file questions
 // (RS_MODS_FIXES), Player 2's saved input (RS_MODS_MULTIPLAYER), Skip Tuner in a Guitarcade game's tuner
 // (RS_MODS_GUITARCADE_SKIP), the menu movie request asked again (RS_MODS_MENU_RETRY), the lock on the menus' sound
-// parameters (RS_MODS_SOUND_LOCK) and Learn a Song's alternate arrangements, four at a time and scrolled
-// (RS_MODS_ARRANGEMENTS).
+// parameters (RS_MODS_SOUND_LOCK), the tones' sound banks told on the game's thread (RS_MODS_TONE_BANKS) and Learn a
+// Song's alternate arrangements, four at a time and scrolled (RS_MODS_ARRANGEMENTS).
 void rs_mods_start(void);
 // And the features a mod may do in the app's place (runtime/rc_feature.h), once the mods have loaded; each edition's main calls it
 // when it loads none. A second call does nothing.

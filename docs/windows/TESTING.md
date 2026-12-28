@@ -507,6 +507,9 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   ([Mac testing](../mac/TESTING.md#unattended-runs)). The walk is at 0x17cf690 here, and the crash's line is
   `lp: signal 11: guest address 0xc`. Run on Linux ([Linux testing](../linux/TESTING.md#unattended-runs)), not on a Mac
   yet.
+- **A tone's sound banks** (`RS_MODS_TONE_BANKS`): the Mac edition's check
+  ([Mac testing](../mac/TESTING.md#unattended-runs)). Run on Linux
+  ([Linux testing](../linux/TESTING.md#unattended-runs)), not on a Mac yet.
 - **The white loading screen** (`RS_MODS_MENU_RETRY`) and **Learn a Song with more than five arrangements**
   (`RS_MODS_ARRANGEMENTS`): the Mac edition's checks ([Mac testing](../mac/TESTING.md#unattended-runs)), with this
   game's files.

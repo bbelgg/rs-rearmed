@@ -40,6 +40,10 @@ rtpc_cache_drop           # (audio service, &name): and no more: its entry goes
 rtpc_cache_update         # (bool last): Wwise's callback, once a block of sound on the sound thread: writes the value of every parameter in the list
 audio_service_end         # (audio service) -> int: the end of the game's AudioService: empties the list, then has Wwise forget the callback
 
+# --- The sound banks of a tone: the engine tells that one is there on a thread of its own (overrides/mods/mods_shared.c, RS_MODS_TONE_BANKS, in both
+# editions). The fix answers that call from its hook and makes it again on the game thread, at the next tone_update, which is the one a mod's hook sees
+tone_bank_loaded          # (&name): a bank is there: the tones that waited for it, and for no other, are put on
+
 # --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
 split_game_def            # (&out, &part, const char *name): the definition of a split game, with the two players' parts of it; players_song.c
 split_game_init           # (split game, &definition): makes its two games and gives each its part

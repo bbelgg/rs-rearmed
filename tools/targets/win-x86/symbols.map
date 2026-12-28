@@ -1396,6 +1396,7 @@ rtpc_cache_add           0x017cf760  custom    void(void *service, const void *n
 rtpc_cache_drop          0x017cf7e0  custom    void(void *service, const void *name@eax)  # ret 4; 15 calls: Session Mode's four instruments are a loop (0x126dac6), which the Mac has unrolled
 rtpc_cache_update        0x017cf690  cdecl     void(bool last)  # given to Wwise in the service's start (0x17cb364, 0x1a43e30) and called by 0x1a69e10 once a block, with Wwise's lock (0x1ed2814) held
 audio_service_end        0x017cb520  thiscall  int(void *service)  # plain ret; slot 12 of AudioService's vtable (0x1da3c38): empties the map (0x17cb557), then takes the callback back (0x17cb57c, 0x1a43e60)
+tone_bank_loaded         0x01356650  cdecl     void(const void *name)  # the same (0x1356369, 0x1352511); 0x1356330 asks for one
 
 # wave3 alts: the scrollable "Other arrangements" list (built in: overrides/mods/mods_shared.c)
 json_find_ecx            0x01409680  thiscall  void *(void *object)  # json_find's body with the name in eax (the caller sets eax in the thread's context before the call); plain ret

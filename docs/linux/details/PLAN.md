@@ -78,7 +78,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   - The built-in fixes run whole: hook points, mid points, edit groups.
   - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,
     in both games. Checked on x86-64 with the list changed all the time ([TESTING.md](../TESTING.md#unattended-runs)).
-    Not run on arm64 hardware: the Mac game under emulation alone, Learn & Play not at all.
+    On arm64 that check ran for the Mac game under emulation. On an M1 with Asahi the game was played with the lock
+    (2026-12-28), without the check. Learn & Play with it has not run on arm64.
   - The overlay API runs, and the render API on OpenGL with the Mac edition's hashes.
   - Mods load as `.so` files, behind the network guard linked into the program (`tools/ws8/netguard/netguard_linux.c`)
     and its system-call filter. The filter holds for a raw system call, and for the programs a mod starts too.

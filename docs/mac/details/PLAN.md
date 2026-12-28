@@ -124,8 +124,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - For a song with more than five arrangements, which crashed it, Learn a Song's page shows four alternate
     arrangements. The arrow keys and the wheel scroll the rest.
 - **A lock on the menus' sound parameters** (not released): the game could crash as a menu opened or closed, by a fault
-  of the original's ([DESIGN.md](../DESIGN.md#a-lock-on-the-menus-sound-parameters)). One source with Learn & Play. Not
-  run on a Mac yet ([Open issues](#open-issues)).
+  of the original's ([DESIGN.md](../DESIGN.md#a-lock-on-the-menus-sound-parameters)). One source with Learn & Play. It
+  has run on a Mac with this game ([Open issues](#open-issues)).
 - **Learn a Song's scroll bar** (new in 1.18.0): it can be dragged from anywhere on it, through the menu overlay's copy
   of the song list. The game let it be grabbed only near the top of the list. The same holds for the game's 24 other
   lists, the Tone Designer's among them, through the overlay's copies of their movies. The 16 of them that had no bar
@@ -240,16 +240,17 @@ What the edition does today. What has not been tested is under [Open issues](#op
     not run in either game.
   - The co-op page's list (every arrangement in one column, about nine drawn) is windowed to eight the same way, by
     the entries' sort order.
-- The lock on the menus' sound parameters (`RS_MODS_SOUND_LOCK`, not released) has run on Linux alone, where the game
-  crashed without it and ran on with it. Owed here, for this game and Learn & Play:
-  - a build of the app, which translates the game again for the four new hook points;
-  - the check with `sound_list_mod.dylib`, switched off and on ([TESTING.md](../TESTING.md#unattended-runs));
+- The lock on the menus' sound parameters (`RS_MODS_SOUND_LOCK`, not released) has run on Linux with both games, and on
+  a Mac with this one. Without it the game crashed, with it the game ran on
+  ([TESTING.md](../TESTING.md#unattended-runs)). Owed:
+  - for Learn & Play on a Mac, a build, which translates the game again for the four new hook points, and that check
+    with `sound_list_mod.dylib`;
   - for iPhone and iPad, a build (`ios/check.sh`) and a run on a device.
 - A tone's sound banks told on the game's thread (`RS_MODS_TONE_BANKS`), and the numbers for 900 archives in one
-  sitting (`RS_MODS_LONG_PLAY`; both not released) have run on Linux alone. The first has a new hook point,
-  `tone_bank_loaded`, and the second a new edit group, `archive_numbers`. So a build of the app, which translates the
-  game again, and their checks ([TESTING.md](../TESTING.md#unattended-runs)) are owed here, for this game and Learn &
-  Play.
+  sitting (`RS_MODS_LONG_PLAY`; both not released) have had their checks on Linux alone
+  ([TESTING.md](../TESTING.md#unattended-runs)). This game was built with them on a Mac and played, in and out of
+  Multiplayer. Owed on a Mac: the checks, and a build of Learn & Play, which translates the game again for the hook
+  point `tone_bank_loaded` and the edit group `archive_numbers`.
 - The first play of a song after an install stutters briefly on Metal, as pipelines are built on first use. A draw
   that waits for a shader compile hurries it; the gain isn't measured.
 - Mods that draw with OpenGL show nothing on Metal; they need the overlay API.
@@ -406,8 +407,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - the stuck tone that the tone change hook is for, a rare bug that has not been met.
 - **The videos' new decoder** (not released): the second FFmpeg patch and the sound's whole first frame
   ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux. There the Mac game itself played, paused and
-  left a lesson's video with the library in the place of its own (2026-12-24). On a Mac, still to do: the build,
-  `ctest -R '^bink\.'`, a lesson's video in the game with its sound, and the same on iPhone and iPad.
+  left a lesson's video with the library in the place of its own (2026-12-24). On an M1 (macOS 26, 2026-12-28) it
+  built, `ctest -R '^bink\.'` passed, and a video in the game looked and sounded right. Still to do: iPhone and iPad.
 - **Screen shape**: full screen on a 16:10 or ultrawide screen.
 - **Hardware**: Macs and GPUs other than the M2 and M1 MacBook Air, 120 Hz ProMotion displays, sleep and wake,
   unplugging a display, the Retina mouse in songs, and a fresh player's first answer to macOS's question about another
@@ -568,7 +569,8 @@ Each part has run in this game. The runs were on the test input unless it says o
   - Also run: pause, restart, a second song, ten songs in one run, eight fresh starts in a row, and the way out.
   - Player 4's strings light up as a note comes to them (not released; they stayed dark in 1.24.0). Seen on Linux on
     2026-12-28 in two songs, after a pause and a restart too. The arm64 game has to be translated again for the hook
-    points (`part_camera_on`, and `part_strings_light` of the next), and is not run with them yet.
+    points (`part_camera_on`, and `part_strings_light` of the next). It has been on a Mac, but not played there with
+    four.
   - At the tuner of players 3 and 4 the peg to turn is red and its string glows, and the strings still light up in a
     song after its pause menu's tuner (not released; neither did in this game in 1.24.0, and both did in Learn &
     Play). In the pause menu's tuner no string is lit but the one to tune. Seen on Linux on 2026-12-28 with four and

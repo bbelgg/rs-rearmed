@@ -44,7 +44,7 @@ Each area in full: [Status](details/PLAN.md#status).
 |---|---|
 | With a community fast-load `cache.psarc`, a start can stay on the white loading screen | Fixed in 1.21.0, but the fix hasn't been seen working in the game yet. If it happens, quit and start again. |
 | Learn a Song crashed on a song with more than five arrangements | Fixed in 1.21.0, but the fix hasn't run in the game yet. Page Up and Page Down don't scroll that list yet. |
-| The game could crash now and then as a menu opened or closed | Fixed (not released). It was the original game's fault. The fix has run on Linux, not on a Mac yet. |
+| The game could crash now and then as a menu opened or closed | Fixed (not released). It was the original game's fault. The fix has run on a Mac. |
 | The first play of a song stutters briefly on Metal | Known. Later plays are smooth. |
 | Mods that draw with OpenGL show nothing on Metal | They need to draw through RS Re-ARMed's overlay. |
 | An audio device unplugged and plugged back in while the game runs | Found in the code, not seen yet. A cable put back within a second may stay silent. An interface put back may play at the wrong level until the game sets its level again. A device that failed to open once, because another program held it, isn't tried again. |

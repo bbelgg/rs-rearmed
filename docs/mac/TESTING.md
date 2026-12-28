@@ -734,7 +734,8 @@ logged with `RS_MODS_LOG=1`.
   - The log has a `[sound-list]` line every five seconds: the changes, the walks, and how long one of each took.
   - `SOUND_LIST_US=0` only watches. The lines then count the game's own changes on a route through the menus, and say
     so if a thread other than the game's makes one.
-  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)). Not run on a Mac yet.
+  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)), and with this game on an M1
+    (macOS 26, 2026-12-28): a crash after 6 seconds without the lock, none in 5 minutes with it.
 - **A tone's sound banks** (`RS_MODS_TONE_BANKS`): the log has `[rs-mods] tones' sound banks told on the game's thread:
   on`.
   - The fault needs a second player whose tone isn't Player 1's: a new profile, or Player 1 with PATH set to Bass on
@@ -743,10 +744,12 @@ logged with `RS_MODS_LOG=1`.
   - It also needs the game thread to lose its processor just after it asked for a bank, which is rare. On Linux a small
     mod held it there for 30 ms each time ([Linux testing](../linux/TESTING.md#unattended-runs)).
   - With `RS_MODS_TONE_BANKS=0` the main menu then stays an empty room. The game still draws, and quits.
-  - Run on Linux, with both games. Not run on a Mac yet.
+  - Run on Linux, with both games. On a Mac this game was played with the fix on, in and out of Multiplayer. The fault
+    itself has not been tried there.
 - **The archives of a long sitting** (`RS_MODS_LONG_PLAY`): the log has `[rs-mods] archives in one sitting: 900`.
   - The same visits to Multiplayer, 40 of them. With `RS_MODS_LONG_PLAY=0` the game crashes on the 36th.
-  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)). Not run on a Mac yet.
+  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)). On a Mac this game was played
+    with the edit on, not for that long.
 - **Learn a Song with more than five arrangements** (`RS_MODS_ARRANGEMENTS`): the log has `[rs-mods] Learn a Song
   alternate arrangements: on`.
   - The crash needs a song with six arrangements or more: a custom song with, say, Lead, Lead 2, Rhythm, Rhythm 2,

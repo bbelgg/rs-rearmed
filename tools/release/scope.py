@@ -300,8 +300,9 @@ RULES = {
                  "runtime/rc_psarc.h", "runtime/rc_rt.h", "runtime/rc_settings.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
-                 "overrides/src/audio_ring.c", "overrides/src/audio_conv.c", "overrides/src/crypto_glue.c",
-                 "overrides/src/lua_glue.c", "overrides/src/lua_glue.h", "overrides/src/online_glue.c", "overrides/src/zlib_glue.h")},
+                 "overrides/src/audio_ring.c", "overrides/src/audio_conv.c",
+                 "overrides/src/crypto_glue.c", "overrides/src/lua_glue.c", "overrides/src/lua_glue.h",
+                 "overrides/src/online_glue.c", "overrides/src/zlib_glue.h")},
     # (the mods the loader leaves out, made of tools/installer/mods.json by mods_known.py)
     "tools/ws7/recomp/runtime/rc_mods_known.inc": rule(ALL, build=ALL, run=ALL, suites=("mods", "hooks")),
     # (the Mac apps' word to the player about one of those; Linux's is linux/install/rs_mods.py's)
@@ -378,8 +379,10 @@ RULES = {
     **{"tools/ws7/recomp/overrides/src/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["targets", "linux"])
        for f in ("vorbis_glue.c", "kissfft_glue.c")},
     # (ct.audio: audio.level runs its inputs' levels)
-    "tools/ws7/recomp/overrides/src/audio_devs.c": rule(BOTH, build=BOTH, run=BOTH,
-                                                        suites=RECOMP + ("targets", "ct.audio")),
+    # (audio.slot audio_chan.c's queue, audio.ask the asked render, which Linux compiles too)
+    **{"tools/ws7/recomp/overrides/src/" + f: rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets", "ct.audio"))
+       for f in ("audio_devs.c", "audio_chan.c", "audio_out.c")},
+    "tools/ws7/recomp/overrides/src/audio_ask.c": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "ct.audio")),
     # (the names are also what linux/test_import_census.py holds the Linux design's figures to, and the Mac game's
     # mid points and edits what linux/test_loader.py holds the Linux tables to)
     "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks", "linux"]),
@@ -412,9 +415,12 @@ RULES = {
     # (the guitar input's policy, which Linux's audio layer compiles)
     **{"shims/coreaudio/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.audio", "lp.audio"])
        for f in ("rs_audio_input.c", "rs_audio_input.h", "rs_audio_host.h", "rs_audio_fake.h")},
-    # (the sound engine's smaller blocks: the Mac game's on Linux, overrides/src/audio_conv.c, and Learn & Play's,
+    # (the sound engine's smaller blocks: the Mac game's, overrides/src/audio_conv.c, and Learn & Play's,
     # win-x86/shims/win32_block.c)
-    "shims/coreaudio/rs_audio_block.h": rule(LP_GAME, build=ALL, run=LP_GAME, suites=["lp.shims", "linux"]),
+    "shims/coreaudio/rs_audio_block.h": rule(ALL, build=ALL, run=ALL, suites=["lp.shims", "linux"]),
+    # (how the output asks the sound engine for the next piece: overrides/src/audio_ask.c, win-x86/shims/audio/wa_ask.c,
+    # win32_lastmoment.c)
+    "shims/coreaudio/rs_audio_bell.h": rule(ALL, build=ALL, run=ALL, suites=["ct.audio", "lp.shims", "lp.audio", "linux"]),
     # (Learn & Play's Present paces its frames on the shell's clock, include/rsp_fps.h, and its window takes the render
     # scale, include/rsp_scale.h; Linux's shell compiles the shell's C half)
     "shims/platform/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.platform", "lp.screen", "lp.d3d9"]),

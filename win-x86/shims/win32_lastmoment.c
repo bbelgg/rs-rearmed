@@ -1,7 +1,7 @@
 // Each piece of the game's sound mixed when the output asks for it, with the guitar's newest sound: the part of
 // RS_AUDIO_ONE_CALLBACK=1 and RS_AUDIO_INPUT_LEAN=1 in the game's sound engine (docs/linux/DESIGN.md "Mixing at the
-// last moment"). Off by default, trials, and for a host of the audio layer that asks for each piece (wa_host_asks,
-// wa_host_lean, audio/wa_host.h): Linux's.
+// last moment"). Off by default, trials. The audio layer's host is the other half, which asks for each piece as the
+// output needs it (wa_host_asks, wa_host_lean, audio/wa_ask.c), on the Mac and on Linux.
 //
 // The game's sink keeps pieces ready for the output, as many as its LatencyBuffer: 16 places in a circle. The output's
 // callback takes the next one, and only then wakes the engine's thread, which mixes until as many are ready again. So a
@@ -17,10 +17,15 @@
 //
 // The four functions are the game's (win32.list `wrap`): the original runs in each of them, and alone without the
 // switches.
+#include <math.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
 
+#include "audio/wa_engine.h"
 #include "rc_abi.h"
+#include "rs_audio_bell.h"
+#include "rs_audio_host.h"
 #include "win32_efd.h"
 #include "win32_shims.h"
 
@@ -28,17 +33,6 @@ void RC_WFN(ak_sink_callback)(rc_ctx *c);
 void RC_WFN(ak_sink_needed)(rc_ctx *c);
 void RC_WFN(ak_render_piece)(rc_ctx *c);
 void RC_WFN(guitar_source_fill)(rc_ctx *c);
-
-#ifdef __linux__
-#include <linux/futex.h>
-#include <math.h>
-#include <stdatomic.h>
-#include <sys/syscall.h>
-#include <time.h>
-#include <unistd.h>
-
-#include "audio/wa_engine.h"
-#include "rs_audio_host.h"
 
 #define RATE 48000
 #define GAMES_PIECE 128u          // frames, as the game has its engine
@@ -49,14 +43,9 @@ void RC_WFN(guitar_source_fill)(rc_ctx *c);
 static inline uint32_t rd(uint32_t g) { return w32_rd32(g); }
 static inline uint32_t rd16(uint32_t g) { return *(const volatile uint16_t *)RC32_H(g); }
 static int on(void) { return wa_host_asks(); }
-static int64_t now_ns(void) {
-  struct timespec t;
-  clock_gettime(CLOCK_MONOTONIC, &t);
-  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
-}
 
-static _Atomic uint32_t g_made;    // pieces mixed: what a waiting callback sleeps on
-static _Atomic int g_wanted, g_waiting;
+static rs_audio_bell g_made;       // pieces mixed: what a waiting callback sleeps on
+static _Atomic int g_wanted;
 static _Atomic int64_t g_called;   // the last callback
 
 static uint8_t place_ready(uint32_t sink) {
@@ -70,26 +59,21 @@ static int piece_wait(uint32_t sink) {
   static uint32_t vain;
   static int gave_up;
   uint32_t engine = rd(RC_ADDR(ak_audio_mgr)), wake = engine ? rd(engine + RC_OFF(ak_mgr_wake)) : 0;
-  uint32_t made = atomic_load(&g_made);
+  uint32_t made = rs_audio_bell_count(&g_made);
   if (!wake) return 0;
   atomic_store(&g_wanted, 1);
   w32_event_signal(wake);
   if (gave_up && made == vain) return place_ready(sink);
   gave_up = 0;
-  const int64_t end = now_ns() + WAIT_MOST;
+  const int64_t end = rs_audio_now_ns() + WAIT_MOST;
   while (!place_ready(sink)) {
-    int64_t left = end - now_ns();
+    int64_t left = end - rs_audio_now_ns();
     if (left <= 0) {
       gave_up = 1, vain = made;
       return 0;
     }
-    atomic_store(&g_waiting, 1);
-    if (!place_ready(sink) && atomic_load(&g_made) == made) {
-      struct timespec t = {(time_t)(left / 1000000000), (long)(left % 1000000000)};
-      syscall(SYS_futex, &g_made, FUTEX_WAIT_PRIVATE, made, &t, NULL, 0);
-    }
-    atomic_store(&g_waiting, 0);
-    made = atomic_load(&g_made);
+    rs_audio_bell_wait(&g_made, made, left);
+    made = rs_audio_bell_count(&g_made);
   }
   return 1;
 }
@@ -100,7 +84,7 @@ static int piece_wait(uint32_t sink) {
 void RC_FN(ak_sink_callback)(rc_ctx *c) {
   if (on()) {
     uint32_t sp = (uint32_t)c->r[4], out = rd(sp + 8), frames = rd(sp + 12), sink = rd(sp + 24);
-    atomic_store(&g_called, now_ns());
+    atomic_store(&g_called, rs_audio_now_ns());
     if (!place_ready(sink) && !piece_wait(sink) && out)
       memset(RC32_H(out), 0, (size_t)frames * rd16(sink + RC_OFF(ak_sink_frame_bytes)));
   }
@@ -111,7 +95,7 @@ void RC_FN(ak_sink_callback)(rc_ctx *c) {
 void RC_FN(ak_sink_needed)(rc_ctx *c) {
   uint32_t pieces = rd((uint32_t)c->r[4] + 4);
   RC_WFN(ak_sink_needed)(c);
-  if (!on() || now_ns() - atomic_load(&g_called) > STILL_ASKING) return;
+  if (!on() || rs_audio_now_ns() - atomic_load(&g_called) > STILL_ASKING) return;
   int wanted = atomic_exchange(&g_wanted, 0);
   if (wanted) {  // (the thread that mixes: as pressed for time now as those of the device)
     static _Thread_local int told;
@@ -124,8 +108,7 @@ void RC_FN(ak_sink_needed)(rc_ctx *c) {
 // One piece mixed and in the sink, cdecl void(void)
 void RC_FN(ak_render_piece)(rc_ctx *c) {
   RC_WFN(ak_render_piece)(c);
-  atomic_fetch_add(&g_made, 1);
-  if (atomic_load(&g_waiting)) syscall(SYS_futex, &g_made, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0);
+  rs_audio_bell_ring(&g_made);
 }
 
 // --- the guitar's input buffer ---
@@ -247,10 +230,3 @@ void RC_FN(guitar_source_fill)(rc_ctx *c) {
     RC_WFN(guitar_source_fill)(c);
   if (g && g->fade && data) guitar_fade(g, RC32_H(data));
 }
-
-#else
-void RC_FN(ak_sink_callback)(rc_ctx *c) { RC_WFN(ak_sink_callback)(c); }
-void RC_FN(ak_sink_needed)(rc_ctx *c) { RC_WFN(ak_sink_needed)(c); }
-void RC_FN(ak_render_piece)(rc_ctx *c) { RC_WFN(ak_render_piece)(c); }
-void RC_FN(guitar_source_fill)(rc_ctx *c) { RC_WFN(guitar_source_fill)(c); }
-#endif

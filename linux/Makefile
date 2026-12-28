@@ -53,7 +53,8 @@ NATIVE_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-funct
     -I$(OVERRIDES) -I$(OVERRIDES)/gen -I$(GAME)/include -I../shims/include
 NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_glue.o $(OUT)/native/online.o \
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
-    $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_conv.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
+    $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_conv.o $(OUT)/native/audio_ask.o \
+    $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
     $(ASSET_OBJ) $(CRYPTO_OBJ) $(LZMA_OBJ) $(VORBIS_OBJ) $(KISSFFT_OBJ) $(OUT)/native/libraries.o $(OUT)/native/lua_glue.o \
     $(LUA_OBJ) $(TEXT_OBJ) $(ARCHIVE_OBJ) $(JSON_OBJ) $(BUSY:%=$(OUT)/native/%_glue.o) \
@@ -248,7 +249,8 @@ $(OUT)/native/vorbis_glue.o: $(OVERRIDES)/src/vorbis_glue.c $(GAME)/include/rs_v
     $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
-$(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
+$(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h ../shims/coreaudio/rs_audio_bell.h \
+    $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I../shims/coreaudio -c -o $@ $<
 $(OUT)/native/audio_glue.o: src/audio_glue.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
@@ -638,13 +640,15 @@ LPA_OUT = $(LPOUT)/audio
 LPA_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
     -fno-strict-aliasing -pthread $(CFLAGS) -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims \
     -I$(LPA) -I$(POLICY) -Isrc -Idarwin -Ilp
-LP_AUDIO_OBJ = $(LPA_OUT)/wa_engine.o $(LPA_OUT)/wa_com.o $(LPA_OUT)/wa_winmm.o
-$(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(LP)/shims/win32_guestobj.h $(LP)/shims/win32_shims.h $(COMPAT_H)
+LP_AUDIO_OBJ = $(LPA_OUT)/wa_engine.o $(LPA_OUT)/wa_ask.o $(LPA_OUT)/wa_com.o $(LPA_OUT)/wa_winmm.o
+$(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) ../shims/coreaudio/rs_audio_bell.h \
+    $(LP)/shims/win32_guestobj.h $(LP)/shims/win32_shims.h $(COMPAT_H)
 	@mkdir -p $(LPA_OUT)
 	$(CC) $(LPA_CFLAGS) -c -o $@ $<
 $(LPA_OUT)/libwinaudio.a: $(LP_AUDIO_OBJ)
 	rm -f $@ && ar rcs $@ $^
-$(LPA_OUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
+$(LPA_OUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) ../shims/coreaudio/rs_audio_bell.h \
+    darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
 	@mkdir -p $(LPA_OUT)
 	$(CC) $(LPA_CFLAGS) -c -o $@ $<
 # What Learn & Play's program links for its sound (in lp/lp.mk's lp-host.o): the layer, its host, the backends'

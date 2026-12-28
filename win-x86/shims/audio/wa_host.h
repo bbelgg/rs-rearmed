@@ -14,6 +14,7 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
+#include "rs_audio_bell.h"
 #include "rs_audio_input.h"
 #include "wa_engine.h"
 
@@ -26,6 +27,20 @@
 #define MAX_DEV_CH 32  // a device's channels read, of which the game gets at most MAX_CH
 #define UNIT_MAX_FRAMES 8192  // the most frames a stream's device gives or takes at a time, whatever its buffer
 #define WA_RATE 48000u  // the rate the game opens every stream at (sink and guitar input)
+
+// A render stream whose output's thread waits for the guest's writes (wa_ask.c)
+#define WA_TOOK 8  // the times a piece took that the log tells apart, each a quarter of a millisecond
+typedef struct {
+  rs_audio_bell writes;     // the guest's writes counted, a waiter woken by one
+  uint32_t gave_up;         // the writes when a wait last ran out (the output's thread's)
+  int given_up;
+  _Atomic uint32_t missed;  // waits that ran out, since the stream started
+  // mixing at the last moment (the output's thread's, but for what the log has)
+  int late;                 // pieces that came too late since LATE_SINCE
+  int64_t late_since, spare_until, hold;  // until when one is kept ready, and for how long the next time
+  _Atomic int spare, say;   // one is kept ready; to be said
+  _Atomic uint32_t asks, took_in[WA_TOOK];  // the pieces asked for and waited for, by how long each took
+} wa_pace;
 
 struct wa_stream {
   wa_endpoint ep;
@@ -74,6 +89,7 @@ struct wa_stream {
   // played first
   int on_ask;
   _Atomic int asked;
+  wa_pace pace;
   // the host's own
 #ifdef __APPLE__
   AudioUnit unit;
@@ -121,5 +137,25 @@ void wa_render_ask(wa_stream *s);
 int wa_capture_waits(wa_stream *s);
 // DEV as an endpoint of FLOW: 0 when it has no channels that way
 int wa_fill_endpoint(AudioObjectID dev, int flow, wa_endpoint *ep);
+
+// --- the guest's sound waited for, for a host's output thread (wa_ask.c) ---
+// The switches: RS_AUDIO_ONE_CALLBACK, each piece asked for as the device needs it (a host that does so answers with it
+// as wa_host_asks), and RS_AUDIO_INPUT_LEAN (wa_host_lean)
+int wa_ask_on(void);
+int wa_ask_lean(void);
+// A render stream's `written`, and a capture's `taken`, of a host that waits for them
+void wa_ask_written(wa_stream *s);
+void wa_ask_taken(wa_stream *s);
+void wa_ask_input(wa_stream *s, int runs);  // the core's: a capture with `taken` runs, or doesn't
+// As a render stream starts, and when its output's thread has left it: its counts, and their lines in the log
+void wa_ask_start(wa_stream *s);
+void wa_ask_stopped(wa_stream *s);
+// Before a piece of FRAMES is rendered (at most a period): the guest told that there is room, as the device's calls do,
+// or, with on_ask, asked for the piece once the inputs' sound is with it; its write is waited for until DEADLINE
+// (rs_audio_now_ns)
+void wa_wait_piece(wa_stream *s, uint32_t frames, int64_t deadline);
+void wa_ask_piece(wa_stream *s, uint32_t frames, int64_t deadline);
+// After the device's request, with on_ask: the next piece asked for already, on a computer that is too slow for it
+void wa_ask_ahead(wa_stream *s, uint32_t frames);
 
 #endif

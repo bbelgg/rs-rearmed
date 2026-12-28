@@ -15,9 +15,10 @@ CFLAGS   := -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializ
             -I$(runtime) -I.. -I. -I$(coreaudio)
 FRAMEWORKS := -framework AudioToolbox -framework CoreAudio -framework CoreFoundation
 
-SRC := wa_engine wa_coreaudio wa_com wa_winmm
+SRC := wa_engine wa_ask wa_coreaudio wa_com wa_winmm
 HDR := audio.h wa_engine.h wa_host.h ../win32_guestobj.h ../win32_shims.h $(coreaudio)/rs_audio_host.h \
-       $(coreaudio)/rs_audio_input.h $(coreaudio)/rs_audio_fake.h $(runtime)/rc_hook.h
+       $(coreaudio)/rs_audio_input.h $(coreaudio)/rs_audio_fake.h $(coreaudio)/rs_audio_bell.h \
+       $(coreaudio)/rs_audio_block.h $(runtime)/rc_hook.h
 
 all: $(OUT)/libwinaudio.a
 

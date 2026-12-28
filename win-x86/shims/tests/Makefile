@@ -77,8 +77,8 @@ $(OUT)/target/rc_target_names.h: $(targets)/targets.py \
 	@mkdir -p $(OUT)/target
 	python3 -I $(targets)/targets.py gen --target win-x86 $(OUT)/target >/dev/null
 LAST     := $(OUT)/test_lastmoment
-$(LAST): test_lastmoment.c ../win32_lastmoment.c ../win32_shims.h ../audio/wa_engine.h $(OUT)/target/rc_target_names.h \
-    $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
+$(LAST): test_lastmoment.c ../win32_lastmoment.c ../win32_shims.h ../audio/wa_engine.h \
+    $(root)/shims/coreaudio/rs_audio_bell.h $(OUT)/target/rc_target_names.h $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
 	$(CC) $(CFLAGS) -I$(OUT)/target -I$(root)/shims/coreaudio $(filter %.c %.o,$^) -lm -o $@
 BLOCK    := $(OUT)/test_block
 $(BLOCK): test_block.c ../win32_block.c ../win32_shims.h ../win32_efd.h $(root)/shims/coreaudio/rs_audio_block.h \

@@ -63,7 +63,8 @@ MAC_OV_vorbis = $(VORBIS_OBJ)
 MAC_OV_kissfft = $(KISSFFT_OBJ)
 MAC_OV_online = $(OUT)/native/online.o $(OUT)/native/online_glue.o $(OUT)/native/online_stub.o
 MAC_OV_dsp = $(OUT)/native/dsp_glue.o
-MAC_OV_audio = $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_conv.o $(OUT)/native/audio_glue.o
+MAC_OV_audio = $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_conv.o \
+    $(OUT)/native/audio_ask.o $(OUT)/native/audio_glue.o
 MAC_OV_text = $(TEXT_OBJ)
 MAC_OV_archive = $(ARCHIVE_OBJ)
 MAC_OV_json = $(JSON_OBJ)

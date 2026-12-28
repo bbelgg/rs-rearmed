@@ -627,6 +627,7 @@ fail:
 
 void wa_stream_close(wa_stream *s) {
   if (!s) return;
+  if (s->taken) wa_ask_input(s, 0);
   wa_host_close(s);
   free(s->ring);
   free(s->conv);
@@ -662,11 +663,13 @@ int wa_stream_start(wa_stream *s) {
     return -1;
   }
   atomic_store(&s->running, 1);
+  if (s->taken) wa_ask_input(s, 1);
   return 0;
 }
 
 int wa_stream_stop(wa_stream *s) {
   if (!atomic_load(&s->running)) return 0;
+  if (s->taken) wa_ask_input(s, 0);
   wa_host_stop(s);
   atomic_store(&s->running, 0);
   return 0;

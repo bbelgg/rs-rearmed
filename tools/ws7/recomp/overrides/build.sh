@@ -70,8 +70,9 @@ build_module crypto "$SH" "$here/gen/crypto.c" "$here/src/crypto_glue.c"
 build_module online "$SH" "$here/gen/online.c" "$here/src/online_glue.c"
 build_module dsp "" "$here/src/dsp_glue.c"
 build_module audio "-I$root/shims/coreaudio" "$here/src/audio_out.c" "$here/src/audio_in.c" "$here/src/audio_chan.c" "$here/src/audio_devs.c" \
-  "$here/src/audio_ring.c" "$here/src/audio_conv.c" "$here/src/audio_trace.c" "$root/shims/coreaudio/rs_audio_host.c" \
-  "$root/shims/coreaudio/rs_audio_input.c" "$root/shims/coreaudio/rs_audio_fake.c"
+  "$here/src/audio_ring.c" "$here/src/audio_conv.c" "$here/src/audio_ask.c" "$here/src/audio_trace.c" \
+  "$root/shims/coreaudio/rs_audio_host.c" "$root/shims/coreaudio/rs_audio_input.c" \
+  "$root/shims/coreaudio/rs_audio_fake.c"
 
 # one library with the default set
 rm -f "$out/lib/liboverrides.a"

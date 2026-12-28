@@ -499,6 +499,27 @@ Kiss FFT, the sound engine's FFT (not released), gains no time. A transform of 4
 both games have now. Learn & Play's own, translated, took 27 to 30. In the Mac game on x86-64 the game's own copy, built
 with its own shortcuts, is twice as fast. All of them are too little to notice: 0.2% of a core at most.
 
+### The busiest functions
+
+112 of the Mac game's own functions are native on x86-64 too (not released;
+[Design](../DESIGN.md#libraries)), so that both games run the same parts as code that can be read. They stand in for
+machine code that is as fast. Measured on 2026-12-28 on the i7-4790S with Ubuntu 24.04, its clock held at 3.2 GHz: a
+whole song by scripted keys, 205 s at 60 frames a second, 800x600, offscreen and silent, taking turns. CPU time of the
+whole game:
+
+| | CPU time | Of a core |
+|---|---|---|
+| The game's own (their switches at 0) | 74.2, 74.3, 74.4, 74.5 and 74.5 s | 36.3% |
+| Native, as they were first | 77.0, 77.2, 77.6 and 77.7 s | 37.7% |
+| Native now | 74.9, 75.4 and 76.0 s | 36.8% |
+
+- What was won back: a stub that saves only the registers such a function is given (1.2 s), then an object's memory
+  asked for while the one before it is worked on, and the reverb's lines read in runs (0.7 s).
+- Half a point of a core is left. The processor's counters lay it to the code's size and place: 10% more misses of the
+  instruction cache, and 75% more of the instructions' addresses, as the game's code is on huge pages and the
+  program's isn't.
+- On arm64, where they stand in for translated code, they are not measured.
+
 ### The menus' pauses
 
 How long the game stands still as a page of the menus opens. Most of it was the game reading its JSON, which the app
@@ -1549,6 +1570,10 @@ runs](#measured-runs)).
    point and hooked mid point passes through one of them. What `-O0` costs is not measured.
 7. **The FFT setups** through the built-in fix that keeps one of each size ([A long run](#a-long-run)). Memory only,
    and little.
+
+8. **The program's own code on huge pages**, as the game's image is ([The busiest functions](#the-busiest-functions)).
+   Perhaps one percent of the CPU time, by the misses counted. Not tried.
+9. **Learn & Play's walk through the scene** asking for the next object early, as the Mac game's does. Not tried.
 
 Tried, with no gain:
 

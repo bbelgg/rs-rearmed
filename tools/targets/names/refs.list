@@ -826,6 +826,7 @@ keyed_ref                 # (key, owner): the first of the two references its tr
 line_drawn                # (a line through heights): its mesh's vertices
 mesh_stream_open          # (mesh, a name, what kind, how, what it is opened as): opens a mesh's stream
 name_position             # the engine's name of the stream with the vertices' places
+name_index                # the engine's name of the stream with a mesh's indices
 named_next                # (a map from names to counted references, where a walk over it is): one step, and what is there
 beam_step                 # (a beam of light on the stage, the time, the music): its light, its colour and the numbers of its shader
 beam_turn                 # a whole turn, and the quarter that a beam's curve begins at
@@ -851,17 +852,18 @@ numbered_kept             # (object, number): what it keeps under that number, o
 events_hand_out           # (events, event, &id, which of two trees): an event handed to all who asked
 box_with_point            # (particles, point): their box grown to hold the point
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
 state_defaults            # (state): made, with the engine's default properties
 list_put                  # (list, &what): put at the list's end
 state_vtable              # data: the class of what holds an object's fifteen properties
 refobject_vtable          # data: the class of what is counted
 refobjects                # data: how many counted objects there are
 mesh_primitive_count      # (mesh, part): how many triangles, lines or points
+mesh_primitives_in        # (mesh, how many points): the same, once those are counted
 mesh_hand_over            # (mesh, renderer): the mesh to the renderer, with its material
 scene_list_grow           # (list, where, &what): put in, in a larger block
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
 mesh_textures_find        # (shader, call): a mesh's textures into the stages of its shader
 mesh_textures_find_plain  # the same of the other kind of shader that does it: the textures alone
 mesh_drawn                # (renderer, mesh): one mesh, drawn now
@@ -881,7 +883,7 @@ texture_clamps            # data: Direct3D's two numbers for each way a texture 
 texture_filters           # data: Direct3D's three numbers for each way it is made larger and smaller
 texture_renderer          # data: the renderer, as the stages have it
 shadow_makers             # data: the makers of shadows
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
 sprite_corners            # (sprite, corners, strengths, ones, size, two tables, a turn): a sprite's four corners
 particles_step            # (list, first, how many): each particle's colour, size, turn, picture, age

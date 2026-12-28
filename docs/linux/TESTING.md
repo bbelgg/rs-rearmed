@@ -243,9 +243,11 @@ What each test checks:
   | `particles_test.c` | emitters, particles of every age and what is written of them for the picture | 2,929,704 | 2,403,898 |
   | `things_test.c` | an entity, its properties and values, and who listens to an event | 443,455 | 243,714 |
   | `detect_test.c` | spectra, whole blocks of sound, half tones and shared texts | 972,000 | 940,000 |
+  | `nodes_test.c` | nodes with what is below them, states, skins and shapes | 540,008 | 357,062 |
+  | `passes_test.c` | passes with their states, textures and programs, and meshes drawn one by one | 540,000 | 336,128 |
 
   Each passes on x86-64 with its switch at `0` and `check` too (`RS_NATIVE_SCENE=check build/linux/scene_test IMAGE`).
-  The last five were spoilt line by line as well, to see that the test notices.
+  The last seven were spoilt line by line as well, to see that the test notices.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -1569,7 +1571,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_NATIVE_JSON=0`, `=check` | the game's JSON read by its own code, or by both and compared: what differs is logged and counted (`native JSON: ... different`), with counts after each save of the profile. In `check` the pauses are longer than either way's. Learn & Play's is `LP_NATIVE_JSON` |
 | `RS_NATIVE_CRYPTO=0`, `=check` | on x86-64, the Mac game's AES and its check of a song's signature by its own code; `check` makes the signature's check twice and logs whether the answers agree |
-| `RS_NATIVE_SCENE=0`, `=check` | the Mac game's walks through its scene by its own code (on arm64 its translation), or by both and compared: what differs is logged and counted (`... calls compared, ... different`; [Design](DESIGN.md#libraries)) |
+| `RS_NATIVE_SCENE=0`, `=check` | the Mac game's walks through its scene, its nodes and skins by its own code (on arm64 its translation), or by both and compared: what differs is logged and counted (`... calls compared, ... different`; [Design](DESIGN.md#libraries)) |
 | `RS_NATIVE_DRAWING=0`, `=check` | the same for its drawing; `check` compares the stages' textures and states alone |
 | `RS_NATIVE_EFFECTS=0`, `=check` | the same for the sound engine's effects |
 | `RS_NATIVE_LOOPS=0`, `=check` | the same for the note detection's spectra and the longest loops |

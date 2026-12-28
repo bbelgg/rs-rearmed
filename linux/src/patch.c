@@ -1035,6 +1035,8 @@ typedef uint64_t (*plain_fn)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, u
 #include "overrides_particles.inc"
 #include "overrides_things.inc"
 #include "overrides_detect.inc"
+#include "overrides_nodes.inc"
+#include "overrides_passes.inc"
 #undef OV
 static struct {
   uint64_t address;
@@ -1049,8 +1051,10 @@ static struct {
 #include "overrides_alloc.inc"
     SWITCH("RS_NATIVE_ALLOC")
 #include "overrides_scene.inc"
+#include "overrides_nodes.inc"
     SWITCH("RS_NATIVE_SCENE")
 #include "overrides_drawing.inc"
+#include "overrides_passes.inc"
     SWITCH("RS_NATIVE_DRAWING")
 #include "overrides_effects.inc"
     SWITCH("RS_NATIVE_EFFECTS")

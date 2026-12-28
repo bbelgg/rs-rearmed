@@ -1129,7 +1129,7 @@ event_kind_slot                  # an event: its kind
 event_handle_slot                # an event's handler: (who asked, event, id of two words)
 box_least                        # particles: their box, three least and three greatest coordinates
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
 object_draw_slot                    # a scene's object: (object), it and all below it are drawn now
 object_draw_sorted_slot             # a scene's object: (object, list), the same, but what is seen through goes into the list, to be drawn after the rest
 mesh_modifiers                      # a mesh: its modifiers (skinning and the like), pointers
@@ -1180,8 +1180,9 @@ tree_value                          # its node: what has the number
 record_radius                       # a scene's record of a node: its sphere's radius, the middle first of all
 record_node                         # a scene's record of a node: the node
 scene_node_new_slot                 # a scene: (scene, node, number), a node with that number is there
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+list_item_new_slot                  # a list of the engine's: (list), a new entry for it
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
 props_textures                   # a mesh's properties: the one with its textures
 textures_list                    # the property with a mesh's textures: a pointer to each use of one
 textures_count                   # the property with a mesh's textures: how many
@@ -1230,6 +1231,10 @@ mesh_material_asked              # a material a mesh can wear: 1: its maker is t
 mesh_materials_change            # a mesh: a byte, its materials' makers are to be asked for every draw
 renderer_still                   # the renderer: a byte, nothing is drawn now
 batch_room                       # a batch, {list, how many}: how many there is room for
+renderer_batch                   # the engine's renderer: a batch of its own, for a mesh drawn alone
+mesh_material_shader             # a material a mesh can wear: the shader made of it
+pass_programs                    # a pass: its programs, one of each kind or null
+pass_constants                   # a pass: the constants each of those wants
 shader_batch_slot                # a shader: (shader, batch), its meshes are drawn
 renderer_camera                  # the renderer: the camera's matrix, the view's inverse
 values_camera                    # the constants of a program: the camera
@@ -1243,7 +1248,7 @@ props_row                        # a mesh's properties: the one with a row of th
 row_there                        # that property: the row, or none
 texture_settled                  # a texture: a byte, it need not see to itself before each use
 shader_passes_listed             # a shader: two bytes, how many places its list of passes has
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_program_kind                  # a Cg program: u32, 0 a vertex program
 draw_program_handle                # a Cg program: Cg's handle

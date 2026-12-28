@@ -221,6 +221,9 @@ empties this file. -->
 - **The Mac game on Linux has its busiest functions as native code**, on a PC and on arm64: 95 of them. They are the
   walk through the scene, the drawing, small blocks of memory, the note highway, the particles, the searches for the
   scene's things, the sound engine's effects and the note detection. Nothing looks or sounds different.
+- **The Mac game on Linux has its busiest functions as native code**, on a PC and on arm64: 112 of them, the ones Learn
+  & Play has. They are the walk through the scene, the drawing, the note highway, the particles, small blocks of
+  memory, the sound engine's effects and the note detection. Nothing looks or sounds different.
 
 - **Both games on Linux: trials for less guitar delay**, in **Settings and switches**, the same ones for both. Four
   switches take 1 to 2 ms each off the way through the game's sound engine. **Sound engine block** makes the engine work

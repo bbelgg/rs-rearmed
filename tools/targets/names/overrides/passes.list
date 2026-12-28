@@ -1,0 +1,9 @@
+# Override module `passes`: more of the drawing (overrides/src/passes_glue.c), the counterpart of the lines of
+# win32.list of the same names; the programs' constants are draw_constant_set there. On Linux so far. The game's own
+# beside each, for RS_NATIVE_DRAWING=0 and =check, and for what the native one leaves to it.
+renderer_place_set wrap
+mesh_place_set wrap
+state_group_set wrap
+pass_textures_set wrap
+pass_programs_set wrap
+mesh_drawn wrap

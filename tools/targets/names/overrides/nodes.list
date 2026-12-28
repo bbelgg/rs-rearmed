@@ -1,0 +1,15 @@
+# Override module `nodes`: the rest of the scene (overrides/src/nodes_glue.c), the counterpart of the lines of
+# win32.list for win32_scene2.c. scene_entries_visit, mesh_modifiers_ready and scene_node_new are draw_any_shown,
+# mesh_modifiers_step and sphere_followed there, and a bone's matrix stands in line in the Mac game. On Linux so far.
+# The game's own beside each, for RS_NATIVE_SCENE=0 and =check, and for what the native one leaves to it.
+node_draw_sorted wrap
+object_find wrap
+node_find wrap
+mesh_draw_now wrap
+object_named_as wrap
+state_copy wrap
+state_end wrap
+object_state wrap
+skin_bones_set wrap
+shapes_mix wrap
+scene_entry_new wrap

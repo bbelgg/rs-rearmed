@@ -1119,7 +1119,7 @@ event_kind_slot                  7       # +0x1c (0x147f66e)
 event_handle_slot                1       # +4 (0x147f711)
 box_least                        0x20    # 0x1478ed8
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
 object_draw_slot               0x24    # 0x155fc75
 object_draw_sorted_slot        0x25    # 0x155fcc5
 mesh_modifiers                 0x11c   # 0x164202b
@@ -1170,8 +1170,9 @@ tree_value                     0x18    # 0x154e00d
 record_radius                  0x10    # 0x154e07a
 record_node                    0x28    # 0x154e09b
 scene_node_new_slot            0x11    # 0x154de39
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+list_item_new_slot               unsupported  list_put does it (0x16a02f0)
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
 props_textures                   0x28    # 0x1768ed3
 textures_list                    0x28    # 0x1768f27
 textures_count                   0x2e    # 0x176901d
@@ -1220,6 +1221,10 @@ mesh_material_asked              0x28    # 0x16010d1
 mesh_materials_change            0xec    # 0x16010e3
 renderer_still                   0x5a8   # 0x1750dd4
 batch_room                       0x8     # 0x10b6223
+renderer_batch                   unsupported  batch_of_one is it
+mesh_material_shader             0x0     # 0x17510c0
+pass_programs                    unsupported  not looked for: the native drawing has its own
+pass_constants                   unsupported  not looked for: the native drawing has its own
 shader_batch_slot                27      # +0x6c (0x1750e23)
 renderer_camera                  0x8b0   # 0x1776472
 values_camera                    0x60    # 0x1776749
@@ -1233,7 +1238,7 @@ props_row                        0x40    # 0x1776af5
 row_there                        0x20    # 0x1776b1e
 texture_settled                  0x4c    # 0x175a1a8
 shader_passes_listed             0x6e    # 0x1768e1e
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_program_kind                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 draw_program_handle                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)

@@ -1928,6 +1928,7 @@ keyed_ref                  0x010c1ed0  custom    void *(uint32_t key [eax], void
 line_drawn                 0x01093e00  custom    void(void *line)  # ret 4; 0x1093940 and 0x1095fc0 call it
 mesh_stream_open           0x01643e70  custom    void *(void *mesh [eax], uint32_t number [edx], void *opened, void *name, uint32_t kind, uint32_t how)  # ret 16; 0x1093e98
 name_position              0x01f04dfc  data      char *  # 0x1093e8d
+name_index                 unsupported  not looked for: the one the Mac game's skins are counted by
 named_next                 0x0175b370  custom    void(uint32_t *name [edx], void *map, uint32_t *walk, uint32_t *ref)  # ret 12; 0x156a820 and seven more walk a map with it
 beam_step                  0x010b7a40  custom    void(float *eye [eax], void *beam, float time, float since, float part, float run, float *colour, float *loud)  # ret 28; 0x10b9270 calls it for each
 beam_turn                  0x01e709bc  data      float  # two pi; 0x10b7c23
@@ -1953,7 +1954,7 @@ numbered_kept              0x01479c40  thiscall  void *(void *object, uint32_t n
 events_hand_out            0x0147f5e0  thiscall  void(void *events, void *event, const void *id, uint8_t other)  # ret 0xc; called from 0x14be3aa
 box_with_point             0x01478ed0  thiscall  void(void *particles, const float point[3])  # ret 4; called from 0x1475410
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
 node_gathered              0x0155fbf0  thiscall  void(void *node, void *view)  # ret 4; slot 35 of the nodes' vtables: slot 35 of each child, unless the node is hidden
 node_draw                  0x0155fc40  thiscall  void(void *node)  # slot 36: slot 36 of each child, unless the node is hidden
 node_draw_sorted           0x0155fc90  thiscall  void(void *node, void *list)  # ret 4; slot 37: slot 37 of each child that isn't hidden
@@ -1974,14 +1975,15 @@ frustum_planes             0x01577050  custom    void(const float *transform@eax
 bone_matrix                0x01666110  custom    void(float *out@ecx, const float *sizes@edx, const float *transform)  # plain ret, the caller takes its word back; three rows of four
 skin_bones_set             0x01664e50  stdcall   void(void *skin, void *mesh, bool sphere)  # ret 0xc; bone_matrix, sphere_moved and sphere_with for each bone
 mesh_primitive_count       0x01643d10  custom    uint32_t(const void *mesh@eax, uint32_t part@edi)  # plain ret
+mesh_primitives_in         unsupported  mesh_primitive_count does it
 shapes_mix                 0x01670650  custom    void(const void *work@ecx)  # plain ret; work: the streams (+0x0), which of them is written (+0x8, 16 bits), how many points (+0xc)
 mesh_draw_now              0x01641af0  thiscall  void(void *mesh, void *renderer)  # ret 4; slot 40 of the meshes' vtables (0x1d8e6d0)
 mesh_hand_over             0x0155c900  custom    void(void *mesh@eax, void *renderer)  # ret 4; its material and its effect, then the renderer's slot 110
 scene_entry_new            0x0154ddd0  thiscall  bool(void *visitor, uint32_t low, uint32_t high, void *const *of)  # ret 0xc; slot 0 of the visitor's vtable (0x1d68f00): scene_entries_visit
 scene_node_new             0x0154dff0  thiscall  void(void *scene, void *node, uint32_t low, uint32_t high)  # ret 0xc; slot 17; the node comes counted, and is let go here
 scene_list_grow            0x010f3600  custom    void(void *list@edi, void **where@eax, void *const *what)  # ret 4
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
 mesh_textures_find         0x01768e10  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_update of 0x1d9cf58 and 0x1d9d008
 mesh_textures_find_plain   0x017be840  thiscall  uint32_t(void *shader, void *call)  # ret 4; shader_update of 0x1da2328
 mesh_drawn                 0x01750dd0  thiscall  void(void *renderer, void *mesh)  # ret 4; +0x1b8 of the renderer's table
@@ -2001,7 +2003,7 @@ texture_clamps             0x01edb6d4  data      uint32_t [][2]  # 0x17705cd
 texture_filters            0x01edb680  data      uint32_t [][3]  # 0x17706d9
 texture_renderer           0x01ee1e64  data      void **  # 0x1770874
 shadow_makers              0x01ee1b14  data      void **  # 0x1571310
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
 sprite_corners             0x01387950  custom    void *(void *sprite [edx], float *first [edi], float *second [ecx], float *corners, float *strengths, float *ones, int size, const float *cells, const float *others, const float turn[4])  # 0x1387ff0 calls it for each sprite
 particles_step             0x017f8f30  cdecl     void(void *list, unsigned first, int count)  # 0x17ea370, and 0x17fa6a0 in a thread of its own

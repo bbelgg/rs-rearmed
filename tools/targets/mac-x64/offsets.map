@@ -867,23 +867,23 @@ streams_decl                     unsupported  not looked for: the native drawing
 streams_which                    unsupported  not looked for: the native drawing is Learn & Play's
 streams_count                    unsupported  not looked for: the native drawing is Learn & Play's
 streams_indices                  unsupported  not looked for: the native drawing is Learn & Play's
-object_users                     unsupported  not looked for: the native drawing is Learn & Play's
-object_free_slot                 unsupported  not looked for: the native drawing is Learn & Play's
+object_users                     0x8     # 0x100e9f58b
+object_free_slot                 2       # +0x10 (0x100e9f65b)
 object_name                      unsupported  not looked for: the native drawing is Learn & Play's
 object_controllers               0x28    # 0x100e3b638
-object_extras                    unsupported  not looked for: the native drawing is Learn & Play's
-object_extras_used               unsupported  not looked for: the native drawing is Learn & Play's
+object_extras                    0x30    # 0x100e8bc63
+object_extras_used               0x38    # 0x100e8bc21
 object_sphere                    0x50    # 0x100f21a8d
 object_world                     0xb0    # 0x100f11a6a
 controller_next                  0x48    # 0x100e3b651
-controller_ready_slot            unsupported  not looked for: the native drawing is Learn & Play's
-extra_name                       unsupported  not looked for: the native drawing is Learn & Play's
+controller_ready_slot            0x19    # 0x100f217f6
+extra_name                       0x20    # 0x100e66ba4
 extra_float                      unsupported  not looked for: the native drawing is Learn & Play's
 extra_floats                     unsupported  not looked for: the native drawing is Learn & Play's
 shared_used                      unsupported  not looked for: the native drawing is Learn & Play's
 shared_found                     unsupported  not looked for: the native drawing is Learn & Play's
-drawn_properties                 unsupported  not looked for: the native drawing is Learn & Play's
-object_effects                   unsupported  not looked for: the native drawing is Learn & Play's
+drawn_properties                 0x128   # 0x100f217d5
+object_effects                   0x130   # 0x100f217d5
 mesh_materials                   unsupported  not looked for: the native drawing is Learn & Play's
 mesh_materials_used              unsupported  not looked for: the native drawing is Learn & Play's
 mesh_material                    unsupported  not looked for: the native drawing is Learn & Play's
@@ -918,14 +918,14 @@ stream_buffer_shared             unsupported  not looked for: the native drawing
 stream_buffer_locks              unsupported  not looked for: the native drawing is Learn & Play's
 layout_stride                    unsupported  not looked for: the native drawing is Learn & Play's
 layout_stride_slot               unsupported  not looked for: the native drawing is Learn & Play's
-renderer_properties              unsupported  not looked for: the native drawing is Learn & Play's
-renderer_effects                 unsupported  not looked for: the native drawing is Learn & Play's
+renderer_properties              0x38    # 0x100f217dd
+renderer_effects                 0x40    # 0x100f217dd
 renderer_texture_lock            unsupported  not looked for: the native drawing is Learn & Play's
 renderer_frame                   unsupported  not looked for: the native drawing is Learn & Play's
 renderer_states                  unsupported  not looked for: the native drawing is Learn & Play's
 renderer_textures                unsupported  not looked for: the native drawing is Learn & Play's
 renderer_lights                  unsupported  not looked for: the native drawing is Learn & Play's
-renderer_place                   unsupported  not looked for: the native drawing is Learn & Play's
+renderer_place                   0x538   # 0x10110c5b4
 renderer_view                    unsupported  not looked for: the native drawing is Learn & Play's
 renderer_projection              unsupported  not looked for: the native drawing is Learn & Play's
 states_blends                    unsupported  not looked for: the native drawing is Learn & Play's
@@ -984,7 +984,7 @@ texture_ready_slot               unsupported  not looked for: the native drawing
 pass_stages_room                 unsupported  not looked for: the native drawing is Learn & Play's
 pass_stages                      unsupported  not looked for: the native drawing is Learn & Play's
 pass_stages_used                 unsupported  not looked for: the native drawing is Learn & Play's
-pass_group                       unsupported  not looked for: the native drawing is Learn & Play's
+pass_group                       0x38    # 0x10110777d
 pass_pixel_values                unsupported  not looked for: the native drawing is Learn & Play's
 pass_pixel_shader                unsupported  not looked for: the native drawing is Learn & Play's
 pass_vertex_values               unsupported  not looked for: the native drawing is Learn & Play's
@@ -1044,7 +1044,7 @@ shader_lit                       unsupported  not looked for: the native drawing
 shader_group                     unsupported  not looked for: the native drawing is Learn & Play's
 shader_pixel_values              unsupported  not looked for: the native drawing is Learn & Play's
 shader_vertex_values             unsupported  not looked for: the native drawing is Learn & Play's
-shader_pass_number               unsupported  not looked for: the native drawing is Learn & Play's
+shader_pass_number               0xa0    # 0x10111ac14
 shader_passes_used               unsupported  not looked for: the native drawing is Learn & Play's
 shader_pass                      unsupported  not looked for: the native drawing is Learn & Play's
 shader_passes                    unsupported  not looked for: the native drawing is Learn & Play's
@@ -1113,9 +1113,9 @@ event_kind_slot                  7       # +0x38 (0x1012f1609)
 event_handle_slot                2       # +0x10 (0x1012f16c7)
 box_least                        0x34    # 0x100a63108, of what draws the particles
 # --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
 object_draw_slot               unsupported  not looked for: the native scene is Learn & Play's
-object_draw_sorted_slot        unsupported  not looked for: the native scene is Learn & Play's
+object_draw_sorted_slot          0x26    # 0x100e88dcc
 mesh_modifiers                 unsupported  not looked for: the native scene is Learn & Play's
 mesh_modifiers_running         unsupported  not looked for: the native scene is Learn & Play's
 modifier_begin_steps           unsupported  not looked for: the native scene is Learn & Play's
@@ -1133,26 +1133,26 @@ scene_entry_of                 unsupported  not looked for: the native scene is 
 scene_entry_on                 unsupported  not looked for: the native scene is Learn & Play's
 scene_entry_number             unsupported  not looked for: the native scene is Learn & Play's
 property_kind_slot             unsupported  not looked for: the native scene is Learn & Play's
-state_properties               unsupported  not looked for: the native scene is Learn & Play's
-object_find_slot               unsupported  not looked for: the native scene is Learn & Play's
-object_properties_count        unsupported  not looked for: the native scene is Learn & Play's
-skin_bones                     unsupported  not looked for: the native scene is Learn & Play's
-skin_bones_used                unsupported  not looked for: the native scene is Learn & Play's
-skin_bone_sizes                unsupported  not looked for: the native scene is Learn & Play's
-skin_moved                     unsupported  not looked for: the native scene is Learn & Play's
-bone_sizes                     unsupported  not looked for: the native scene is Learn & Play's
-mesh_bones                     unsupported  not looked for: the native scene is Learn & Play's
-mesh_primitives_known          unsupported  not looked for: the native scene is Learn & Play's
-stream_can_lock_slot           unsupported  not looked for: the native scene is Learn & Play's
-stream_lock_slot               unsupported  not looked for: the native scene is Learn & Play's
-stream_unlock_slot             unsupported  not looked for: the native scene is Learn & Play's
-stream_locked                  unsupported  not looked for: the native scene is Learn & Play's
-work_streams                   unsupported  not looked for: the native scene is Learn & Play's
-work_written                   unsupported  not looked for: the native scene is Learn & Play's
-work_count                     unsupported  not looked for: the native scene is Learn & Play's
-work_stream_size               unsupported  not looked for: the native scene is Learn & Play's
-entry_visitor_scene            unsupported  not looked for: the native scene is Learn & Play's
-scene_numbers_known            unsupported  not looked for: the native scene is Learn & Play's
+state_properties                 0x10    # 0x100e9f630
+object_find_slot                 0x19    # 0x100e89171
+object_properties_count          0x100   # 0x100e3bb47
+skin_bones                       0x50    # 0x100f1a1aa
+skin_bones_used                  0x5c    # 0x100f1a12a
+skin_bone_sizes                  0x430   # 0x100f1a298
+skin_moved                       0x4cd   # 0x100f1a13b
+bone_sizes                       0x148   # 0x100f24754
+mesh_bones                       0x1c8   # 0x100f1a149
+mesh_primitives_known            0x1e8   # 0x100f1a75e
+stream_can_lock_slot             0x1c    # 0x100f12d00
+stream_lock_slot                 0x1e    # 0x100f12d0d
+stream_unlock_slot               0x1f    # 0x100f1a732
+stream_locked                    0x62    # 0x100f1a724
+work_streams                     0x0     # 0x100f92036
+work_written                     0xc     # 0x100f92032
+work_count                       0x10    # 0x100f92046
+work_stream_size                 0x18    # 0x100f92039
+entry_visitor_scene              0x8     # 0x101174857
+scene_numbers_known              0x48    # 0x101174864
 scene_records                    unsupported  followers_tree is it
 scene_changed_list               unsupported  sphere_followed leaves it to the game's own
 scene_has_changed                unsupported  sphere_followed leaves it to the game's own
@@ -1163,9 +1163,10 @@ tree_number                    unsupported  not looked for: the native scene is 
 tree_value                     unsupported  not looked for: the native scene is Learn & Play's
 record_radius                    unsupported  follower_radius is it
 record_node                      unsupported  sphere_followed leaves it to the game's own
-scene_node_new_slot            unsupported  not looked for: the native scene is Learn & Play's
-# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): end
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): begin
+scene_node_new_slot              0x12    # 0x101174934
+list_item_new_slot               2       # +0x10 (0x100e3be54)
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
 props_textures                   unsupported  not looked for: the native drawing is Learn & Play's
 textures_list                    unsupported  not looked for: the native drawing is Learn & Play's
 textures_count                   unsupported  not looked for: the native drawing is Learn & Play's
@@ -1209,12 +1210,16 @@ renderer_directions              unsupported  not looked for: the native drawing
 renderer_directions_here         unsupported  not looked for: the native drawing is Learn & Play's
 states_blend_none                unsupported  not looked for: the native drawing is Learn & Play's
 states_normals_long              unsupported  not looked for: the native drawing is Learn & Play's
-mesh_material_maker              unsupported  not looked for: the native drawing is Learn & Play's
-mesh_material_asked              unsupported  not looked for: the native drawing is Learn & Play's
-mesh_materials_change            unsupported  not looked for: the native drawing is Learn & Play's
+mesh_material_maker              0x10    # 0x10110b225
+mesh_material_asked              0x50    # 0x100e81b67
+mesh_materials_change            0x14c   # 0x100e81b75
 renderer_still                   unsupported  not looked for: the native drawing is Learn & Play's
-batch_room                       unsupported  not looked for: the native drawing is Learn & Play's
-shader_batch_slot                unsupported  not looked for: the native drawing is Learn & Play's
+batch_room                       0xc     # 0x10110ce09
+renderer_batch                   0x700   # 0x10110cdf6
+mesh_material_shader             0x8     # 0x100e81d0b
+pass_programs                    0x70    # 0x1011076ad
+pass_constants                   0x40    # 0x1011076b6
+shader_batch_slot                0x1c    # 0x100eb2177
 renderer_camera                  unsupported  not looked for: the native drawing is Learn & Play's
 values_camera                    unsupported  not looked for: the native drawing is Learn & Play's
 camera_near                      unsupported  not looked for: the native drawing is Learn & Play's
@@ -1227,7 +1232,7 @@ props_row                        unsupported  not looked for: the native drawing
 row_there                        unsupported  not looked for: the native drawing is Learn & Play's
 texture_settled                  unsupported  not looked for: the native drawing is Learn & Play's
 shader_passes_listed             unsupported  not looked for: the native drawing is Learn & Play's
-# --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_program_kind                  0xc  # a Cg program: u32, 0 a vertex program
 draw_program_handle                0x28  # a Cg program: Cg's handle

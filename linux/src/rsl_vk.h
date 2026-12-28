@@ -52,6 +52,7 @@ typedef struct {
   double two_rate, third_rate;
   double down_rate;                               // what two did as a third was turned down (0: it wasn't)
   int64_t again, wait;                            // when it may be tried again at the soonest where they do less; after how long
+  int64_t down;                                   // on a fast screen: how long after it is turned down it is tried again
   int64_t soon;                                   // when a third that is kept may be looked at again early, the next time
 } rsl_third_rule;
 int rsl_third_frame(rsl_third_rule *rule, int64_t now, int64_t period, int64_t delay);

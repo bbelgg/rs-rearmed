@@ -1110,7 +1110,7 @@ it so far.
   - On a screen faster than 150 Hz a fourth and a fifth are asked for in the same way, once the one before is kept
     (`rsl_frames_more`): KDE at 240 Hz with HDR and NVIDIA's card was four to five refreshes behind.
     There the rule looks each half second, and allows three quarters of a refresh more: a desktop's own time differs by more
-    than a quarter of 4 ms from one second to the next.
+    than a quarter of 4 ms from one second to the next. One that was turned down is tried again after five to ten seconds.
   - Low-latency presentation has them all as well, from when one picture waits. Without them KDE Plasma at 240 Hz came to 160
     frames a second there: two frames in three refreshes.
   - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one

@@ -266,6 +266,22 @@ static int third(void) {
   ok = u.fps > v.fps * 1.7;
   failed += !ok;
   printf("%s and an uneven desktop at 240 Hz: %.1f frames a second, %.1f with two\n", ok ? "ok  " : "FAIL", u.fps, v.fps);
+  // and one whose own time changes every few seconds: it isn't left with two for long, whatever a look at them said
+  int64_t longest_two = 0;
+  for (int k = 0; k < 20; k++) {
+    desk_game l = {.now = 1000000000, .jitter = 3};
+    int64_t two_from = l.now;
+    srand((unsigned)k);
+    for (double late = 9, left = 0; l.now < 180000000000; left -= 0.1) {
+      if (left <= 0) left = 3 + rand() % 100 / 10.0, late = 7 + rand() % 70 / 10.0;
+      desk_play(&l, 240, 3, 2, late, 1, 0.1);
+      if (l.extra) two_from = l.now;
+      longest_two = l.now - two_from > longest_two ? l.now - two_from : longest_two;
+    }
+  }
+  ok = longest_two < 15 * INT64_C(1000000000);
+  failed += !ok;
+  printf("%s and one that changes every few seconds: two under way for %.1f s at most\n", ok ? "ok  " : "FAIL", (double)longest_two / 1e9);
   // a load ends on a quick desktop, at any moment of a try: two do, and a third isn't kept
   int kept = 0;
   double most = 0;

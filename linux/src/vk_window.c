@@ -156,22 +156,26 @@ int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period
 //     kept: a picture that is quick and slow by turns gets no try after another.
 // On a screen faster than 150 Hz a stretch is half a second, and three quarters of a refresh later will do: a quarter of so
 // short a refresh is less than a desktop's own pace differs from one stretch to the next, and a frame that only waited would be
-// a whole one later. By the quarter a frame that KDE at 240 Hz needed was turned down more often than not.
+// a whole one later. By the quarter a frame that KDE at 240 Hz needed was turned down more often than not. A twentieth more
+// frames will do as well, and one turned down gets its next try after five seconds, then ten: that desktop's own time changes
+// every few seconds, and one unlucky look had left a song at 120 frames a second for half a minute.
 #define SEC INT64_C(1000000000)
 #define FAST(period) ((period) < SEC / 150)
 static int third_helps(int64_t third, double third_rate, int64_t two, double two_rate, int64_t period) {
-  return third && two && third <= two + (FAST(period) ? period * 3 / 4 : period / 4) && third_rate >= two_rate * 1.1;
+  return third && two && third <= two + (FAST(period) ? period * 3 / 4 : period / 4) && third_rate >= two_rate * (FAST(period) ? 1.05 : 1.1);
 }
 static void third_holds(rsl_third_rule *r, int64_t now) {
+  r->down = 5 * SEC;
   r->down_rate = 0, r->next = now + r->hold, r->hold = r->hold * 3 > 600 * SEC ? 600 * SEC : r->hold * 3;
 }
-static void third_turned_down(rsl_third_rule *r, int64_t now, double two_rate) {
-  third_holds(r, now);
+static void third_turned_down(rsl_third_rule *r, int64_t now, double two_rate, int64_t period) {
+  if (FAST(period)) r->next = now + r->down, r->down = r->hold = 10 * SEC;
+  else third_holds(r, now);
   r->down_rate = two_rate, r->again = now + r->wait;
 }
 int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t delay) {
   int64_t frame = r->last ? now - r->last : 0;
-  if (!r->hold) r->hold = r->wait = 10 * SEC;
+  if (!r->hold) r->hold = r->wait = 10 * SEC, r->down = 5 * SEC;
   r->last = now;
   // (a load, a window no one saw: the second begins anew)
   if (period <= 0 || frame <= 0 || (frame > period * 7 / 2 && frame > SEC * 6 / 100)) {
@@ -199,13 +203,13 @@ int rsl_third_frame(rsl_third_rule *r, int64_t now, int64_t period, int64_t dela
       else r->third = 0, r->sure = 1, r->third_rate = rate, r->third_delay = mean;
     } else {
       r->third = r->trying = r->sure = 0;
-      third_turned_down(r, now, r->two_rate);
+      third_turned_down(r, now, r->two_rate, period);
     }
   } else if (r->sure > 0) {
     r->sure = r->trying = 0;
     r->third = misses && third_helps(r->third_delay, r->third_rate, mean, rate, period);
     if (!r->third) {
-      third_turned_down(r, now, rate);
+      third_turned_down(r, now, rate, period);
     } else {
       r->wait = 10 * SEC;
       if (now >= r->soon) r->down_rate = 0, r->next = now + 2 * SEC, r->soon = now + 60 * SEC;

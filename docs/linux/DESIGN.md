@@ -2218,9 +2218,9 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     reads both files again when it gets the focus, as a game may have gone back to OpenGL meanwhile.
   - The settings come from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the Swift source).
     Each option is marked with whether the Linux build has it.
-  - The page's layout is Linux's own, over the Mac's lists. Under each option is a line of at most 100 characters
-    (`LINUX_BRIEF`). Its whole description is behind an information button: a popover, with the description as its
-    tooltip too. The switches tried for less delay or a lighter picture are shown in their groups
+  - The page's layout is Linux's own, over the Mac's lists. Under each option is a line of at most 60 characters
+    (`LINUX_BRIEF`, and `MOD_BRIEF` for the built-in mods; 100 before, not released). Its whole description is behind an
+    information button: a popover, with the description as its tooltip too. The switches tried for less delay or a lighter picture are shown in their groups
     (`LINUX_NOT_ADVANCED`). Each group has an order of its own (`LINUX_ORDER`).
   - Every heading of the page folds, as the Mac's Advanced does (not released). How the player left them is in
     `settings-page` in the home, for both games' pages. An option that is only for another one (`rs_settings.UNDER`)

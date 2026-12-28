@@ -155,4 +155,4 @@ empties this file. -->
   smoothed only the stage until the next start, and not the note highway, the menus and the text.
 
 - **Settings and switches on Linux is easier to find your way in.** Every heading folds, and stays as you left it. HDR's
-  two brightness settings show once HDR is on.
+  two brightness settings show once HDR is on. The text under each option is a few words now. The rest is behind its ⓘ.

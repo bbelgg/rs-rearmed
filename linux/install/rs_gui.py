@@ -172,27 +172,26 @@ class SettingsPage(Gtk.Dialog):
             getattr(box, "set_margin_" + side)(20)
         box.pack_start(styled(label("Settings and switches: %s" % EDITIONS[lp]), "rs-sheet-title"),
                        False, False, 0)
-        box.pack_start(label("Set what you want. A change takes effect the next time the game starts, with nothing to "
-                             "reinstall. Empty fields and Default choices are the game's own settings.", wrap=True),
-                       False, False, 0)
-        box.pack_start(label("The defaults are what RS Re-ARMed is tested with. Changing these can have unexpected "
-                             "effects, and problems with other values are not supported: Reset to Defaults before "
-                             "reporting one.", wrap=True), False, False, 0)
+        box.pack_start(label("Changes take effect the next time the game starts. If something goes wrong, try Reset to "
+                             "Defaults before you report it.", wrap=True), False, False, 0)
 
         self.sections, self.folds, self.unfolding = {}, [], False  # (the headings by name; every arrow, with what it folds)
         self.folded = rs_settings.read_folds(home, lp)
+        self.infos = []
         self.section_of = {}  # an option's heading, by its key
         mods = self.section(box, "Built-in mods")
         off = rs_settings.read_mods_off(home)
         for mod in rs_settings.MODS:
             check = Gtk.CheckButton(label=mod.title)
             check.set_active(mod.key not in off)
-            check.set_tooltip_text("%s in %s" % (mod.key, rs_settings.settings_file(home)))
+            where = "%s in %s" % (mod.key, rs_settings.settings_file(home))
+            check.set_tooltip_text(where)
             self.mods[mod.key] = check
-            mods.pack_start(self.row(check, rs_settings.detail(mod, lp)), False, False, 0)
+            text, more = rs_settings.brief(mod, lp), rs_settings.detail(mod, lp)
+            info = self.info(more, where) if more != text else None
+            mods.pack_start(self.row(check, text, info=info), False, False, 0)
 
         values = rs_settings.read_options(home)
-        self.infos = []
         for group in rs_settings.GROUPS:
             rows = rs_settings.in_group(group, lp=lp)
             if rows:
@@ -203,8 +202,8 @@ class SettingsPage(Gtk.Dialog):
         self.advanced = self.section(box, "Advanced", any(o.key in values for o in under))
         self.advanced_check = self.sections["Advanced"]
         self.advanced.pack_start(label(
-            "These turn off fixes or change how the game is run. Leave them alone unless you are tracking down a "
-            "problem.", dim=True, small=True, wrap=True), False, False, 0)
+            "Leave these alone unless you are tracking down a problem.", dim=True, small=True, wrap=True),
+            False, False, 0)
         self.option_rows(self.advanced, "Advanced", under, values)
 
         scroll = Gtk.ScrolledWindow()

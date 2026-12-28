@@ -388,6 +388,7 @@ LINUX_DETAIL = {
                        "or 128 when the game's LatencyBuffer is 1, its usual setting, and never more than the sound "
                        "engine block when that is a smaller one. The sound system may use larger "
                        "blocks than asked for.",
+    "RS_FPS": "Empty: follows the display. A fixed rate turns vsync off.",
     "RS_WINDOW_ANY_SHAPE": "Off: the window keeps the original game's 16:9 shape.",
     "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
                    "other programs are less likely to interrupt it. Off: normal priority, as in the original game.",
@@ -429,50 +430,72 @@ LINUX_DETAIL = {
     "RS_FULLSCREEN": "Follows the game's Windowed Mode setting, or forces a window or full screen at every start. "
                      "F11 or Alt+Enter switches while the game runs.",
 }
-# The page's own layout, which the Mac's lists leave as they are. Each option's line under it is short: what it is for
-# and whether to use it. Where its words are longer, they are behind the row's information button, and the line is
-# here. No line over BRIEF_MAX.
-BRIEF_MAX = 100
+# The page's own layout, which the Mac's lists leave as they are. Each option's line under it is a few words: whether to
+# use it, or what its values are. All the rest is behind the row's information button. No line over BRIEF_MAX.
+BRIEF_MAX = 60
 LINUX_BRIEF = {
-    "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
-    "RS_AUDIO_EXCLUSIVE": "Lower delay. Other programs can't play on the game's sound cards while it runs.",
-    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Where the game's sound plays in exclusive mode or with ALSA.",
-    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 128 or 256.",
-    "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
-    "RS_AUDIO_INPUT_LEAN": "2.7 ms less guitar delay at 128 frames, on PipeWire or JACK. Off if the guitar crackles.",
-    "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
-    "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
-    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 or empty. 256 if it crackles.",
-    "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",
-    "RS_AUDIO_GUITAR_START": "Trial: 2 ms less guitar delay, by when the guitar's sound starts. Sounds the same.",
-    "RS_AUDIO_GUITAR_LIMITERS": "Trial: 2 ms less guitar delay. A hard pick stroke can start a little louder.",
-    "RS_AUDIO_GUITAR_GATE": "Trial: a note after a silence is heard about 2 ms sooner.",
-    "RS_AUDIO_LAST_LIMITER": "Trial: 1 ms less delay, for the song too. The loudest moments can sound different.",
-    "RS_AUDIO_RT": "Gives the game's sound priority over other programs, against dropouts. Leave it on.",
-    "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
-    "RS_AUDIO_MIN_QUANTUM": "If the delay is high: limits PipeWire's buffers to the game's size while you play.",
-    "RS_WIFI_POWER_SAVE_OFF": "If sound drops out on Wi-Fi: turns power saving off while you play. Needs "
-                              "steamos-manager.",
-    "RS_FULLSCREEN": "A window or full screen at every start. Default: the game's setting; F11 switches.",
-    "RS_NOTE_TIMING": "If the notes and the music don't match: above 0 the notes come sooner, below 0 later.",
-    "RS_METAL_RETINA": "For a desktop scaled above 100%: draws every pixel of the screen, for up to 4x the work.",
-    "RS_METAL_SCALE": "Below 100% for speed on slow graphics, above for a cleaner picture on fast ones.",
-    "RS_METAL_UPSCALE": "A sharper picture when the render scale is below 100%. Leave it on.",
-    "RS_METAL_MSAA": "Smoother edges in 3D. Lower it if the frame rate drops.",
-    "RS_METAL_ANISO": "Sharper textures seen at an angle, as on the note highway. Lower it only on slow graphics.",
-    "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
-    "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
-    "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
-    "RS_HDR": "Lights brighter than white on an HDR screen, with HDR turned on in a Wayland desktop.",
-    "RS_HDR_WHITE": "Brightness of text and menus in nits, 50 to 1000. Empty: as the desktop shows white.",
-    "RS_HDR_PEAK": "The most light in the picture, in nits, 100 to 10000. Empty: as the screen reports.",
-    "RS_GRAPHICS_CARD": "For a PC with more than one: the card the game draws on, whichever screen it is on.",
-    "renderer": "Vulkan is a trial. Where it can't run, the game uses OpenGL.",
-    "RS_MODS_PLAYERS": "Beta: up to four players on one screen, each with their own input and profile. 2 turns it off.",
-    "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
-    "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
-    "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",
-    "RS_BUILD_ONLINE": "For developers: the game's unused online code too. Takes effect at the next Install Again.",
+    "RS_AUDIO_BACKEND": "Automatic suits most systems.",
+    "RS_AUDIO_EXCLUSIVE": "Less delay. Other programs can't use the game's sound cards.",
+    "RS_AUDIO_EXCLUSIVE_OUTPUT": "For exclusive mode and ALSA.",
+    "RS_AUDIO_FRAMES": "32 to 4096. Smaller: less delay. Larger: fewer crackles.",
+    "RS_LATENCY_BUFFER": "1 to 16. Smaller: less delay. Empty: the game's setting.",
+    "RS_AUDIO_INPUT": "Off: the channel and gain settings do nothing.",
+    "RS_AUDIO_INPUT_CHANNEL": "Empty: every channel is listed.",
+    "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar. Leave it on.",
+    "RS_AUDIO_INPUT_LEAN": "Turns on those under it too. Off if the guitar crackles.",
+    "RS_AUDIO_INPUT_TRIM": "Keeps the guitar's delay from growing. Leave it on.",
+    "RS_AUDIO_INPUT_FILE": "Empty: guitar-input.ini.",
+    "RS_AUDIO_CHANNEL_ENTRIES": "0: one entry per device.",
+    "RS_AUDIO_STABLE_UIDS": "Keeps an interface when another device fails to open.",
+    "RS_WWISE_BLOCK": "Less delay with 64. Leave Output device buffer empty.",
+    "RS_AUDIO_ONE_CALLBACK": "Less delay. Off if the guitar ticks or drops out.",
+    "RS_AUDIO_GUITAR_START": "2 ms less delay. Sounds the same.",
+    "RS_AUDIO_GUITAR_LIMITERS": "2 ms less delay. Hard picking can start a little louder.",
+    "RS_AUDIO_GUITAR_GATE": "Notes after a silence are heard 2 ms sooner.",
+    "RS_AUDIO_LAST_LIMITER": "1 ms less delay. Loud moments can sound different.",
+    "RS_AUDIO_RT": "Fewer dropouts. Leave it on.",
+    "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable.",
+    "RS_AUDIO_MIN_QUANTUM": "For the Steam Deck, or if the delay is high.",
+    "RS_WIFI_POWER_SAVE_OFF": "For the Steam Deck in Game Mode, or dropouts on Wi-Fi.",
+    "RS_FULLSCREEN": "F11 switches while the game runs.",
+    "RS_NOTE_TIMING": "Above 0: the notes come sooner. Below 0: later.",
+    "RS_METAL_RETINA": "For a scaled desktop: sharper, for up to 4x the work.",
+    "RS_METAL_SCALE": "Lower for speed, higher for a cleaner picture.",
+    "RS_METAL_UPSCALE": "Sharper with a render scale below 100%.",
+    "RS_METAL_MSAA": "Smoother edges. Lower it if the frame rate drops.",
+    "RS_METAL_ANISO": "Sharper textures at an angle. Lower it on slow graphics.",
+    "RS_METAL_SHARPEN": "Sharpens the finished picture.",
+    "RS_METAL_DRAWABLES": "A little less picture delay. Off if the picture stutters.",
+    "RS_GL_MTENGINE": "Runs Mesa's OpenGL on its own thread. Not for NVIDIA.",
+    "RS_METAL_HUD": "Frame rate and frame times, with MangoHud installed.",
+    "RS_HDR": "For an HDR screen, with HDR on in a Wayland desktop.",
+    "RS_HDR_WHITE": "Text and menus: 50 to 1000 nits. Empty: the desktop's.",
+    "RS_HDR_PEAK": "Brightest lights: 100 to 10000 nits. Empty: the screen's.",
+    "RS_GRAPHICS_CARD": "The card the game draws on, whichever screen it is on.",
+    "renderer": "Where Vulkan can't run, the game uses OpenGL.",
+    "RS_MODS_PLAYERS": "Up to four players on one screen. 2 turns it off.",
+    "RS_MODS_PLAYERS_VIEW": "With three or four players. Normal: the game's own view.",
+    "RS_MODS_BUDGET_MS": "Milliseconds a frame. 0: one archive a frame.",
+    "RS_STEAM_DLC": "For tests only. Leave it empty.",
+    "RS_STEAM_OWNED": "For tests only. Leave it empty.",
+    "RS_STEAM_ID": "Whose saves and profiles play. Empty: the copy's.",
+    "RS_STEAM_PERSONA": "Empty: the Steam account's name.",
+    "RS_BUILD_ONLINE": "For developers. Takes effect at the next Install Again.",
+    "RS_FEED": "Song and notes for stream overlays on this computer.",
+}
+# The built-in mods' lines, the same way
+MOD_BRIEF = {
+    "RS_MODS_BYPASS": "Off: custom songs are not listed.",
+    "RS_MODS_FIXES": "Large song libraries load faster.",
+    "RS_MODS_OVERLAY": "DIRECT CONNECT, ENUMERATE and EXIT GAME in the menus.",
+    "RS_MODS_MULTIPLAYER": "Off: Player 2 needs a Real Tone cable.",
+    "RS_MODS_GUITARCADE_SKIP": "Off: a Guitarcade game's tuner can't be skipped.",
+    "RS_MODS_MENU_RETRY": "Off: a menu can stay white for good.",
+    "RS_MODS_ARRANGEMENTS": "Off: the page crashes on such a song.",
+    "RS_MODS_SOUND_LOCK": "Off: the game can crash there now and then.",
+    "RS_MODS_TONE_BANKS": "Off: the main menu can stay an empty room.",
+    "RS_MODS_LONG_PLAY": "Off: the game crashes after about 110 songs.",
+    "RS_MODS_FRAME_RATE": "Off: they go wrong above 60 Hz.",
 }
 # What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
 # sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's.
@@ -610,12 +633,14 @@ LP_DETAIL = {
                              "trial: if the guitar ticks or drops out, choose Off.",
 }
 LP_BRIEF = {
-    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
-    "RS_AUDIO_INPUT_LEAN": "After a slow moment the guitar doesn't stay late. Off if the guitar crackles.",
-    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 or empty. 128 if it crackles.",
-    "RS_AUDIO_ONE_CALLBACK": "Trial: much less guitar delay, no sound is kept ready. Off if it ticks or drops out.",
-    "RS_AUDIO_EXCLUSIVE": "Lower delay; other programs can't use the game's sound cards. Default: the game's own, on.",
-    "RS_AUDIO_MIN_QUANTUM": "Only with Exclusive mode off: limits PipeWire's buffers to the game's size while you play.",
+    "RS_AUDIO_INPUT_LEAN": "Off if the guitar crackles.",
+    "RS_WWISE_BLOCK": LINUX_BRIEF["RS_WWISE_BLOCK"],
+    "RS_AUDIO_FRAMES": LINUX_BRIEF["RS_AUDIO_FRAMES"],
+    "RS_AUDIO_RS_NAMES": "Only the cable is called Rocksmith.",
+    "RS_AUDIO_ONE_CALLBACK": "A trial: much less delay. Off if the guitar ticks.",
+    "RS_AUDIO_EXCLUSIVE": LINUX_BRIEF["RS_AUDIO_EXCLUSIVE"],
+    "RS_AUDIO_MIN_QUANTUM": "For the Steam Deck, with Exclusive mode off.",
+    "RS_MODS_FIXES": MOD_BRIEF["RS_MODS_FIXES"],
 }
 # Where Learn & Play's choices are others than this page's: exclusive mode, which without the switch follows
 # ExclusiveMode in its own Rocksmith.ini (linux/lp/lp_audio.c, audio_exclusive.c), on as the Windows game comes, so
@@ -814,7 +839,7 @@ def brief(option, lp=False):
     the row's information button."""
     if lp and (option.key in LP_DETAIL or option.key in LP_BRIEF):
         return LP_BRIEF.get(option.key) or LP_DETAIL[option.key]
-    return LINUX_BRIEF.get(option.key, detail(option))
+    return LINUX_BRIEF.get(option.key) or MOD_BRIEF.get(option.key) or detail(option)
 
 
 def advanced(option):

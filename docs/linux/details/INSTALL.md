@@ -884,7 +884,7 @@ source).
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files. Until then,
   neither button has changed anything, and **Cancel** leaves the settings as they were.
 
-Under each option is one line: what it is for, and whether to use it. The ⓘ after it has the whole description. It
+Under each option is one short line. The ⓘ after it has the whole description. It
 shows on hover, or in a bubble at a click or a touch. The bubble also names the option's key and file.
 
 The groups are the Mac's. The switches tried for less delay or a lighter picture are in their groups here, not under

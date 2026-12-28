@@ -123,6 +123,9 @@ class Page(unittest.TestCase):
         for key, line in rs_settings.LINUX_BRIEF.items():
             self.assertIn(key, shown | set(rs_settings.MAIN_WINDOW))
             self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
+        for mod in rs_settings.MODS:
+            self.assertNotEqual(rs_settings.MOD_BRIEF.get(mod.key), mod.detail, mod.key)
+        self.assertLessEqual(set(rs_settings.MOD_BRIEF), set(rs_settings.MOD_KEYS))
 
     def test_every_option_once_in_its_group_or_under_advanced(self):
         rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a)]

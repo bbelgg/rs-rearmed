@@ -739,7 +739,7 @@ four_players  0x1002bebde  7:9a2739b0  +3=7bce1201  # TG3 the count of players a
 # the numbers of loaded archives, which are never free again: 100 to 199 in the original, 100 to 999 here
 archive_numbers  0x1003d1fbe  7:4a080d96  +3=e8030000            # the search for a free number: its end
 
-# The sound engine's block, 128, 64 or 32 frames in place of 256 (RS_WWISE_BLOCK, an experiment): one of the three
+# The sound engine's block, 128, 64 or 32 frames in place of 256 (RS_WWISE_BLOCK, a trial): one of the three
 wwise_block_128  0x100a6740c  8:e4ecae91  =0f1f840000000000            # a cabinet: its count goes on (audio_conv.c)
 wwise_block_128  0x100a689a1  3:918f02c1  =c1e001                      # a cabinet: made for blocks of 256, and taken (audio_conv.c)
 wwise_block_128  0x100a68b6d  3:92e246d8  +2=05                        # a cabinet: room for the blocks between, and the rest of one

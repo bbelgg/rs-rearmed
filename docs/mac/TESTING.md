@@ -198,8 +198,14 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `audio.level`: the levels the Mac game sets its inputs to (`audio_devs.c`). Another input in the same device's
     place keeps none of them.
   - `audio.ios.pick`: when the iOS app asks for a USB input (`ios/compat/rs_usb_pick.h`).
-- **Platform shell**: `platform.core.*`, `platform.shell.*`, `platform.overlay.*`, `platform.present.*`,
-  `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`).
+- **The sound engine's render when it is needed**: `audio.ask` (`shims/coreaudio/test`). Shared.
+  - A made-up engine thread and output callback, with the edition's own code between them: each call gets a render of its
+    own, a slow render is left after three quarters of the period and not asked for twice, and the thread stops when told.
+  - The counters' wait and wake (`rs_audio_bell.h`), between two threads. On a Mac it is the Mach semaphore's test.
+- **The guitar's sound in smaller blocks**: `audio.slot` (`shims/coreaudio/test`). `audio_chan.c` on made-up buffers of 32
+  to 512 frames, with the game taking 128, 64 and 32 at a time: every frame gets there once, in order.
+- **Platform shell**: `platform.core.*`, `platform.hdr.*`, `platform.shell.*`, `platform.overlay.*`,
+  `platform.present.*`, `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`).
   - The shell's logic, paths and `Rocksmith.ini`.
   - The renderer decision and fallback (`rsp_renderer_decide`).
   - The render scale's sizes and `RS_METAL_SCALE`.

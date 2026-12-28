@@ -625,10 +625,10 @@ Systems differ. On a Steam Deck as SteamOS ships, the delay was 34.1 to 38.5 ms 
 
 #### Less guitar delay: trials
 
-Switches on the pages of Settings and switches, the same ones for both games, all off and not released, change the
-game's sound engine for less delay between the guitar and its sound. They are there to be compared by ear: switch on one
-at a time, start the game again and play. The first adds nothing to hear but the delay. The others could change the
-sound a little, and what to listen for is in the last column.
+Switches on the pages of Settings and switches, the same ones for both games and on the Mac's, all off and not
+released, change the game's sound engine for less delay between the guitar and its sound. They are there to be compared
+by ear: switch on one at a time, start the game again and play. The first adds nothing to hear but the delay. The others
+could change the sound a little, and what to listen for is in the last column.
 
 | Switch | Less delay | Listen for |
 |---|---|---|
@@ -646,7 +646,7 @@ with them.
   is too slow or too busy for it has crackles or gaps. If you hear any, switch it off, or set a larger **Output device
   buffer**. In Learn & Play the game's own latency buffer (`LatencyBuffer`) makes no difference with it.
 - **Sound engine block** (`RS_WWISE_BLOCK`): the Mac game makes 256 frames of sound at a time as it comes, Learn & Play
-  128. Both can make 64 or 32. It only helps with the **Output device buffer** at the same number.
+  128. Both can make 64 or 32, on a PC and on arm64. It only helps with the **Output device buffer** at the same number.
 
 `RS_MODS_LOG=1` (**Log the built-in fixes**) has a line in `last-run.log` for each number that was changed. How they
 work: [Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine) and [Linux design](../DESIGN.md#audio).
@@ -776,14 +776,12 @@ source).
 
 - **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
   CoreAudio's device scan and Learn & Play's desktop size.
-- **Linux's own sixteen**:
+- **Linux's own twelve**:
+  - **Resolution** ([Window modes](#window-modes)), for Learn & Play its own Resolutions setting.
+  - **Graphics card** (`RS_GRAPHICS_CARD`), on a PC with more than one
+    ([More than one graphics card](#more-than-one-graphics-card)).
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
-  - **Sound engine block (trial)** (`RS_WWISE_BLOCK`).
-  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`).
-  - Four more trials for less guitar delay, not released ([Less guitar delay: trials](#less-guitar-delay-trials)):
-    **Guitar delay** (`RS_AUDIO_GUITAR_START`, `RS_AUDIO_GUITAR_LIMITERS`, `RS_AUDIO_GUITAR_GATE`,
-    `RS_AUDIO_LAST_LIMITER`).
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
@@ -798,9 +796,29 @@ shows on hover, or in a bubble at a click or a touch. The bubble also names the 
 The groups are the Mac's. The switches tried for less delay or a lighter picture are in their groups here, not under
 Advanced, where the Mac keeps them:
 
-- in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
-  input** and **Real-time audio thread**;
-- in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**.
+- in Audio and guitar input: **ALSA output**, **Calibration boost**, **Drop stale guitar input** and **Real-time audio
+  thread**;
+- in Picture: **Render scale**, **Texture filtering** and **Low-latency presentation**;
+- in Startup and logging: the logs, together at its end (not released).
+
+**Every heading folds** (not released). Click one to hide what is under it, for example **Built-in mods** if you never
+change those. The page remembers it for the next time, for both games. **HDR white brightness** and **HDR peak
+brightness** show once **HDR** is on, or with the arrow beside it.
+
+**Options that go together** (not released):
+
+- **Multithreaded GL engine** (`RS_GL_MTENGINE`) is right under **Renderer**. It is OpenGL's alone, so it is greyed with
+  Vulkan, whose renderer always works on a thread of its own.
+- With **Exclusive mode** on, **Sound system** is greyed and shows ALSA, which exclusive mode always uses. What you had
+  chosen is kept, and is back once exclusive mode is off. In Learn & Play it is on by default.
+- **Lower guitar latency** has the other options that shorten
+  the guitar's delay under its arrow. Turning it on turns them all on, and you can switch off any of them again. Turning
+  it off puts them back. **Sound engine block** stays a choice of its own, as it goes with the output device buffer.
+
+**An empty field shows what it comes to** (not released), in dimmer letters: the game's own latency buffer, the output
+buffer that follows from it, the screen's frame rate, the account's name. Nothing is set until you type a value, and
+emptying the field goes back to it. `auto` stands for what only the running game knows. In the same way **Window mode**
+names the game's own setting, and so does Learn & Play's **Exclusive mode**.
 
 Advanced has the rest: the guitar input's file and list, the Steam account's settings and the logs.
 
@@ -980,13 +998,13 @@ of the Mac game's. It also has the switches its program reads on Linux:
   `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty is the game's own setting, which you can
   also change in its Audio settings.
 - **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN`), as on the Mac game's page (a trial here, not released).
-- **Fifteen of Linux's own**:
+- **The trials for less guitar delay**, not released ([above](#less-guitar-delay-trials)): **Sound engine block**
+  (`RS_WWISE_BLOCK`; 128, 64 and 32 here), **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`) and the four
+  named **Guitar delay**, as on the Mac game's page.
+- **Nine of Linux's own**:
   - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
   - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
-  - **Sound engine block (trial)** (`RS_WWISE_BLOCK`), as on the Mac game's page, with 128, 64 and 32 (not released).
-  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`), as on the Mac game's page (not released).
-  - The four trials named **Guitar delay**, not released ([above](#less-guitar-delay-trials)).
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive
     mode.
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`).

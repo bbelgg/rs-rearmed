@@ -343,10 +343,20 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - then its row on the installer's page and its key in the launcher (`RSReARMedInstaller.swift`, `launch.sh`), and on
     iPhone and iPad. The Linux edition's page has it as one of its own (`LINUX_ONLY` in `rs_settings.py`).
 - **The guitar's delay in the sound engine** (four switches, a trial, not released;
-  [DESIGN.md](../DESIGN.md#the-guitars-delay-in-the-sound-engine)): built into the game, and never run on a Mac. With
-  nothing set, nothing of it runs. Left:
-  - to hear each with a guitar, and to choose which become the default and which go;
-  - then their rows on the installer's page and their keys in the launcher, and on iPhone and iPad.
+  [DESIGN.md](../DESIGN.md#the-guitars-delay-in-the-sound-engine)): built into the game and on the installer's page, and
+  never run on a Mac. With nothing set, nothing of it runs. Left: to hear each with a guitar, and to choose which become
+  the default and which go. On iPhone and iPad the app reads them from `options.env`, untried.
+- **The sound engine's block, and its render when it is needed** (`RS_WWISE_BLOCK`, `RS_AUDIO_ONE_CALLBACK`; trials, off,
+  not released; [DESIGN.md](../DESIGN.md#the-sound-engines-block-and-its-render-when-it-is-needed)): written with the
+  Linux edition's code, on the installer's page, and never built or run on a Mac. The Mac's own parts were compiled
+  against stand-ins for Apple's headers, and their tests ran on Linux. Left:
+  - the build with Apple's compiler, and `ctest -R '^audio\.'`;
+  - a run at the defaults, which has to sound as before;
+  - runs at 128, 64 and 32 on the Mac's own output and on an interface, with `RS_AUDIO_LOG=1`: no blocks the output went
+    on without but at a song's start, and no crackles;
+  - the order in which Core Audio calls an interface's input and output in one cycle. With the output first, the newest
+    guitar sound misses the block, and the delay is a buffer longer than it could be;
+  - the guitar's delay measured, against the Linux edition's figures.
 - **The guitar input's queue** (new in 1.23.0): the trim's crossfade and Lower guitar latency.
   - Built for the Mac and played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal. Two
     sessions of songs with a guitar, on 2026-12-09, with a build of the Linux branch.
@@ -534,15 +544,6 @@ Being looked into, with no promise of if or when:
   `Lzma2Dec.c` and `Asm/arm64/LzmaDecOpt.S` in `overrides/mods/build.sh` (Learn & Play: `build_shims.sh`,
   `ios/build_lp.sh`), over the system's zlib. Owed then: a start with `RS_NATIVE_7Z=check`, whose log says
   `0 different`.
-- **The engine's render in the output's callback**: on Linux, `RS_AUDIO_ONE_CALLBACK=1` has Wwise render in the
-  output's own callback, a block when the output needs it. Without it, Wwise's thread renders a period ahead.
-  - It took 2.7 ms off at 128 frames on made-up devices. Through an interface it took 2.6 ms off (22.7 ms to 20.1),
-    once PipeWire was kept from queueing a period more for the interface. A render takes about 0.1 ms of the 2.67 ms
-    period ([Linux](../../linux/PERFORMANCE.md#audio-latency); `linux/src/audio_glue.c`).
-  - The callback asks the engine's thread for the render, and waits three quarters of its period at most. A render
-    can take 31 ms at a song's start, which in the callback would hold the device's cycle.
-  - Here the same would be done in `audio_out.c`'s LEngine thread and the sink's HAL callback, with its workgroup.
-    Not tried.
 - **The render API on the OpenGL renderer**: the note and highway colours are Metal's alone here. A Mac without
   Metal, or the fallback, has `rs_render_api_version` 0.
   - The Linux edition has the API on OpenGL, in its system OpenGL library (`linux/gl/render_gl.c`). It finds the rule

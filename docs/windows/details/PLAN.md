@@ -263,10 +263,14 @@ the Mac edition" is described there. What has not been tested is under [Open iss
     ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
   - `RS_NOTE_TIMING`: [the Mac plan](../../mac/details/PLAN.md#open-issues).
   - The four switches of [the guitar's delay in the sound engine](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine),
-    a trial: [the Mac plan](../../mac/details/PLAN.md#open-issues). And the smaller blocks of the sound engine
-    (`RS_WWISE_BLOCK`), which `options.env` doesn't take on a Mac yet.
+    a trial: [the Mac plan](../../mac/details/PLAN.md#open-issues).
+  - The smaller blocks of the sound engine and its render when it is needed (`RS_WWISE_BLOCK`, `RS_AUDIO_ONE_CALLBACK`)
+    and Lower guitar latency here (`RS_AUDIO_INPUT_LEAN`): written for the Mac and on the installer's page, never built
+    or run on one ([the Mac plan](../../mac/details/PLAN.md#open-issues) says what is left).
   - The notes drawn as the Mac game's lie against the music. The stream's part of the figure is shared
-    (`wa_render_ahead`). Core Audio's part has to be written, as `lp_audio_notes_early` is for Linux.
+    (`wa_render_ahead`). Core Audio's part has to be written, as `lp_audio_notes_early` is for Linux. With
+    `RS_AUDIO_ONE_CALLBACK=1` the sound leaves about 8 ms sooner after its mixing, so the notes come that much later
+    against the music until then; `RS_NOTE_TIMING=8` makes up for it.
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
   install scripts and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition
@@ -611,20 +615,10 @@ Being looked into, with no promise of if or when:
     note detection's sums use the cosine and the power of the machine's own C runtime, as the game's own there do.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
-  `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no
-  switch to keep less on a Mac. The installer there offers Lower guitar latency to the Mac edition only. On Linux Learn &
-  Play has the switch, `RS_AUDIO_INPUT_LEAN`, for the game's own buffer of the guitar (`win32_lastmoment.c`; a trial).
+  `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. The switch,
+  `RS_AUDIO_INPUT_LEAN`, is for the game's own buffer of the guitar here (`win32_lastmoment.c`; a trial).
 - **HDR**, as Learn & Play has it on Linux (`RS_HDR`, not released). On a Mac it would come with the Mac game's, in the
   shared Metal renderer ([Mac plan](../../mac/details/PLAN.md#next-work)).
-- **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it. There it saved
-  2.7 ms on made-up devices and 2.6 through an interface, with the render asked of the engine's thread with a deadline
-  of three quarters of a period. The [Mac plan](../../mac/details/PLAN.md#next-work) has it too. Here the Windows
-  game's Wwise mixes on its own thread into its sink, and PortAudio's callback takes the pieces from there to WASAPI's
-  buffer.
-  - On Linux each piece is mixed as the output asks for it, with the same switch (a trial, off, not released;
-    [Linux design](../../linux/DESIGN.md#audio)). The game's side of it is in `win-x86/shims/win32_lastmoment.c`.
-  - On a Mac, the host (`wa_coreaudio.c`) would have to ask and wait on Core Audio's thread, as Linux's
-    `ask_for` does (`wa_host_asks`). Not tried. An app with the switch set does nothing.
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them. Their rows
   take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game starts.
   It would need what the Mac's presenter does (`rsp_live_switch`): the layer set again by the next present after a

@@ -225,11 +225,11 @@ empties this file. -->
   & Play has. They are the walk through the scene, the drawing, the note highway, the particles, small blocks of
   memory, the sound engine's effects and the note detection. Nothing looks or sounds different.
 
-- **Both games on Linux: trials for less guitar delay**, in **Settings and switches**, the same ones for both. Four
-  switches take 1 to 2 ms each off the way through the game's sound engine. **Sound engine block** makes the engine work
-  in smaller steps (in the Mac game on a PC, not on arm64). **Render sound when it is needed** is new in Learn & Play in
-  what it does: it takes off the most there, 8 to 16 ms, and leaves the sound as it is. All are off by default. Choose
-  Off again if the guitar ticks or sounds wrong.
+- **Trials for less guitar delay, in both games on the Mac and on Linux**, in **Settings and switches**. Four switches
+  take 1 to 2 ms each off the way through the game's sound engine. **Sound engine block** makes the engine work in smaller
+  steps: 128, 64 or 32 frames in place of 256 (Learn & Play: of 128). **Render sound when it is needed** is new on the Mac,
+  and in Learn & Play: it takes off the most there, 8 to 16 ms, and leaves the sound as it is. All are off by default.
+  Choose Off again if the guitar ticks or sounds wrong. The figures were measured on Linux.
 
 - **For mod authors: seven more hook points** in both games. In `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update`
   and `audio_service_end` a hook has to leave the call to the game, as a lock is held around it. `ak_action_delay`,

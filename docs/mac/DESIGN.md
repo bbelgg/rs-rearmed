@@ -172,7 +172,8 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **Input buffers.**
   - Stale guitar audio queued from the cable is dropped instead of played late (`RS_AUDIO_INPUT_TRIM`).
   - Another program, such as `rs-tonehost` at 64 frames, may set a smaller buffer on the guitar's device. That audio
-    is collected into whole 128-frame slots before the game's input takes it (`audio_chan.c`).
+    is collected into whole 128-frame slots before the game's input takes it (`audio_chan.c`). With a sound engine
+    block of 64 or 32 the slots are that size ([below](#the-sound-engines-block-and-its-render-when-it-is-needed)).
 - **The guitar input's channel and gain.** The game's I/O function handles one channel, or picks one of two. With a
   device of more channels, it queues the start of the buffer as it is, a mix-up of channels. A hook (`si_io`,
   `audio_chan.c`) gives it a mono buffer of the chosen channel, with the gain applied, and the game's mono path does
@@ -1110,8 +1111,8 @@ So a mod's answer at `rr_speed_ratio` doesn't change the speed there, and isn't 
 ### The guitar's delay in the sound engine
 
 A trial, off by default and shared (`guitar_delay.c`): four numbers of the game's own sound settings hold a player's
-guitar back, and each has a switch that changes it as the game loads it. The switches are on the Linux edition's pages
-alone so far ([PLAN.md](details/PLAN.md#open-issues)).
+guitar back, and each has a switch that changes it as the game loads it. The switches are on both installers' pages, for
+both games. They have not been tried on a Mac ([PLAN.md](details/PLAN.md#open-issues)).
 
 | Switch | What it changes | Less delay |
 |---|---|---|
@@ -1131,6 +1132,42 @@ alone so far ([PLAN.md](details/PLAN.md#open-issues)).
 - **Whose effect it is** goes by its settings, which are those three limiters' alone among the 20 in the game's banks,
   and the gates' alone among the expanders. A number that isn't the game's is left as it is.
 - **Not 0 for the look-ahead.** Under one frame (0.000021 s) the limiter's own loop never ends, in both games.
+
+### The sound engine's block, and its render when it is needed
+
+Two more trials for less guitar delay, off by default (not released). Both came from the Linux edition, where they are
+measured ([figures](../linux/details/PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials)). They have not
+been tried on a Mac.
+
+**`RS_WWISE_BLOCK=128`, 64 or 32.** The engine makes 256 frames of sound at a time, 5.3 ms, whatever the output's buffer
+is. The size is a constant all through its code.
+
+- The translation has all four sizes in it, and the switch chooses at the start. So nothing is translated or built
+  again for another one. The edit groups `wwise_block_128`, `_64` and `_32` (`tools/targets/mac-x64/edits.map`) each
+  have a switch in the translated code. Without the switch the code does what it did
+  ([the recompiler](../recompiler/README.md)).
+- `audio_ring.c` reads the switch and turns its group on. The cabinets' convolution for a smaller block is
+  `audio_conv.c`. Linux has more on both ([its design](../linux/DESIGN.md#audio)).
+- With 64 or 32 the game takes the guitar in blocks of that size too, where it asks for 128. `audio_chan.c` hands it
+  slots of what it takes (`rs_audio_input_slot`). With slots of 128 the game would read the first half or quarter of
+  each and drop the rest.
+- The output's buffer can then be as large as the game's ring, not half of it (`rs_audio_output_cap`), as each block
+  comes when the output asks for it. On an interface that has inputs too it is at most the guitar's slot.
+
+**`RS_AUDIO_ONE_CALLBACK=1`.** As the game has it, the engine's thread renders what the output's ring has room for, a
+period ahead. On, the output's own callback asks that thread for the render just before the game's sink reads the ring,
+with the guitar's sound that has come by then. It is on by itself with a smaller block; `=0` turns it off there.
+
+- The rule is one code for every edition (`overrides/src/audio_ask.c`). The callback waits three quarters of its period
+  at most, and doesn't ask while a render is still going. So a slow render costs the output a dropout and not the
+  device's cycle.
+- Here the callback is the one the game gives its audio graph (`AUGraphSetNodeInputCallback`). `audio_out.c` puts its
+  own in front (`ask_first`), which asks, waits and calls the game's.
+- The wait is a Mach semaphore each way with a counter beside it (`shims/coreaudio/rs_audio_bell.h`; a futex on Linux).
+- The engine's thread stays in the device's workgroup, and follows a change of device between two renders.
+- `RS_AUDIO_LOG=1` logs each five seconds' renders, their time, and how many the output went on without.
+
+In Learn & Play both are that game's own ([Windows design](../windows/DESIGN.md)).
 
 ### Skip Tuner in the Guitarcade
 

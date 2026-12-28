@@ -1170,9 +1170,11 @@ alone are compiled as they are.
   going. So a slow render (31 ms at a song's start on a Steam Deck) costs the output a period or a few of the game's
   sound. It doesn't cost the sound server's cycle, with every other stream and the input in it. The ask and the answer
   go through two counters, and a futex each way. The render stays on the one thread, as Wwise's ring has one writer.
+  This is the Mac's code too (`overrides/src/audio_ask.c`; [Mac design](../mac/DESIGN.md)). `audio_glue.c` has the part
+  that is Linux's: when it is on by default, and where the output's callback comes from.
   With `RS_AUDIO_LOG=1`, the log has each five seconds' renders and their time, and how many the output went on without
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
-- **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=128`, 64 or 32, an experiment, off by default). Wwise
+- **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=128`, 64 or 32; a trial, off by default). Wwise
   renders 256 frames at a time, 5.3 ms, whatever the output's buffer is. The size is a constant all through its code.
   The edit groups `wwise_block_128`, `_64` and `_32` (`tools/targets/mac-x64/edits.map`) make it that size wherever
   it stands: the ring, the voices, the modulators and envelopes, the look-ahead, the effects. Below 128 the guitar's
@@ -1289,10 +1291,11 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
     PortAudio's callback takes the next one, copies it into the stream's buffer and wakes the engine, which mixes one
     more. The stream's buffer has a piece or two as well. So a piece is played three or four pieces after it was mixed,
     with a guitar that old in it.
-  - On: the output's thread asks for each piece as it needs it (`ask_for` in `lp_audio.c`), and a chain of threads makes
-    it. The stream's event wakes the callback, the callback finds its place empty and wakes the engine, and the engine
-    reads the guitar's newest sound and mixes one piece. The output waits three quarters of the request's time at most.
-    A piece that comes later than that is played at the next request, and a gap goes out in its place.
+  - On: the output's thread asks for each piece as it needs it (`wa_ask_piece` in `win-x86/shims/audio/wa_ask.c`, which
+    the Mac's host calls too), and a chain of threads makes it. The stream's event wakes the callback, the callback finds
+    its place empty and wakes the engine, and the engine reads the guitar's newest sound and mixes one piece. The output
+    waits three quarters of the request's time at most. A piece that comes later than that is played at the next request,
+    and a gap goes out in its place.
   - The game's side is four of its functions with a native one in front (`win-x86/shims/win32_lastmoment.c`; `wrap` in
     `tools/targets/names/overrides/win32.list`): the sink's callback, its count of pieces to mix, the engine's render of
     a piece, and the guitar's read. The game's own code does the work in each of them, so the sound is the game's.

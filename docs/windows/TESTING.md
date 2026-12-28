@@ -239,7 +239,8 @@ The rows marked "below" check this:
   context handed between threads; its start, the guard and its filter first; and the names a mod and the sound servers'
   modules look up.
 - The audio layer's test runs on the Linux edition's sound, `make -C linux check-lp-audio`
-  ([Linux testing](../linux/TESTING.md#tests-in-the-repository)).
+  ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The code that asks for each piece of the game's sound
+  and waits for it (`wa_ask.c`) is the Mac's too, and is tested there alone.
 - The installer's tests pass there too, with `cab.py` reading the cabinets (`test_cab.py`). The Linux setup and its
   build driver have their own ([Linux testing](../linux/TESTING.md#installer-tests)).
 - `make -C linux check-lp-d3dx` runs the native D3DX's test (new, not released). `make -C linux check` runs it too.

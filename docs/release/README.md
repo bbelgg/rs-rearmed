@@ -43,8 +43,9 @@ too. `bump.py` lists every other "not released" in the documentation. Whoever ma
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
 | 6, Linux | `RS_LP_SEED=… tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, and its SHA-256 |
 | 6, arm64 Linux | `RS_LP_SEED=… tools/release/linux.sh aarch64`, on Linux | the arm64 AppImage (a beta), built the same way for arm64, and its SHA-256 |
+| 6, signatures | `RS_UPDATE_KEY=… tools/release/sign-linux.sh`, where the key is | a signature beside each AppImage |
 | 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip, the Linux files and the account it would act as; sends nothing |
-| 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature and the Linux files, the upload compared by download, then published |
+| 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature, the Linux files and theirs, the upload compared by download, then published |
 
 Step 4 edits the tree. Everything else the steps write goes to `build/release` (`$RS_RELEASE_OUT`), which git
 ignores: logs, `checks.json`, the notes, the commit message draft and the zip. Steps 2, 3 and 6 build or run, so they
@@ -124,7 +125,8 @@ system.
 - It needs x86-64 Linux with podman or docker. A release made on the Mac gets these files from the Release workflow's
   Linux job ([On GitHub](#on-github)), or from a Linux PC at the release commit, copied into `build/release`.
 - `publish.sh` refuses a release without them, or with files other than the ones `linux.txt` lists.
-- The AppImage is not signed and doesn't update itself: a player downloads the new one.
+- `tools/release/sign-linux.sh` signs each AppImage with the update key ([The update signature](#the-update-signature)).
+  It runs where the key is, not where the AppImages are built.
 
 The arm64 AppImage is a beta. It sets up both games.
 
@@ -136,28 +138,33 @@ The arm64 AppImage is a beta. It sets up both games.
 - **On GitHub**: the Release workflow builds it on an arm64 runner.
 - **Publish**: `publish.sh` refuses a release without both AppImages. The release page labels this one
   "(arm64, beta)". When it stops being a beta, change `rel_linux_label` in `tools/release/lib.sh`.
-- **Updates**: the installer's update notice links the release page, and each player picks the file for their PC.
+- **Updates**: the installer in an AppImage takes the new one for its own kind of PC. On the release page, each player
+  picks the file for theirs.
 
 ### The update signature
 
 An installed installer replaces itself with a newer release's installer only when that release's zip carries the
-maintainer's signature.
+maintainer's signature. An AppImage does the same, with its own signature.
 
 - `package.sh` signs the zip with the private key that `RS_UPDATE_KEY` names (`tools/release/sign.swift`, Ed25519). It
   writes `RS.Re-ARMed.Installer.app.zip.sig`.
 - `publish.sh` uploads the signature beside the zip, and checks both by download.
-- The public half is `updatePublicKey` in the installer's source.
+- `sign-linux.sh` signs each AppImage with the same key, as `RS_Re-ARMed-<version>-<arch>.AppImage.sig`. It signs only
+  the files the Linux lists name, and only with the key the installers trust. `publish.sh` uploads and checks these too.
+- The public half is `updatePublicKey` in the Mac installer's source, and `UPDATE_KEY` in `linux/install/rs_install.py`.
+  A test holds the two together.
 - A file the installer downloads is not marked as a download, so macOS asks nothing when the new one opens. The
   signature is the only check.
 - `tools/installer/test_update.sh` runs the whole update on made-up releases, with a key of its own. To watch the window
   update before a release is public, see [Mac testing](../mac/TESTING.md#installer-tests).
 
 A release without the `.sig`, or signed with another key, is still a release. The installers in use still say it is out,
-but can't update themselves to it: they offer its download page instead. So a lost key costs every user one download by
+but can't update themselves to it: they offer its download page instead. `publish.sh` stops for the zip's `.sig`. For
+an AppImage without one it only says so, and it stops for a wrong one. So a lost key costs every user one download by
 hand. To replace it:
 
 1. Make a new key: `swift tools/release/sign.swift keygen FILE`.
-2. Put its public half in `updatePublicKey`.
+2. Put its public half in `updatePublicKey` and `UPDATE_KEY`.
 3. Say in the notes that this release is fetched from the page.
 
 If someone else may have the key, replace it at once, the same way. Installers already out still trust the old key
@@ -186,14 +193,14 @@ remote change to ask about like any other. The workflow then:
 
 1. checks that the head of `main` is that commit;
 2. writes the notes (`bump.py --notes --next-from HEAD^`, since the release commit has emptied `next.md`);
-3. builds and signs the installer;
-4. builds the Linux files on Linux runners (`linux.sh`, and `linux.sh aarch64` on an arm64 runner);
+3. builds the Linux files on Linux runners (`linux.sh`, and `linux.sh aarch64` on an arm64 runner), without the key;
+4. builds and signs the installer, and signs the AppImages (`sign-linux.sh`), in the one job that has the key;
 5. runs `publish.sh`.
 
 With **Publish** off, it stops where step 7 does and sends nothing. It keeps the files it would have published for a
-week, to try first: the run's artifacts `installer` (the zip, its signature, `package.txt` and the notes), `linux` and
-`linux-aarch64` (each AppImage and its list). Try its installer with `RS_SOURCE_URL`
-([The installer of a release](#the-installer-of-a-release)). That can be GitHub's archive of the release commit,
+week, to try first: the run's artifacts `installer` (the zip, its signature and the AppImages', `package.txt` and the
+notes), `linux` and `linux-aarch64` (each AppImage and its list). Try its installer with `RS_SOURCE_URL` ([The installer
+of a release](#the-installer-of-a-release)). That can be GitHub's archive of the release commit,
 `https://github.com/bbelgg/rs-rearmed/archive/<commit>.tar.gz`. A run with Publish on builds them again from the same
 commit. The **Resume** option passes `--resume`.
 
@@ -236,9 +243,9 @@ is still the release's.
 - The seed is never in git. `package.sh` and `linux.sh` take it from `RS_LP_SEED`, and refuse to build a release's
   installer or AppImage without it ([Shipping the seed](../../win-x86/unpack/README.md#shipping-the-seed)). The
   Release workflow's jobs take it from the newest release's installer, once its signature is checked.
-- The update key is never in git either, nor in a log or a message. `package.sh` takes its path from `RS_UPDATE_KEY`.
-  It refuses to go on without it, or with a key other than the one the installer trusts
-  ([The update signature](#the-update-signature)). Only a release's zip is signed with it. Its one copy outside the
-  maintainer's Mac is the `release` environment's secret ([On GitHub](#on-github)).
+- The update key is never in git either, nor in a log or a message. `package.sh` and `sign-linux.sh` take its path from
+  `RS_UPDATE_KEY`. Both refuse to go on without it, or with a key other than the one the installers trust
+  ([The update signature](#the-update-signature)). Only a release's zip and its AppImages are signed with it. Its one
+  copy outside the maintainer's Mac is the `release` environment's secret ([On GitHub](#on-github)).
 - What gets pushed is `main` as it should read: one commit per piece of work, the repository's identity, UTC, and no
   home paths or machine names. `publish.sh` checks the last three, and lists the commits for the first.

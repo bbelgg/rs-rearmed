@@ -7,6 +7,8 @@
 #   OUT/notes-1.13.0.md (bump.py), OUT/RS.Re-ARMed.Installer.app.zip, its .sig and OUT/package.txt (package.sh)
 #   the Linux edition's AppImages and their lists, OUT/linux.txt and OUT/linux-aarch64.txt (linux.sh and
 #   linux.sh aarch64)
+#   their signatures, OUT/RS_Re-ARMed-<version>-<arch>.AppImage.sig (sign-linux.sh). Without one the release still
+#   goes out, and that AppImage's users get its page and no Update Now; a wrong one stops it
 #   gh and git acting as the account that owns the repository (origin's owner), whichever account gh has active
 #   (it takes the owner's token from gh when GH_TOKEN is not set)
 # With --yes, in this order, stopping at the first thing that fails:
@@ -71,6 +73,18 @@ if [[ -z $rel_linux_wrong ]]; then
 else
     while IFS= read -r line; do no "$line"; done <<< "$rel_linux_wrong"
 fi
+linux_sigs=()
+for f in ${rel_linux[@]+"${rel_linux[@]}"}; do
+    [[ $f == *.AppImage ]] || continue
+    if [[ ! -e $f.sig ]]; then
+        echo "note $(basename "$f") has no signature (sign-linux.sh): those in use will offer the page, not Update Now"
+    elif rel_signed "$f" "$f.sig"; then
+        linux_sigs+=("$f.sig")
+        ok "$(basename "$f") is signed with the key the installers trust"
+    else
+        no "$(basename "$f").sig is not that file's signature by the installers' key (sign-linux.sh)"
+    fi
+done
 # The release goes out as the account that owns the repository, never as whichever account gh has active: gh
 # ignores the repository's git credential, and a machine signed in to several accounts may have another one active.
 # On GitHub the workflow's own token makes it (github-actions), which is the repository's too.
@@ -134,6 +148,7 @@ fi
 # --- the release ---------------------------------------------------------------------------------------------------
 uploads=()
 for f in "${rel_linux[@]}"; do uploads+=("$(rel_linux_upload "$f")"); done
+uploads+=(${linux_sigs[@]+"${linux_sigs[@]}"})
 if [[ $have_tag == 0 ]]; then
     TZ=UTC g tag -a "$tag" -m "RS Re-ARMed $version"
 fi
@@ -148,7 +163,7 @@ else
 fi
 back=$(mktemp -d "${TMPDIR:-/tmp}/rs-release.XXXXXX")
 patterns=(--pattern "$rel_zip_name" --pattern "$rel_sig_name")
-for f in "${rel_linux[@]}"; do patterns+=(--pattern "$(basename "$f")"); done
+for f in "${rel_linux[@]}" ${linux_sigs[@]+"${linux_sigs[@]}"}; do patterns+=(--pattern "$(basename "$f")"); done
 gh release download "$tag" "${patterns[@]}" --dir "$back"
 got=$(rel_sha256 "$back/$rel_zip_name")
 signed=0
@@ -159,6 +174,10 @@ for f in "${rel_linux[@]}"; do
     want=$(rel_sha256 "$f")
     [[ -n $want && -f $back/$name && $(rel_sha256 "$back/$name") == "$want" ]] \
         || linux_changed="$linux_changed $name"
+done
+for f in ${linux_sigs[@]+"${linux_sigs[@]}"}; do
+    name=$(basename "$f")
+    rel_signed "$back/${name%.sig}" "$back/$name" || linux_changed="$linux_changed $name"
 done
 rm -rf "$back"
 [[ $got == "$sha" ]] || rel_die "the uploaded zip is $got, not $sha: the release stays a draft"

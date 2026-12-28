@@ -64,7 +64,7 @@ fi
 
 mkdir -p "$rel_out"
 list=$(rel_linux_list_of "$arch")
-rm -f "$rel_out"/RS_Re-ARMed-*-"$arch".AppImage "$rel_out/$list"
+rm -f "$rel_out"/RS_Re-ARMed-*-"$arch".AppImage{,.sig} "$rel_out/$list"
 # (and the FFmpeg source an older build left there, from before the videos were the game's own Bink library's)
 [[ $arch != x86_64 ]] || rm -f "$rel_out"/ffmpeg-*.tar.xz "$rel_out/ffmpeg-bink2.patch"
 commit=$(git -C "$rel_root" rev-parse HEAD)

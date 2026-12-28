@@ -12,7 +12,8 @@
 #     maintainer's approval (docs/release/README.md, On GitHub: how the environment is set up).
 #
 # What it needs:
-#   - the secret RS_UPDATE_KEY in the environment "release": the one line of the update key's file;
+#   - the secret RS_UPDATE_KEY in the environment "release": the one line of the update key's file, which signs the
+#     installer's zip and the Linux AppImages;
 #   - the seed, which is too large for a secret: taken from the newest published release's installer, once that
 #     zip's signature is checked with the key the installer's source trusts.
 name: Release
@@ -222,7 +223,7 @@ jobs:
           unzip -p "$last/$rel_zip_name" 'RS Re-ARMed Installer.app/Contents/Resources/seed.bin' > "$RUNNER_TEMP/seed.bin"
           [[ -s $RUNNER_TEMP/seed.bin ]] || rel_die "the newest release's installer has no seed"
 
-      - name: The installer, signed
+      - name: The installer, and the signatures
         env:
           KEY: ${{ secrets.RS_UPDATE_KEY }}
         run: |
@@ -232,6 +233,8 @@ jobs:
           trap 'rm -f "$key"' EXIT
           (umask 077; printf '%s\n' "$KEY" > "$key")
           RS_LP_SEED="$RUNNER_TEMP/seed.bin" RS_UPDATE_KEY="$key" tools/release/package.sh
+          # The Linux jobs' AppImages, signed here: this job alone is approved for the key, and no Linux job has it.
+          RS_UPDATE_KEY="$key" tools/release/sign-linux.sh
           { echo; echo '```'; cat "$RS_RELEASE_OUT/package.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # A run that doesn't publish keeps what it would have published, to try before a run that does: the installer's
@@ -244,6 +247,7 @@ jobs:
             ${{ runner.temp }}/release/RS.Re-ARMed.Installer.app.zip
             ${{ runner.temp }}/release/RS.Re-ARMed.Installer.app.zip.sig
             ${{ runner.temp }}/release/package.txt
+            ${{ runner.temp }}/release/*.AppImage.sig
             ${{ runner.temp }}/release/notes-${{ inputs.version }}.md
           if-no-files-found: error
           retention-days: 7

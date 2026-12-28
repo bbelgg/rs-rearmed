@@ -64,11 +64,13 @@ Start `tools/release/check.py` in the background, then:
 
 - `RS_LP_SEED=<the seed> RS_UPDATE_KEY=<the update key> tools/release/package.sh`. The seed's and the key's
   places are the maintainer's; ask if they aren't in the environment or your notes. Never copy either into the
-  tree, and never print the key or sign anything but a release's zip with it.
+  tree, and never print the key or sign anything but a release's zip and AppImages with it.
 - The Linux files: `tools/release/linux.sh` and `tools/release/linux.sh aarch64` (the arm64 beta) on an x86-64 Linux
   PC at the release commit, their `build/release` files copied into this one's (each AppImage and its list,
   `linux.txt` and `linux-aarch64.txt`). The arm64 one is emulated there and takes much longer: start it first, in the
   background. Without such a PC, steps 5 and 6 run on GitHub (below), whose Linux jobs make them.
+- Then `RS_UPDATE_KEY=<the update key> tools/release/sign-linux.sh`, where the key is: a signature beside each
+  AppImage, without which the AppImages in use can't replace themselves with this release.
 - `tools/release/publish.sh X.Y.Z` (no `--yes`): every line must be `ok`.
   That includes `gh acts as` and `git pushes as` the repository's owner: never publish as another account, and
   never fix a NO there by switching `gh`'s active account (other repositories need it); give `GH_TOKEN` instead.

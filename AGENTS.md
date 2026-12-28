@@ -324,9 +324,10 @@ Code's `/release` follows them.
   them before it is published, and the maintainer hears the result with the rest of what the release checked. A break it
   finds is [written up](#a-change-that-breaks-a-mods-older-versions) before the release, and every `since` set for this
   release has the version it is published as.
-- A release's installer is signed with the maintainer's update key (`RS_UPDATE_KEY`), which the installers in use
-  check before they replace themselves with it. Like the seed it is never in the repository; never print it, and
-  sign nothing but a release's zip with it ([docs/release/README.md](docs/release/README.md#the-update-signature)).
+- A release's installer and its Linux AppImages are signed with the maintainer's update key (`RS_UPDATE_KEY`), which
+  those in use check before they replace themselves with it. Like the seed it is never in the repository; never print
+  it, and sign nothing but a release's zip and AppImages with it
+  ([docs/release/README.md](docs/release/README.md#the-update-signature)).
 - Publishing (`tools/release/publish.sh … --yes`, or the Release workflow with Publish on,
   [docs/release/README.md](docs/release/README.md#on-github)) is the remote change to ask about, every time.
 

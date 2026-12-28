@@ -12,6 +12,9 @@ map it where it was linked), translated with edits and mid points given in place
     a branch in replaced code). The edits: a stride (imul), disp8 and disp32 displacements, a register r12-r15
     base and index, a RIP-relative displacement, a loop count, a branch made unconditional, a patch over two
     instructions with a loop jumping to the second;
+  * an edit that comes in three numbers (targets.py: GROUP_128, GROUP_64, GROUP_32), each switched on alone against
+    Unicorn on a copy with that number's bytes, and all at once, where the first counts: a number in one instruction,
+    another instruction for each, and two instructions of which each number changes other ones;
   * mid points, with hooks against the answers here: values in rax..r15, in xmm registers (float and double),
     memory at a register plus an offset, a pointer value, a byte and a 32-bit value of a 64-bit register, flags, a
     continuation, and a hook that calls guest code, after which the registers it did not set are put back;
@@ -111,6 +114,28 @@ CASES = [
     @e_xmm_1:
         addss xmm0, dword ptr [rdi + 0x14]
         movss dword ptr [rdi + 0x18], xmm0
+        ret"""),
+    # --- an edit in three numbers (SIZES)
+    ("s_number", """
+        mov eax, esi
+    @s_number_1:
+        sub eax, 0x100
+        ret"""),
+    ("s_other", """
+        mov eax, esi
+    @s_other_1:
+        lea eax, [rsi + rsi*2]
+        add eax, edx
+        ret"""),
+    ("s_two", """
+        xor eax, eax
+        mov edx, 3
+    @s_two_1:
+        add eax, 0x10
+    @s_two_loop:
+        add eax, 1
+        dec edx
+        jnz @s_two_loop
         ret"""),
     # --- edits that change the length (Unicorn on the twin, NAME_ref)
     ("v_grow", """
@@ -260,6 +285,12 @@ EDITS = [
     ("e_branch_1", 2, lambda lab: "+0=eb"),         # je -> jmp, the same target
     ("e_split_1", 6, lambda lab: "+2=20,+5=02"),    # two adds, a loop jumping to the second: one edit per instruction
     ("e_xmm_1", 5, lambda lab: "+4=1c"),            # addss xmm0, [rdi + 0x1c]
+]
+# an edit in three numbers, each with a switch of its own (groups 1 to 3): label, length, the edits
+SIZES = [
+    ("s_number_1", 5, ["+1=80000000", "+1=40000000", "+1=20000000"]),  # sub eax, 0x100 -> 0x80, 0x40, 0x20
+    ("s_other_1", 3, ["=d1e890", "=c1e802", "=c1e003"]),               # a lea -> shr eax, 1; shr eax, 2; shl eax, 3
+    ("s_two_1", 6, ["+2=20,+5=02", "+2=30", "+5=04"]),                 # both of two adds, the first, the second
 ]
 # length-changing edits: label, length, edit, the twin Unicorn runs for the switches on
 VAR_EDITS = [
@@ -500,6 +531,15 @@ def main():
         a = lab[l_]
         nn, chk, p = targets.parse_edit("%d:%s" % (n, targets.edit_check(tr.image_bytes(a, n))), ed(lab), l_)
         edits[a] = (0, nn, chk, p, l_)
+    sizes = [[], [], []]   # each number's bytes, for its Unicorn
+    for l_, n, eds in SIZES:
+        a = lab[l_]
+        old = tr.image_bytes(a, n)
+        some = [targets.parse_edit("%d:%s" % (n, targets.edit_check(old)), e, l_) for e in eds]
+        edits[a] = (1, *some[0], l_, tuple((g + 2, p, l_) for g, (_, _, p) in enumerate(some[1:])))
+        for at, (_, _, p) in zip(sizes, some):
+            at.append((a, targets.edit_bytes(old, p)))
+    patches += sizes[0]    # (all on: the first number counts)
     mids = {lab[l_]: (k, [lab[c] for _, c in conts], name)
             for k, (name, (l_, _, conts, _, _)) in enumerate(MIDS.items())}
     ok = check_errors(img, lab)
@@ -517,6 +557,7 @@ def main():
 
     segs = segments(img)
     uni_off, uni_on = Uni(segs), Uni(segs, patches)
+    uni = {"off": uni_off, "on": uni_on, **{"on%d" % (g + 1): Uni(segs, at) for g, at in enumerate(sizes)}}
     twin = {lab[l_]: lab[t] for l_, _, _, t in VAR_EDITS}
     fn_of = {}
     for name, _ in CASES:
@@ -526,7 +567,7 @@ def main():
     names = [n for n, _ in CASES if not n.startswith("m_")]
     counts, changed = {}, set()
     for kind, exe in runners.items():
-        for side in ("off", "on"):
+        for side in uni:
             argv = [exe, img, side] + ["%s=%x:%x" % (n, lab[n], (lab[n] << 8) | k)
                                        for n in names for k in range(args.cases)]
             got = run(argv)
@@ -537,7 +578,7 @@ def main():
                 if side == "on" and n in var_fn:
                     want = uni_off.run(lab[var_fn[n]], seed)
                 else:
-                    want = (uni_on if side == "on" else uni_off).run(lab[n], seed)
+                    want = uni[side].run(lab[n], seed)
                 idx = (list(range(16)) if kind == "exact" else [0, 2]) + [16, 17, 18]
                 if side == "on" and any(vals[i] != w for i, w in zip(idx, [uni_off.run(lab[n], seed)[i] for i in idx])):
                     changed.add(n)
@@ -551,12 +592,12 @@ def main():
                     match += 1
             counts[(kind, side)] = (match, bad)
             ok = ok and not bad and match
-    edited = {n for n, _ in CASES if any(l_.startswith(n + "_") for l_, *_ in EDITS + VAR_EDITS)}
+    edited = {n for n, _ in CASES if any(l_.startswith(n + "_") for l_, *_ in EDITS + SIZES + VAR_EDITS)}
     if edited - changed:   # an edit that changes nothing the test sees tests nothing
         print("innercases64: edits on change nothing in %s" % sorted(edited - changed))
         ok = False
-    print("innercases64: edits: %d same-length, %d length-changing, %d functions x %d cases: %s" % (
-        len(EDITS), len(VAR_EDITS), len(names), args.cases,
+    print("innercases64: edits: %d same-length, %d in three numbers, %d length-changing, %d functions x %d cases: %s" % (
+        len(EDITS), len(SIZES), len(VAR_EDITS), len(names), args.cases,
         ", ".join("%s %s %d right %d wrong" % (k[0], k[1], v[0], v[1]) for k, v in counts.items())))
 
     # mid points against the answers

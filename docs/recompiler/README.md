@@ -283,8 +283,9 @@ the edit makes them. The group's switch, `rc_edit_on[group]`, picks one.
 - A mod switches a group on with `rc_edit_enable` in its constructor. The switches are fixed once the mods folder has
   loaded (`rc_mods.c`), before the game runs. So no object the game makes is seen by both forms.
 - When the switch is off, an edited number costs a load and a select, and a branch form a load and a branch.
-- An edit that comes in several numbers has a group for each, `NAME_128`, `NAME_64`. These may be at one address, as one
-  of them is switched on. The translated code has the first in `names/edits.list`, and refuses the others.
+- An edit that comes in several numbers has a group for each, `NAME_128`, `NAME_64`. These may be at one address, with
+  the same range and check, and one of them is switched on. The translated code has them all: a statement with a select
+  for each number that differs, or a branch for each form (the sound engine's block, `RS_WWISE_BLOCK`).
 - There is room for 64 groups and 1,024 mid points (`RC_EDIT_GROUPS`, `RC_MID_POINTS`). `targets.py` and `check.py`
   refuse more.
 

@@ -204,6 +204,9 @@ An `edits.map` line has:
   of the whole range. Those may be any length and are decoded from the range's address. Flow goes on at the range's
   end.
 
+Groups named by a number (`wwise_block_128`, `_64`, `_32`) are one edit in several sizes: their lines may stand at the
+same address, with the same `LEN:CHECK`, and a player's switch turns one of them on.
+
 A `mids.map` line has:
 
 - the point (`names/mids.list`);

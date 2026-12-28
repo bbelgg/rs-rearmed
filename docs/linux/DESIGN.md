@@ -1183,8 +1183,9 @@ alone are compiled as they are.
 
   The cabinets need more than an edit. Their responses are stored as spectra of 256 frames, and the convolution plugin
   refuses another block, so the guitar would play without its cabinet. `overrides/src/audio_conv.c` does the same
-  convolution for a smaller block, with no delay of its own, for 256 / N times the work. A translated Mac game would
-  have the edits for 128 alone. Learn & Play has its own way to smaller blocks (below).
+  convolution for a smaller block, with no delay of its own, for 256 / N times the work. The translated Mac
+  game (Linux on arm64, macOS) has the edits for all three sizes, each with its switch. Learn & Play has its own way to
+  smaller blocks (below).
 - **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, is
   compiled as it is.
   - The Real Tone Cable comes first. Then each channel of an interface (a device that plays and records), as an input

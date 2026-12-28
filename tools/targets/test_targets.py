@@ -366,13 +366,29 @@ class Inner(Tree, unittest.TestCase):
         # the same edit for other numbers, of which one is switched on, may be at one address
         self.write("mac-x64/edits.map", "wide_128 0x1004 6:0123abcd +2=6402\nwide_64 0x1004 6:0123abcd +2=6403\n")
         self.assertNotIn("overlaps", "\n".join(self.errs()))
-        t, names = targets.Target("mac-x64", self.base), ["wide_128", "wide_64"]
-        self.assertEqual([e[0] for e in targets.inner_points(t, {"edits": names, "mids": ["pick"]})[0].values()], [0])
-        self.assertEqual([targets.first_of_sizes(g, names) for g in names], [True, False])
-        # of which a target may have the last alone
+        # and the translated game has each of them, with a switch each
+        lists = {"edits": ["wide_128", "wide_64", "wide_32"], "mids": ["pick"]}
+
+        def edits():
+            return targets.inner_points(targets.Target("mac-x64", self.base), lists)[0]
+        (g, n, check, patches, _, others), = edits().values()
+        self.assertEqual((g, n, check, patches), (0, 6, "0123abcd", [(2, b"\x64\x02")]))
+        self.assertEqual([o[:2] for o in others], [(1, [(2, b"\x64\x03")])])
+        text = targets.gen_runtime_c(targets.Target("mac-x64", self.base), lists)
+        self.assertIn('{"wide_128", 1, 0},\n  {"wide_64", 1, 0},\n  {"wide_32", 0, "no edits on this target"},', text)
+        # an address that one number alone has an edit at, and a target that has the last number alone
+        self.write("mac-x64/edits.map", "wide_128 0x1004 6:0123abcd +2=6402\nwide_64 0x1004 6:0123abcd +2=6403\n"
+                                        "wide_64 0x1010 2:00000000 =9090\n")
+        self.assertEqual([(a, e[0], len(e)) for a, e in edits().items()], [(0x1004, 0, 6), (0x1010, 1, 5)])
         self.write("mac-x64/edits.map", "wide_128 unsupported not here\nwide_64 0x1004 6:0123abcd +2=6403\n")
-        t = targets.Target("mac-x64", self.base)
-        self.assertEqual([e[0] for e in targets.inner_points(t, {"edits": names, "mids": ["pick"]})[0].values()], [1])
+        self.assertEqual([e[0] for e in edits().values()], [1])
+        # each number's edit is of the same instructions
+        for text, want in (("wide_64 0x1004 7:0123abcd +2=6403\n", "another range or check"),
+                           ("wide_64 0x1004 6:0123abce +2=6403\n", "another range or check"),
+                           ("wide_64 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004")):
+            self.write("mac-x64/edits.map", "wide_128 0x1004 6:0123abcd +2=6402\n" + text)
+            with self.assertRaisesRegex(targets.TargetError, want):
+                edits()
         self.write("mac-x64/edits.map", "wide 0x1004 6:0123abcd +2=6402\n")
         for text, want in (("pick 0x1008 (int n@st0)\n", "x87 values are a 32-bit guest's"),
                            ("pick 0x1008 (float x@rax)\n", "a float in a float register"),

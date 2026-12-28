@@ -64,7 +64,6 @@ With no promise of when:
 - Song Stems on Linux. Its helper is on branches of rearmed-mods' fork, with work left.
 - Try Steam as a Flatpak, and Debian's own package.
 - Measure JACK's delay, and handle its input as PipeWire's is.
-- Let RS Re-ARMed's copy of the game live on another drive than the home folder.
 - Turn Steady latency for USB audio on by default, once more interfaces have been tried.
 - arm64: the Mac game on a Raspberry Pi 5 with a screen and a guitar, its setup with Steam's own download, and the sound of its lessons' videos.
 - Smaller fixes inside the program, among them 32-frame buffers and the points left from the code review.

@@ -30,6 +30,7 @@ sys.path.insert(0, HERE)
 import lp_driver  # noqa: E402
 import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
+import rs_places  # noqa: E402
 import rs_settings  # noqa: E402
 import test_rs_install  # noqa: E402
 from test_rs_install import read, write  # noqa: E402
@@ -145,6 +146,189 @@ class Base(test_rs_install.Base):
 
     def setup(self, **kw):
         return rs_lp.setup(self.args(**kw), run_child=self.driver)
+
+
+class Places(Base):
+    """Where the copy of the game's files goes, and the build's folder and what is deleted of it (rs_places.py)."""
+
+    def setUp(self):
+        super().setUp()
+        self.windows_game(self.depot)
+        self.drive = os.path.join(self.tmp, "My Drive")
+        write(os.path.join(self.drive, "photos", "a.jpg"), b"mine")
+
+    def copy(self):
+        return os.path.join(self.lp, "game")
+
+    def refresh(self, **kw):
+        return rs_lp.refresh(self.args(**kw))
+
+    def whole(self, folder):
+        self.assertEqual(os.path.realpath(self.copy()), os.path.realpath(folder))
+        self.assertEqual(read(os.path.join(folder, "dlc", "song_p.psarc")), "pc song")
+        self.assertEqual(read(os.path.join(folder, "dlc", "mine_p.psarc")), "put there by hand")
+        self.assertTrue(rs_lp.installed(self.lp))
+
+    def test_a_new_copy_on_another_drive(self):
+        self.assertEqual(self.setup(game_files=self.drive), 0)
+        target = os.path.join(self.drive, "learn-play", "game")
+        self.assertEqual(os.readlink(self.copy()), target)
+        self.assertTrue(rs_lp.installed(self.lp))
+        self.assertEqual(rs_places.place_now(self.lp), os.path.dirname(target))
+        self.assertEqual(read(os.path.join(self.lp, "game-dir")), self.copy() + "\n")
+
+    def test_a_copy_moves_there_on_and_home_with_everything_in_it(self):
+        for clones in (True, False):
+            with self.subTest(clones=clones), \
+                    mock.patch.object(rs_install, "reflink", rs_install.reflink if clones else lambda *a: False):
+                self.setup(game_files="home")
+                write(os.path.join(self.copy(), "dlc", "mine_p.psarc"), b"put there by hand")
+                shutil.rmtree(self.depot)  # (Steam cleared its download: a move needs only the copy)
+                self.refresh(game_files=self.drive)
+                first = os.path.join(self.drive, "learn-play", "game")
+                self.whole(first)
+                self.refresh(game_files=self.drive)  # (there already)
+                self.whole(first)
+                other = os.path.join(self.tmp, "other")
+                os.mkdir(other)
+                self.refresh(game_files=other)
+                self.whole(os.path.join(other, "learn-play", "game"))
+                self.assertEqual(os.listdir(self.drive), ["photos"])  # (the old one and its empty folder gone)
+                os.environ.pop("RS_GAME_COPY_DIR")
+                self.refresh()  # (nothing asked: it stays)
+                self.whole(os.path.join(other, "learn-play", "game"))
+                self.refresh(game_files="home")
+                self.assertFalse(os.path.islink(self.copy()))
+                self.whole(self.copy())
+                self.assertEqual(os.listdir(other), [])
+                os.rmdir(other)
+                self.windows_game(self.depot)
+
+    def test_what_is_in_the_folder_is_never_replaced(self):
+        mine = write(os.path.join(self.drive, "learn-play", "game", "save.txt"), b"mine")
+        self.setup(game_files=self.drive)
+        self.assertEqual(os.readlink(self.copy()), os.path.join(self.drive, "learn-play", "game 2"))
+        self.setup(game_files=self.drive)
+        self.assertEqual(os.readlink(self.copy()), os.path.join(self.drive, "learn-play", "game 2"))
+        self.refresh(game_files="home")
+        self.assertEqual(read(mine), "mine")
+
+    def test_a_full_drive_leaves_the_copy_where_it_is(self):
+        self.setup()
+        with mock.patch.object(rs_install, "reflink", lambda *a: False), \
+                mock.patch.object(gamefiles, "free_bytes", lambda p: 1000), \
+                self.assertRaisesRegex(rs_install.Failure, "not enough free space to move"):
+            self.refresh(game_files=self.drive)
+        self.assertFalse(os.path.islink(self.copy()))
+        self.assertTrue(rs_lp.installed(self.lp))
+
+    def test_a_drive_without_links_is_refused(self):
+        self.setup()
+        with mock.patch.object(rs_places.os, "symlink", side_effect=PermissionError(errno.EPERM, "Not permitted")), \
+                self.assertRaisesRegex(rs_install.Failure, "not exFAT or FAT"):
+            self.refresh(game_files=self.drive)
+        self.assertTrue(rs_lp.installed(self.lp))
+
+    def test_a_drive_that_is_not_there(self):
+        self.setup(game_files=self.drive)
+        os.environ.pop("RS_GAME_COPY_DIR")
+        os.rename(self.drive, self.drive + "-away")
+        with mock.patch.object(rs_lp, "lp_game", side_effect=AssertionError("asked Steam")):
+            for step in (self.setup, self.refresh, lambda: rs_lp.run(self.args(), execve=None)):
+                with self.assertRaisesRegex(rs_install.Failure, "isn't there now. Connect the drive"):
+                    step()
+        os.rename(self.drive + "-away", self.drive)
+        self.assertEqual(self.refresh(), 0)
+        with mock.patch.object(rs_lp, "lp_game", side_effect=AssertionError("asked Steam")), \
+                mock.patch.object(rs_places, "writable", return_value=False), \
+                self.assertRaisesRegex(rs_install.Failure, "can't go to /media/none"):
+            self.setup(game_files="/media/none")
+
+    def relinked(self):
+        """What a start with a new version's part says in a window, None for nothing."""
+        write(os.path.join(self.host, "lp-host.o"), os.urandom(8).hex())
+        os.environ.pop("RS_BUILD_DIR", None)
+        with mock.patch.object(rs_install, "tell") as tell, mock.patch.object(rs_install, "run_log"):
+            rs_lp.run(self.args(), execve=lambda *a: None, run_child=self.driver)
+        return tell.call_args[0][0] if tell.called else None
+
+    def test_the_build_files_deleted_and_nothing_else(self):
+        chosen = os.path.join(self.tmp, "disk")
+        mine = [write(os.path.join(chosen, *p), b"mine") for p in
+                (("photos", "a.jpg"), ("win-x86", "lp", "record.wav"), ("rs-rearmed-build", "notes.txt"))]
+        base = rs_places.own_folder(chosen, rs_places.BUILD_FOLDER)
+        self.assertEqual(self.setup(build_dir=base, delete_build=True), 0)
+        self.assertEqual(self.built[0][4], os.path.join(base, "win-x86", "lp"))
+        self.assertEqual(os.listdir(base), ["notes.txt"])
+        for p in mine:
+            self.assertEqual(read(p), "mine")
+        self.assertTrue(rs_lp.installed(self.lp))
+        self.assertTrue(rs_places.build_deleted(self.lp))
+        said = self.relinked()  # (a new version: to be built again, not a disk to connect)
+        self.assertIn("needs Learn & Play built again", said)
+        self.assertNotIn("disk", said)
+        # Install Again, with the files kept this time, where the last build was
+        self.assertEqual(self.setup(), 0)
+        self.assertTrue(os.path.isdir(os.path.join(base, "win-x86", "lp")))
+        self.assertFalse(rs_places.build_deleted(self.lp))
+        self.assertIsNone(self.relinked())
+
+    def test_a_folder_the_setup_did_not_make_is_not_deleted_from(self):
+        """... though the build's files are in it: another folder's name in it could be the player's."""
+        base = os.path.join(self.tmp, "disk")
+        mine = write(os.path.join(base, "win-x86", "venv", "mine.txt"), b"mine")
+        self.assertEqual(self.setup(build_dir=base, delete_build=True), 0)
+        self.assertEqual(read(mine), "mine")
+        self.assertTrue(os.path.isdir(os.path.join(base, "win-x86", "lp")))
+        self.assertIn("were not deleted: the installer didn't make that folder", sys.stdout.getvalue())
+        self.assertFalse(rs_places.build_deleted(self.lp))
+
+    def test_what_the_player_put_beside_the_build_stays(self):
+        base = os.path.join(self.tmp, "disk", "rs-rearmed-build")
+        self.setup(build_dir=base)
+        mine = write(os.path.join(base, "win-x86", "notes.txt"), b"mine")
+        far = os.path.join(self.tmp, "far")
+        write(os.path.join(far, "x"), b"mine")
+        os.symlink(far, os.path.join(base, "win-x86", "wheels"))
+        self.setup(delete_build=True)
+        self.assertEqual(sorted(os.listdir(os.path.join(base, "win-x86"))), [rs_places.MARK, "notes.txt", "wheels"])
+        self.assertEqual((read(mine), read(os.path.join(far, "x"))), ("mine", "mine"))
+        self.assertTrue(rs_places.build_deleted(self.lp))
+
+    def test_another_build_folder_takes_the_place_of_the_one_before(self):
+        self.setup()
+        home = os.path.join(self.lp, "build")
+        self.assertTrue(os.path.isdir(home))
+        base = os.path.join(self.tmp, "disk", "rs-rearmed-build")
+        self.setup(build_dir=base)
+        self.assertFalse(os.path.exists(home))
+        self.assertIsNone(self.relinked())
+        self.setup(build_dir="home")  # and back
+        self.assertTrue(os.path.isdir(os.path.join(home, "lp")))
+        self.assertEqual(os.listdir(base), [])
+        self.assertIsNone(self.relinked())
+        self.assertFalse(os.path.exists(os.path.join(self.lp, "build-dir")))
+
+    def test_a_failed_build_deletes_nothing(self):
+        self.setup()
+        with self.assertRaises(rs_install.Failure):
+            rs_lp.setup(self.args(build_dir=os.path.join(self.tmp, "disk"), delete_build=True),
+                        run_child=lambda *a: 1)
+        self.assertTrue(os.path.isdir(os.path.join(self.lp, "build", "lp")))
+        self.assertTrue(rs_lp.installed(self.lp))
+
+    def test_without_the_seed_the_code_image_stays(self):
+        self.setup()
+        with mock.patch.object(lp_install, "seed_file", lambda arg=None: None):
+            self.assertEqual(self.setup(delete_build=True), 0)
+            self.assertEqual(os.listdir(os.path.join(self.lp, "build")), ["image"])
+            self.assertEqual(self.setup(), 0)  # (and so it can be built again)
+
+    def test_a_folder_that_cannot_be_written_in_is_said_before_steam_is_asked(self):
+        with mock.patch.object(rs_lp, "lp_game", side_effect=AssertionError("asked Steam")), \
+                mock.patch.object(rs_places, "writable", return_value=False), \
+                self.assertRaisesRegex(rs_install.Failure, "can't be built in /media/none"):
+            self.setup(build_dir="/media/none")
 
 
 class Setup(Base):
@@ -336,7 +520,7 @@ class Setup(Base):
         with mock.patch.dict(os.environ, {"XDG_DATA_HOME": os.path.dirname(spaced)}):
             refused(home=None)
         os.environ["RS_BUILD_DIR"] = os.path.join(self.tmp, "My Disk")
-        self.assertIn("Set RS_BUILD_DIR to a folder without spaces", refused())
+        self.assertIn("Choose another build folder (RS_BUILD_DIR in a terminal)", refused())
         self.assertFalse(self.built)
         self.windows_game(self.depot)
         self.fx.install_steam_redist()

@@ -204,9 +204,14 @@ Remastered. Instead:
 To install it:
 
 1. In the installer, set **Game** to **Learn & Play**.
-2. Click **Install**. Steam downloads the game and your DLC, and the installer builds it. When it needs you, a box
+2. Click **Install** (**Build & Install** in the next release). Steam downloads the game and your DLC, and the
+   installer builds it. When it needs you, a box
    says so, as in [step 4](#4-when-it-needs-you).
 3. Start **RS Re-ARMed Learn & Play** from your applications menu.
+
+Short of space? (not released) **Game files** puts the installer's copy of the game on another drive, for either game.
+**Build folder** does the same for the build, and **Delete build files after install** frees about 0.5 GB when it is
+done. The next version may then have to build the game again.
 
 Then:
 
@@ -296,6 +301,7 @@ If a message says the game has to be built again, open the installer, choose the
      ~/.local/share/applications/rs-rearmed-learn-play.desktop \
      ~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg
    ```
+4. If you put the game files or the build on another drive, delete `RS Re-ARMed` or `rs-rearmed-build` there too.
 
 4. If you installed third-party mods, delete their apps too:
 
@@ -344,7 +350,8 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   you.
 - **Setups not tried yet**, such as playing to a microphone, Steam as a Flatpak and a standalone JACK server:
   [the list](PLAN.md#open-issues).
-- **The game copy is always in your home folder.** You can't move it to another drive yet.
+- **The game copy on another drive** (not released) needs a drive with links, such as ext4, btrfs or NTFS. exFAT and FAT
+  don't work.
 - **[HDR](#hdr)** hasn't been seen on an HDR screen yet. It isn't there on X11 or in a Steam Deck's Game Mode. With
   NVIDIA's driver before version 610 it probably has 8 bits a colour, which is less smooth.
 - **No network, even to this PC.** The game, and any program it or a mod starts, can't open a network connection. So a

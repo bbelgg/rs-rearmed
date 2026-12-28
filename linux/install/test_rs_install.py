@@ -25,6 +25,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rs_install  # noqa: E402
+import rs_places  # noqa: E402
 AS_ROOT = rs_install.as_root  # (the tests' base stands it in)
 STEAM_PROGRAM = rs_install.steam_program  # (and this, so that no test finds this machine's Steam)
 import rs_settings  # noqa: E402
@@ -614,7 +615,7 @@ class Tools(Base):
         self.assertEqual(opened, [(None, self.steam)])  # the Steam whose folder the gate watches
         c = gamefiles.Copier("mac", "/src", "/dest")
         self.assertIs(c.clone, rs_install.reflink)
-        self.assertIsNone(c.placement)
+        self.assertIs(c.placement, rs_places.place)
         self.assertFalse(gamefiles.mac_game_pending(self.steam))
         self.assertEqual(gamefiles.mac_depot().game, rs_install.GAME_NAME)
 

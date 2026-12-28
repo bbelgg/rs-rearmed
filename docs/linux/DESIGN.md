@@ -2349,6 +2349,18 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     one's SHA-256), it puts them beside the program.
   - **A build folder** given with `RS_BUILD_DIR` is recorded in `learn-play/build-dir`, for the starts and setups after
     it.
+  - **Where things go** (`rs_places.py`; not released), for both games:
+    - **The build folder** chosen in the window gets a folder of the installer's own name in it, `rs-rearmed-build`, as
+      on the Mac. In that, a folder the setup makes itself is marked with a file, `.rs-rearmed-build`, that names the
+      home it is for.
+    - **Deleting the build's files** (`--delete-build`) takes the names a setup makes, in the home's `build/` or in a
+      folder with that mark. Without the mark nothing is deleted, and the log says so. Links and anything else in the
+      folder stay. `build-deleted` in the game's home then tells a relink that the game is to be built again, not that a
+      disk is missing.
+    - **The game's copy** (`--game-files`, `RS_GAME_COPY_DIR`) can be in a folder on any drive, with `game/` a link to
+      it. The moves are the Mac's (`gamefiles.py`): the new copy is made whole beside its place, then swapped in, and
+      the old one goes last. Linux's part is that any folder can be chosen, and that a drive without clones takes a
+      real copy. A name that is taken in the folder is left alone (`game 2`).
   - The start and the build folder are one code with the Mac game's on arm64 (`rs_lp.py`, `rs_mac.py`).
 - **Learn & Play's Settings and switches page** (`SettingsPage` with `lp`; new in 1.24.0) writes
   `learn-play/settings.env` and `options.env`. It has the built-in mods, and the options its program reads on Linux

@@ -885,7 +885,8 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - the program and its libraries installed beside the image, and what the setup says
   - no compiler, or a build folder with a space, said before Steam is asked
   - no room, and a failed or stopped build
-  - a build folder given once and kept
+  - a build folder given once and kept, its files deleted after the install, and the copy in a folder elsewhere
+    (`rs_places.py`; Learn & Play's in `test_rs_lp.py`, with what is the player's own left alone)
   - the relink after an update and its log, only the libraries copied when they alone changed, and a relink that fails
     or calls for a build
   - an AppImage without the program's part, and which game the commands and the start take
@@ -931,7 +932,8 @@ Not tried:
 
 - Steam installed as a Flatpak, or as Debian's own package. Ubuntu's own package set the game up on a Linux Mint 21.3
   PC.
-- a copy of the game on another drive than the home folder
+- a copy of the game on a real second drive, and one unplugged while the game runs. A copy moved to another folder was
+  started (2026-12-28), and the tests take one from place to place, with clones and without (`test_rs_lp.py`)
 
 ### The installer app
 

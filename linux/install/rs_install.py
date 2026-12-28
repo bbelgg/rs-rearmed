@@ -632,13 +632,14 @@ def the_tools():
                 opener()
             super().__init__(steam, game, guide, state=seen, opener=open_once, **kw)
 
+    import rs_places
     mac_copier = gamefiles.Copier
 
     class Copier(mac_copier):
         def __init__(self, *a, **kw):
             kw.setdefault("clone", reflink)
             kw.setdefault("is_running", game_running)
-            kw.setdefault("placement", None)  # the copy is in the home folder: the Mac's "on the game's drive" is not here
+            kw.setdefault("placement", rs_places.place)  # in the home folder, unless another place is asked for
             super().__init__(*a, **kw)
 
         def _clone_works(self, src_st, src):
@@ -661,6 +662,7 @@ def the_tools():
 
     gamefiles.SteamGate = SteamGate
     gamefiles.Copier = Copier
+    gamefiles.missing_copy = rs_places.missing_copy
     return gamefiles, decrypt
 
 
@@ -814,14 +816,18 @@ def setup(args, run_child=None):
     say = progress.say
     os.environ["RS_NATIVE_HOME"] = home  # (gamefiles.mac_home)
     own_ini = os.path.join(home, "game", "Rocksmith.ini")
+    import rs_places
+    rs_places.before_setup(home, getattr(args, "game_files", None))
     first = no_settings_yet(home, set_up(home), own_ini)
     for d in ("image", "steam", "logs"):
         os.makedirs(os.path.join(home, d), exist_ok=True)
     no_game(home)
+    before = None
     if not runs_as_is():  # (arm64: the program is built here, by this build's part of it; said before Steam is asked)
         import rs_mac
         rs_mac.host_dir()
-        rs_mac.intro(home, say)
+        before = rs_places.choose_build(home, getattr(args, "build_dir", None))
+        rs_mac.intro(home, say, getattr(args, "delete_build", False))
     steam = setup_steam(gamefiles, args, home, lines, say)
     # 1. the Mac game: the folder given, else Steam's download of it, started here when it is not there
     try:
@@ -863,7 +869,7 @@ def setup(args, run_child=None):
     make_title_logo(home, say)
     menu_overlay(home, made=True)
     if not runs_as_is():  # 4, 5 on arm64: the program built from the image, and installed beside it
-        rs_mac.build(home, image, args, progress, run_child)
+        rs_mac.build(home, image, args, progress, run_child, before)
     if first:
         light_picture(home, os.path.join(dest, ".rearmed", "Rocksmith.ini"), own_ini, "[Renderer.MacOS]", say)
     say("RS Re-ARMed is set up in %s. Custom songs go in %s." % (home, os.path.join(dest, "dlc")))
@@ -878,10 +884,13 @@ def refresh(args):
     progress = gamefiles.Progress(lines)
     os.environ["RS_NATIVE_HOME"] = home
     dest = os.path.join(home, "game")
+    import rs_places
+    rs_places.before_setup(home, getattr(args, "game_files", None))
     if not os.path.isdir(os.path.join(dest, ".rearmed")):
         raise Failure("There is no copy of the game's files in %s yet: install it first (Install in the installer's "
                       "window, or setup)." % home, 3)
     no_game(home)
+    rs_places.move(home, "mac", progress)
     path = os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)
     info = gamefiles.read_json(path) or {}
     if info.get("steam"):
@@ -1607,6 +1616,8 @@ def copy_bink(game, home):
 
 def must_be_set_up(home):
     """A Failure that says what is missing where the game can't be started from HOME yet."""
+    import rs_places
+    rs_places.check(home)
     game = os.path.join(home, "game")
     if not set_up(home):
         if files_set_up(home):  # (arm64: the copy made, the program not built)
@@ -2544,7 +2555,12 @@ def main(argv=None):
     p.add_argument("--progress-lines", action="store_true")
     p.add_argument("--learn-play", action="store_true")
     p.add_argument("--jobs", type=int, default=None)
+    p.add_argument("--build-dir", metavar="DIR",
+                   help="the folder a game that is built on this PC is built in, from now on")
+    p.add_argument("--delete-build", action="store_true", help="delete the build's files once the game is installed")
+    p.add_argument("--game-files", metavar="PLACE", help="where the copy of the game's files goes: home, or a folder")
     p = sub.add_parser("refresh")
+    p.add_argument("--game-files", metavar="PLACE", help="move the copy of the game's files: home, or a folder")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)
     p.add_argument("--no-dlc", action="store_true")

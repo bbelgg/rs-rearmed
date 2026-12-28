@@ -29,6 +29,7 @@ import sys
 
 import mac_driver
 import rs_lp
+import rs_places
 import rs_settings
 
 PROGRAM = mac_driver.PROGRAM
@@ -37,6 +38,7 @@ LINKED = rs_lp.LINKED  # in image/: what the program was linked with (relink_nee
 LIBRARIES = ("libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", rs_lp.VULKAN, "libCg.so", "libRSBink.so",
              "libSDL3.so.0")  # and libRSAudio*
 HOST = "mac-game"  # the AppImage's usr/lib/rs-rearmed/mac-game, the repository's build/linux/mac-game
+BUILD_NAMES = ("mac", "venv", "wheels")  # what the setup makes in the build's folder (rs_places.delete_build)
 RELINK_LOG = "relink.log"  # in logs/: the last start's relink, which runs before last-run.log is opened
 
 
@@ -156,11 +158,12 @@ def build_path_check(home):
     rs_lp.build_path_check(work_dir(home), "The Mac game", home)
 
 
-def intro(home, say):
+def intro(home, say, delete=False):
     """What the build takes, said before the game is fetched (the setup's first lines); a Failure where the build
-    could not run."""
+    could not run. DELETE: the build's files go once the game is installed."""
     rs_lp.build_dir_there(home)
     build_path_check(home)
+    rs_places.can_make(build_dir(home))
     if not compiler_here():
         raise Failure("Building the Mac game needs a C compiler, and this PC has none. Install clang or gcc from your "
                       "distribution's packages, then install again.", 2)
@@ -168,7 +171,7 @@ def intro(home, say):
     build_room(cfg, work_dir(home))
     say("On this PC the setup builds the Mac game from the game's own code. %s It needs about %s free, and keeps "
         "about %s." % (build_time(cfg), human(cfg["build_disk_bytes"]),
-                       human(cfg["app_disk_bytes"] + cfg["cache_disk_bytes"])))
+                       human(cfg["app_disk_bytes"] + (0 if delete else cfg["cache_disk_bytes"]))))
 
 
 def build_time(cfg):
@@ -177,9 +180,9 @@ def build_time(cfg):
             % cfg["build_minutes"])
 
 
-def build(home, image, args, progress, run_child=None):
+def build(home, image, args, progress, run_child=None, before=None):
     """Steps 4 and 5: the program built from IMAGE and installed into image/. RUN_CHILD: the driver's run, for the
-    tests (rs_lp.lines_through)."""
+    tests (rs_lp.lines_through). BEFORE: the folder of the build before this one (rs_places.choose_build)."""
     say = progress.say
     host = host_dir()
     build = build_dir(home)
@@ -187,6 +190,7 @@ def build(home, image, args, progress, run_child=None):
     say("== Building the Mac game for this PC (this can take hours on a small PC)")
     build_path_check(home)
     build_room(config(), work)
+    rs_places.claim_build(home, build)
     rs_lp.keep_build_dir(home, build)
     py = rs_lp.python_env(build, progress, wheels=wheels())
     os.makedirs(work, exist_ok=True)
@@ -199,6 +203,7 @@ def build(home, image, args, progress, run_child=None):
         raise rs_lp.build_stopped(human, work, code)
     say("== Installing")
     install(home, work, host, rsi().version())
+    rs_places.after_build(home, build, before, BUILD_NAMES, getattr(args, "delete_build", False), say)
 
 
 def install(home, work, host, version):

@@ -165,3 +165,8 @@ empties this file. -->
 
 - **A Raspberry Pi starts with low picture settings**, in both games, when a game is installed there for the first time.
   They can be raised in the game's Visual Settings and in **Settings and switches**.
+
+- **The Linux installer has the Mac's Game files, Build folder and clean-up.** **Game files** puts RS Re-ARMed's copy of
+  either game on another drive, or brings it back. **Build folder** says where a game that is built on your PC is built:
+  Learn & Play, and the Mac game on arm64. **Delete build files after install** frees about 0.5 GB. The next version may
+  then have to build the game again.

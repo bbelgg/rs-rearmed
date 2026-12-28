@@ -154,6 +154,15 @@ The window's other controls:
   With a folder chosen, no DLC is downloaded.
 - **Renderer**, as in the Mac's window: OpenGL, or Vulkan as a trial (being built, not released). It is there only where
   the build has the Vulkan renderer. Its choice is in a file of its own, `renderer`, as the Mac's is.
+- **Build folder** (not released), for a game that is built on your PC: Learn & Play, and the Mac game on arm64. With
+  **Browse…** you choose another folder, on another drive too. The installer makes `rs-rearmed-build` in it. Its path
+  can't have a space in it. The build files in the folder before are deleted once the new build is installed.
+- **Delete build files after install** (not released), for the same games, off by default. It frees about 0.5 GB for
+  Learn & Play and 0.3 GB for the Mac game, and deletes only what the installer made. The cost comes with a new
+  version of RS Re-ARMed: the game then has to be built again, as long as the first time, where the kept files mostly
+  make that a matter of seconds. On the Mac this box is the Mac game's alone, and Learn & Play's build cleans up by
+  itself.
+- **Game files** (not released): where RS Re-ARMed's copy of the game goes ([Game files](#game-files)).
 - **Graphics card** is there on a PC with more than one (not released;
   [More than one graphics card](#more-than-one-graphics-card)).
 - Each game has its own choice of these two. It is saved as you make it, and applies the next time the game starts.
@@ -411,8 +420,16 @@ after **Players** was switched on or off also makes it again, as on the Mac (3 a
 - **Disk use.** Where the file system has clones (btrfs, XFS) and Steam's folder is on the same one, every file is a
   clone, made by the kernel's own call. That takes seconds and no extra space, though `du` counts the full size.
   Elsewhere the copy is a real one, after a check for room.
-- **A Steam library on another drive.** The copy is always in the home folder. When the drive is another file system,
-  it is a real copy. Keeping the copy on the game's drive, as the Mac's **Game files** choice does: not yet.
+- **On another drive** (not released). **Game files** in the installer's window says where the copy is: **In your home
+  folder**, or a folder you choose with **On another drive…**, in which it makes `RS Re-ARMed/`. **Install** or
+  **Refresh Game Files** then moves the copy there, with everything in it, and removes the old one. It works for
+  either game.
+  - The game then needs that drive connected. Without it, a start and the installer say where the files are.
+  - Mount the drive in the same place each time. If the files are gone for good, delete the link `game` in RS
+    Re-ARMed's folder (`learn-play/game` for Learn & Play) and install again.
+  - The drive needs a file system with links, such as ext4, btrfs, XFS or NTFS. exFAT and FAT are refused.
+  - From a terminal: `setup --game-files FOLDER` or `refresh --game-files FOLDER`, and `home` for the home folder. There
+    `game/` (or `learn-play/game/`) is made in FOLDER itself. `RS_GAME_COPY_DIR` does the same.
 - **Refresh** after new DLC or custom songs: **Refresh Game Files** in the installer, or `refresh`.
   - It has Steam fetch the DLC bought since. Steam must be open and signed in; otherwise it says so and goes on.
   - It copies new and changed files and removes what the sources no longer have. It touches nothing else.
@@ -1148,9 +1165,10 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
   Again** with **Game: Learn & Play** builds it again, with the game files kept.
 - When only the headers changed, that build compiles only the files the change reaches
   ([how](../DESIGN.md#installer-and-build)).
-- A build folder on another disk, given to `setup --learn-play` with `RS_BUILD_DIR`, is kept for later starts and
-  installs (`learn-play/build-dir`). With its disk not connected, both ask for it. If you no longer have the disk,
-  delete `learn-play/build-dir`. The next install then builds in RS Re-ARMed's own folder.
+- A build folder on another disk, chosen under **Build folder** (not released) or given to `setup --learn-play` with
+  `RS_BUILD_DIR`, is kept for later starts and installs (`learn-play/build-dir`). With its disk not
+  connected, both ask for it. If you no longer have the disk, choose another folder in the window, or delete
+  `learn-play/build-dir`. The next install then builds in RS Re-ARMed's own folder.
 - The build folder's path can't have a space in it. Where RS Re-ARMed's own folder has one, the setup says how to give
   the build another.
 
@@ -1173,6 +1191,7 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
    `steamapps/content/app_221680`, under the folder Steam's client runs in. The DLC downloads are beside it, a
    `depot_<number>` folder each, in `app_221680` or in an `app_<number>` folder of its own. Where the copy is clones
    of them (btrfs, XFS), deleting them frees nothing until the copy goes too.
+5. If the game files or the build are on another drive, delete `RS Re-ARMed` or `rs-rearmed-build` there too.
 
 ## Known issues
 
@@ -1204,9 +1223,8 @@ else to know. The work still to do on them is in the [plan](../PLAN.md#open-issu
 - **Setups not tried yet**: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on
   GNOME, two players with **Players** at 2, the mouse pointer with **Full resolution** on a real scaled desktop, the
   main menu's ENUMERATE, and the AppImage on a desktop without FUSE ([Open issues](PLAN.md#open-issues)).
-- **The game copy stays in the home folder.** The Mac edition's **Game files** choice can put its copy on the game's
-  drive. The Linux setup can't yet ([Next work](PLAN.md#next-work)). A home folder on another drive (`--home`,
-  `RS_NATIVE_HOME`) moves the copy with it.
+- **The game copy on another drive** (not released) needs a file system with links: not exFAT or FAT
+  ([Game files](#game-files)). It hasn't been tried on a real second drive yet.
 - **No renderer choice** in Adv Display Settings, and HDR in the place of COLOR, which belongs to the Mac's Metal
   renderer ([Renderer](#renderer)).
 - **No network, even to this PC.** The game, and any program it or a mod starts, can open only local sockets. So a

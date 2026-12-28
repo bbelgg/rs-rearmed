@@ -37,6 +37,7 @@ if GTK:
     import rs_gui
     import rs_mods
 import rs_cards  # noqa: E402
+import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
 import rs_mac  # noqa: E402
 import rs_settings  # noqa: E402
@@ -127,6 +128,82 @@ class Window(unittest.TestCase):
             return page.run_page()
         finally:
             page.destroy()
+
+    def test_the_build_folder_and_the_clean_up_are_for_a_game_built_here(self):
+        rows = (self.win.build_label, self.win.build_row, self.win.cleanup)
+        with mock.patch.object(rs_install, "MACHINE", "x86_64"):
+            for game, there in (("learnplay", True), ("mac", False), ("learnplay", True)):
+                self.choose(game)
+                self.assertEqual([w.get_visible() for w in rows], [there] * 3, game)
+                self.assertTrue(self.win.place_row.get_visible(), game)
+                self.assertEqual(self.win.install.get_label(), "Build & Install" if there else "Install")
+                self.assertEqual("--build-dir" in self.win.command("install"), there)
+        with mock.patch.object(rs_install, "MACHINE", "aarch64"):
+            self.choose("mac")
+            self.assertEqual([w.get_visible() for w in rows], [True] * 3)
+
+    def test_the_build_folder_as_the_setup_gets_it(self):
+        self.choose("learnplay")
+
+        def given():
+            argv = self.win.command("install")
+            return argv[argv.index("--build-dir") + 1]
+        self.assertEqual(self.win.build_dir.get_text(), rs_install.tilde(os.path.join(self.lp, "build")))
+        self.assertEqual(given(), "home")
+        self.win.build_dir.set_text("/mnt/disk")  # (a folder of the installer's own in it, as on the Mac)
+        self.assertEqual(given(), "/mnt/disk/rs-rearmed-build")
+        self.win.build_dir.set_text("/mnt/disk/rs-rearmed-build/")
+        self.assertEqual(given(), "/mnt/disk/rs-rearmed-build")
+        self.win.build_dir.set_text("")
+        self.assertEqual(given(), "home")
+        self.assertNotIn("--delete-build", self.win.command("install"))
+        self.win.cleanup.set_active(True)
+        self.assertIn("--delete-build", self.win.command("install"))
+        self.assertFalse({"--build-dir", "--delete-build"} & set(self.win.command("refresh")))
+        # the last setup's, one given with RS_BUILD_DIR too, stays as it is
+        os.makedirs(self.lp)
+        for name, text in (("build-dir", "/srv/build/win-x86\n"), ("build-deleted", "")):
+            with open(os.path.join(self.lp, name), "w") as f:
+                f.write(text)
+        self.win.load_places()
+        self.assertEqual((self.win.build_dir.get_text(), given()), ("/srv/build", "/srv/build"))
+        self.assertTrue(self.win.cleanup.get_active())
+
+    def test_a_build_folder_with_a_space_starts_nothing(self):
+        self.choose("learnplay")
+        self.win.build_dir.set_text("/mnt/My Disk")
+        with mock.patch.object(rs_gui, "alert") as alert, mock.patch.object(rs_gui.subprocess, "Popen") as run:
+            self.win.start("install")
+        run.assert_not_called()
+        self.assertEqual(alert.call_args[0][1], "Choose a folder without spaces")
+
+    def test_the_game_files_place(self):
+        for game, home, folder, given in (("mac", self.home, "/mnt/d/RS Re-ARMed", "/mnt/d/RS Re-ARMed"),
+                                          ("learnplay", self.lp, "/mnt/d/RS Re-ARMed/learn-play",
+                                           "/mnt/d/RS Re-ARMed")):
+            self.choose(game)
+            self.assertEqual(self.win.place.get_active_id(), "home")
+            self.assertNotIn("--game-files", self.win.command("refresh"))
+            with mock.patch.object(self.win, "choose_folder", return_value=None):
+                self.win.pick_place()  # (cancelled)
+            self.assertEqual(self.win.place.get_active_id(), "home")
+            with mock.patch.object(self.win, "choose_folder", return_value="/mnt/d"):
+                self.win.pick_place()
+            self.assertEqual(self.win.place.get_active_id(), folder)
+            for what in ("install", "refresh"):
+                argv = self.win.command(what)
+                self.assertEqual(argv[argv.index("--game-files") + 1], given)
+            # a copy that is there, its drive not connected
+            os.makedirs(home, exist_ok=True)
+            os.symlink(folder + "/game", os.path.join(home, "game"))
+            self.win.load_places()
+            self.assertEqual(self.win.place.get_active_id(), folder)
+            self.assertNotIn("--game-files", self.win.command("refresh"))
+            self.assertIn("Connect the drive", self.win.what_happens())
+            self.win.place.set_active_id("home")
+            argv = self.win.command("refresh")
+            self.assertEqual(argv[argv.index("--game-files") + 1], "home")
+            os.unlink(os.path.join(home, "game"))
 
     def test_the_button_is_there_for_either_game(self):
         for game in ("mac", "learnplay", "mac"):

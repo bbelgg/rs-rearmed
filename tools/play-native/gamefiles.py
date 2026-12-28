@@ -1134,19 +1134,8 @@ def _move_to_drive(dest, target, clone, device, free, progress):
                  "that drive connected." % (target, ", %s copied" % human(n) if n else " as clones", dest))
 
 
-def place(edition, source, dest, clone=None, device=_device, say=None, env=None, progress=None, free=free_bytes):
-    """Where the copy of SOURCE for DEST goes (see above): makes DEST a link to it and returns it, or returns
-    None (the copy is at DEST: one is there already, or the game is on DEST's volume, or no clones there)."""
-    clone = clone or clonefile
-    env = os.environ if env is None else env
-    say = say or (lambda m: None)
-    if progress is None:
-        progress = Progress()
-        progress.say = say
-    dest = os.path.abspath(dest)
-    override = env.get(COPY_DIR_ENV, "").strip()
-    choice = override.lower() if override.lower() in (CHOICE_HOME, CHOICE_DRIVE) else ""
-    src = os.path.realpath(source)
+def finish_move(dest):
+    """What a move that was stopped left beside DEST: finished, or taken away."""
     if os.path.isdir(dest + MOVED):  # a move to the drive stopped at its last step
         if os.path.lexists(dest):
             shutil.rmtree(dest + MOVED)
@@ -1160,6 +1149,22 @@ def place(edition, source, dest, clone=None, device=_device, say=None, env=None,
             info = os.path.join(dest, META, LINK_INFO)
             if os.path.exists(info):
                 os.unlink(info)
+
+
+def place(edition, source, dest, clone=None, device=_device, say=None, env=None, progress=None, free=free_bytes):
+    """Where the copy of SOURCE for DEST goes (see above): makes DEST a link to it and returns it, or returns
+    None (the copy is at DEST: one is there already, or the game is on DEST's volume, or no clones there)."""
+    clone = clone or clonefile
+    env = os.environ if env is None else env
+    say = say or (lambda m: None)
+    if progress is None:
+        progress = Progress()
+        progress.say = say
+    dest = os.path.abspath(dest)
+    override = env.get(COPY_DIR_ENV, "").strip()
+    choice = override.lower() if override.lower() in (CHOICE_HOME, CHOICE_DRIVE) else ""
+    src = os.path.realpath(source)
+    finish_move(dest)
     if os.path.islink(dest):
         if os.path.exists(dest):
             if choice == CHOICE_HOME:

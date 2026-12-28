@@ -533,7 +533,6 @@ To do before a release, and after it, with no promise of when:
     signed out, and then used once.
   - What to read there: whether a write into the Flatpak's pipe from outside its sandbox reaches its Steam; where its
     `download_depot` puts the depot; and whether its Steam signs the other one out.
-- **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs.** The game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user ([the Log](../LOG.md#log), 2026-11-29). On the Bazzite PC at 64 frames
   (2026-12-09), each of the ten (the mixer's twelve channels apiece) took 34 to 55 µs of a 1.3 ms cycle, and started 47

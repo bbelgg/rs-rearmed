@@ -46,6 +46,7 @@ import urllib.request
 import zipfile
 
 import lp_driver
+import rs_places
 
 NAME = "RS Re-ARMed Learn & Play"
 FOLDER = "learn-play"
@@ -58,6 +59,7 @@ BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD
 VULKAN = "libRSVulkan.so"  # the Vulkan renderer, only in a build that has it (make -C linux appdir VULKAN=1)
 LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", VULKAN, "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
 KEEPS = 500 << 20  # what stays after a build, measured with gcc on x86-64: image/ 147 MB, build/ 364 MB
+KEEPS_INSTALLED = 150 << 20  # with the build's files deleted (--delete-build)
 
 # The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, or arm64 Linux on
 # an arm64 PC, each checked by its SHA-256 and unpacked into a Python environment of the build's own: no pip, which a
@@ -111,8 +113,11 @@ def home_of(home):
 def build_dir(home, folder="win-x86"):
     """The build's folder: $RS_BUILD_DIR/FOLDER when it is set (win-x86, as on the Mac), else the folder an earlier setup
     was given that way (BUILD_DIR in HOME, the game's: a start from the menu and the window's Install Again have no
-    RS_BUILD_DIR, and a relink needs what the build kept), else build/ in HOME. A folder whose disk isn't there now
-    can't be used: HOME's then, and a setup or a relink says so first (build_dir_there, build_away)."""
+    RS_BUILD_DIR, and a relink needs what the build kept), else build/ in HOME, as with RS_BUILD_DIR=home. A folder
+    whose disk isn't there now can't be used: HOME's then, and a setup or a relink says so first (build_dir_there,
+    build_away)."""
+    if os.environ.get("RS_BUILD_DIR") == rs_places.HOME:
+        return os.path.join(home, "build")
     if os.environ.get("RS_BUILD_DIR"):
         return os.path.join(os.path.abspath(os.environ["RS_BUILD_DIR"]), folder)
     kept = kept_build_dir(home)
@@ -140,8 +145,9 @@ def build_dir_there(home):
 
 
 def build_away(home):
-    """The build's folder when it isn't there now, which a relink needs, else None."""
-    kept = None if os.environ.get("RS_BUILD_DIR") else kept_build_dir(home)
+    """The build's folder when it isn't there now, which a relink needs, else None. One a setup deleted is not away: the
+    relink says that the game is to be built again."""
+    kept = None if os.environ.get("RS_BUILD_DIR") or rs_places.build_deleted(home) else kept_build_dir(home)
     return kept if kept and not os.path.isdir(kept) else None
 
 
@@ -153,13 +159,13 @@ def build_path_check(work, what, home):
     if not any(ch.isspace() for ch in work):
         return
     said = "%s can't be built in a folder with a space in its path (%s). " % (what, work)
-    if os.environ.get("RS_BUILD_DIR"):
-        raise Failure(said + "Set RS_BUILD_DIR to a folder without spaces, then install again.", 2)
+    if os.environ.get("RS_BUILD_DIR") not in (None, "", rs_places.HOME):
+        raise Failure(said + "Choose another build folder (RS_BUILD_DIR in a terminal), then install again.", 2)
     folder = os.path.expanduser("~/rs-rearmed-build")
     if any(ch.isspace() for ch in folder):
         folder = "/folder/without/spaces"
-    raise Failure(said + "Give the build another folder: open the installer from a terminal with this line, then "
-                  "install again.\n\nRS_BUILD_DIR=%s %s" % (folder, rsi().installer_command(home)), 2)
+    raise Failure(said + "Choose another build folder in the installer's window, or open it from a terminal with this "
+                  "line, then install again.\n\nRS_BUILD_DIR=%s %s" % (folder, rsi().installer_command(home)), 2)
 
 
 CONNECT = ("This version of RS Re-ARMed needs the files the game was built with, and %s isn't there now. Connect its "
@@ -168,6 +174,7 @@ CONNECT = ("This version of RS Re-ARMed needs the files the game was built with,
 
 def keep_build_dir(home, build):
     """BUILD, the build's folder, recorded in HOME for the setups and starts after this one (build_dir)."""
+    rs_places.forget_deleted(home)
     path = os.path.join(home, BUILD_DIR)
     if build == os.path.join(home, "build"):
         if os.path.exists(path):
@@ -574,6 +581,12 @@ def build_time():
             "On a Raspberry Pi 5 the whole setup takes about 4 hours; a faster PC takes less.")
 
 
+def build_names(lpi):
+    """What the setup makes in the build's folder (rs_places.delete_build). Where nothing here can make the code image
+    again (no seed), an image stays."""
+    return ["lp", "dlls", "venv", "wheels"] + (["image"] if lpi.seed_file() else [])
+
+
 def setup(args, run_child=None):
     """setup --learn-play: learn-play.sh's steps, on Linux. The applications menu's entry is the caller's to write, as
     for the Mac game: the window's, where its box is on, or main's in a terminal."""
@@ -591,13 +604,17 @@ def setup(args, run_child=None):
     say = progress.say
     r.no_game(lp, "learn-play")
     own_ini, came_ini = inis(lp)
+    rs_places.before_setup(lp, getattr(args, "game_files", None))
     first = r.no_settings_yet(lp, installed(lp), own_ini)
     host = host_dir()
     lp_driver.choose_crt(host)  # (what the build takes of Microsoft's: lp_build.translated)
+    delete = getattr(args, "delete_build", False)
+    before = rs_places.choose_build(lp, getattr(args, "build_dir", None))
     build_dir_there(lp)
     build = build_dir(lp)
     work = os.path.join(build, "lp")
     build_path_check(work, "Learn & Play", home)
+    rs_places.can_make(build)
     img = os.path.join(build, "image", "Rocksmith2014.exe")
     made = os.path.isfile(img) and not lpi.image_problem(cfg, img)
     if not made and not lpi.seed_file():  # (said before Steam is asked for the game, not after its download)
@@ -607,7 +624,7 @@ def setup(args, run_child=None):
     say("RS Re-ARMed for the Windows game (Learn & Play).")
     say("On this PC the setup builds Learn & Play from the game's own code. %s The build needs about %s "
         "free, and keeps about %s." % (build_time(), lpi.human(cfg["build_disk_bytes"]),
-                                       lpi.human(KEEPS)))
+                                       lpi.human(KEEPS_INSTALLED if delete else KEEPS)))
     given = getattr(args, "steam", None)
     steam, why = r.steam_choice(given, r.recorded_steam(lp))
     for line in r.describe_steams(steam, why):
@@ -632,6 +649,7 @@ def setup(args, run_child=None):
     except lpi.Failure as e:
         raise Failure(str(e), e.code or 1)
     # 2. Microsoft's DLLs, where the build takes any
+    rs_places.claim_build(lp, build)
     dlls = os.path.join(build, "dlls")
     redist = lpi.Redist(cfg, dlls, steam, progress=lpi.Progress(lines))
     if redist.dlls:
@@ -679,6 +697,7 @@ def setup(args, run_child=None):
     say("== Installing")
     version = r.version()
     install(lp, work, host, game, version)
+    rs_places.after_build(lp, build, before, build_names(lpi), delete, say)
     if first:
         r.light_picture(lp, came_ini, own_ini, "[Renderer.Win32]", say)
     say("Learn & Play is set up in %s. Custom songs go in %s, as PC archives (*_p.psarc)."
@@ -698,10 +717,12 @@ def refresh(args):
     lines = args.progress_lines
     progress = gamefiles.Progress(lines)
     dest = os.path.join(lp, "game")
+    rs_places.before_setup(lp, getattr(args, "game_files", None))
     if not os.path.isdir(os.path.join(dest, gamefiles.META)):
         raise Failure("There is no copy of Learn & Play's files in %s yet: install it first (setup --learn-play)."
                       % lp, 3)
     r.no_game(lp, "learn-play")
+    rs_places.move(lp, "learn-play", progress)
     info = gamefiles.read_json(os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)) or {}
     steam = info.get("steam")
     if steam and not args.no_dlc and os.environ.get("RS_DLC_FETCH", "1") != "0":
@@ -743,6 +764,7 @@ def run(args, execve=os.execve, run_child=None):
     r.processor_check()
     home = r.home_folder(args.home)
     lp = home_of(home)
+    rs_places.check(lp)
     if not installed(lp):
         raise Failure("RS Re-ARMed Learn & Play is not set up in %s yet: open the installer%s and click Install "
                       "(or run setup --learn-play)."

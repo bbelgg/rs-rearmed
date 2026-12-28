@@ -249,8 +249,10 @@ AppImage without the part, which offers Learn & Play alone.
   1.24.0 the game's own Bink library is a stage of the build, after the game's compile. `RS_BUILD_BINK=1`, set for the
   setup, still builds it in ([Video](#video-bink)).
 - **The build folder** is `<home>/build/mac`, or `$RS_BUILD_DIR/mac-arm64/mac`. One given with `RS_BUILD_DIR` is
-  recorded in `<home>/build-dir`, so starts from the menu and the window's Install Again use it too. (Learn & Play's is
-  in `learn-play/build-dir`, by the same code.) Where its disk isn't connected, the setup and the relink ask for it.
+  recorded in `<home>/build-dir`, so starts from the menu and the window's Install Again use it too. (Learn & Play's
+  is in `learn-play/build-dir`, by the same code.) Where its disk isn't connected, the setup and the relink ask for
+  it. The window's **Build folder** and **Delete build files after install** are both games'
+  ([DESIGN.md](DESIGN.md#installer-and-build)).
 - **Installed** into `<home>/image/`, beside the image: the program, the AppImage's libraries it loads, and `.linked`
   (the SHA-256 of `mac-host.o` and of each library, and the version).
 - **At each start** the program is linked again when `mac-host.o` changed, with its lines in `logs/relink.log`. Only the

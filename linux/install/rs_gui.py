@@ -33,9 +33,11 @@ import rs_dropdown  # noqa: E402
 import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
 import rs_mods  # noqa: E402
+import rs_places  # noqa: E402
 import rs_settings  # noqa: E402
 
 TITLE = "RS Re-ARMed Installer"
+PICK = "pick"  # the Game files list's entry that asks for a folder
 LISTS = ("choice", "outputs", "cards")  # an option's kinds that are a list to choose from (rs_settings.py)
 # The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py),
 # each in its own folder of the home and with its own entry in the applications menu.
@@ -766,7 +768,9 @@ class Installer(Gtk.Window):
             # this build lacks for it)
         for value, title in games:
             self.game.append(value, title)
-        lp_only = (rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.files_set_up(self.home)) or \
+        lp_home = rs_lp.home_of(self.home)
+        lp_there = rs_lp.installed(lp_home) or self.copy_missing(lp_home)
+        lp_only = (lp_there and not rs_install.files_set_up(self.home)) or \
             not rs_install.mac_game_here(self.home)  # (files_set_up: on arm64, a Mac game setup begun is chosen)
         self.game.set_active_id("learnplay" if lp_only else "mac")
         self.game.connect("changed", lambda w: self.game_changed())
@@ -790,6 +794,21 @@ class Installer(Gtk.Window):
         self.browse.connect("clicked", self.browse_game)
         line.pack_start(self.browse, False, False, 0)
         box.pack_start(line, False, False, 0)
+
+        # The Mac's Build folder: for a game that is built on this PC
+        self.build_label = styled(label("Build folder:"), "rs-row-label")
+        self.build_label.set_margin_top(4)
+        box.pack_start(self.build_label, False, False, 0)
+        self.build_row = Gtk.Box(spacing=8)
+        self.build_dir = Gtk.Entry()
+        self.build_dir.set_tooltip_text("Where the installer builds the game. Another folder, on any drive, gets "
+                                        "the build at the next Install, and the build files in the one before are "
+                                        "deleted. It can't have a space in its path.")
+        self.build_row.pack_start(self.build_dir, True, True, 0)
+        self.build_browse = Gtk.Button(label="Browse…")
+        self.build_browse.connect("clicked", self.browse_build)
+        self.build_row.pack_start(self.build_browse, False, False, 0)
+        box.pack_start(self.build_row, False, False, 0)
 
         # The Mac's Renderer row: its label, the choice, a short hint, and the settings' button at the right. Under it
         # the graphics card's. A row there is nothing to choose in is not shown (load_choices); without the
@@ -815,6 +834,14 @@ class Installer(Gtk.Window):
                 line.pack_start(row, True, True, 0)
             else:
                 box.pack_start(row, False, False, 0)
+        # The Mac's Game files: where RS Re-ARMed's own copy is
+        self.place = rs_dropdown.Dropdown()
+        self.place.connect("changed", self.place_changed)
+        self.place.set_tooltip_text("RS Re-ARMed plays from its own copy of the game. On another drive it needs that "
+                                    "drive connected. Install or Refresh Game Files moves a copy that is in the other place.")
+        self.place_row = self.option_line("Game files:", self.place, "Where RS Re-ARMed's copy of the game goes", names)
+        box.pack_start(self.place_row, False, False, 0)
+        self.place_row.show()
         self.load_choices()
         # (a game that went back to OpenGL by itself wrote that while the window was open)
         self.connect("focus-in-event", lambda *_: self.load_choices(changed_only=True) or False)
@@ -837,6 +864,15 @@ class Installer(Gtk.Window):
         self.menu = Gtk.CheckButton(label="Add the game to the applications menu")
         self.menu.set_active(True)
         box.pack_start(self.menu, False, False, 0)
+        self.cleanup = Gtk.CheckButton()
+        self.cleanup.set_tooltip_text("Deletes only what the installer made in the build folder. A new version of RS "
+                                      "Re-ARMed then has to build the game again, which takes as long as the first "
+                                      "time. With the files kept that is mostly a matter of seconds.")
+        box.pack_start(self.cleanup, False, False, 0)
+        for w in (self.build_label, self.build_row, self.cleanup):
+            w.show_all()
+            w.set_no_show_all(True)
+        self.load_places()
 
         self.bar = styled(Gtk.ProgressBar(), "rs-bar")
         self.bar.set_margin_top(14)
@@ -1189,12 +1225,92 @@ class Installer(Gtk.Window):
     def folder_text(self):
         return "%s game folder (leave empty to download it with Steam):" % ("Windows" if self.learn_play() else "Mac")
 
+    # --- the build's folder and the game files' place, the chosen game's
+
+    @staticmethod
+    def copy_missing(home):
+        return rs_places.missing_copy(os.path.join(home, "game"))
+
+    def built_here(self):
+        return self.learn_play() or not rs_install.runs_as_is()
+
+    def build_now(self):
+        """The build's folder as the last setup had it: HOME/build, or the folder that was chosen."""
+        home = self.edition_home()
+        if os.environ.get("RS_BUILD_DIR") not in (None, "", rs_places.HOME):
+            return rs_places.full(os.environ["RS_BUILD_DIR"])
+        kept = rs_lp.kept_build_dir(home)
+        return os.path.dirname(kept) if kept else os.path.join(home, "build")
+
+    def build_choice(self):
+        """The folder in the field, as --build-dir has it: another one than the last setup's gets a folder of the
+        installer's own in it, as on the Mac, so that the build never lands among other files."""
+        text = self.build_dir.get_text().strip()
+        default = os.path.join(self.edition_home(), "build")
+        if not text or rs_places.full(text) == default:
+            return rs_places.HOME
+        folder = rs_places.full(text)
+        return folder if folder == self.build_now() else rs_places.own_folder(folder, rs_places.BUILD_FOLDER)
+
+    def load_places(self):
+        """What the chosen game's folder says of both, and whether its last setup deleted the build's files."""
+        home, there = self.edition_home(), self.built_here()
+        for w in (self.build_label, self.build_row, self.cleanup):
+            w.set_visible(there)
+        self.build_dir.set_text(rs_install.tilde(self.build_now()))
+        self.cleanup.set_active(rs_places.build_deleted(home))
+        self.cleanup.set_label("Delete build files after install (saves about %s)" %
+                               ("0.5 GB" if self.learn_play() else "0.3 GB"))
+        self.fill_places(rs_places.place_now(home))
+
+    def fill_places(self, chosen):
+        self.loading = True
+        self.place.remove_all()
+        self.place.append(rs_places.HOME, "In your home folder")
+        for folder in dict.fromkeys((rs_places.place_now(self.edition_home()), chosen)):
+            if folder != rs_places.HOME:
+                self.place.append(folder, rs_install.tilde(folder))
+        self.place.append(PICK, "On another drive…")
+        self.place.set_active_id(chosen)
+        self.place_chosen = chosen
+        self.loading = False
+
+    def place_changed(self, _):
+        chosen = self.place.get_active_id()
+        if self.loading or chosen is None:
+            return
+        if chosen == PICK:
+            GLib.idle_add(lambda: self.pick_place() and False)  # (once the list has closed)
+            return
+        self.place_chosen = chosen
+
+    def pick_place(self):
+        folder = self.choose_folder("The folder for RS Re-ARMed's copy of the game")
+        if folder:
+            folder = rs_places.own_folder(folder, "RS Re-ARMed")
+            if self.learn_play():
+                folder = os.path.join(folder, rs_lp.FOLDER)
+        self.fill_places(folder or self.place_chosen)
+
+    def browse_build(self, _):
+        folder = self.choose_folder("The folder to build the game in")
+        if folder:
+            self.build_dir.set_text(rs_install.tilde(rs_places.own_folder(folder, rs_places.BUILD_FOLDER)))
+
+    def choose_folder(self, title):
+        d = Gtk.FileChooserDialog(title=title, transient_for=self, action=Gtk.FileChooserAction.SELECT_FOLDER)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
+        folder = d.get_filename() if d.run() == Gtk.ResponseType.OK else None
+        d.destroy()
+        return folder
+
     def game_changed(self):
         self.folder.set_text(self.folder_text())
         self.folders[self.shown_game] = self.game_dir.get_text()
         self.shown_game = self.game.get_active_id()
         self.game_dir.set_text(self.folders[self.shown_game])
         self.load_choices()
+        self.load_places()
         if self.child is None:  # (how the other game's run ended is not this one's)
             self.hide_guide()
             self.bar.set_fraction(0.0)
@@ -1217,13 +1333,16 @@ class Installer(Gtk.Window):
         return rs_lp.installed(self.edition_home()) if self.learn_play() else rs_install.set_up(self.home)
 
     def what_happens(self):
+        missing = self.copy_missing(self.edition_home())
+        if missing:
+            return missing[1] + "\n"
         if self.learn_play():
             if self.is_set_up():
                 return ("Learn & Play is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought "
                         "since, and checks the copy of the game's files. Custom songs go in %s, as PC archives "
                         "(*_p.psarc).\n" % (self.edition_home(), os.path.join(self.edition_home(), "game", "dlc")))
-            return ("Click Install. Steam downloads the Windows game (5.5 GB), then the installer builds it for this PC. "
-                    "%s The build needs about 2 GB free. The installer tells you, in a box above this "
+            return ("Click Build & Install. Steam downloads the Windows game (5.5 GB), then the installer builds it for this "
+                    "PC. %s The build needs about 2 GB free. The installer tells you, in a box above this "
                     "text, whenever it needs you.\n\nWhat you need: Steam on this computer, signed in with the account "
                     "that owns Rocksmith 2014 Learn & Play, an internet connection, and clang or gcc from your "
                     "distribution's packages.\n%s"
@@ -1250,7 +1369,7 @@ class Installer(Gtk.Window):
             took = " %s It needs about %s free." % (rs_mac.build_time(cfg), rs_mac.human(cfg["build_disk_bytes"]))
         except Exception:  # noqa: BLE001  (the figures not at hand: the text without them)
             took = ""
-        return ("Click Install. Steam downloads the Mac game if needed (6.4 GB), then the installer copies its "
+        return ("Click Build & Install. Steam downloads the Mac game if needed (6.4 GB), then the installer copies its "
                 "files and builds the game for this PC.%s It tells you, in a box above this text, whenever it needs "
                 "you.\n\n"
                 "What you need: Steam on this computer, signed in with the account that owns Rocksmith 2014 Edition - "
@@ -1260,13 +1379,14 @@ class Installer(Gtk.Window):
     def update_buttons(self):
         running = self.child is not None or self.updating
         there = self.is_set_up()
-        for w in (self.game, self.game_dir, self.browse, self.menu, *self.choices.values()):
+        for w in (self.game, self.game_dir, self.browse, self.menu, self.build_dir, self.build_browse,
+                  self.place, self.cleanup, *self.choices.values()):
             w.set_sensitive(not running)
         self.update_dlc()
         self.settings.set_sensitive(not running)
         self.mods.set_sensitive(not running)
         self.install.set_sensitive(not running)
-        self.install.set_label("Install Again" if there else "Install")
+        self.install.set_label("Install Again" if there else "Build & Install" if self.built_here() else "Install")
         self.refresh.set_visible(there)
         self.refresh.set_sensitive(there and not running)
         self.play.set_visible(there)
@@ -1387,6 +1507,13 @@ class Installer(Gtk.Window):
             argv += ["--game", os.path.expanduser(self.game_dir.get_text().strip())]
         if not self.dlc.get_active():
             argv += ["--no-dlc"]
+        if self.place_chosen != rs_places.place_now(self.edition_home()):
+            argv += ["--game-files", self.place_chosen if self.place_chosen == rs_places.HOME or not self.learn_play()
+                     else os.path.dirname(self.place_chosen)]
+        if what == "install" and self.built_here():
+            argv += ["--build-dir", self.build_choice()]
+            if self.cleanup.get_active():
+                argv += ["--delete-build"]
         return argv
 
     def start(self, what):
@@ -1397,6 +1524,12 @@ class Installer(Gtk.Window):
         except rs_install.Failure as e:
             alert(self, str(e), "", Gtk.MessageType.INFO)
             return
+        if what == "install" and self.built_here():
+            build = self.build_choice()
+            if build != rs_places.HOME and any(c.isspace() for c in build):
+                alert(self, "Choose a folder without spaces", "The build doesn't work in a folder with a space in its "
+                      "path: %s" % build)
+                return
         self.what, self.stopped = what, False
         self.hide_guide()
         self.log_file = rs_install.installer_log(self.edition_home(), what)  # (the one before: previous-installer.log)
@@ -1488,6 +1621,7 @@ class Installer(Gtk.Window):
                             said or "See the log.", "Try Again", "Show Log File")
             self.result_action = again
         else:
+            self.load_places()
             self.bar.set_fraction(1.0)
             note = ""
             if self.what == "install" and self.menu.get_active():
@@ -1538,12 +1672,9 @@ class Installer(Gtk.Window):
         page.destroy()
 
     def browse_game(self, _):
-        d = Gtk.FileChooserDialog(title="The %s game's folder" % ("Windows" if self.learn_play() else "Mac"),
-                                  transient_for=self, action=Gtk.FileChooserAction.SELECT_FOLDER)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
-        if d.run() == Gtk.ResponseType.OK:
-            self.game_dir.set_text(d.get_filename() or "")
-        d.destroy()
+        folder = self.choose_folder("The %s game's folder" % ("Windows" if self.learn_play() else "Mac"))
+        if folder:
+            self.game_dir.set_text(folder)
 
     def open_uri(self, uri):
         try:

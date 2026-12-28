@@ -218,8 +218,7 @@ flowchart TB
 | Kind | How many | What runs |
 |---|---|---|
 | Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, JSON 14, the strings 2, the archives 3, libpng 26, libjpeg 10, Lua 106, the busiest functions 112, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 189 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
-| Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
+| Hook point | 223 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Edit | 161 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 | Mid point | 191, written where hooked, 42 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 

@@ -904,8 +904,10 @@ these switches, Vorbis's and Kiss FFT's do nothing but say so ([ARM64.md](ARM64.
 Learn & Play has the same zlib, libpng and libjpeg-turbo, but not the same Lua
 ([its design](../windows/DESIGN.md#libraries)).
 
-The Mac app's other rewrites (`efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in
-the place of native code on x86-64, so they aren't applied there. On arm64 they are, in the place of translated code.
+The check of a song's signature (`crypto`'s DSA) is the Mac app's rewrite too (on x86-64 not released). The key
+unpacker there is the game's own, and so are the functions of the Mac app's `efd` and `dsp`. On arm64 all of them are
+native, in the place of translated code. `RS_NATIVE_CRYPTO=0` leaves the game's own AES and signature check running on
+x86-64, and `=check` compares the signature's.
 
 **The game's strings counted** (not released; the `text` override module, `utf8_text.h`). The game keeps its strings in
 UTF-8, and counts through the whole of one each time it asks for its length, or for one of its characters. When it takes
@@ -1535,10 +1537,10 @@ The fixes are the Mac app's, one source. Every file of `tools/ws7/recomp/overrid
 How they get into the game:
 
 - The thirteen functions of `tools/targets/names/overrides/mods.list` are overrides, jumps at their entries. One is
-  special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
-  through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`). The Mac calls its native
-  verifier there.
-- The rest are hooks on the 221 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
+  special: the `.sng` signature check's replacement makes the check itself for every caller but the song loader, by the
+  native verifier, as on the Mac. `RS_NATIVE_CRYPTO=0` or `check` runs the game's own through the function's moved first
+  instructions (`rs_crypto_dsa_verify` in `patch.c`).
+- The rest are hooks on the 189 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
   `mids.map`, written as [Runtime](#runtime) has it.
 
 What differs from the Mac:

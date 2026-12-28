@@ -1561,6 +1561,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_NATIVE_JSON=0`, `=check` | the game's JSON read by its own code, or by both and compared: what differs is logged and counted (`native JSON: ... different`), with counts after each save of the profile. In `check` the pauses are longer than either way's. Learn & Play's is `LP_NATIVE_JSON` |
+| `RS_NATIVE_CRYPTO=0`, `=check` | on x86-64, the Mac game's AES and its check of a song's signature by its own code; `check` makes the signature's check twice and logs whether the answers agree |
 | `RS_NATIVE_SCENE=0`, `=check` | on arm64, the Mac game's walks through its scene by its own code, translated, or by both and compared: what differs is logged and counted (`... calls compared, ... different`; [Design](DESIGN.md#libraries)) |
 | `RS_NATIVE_DRAWING=0`, `=check` | the same for its drawing; `check` compares the stages' textures and states alone |
 | `RS_NATIVE_EFFECTS=0`, `=check` | the same for the sound engine's effects |

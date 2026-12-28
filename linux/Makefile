@@ -114,8 +114,9 @@ $(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list Makefile
 # functions go to zlib-ng (zlib/build-zlib-ng.sh: its SIMD, chosen as it runs; static, its names rs_z_*), all eight
 # of them, as on the Mac; of the crypto, the AES that the processor's instructions do (shims/game/src/crypto_aes.c:
 # AES-NI, and Armv8's on arm64), the single blocks and the CTR and CFB decryption of the songs' files and the archives'
-# tables. The DSA check and the key unpacker are the game's own on x86-64: native already, with nothing faster to put
-# in their place (on arm64 they are the module's too, as on the Mac: mac/mac.mk).
+# tables. RS_NATIVE_CRYPTO=0 leaves the game's own, and `check` compares the DSA check's answer. The DSA check is the
+# module's too, by the fixes' sng_verify (src/patch.c); the key unpacker is the game's own on x86-64 (on arm64 the
+# module's, as on the Mac: mac/mac.mk).
 ZLIBNG = $(OUT)/zlib-ng
 $(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
 	CC="$(CC)" zlib/build-zlib-ng.sh $(ZLIBNG)
@@ -158,8 +159,8 @@ $(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLI
 	@mkdir -p $(OUT)/native
 	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
 # (The DSA check's adapter under another name, as the Mac's fixes build has it: its address is the fixes' sng_verify,
-# which on x86-64 runs the game's own check, src/direct.c, and nothing calls this one; on arm64, as on the Mac, the
-# fixes' sng_verify calls it by that name, rs_crypto_dsa_verify: mac/mac.mk.)
+# which on arm64, as on the Mac, calls it by the name rs_crypto_dsa_verify, mac/mac.mk; on x86-64 that is
+# src/patch.c's, which calls this one, or with RS_NATIVE_CRYPTO=0 the game's own check.)
 $(OUT)/native/crypto.o: $(OVERRIDES)/gen/crypto.c $(GAME)/include/rs_crypto.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -DRC_FN_rsg_cryptopp_dsa_sha1_verify=$(if $(filter x86_64,$(ARCH)),rsl_crypto_dsa_rewrite,rs_crypto_dsa_verify) \

@@ -22,6 +22,7 @@
 #include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <ucontext.h>
@@ -925,7 +926,28 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 // The fixes module's own table of the functions it replaces (overrides/mods/mods.c).
 extern const ov_entry ov_mods_entries[];
 extern const int OV_MODS_COUNT;
-extern void (*rsl_sng_verify_original)(rc_ctx *);  // direct.c
+
+// The .sng signature check for the fixes' override of it (overrides/mods/mods.c: sng_verify), which lets an unsigned
+// custom song through for the song loader alone and runs the check itself for every other caller. As on the Mac that is
+// the crypto module's native verifier (shims/game/src/crypto_dsa.c). RS_NATIVE_CRYPTO=0 is the game's own function, run
+// from the context through its moved first instructions; check runs both, and answers with the game's.
+static void (*sng_verify_original)(rc_ctx *);
+void rsl_crypto_dsa_rewrite(rc_ctx *c);
+void rs_crypto_dsa_verify(rc_ctx *c) {
+  static const char *said;
+  if (!said) said = getenv("RS_NATIVE_CRYPTO") ? getenv("RS_NATIVE_CRYPTO") : "";
+  if (!strcmp(said, "0")) {
+    sng_verify_original(c);
+    return;
+  }
+  rc_ctx both = *c;
+  rsl_crypto_dsa_rewrite(c);
+  if (strcmp(said, "check")) return;
+  sng_verify_original(&both);
+  fprintf(stderr, "[rs-rearmed] a signature checked by the game's own code too: %s\n",
+          (uint8_t)both.r[0] == (uint8_t)c->r[0] ? "the same" : "a difference");
+  *c = both;
+}
 
 // rc_hook.c's table of the hook points, by index: every name of tools/targets/names/hooks.list.
 const uint64_t rc_hook_points[] = {
@@ -970,7 +992,6 @@ int rsl_install_overrides(void) {
 #include "overrides_online.inc"
 #include "overrides_audio.inc"
 #include "overrides_zlib.inc"
-#include "overrides_crypto.inc"
   };
   static const struct {
     const char *off, *what;
@@ -978,8 +999,11 @@ int rsl_install_overrides(void) {
       uint64_t address;
       void (*native)(rc_ctx *);
       const char *name;
-    } f[4];
+    } f[5];
   } switched[] = {  // each with a switch whose 0 leaves the game's own
+      {"RS_NATIVE_CRYPTO", "the AES", {
+#include "overrides_crypto.inc"
+      }},
       {"RS_NATIVE_VORBIS", "the sound engine's Vorbis decoder", {
 #include "overrides_vorbis.inc"
       }},
@@ -1011,7 +1035,7 @@ int rsl_install_overrides(void) {
     if (!strcmp(e->name, "sng_verify")) {  // its override runs the function itself for most callers (direct.c)
       void (*original)(rc_ctx *) = own_function(e->vmaddr, e->name);
       if (!original) continue;  // not replaced: the game checks every signature, as without the fixes
-      rsl_sng_verify_original = original;
+      sng_verify_original = original;
     }
     if (rsl_override(e->vmaddr, e->fn, e->name)) return -1;
     n++;

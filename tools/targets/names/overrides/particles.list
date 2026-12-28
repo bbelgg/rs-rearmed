@@ -1,0 +1,14 @@
+# Override module `particles`: from an emitter to the corners of its small pictures, the sprites, and a group of steps
+# (overrides/src/particles_glue.c), the counterpart of the lines of win32.list for win32_glue.c; bytes_compared is the C
+# library's memcmp in the Mac game. On Linux so far. The game's own beside each, for RS_NATIVE_GLUE=0 and =check, and
+# for what the native one leaves to it.
+sprite_corners wrap
+sprites_job wrap
+sprites_step wrap
+sprites_moved_step wrap
+particles_step wrap
+emitter_step wrap
+emitters_step wrap
+particles_drawn wrap
+effect_tracks wrap
+steps_taken wrap

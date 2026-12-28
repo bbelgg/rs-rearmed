@@ -311,6 +311,16 @@ highway_mesh_ref	0x100413ea0	6	yes
 named_let_go	0x100ed19c0	6	yes	
 beam_step	0x1005133a0	6	yes	
 line_drawn	0x1003a5b00	6	yes	
+sprite_corners	0x1000baf90	6	yes	
+sprites_job	0x1000bb500	6	yes	
+sprites_step	0x1000b4b20	6	yes	
+sprites_moved_step	0x1000b5660	6	yes	
+particles_step	0x100a40070	6	yes	
+emitter_step	0x100a3d820	6	yes	
+emitters_step	0x100a40660	6	yes	
+particles_drawn	0x100a59fb0	6	yes	
+effect_tracks	0x100a4cba0	6	yes	
+steps_taken	0x1004092d0	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	
 seven_cbget	0x1006eac80	6	yes	

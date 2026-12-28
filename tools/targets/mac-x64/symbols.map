@@ -1956,36 +1956,40 @@ texture_filters            unsupported  not looked for: the native drawing is Le
 texture_renderer           unsupported  not looked for: the native drawing is Learn & Play's
 shadow_makers              unsupported  not looked for: the native drawing is Learn & Play's
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
-sprite_corners             unsupported  not looked for: the native particles are Learn & Play's
-particles_step             unsupported  not looked for: the native particles are Learn & Play's
-particle_moved             unsupported  not looked for: the native particles are Learn & Play's
-particle_shaped            unsupported  not looked for: the native particles are Learn & Play's
-particle_chance            unsupported  not looked for: the native particles are Learn & Play's
-particle_line              unsupported  not looked for: the native particles are Learn & Play's
-whole_by_sse               unsupported  not looked for: the native particles are Learn & Play's
-emitter_step               unsupported  not looked for: the native particles are Learn & Play's
-emitter_shaped             unsupported  not looked for: the native particles are Learn & Play's
-emitter_faded              unsupported  not looked for: the native particles are Learn & Play's
-particles_weight           unsupported  not looked for: the native particles are Learn & Play's
-emitters_fade              unsupported  not looked for: the native particles are Learn & Play's
-sprites_job                unsupported  not looked for: the native particles are Learn & Play's
-emitters_step              unsupported  not looked for: the native particles are Learn & Play's
-emitter_begun              unsupported  not looked for: the native particles are Learn & Play's
-bytes_compared             unsupported  not looked for: the native particles are Learn & Play's
-steps_taken                unsupported  not looked for: the native particles are Learn & Play's
-particles_drawn            unsupported  not looked for: the native particles are Learn & Play's
-sprites_step               unsupported  not looked for: the native particles are Learn & Play's
-sprites_moved_step         unsupported  not looked for: the native particles are Learn & Play's
-effect_tracks              unsupported  not looked for: the native particles are Learn & Play's
-emitter_track              unsupported  not looked for: the native particles are Learn & Play's
-effect_track               unsupported  not looked for: the native particles are Learn & Play's
-drawer_grows               unsupported  not looked for: the native particles are Learn & Play's
-drawer_turns               unsupported  not looked for: the native particles are Learn & Play's
-root_table                 unsupported  not looked for: the native particles are Learn & Play's
-half_turn                  unsupported  not looked for: the native particles are Learn & Play's
-import_rand                unsupported  not looked for: the native particles are Learn & Play's
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
+sprite_corners             0x1000baf90  sysv  void(void *sprite, float *corners, float *first, float *second, float *strengths, float *ones, float _Complex turn, float _Complex more, int32_t size, const float *cells, const float *others)  # the turn: two floats each in xmm0 and xmm1; 0x1000bb500 calls it for each sprite
+particles_step             0x100a40070  sysv  void(void *list, int32_t first, int32_t count)
+particle_moved             0x100a3e8b0  sysv  void(void *particle, float time)  # 0x100a40070 calls it
+particle_shaped            0x100a3f6b0  sysv  void(void *particle, void *emitter, float time)  # 0x100a40070 calls it
+particle_chance            0x1018a6080  data  uint32_t
+particle_line              0x1018a6020  data  uint32_t  # 0x100a440a0 reads it
+whole_by_sse               unsupported  the Mac's compiler makes a number whole with SSE itself
+emitter_step               0x100a3d820  sysv  void(void *emitter, float time)  # emitters_step calls it for each emitter
+emitter_shaped             0x100a3e190  sysv  void(void *emitter, float time)  # 0x100a3d820 calls it
+emitter_faded              unsupported  in line in emitter_step
+emitter_fades_from         0x1018a6070  data  float
+emitter_fades_to           0x1018a6074  data  float
+emitter_fades_with         0x1018a6078  data  float  # times the distance's square
+emitter_fades_by           0x1018a606c  data  float
+particles_weight           0x1018a6060  data  float[3]
+emitters_fade              0x1018a607c  data  uint32_t
+sprites_job                0x1000bb500  sysv  void(void *self, void *job)  # slot 2 of 0x1017f3bc8
+emitters_step              0x100a40660  sysv  void(void *list, float time)
+emitter_begun              0x100a497e0  sysv  void(void *emitter)  # 0x100a40660 calls it twice
+bytes_compared             unsupported  the C library's memcmp there
+steps_taken                0x1004092d0  sysv  int(void *group)  # slot 2 of 0x101800328
+particles_drawn            0x100a59fb0  sysv  void(void *drawer, void *emitter, float *places, float *in_sheet, float *colours)
+sprites_step               0x1000b4b20  sysv  void(void *sprites, float time)
+sprites_moved_step         0x1000b5660  sysv  void(void *records, float time)
+effect_tracks              0x100a4cba0  sysv  void(void *effect, float time)  # calls itself for the effects in it
+emitter_track              0x100a442a0  sysv  void(void *track, float time)  # 0x100a4cba0 calls it
+effect_track               0x100a440b0  sysv  void(void *track, float time)  # 0x100a4cba0 calls it
+drawer_grows               0x100a63100  sysv  void(void *drawer, const float point[3])  # slot 5 of 0x1018244d0
+drawer_turns               0x100a631f0  sysv  int(void *drawer, const float *wide, const float *high, const float *axis)  # slot 8 of the same
+root_table                 0x10193e6f8  data  uint32_t *  # efd_sqrt_table
+half_turn                  unsupported  a number of particles_drawn's own: pi / 180 as a float
+import_rand                0x1017ea8a0  data  void *  # the import of rand
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_constant_set            0x1010fe770  sysv  bool(void *program, void *constant, const void *value, uint32_t kind)  # a constant of a Cg program set: 1 four floats, 3 and 4 a matrix; its handle is looked up once (0x1010ff9c0)
 draw_states_set              0x10110c540  sysv  void(void *renderer, void *states)  # a mesh's blending 0x1010fdfb0, dithering 0x101102d60, stencil 0x1011298f0, wireframe 0x10112e2b0 and depth 0x10112e410, each called here alone

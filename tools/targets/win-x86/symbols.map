@@ -1999,7 +1999,7 @@ texture_filters            0x01edb680  data      uint32_t [][3]  # 0x17706d9
 texture_renderer           0x01ee1e64  data      void **  # 0x1770874
 shadow_makers              0x01ee1b14  data      void **  # 0x1571310
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
 sprite_corners             0x01387950  custom    void *(void *sprite [edx], float *first [edi], float *second [ecx], float *corners, float *strengths, float *ones, int size, const float *cells, const float *others, const float turn[4])  # 0x1387ff0 calls it for each sprite
 particles_step             0x017f8f30  cdecl     void(void *list, unsigned first, int count)  # 0x17ea370, and 0x17fa6a0 in a thread of its own
 particle_moved             0x017f3600  cdecl     void(void *particle, float time)  # 0x17f9314
@@ -2010,6 +2010,10 @@ whole_by_sse               0x01f0f9c0  data      uint32_t  # 0x1adba40
 emitter_step               0x017f8240  cdecl     void(void *emitter, float time)  # 0x17f93d0 and 0x17ebff0 call it for each emitter
 emitter_shaped             0x017f5520  cdecl     void(void *emitter, float time)  # 0x17f8372
 emitter_faded              0x017f3470  cdecl     void(void *emitter)  # 0x17f8316
+emitter_fades_from         unsupported  emitter_faded's own
+emitter_fades_to           unsupported  emitter_faded's own
+emitter_fades_with         unsupported  emitter_faded's own
+emitter_fades_by           unsupported  emitter_faded's own
 particles_weight           0x01dc4000  data      float[3]  # 0x17f8283
 emitters_fade              0x01dc401c  data      uint32_t  # 0x17f8309
 sprites_job                0x01387ff0  stdcall   void(void *job)  # ret 4
@@ -2028,7 +2032,7 @@ drawer_turns               0x01478fd0  thiscall  int(void *drawer, const float *
 root_table                 0x01ee1934  data      uint32_t *  # 0x111b06e; 128 roots of 1.x and 2.x, mantissas alone
 half_turn                  0x01e72994  data      float  # 0x14765a7
 import_rand                0x01c372f4  data      uint32_t  # 0x1476bc0; msvcr100's rand
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_constant_set                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
 draw_states_set                      unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)

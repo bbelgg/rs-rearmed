@@ -879,7 +879,7 @@ texture_filters           # data: Direct3D's three numbers for each way it is ma
 texture_renderer          # data: the renderer, as the stages have it
 shadow_makers             # data: the makers of shadows
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
 sprite_corners            # (sprite, corners, strengths, ones, size, two tables, a turn): a sprite's four corners
 particles_step            # (list, first, how many): each particle's colour, size, turn, picture, age
 particle_moved            # (particle, time): it goes on, by what pulls at it
@@ -890,6 +890,10 @@ whole_by_sse              # data: whether the compiler's help makes a number who
 emitter_step              # (emitter, time): how many particles it gives off now, and what its particles' step needs
 emitter_shaped            # (emitter, time): it goes along its path
 emitter_faded             # (emitter): how much of it is left at this distance
+emitter_fades_from        # data: how much of an emitter is faded at no distance
+emitter_fades_to          # data: how much at the most
+emitter_fades_with        # data: how much more for the distance's square
+emitter_fades_by          # data: how fast it goes there
 particles_weight          # data: three floats, what pulls all particles down
 emitters_fade             # data: whether emitters fade with the distance
 sprites_job               # (job): the corners of a list of sprites, into the vertex buffer's streams
@@ -908,7 +912,7 @@ drawer_turns              # (drawer, three axes): they are its own now
 root_table                # data: the square roots that a vector is made one long by
 half_turn                 # data: pi as a float
 import_rand               # data: the word the game calls rand by
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
 draw_stage_texture           # a stage's texture by its kind, and its sampler states
 draw_stage_texture_alone     # the same without the states

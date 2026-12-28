@@ -299,7 +299,7 @@ renderer_place_set wrap
 vertex_constant_set wrap
 pixel_constant_set wrap
 # --- The renderer's further parts, natively (win-x86/shims/win32_render.c; Learn & Play's alone): end
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): begin
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
 # The particles' sums (win32_glue.c), on the x87. The original for LP_NATIVE_GLUE=0, and on the Mac and iOS.
 sprite_corners wrap
 particles_step wrap
@@ -312,7 +312,7 @@ particles_drawn wrap
 sprites_step wrap
 sprites_moved_step wrap
 effect_tracks wrap
-# --- The particles, natively (win-x86/shims/win32_glue.c; Learn & Play's alone): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
 # RS_AUDIO_ONE_CALLBACK=1 on Linux: each piece mixed as the output asks for it, with the guitar's newest sound. The
 # originals run in each of the four, and alone without the switch and on the Mac and iOS.

@@ -1,7 +1,8 @@
 // The audio layer's host on the Mac and on iPhone and iPad (wa_host.h): a stream is a HAL output unit (AUHAL; on
 // iOS RemoteIO) on its device, in or out, with the shared core's ring behind it (wa_engine.c); the test input and its
 // cables (rs_audio_fake.h) an I/O function on their device in place of the unit. The system's default devices and their
-// changes are Core Audio's.
+// changes are Core Audio's. With RS_AUDIO_ONE_CALLBACK=1 (a trial, off; on with a block smaller than the game's own) a
+// render unit's callback asks the game for each piece as the device needs it, and waits for it (wa_ask.c, as on Linux).
 #include <AudioToolbox/AudioToolbox.h>
 #include <stdint.h>
 
@@ -46,9 +47,9 @@ void wa_watch_default_output(void (*fn)(void)) {
 // Streams
 // ------------------------------------------------------------------------------------------------
 int wa_host_applies_input(void) { return 0; }  // (the core applies the input's settings)
-int wa_host_wakes_polls(void) { return 0; }  // (not tried on Core Audio yet)
-int wa_host_asks(void) { return 0; }         // (nor this)
-int wa_host_lean(void) { return 0; }
+int wa_host_wakes_polls(void) { return wa_ask_on(); }  // (else not tried on Core Audio yet)
+int wa_host_asks(void) { return wa_ask_on(); }
+int wa_host_lean(void) { return wa_ask_lean(); }
 uint32_t wa_host_capture_room(void) { return 0; }  // (a unit's pieces are its I/O buffer, within a period)
 
 // An input's level is wa_com.c's own software gain here (wa_engine.h): the other two are never called.
@@ -62,8 +63,18 @@ void wa_host_level_set(const wa_endpoint *ep, float level) { (void)ep, (void)lev
 static OSStatus render_cb(void *ref, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus,
                           UInt32 frames, AudioBufferList *io) {
   (void)ts; (void)bus;
-  if (!wa_stream_render_io(ref, io->mBuffers[0].mData, frames) && frames)
-    *flags |= kAudioUnitRenderAction_OutputIsSilence;
+  wa_stream *s = ref;
+  float *out = io->mBuffers[0].mData;
+  uint32_t given = 0, most = s->on_ask && s->period_frames ? s->period_frames : frames;
+  int64_t deadline = s->on_ask ? rs_audio_now_ns() + (int64_t)frames * 1000000000 / s->fmt.rate * 3 / 4 : 0;
+  for (uint32_t done = 0; done < frames;) {
+    uint32_t n = frames - done < most ? frames - done : most;
+    if (s->on_ask && atomic_load_explicit(&s->fed, memory_order_relaxed)) wa_ask_piece(s, n, deadline);
+    given += wa_stream_render_io(s, out + (size_t)done * s->fmt.channels, n);
+    done += n;
+  }
+  if (s->on_ask) wa_ask_ahead(s, frames < most ? frames : most);
+  if (!given && frames) *flags |= kAudioUnitRenderAction_OutputIsSilence;
   return noErr;
 }
 
@@ -168,6 +179,11 @@ int wa_host_attach(wa_stream *s) {
       return -1;
   }
   if (!fake && AudioUnitInitialize(s->unit) != noErr) return -1;
+  if (wa_host_asks()) {
+    if (capture) s->taken = wa_ask_taken;
+    else s->written = wa_ask_written, s->on_ask = 1;
+    if (!capture) rs_audio_log("WASAPI render: \"%s\": each piece mixed as the output asks for it", ep->name);
+  }
   return 0;
 }
 
@@ -184,10 +200,12 @@ void wa_host_close(wa_stream *s) {
 }
 
 int wa_host_start(wa_stream *s) {
+  if (s->on_ask) wa_ask_start(s);
   return s->fake_io ? rs_audio_hal_start(s->ep.dev, s->fake_io) : AudioOutputUnitStart(s->unit);
 }
 
 void wa_host_stop(wa_stream *s) {
   if (s->fake_io) rs_audio_hal_stop(s->ep.dev, s->fake_io);
   else AudioOutputUnitStop(s->unit);
+  if (s->on_ask) wa_ask_stopped(s);
 }

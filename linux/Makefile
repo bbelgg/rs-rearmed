@@ -55,7 +55,7 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
-    $(CRYPTO_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(ASSET_OBJ) $(CRYPTO_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -115,6 +115,12 @@ ZLIBNG = $(OUT)/zlib-ng
 $(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
 	CC="$(CC)" zlib/build-zlib-ng.sh $(ZLIBNG)
 ZLIB_OBJ = $(OUT)/native/zlib.o
+# The edits mods make of the game's files (rc_asset.h), with what reads its archives: over zlib-ng, and crypto_aes.c's AES
+ASSET_OBJ = $(OUT)/native/rc_asset.o $(OUT)/native/rc_7z.o $(OUT)/native/rc_psarc.o
+$(ASSET_OBJ): $(OUT)/native/%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/rc_*.h) $(GAME)/include/rs_crypto.h $(ZLIBNG)/lib/libz.a \
+    $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -c -o $@ $<
 CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/crypto_aes.o $(OUT)/native/crypto_bn.o \
     $(OUT)/native/crypto_dsa.o $(OUT)/native/crypto_game.o
 $(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list
@@ -231,7 +237,7 @@ SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-
     -fno-strict-aliasing -pthread $(CFLAGS) $(shell pkg-config --cflags sdl3) \
     -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP)
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
-    $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/picture_grade.o \
+    $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/rsp_overlay_text.o $(OUT)/shell/overlay_text.o $(OUT)/shell/picture_grade.o \
     $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library,
 # libGL.so.1, which every desktop with OpenGL has, and not libOpenGL.so.0, which Ubuntu 26.04's desktop has not.)
@@ -279,6 +285,12 @@ $(OUT)/shell/shell.o: src/shell.c src/rsl.h src/rsl_sdl.h $(OUT)/target/rc_targe
 $(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/gl_pass.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
+# (the mods' text: FreeType and fontconfig are found as the game runs, and their headers alone are needed here)
+TEXT_CFLAGS := $(if $(shell pkg-config --exists freetype2 fontconfig 2>/dev/null && echo 1),-DRSL_HAVE_TEXT \
+    $(shell pkg-config --cflags freetype2 fontconfig))
+$(OUT)/shell/overlay_text.o: src/overlay_text.c
+	@mkdir -p $(OUT)/shell
+	$(CC) $(SHELL_CFLAGS) $(TEXT_CFLAGS) -c -o $@ $<
 # (the keys and the window's screen, which Learn & Play's window shares: linux/lp/lp.mk)
 $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h
 	@mkdir -p $(OUT)/shell
@@ -360,7 +372,7 @@ $(GLDIR)/gl_api.inc: $(GLDIR)/headers/gl.h $(OGL)/tools/gen-gl-api.py $(OGL)/gam
 $(GLDIR)/gl_enums.inc: $(GLDIR)/headers/gl.h $(OGL)/tools/gen-gl-enums.py
 	$(PYTHON) $(OGL)/tools/gen-gl-enums.py $(GLDIR)/headers $@
 
-OGL_SRC = $(OGL)/src/rsgl.c $(OGL)/src/gltrace.c $(OGL)/src/rs_gfx.c
+OGL_SRC = $(OGL)/src/rsgl.c $(OGL)/src/gltrace.c $(OGL)/src/rs_gfx.c $(OGL)/src/rs_scene.c
 $(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(GLDIR)/gl_api.inc $(GLDIR)/gl_enums.inc $(OUT)/shims/compat.o
 	$(CC) -std=gnu11 $(GL_CFLAGS) -shared -o $@ $(OGL_SRC) $(GLDIR)/rsmtl_stubs.c $(OUT)/shims/compat.o -ldl -lm -pthread
 
@@ -564,6 +576,8 @@ $(OUT)/target/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/mac-x
 	$(PYTHON) $(TARGET)/targets.py gen --target mac-x64 $(OUT)/target >/dev/null
 
 $(OUT)/src/main.o: $(OUT)/target/rc_target_names.h
+# (the runtime's own header, rc_hook.h: the mods' home, their names in a crash report, the hook points' trace)
+$(OUT)/src/main.o $(OUT)/src/loader.o: ALL_CFLAGS += -I$(RUNTIME)
 
 $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)

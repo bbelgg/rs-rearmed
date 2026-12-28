@@ -167,6 +167,8 @@ reinstall. The app's name in the Dock and the menu is the exception: it changes 
 
 In the game, **OPTIONS → ADV DISPLAY SETTINGS** has the picture settings too.
 
+Change your mods' settings in the game: **MOD SETTINGS** on the same list, or Control+O (new in 1.25.0).
+
 Each setting, and its switch for a terminal: [Settings and switches](details/INSTALL.md#settings-and-switches).
 
 ## Third-party mods

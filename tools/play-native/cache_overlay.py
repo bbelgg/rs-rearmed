@@ -791,6 +791,8 @@ MENU_OPTIONS = [
     ("rsPerformanceOverlay", "38923", "PERFORMANCE OVERLAY", "38924",
      "Shows Apple's Metal performance HUD (macOS 13 and later): frame rate{C} frame times and memory. Takes effect "
      "at once if the game started with it on{C} otherwise the next time it starts.", 22),
+    ("rsModSettings", "38927", "MOD SETTINGS", "38928",
+     "The settings of your mods. Control+O opens them too{C} also while you play.", 23),
 ]
 TEXT_COLUMNS = 8  # the table's languages after a row's id
 # Learn & Play has Metal only: its list leaves out the renderer's choice and the OpenGL engine (menu_options_common.c,
@@ -811,7 +813,7 @@ LP_MENU_OPTIONS = [o[:4] + (o[4].replace(AT_ONCE, AT_START).replace(HUD_AT_ONCE,
 # in Linux's words where the Mac's name a Mac thing (menu_options_common.c has the same list: linux_has).
 LINUX_PICTURE = ("rsLowLatency", "rsMetalFXUpscaling", "rsFullRetina", "rsRenderScale", "rsSharpening",
                  "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay")
-LINUX_OPTIONS = ("rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL") + LINUX_PICTURE
+LINUX_OPTIONS = ("rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL") + LINUX_PICTURE + ("rsModSettings",)
 LINUX_LABEL = {"rsMetalFXUpscaling": "SHARPER UPSCALING", "rsFullRetina": "FULL RESOLUTION"}
 LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's drawing calls are carried out on a thread "
                                    "of the driver's own. Takes effect the next time the game starts.",

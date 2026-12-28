@@ -23,7 +23,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Third-party mods in the installer | `tools/installer/test_mods.sh` (also ctest `installer.mods`) | Shared with the Mac edition. The Third-party mods page's installs, updates, removals and refusals, on made-up releases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). |
 | Release tools | `python3 tools/release/test_release.py` (also ctest `release.tools`) | Shared with the Mac edition. What a change calls for, and a release's edits and notes. |
 | Per-game tables | `python3 tools/targets/check.py` (ctest `targets.check` runs `test_targets.py`) | Shared with the Mac edition. The names and hook points of both targets (below). |
-| Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | Shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). `test_hooks32` and `test_shared32` are this edition's runtime, and `test_hooks64` and `test_shared64` the Mac's. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs. |
+| Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | Shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). `test_hooks32`, `test_assets32` and `test_shared32` are this edition's runtime, and `test_hooks64`, `test_assets64` and `test_shared64` the Mac's. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs. |
 | Guitar input | ctest `audio.input` (`shims/coreaudio/test`) | Shared with the Mac edition. `guitar-input.ini` and the switches, on made-up buffers. |
 | Test input | ctest `audio.fake`, `audio.fake.off`, `audio.fake.live`, `audio.fake.cables`, `audio.level`, `audio.ios.pick` (`shims/coreaudio/test`) | Shared with the Mac edition. `RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES`, the tone, WAV files, a capture's live channels, the device, and when the iOS app asks for a USB input ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). |
 | Kernel32 and input | `make -C win-x86/shims/tests test OUT=DIR` | The seam's waits, handles, files and input (below). |
@@ -449,8 +449,9 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - Each change is a `[rs-mods] menu options:` line in the log, with the switch and its value. SHARPENING,
     ANTI-ALIASING, TEXTURE FILTERING and COLOR change the picture as soon as Edit Setting closes. Their lines add
     `, at once`, and the renderer logs an `[rs-mtl]` line.
-  - The menu's first opening logs `menu options: 11 in Adv Display Settings`. It is 11 on Linux too, of
+  - The menu's first opening logs `menu options: 12 in Adv Display Settings`. It is 12 on Linux too, of
     [its own list](../linux/DESIGN.md#built-in-fixes-and-mods), whose ANTI-ALIASING is Down fourteen times.
+  - MOD SETTINGS is the last row: Down 26 times, then as in the Mac edition.
   - A build started without the app writes `options.env` to `LP_HOME` only when `LP_HOME` is set.
   - With the mouse, as in the Mac edition ([its page](../mac/TESTING.md)): the scroll bar is at x 686, and a row at
     x 250 (a press opens it). Esc while the button is held leaves no drag behind.
@@ -561,6 +562,14 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - **No mod without the guard.** A copy of the app without `Contents/MacOS/libnetguard.dylib` logs
     `[rc] mods not loaded: no libnetguard.dylib beside the app`. With `LP_MODS_GUARD=1` (a restart that lost the
     guard) it logs `the network guard did not load`. Neither has a `[probe]` line.
+- **What a mod hears of a song** (both editions). With `tools/mod-template`'s mod and `RS_FEED=1`, connect
+  `nc -U <home>/feed.sock` before the song and follow the lines.
+  - A song played to its end says `"finished":true`. One left by the pause menu, before or after the first note, says
+    false. RESTART gives an `end` and a `start`, also a few seconds into the song.
+  - In a song of single notes with nothing to ignore, such as Brannan Street Blues, the `end` line's hits and misses add
+    up to its notes (284).
+  - The feed needs a home. A Learn & Play build outside an app has none, and says so in the log. Its `rs2014_lp` and
+    libraries in `ANY.app/Contents/MacOS`, with `LP_HOME`, `LP_IMAGE` and `LP_DLL_DIR` set, has one.
 - **The rearmed-mods library.** Hotkeys must stay quiet in the song search and in a text entry dialog (a new
   profile's name), and fire again after Esc. Try `lpshift`, then `i`, `l`, `5`, `f`. Then `lpshift`, `qq`, Return
   (no match: the box stays open), `i`. Then a click, `i`. Firing shows as `song timer`, `volume:`, `lyrics` and
@@ -804,6 +813,15 @@ The app as it is installed, from its bundle:
 - With one test cable (`tone:40`) and both on Real Tone Cable, it stayed grey.
 - The swap itself was not pressed.
 
+#### Mods on the highway
+
+As on the Mac ([Mac testing](../mac/TESTING.md#mods-on-the-highway)). What differs here:
+
+- Brannan Street Blues has no notes before 16 s, so begin there.
+- Its Alternate Lead is one the game keeps locked. A mod that takes the first arrangement but one gets it, and PLAY then
+  opens UPLAY ARRANGEMENT. Take Rhythm.
+- Its cover is `album_noteblue_256.dds`, in `songs.psarc`.
+
 ### iPhone and iPad
 
 Experimental, not released. `ios/check.sh` (`ios.compile`) builds both editions' apps for both SDKs, and checks the
@@ -856,6 +874,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_LOG=1` | Device buffers, stream setups, the real-time threads, dropped input, and each level set. Each input's channel, and its peak and clips every few seconds. |
 | `RS_STEAM_LOG=1` | The Steam face's calls (`[steam-shim]`). |
 | `RS_FILE_LOG=1` | Each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). |
+| `RS_MODS_TIME=1` | How long each mod's hooks took, in lines that start `[rc] mod time:`. |
 | `RC_HOOK_TRACE=NAME,NAME` | The raw calls of those hook points, the first 8 of each, refused ones too: return address, `ecx edx esi edi`, four stack words, then `eax` and `st0`. It is the way to check a table's address and prototype in a run. |
 | `RS_NETGUARD_BT=1` | With mods: the backtrace of each call the network guard refuses, in `netguard.log`. |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | The texture log, as on the Mac. |

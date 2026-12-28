@@ -111,6 +111,8 @@ static int first(rc_ctx *c, void *user) {
 // pointer value points to + 2, scale doubled, ZF flipped, on at the continuation `done`; and eax, ecx, edx and xmm1
 // changed as a call into the game changes them, which the point puts back
 int hm_edit[3], hm_mid_point, hm_mid_gone, hm_mid_skip;
+int hm_mid_ran;  // the hooks of the mid point as they ran, a digit each
+static void nth(rc_mid_frame *f, void *user) { (void)f; hm_mid_ran = hm_mid_ran * 10 + (int)(uintptr_t)user; }
 static void mid(rc_mid_frame *f, void *user) {
   int n = rc_mid_value(f->point, "count"), o = rc_mid_value(f->point, "obj"), x = rc_mid_value(f->point, "scale");
   f->c->r[0] = 0xdead, f->c->r[1] = 0xbeef, f->c->r[2] = 0xf00d;
@@ -127,7 +129,11 @@ __attribute__((constructor)) static void init(void) {
   hm_edit[0] = rc_edit_enable("grp_here");
   hm_edit[1] = rc_edit_enable("grp_gone");
   hm_edit[2] = rc_edit_enable("no_such_group");
+  // one before it and one after, by their order though added the other way round; those of an order as added
+  rc_mid_add_order("mid_here", nth, (void *)3, 10);
   hm_mid_point = rc_mid_add_name("mid_here", mid, 0);
+  rc_mid_add_order("mid_here", nth, (void *)2, 0);
+  rc_mid_add_order("mid_here", nth, (void *)1, -40000);
   hm_mid_gone = rc_mid_add_name("mid_gone", mid, 0);
   hm_mid_skip = rc_mid_add_name("mid_skip", mid, 0);  // none here: taken, never called
   for (int k = 0; hm_points[k].name; k++)

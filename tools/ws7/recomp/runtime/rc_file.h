@@ -62,6 +62,10 @@ typedef struct rc_file_provider {
 // Registers a provider (the structure is copied). 0, or -1 when open, read or close is missing or eight are
 // registered already.
 int rc_file_provide(const rc_file_provider *p);
+// The runtime's own provider: asked before every mod's, whenever they registered, and not one of the eight. It is the
+// edits of the game's archives (rc_asset.c), which opens the same path again for what a mod serves there. 0, or -1 when
+// there is one already. Not for mods.
+__attribute__((visibility("hidden"))) int rc_file_provide_first(const rc_file_provider *p);
 
 // --- what the editions' file layers call in place of the system's functions ---------------------------------------
 // Each is the system's function for every file no provider serves. A served file is a descriptor of its own (a

@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../include/rs_mod_time.h"
 #include "../../include/rs_overlay.h"
 #include "rsp_platform.h"
 
@@ -392,7 +393,7 @@ void rsp_overlay_run(int width, int height) {
   g_touched = 0;
   for (int i = 0; i < n; i++) {
     if (!claim(cb[i].id)) continue;
-    cb[i].fn(&f, cb[i].user);
+    RS_MOD_CALL(cb[i].fn, cb[i].fn(&f, cb[i].user));
     unclaim();
   }
   if (g_touched) restore_state(&g_saved);

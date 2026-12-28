@@ -59,7 +59,7 @@ SUITES = {
     "library":       ("a library translated beside the Mac game's image: the generator, and on Linux the runtime's "
                       "loading of it", "cmd", "{py} tools/ws7/recomp/library/test_library.py"),
     "targets":       ("the per-game tables", "cmd",
-                      "{py} tools/targets/check.py && {py} tools/targets/test_targets.py"),
+                      "{py} tools/targets/check.py && {py} tools/targets/mod_use.py && {py} tools/targets/test_targets.py"),
     "hooks":         ("hook points and mods, both runtimes", "cmd",
                       "make -C tools/ws7/recomp/test/hooks test OUT={out}"),
     "inner64":       ("edits and mid points, 64-bit", "cmd",
@@ -149,6 +149,9 @@ RULES = {
     "tools/perf/": rule(suites=["perf"]),
     # (the delay from a string to the game's sound, measured with a cable on either system: in neither app)
     "tools/latency/": rule(suites=["latency"]),
+    # (what an author of a mod starts from: in no app)
+    "tools/mod-template/": rule(suites=["hooks"]),
+    "tools/mods/": rule(suites=["hooks"]),
     "tools/ws8/keyfifo/": NOTHING,
     # The title logo: the Mac's and Learn & Play's build.sh is run by their installs; logo.py, the same with the
     # standard library alone, is the Linux setup's (linux/install/rs_install.py).
@@ -270,9 +273,15 @@ RULES = {
                                                suites=RECOMP + ("targets", "macho", "thunks")),
     "tools/ws7/vtables/test_macho.py": rule(suites=["macho"]),
     **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
-       for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
-                 "runtime/rc_file.h", "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",
-                 "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h", "runtime/rc_rt.h",
+       for f in ("runtime/rc.h", "runtime/rc_7z.c", "runtime/rc_7z.h", "runtime/rc_abi.h", "runtime/rc_asset.c",
+                 "runtime/rc_asset.h", "runtime/rc_asset_help.h", "runtime/rc_asset_int.h", "runtime/rc_call.h",
+                 "runtime/rc_cc.h",
+                 "runtime/rc_arrangement.h", "runtime/rc_chart.h", "runtime/rc_feature.h", "runtime/rc_file.c",
+                 "runtime/rc_file.h", "runtime/rc_game.h", "runtime/rc_highway.h", "runtime/rc_hook.c",
+                 "runtime/rc_hook.h", "runtime/rc_input.h", "runtime/rc_keys.h", "runtime/rc_profile.h",
+                 "runtime/rc_mid.c", "runtime/rc_mid.h", "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h",
+                 "runtime/rc_notes.h", "runtime/rc_play.h", "runtime/rc_player.h", "runtime/rc_psarc.c",
+                 "runtime/rc_psarc.h", "runtime/rc_rt.h", "runtime/rc_settings.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
                  "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
@@ -345,7 +354,7 @@ RULES = {
     "shims/opengl/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.opengl", "ct.msl", "lp.d3d9"]),
     # (Linux's libRSOpenGL: the OpenGL backend and its generated tables, without Metal; its offscreen test)
     **{"shims/opengl/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.opengl", "ct.msl", "lp.d3d9"])
-       for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h",
+       for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h", "src/rs_scene.c", "src/rs_scene.h", "src/rs_tex_who.h",
                  "src/rs_hash.h", "src/rsmtl_gfx.h", "tools/gen-gl-api.py", "tools/gen-gl-enums.py",
                  "game-gl-imports.txt", "extra-gl-imports.txt", "test/gfx_offscreen_test.c")},
     # (the context over a window's own, which Learn & Play's window on Linux makes: make -C linux check-gl's alone)
@@ -359,7 +368,7 @@ RULES = {
     "shims/platform/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.platform", "lp.screen", "lp.d3d9"]),
     **{"shims/platform/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.platform", "lp.screen", "lp.d3d9"])
        for f in ("include/", "src/rsp_config.c", "src/rsp_engine.c", "src/rsp_logic.c", "src/rsp_overlay.c",
-                 "src/rsp_paths.c")},
+                 "src/rsp_overlay_text.c", "src/rsp_paths.c")},
     # (rs_overlay.h and rs_render.h are a mod's headers: the hooks tests compile with them)
     "shims/include/": rule(ALL, build=ALL, run=ALL, suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
     "shims/include/interpose.h": rule(BOTH, build=BOTH, run=BOTH,
@@ -387,9 +396,12 @@ RULES = {
     "shims/cg/src/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.cg"]),
     "shims/cg/tests/render_test.c": rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.cg"]),
     **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game"])
-       for f in ("include/rs_crypto.h", "include/rs_names.h", "include/rs_online.h", "src/crypto_aes.c",
-                 "src/crypto_bn.c", "src/crypto_dsa.c", "src/crypto_game.c", "src/crypto_internal.h",
-                 "src/online_stub.cpp")},
+       for f in ("include/rs_names.h", "include/rs_online.h", "src/crypto_bn.c", "src/crypto_dsa.c",
+                 "src/crypto_game.c", "src/online_stub.cpp")},
+    # (the AES, which reads the game's archives for the mods' edits of its files too, runtime/rc_psarc.c: in both of
+    # Linux's programs, and in the hook points' tests)
+    **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game", "hooks"])
+       for f in ("include/rs_crypto.h", "src/crypto_aes.c", "src/crypto_internal.h")},
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h")},
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),

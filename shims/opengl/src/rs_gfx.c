@@ -10,6 +10,7 @@
 // it. Everything here calls the system framework directly (not the wrappers).
 #include "rs_gfx.h"
 #include "rs_hash.h"
+#include "rs_tex_who.h"
 #include "rsmtl_gfx.h"
 
 #include <OpenGL/OpenGL.h>
@@ -101,6 +102,7 @@ RS_EXPORT int rs_render_api_version(void) {
 }
 RS_EXPORT rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
     const gl_render_api *gl = gl_render_get();
+    rs_tex_who(w, h, hash, __builtin_return_address(0));
     return rs_gfx_backend() == RS_GFX_METAL ? rsmtl_render_match(w, h, hash) : gl ? gl->match(w, h, hash) : NULL;
 }
 RS_EXPORT int rs_render_replace(rs_tex_rule *rule, int w, int h, const void *rgba) {

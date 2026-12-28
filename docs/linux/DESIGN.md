@@ -66,7 +66,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 180 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>37 overrides, 211 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
@@ -164,15 +164,16 @@ runs:
    class, it takes the host's, a library beside the program, or Bink's. Else it gets an address with no access, which
    stops the run if called. The image's unwind tables are registered with the host's unwinder. So a C++ exception the
    game throws (through the host's libstdc++) can unwind the game's own frames.
-4. **Patch.** The overrides and the 180 hook points are written: 5-byte jumps to stubs just past the image. Then come
+4. **Patch.** The overrides and the 211 hook points are written: 5-byte jumps to stubs just past the image. Then come
    the edit groups the built-in fixes have switched on, if any (`four_players`, unless **Players** is 2).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force
    ([No filter, no mods](#online-services)). Their constructors ask for hooks and switch edit groups on, which are
    written then.
-6. **Mid points.** Those that now have a hook are written: the built-in fixes' (38 points are theirs, asked for as the
+6. **Mid points.** Those that now have a hook are written: the built-in fixes' (42 points are theirs, asked for as the
    program starts) and the mods'.
-   - Of the 38, the frame rate's eight are asked for only while its switch is on, as it is by default. The twelve of a
-     third and a fourth player are asked for unless **Players** is 2.
+   - Of the 39, the song's chart has one, asked for only when a mod or the companion feed wants notes. The frame
+     rate's eight are asked for only while its switch is on, as it is by default. The twelve of a third and a fourth
+     player are asked for unless **Players** is 2.
    - At the five where a branch of the function lands inside the bytes a jump would cover, a breakpoint takes its place.
    - A mid point's hook asked for later is refused. A hook point takes one at any time.
 7. **Lock.** The game's code and the stubs become read-execute. The rest of its executable segments (constants,
@@ -218,8 +219,8 @@ flowchart TB
 | Kind | How many | What runs |
 |---|---|---|
 | Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 180 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
-| Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
+| Hook point | 211 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Mid point | 191, written where hooked, 42 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
 **Beside the Mac edition.** The Mac edition starts from the same image and translates it to C for arm64. Linux leaves
@@ -251,7 +252,7 @@ One source serves both editions for:
 - the mod interface
 - libRSOpenGL and the Cg shim
 - the offline Steam layer
-- `rc_file`
+- `rc_file`, and `rc_asset` with its archive readers
 - the Mac shell's C half
 - the guitar input policy
 - the network guard's rules
@@ -325,7 +326,7 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`. The
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
 | `bink-imports.tsv` | the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (372: 180 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (403: 211 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
@@ -346,7 +347,7 @@ The classes of `darwin-imports.tsv`:
 which follows a switch's table, with the target's edits and mid points in. That is needed because the bytes at a site
 can't tell whether a branch lands inside the covered bytes.
 
-Of the 372 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
+Of the 403 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
 `seven_pubgb`, `seven_tu_ret`, `seven_al1`). They are mid points, and get a breakpoint. A hook point or the moved start
 marked so would stop the build (`gen_mids.py`), as the program has no other way to write one. And a jump can be
 written at all 153 longer edits.
@@ -438,8 +439,8 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
     read and run only, as the game's code is. Nothing more is written into either. A write asked for after is refused,
     with a log line. None is asked: an edit group and a mid point's hook come from a mod's constructor, and the hook
     points and overrides are written before.
-- **Runtime files compiled as they are**: `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c` and the target's
-  `rc_target.c`. `rc_hook.c` and `rc_mid.c` are compiled at `-O0`: gcc reads a weak constant's default where it is used,
+- **Runtime files compiled as they are**: `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`, `rc_asset.c` with its
+  `rc_7z.c` and `rc_psarc.c`, and the target's `rc_target.c`. `rc_hook.c` and `rc_mid.c` are compiled at `-O0`: gcc reads a weak constant's default where it is used,
   and the tables would be empty.
 - **Faults.** A fault in the game's code is reported with its address. One outside it is reported with its library and
   function (exit status 4). Either way, the report goes on with:
@@ -1149,7 +1150,7 @@ How they get into the game:
   special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
   through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`). The Mac calls its native
   verifier there.
-- The rest are hooks on the 180 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
+- The rest are hooks on the 211 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
   `mids.map`, written as [Runtime](#runtime) has it.
 
 What differs from the Mac:
@@ -1193,10 +1194,11 @@ What differs from the Mac:
 
 - Every `.so` in `<home>/mods/` is loaded at startup with `dlopen`, in name order. `RS_MODS_PATH` names another folder
   or one library. `RS_LOAD_MODS=0` loads none.
-- Each is logged as `[rc] mod loaded: NAME`.
+- Each is logged as `[rc] mod loaded: NAME`. `RS_MODS_OFF=NAME,NAME` leaves those files out.
 - One that is too old for this version is left out, by the Mac's rule and list ([Mac design](../mac/DESIGN.md#mods)). The
   start asks before the game's program runs (`told_too_old` in `install/rs_mods.py`), for either game: **Update or
   Remove…** opens the installer's window. From a terminal, or without GTK, it says so and the game starts.
+- The guide for authors: [Writing a mod](../MODS.md).
 - They load only with the network guard's system-call filter in force
   ([No filter, no mods](#online-services)).
 - They load after the hook points are written, and before the image's initializers run. While they load, the game's
@@ -1211,8 +1213,19 @@ What a mod has:
 - **Files** (`rc_file_provide`, `rc_file.h`). The Darwin layer's `open`, `close`, `read`, `fstat`, `stat`, `fopen`,
   `opendir`, `readdir` and `closedir` call `rc_file_*`, which ask a mod's provider first. `rc_file.c` uses glibc's
   `fopencookie` where macOS has `funopen`. `RS_FILE_LOG=1` logs each served open.
+- **Edits of the game's files** (`rc_asset_edit`, `rc_asset.h`), the Mac's code. The file with every mod's edits is
+  written to `mod-edits/` in the game's folder. In Learn & Play it is `Update/mod-edits-<name>`, as on the Mac
+  ([how it works](../recompiler/README.md#edits-of-the-games-files)). The archives are read with zlib-ng and
+  `shims/game/src/crypto_aes.c`, where the Mac uses the system's zlib and AES.
+- **The game's state, keys, settings and the companion feed** (new in 1.25.0), the Mac's code
+  ([Mac design](../mac/DESIGN.md#what-the-game-is-doing)). The feed is a unix socket, which the system-call filter allows.
+  Run with the Mac game on x86-64 ([log](LOG.md)), not with Learn & Play yet.
+- **Control of the highway, the notes and the charts** (new in 1.25.0), the Mac's code
+  ([Mac design](../mac/DESIGN.md#control-of-the-highway)). Two of the samples, `note_names` and `trail`, have run in
+  the Mac game on x86-64. Changing a song's notes, judging or speed has not been run on Linux.
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`, the Mac shell's `rsp_overlay.c`) draws over each frame
-  with the system's OpenGL, in the window's context. The render API (`rs_render.h`) is libRSSystemGL's
+  with the system's OpenGL, in the window's context. Its text is drawn by FreeType, with a font fontconfig finds
+  (`linux/src/overlay_text.c`). The render API (`rs_render.h`) is libRSSystemGL's
   ([Renderer](#renderer)), offered by the program, with the Mac edition's hashes.
 - **A colour grade** (`linux/src/picture_grade.c`), the Linux program's own export:
   `int rs_picture_grade(const float *cube, int size);`

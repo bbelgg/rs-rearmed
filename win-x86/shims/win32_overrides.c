@@ -52,9 +52,10 @@ static inline void ov_ret32(rc_ctx *c, uint32_t eax) {
 // PatchUpdate/ first (rs_mods_overlay_name, one rule with the Mac) and the path itself when the overlay has
 // none; RS_MODS_OVERLAY=0 turns that off. With a third and a fourth player (RS_MODS_PLAYERS) the overlay's players/
 // folder comes before both for the files it has (rs_mods_players_name, as on the Mac): the sound banks and the tone
-// manager's settings with those players in them. The rest is the original: the path in lower case (the original's own
-// lower-casing is behind a packer stub), the front-end file system (the singleton at 0x1ee67c4) Open, slot +0x10,
-// thiscall bool(const char *, DataStream **), and the stream's AddRef (slot +0x4) for *out.
+// manager's settings with those players in them. The choice is rs_mods_open_file's, one with the Mac, and the file made
+// of the mods' edits comes before the rest (runtime/rc_asset.h). The rest is the original: the path in lower case (the
+// original's own lower-casing is behind a packer stub), the front-end file system (the singleton at 0x1ee67c4) Open,
+// slot +0x10, thiscall bool(const char *, DataStream **), and the stream's AddRef (slot +0x4) for *out.
 static uint32_t rd32(uint32_t g) {
   uint32_t v;
   memcpy(&v, RC32_H(g), 4);
@@ -74,32 +75,40 @@ static uint32_t fe_open(rc_ctx *c, uint32_t path, uint32_t slot) {
   return s;
 }
 
+#define OPEN_NAME 512  // room for a name rs_mods_open_file gives
+
+typedef struct {
+  rc_ctx *c;
+  uint32_t name, slot, s;  // guest: the name's room and the stream slot; the stream
+} open_call;
+
+static int open_named(void *ctx, const char *name) {
+  open_call *o = ctx;
+  size_t n = strlen(name);
+  if (n >= OPEN_NAME) return 0;
+  char *g = RC32_H(o->name);
+  for (size_t i = 0; i <= n; i++) g[i] = (char)tolower((unsigned char)name[i]);
+  o->s = fe_open(o->c, o->name, o->slot);
+  return o->s != 0;
+}
+
 void RC_NFN(frontend_open_file)(rc_ctx *c) {
   uint32_t esp = (uint32_t)c->r[4];
   uint32_t out = rd32(esp + 4);
   const char *path = RC32_H((uint32_t)c->r[1]);
-  // scratch on the guest stack below the caller's frame: the stream slot, the lower-case path and its name in the
-  // overlay (patchupdate/players/ and at most the path)
+  // scratch on the guest stack below the caller's frame: the stream slot, the lower-case path and the name of the file
+  // to open instead
   size_t n = strnlen(path, 4096);
-  uint32_t scratch = (esp - 64 - 2 * (uint32_t)n - 64) & ~15u;
-  uint32_t slot = scratch, low = scratch + 16, alt = low + (uint32_t)n + 1;
+  uint32_t scratch = (esp - 64 - (uint32_t)n - 1 - OPEN_NAME) & ~15u;
+  uint32_t slot = scratch, low = scratch + 16;
   char *l = RC32_H(low);
   for (size_t i = 0; i < n; i++) l[i] = (char)tolower((unsigned char)path[i]);
   l[n] = 0;
   c->r[4] = scratch - 16;
-  uint32_t s = 0;
-  const size_t room = n + sizeof "patchupdate/players/";
-  if (rs_mods_cfg.overlay && rs_mods_cfg.players && rs_mods_players_name(l, RC32_H(alt), room)) {
-    s = fe_open(c, alt, slot);
-    if (s) rs_mods_logf("players: %s from Update/patcharchives.psarc", path);
-    else if (!rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/"))  // a bank: the game's own, for two
-      rs_mods_logf("players: no %s in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)", l);
-  }
-  if (!s && rs_mods_cfg.overlay && rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/"))
-    s = fe_open(c, alt, slot);
-  if (!s) s = fe_open(c, low, slot);
+  open_call o = {c, low + (uint32_t)n + 1, slot, 0};
+  if (!rs_mods_open_file(l, open_named, &o)) o.s = fe_open(c, low, slot);
   c->r[4] = esp;
-  wr32(out, s);
+  wr32(out, o.s);
   ov_ret32(c, out);
 }
 
@@ -113,6 +122,9 @@ void RC_NFN(frontend_open_file)(rc_ctx *c) {
 // fixes (framerate.c). At the start of lp_main.c, once settings.env is in the environment and the log is set up.
 // ------------------------------------------------------------------------------------------------
 void lp_mods_init(void) { rs_mods_start(); }
+#include "../../shims/opengl/src/rs_scene.h"
+// Only the renderer asks for this, by its name (shims/opengl/src/rs_scene.c): kept in the program
+__attribute__((used)) static int (*const g_scene_start)(rs_scene_run_fn) = rs_scene_start;
 static double now_s(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -187,16 +199,16 @@ void RC_NFN(autosave_warning)(rc_ctx *c) {
 // Two players on any input: the counterpart of the Mac's before_is_cable (tools/ws7/recomp/overrides/mods/mods.c,
 // which says why), off with the same RS_MODS_MULTIPLAYER=0. 0x11f08d0 is the Mac's three inlined checks in one
 // function (input_p2_force_cable): it sets Player 2 to Real Tone unless they are, and returns al = it did. The
-// fix's other half, Player 2's saved input, is the Mac's source: a pre hook on input_bind (mods_shared.c). With a third
-// and a fourth player Disconnected stays too, as the Mac's hook of theirs has it (players_menu.c).
+// fix's other half, Player 2's saved input, is the Mac's source: a pre hook on input_bind (mods_shared.c). This is
+// the hook point input_mode_is_cable here, by which a third and a fourth player keep Disconnected too (players_menu.c).
 // ------------------------------------------------------------------------------------------------
 // The game's own: input_mode, cdecl (player) -> al.
 void RC_WFN(input_p2_force_cable)(rc_ctx *c);
 
 void RC_FN(input_p2_force_cable)(rc_ctx *c) {
   uint32_t player = RS_MODS_PLAYER_2;
-  uint8_t mode = rs_mods_cfg.multiplayer ? (uint8_t)rc32_call(c, RC_ADDR(input_mode), &player, 1, 0, 0, 0) : 0;
-  if (rs_mods_any_input(mode) || rs_players_keeps_mode(mode)) ov_ret32(c, 0);
+  uint8_t mode = (uint8_t)rc32_call(c, RC_ADDR(input_mode), &player, 1, 0, 0, 0);
+  if (w32_mode_is_cable((int)player, rs_mods_cfg.multiplayer && rs_mods_any_input(mode), mode)) ov_ret32(c, 0);
   else RC_WFN(input_p2_force_cable)(c);
 }
 

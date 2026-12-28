@@ -107,6 +107,8 @@ rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod, d3dx9_42_rc32_mod;
 // optional: without it LoadLibrary("d3dcompiler_42.dll") fails and D3DX cannot compile HLSL
+void rs_feed_start(const char *home);  // overrides/mods/feed.c
+void rs_mods_rest(void);  // overrides/mods/mods_shared.c
 extern rc32_module d3dcompiler_42_rc32_mod __attribute__((weak));
 // optional: without it the game's Bink imports go to the seam's stubs (no videos)
 extern rc32_module bink2w32_rc32_mod __attribute__((weak));
@@ -563,16 +565,20 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
     n = snprintf(m, sizeof m, "lp: stack (atos -l %p): %llx %llx", self.dli_fbase,
                  (unsigned long long)u->uc_mcontext->__ss.__pc, (unsigned long long)u->uc_mcontext->__ss.__lr);
     write(2, m, (size_t)n);
+    void *pcs[50] = {(void *)u->uc_mcontext->__ss.__pc, (void *)u->uc_mcontext->__ss.__lr};
+    int npcs = 2;
     // a caller's frame is above its callee's: a chain that doesn't go up is not one (a register the fault left
     // as something else), and reading on would fault here
     for (int k = 0; k < 48 && fp && !((uintptr_t)fp & 7) && fp[1]; k++) {
       n = snprintf(m, sizeof m, " %llx", (unsigned long long)fp[1]);
       write(2, m, (size_t)n);
+      pcs[npcs++] = (void *)fp[1];
       const uint64_t *up = (const uint64_t *)fp[0];
       if (up <= fp) break;
       fp = up;
     }
     write(2, "\n", 1);
+    rc_mods_in_stack(pcs, npcs);
   }
   signal(sig, SIG_DFL);
 #endif
@@ -738,7 +744,9 @@ int main(int argc, char **argv) {
 #if defined(__APPLE__) && !TARGET_OS_IPHONE
   rc_mods_tell();
 #endif
-  rc_hook_trace_init();
+  rs_mods_rest();  // the built-in features a mod may stand in for, when no mod was loaded
+  rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c)
+  rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
   uint32_t base = rc32_image_base(0);
   uint32_t lfanew = *(uint32_t *)RC32_H(base + 0x3c), entry = base + *(uint32_t *)RC32_H(base + lfanew + 40);
   fprintf(stderr, "lp: mapped the game at 0x%x (%d functions, %d imports), entry 0x%x\n", base, rc32_table_len,

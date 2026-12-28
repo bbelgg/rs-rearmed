@@ -19,6 +19,16 @@
 #define GL_VERTEX_ARRAY_BINDING 0x85B5
 #endif
 
+// RS_MODS_TIME's two (runtime/rc_hook.c), which the overlay finds by name: each callback is counted for its mod
+#include "../../include/rs_mod_time.h"
+static const void *g_timed[8];
+static int g_ntimed;
+__attribute__((used, visibility("default"))) void rc_mod_call_begin(rc_mod_span *s) { s->at = 1; }
+__attribute__((used, visibility("default"))) void rc_mod_call_end(rc_mod_span *s, const void *fn) {
+  (void)s;
+  g_timed[g_ntimed++ % 8] = fn;
+}
+
 static int g_pass, g_fail;
 #define CHECK(cond, ...)                          \
   do {                                            \
@@ -197,6 +207,19 @@ static void draw_cb(rs_overlay_frame *f, void *user) {
   CHECK(rs_overlay_read_pixels(f, 1, 0, INT_MAX, 1, rd) == -1, "read_pixels x + w overflow");
   CHECK(rs_overlay_read_pixels(f, 0, 1, 1, INT_MAX, rd) == -1, "read_pixels y + h overflow");
   CHECK(rs_overlay_read_pixels(f, INT_MAX, 0, 1, 1, rd) == -1, "read_pixels x past the frame");
+  // text: a word's size, drawn where it is put, in its colour, and an empty one nothing
+  float tw = 0, th = 0;
+  CHECK(rs_overlay_text_size(f, "HI", 10, &tw, &th) == 0 && tw > 6 && tw < 20 && th >= 7 && th < 20, "text_size %g x %g", tw, th);
+  CHECK(rs_overlay_draw_text(f, "HI", 30, 34, 10, RS_OVERLAY_RIGHT, 0xffff00ff) == 0, "draw_text");
+  uint8_t word[28 * 12 * 4];
+  int bright = 0, left = 0;
+  CHECK(rs_overlay_read_pixels(f, 2, 34, 28, 12, word) == 0, "read_pixels of the text");
+  for (int k = 0; k < 28 * 12; k++) {
+    int lit = word[k * 4] > 180 && word[k * 4 + 1] > 180 && word[k * 4 + 2] < 120;
+    bright += lit, left += lit && k % 28 < 8;
+  }
+  CHECK(bright > 8 && !left, "the text is there, against its right end: %d, %d", bright, left);
+  CHECK(rs_overlay_draw_text(f, "", 0, 0, 10, RS_OVERLAY_LEFT, 0xffffffff) == -1, "draw_text of nothing");
   // another thread holding the frame pointer gets nothing (its GL calls would race the render thread)
   pthread_t t;
   pthread_create(&t, NULL, other_thread_draw, f);
@@ -295,6 +318,8 @@ int main(void) {
   rsp_overlay_run(W, H);
   check_game_state("after drawing");
   CHECK(g_calls == 1 && g_run2_calls == 1, "callbacks ran %d %d", g_calls, g_run2_calls);
+  CHECK(g_ntimed == 2 && g_timed[0] == (const void *)draw_cb && g_timed[1] == (const void *)empty_cb,
+        "each callback's time is counted for it (%d)", g_ntimed);
   CHECK(g_read_ok && g_read_pixels_ok, "read_pixels returned the image, top row first");
 
   // the window's pixels

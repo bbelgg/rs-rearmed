@@ -575,6 +575,10 @@ class Mods(unittest.TestCase):
         rs_settings.save_options(lp, {"RS_LOAD_MODS": "0"})
         rs_settings.save_options(self.home, {})
         self.assertEqual((told(), rs_mods.too_old_in(lp)), ((True, 0), []))
+        # and a mod that is one of Mods turned off
+        for off, left in (("one", []), ("other, ONE.so ", []), ("on,one.dylib", ["Mod One 1.9.0"])):
+            rs_settings.save_options(self.home, {"RS_MODS_OFF": off})
+            self.assertEqual([n for n in rs_mods.too_old_in(self.home) if n.startswith("Mod One")], left, off)
 
     def test_the_starts_word_without_gtk_waits_a_minute_at_most(self):
         self.too_old(one="2.0.0")

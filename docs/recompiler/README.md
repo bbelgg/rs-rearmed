@@ -81,8 +81,11 @@ audio engine's CoreAudio side, the online layer, and the built-in fixes.
 `runtime/rc_hook.h` has the calls.
 
 - `rc_hook_add_name(name, pre, post, user)` runs code before and after a named game function. The names are in
-  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 165 more for
-  a third and a fourth player (new in 1.24.0), of which the Mac game has 152 and Learn & Play 125.
+  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 6 for what a
+  song does, in both games (new in 1.25.0). There are 166 more for
+  a third and a fourth player (new in 1.24.0), of which the Mac game has 152 and Learn & Play 128.
+- Any number of hooks can share a point. They run as they were added, and mods load in the order of their file names.
+  `rc_hook_add_order(name, pre, post, user, order)` puts one earlier (below 0) or later (new in 1.25.0).
 - `rc_hook_add(addr, ...)` takes a Mac address.
 - `rc_target()` names the target.
 
@@ -90,7 +93,7 @@ Both apps export this runtime to mods. A name the game doesn't have gives -1 and
 edition. Such a name is `unsupported` in the game's `symbols.map` and not taken by its platform layer.
 
 A hook point is translated as `W_<addr>`. Until a hook is registered (`rc_hook_on`), its `F_<addr>` costs one load
-and a branch more than the function. The generators refuse more than 256 hook points.
+and a branch more than the function. The generators refuse more than 512 hook points.
 
 The apps' own code hooks them too. The built-in fixes that are one source for both editions
 (`overrides/mods/mods_shared.c`) are pre hooks by name, built into both apps as a mod is built. They are the intro
@@ -116,7 +119,8 @@ warns too). `RC_HOOK_TRACE=name,name` logs a point's raw calls, refused ones inc
 
 ### Mods
 
-`runtime/rc_mod.h` is what a mod includes. One source makes one arm64 dylib for both editions.
+`runtime/rc_mod.h` is what a mod includes. One source makes one arm64 dylib for both editions. The guide for authors is
+[Writing a mod](../MODS.md), with a template.
 
 - `RC_OFF`, `RC_SLOT`, `RC_ADDR` and `RC_GA` look the name up when the mod runs (`rc_off`, `rc_addr`, from the tables
   in `rc_target.c`).
@@ -126,7 +130,10 @@ warns too). `RC_HOOK_TRACE=name,name` logs a point's raw calls, refused ones inc
   `rc_call_name_f` is for a float among the arguments.
 - Memory handed to the game must be guest memory: get it from `rc_guest_alloc` (malloc on the Mac, the guest's arena
   on a 32-bit guest). A pointer outside guest memory reaches the game as null, with a log line.
-- `runtime/rc_mods.c` loads the `mods/` folder for both apps.
+- `runtime/rc_mods.c` loads the `mods/` folder for both apps. It names the mod in each log line about one, and in a
+  crash.
+- `RC_MOD_API` (`rc_hook.h`) is the interface's level. A mod says which it needs with `RC_MOD_NEEDS`. The loader reads
+  that from the file, before any of its code runs. Raise the level in a release that adds to the interface.
 
 Learn & Play loads only a library that has `rc_mod_abi`, which `rc_mod.h` defines. A library built without it has
 the Mac's offsets compiled in and reads a pointer as 8 bytes, so none of its code runs. The Mac loads both kinds.
@@ -160,6 +167,86 @@ Not offered:
 A name a provider adds to a folder is listed once, whatever its letter case. A served `FILE` is buffered as a file
 is (4 KB). A provider's `close` runs with no lock of the runtime's or the seam's held. `RS_FILE_LOG=1` logs each
 served open, and each listing a provider added to.
+
+### Edits of the game's files
+
+The header is `runtime/rc_asset.h`, which `rc_mod.h` includes, and the code is `runtime/rc_asset.c`.
+
+Many of the game's data files are inside its archives. A mod that replaces a whole archive undoes another mod's change
+to it. So a mod registers an edit of the one file with `rc_asset_edit`, in its constructor. The runtime makes every
+mod's edits in one new file, and the game opens that.
+
+A file of any of the game's own archives can be edited, by its name there. The runtime finds the archive. There are two
+routes to the game:
+
+- **By name**: a file in one of the `cacheN.7z` archives of `cache.psarc`, and a movie (`.gfx`) of `static.psarc`. The
+  game opens these by name, and the runtime gives it another file.
+- **In the archive**: a file in any other `.psarc` of the game's folder or of a folder in it (`audio.psarc`,
+  `base/game_split.psarc`), and a file in a `.7z` there, as the scenes are. The game opens these archives as files, and
+  the runtime serves it the archive with the edits in it.
+
+Not the songs in `dlc/`. Their files belong to one song each, there may be thousands, and a song's notes have an
+interface of their own (`rc_chart.h`).
+
+By name, what happens and when:
+
+- The first time the game opens such an archive or movie, the runtime reads the version the game would have had: the
+  overlay's for players 3 and 4, then the overlay's, then the game's own.
+- It gives each edit the file, in the order the edits were registered. Each gets what the last one made.
+- It writes the result to a `.part` file and renames it. Later opens in the run get the same file.
+- An archive is written again with the other files' packed bytes as they were. The new version of a file is packed
+  without matches (`rc_lzma_encode_literals`), so the archive grows.
+- One edit runs at a time. Another thread that opens the same file waits for it. An edit that opens the file through
+  the game gets the game's own.
+- With no edit registered, a file opens as before, for one test of a counter.
+
+In the archive:
+
+- The game reads its `.psarc` files through `runtime/rc_file.c`. The runtime has a provider of its own there
+  (`rc_file_provide_first`), registered once the mods have loaded, and only when there is an edit.
+- The first time the game opens an archive, or asks for its size, the runtime reads its table of contents and runs the
+  edits of the files in it. An archive with none of them is the game's own file, as before.
+- What the game reads is the archive as its packer would have made it with the changed files
+  (`rc_psarc_edit`): the same files in the same order, a new table with the game's encryption, the changed files packed
+  again. The packer's own rules are kept: `.wem`, `.bk2`, `.7z` and `.sng` files are stored without packing, and a
+  large one of the first three begins at a multiple of 8 KB.
+- Only the table and the changed files are in memory. Every other byte is read from the archive as the game asks for
+  it. Nothing is written.
+- The provider is asked before the mods' own, and opens the archive through them. So an archive that a mod serves with
+  `rc_file_provide`, or the scene for players 3 and 4, is edited as it is served, whichever mod loaded first.
+  rearmed-songbridge serves archives in `dlc/` alone, which the edits leave to it.
+- The overlay's copies of the sound banks for players 3 and 4 are edited too. The edit runs once for each copy, as the
+  game opens one or the other by the number of players.
+
+Where the files opened by name are written, by the name the game opens them by:
+
+| Runtime | On disk, in the game's folder | The game's name for it |
+|---|---|---|
+| 64-bit | `mod-edits/cache7.7z`, `mod-edits/gfxassets-views-ge_game.gfx` | the same |
+| 32-bit | `Update/mod-edits-cache7.7z`, ... | `c:\rocksmith2014\update\mod-edits-cache7.7z`, ... |
+
+The game's archives are never written. Files of an earlier run are removed when the first one is made. A run without
+edits leaves them there, and nothing reads them.
+
+When something goes wrong, there is a log line and the game still gets a file:
+
+- An edit that fails, or gives nothing, is left out. The others are made.
+- An edit registered after the game opened its first file with edits is refused.
+- When an archive is damaged, or the new file can't be made, written or opened, the game opens the one it would have.
+- An edit of a name that no archive has gives no line. The archives are read only when the game opens them.
+
+Each edit's line has the mod's library, the file and its sizes before and after. All start with `[rc] file edit`.
+
+A mod may still take a whole archive over with its own hook on `frontend_open_file`. If no edit is for that archive,
+this works as before. If one is, the two don't combine. On the Mac and on Linux with the Mac game, the file with the
+edits wins. In Learn & Play the mod's hook runs first, and its file wins.
+
+`runtime/rc_asset_help.h` has helpers for a mod's edit, all in the header: a value of a JSON text by its path
+(`rc_json_find`, `rc_json_replace`) and a chunk of a Wwise sound bank by its four letters (`rc_bnk_find`).
+
+`overrides/mods/mods_shared.c` chooses the file for both editions (`rs_mods_open_file`). `runtime/rc_psarc.c` and
+`runtime/rc_7z.c` read the archives, with the key in the game's image. They and `rc_asset_int.h` are the runtime's own:
+a mod can't link to them, and may have its own copies.
 
 ### Native code on the guest's own context
 
@@ -197,7 +284,8 @@ the edit makes them. The group's switch, `rc_edit_on[group]`, picks one.
 
 **A mid point** (`mids.map`) is a call before one instruction, made when a mod has hooked it.
 
-- A mod hooks it with `rc_mid_add_name` in its constructor, as it switches edit groups on. The Linux edition runs the
+- A mod hooks it with `rc_mid_add_name` in its constructor (`rc_mid_add_order` for a place among the other hooks, as
+  `rc_hook_add_order` has it), as it switches edit groups on. The Linux edition runs the
   game's code as it is: it writes a point into that code once the mods have loaded, and refuses a later hook.
 - The registers go to `rc_ctx`, and the flags are packed.
 - The hook reads and writes the point's values by name: `rc_mid_get`, `rc_mid_set`, and `_f` for floats. A pointer
@@ -494,7 +582,10 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   group, none on this game, too late), the hook's values, flags and continuation, and a point that is `none`. It
   checks that registers the hook changed without setting them are put back.
 
-  `test_files` checks the file provider. `test_framerate` checks the arithmetic of the built-in frame rate fixes
+  `test_files` checks the file provider. `test_assets64` and `test_assets32` check the edits of the game's files, on
+  archives the test makes. They cover two mods' edits of one file, edits that fail, a movie, which archive the file
+  comes from, threads, and archives cut short or with any byte changed. `test_7z` checks the 7z reader and writer.
+  `test_framerate` checks the arithmetic of the built-in frame rate fixes
   (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_shared64` and `test_shared32`
   link the built-in fixes both editions share (`overrides/mods/mods_shared.c`, one object built as a mod is) with each
   runtime, and with tables of that game's kind.

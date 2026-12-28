@@ -154,9 +154,11 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ its Linux build (`rearmed-mods.so`, from 0.22.0): all its mods except ToneHost and Song Stems, which are Mac-only for now |
 | Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
 | **For mod authors** | | | |
-| Hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 23 of the Mac's 28 hook points for mods | ✅ the Mac's hook points; the render API on OpenGL |
+| Hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 24 of the Mac's 28 hook points for mods | ✅ the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
+| Edits of files inside the game's archives, shared by mods (`rc_asset.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ Learn & Play, not yet run |
+| Songs, notes, hotkeys and settings for mods, and the companion feed (`rc_game.h`, `rc_keys.h`, `rc_settings.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ hotkeys from a real keyboard, and Learn & Play, not yet tried |
 
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`). The Mac game reads the Mac ones (`*_m.psarc`), on the Mac and
 on Linux. Official DLC comes in both, and the installer has Steam fetch what your account owns. Custom songs often
@@ -277,6 +279,7 @@ More:
 
 - The recompiler the Mac and Learn & Play editions use: [docs/recompiler](docs/recompiler/README.md).
 - How the two games differ: [EDITIONS.md](docs/EDITIONS.md).
+- Writing a mod: [MODS.md](docs/MODS.md).
 - How such a port is made, step by step: [FROM-SCRATCH.md](docs/FROM-SCRATCH.md).
 - Making a release: [docs/release](docs/release/README.md).
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).

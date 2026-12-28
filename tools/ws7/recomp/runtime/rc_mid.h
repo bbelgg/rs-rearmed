@@ -53,6 +53,9 @@ typedef void (*rc_mid_fn)(rc_mid_frame *f, void *user);
 // or, on Linux, the points written already). In a mod's constructor, on every edition. On a point that is none here:
 // its index, one log line, and fn is never called.
 int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user);
+// The same at a place among the point's hooks, as rc_hook_add_order's: lower orders run first, equal ones as they were
+// added, and rc_mid_add_name's is 0.
+int rc_mid_add_order(const char *name, rc_mid_fn fn, void *user, int order);
 // 1 when the point (rc_mid_add_name's answer) is none on this game, else 0
 int rc_mid_is_none(int point);
 // A value's index by its name in the table, and a continuation's number (for go): -1 with a log line for a name the

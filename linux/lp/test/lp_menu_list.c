@@ -7,6 +7,7 @@
 #include "menu_options.h"
 
 void rs_mods_logf(const char *fmt, ...) { (void)fmt; }
+int rs_settings_count(void) { return 0; }
 
 int main(int argc, char **argv) {
   if (argc != 2 || (strcmp(argv[1], "lp") && strcmp(argv[1], "mac"))) {

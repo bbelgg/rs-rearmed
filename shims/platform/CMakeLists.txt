@@ -35,9 +35,9 @@ endif()
 # ObjC: AppDelegate, OpenGLView, MainController, MessageBox, the nib, main().
 # Manual retain/release like the original.
 # rsp_present_metal.m: the CAMetalLayer path, used when libRSOpenGL's backend is Metal (rsp_present.h).
-add_library(rsp_shell STATIC src/rsp_shell.m src/rsp_overlay.c src/rsp_present_metal.m)
+add_library(rsp_shell STATIC src/rsp_shell.m src/rsp_overlay.c src/rsp_overlay_text.c src/rsp_present_metal.m)
 target_link_libraries(rsp_shell PUBLIC rsp_core "-framework AppKit" ${rsp_gl}
-  "-framework CoreVideo" "-framework IOKit" "-framework Metal" "-framework QuartzCore")
+  "-framework CoreText" "-framework CoreVideo" "-framework IOKit" "-framework Metal" "-framework QuartzCore")
 target_compile_options(rsp_shell PRIVATE $<$<COMPILE_LANGUAGE:OBJC>:-fno-objc-arc> -Wno-deprecated-declarations)
 # The window title carries the release; a standalone build reads it from the repo's VERSION file.
 if(NOT RS_VERSION)
@@ -52,9 +52,9 @@ target_link_libraries(rsp_core_test PRIVATE rsp_core)
 set_target_properties(rsp_core_test PROPERTIES OSX_ARCHITECTURES "${rsp_archs}")
 
 # The overlay API (rsp_overlay.c) on an offscreen GL context: no window.
-add_executable(rsp_overlay_test test/rsp_overlay_test.c src/rsp_overlay.c)
+add_executable(rsp_overlay_test test/rsp_overlay_test.c src/rsp_overlay.c src/rsp_overlay_text.c)
 target_include_directories(rsp_overlay_test PRIVATE include)
-target_link_libraries(rsp_overlay_test PRIVATE ${rsp_gl})
+target_link_libraries(rsp_overlay_test PRIVATE ${rsp_gl} "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
 target_compile_options(rsp_overlay_test PRIVATE -Wno-deprecated-declarations)
 set_target_properties(rsp_overlay_test PROPERTIES OSX_ARCHITECTURES "${rsp_gl_archs}")
 

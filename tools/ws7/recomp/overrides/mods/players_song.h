@@ -174,6 +174,7 @@ void rs_players_guitars_ask(int n);
 // Players 3 and 4's instruments are asked of their profiles, as the game's two are
 void rs_players_instruments(void);
 uint64_t rs_players_guitar(int player);
+extern int (*rs_players_colour_by)(void), (*rs_players_guitar_by)(void);  // the library's, in the app (mods_common.c)
 int rs_players_guitar_for(void);  // the player whose guitar is made now: 2, 3, or -1 (players_guitars.c)
 
 // Whose neck a tuner at work has that asks for that of player 0 or 1: the player of ours it is for, when their

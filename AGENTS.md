@@ -156,12 +156,14 @@ and no test of this repository builds or runs them: a change here can break one 
 
 ### What they hold us to
 
-- **The mod interface.** The headers a mod includes (`rc.h`, `rc_rt.h`, `rc_call.h`, `rc_hook.h`, `rc_abi.h`, `rc_cc.h`,
-  `rc_mod.h`, `rc_mid.h`, `rc_file.h` in `tools/ws7/recomp/runtime`, `tools/ws7/recomp/overrides/rc_ov.h`,
-  `shims/include/rs_overlay.h`, `rs_render.h`) and everything the executables export to mods. Adding is safe.
-  Removing or renaming something, changing a prototype or a struct's layout (`rc_ctx`, the mid point frame,
-  `rc_file_info`), or which libraries the loader takes (`rc_mod_abi`) is a break. The mods players have are binaries
-  built with an earlier copy of the headers: what those call has to keep working, not only what compiles today.
+- **The mod interface.** The headers a mod includes (`rc.h`, `rc_rt.h`, `rc_call.h`, `rc_hook.h`, `rc_abi.h`,
+  `rc_cc.h`, `rc_mod.h`, `rc_mid.h`, `rc_file.h`, `rc_asset.h`, `rc_asset_help.h`, `rc_game.h`, `rc_highway.h`,
+  `rc_notes.h`, `rc_play.h`, `rc_player.h`, `rc_chart.h`, `rc_arrangement.h`, `rc_input.h`, `rc_profile.h`,
+  `rc_feature.h`, `rc_keys.h`, `rc_settings.h` in `tools/ws7/recomp/runtime`, `tools/ws7/recomp/overrides/rc_ov.h`,
+  `shims/include/rs_overlay.h`, `rs_render.h`) and everything the executables export to mods. Adding is safe. Removing
+  or renaming something, changing a prototype or a struct's layout (`rc_ctx`, the mid point frame, `rc_file_info`), or
+  which libraries the loader takes (`rc_mod_abi`) is a break. The mods players have are binaries built with an earlier
+  copy of the headers: what those call has to keep working, not only what compiles today.
 - **Names** (`tools/targets/names` and each target's maps). A hook point, offset, symbol, edit or mid point keeps its
   name, its meaning and, for a hook point, its arguments, in both targets. The groups marked as a mod's ("the mods
   library", "a mod's: rearmed-mods") are used by a released library, and so may every hook point be.
@@ -224,6 +226,10 @@ whatever a mod changes has to keep working with the installers already out.
 ### When a change touches any of that
 
 1. **Prefer not to break.** Keep the old name, call or file working beside the new one.
+   `tools/targets/mod_use.py` (in the `targets` suite) holds the tables and the headers to every name each project's
+   newest release uses (`tools/targets/mods/*.use`): a name gone, a game that no longer has one, a hook point's call
+   changed. With `--program FILE` it also asks a built program for the functions. After a release of one of them, make
+   its file again: `mod_use.py --read NAME VERSION LIBRARY`.
 2. **Check each project that has a checkout** (usually beside this one: `../rearmed-mods`, `../rearmed-songbridge`;
    RS Companion's is `rs-mac-companion`). With `RS` set to this checkout:
    - rearmed-mods, from its folder, its sources against this tree's headers (its own build uses its copies, so it

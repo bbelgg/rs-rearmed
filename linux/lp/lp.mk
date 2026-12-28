@@ -31,17 +31,18 @@ APP_VERSION ?= $(shell cat ../VERSION)
 
 LP_APP_SRC = $(LP)/app/lp_main.c $(LP)/app/lp_screen.c $(LP)/app/lp_settings.c lp/lp_window.c lp/lp_host.c \
     lp/d3d9_ctx_egl.c
-LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/gl_pass.c src/upscale.c src/picture_grade.c \
-    $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_logic.c
+LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/gl_pass.c src/upscale.c src/picture_grade.c src/overlay_text.c \
+    $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_overlay_text.c $(PLATFORM)/src/rsp_logic.c
 LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/online/online32.c
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
-LP_FIXES = mods_shared framerate menu_options_common \
+LP_FIXES = mods_shared framerate menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_settings feed \
     $(patsubst $(OVERRIDES)/mods/%.c,%,$(sort $(wildcard $(OVERRIDES)/mods/players*.c)))
-LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file
+LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
+    rc_asset rc_7z rc_psarc
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
     $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
-    $(OUT)/native/netguard.o $(OUT)/shims/compat.o
+    $(OUT)/native/netguard.o $(OUT)/native/crypto_aes.o $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
 
 vpath %.c $(LP)/app lp src $(PLATFORM)/src $(LP)/shims $(LP)/shims/d3d9 $(LP)/online
@@ -50,6 +51,7 @@ $(LP_TGT)/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/win-x86/*
 	@mkdir -p $(LP_TGT)
 	$(PYTHON) -I $(TARGET)/targets.py gen --target win-x86 $(LP_TGT) >/dev/null
 $(LP_TGT)/rc_target.c: $(LP_TGT)/rc_target_names.h
+$(LPO)/overlay_text.o: LP_CFLAGS += $(TEXT_CFLAGS)
 LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/gl_pass.h \
     $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h)
 # (rsp_overlay.c keeps Apple's form of two calls, which libRSOpenGL has, as on the Mac: the overlay draws into the back
@@ -61,7 +63,7 @@ $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h
 $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
-	    -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -c -o $@ $<
+	    -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -I../shims/include -c -o $@ $<
 # (rc_hook.c and rc_mid.c at -O0, as linux/Makefile builds them: each has weak, constant defaults for the tables the
 # translated game gives it, the hook points' among them; optimizing, gcc reads a default's value where it is used, and
 # the game's hook points would number none)
@@ -69,7 +71,11 @@ $(LPO)/rt_rc_hook.o $(LPO)/rt_rc_mid.o: LP_RT_OPT = -O0
 $(LPO)/rt_%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/*.h $(RUNTIME)/*.inc) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g -fPIE -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
-	    -include compat/rs_linux.h -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
+	    -include compat/rs_linux.h $(LP_RT_INC) -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
+# (what reads the game's archives for the edits mods make of its files, rc_asset.h: over zlib-ng, and with the AES of the
+# Mac game's program, crypto_aes.o)
+$(LPO)/rt_rc_7z.o $(LPO)/rt_rc_psarc.o: LP_RT_INC = -I$(ZLIBNG)/include -I../shims/game/include
+$(LPO)/rt_rc_7z.o $(LPO)/rt_rc_psarc.o: $(ZLIBNG)/lib/libz.a
 $(LPO)/rt_rc_target.o: $(LP_TGT)/rc_target.c
 	$(CC) -std=gnu11 -O2 -g -fPIE -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 # the 32-bit Steam face (win-x86/shims/steam: its own Makefile, with the host's compilers; one run of it makes all three)

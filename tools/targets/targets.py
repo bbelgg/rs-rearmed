@@ -286,6 +286,7 @@ KINDS = {"bool": "b", "char": "b", "int8_t": "b", "uint8_t": "b", "short": "h", 
          "int": "i", "long": "i", "unsigned": "i", "int32_t": "i", "uint32_t": "i", "size_t": "i",
          "int64_t": "q", "uint64_t": "q", "float": "f", "double": "d", "void": "v"}
 REGS = {"eax": 0, "ecx": 1, "edx": 2, "ebx": 3, "esi": 6, "edi": 7}
+STACK = {"stack%d" % k: k for k in range(8)}  # @stack0, a custom function's first word: for one with another order than the Mac's
 CC_IDS = {"sysv": 0, "cdecl": 1, "stdcall": 2, "thiscall": 3, "fastcall": 4, "custom": 5}  # RC_CC_* (rc_abi.h)
 MAX_HOOK_ARGS = 8  # RC_HOOK_MAXARGS
 
@@ -297,7 +298,7 @@ def _kind(text, where):
     if eq:
         return "=" + value.strip(), None if value.strip() != "hidden" else _hidden_reg(t)
     t, _, reg = t.partition("@")
-    if reg and reg.strip() not in REGS:
+    if reg and reg.strip() not in REGS and reg.strip() not in STACK:
         raise TargetError("%s: no register %r" % (where, reg))
     if "*" in t or "&" in t:
         return "p", reg.strip() or None
@@ -383,7 +384,9 @@ def hook_abi(t, name, mac=None):
             raise TargetError("%s: @%s on a %s function" % (where, reg, conv))
         if conv != "custom" and regs and kind not in "qfd":
             reg = regs.pop(0)
-        if reg:
+        if reg in STACK:
+            out.append((kind, STACK[reg], 0))
+        elif reg:
             out.append((kind, ~REGS[reg], 0))
         else:
             out.append((kind, word, 0))
@@ -413,6 +416,8 @@ def custom_call(t, name):
             return None
         if kind[0] == "=":
             out.append(CUSTOM_FOLDED)
+        elif reg in STACK:
+            out.append(STACK[reg])
         elif reg:
             out.append(~REGS[reg])
         else:

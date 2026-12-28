@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "macho.h"
+#include "rc_hook.h"
 #include "rsl.h"
 
 #ifndef MAP_FIXED_NOREPLACE
@@ -354,13 +355,20 @@ static void say_who(const ucontext_t *uc, uint64_t pc, uint64_t addr) {
       (unsigned long long)r[REG_R11], (unsigned long long)r[REG_R12], (unsigned long long)r[REG_R13],
       (unsigned long long)r[REG_R14], (unsigned long long)r[REG_R15]);
   uint64_t sp = (uint64_t)r[REG_RSP], fp = (uint64_t)r[REG_RBP], ret, next;
-  if (pc == addr && peek(sp, &ret)) say_where("called from", ret);
+  void *pcs[18] = {(void *)(uintptr_t)pc};
+  int npcs = 1;
+  if (pc == addr && peek(sp, &ret)) {
+    say_where("called from", ret);
+    pcs[npcs++] = (void *)(uintptr_t)ret;
+  }
   for (int n = 0; n < 16; n++) {
     if (fp & 7 || fp < sp || fp - sp > (64u << 20) || !peek(fp, &next) || !peek(fp + 8, &ret) || !ret) break;
     say_where(n ? "then from" : "frames: from", ret);
+    pcs[npcs++] = (void *)(uintptr_t)ret;
     if (next <= fp) break;
     fp = next;
   }
+  rc_mods_in_stack(pcs, npcs);
   say_stack(sp);
 }
 

@@ -1753,3 +1753,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   The layer's names are now the process's (`g_shims` in `imports.c`). The run after has the line
   `written (the game saved its players)`, and the copy kept beside the file. Learn & Play had its own way and wrote
   them.
+- **2026-12-27, the mod interface of 1.25.0 in the Mac game** (not released). Run on x86-64 (Fedora-based, Mesa, OpenGL),
+  offscreen, silent and without a guitar, into Learn a Song.
+  - With a build of rearmed-mods that uses the shared file edits, the `note_names` and `trail` samples and a small mod
+    with two settings: the mods loaded, the names were on the notes, and the settings page opened over a song, changed
+    both and closed. The feed gave a client `selected`, `start`, `time` and `pause`.
+  - With rearmed-mods 0.23.1 as released: it loads, and makes its tunings and default tones as before.
+  - It showed that Escape, held on the settings page, went on to pause the song. A held key is now whose its first press
+    was, until it is let go (`mod_keys.c`, every edition). Shown by `test_mod_api`; not run in a game since.
+  - Not tried: a real Control+O, the page's row in the game's menu, three or four players, a guitar, Learn & Play.

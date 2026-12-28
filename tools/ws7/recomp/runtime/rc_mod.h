@@ -26,12 +26,14 @@
 // value: a pointer goes through RC_HOST. rc_mod_set_arg changes an argument of the call a pre hook sees.
 //
 // rc_file_provide (rc_file.h) has the mod serve files to the game: ones it opens, sizes and finds in a folder.
+// rc_asset_edit (rc_asset.h) has it change a file inside the game's archives, beside other mods' changes of the same one.
 //
 // The offline rules hold for a mod as for the game: the network guard is loaded before any mod in both editions.
 #ifndef RC_MOD_H
 #define RC_MOD_H
 
 #define RC_MOD 1
+#include "rc_asset.h"
 #include "rc_file.h"
 #include "rc_hook.h"
 #include "rc_mid.h"
@@ -39,6 +41,13 @@
 
 // Marks this library as built for every target (rc_mods.c): Learn & Play loads no other
 __attribute__((weak, used, visibility("default"))) const int rc_mod_abi = 1;
+
+// The mod needs this level of the interface (rc_hook.h: RC_MOD_API) and the release that brought it, a string:
+//   RC_MOD_NEEDS(2, "1.25.0");
+// at file level. An RS Re-ARMed from 1.25.0 on that is older than that doesn't load the mod, and says which it needs.
+#define RC_MOD_NEEDS(level, release) RC_MOD_NEEDS_(level, release)
+#define RC_MOD_NEEDS_(level, release) \
+  __attribute__((used)) static const char rc_mod_needs_text[] = RC_MOD_NEEDS_MARK #level " " release "\n"
 
 // The guest pointer at host address p, as a host pointer (null stays null)
 static inline void *rc_mod_ptr(const void *p) {

@@ -285,12 +285,16 @@ def broken(home):
 
 def too_old_in(folder, env=None):
     """The names of the mods in the edition's FOLDER that its game starts without. ENV: what the game starts with; by
-    itself the environment and the FOLDER's saved settings, where Load mods at startup may be off."""
+    itself the environment and the FOLDER's saved settings, where Load mods at startup may be off or the mod be one of
+    Mods turned off (RS_MODS_OFF, read as rc_mods.c does: with the suffix or without, in any case)."""
     env = rs_settings.start_environment(folder, os.environ)[0] if env is None else env
     if env.get("RS_LOAD_MODS") == "0" or env.get("RS_MODS_PATH"):
         return []
+    off = {name.strip().lower() for name in env.get("RS_MODS_OFF", "").split(",")}
     out = []
     for mod in mods() + others():
+        if off & {mod["library"].lower(), mod["library"].lower() + ".so"}:
+            continue
         v = library_version(os.path.join(folder, "mods", mod["library"] + ".so"), mod["version_tag"])
         if v is not None and is_too_old(mod, v):
             out.append(" ".join(t for t in (mod["name"], v) if t))

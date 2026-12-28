@@ -1050,7 +1050,7 @@ class Overlay(TmpDir):
         self.assertEqual([o[0] for o in co.LINUX_MENU_OPTIONS],
                          ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
                           "rsFullRetina", "rsRenderScale", "rsSharpening", "rsAntiAliasing", "rsTextureFiltering",
-                          "rsPerformanceOverlay"])
+                          "rsPerformanceOverlay", "rsModSettings"])
         for o in co.MENU_OPTIONS:
             self.assertEqual('"%s":' % o[0] in options, o[0] in co.LINUX_OPTIONS, o[0])
         text = inner[co.NOTICES].decode()
@@ -1065,7 +1065,7 @@ class Overlay(TmpDir):
                                "mods", "menu_options_common.c")) as f:
             src = f.read()
         table = src[src.index("rs_menu_option rs_menu_opts[] = {"):]
-        rows = re.findall(r'^\s*\{"(rs\w+)", (NULL|"\w+"), \d, (\w+),', table[:table.index("};")], re.M)
+        rows = re.findall(r'^\s*\{"(rs\w+)", (NULL|"\w*"), \d, (\w+),', table[:table.index("};")], re.M)
         self.assertEqual(len(rows), len(co.MENU_OPTIONS))
         # (rs_menu_opt_here: on Linux, not Metal's but for what Linux has of it, and not the renderer's choice, which
         # has no switch)
@@ -1091,7 +1091,7 @@ class Overlay(TmpDir):
         self.assertEqual([o[0] for o in co.LP_LINUX_MENU_OPTIONS],
                          ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
                           "rsFullRetina", "rsRenderScale", "rsSharpening", "rsAntiAliasing", "rsTextureFiltering",
-                          "rsPerformanceOverlay"])
+                          "rsPerformanceOverlay", "rsModSettings"])
         self.assertEqual(co.LINUX_MENU_OPTIONS, co.LP_LINUX_MENU_OPTIONS)
         options = inner[co.OPTIONS].decode()
         for o in co.MENU_OPTIONS:

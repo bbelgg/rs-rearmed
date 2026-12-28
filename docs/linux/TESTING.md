@@ -960,7 +960,7 @@ showed with one copy and not with another ([LOG.md](LOG.md), 2026-12-08).
 **To Learn & Play's ADV DISPLAY SETTINGS** (2026-12-19), with `RS_STEAM_LOG=1 RS_MODS_LOG=1`:
 `@callback 1101,40:24,50:24,@DLC:,25:31,30:7d,33:7d,36:7d,40:24,48:7d,51:7d,54:7d,58:24`, then Down, 3 s apart, through
 the game's rows to RS Re-ARMed's. The menu's first opening logs how many those are. In that run it was
-`menu options: 10 in Adv Display Settings`. It is 11 since ANTI-ALIASING was added.
+`menu options: 10 in Adv Display Settings`. It is 12 since MOD SETTINGS was added.
 
 **To a song's note highway in Learn & Play with no cable** (2026-12-20). On the Bazzite PC's GPU, with
 `SDL_VIDEODRIVER=offscreen`, `RS_FULLSCREEN=0`, `RS_AUDIO=silent`, `RS_MODS_LOG=1`, `LP_INPUT_WAIT=300` and no mods.
@@ -1218,6 +1218,11 @@ play haven't been measured on Linux.
 - **Computer use**: no run with screen-control tools is recorded on Linux. Scripted keys and pictures are the way so
   far.
 
+#### Mods on the highway
+
+Not run on Linux yet. Do it as on the Mac ([Mac testing](../mac/TESTING.md#mods-on-the-highway)), in the Mac game and in
+Learn & Play. `rs_render.h`'s drawing in the scene has its own path here, for OpenGL, so look at that first.
+
 ### iPhone and iPad
 
 Not applicable. The iPhone and iPad app is the Mac and Learn & Play editions' build. `ios/check.sh` (`ios.compile`)
@@ -1264,6 +1269,8 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_AUDIO_LOG=1` | the audio layer's answers to the game (the devices' properties it asks for, the graph, each input's level, start and stop: `[audio] `); the guitar input's policy (`[rs-audio] `); why each sound system before the one used was passed over; the real-time thread's request |
 | `RS_STEAM_LOG=1` | the offline Steam library's calls (`[steam-shim]`) |
 | `RS_FILE_LOG=1` | each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). Here also each path found under another letter case, and each `fopen`, `mkdir`, `rename`, `unlink`, `remove` or `chdir` that failed (`[file]`) |
+| `RC_HOOK_TRACE=NAME,NAME` | the raw calls of those hook points, the first 8 of each, refused ones too |
+| `RS_MODS_TIME=1` | how long each mod's hooks took, in lines that start `[rc] mod time:` |
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |

@@ -65,7 +65,7 @@ static int with_set(uint64_t colours, int set) {
 // before and the one after): 2 or 3, -1 otherwise. For a mod whose colours differ by player (rearmed-mods'
 // Seven-String: an extended bass's low B and high C), which sees the game's player there; found with dlsym.
 static _Thread_local int g_for = -1;
-int rs_players_colour_for(void) { return g_for; }
+int rs_players_colour_for(void) { return rs_players_colour_by ? rs_players_colour_by() : g_for; }
 static void after_colour(rc_ctx *c, void *user) {
   (void)c; (void)user;
   g_for = -1;

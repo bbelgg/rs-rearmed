@@ -62,6 +62,8 @@
 #include "rsp_renderer.h"
 #include "seam.h"
 
+void rs_feed_start(const char *home) __attribute__((weak_import));  // overrides/mods/feed.c; none in the stub
+void rs_mods_rest(void) __attribute__((weak_import));  // overrides/mods/mods_shared.c; none in the stub
 int rsp_shell_main(int argc, const char **argv);  // shims/platform/src/rsp_shell.m
 int rsp_mtl_warm_only(double max_seconds, double interval, FILE *out);  // rsp_present_metal.m
 int rsp_mtl_loaded_backend(void);                                         // rsp_present_metal.m
@@ -126,6 +128,7 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
   void *bt[64];
   int nb = backtrace(bt, 64);
   backtrace_symbols_fd(bt, nb, 2);
+  rc_mods_in_stack(bt, nb);
   signal(sig, SIG_DFL);  // the system crash report still follows
 }
 static void install_crash_handler(void) {
@@ -369,11 +372,13 @@ int main(int argc, char **argv, char **envp, char **apple) {
   g_phase = "objc_fixup";
   int fixed = fix_objc();
 
-  // 3b. mods: every .dylib in the mods folder next to the game app (the install's <home>/mods, which a
-  // reinstall keeps), or RS_MODS_PATH (a folder or one library); RS_LOAD_MODS=0 skips them. A mod's constructor
+  // 3b. mods: every .dylib in <home>/mods, which a reinstall keeps: the launcher's home, as <home>/game is a link when
+  // the game is on another drive; without the launcher the mods folder next to the game app's. Or RS_MODS_PATH (a folder or one library); RS_LOAD_MODS=0 skips them. A mod's constructor
   // registers its hooks (rc_hook.h) now that the image is mapped; the game runs them later.
   g_phase = "mods";
-  snprintf(path, sizeof path, "%s/../../mods", bundle);  // <home>/game/Rocksmith2014.app -> <home>/mods
+  const char *home = getenv("RS_NATIVE_HOME");
+  if (home && *home) snprintf(path, sizeof path, "%s/mods", home);
+  else snprintf(path, sizeof path, "%s/../../mods", bundle);  // <home>/game/Rocksmith2014.app -> <home>/mods
   const char *mods = TARGET_OS_IPHONE ? NULL : rc_mods_where(have_bundle ? path : NULL);
   // A mod finds its settings in the game folder, and reads them in its constructor: the game makes that
   // folder the working directory only when its engine starts, and an app opened from the Finder starts in /.
@@ -385,6 +390,9 @@ int main(int argc, char **argv, char **envp, char **apple) {
 #if !TARGET_OS_IPHONE
   if (!init_only) rc_mods_tell();
 #endif
+  if (rs_mods_rest) rs_mods_rest();  // the built-in features a mod may stand in for, when no mod was loaded
+  if (rs_feed_start) rs_feed_start(rc_mods_home());  // RS_FEED: the companion feed (overrides/mods/feed.c)
+  rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
 
   // 4. initializers, translated, on the main thread's guest context. The
   // x86 initializers take (argc, argv, envp, apple).

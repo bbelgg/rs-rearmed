@@ -14,3 +14,16 @@ empties this file. -->
   have, the game leaves it out and tells you. The installer then offers to update or remove it.
 - **Chord boxes no longer jump with three or four players.** In Rocksmith 2014 on the Mac and Linux, they could appear and
   disappear as they came closer.
+- **A settings page for mods, in the game.** Open MOD SETTINGS from Adv Display Settings, or press Control+O. It has the
+  settings of mods made for this release.
+- **Mods made for this release can change the same game file.** Neither undoes the other's change.
+- **You can turn off a single mod.** Add its file name under Mods turned off, in Settings and switches.
+- **Mods load when the game is on another drive.** The Mac edition used to skip the mods in its mods folder when the
+  game files were on another drive.
+- **Companion feed.** Stream overlays and other programs on your computer can follow the song and the notes you hit. It is
+  off until you turn it on in the settings.
+- **For mod authors:** a [guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/MODS.md) and a template. A mod can now
+  follow songs and notes, take hotkeys, draw text and have settings, with the same code in both games.
+- **For mod authors: the highway and the arrangements.** A mod can change the highway's look and speed, what each note looks
+  like, and draw on it. It can also choose arrangements, and change a song's notes, judging, difficulty and speed. Mastery
+  and scores of a song altered that way aren't saved.

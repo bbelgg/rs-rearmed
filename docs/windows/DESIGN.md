@@ -704,7 +704,8 @@ What differs, fix by fix:
   - The archives' key comes from the unpacked code image. The build step hands it to the copy
     (`gamefiles.key_from_image`).
   - `frontend_open_file` is a native function here, as the original's lower-casing of the path is behind a packer
-    stub. For a `cacheN.7z` it opens `PatchUpdate/<name>` first, then does what the original does.
+    stub. For a `cacheN.7z` it opens `PatchUpdate/<name>` first, then does what the original does. The choice of file is
+    the Mac's (`rs_mods_open_file` in `mods_shared.c`).
 - **Exit Game**: the same entry and the same edit as the Mac edition's. The game has the action.
 - **Enumerate**: the same entry and the same code as the Mac edition's. These are the overlay's two edits, and
   `shims/steam/src/enumerate.h`, compiled in through `interfaces.cpp`. `steam32.c` answers `IsOverlayEnabled` and
@@ -751,7 +752,7 @@ What differs, fix by fix:
   - The network guard is in the process whenever mods load ([Online services](#online-services)).
   - With mods, the installed app changes its working directory to `LP_GAME_DIR` before it loads them, as the Mac
     edition runs in its game folder. So a mod finds its settings there.
-  - What a mod has is [below](#what-a-mod-has-in-this-edition).
+  - What a mod has is [below](#what-a-mod-has-in-this-edition). The guide for authors: [Writing a mod](../MODS.md).
 
 ### Batched DLC mounting in this edition
 
@@ -810,7 +811,7 @@ What differs here, part by part:
   - it divides the work otherwise than the Mac's functions: `guitar_inlays_load`, `tone_knobs`, `profile_save_now_one`,
     `manifest_tuning_set`, `tuning_needed`.
 
-  The Mac's table has those 13 `unsupported`. This one has 40 of the Mac's `unsupported`, inlined, in another shape
+  The Mac's table has those 13 `unsupported`. This one has 38 of the Mac's `unsupported`, inlined, in another shape
   or not needed here. Each says which name, edit or mid point does its work, or why none does. The players' code hooks the one its game has.
 - **The guitars.** The Mac game has a function for each thing its keeper of guitars is asked. So players 3 and 4 get a
   keeper each behind those.
@@ -862,23 +863,25 @@ What differs here, part by part:
 
 **Hook points.** `rc_hook_add_name` works as on the Mac. The hooks run on a view of the call, the Mac's SysV one, made
 from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 28 hook points
-for mods (`tools/targets/names/hooks.list`), 23 work here:
+for mods (`tools/targets/names/hooks.list`), 24 work here:
 
 - Twenty are functions of this game, some of them in this game's own shape, adapted in `symbols.map`.
-- Three have no function here, and the platform layer runs them instead. `input_sink` and `set_app_focus` are
+- Four have no function here, and the platform layer runs them instead. `input_mode_is_cable` (new in 1.25.0) is
+  inlined into a caller the built-in fix replaces, so the fix's own code runs the hooks. `input_sink` and `set_app_focus` are
   `win32_input.c`'s, as the game has window messages and an inlined tick. They have the Mac's values: macOS key codes,
   the character, and the pointer from the bottom left. `si_io` is the capture stream's, as the game reads its input
   through PortAudio ([Audio](#audio); new in 1.18.0). It has the Mac's arguments: a buffer a hook may change in place,
   on the device's I/O thread.
 
-The other five are `unsupported`. A hook on one gives -1 and a log line.
+The other four are `unsupported`. A hook on one gives -1 and a log line. `cables_can_swap`, `input_list`,
+`play_detect_input` and `detect_for_input` came with the Mac's work on inputs and players. They are in place in this
+game, or not found.
 
-- `input_mode_is_cable` is inlined into its caller, and the built-in fix replaces that caller.
-- `cables_can_swap`, `input_list`, `play_detect_input` and `detect_for_input` came with the Mac's work on inputs and
-  players. They are in place in this game, or not found.
-
-The list has 165 more, for a third and a fourth player (new in 1.24.0). 125 of them have an address here
-([the others](#a-third-and-a-fourth-player-in-this-edition)).
+The list has 166 more, for a third and a fourth player (new in 1.24.0). 128 of them have an address here
+([the others](#a-third-and-a-fourth-player-in-this-edition)). The 31 for what a song does and how it is
+played (new in 1.25.0) are all here. So are the events, keys, settings and companion feed made from them ([Mac
+design](../mac/DESIGN.md#what-the-game-is-doing)), and the control of the highway ([Mac
+design](../mac/DESIGN.md#control-of-the-highway)).
 
 **What differs, with the call the same:**
 
@@ -904,7 +907,7 @@ The list has 165 more, for a third and a fourth player (new in 1.24.0). 125 of t
   - `seven_string` (731 edits: the game's arrays for six strings grown to eight);
   - `seven_line` (7 edits: the section string mask's bits of strings 6 and 7);
   - `plain_packages` (2 edits, and a mid point on the song file's decrypt).
-- 162 mid points of the Seven-String Guitar.
+- 163 mid points of the Seven-String Guitar.
 - Two groups the Mac has not: `seven_glow` (3 edits) and `seven_barre` (1). These are the `Entity_SetScale` calls of
   the fret range glow and the barre markers. This game's edits inject them with the scale that a mid point at the
   same address put in `ecx` (`seven_frg*_scale`, `seven_pubbc_scale`). So the mod switches them on only with those
@@ -918,6 +921,12 @@ The list has 165 more, for a third and a fourth player (new in 1.24.0). 125 of t
 reading, reads, seeks, sizes, attributes, finds and mapped views (`win32_kfile.c`, `win32_ksync.c`) go through the
 runtime's `rc_file_*`. These ask the mod's provider first. The provider sees host paths, after the seam has mapped
 `C:\Rocksmith2014` and looked the path up without case.
+
+**Edits of the game's files** (`rc_asset_edit`, `rc_asset.h`) have the same interface as the Mac edition's. The file with
+every mod's edits is written to the game's `Update/` folder, as `mod-edits-<name>`. The native `frontend_open_file` opens
+it by its `c:\rocksmith2014\update\` name, before the overlay's and the game's own
+([how it works](../recompiler/README.md#edits-of-the-games-files)). A mod's own hook on `frontend_open_file` runs before
+that. So if a mod replaces a whole archive there, its file wins over the edits.
 
 **Drawing.** The render API (`rs_render.h`, [METAL.md](../mac/METAL.md#render-api-shimsincluders_renderh)) is in
 libRSOpenGL, under the D3D9 layer. The overlay API is the Mac edition's `rsp_overlay.c`. It runs in

@@ -50,7 +50,7 @@ set(ogl_frameworks "-framework OpenGL" "-framework AppKit" "-framework ImageIO")
 # the libstdc++ shim).
 rs_add_shim(opengl
   INSTALL_NAME @executable_path/libRSOpenGL.dylib
-  SOURCES ${ogl_sources} src/rs_gfx.c "${ogl_mtl_stubs}"
+  SOURCES ${ogl_sources} src/rs_gfx.c src/rs_scene.c "${ogl_mtl_stubs}"
   ARCHITECTURES arm64 x86_64
   LINK ${ogl_frameworks})
 add_dependencies(opengl opengl_api opengl_enums)
@@ -129,6 +129,25 @@ set_tests_properties(opengl.gfx.offscreen.gl PROPERTIES
 # Needs the shader translator: metal.cmake disables it in a build without one.
 set_tests_properties(opengl.gfx.offscreen.metal PROPERTIES
   ENVIRONMENT "RS_GL_BACKEND=metal;RS_GL_CHECK=1" ${ogl_pass})
+
+# Drawing in the highways' scenes (rs_render.h, version 2; src/rs_scene.c): the test is the app and the game, and the
+# app's part is found in it by name. With multisampling on Metal too, as the game's highway has it.
+add_executable(scene_test test/scene_test.c)
+add_dependencies(scene_test opengl_api)
+target_include_directories(scene_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" src)
+target_link_libraries(scene_test PRIVATE opengl)
+target_link_options(scene_test PRIVATE "LINKER:-export_dynamic")
+add_test(NAME opengl.scene.gl COMMAND scene_test)
+add_test(NAME opengl.scene.metal COMMAND scene_test)
+add_test(NAME opengl.scene.metal.msaa COMMAND scene_test)
+set_tests_properties(opengl.scene.gl PROPERTIES ENVIRONMENT "RS_GL_BACKEND=gl;RS_GL_CHECK=1" ${ogl_pass} ${ogl_needs_gl})
+# Needs the shader translator: metal.cmake disables them in a build without one.
+set_tests_properties(opengl.scene.metal PROPERTIES
+  ENVIRONMENT "RS_GL_BACKEND=metal;RS_GL_CHECK=1;RS_METAL_MSAA=1;RS_METAL_PKEY_CHECK=1" ${ogl_pass}
+  FAIL_REGULAR_EXPRESSION "the kept key is stale")
+set_tests_properties(opengl.scene.metal.msaa PROPERTIES
+  ENVIRONMENT "RS_GL_BACKEND=metal;RS_GL_CHECK=1;RS_METAL_MSAA=4;RS_METAL_PKEY_CHECK=1" ${ogl_pass}
+  FAIL_REGULAR_EXPRESSION "the kept key is stale")
 
 # Every gl*/CGL* name a client of the shim imports is wrapped (else on Metal it reaches
 # Apple's GL through the re-export, with no context). Checks whatever is built.

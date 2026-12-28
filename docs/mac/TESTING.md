@@ -107,6 +107,11 @@ The tests by area. "Shared" means Learn & Play uses the same test.
     hook reads, changes, sets and calls; adapted calls; refusals; names by run-time lookup; the mods folder, and the
     libraries left out of it as too old (`mods_known_test.inc`); the cost of a point without hooks.
   - `test_files`: the files a mod serves (`rc_file.h`), as descriptors, as a `FILE` and in a folder's listing.
+  - `test_assets64`, `test_assets32`: the edits mods make of files in the game's archives (`rc_asset.h`), as this edition
+    and as Learn & Play have them, on archives the test makes. Two mods' edits of one file; edits that fail; a movie;
+    which archive the file comes from; threads; a file that can't be written; archives cut short, and with each byte
+    changed. `test_assets32` takes the AES of the Linux programs.
+  - `test_7z`: the reader and writer of those archives (`rc_7z.c`), on data made by liblzma.
   - `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's
     whole-millisecond frame times from 30 to 360 Hz.
   - `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`). One of each size is made and handed out
@@ -145,9 +150,13 @@ The tests by area. "Shared" means Learn & Play uses the same test.
     playing.
   - `test_players_song`: their arrangements in Nonstop Play, picked again for another path, and whose guitar is made.
   - `test_players_camera`: the order of what is see-through in the optimized view.
+  - `test_highway`: the highway, its notes, judging, levels, saving, camera and colours for mods, over made-up song games.
+  - `test_chart`: charts made there, read, changed and written, and thousands of broken ones; the edits as a song loads.
+  - `test_choice64`, `test_choice32`: inputs, profiles, arrangements and variants, with either game's layout.
+  - `test_scene64`, `test_scene32`: a mod's own drawing in the scene, from the game's pipeline to the renderer.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
     needs its spare slot leaves the other's alone.
-  - It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs.
+  - It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs, and the sample mods.
 - **Edits and mid points**: `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`).
   See [The recompiler](#the-recompiler).
 - **A library beside the image**: `recomp.library` (`tools/ws7/recomp/library/test_library.py`). It is arm64 Linux's
@@ -655,6 +664,9 @@ runs showed. Wait for the `menu:` line, or look at a snapshot, rather than count
   - Each change is a `menu options:` line in the log, with the switch and its value.
   - A switch set with `launchctl setenv` to another value than `options.env`'s greys its row (for the renderer,
     `RS_GL_BACKEND`). The row shows the value and SET FOR THIS SESSION, with a `menu options:` line at the start.
+  - MOD SETTINGS is the last row, and Up at the top doesn't wrap, so press Down 26 times. Return opens the mods' page
+    over the list: arrows choose and change, Escape closes the page alone. It lists a mod only when that mod has
+    settings, as `tools/mod-template` has.
   - With the mouse, in a 1280x720 window (engine pixels, as the movie's): the list's scroll bar is at x 686, from y 40
     to 680. A press there and a move drag the focus along it. A press on a row (x 250) opens it.
   - Esc while the button is held, then the release, then Return on ADV DISPLAY SETTINGS: the reopened list doesn't
@@ -1251,6 +1263,23 @@ The hook tests play jumps both ways at 30, 60 and 120 fps. Two more checks:
 To switch songs: Esc and Down to EXIT (four times from RESUME with Bass first, five with Lead first), Return, then Esc
 on the song's page. In these runs the search was clear, so `/` and the next search term were enough.
 
+#### Mods on the highway
+
+How the calls of [docs/MODS.md](../MODS.md) are checked in the game. A stand-in can't show that a name in the tables is
+the right one, so a change to one of these names needs such a run.
+
+- Use a throwaway mod that takes one call after another by the song's time, for about seven seconds each, and logs what
+  it counted: notes asked for, places, judged, levels. Take a picture about two seconds into each. Notes made before a
+  change may still have the old look.
+- [The sample mods](../../tools/mods/samples/README.md) each show one of the calls.
+- Play one song to its end, or `rc_game_seek` close to it, with a mod that alters it. The song's page has to show the
+  mastery it had before. With no mod it changes.
+- A highway call that is asked for but never made shows in the log as a count of 0, and nothing else says so.
+- An arrangement the game keeps locked can be chosen. At PLAY the game then has a page of its own (Uplay), and Return
+  goes back to the song's page.
+- For an edit of an archive, change the colours of a song's cover (`gfxassets/album_art/album_*_256.dds`): the song's page
+  shows it.
+
 ### iPhone and iPad
 
 Experimental, not released. `ios/check.sh` (`ios.compile`) builds both editions' apps for both SDKs, and checks the
@@ -1346,6 +1375,7 @@ are off unless set.
 | `RS_AUDIO_LOG=1` | Device buffers, the real-time thread, dropped input, each level set, and each input's channel, with its peak and clips every few seconds |
 | `RS_STEAM_LOG=1` | The offline Steam layer's calls (`[steam-shim]`) |
 | `RS_FILE_LOG=1` | Each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`) |
+| `RS_MODS_TIME=1` | How long each mod's hooks took, in lines that start `[rc] mod time:` |
 | `RC_HOOK_TRACE=NAME,NAME` | The raw calls of those hook points, the first 8 of each, refused ones too |
 | `RS_NETGUARD_BT=1` | The backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_GL_LOG`, `RS_GL_CHECK`, `RS_GL_STATS`, `RS_GL_VERBOSE=1` | GL calls; errors after each call; counts; the load and every first error |

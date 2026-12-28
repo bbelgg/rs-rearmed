@@ -30,7 +30,7 @@ step_gl() {
   python3 -I "$src/tools/gen-gl-enums.py" "$glh" "$o/gl_enums.inc"
   common="-O2 -g -fvisibility=hidden -I$o/inc -I$o -I$src/src -I$src/src/msl -I$root/ios/compat -w"
   {
-    for f in rsgl.c gltrace.c rs_gfx.c; do echo "$o/${f%.c}.o $CC -std=gnu11 $src/src/$f"; done
+    for f in rsgl.c gltrace.c rs_gfx.c rs_scene.c; do echo "$o/${f%.c}.o $CC -std=gnu11 $src/src/$f"; done
     echo "$o/rsmtl_stubs.o $CC -std=gnu11 $o/rsmtl_stubs.c"
     for f in mtl_context mtl_state mtl_objects mtl_program mtl_draw mtl_extras mtl_texlog mtl_render mtl_cache; do
       echo "$o/$f.o $CC -std=gnu11 -fobjc-arc $src/src/metal/$f.m"
@@ -40,7 +40,7 @@ step_gl() {
   # shellcheck disable=SC2016
   xargs -P "$jobs" -L 1 sh -c 'out=$1; shift; exec "$@" '"$common"' -c -o "$out"' sh < "$o/jobs.txt"
   rm -f "$o/libRSOpenGL.a"
-  libtool -static -o "$o/libRSOpenGL.a" "$o"/rsgl.o "$o"/gltrace.o "$o"/rs_gfx.o "$o"/rsmtl_stubs.o "$o"/mtl_*.o \
+  libtool -static -o "$o/libRSOpenGL.a" "$o"/rsgl.o "$o"/gltrace.o "$o"/rs_gfx.o "$o"/rs_scene.o "$o"/rsmtl_stubs.o "$o"/mtl_*.o \
     "$o"/msl_*.o
 }
 

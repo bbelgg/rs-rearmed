@@ -472,7 +472,7 @@ void lp_audio_test_more(void) {
 
   // the hand-over: an input with no output running (the graph runs for it), and with one; the hooks on the
   // output's thread then, else on the input's own
-  CHECK(!wa_si_io_hook(on_input, NULL, NULL));
+  CHECK(!wa_si_io_hook(on_input, NULL, NULL, 0));
   in = open_input(&eps[0]);
   read_stream(in, 0.1, 0, &peak, &frames, &crossings);
   atomic_store(&g_hook_calls, 0), atomic_store(&g_hook_on_output, 0);

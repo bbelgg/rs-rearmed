@@ -756,6 +756,7 @@ static void inner(void) {
 #endif
   uint32_t flags = 0x41;
   CHECK_EQ(rc_mid_call(0, ctx, &flags), 2);
+  CHECK_EQ(*(int *)dlsym(RTLD_DEFAULT, "hm_mid_ran"), 123);
   CHECK_EQ(ctx->r[6], 42);
   CHECK_EQ(ctx->r[0], 10);  // what the callback's game call left in them is undone, what it set is kept
   CHECK_EQ(ctx->r[1], 11);
@@ -805,6 +806,55 @@ static void folder(const char *out) {
   CHECK(!strcmp(rc_mods_where(p), "/nowhere"));
   CHECK_EQ(rc_mods_count("/nowhere"), 0);
   unsetenv("RS_MODS_PATH");
+}
+
+// What a library says it needs, RS_MODS_OFF, a mod's own folder and the order of hooks (needs_mod.c)
+static void nothing(rc_ctx *c) { (void)c; }
+static int full(rc_ctx *c, void *user) { (void)c, (void)user; return 0; }
+static void needs(const char *out) {
+  char p[1024], home[1024];
+  snprintf(home, sizeof home, "%s/home/mods", out);
+  CHECK(!strcmp(rc_mods_where(home), home));  // the app's own folder: the home is the one it is in
+  snprintf(p, sizeof p, "%s/needs", out);
+  CHECK_EQ(rc_mods_count(p), 3);
+  setenv("RS_MODS_OFF", " Off_Mod ,other", 1);
+  CHECK_EQ(rc_mods_count(p), 2);
+  log_start();
+  rc_mods_load(p);
+  CHECK_EQ(log_stop("[rc] mod off (RS_MODS_OFF): off_mod."), 1);
+  unsetenv("RS_MODS_OFF");
+  CHECK(!dlsym(RTLD_DEFAULT, "needs_later_ran"));
+  log_start();
+  rc_mods_load(p);
+  CHECK_EQ(log_stop("needs RS Re-ARMed 99.0.0 or newer"), 1);
+  int *ran = dlsym(RTLD_DEFAULT, "needs_now_ran"), *dir = dlsym(RTLD_DEFAULT, "needs_now_dir");
+  CHECK(ran && *ran == 1);
+  char *path = dlsym(RTLD_DEFAULT, "needs_now_path"), want[1200];
+  snprintf(want, sizeof want, "%s/home/mods-data/now_mod", out);
+  CHECK(dir && *dir == 0);
+  CHECK(!strcmp(path, want));
+  CHECK(!access(want, W_OK));
+  // a mod among the frames of a crash, once, and nothing for the app's own
+  void *pcs[] = {(void *)needs, (void *)dlsym(RTLD_DEFAULT, "hm_missing"), *(void **)&ran, 0, (void *)ran};
+  log_start();
+  rc_mods_in_stack(pcs, 5);
+  CHECK_EQ(log_stop("[rc] a mod is in the stack: now_mod."), 1);
+  // the hooks of a point, by their order; more than eight fit, and the one too many is told who has them
+  int *order = dlsym(RTLD_DEFAULT, "needs_now_order"), id = -1;
+  CHECK(order);
+  *order = 0;
+  for (int k = 0; k < rc_hook_npoints; k++) if (rc_hook_points[k] == ADDR(TWO)) id = k;
+#ifndef RC_GUEST32
+  rc_hook_call(id, ctx, nothing);
+  CHECK_EQ(*order, 12341234);
+#else
+  (void)nothing; (void)id;
+#endif
+  int n = 0;
+  log_start();
+  while (n < 100 && !rc_hook_add_name("folded_stdcall", full, 0, 0)) n++;
+  CHECK_EQ(log_stop("hooks are taken, none left for RS Re-ARMed; they are of hooks_mod."), 1);
+  CHECK(n >= 24);
 }
 
 // Libraries that are known to be too old (mods_known_test.inc), by what is in them and by their name. None is a real
@@ -877,6 +927,7 @@ int main(int argc, char **argv) {
   adapted();
   order_of_hooks();
   folder(argv[1]);
+  needs(argv[1]);
   too_old(argv[1]);
   by_name();
 #ifdef RC_GUEST32

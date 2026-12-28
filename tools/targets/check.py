@@ -37,7 +37,7 @@ SYM_USE = re.compile(r"\b(?:RC_ADDR|RC_FN|RC_WFN|RC_NFN|RC_GA|RC_CC|OV_GUEST|OV_
 SEAM_USE = re.compile(r"\bG0?\(\s*([a-z_]\w*)")
 OFF_USE = re.compile(r"\bRC_OFF\(\s*([A-Za-z_]\w*)")
 SLOT_USE = re.compile(r"\bRC_SLOT\(\s*([A-Za-z_]\w*)")
-HOOK_USE = re.compile(r"\brc_hook_add_name\(\s*\"(\w+)\"")
+HOOK_USE = re.compile(r"\brc_hook_add_(?:name|order)\(\s*\"(\w+)\"")
 MACRO_DEF = re.compile(r"^\s*#\s*define\s+\w+\(")
 
 
@@ -74,7 +74,7 @@ def source_uses(root=ROOT, patterns=None):
     return syms, offs, hooks
 
 
-MID_ADD = re.compile(r"(?:\b(\w+)\s*=[^;=]*?)?\brc_mid_add_name\(\s*\"(\w+)\"")
+MID_ADD = re.compile(r"(?:\b(\w+)\s*=[^;=]*?)?\brc_mid_add_(?:name|order)\(\s*\"(\w+)\"")
 MID_READ = re.compile(r"\brc_mid_(value|cont)\(\s*(\w+)\s*,\s*\"(\w+)\"")
 MID_ROW = re.compile(r"\{\s*\"(\w+)\"\s*((?:,\s*(?:NULL|\"\w+\")\s*)+)\}")
 EDIT_USE = re.compile(r"\brc_edit_enable\(\s*\"(\w+)\"")
@@ -82,7 +82,7 @@ EDIT_USE = re.compile(r"\brc_edit_enable\(\s*\"(\w+)\"")
 
 def inner_uses(root=ROOT, patterns=None):
     """What the native sources name of the edits and mid points (rc_mid.h): (points, reads, groups).
-    points {name: [file:line]} from rc_mid_add_name("NAME", ...) and from a table's rows {"NAME", "value" or NULL,
+    points {name: [file:line]} from rc_mid_add_name("NAME", ...), rc_mid_add_order and from a table's rows {"NAME", "value" or NULL,
     ...}; reads [(where, point, kind, name)] with kind "value", "cont" or "either" (a table's row), from
     rc_mid_value(P, "NAME") and rc_mid_cont(P, "NAME") where P is the variable a rc_mid_add_name("POINT") in the
     same file was assigned to, and from the rows; groups {name: [file:line]} from rc_edit_enable("NAME")."""

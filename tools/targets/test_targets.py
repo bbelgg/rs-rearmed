@@ -13,6 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check  # noqa: E402
+import mod_use  # noqa: E402
 import targets  # noqa: E402
 
 
@@ -82,6 +83,33 @@ class Repo(unittest.TestCase):
             shutil.rmtree(d)
 
 
+class ModUse(unittest.TestCase):
+    """The names released mods use (mods/*.use) are all there, and a break of one is caught."""
+
+    def test_released_mods(self):
+        have, known = mod_use.tables(), mod_use.declared()
+        files = sorted(os.listdir(mod_use.USE))
+        self.assertEqual(files, ["rearmed-mods.use", "rs-companion.use", "songbridge.use"])
+        for f in files:
+            rows = mod_use.read(os.path.join(mod_use.USE, f))
+            self.assertTrue(rows, f)
+            self.assertEqual(mod_use.check(rows, have, known), [], f)
+
+    def test_breaks_are_caught(self):
+        have = {k: {} for k in mod_use.KINDS}
+        have["hook"] = {"frame": {"mac-x64": "bool()", "win-x86": None}, "open": {"mac-x64": "int(int a)"}}
+        rows = [("hook", "frame", {"mac-x64": "bool()", "win-x86": "bool()"}), ("hook", "open", {"mac-x64": "int()"}),
+                ("offset", "gone", {"mac-x64": "yes"}), ("call", "rc_gone", {}), ("call", "rc_off", {})]
+        bad = mod_use.check(rows, have, {"rc_off"}, [("/x/app", {"rc_gone"})])
+        self.assertEqual(len(bad), 5, bad)
+        for text in ("win-x86 had it", "hook open: on mac-x64 it was int(), now int(int a)", "offset gone: gone",
+                     "rc_gone: no header", "rc_off: not exported by app"):
+            self.assertTrue(any(text in b for b in bad), text)
+
+    def test_register_is_not_the_mods(self):
+        self.assertEqual(mod_use.shown("void **(void **out, const char *path@ecx)"), "void **(void **out, const char *path)")
+
+
 class HookAbi(unittest.TestCase):
     def abi(self, conv, proto, mac=None):
         t = targets.Target.__new__(targets.Target)
@@ -138,6 +166,10 @@ class HookAbi(unittest.TestCase):
         d = self.abi("stdcall", "void(void *menu, int event=0x98, int arg=0)")
         self.assertEqual(d["args"], [("p", 0, 0), ("c", 0, 0x98), ("c", 0, 0)])
         self.assertEqual(d["pops"], 4)
+
+    def test_custom_says_the_word_on_the_stack(self):
+        d = self.abi("custom", "void *(void **out@stack1, void *keeper@stack0, int player@eax)")
+        self.assertEqual(d["args"], [("p", 1, 0), ("p", 0, 0), ("i", ~0, 0)])
 
     def test_custom_silent_is_refused(self):
         self.assertIsNone(self.abi("custom", "int(void *a, int b)")["args"])

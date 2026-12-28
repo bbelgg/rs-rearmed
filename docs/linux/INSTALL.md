@@ -147,6 +147,9 @@ Settings**.
 
 ![The Settings and switches window, at its built-in mods; the sound and picture settings are further down](../images/linux-installer-settings.png)
 
+Change your mods' settings in the game: **OPTIONS → ADV DISPLAY SETTINGS → MOD SETTINGS**, or Control+O (new in
+1.25.0).
+
 Each setting, and its switch for a terminal: [Settings and switches](details/INSTALL.md#settings-and-switches).
 
 ## Third-party mods

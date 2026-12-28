@@ -39,6 +39,7 @@
 #include "mods.h"
 #include "rc_hook.h"
 #include "rc_rt.h"
+#include "rc_settings.h"
 
 // --- the game's string (32 bytes) ---------------------------------------------------------------------------
 // Its text is inline when the last word points at the third (the end pointer's own place); otherwise the first word
@@ -213,6 +214,10 @@ static uint64_t my_press(uint64_t menu) {
   option *o = opt_of_path(gstr_text(path));
   if (!o) return call1(g_press, menu);
   if (locked(o)) return 0;  // nothing to edit
+  if (o->page) {
+    rc_settings_open();
+    return 0;
+  }
   RC_ST(const char *, RC_GA(menu_current_setting), o->name);
   uint64_t screens = OV_GUEST(menu_screens, OV_GUEST(ui_current));
   gstr cls, alias;

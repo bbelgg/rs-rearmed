@@ -12,6 +12,7 @@ seven_cbrgb    none the Mac reads every colour through GetColour / GetV (seven_c
 seven_cbstr    none the Mac reads every colour through GetColour / GetV (seven_cbget, seven_cbgetv), which take the kind
 seven_cbget    0x1006eac80 (int player@rsi, int kind@rdx, int string@rcx)  # GetColour entry (rdi manager, r8 out): a kind's colour pointer of a player's string (kinds 1 / 2 the string lines, 15 / 16 / 17 the notes: Learn & Play's CBSTR / CBRGB)
 seven_cbgetv   0x1006eace0 (int player@rsi, int kind@rdx, int string@rcx)  # GetV entry (rdi manager, r8 out): a kind's V of a player's string (kinds 15 / 17: Learn & Play's CBUV)
+seven_cbglow   none the Mac reads the glow's colour through GetColour too (seven_cbget, kind 3)
 
 # grid
 seven_f1                  0x10019c9ce  (void *grid@r14)  # F1 after the first loop wrote the bars' world ends, before the second: the shift and scale of this run

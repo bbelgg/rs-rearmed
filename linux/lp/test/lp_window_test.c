@@ -95,7 +95,7 @@ void w32_user_focus(int active) {
   pthread_mutex_unlock(&post_mu);
 }
 #include "rc_hook.h"
-int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user) { (void)pre, (void)post, (void)user; return -1; }
+int wa_si_io_hook(rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) { (void)pre, (void)post, (void)user, (void)order; return -1; }
 
 // Every key with a Mac key code: a WM_KEYDOWN with a virtual key, then a WM_KEYUP. But the keys the Mac's table has
 // no virtual key for (win32_input.c): Help (Insert here), Clear (Num Lock), the keypad's =, F13 to F20, which reach the

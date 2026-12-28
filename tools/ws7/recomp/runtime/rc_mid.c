@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "rc_who.h"
+
 #ifdef RC_GUEST32
 #include "rc32.h"
 #define PTR_SIZE 4
@@ -28,7 +30,7 @@ int rc_edit_enable(const char *group) {
   for (const rc_edit_name *e = rc_target_edits; group && e->name && k < RC_EDIT_GROUPS; e++, k++) {
     if (strcmp(e->name, group)) continue;
     if (!e->nedits) {
-      fprintf(stderr, "[rc] edits %s: not on this game (%s): %s\n", group, target(), e->why);
+      fprintf(stderr, "[rc] edits %s: not on this game (%s), asked for by %s: %s\n", group, target(), RC_CALLER(), e->why);
       return -1;
     }
     if (g_fixed && !rc_edit_on[k]) {
@@ -40,7 +42,8 @@ int rc_edit_enable(const char *group) {
     rc_edit_on[k] = 1;
     return 0;
   }
-  fprintf(stderr, "[rc] edits %s: no group of that name (%s)\n", group ? group : "(null)", target());
+  fprintf(stderr, "[rc] edits %s: no group of that name (%s), asked for by %s\n", group ? group : "(null)", target(),
+          RC_CALLER());
   return -1;
 }
 
@@ -60,10 +63,11 @@ void rc_edits_fix(void) { g_fixed = 1; }
 void rc_mids_fix(void) { __atomic_store_n(&g_mids_fixed, 1, __ATOMIC_RELEASE); }
 
 // --- mid points ------------------------------------------------------------------------------------------------
-#define MAX_MID_HOOKS 4
+#define MAX_MID_HOOKS 16
 typedef struct {
   rc_mid_fn fn[MAX_MID_HOOKS];
   void *user[MAX_MID_HOOKS];
+  int32_t order[MAX_MID_HOOKS];
   int n;
 } mid_slot;
 static mid_slot g_mid[RC_MID_POINTS];
@@ -81,7 +85,9 @@ static const rc_mid_name *mid_of(int point) {
   return point >= 0 && point < have ? &rc_target_mids[point] : 0;
 }
 
-int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) {
+__attribute__((weak)) int rc_hook_of_mod;
+// who: the library that asks, for the log
+static int add(const char *name, rc_mid_fn fn, void *user, int order, const char *who) {
   int k = 0;
   for (const rc_mid_name *m = rc_target_mids; name && m->name; m++, k++) {
     if (strcmp(m->name, name)) continue;
@@ -94,7 +100,7 @@ int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) {
       return k;
     }
     if (!m->vmaddr) {
-      fprintf(stderr, "[rc] mid point %s: not on this game (%s): %s\n", name, target(), m->why);
+      fprintf(stderr, "[rc] mid point %s: not on this game (%s), asked for by %s: %s\n", name, target(), who, m->why);
       return -1;
     }
     if (__atomic_load_n(&g_mids_fixed, __ATOMIC_ACQUIRE)) {
@@ -103,20 +109,32 @@ int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) {
       return -1;
     }
     if (k >= RC_MID_POINTS || g_mid[k].n == MAX_MID_HOOKS) {
-      fprintf(stderr, "[rc] mid point %s: its %d hooks are taken\n", name, MAX_MID_HOOKS);
+      fprintf(stderr, "[rc] mid point %s: its %d hooks are taken, none left for %s\n", name, MAX_MID_HOOKS, who);
       return -1;
     }
     if (!fn) {
       fprintf(stderr, "[rc] mid point %s: no function given\n", name);
       return -1;
     }
-    g_mid[k].user[g_mid[k].n] = user;
-    g_mid[k].fn[g_mid[k].n++] = fn;
+    if (order < INT16_MIN) order = INT16_MIN;
+    if (order > INT16_MAX) order = INT16_MAX;
+    order = 2 * order + (rc_hook_of_mod != 0);  // (rc_hook.c)
+    mid_slot *s = &g_mid[k];
+    int at = s->n;
+    for (; at > 0 && s->order[at - 1] > order; at--)
+      s->fn[at] = s->fn[at - 1], s->user[at] = s->user[at - 1], s->order[at] = s->order[at - 1];
+    s->fn[at] = fn, s->user[at] = user, s->order[at] = order;
+    s->n++;
     rc_mid_on[k] = 1;
     return k;
   }
-  fprintf(stderr, "[rc] mid point %s: no point of that name (%s)\n", name ? name : "(null)", target());
+  fprintf(stderr, "[rc] mid point %s: no point of that name (%s), asked for by %s\n", name ? name : "(null)", target(),
+          who);
   return -1;
+}
+int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) { return add(name, fn, user, 0, RC_CALLER()); }
+int rc_mid_add_order(const char *name, rc_mid_fn fn, void *user, int order) {
+  return add(name, fn, user, order, RC_CALLER());
 }
 
 int rc_mid_is_none(int point) {

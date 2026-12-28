@@ -1157,7 +1157,7 @@ endif
 	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_dropdown.py \
-	    install/rs_cards.py install/rs_lp.py install/rs_places.py \
+	    install/rs_cards.py install/rs_in_effect.py install/rs_lp.py install/rs_places.py \
 	    install/rs_mods.py install/lp_driver.py install/rs_shaders.py \
 	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/

@@ -154,6 +154,8 @@ The window's other controls:
   With a folder chosen, no DLC is downloaded.
 - **Renderer**, as in the Mac's window: OpenGL or Vulkan (being built, not released). It is there only where
   the build has the Vulkan renderer. Its choice is in a file of its own, `renderer`, as the Mac's is.
+- **Multithreaded GL engine** (`RS_GL_MTENGINE`) is under it (not released; in 1.24.0 it is on the page). It is OpenGL's
+  alone, and greyed with Vulkan, whose renderer always works on a thread of its own.
 - **Build folder** (not released), for a game that is built on your PC: Learn & Play, and the Mac game on arm64. With
   **Browse…** you choose another folder, on another drive too. The installer makes `rs-rearmed-build` in it. Its path
   can't have a space in it. The build files in the folder before are deleted once the new build is installed.
@@ -879,8 +881,9 @@ In Game Mode, with the game added to Steam as a non-Steam game, the same setting
 
 ## Settings and switches
 
-The installer's **Settings and switches…** sets every `RS_*` switch below. **Renderer** and **Graphics card** are in the
-installer's window itself, and **Reset to Defaults** here leaves them as they are. The applications menu's Installer and
+The installer's **Settings and switches…** sets every `RS_*` switch below. **Renderer**, **Multithreaded GL
+engine** and **Graphics card** are in the installer's window itself, and **Reset to Defaults** here leaves them as they
+are. The applications menu's Installer and
 Settings opens it too. The exceptions are `RS_NATIVE_HOME`, `RS_MODS_PATH`, and the diagnostics switches in
 [TESTING.md](../TESTING.md#diagnostics).
 
@@ -915,12 +918,25 @@ here, not under Advanced, where the Mac keeps them:
 
 - in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
   input**, **Real-time audio thread** and [the trials for less guitar delay](#less-guitar-delay-trials);
-- in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**;
+- in Picture: **Render scale**, **Texture filtering** and **Low-latency presentation**;
 - in Startup and logging: the four logs (not released).
 
 **Every heading folds** (not released). Click one to hide what is under it, for example **Built-in mods** if you never
 change those. The page remembers it for the next time, for both games. **HDR white brightness** and **HDR peak
 brightness** show once **HDR** is on, or with the arrow beside it.
+
+**Options that go together** (not released):
+
+- With **Exclusive mode** on, **Sound system** is greyed and shows ALSA, which exclusive mode always uses. What you had
+  chosen is kept, and is back once exclusive mode is off. In Learn & Play it is on by default.
+- **Lower guitar latency** (in Learn & Play **Guitar delay: mix at the last moment**) has the other options that shorten
+  the guitar's delay under its arrow. Turning it on turns them all on, and you can switch off any of them again. Turning
+  it off puts them back. **Sound engine block** stays a choice of its own, as it goes with the output device buffer.
+
+**An empty field shows what it comes to** (not released), in dimmer letters: the game's own latency buffer, the output
+buffer that follows from it, the screen's frame rate, the account's name. Nothing is set until you type a value, and
+emptying the field goes back to it. `auto` stands for what only the running game knows. In the same way **Window mode**
+names the game's own setting, and so does Learn & Play's **Exclusive mode**.
 
 Advanced has the rest: the guitar input's file and list, and the Steam account's settings.
 
@@ -1101,7 +1117,7 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **Players** (`RS_MODS_PLAYERS`, up to 4 by default, a beta) and **Highways side by side** (`RS_MODS_PLAYERS_VIEW`),
   as for the Mac game ([Three and four players](#three-and-four-players)). The first start after a change of Players
   makes the menus again, which takes some seconds.
-- **Multithreaded GL engine** (`RS_GL_MTENGINE`) and **Performance overlay** (MangoHud), as on the Mac game's page.
+- **Performance overlay** (MangoHud), as on the Mac game's page.
 - **Latency buffer** (`RS_LATENCY_BUFFER`), as on the Mac game's page. Each start writes it into
   `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty is the game's own setting, which you can
   also change in its Audio settings.

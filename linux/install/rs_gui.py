@@ -30,6 +30,7 @@ gi.require_version("Gdk", "3.0")  # (asked for itself: a newer PyGObject loads G
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import rs_dropdown  # noqa: E402
+import rs_in_effect  # noqa: E402
 import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
 import rs_mods  # noqa: E402
@@ -166,8 +167,11 @@ class SettingsPage(Gtk.Dialog):
         super().__init__(title="Settings and switches", transient_for=parent, modal=True)
         apply_style(self)
         self.home, self.lp = home, lp
+        self.steam, _ = rs_install.steam_choice(getattr(parent, "steam", None))
+        self.refresh = self.screens_rate()
         self.set_default_size(640, 620)
-        self.mods, self.controls, self.unders = {}, {}, {}
+        self.mods, self.controls = {}, {}
+        self.unders, self.under = {}, {}  # the arrows of the options that have others under them, and those others
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, "set_margin_" + side)(20)
@@ -179,6 +183,10 @@ class SettingsPage(Gtk.Dialog):
         self.sections, self.folds, self.unfolding = {}, [], False  # (the headings by name; every arrow, with what it folds)
         self.folded = rs_settings.read_folds(home, lp)
         self.infos = []
+        self.lines = {}  # an option's row, by its key
+        self.held = {}  # what the options greyed by another one are set to (hold)
+        self.earlier = None  # the options behind the guitar delay's first one, before it turned them on
+        self.filling = True  # (what changes now is no choice of the player's)
         self.section_of = {}  # an option's heading, by its key
         mods = self.section(box, "Built-in mods")
         off = rs_settings.read_mods_off(home)
@@ -239,6 +247,8 @@ class SettingsPage(Gtk.Dialog):
             for child in body.get_children():
                 child.show_all()
             body.set_visible(head.get_expanded())
+        self.filling = False
+        self.follow()
         save.grab_focus()
 
     def section(self, box, name, opened=True):
@@ -273,21 +283,23 @@ class SettingsPage(Gtk.Dialog):
         self.section_of[key].set_expanded(True)
         self.unfolding = False
         for first, under in self.unders.items():
-            if key in rs_settings.UNDER[first]:
+            if key in self.under[first]:
                 under.set_expanded(True)
 
     def option_rows(self, box, name, rows, values):
-        """ROWS under the heading NAME. An option that others are for (rs_settings.UNDER) has an arrow of its own, open
-        while it is on, or by hand, with those behind it."""
-        keys = [o.key for o in rows]
-        behind = {k: first for first, others in rs_settings.UNDER.items() if first in keys for k in others}
+        """ROWS under the heading NAME. An option that others belong to (rs_settings.under) has an arrow of its own,
+        open while it or one of them is on, or by hand, with those behind it."""
+        under = rs_settings.under([o.key for o in rows])
+        self.under.update(under)
+        behind = {k: first for first, others in under.items() for k in others}
         bodies = {}
         for o in rows:
             self.section_of[o.key] = self.sections[name]
-            row = self.option_row(o, values)
+            row = self.lines[o.key] = self.option_row(o, values)
             bodies.get(behind.get(o.key), box).pack_start(row, False, False, 0)
             if o.key in behind.values():
                 bodies[o.key] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                bodies[o.key].set_margin_start(20)
                 box.pack_start(bodies[o.key], False, False, 0)
                 self.fold(self.unders[o.key], bodies[o.key])
 
@@ -306,7 +318,8 @@ class SettingsPage(Gtk.Dialog):
         if info:
             line.pack_start(info, False, False, 0)
         words.pack_start(line, False, False, 0)
-        words.pack_start(styled(label(detail, dim=True, wrap=True), "rs-hint"), False, False, 0)
+        hint = styled(label(detail, dim=True, wrap=True), "rs-hint")
+        words.pack_start(hint, False, False, 0)
         left = Gtk.EventBox()
         left.add(words)
         if isinstance(control, Gtk.Switch):
@@ -319,6 +332,7 @@ class SettingsPage(Gtk.Dialog):
             left = over
         control.set_valign(Gtk.Align.CENTER)
         b = Gtk.Box(spacing=12)
+        b.title, b.hint = title, hint
         b.pack_start(left, True, True, 0)
         b.pack_end(control, False, False, 0)
         b.set_sensitive(sensitive)
@@ -366,18 +380,17 @@ class SettingsPage(Gtk.Dialog):
         else:
             control = Gtk.Entry()
             control.set_text(value)
-            control.set_placeholder_text(kind[2])
-            control.set_width_chars(max(12, len(kind[2]) + 4))
+            control.set_width_chars(16)
         control.set_tooltip_text(tip)
         self.controls[o.key] = control
         arrow = None
-        if o.key in rs_settings.UNDER:  # (a list)
+        if o.key in self.under:
             arrow = self.unders[o.key] = Gtk.Expander()
             arrow.set_tooltip_text("More about %s" % rs_settings.title(o))
             arrow.set_halign(Gtk.Align.START)
             arrow.set_valign(Gtk.Align.CENTER)
-            arrow.set_expanded(bool(value))
-            control.connect("changed", lambda w: arrow.set_expanded(w.get_active_id() not in (None, "default")))
+            arrow.set_expanded(any(values.get(k) for k in (o.key,) + self.under[o.key]))
+        control.connect("notify::active" if isinstance(control, Gtk.Switch) else "changed", self.changed, o.key)
         return self.row(rs_settings.title(o), control, text, info, there, arrow)
 
     def fill(self, o, control, value):
@@ -391,17 +404,100 @@ class SettingsPage(Gtk.Dialog):
                 pairs.append((value, value))
             control.remove_all()
             for title, v in pairs:
+                if not v:
+                    title = rs_in_effect.entry(o.key, self.home, self.lp) or title
                 control.append(v or "default", title)
             control.set_active_id(value or "default")
         else:
             control.set_text(value)
 
+    def value(self, key):
+        """What KEY's control shows, "" for the default."""
+        control, kind = self.controls[key], rs_settings.kind(rs_settings.OPTION[key], self.lp)
+        if kind[0] == "toggle":
+            return "" if control.get_active() == kind[1] else "1" if control.get_active() else "0"
+        if kind[0] in LISTS:
+            v = control.get_active_id()
+            return "" if v in (None, "default") else v
+        return control.get_text().strip()
+
+    def changed(self, control, _, key=None):
+        """An option changed, by the player or as the page is filled. (A switch's signal has one argument more.)"""
+        key = key or _
+        if self.filling:
+            return
+        self.filling = True  # (what follows from it is not the player's)
+        try:
+            on = bool(self.value(key))
+            if key in self.under:
+                if key in rs_settings.GUITAR_DELAY:
+                    self.turn_on_together(key, on)
+                self.unders[key].set_expanded(any(self.value(k) for k in (key,) + self.under[key]))
+        finally:
+            self.filling = False
+        self.follow()
+
+    def turn_on_together(self, first, on):
+        """The options that shorten the guitar's delay together: with the FIRST one ON the others are too, until the
+        player switches one off again; without it they are as they were before."""
+        others = self.under[first]
+        if on:
+            self.earlier = {k: self.value(k) for k in others}
+        before = self.earlier or {}
+        for k in others:
+            self.fill(rs_settings.OPTION[k], self.controls[k], "1" if on else before.get(k, ""))
+        if not on:
+            self.earlier = None
+
+    def hold(self, key, value, why=""):
+        """KEY greyed and showing VALUE while another option decides it, with WHY under its name; with None the
+        player's again, and as it was. What it is set to is kept either way, and saved (shown_values)."""
+        if key not in self.controls or (value is None and key not in self.held):
+            return
+        o, control, line = rs_settings.OPTION[key], self.controls[key], self.lines[key]
+        if value is None:
+            self.fill(o, control, self.held.pop(key))
+        else:
+            self.held.setdefault(key, self.value(key))
+            self.fill(o, control, value)
+        line.hint.set_text(why if value is not None else rs_settings.brief(o, self.lp))
+        for w in (control, line.title):
+            w.set_sensitive(value is None)
+
+    def follow(self):
+        """What follows from the options as they are now: those another one decides, the empty fields' placeholders."""
+        filling, self.filling = self.filling, True
+        on = rs_in_effect.exclusive(self.home, self.lp, self.value("RS_AUDIO_EXCLUSIVE"))
+        self.hold("RS_AUDIO_BACKEND", "alsa" if on else None, "Exclusive mode always uses ALSA.")
+        shown = self.shown_values()
+        for key, control in self.controls.items():
+            if isinstance(control, Gtk.Entry):
+                control.set_placeholder_text(rs_in_effect.text(key, self.home, self.lp, shown, self.steam,
+                                                               self.refresh))
+        self.filling = filling
+
+    @staticmethod
+    def screens_rate():
+        """The screens' refresh rate in Hz where they all have the same, else None: which one the game will be on isn't
+        known here."""
+        display = Gdk.Display.get_default()
+        rates = {round(display.get_monitor(i).get_refresh_rate() / 1000) for i in range(display.get_n_monitors())}
+        return rates.pop() if len(rates) == 1 and 0 not in rates else None
+
     def show_values(self, off, values):
         """The page at OFF, the mods switched off, and VALUES, as the files would have them; nothing is written."""
         for key, check in self.mods.items():
             check.set_active(key not in off)
+        self.filling = True
+        self.earlier = None
+        for key in list(self.held):
+            self.hold(key, None)
         for key, control in self.controls.items():
             self.fill(rs_settings.OPTION[key], control, values.get(key, ""))
+        for first, others in self.under.items():
+            self.unders[first].set_expanded(any(self.value(k) for k in (first,) + others))
+        self.filling = False
+        self.follow()
         # An advanced option that is set is in effect: it is not left out of sight
         for key in self.controls:
             if key in values and rs_settings.advanced(rs_settings.OPTION[key]):
@@ -425,19 +521,8 @@ class SettingsPage(Gtk.Dialog):
 
     def shown_values(self):
         """The options' values the page shows that are not the default, whether they are ones it takes or not."""
-        values = {}
-        for key, control in self.controls.items():
-            kind = rs_settings.kind(rs_settings.OPTION[key], self.lp)
-            if kind[0] == "toggle":
-                if control.get_active() != kind[1]:
-                    values[key] = "1" if control.get_active() else "0"
-            elif kind[0] in LISTS:
-                v = control.get_active_id()
-                if v and v != "default":
-                    values[key] = v
-            elif control.get_text().strip():
-                values[key] = control.get_text().strip()
-        return values
+        values = {key: self.held[key] if key in self.held else self.value(key) for key in self.controls}
+        return {key: value for key, value in values.items() if value}
 
     def read(self):
         """(mods switched off, the options' values that are not the default, the first option whose value is not
@@ -832,6 +917,13 @@ class Installer(Gtk.Window):
             row = self.choice_rows[key] = self.option_line(rs_settings.title(o) + ":", control, words, names)
             if key == "renderer":
                 line.pack_start(row, True, True, 0)
+                # Under it what is OpenGL's alone, greyed with Vulkan
+                o = rs_settings.OPTION["RS_GL_MTENGINE"]
+                self.threads = Gtk.CheckButton(label=rs_settings.title(o))
+                self.threads.connect("toggled", self.threads_changed)
+                row = self.choice_rows[o.key] = self.option_line("", self.threads,
+                                                                 "OpenGL only, and not with NVIDIA's driver", names)
+                box.pack_start(row, False, False, 0)
             else:
                 box.pack_start(row, False, False, 0)
         # The Mac's Game files: where RS Re-ARMed's own copy is
@@ -979,8 +1071,10 @@ class Installer(Gtk.Window):
         (rs_settings.main_window). CHANGED_ONLY: only when the game's files say something else than the lists."""
         home, lp = self.edition_home(), self.learn_play()
         values = rs_settings.read_options(home)
-        if changed_only and all((control.get_active_id() or "default") == (values.get(key) or "default")
-                                for key, control in self.choices.items()):
+        threads = rs_settings.OPTION["RS_GL_MTENGINE"]
+        if changed_only and self.threads.get_active() == (values.get(threads.key) == "1") \
+                and all((control.get_active_id() or "default") == (values.get(key) or "default")
+                        for key, control in self.choices.items()):
             return
         there = [o.key for o in rs_settings.main_window(values)]
         self.loading = True
@@ -994,18 +1088,34 @@ class Installer(Gtk.Window):
                 control.set_active(0)
             control.set_tooltip_text("%s\n\n%s" % (rs_settings.detail(o, lp), rs_settings.where(o, home)))
             self.choice_rows[key].set_visible(key in there)
+        self.threads.set_active(values.get(threads.key) == "1")
+        self.threads.set_tooltip_text("%s\n\n%s" % (rs_settings.detail(threads, lp), rs_settings.where(threads, home)))
+        self.choice_rows[threads.key].set_visible(threads.key in there)
         self.options_row.set_visible("renderer" not in there)
         self.loading = False
+        self.threads_apply()
+
+    def threads_apply(self):
+        """The multithreaded engine is OpenGL's: greyed with Vulkan, and as it was once OpenGL is chosen again."""
+        self.threads.set_sensitive(self.choices["renderer"].get_active_id() != "vulkan")
+
+    def threads_changed(self, _):
+        self.save_choice("RS_GL_MTENGINE", "1" if self.threads.get_active() else "")
 
     def choice_changed(self, control, key):
         """A choice is the chosen game's at once, as Play needs no Install before it: its file has it, and the rest of
         the game's options stay as they are."""
         chosen = control.get_active_id()
-        if self.loading or chosen is None:
+        if chosen is not None:
+            self.save_choice(key, "" if chosen == "default" else chosen)
+            self.threads_apply()
+
+    def save_choice(self, key, value):
+        if self.loading:
             return
         home = self.edition_home()
         values = rs_settings.read_options(home)
-        values[key] = "" if chosen == "default" else chosen
+        values[key] = value
         try:
             rs_settings.save_options(home, values)
         except OSError as e:

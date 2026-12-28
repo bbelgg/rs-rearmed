@@ -166,7 +166,7 @@ class Page(unittest.TestCase):
 
     def test_the_switches_tried_for_delay_or_the_picture_are_in_their_groups(self):
         groups = {g: [o.key for o in rs_settings.in_group(g)] for g in rs_settings.GROUPS}
-        for key in ("RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES"):
+        for key in ("RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES"):
             self.assertIn(key, groups[rs_settings.PICTURE])
         for key in ("RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_RT",
                     "RS_AUDIO_INPUT_LEVEL"):
@@ -354,6 +354,7 @@ class Renderer(unittest.TestCase):
             for there in (False, True):  # (never on the page: it is in the installer's window)
                 with mock.patch.object(rs_settings, "has_vulkan", lambda: there):
                     self.assertEqual(o in rs_settings.main_window({}), there)
+                    self.assertIn(rs_settings.OPTION["RS_GL_MTENGINE"], rs_settings.main_window({}))
                     self.assertNotIn(o, rs_settings.shown(lp))
         self.assertEqual(rs_settings.choices(o), (("OpenGL (default)", ""), ("Vulkan", "vulkan")))
         self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX)

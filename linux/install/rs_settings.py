@@ -396,7 +396,8 @@ LINUX_DETAIL = {
                            "For PipeWire and JACK. Works best when the guitar input and the sound output share a "
                            "clock, as with an audio interface on PipeWire's Pro Audio profile. With PulseAudio, "
                            "exclusive mode and ALSA the guitar input keeps no spare buffer anyway. Off: one spare "
-                           "buffer.",
+                           "buffer. Turning it on also turns on the options under its arrow, which shorten the delay "
+                           "together with it. Each of them can be switched off again.",
     "RS_WWISE_BLOCK": "How many frames of sound the game's sound engine makes at a time. The original game makes 256, "
                       "whatever the output device buffer is. With a smaller one the guitar comes out sooner: with an "
                       "audio interface at 64 frames, about 5 ms sooner with 64. Leave the output device buffer "
@@ -501,27 +502,32 @@ MOD_BRIEF = {
 # sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's,
 # and the logs, which are looked for under Startup and logging.
 LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEVEL",
-                      "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO",
+                      "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_METAL_SCALE", "RS_METAL_ANISO",
                       "RS_METAL_DRAWABLES", "RS_MODS_LOG", "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG")
 # A group's order on this page, where the list's is not it; the rest follow in the list's order.
 LINUX_ORDER = (
     # the sound system and its buffers, the guitar's input, then what steadies the sound
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
-    "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
-    "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_WWISE_BLOCK", "RS_AUDIO_GUITAR_START",
+    "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_TRIM", "RS_WWISE_BLOCK",
+    "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
     "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT",
     "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
     # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
-    "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
+    "RS_METAL_DRAWABLES", "RS_METAL_HUD",
     # the start's two, then the logs together
     "RS_LOAD_MODS", "RS_MODS_BUDGET_MS",
 )
 # Options that are for another one alone, and wait behind its arrow until it is on (rs_gui.SettingsPage.option_rows)
 UNDER = {"RS_HDR": ("RS_HDR_WHITE", "RS_HDR_PEAK")}
+# What shortens the guitar's delay together. The first of them a page has goes for the others too, which are behind its
+# arrow: turning it on turns them on, and each can be switched off again (rs_gui.SettingsPage.turn_on_together). Not the
+# sound engine's block, a size to choose, which goes with the output device buffer.
+GUITAR_DELAY = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
+                "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER")
 # What the installer's window has itself, as the Mac's has its Renderer row, and so not the page (main_window)
-MAIN_WINDOW = ("renderer", "RS_GRAPHICS_CARD")
+MAIN_WINDOW = ("renderer", "RS_GL_MTENGINE", "RS_GRAPHICS_CARD")
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
@@ -883,10 +889,19 @@ def shown(lp=False, builds=None):
 
 def main_window(values):
     """The options the installer's window shows itself, with VALUES set: the renderer where this build has a choice of
-    one, and the graphics card on a PC with more than one, or with one chosen."""
+    one, OpenGL's multithreaded engine, and the graphics card on a PC with more than one, or with one chosen."""
     card = OPTION["RS_GRAPHICS_CARD"]
     several = len(choices(card, values.get(card.key, ""))) > 2 or values.get(card.key)  # (Automatic is one of them)
-    return ([RENDERER] if has_vulkan() else []) + ([card] if several else [])
+    return ([RENDERER] if has_vulkan() else []) + [OPTION["RS_GL_MTENGINE"]] + ([card] if several else [])
+
+
+def under(keys):
+    """{option: those behind its arrow}, of the options KEYS."""
+    found = {first: others for first, others in UNDER.items() if first in keys}
+    together = tuple(k for k in GUITAR_DELAY if k in keys)
+    if len(together) > 1:
+        found[together[0]] = together[1:]
+    return found
 
 
 def available(option, lp=False):

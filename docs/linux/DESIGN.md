@@ -2224,6 +2224,10 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     (`LINUX_NOT_ADVANCED`). Each group has an order of its own (`LINUX_ORDER`).
   - Each row has its switch, list or field at the right end, as rearmed-mods' settings app has its switches (not
     released; before, checkboxes at the left).
+  - What an option left alone comes to is worked out in `rs_in_effect.py` (not released): from the Rocksmith.ini the
+    next start reads, the copy's `steam.env`, Steam's `loginusers.vdf`, and this edition's defaults. The page has it as
+    the empty fields' placeholders, and to know whether exclusive mode is on. An option another one decides is greyed
+    (`SettingsPage.hold`), and what it was set to is what the page saves.
   - Every heading of the page folds, as the Mac's Advanced does (not released). How the player left them is in
     `settings-page` in the home, for both games' pages. An option that is only for another one (`rs_settings.UNDER`)
     waits behind that one's arrow until it is on. A value that isn't valid is brought in sight, wherever it is.

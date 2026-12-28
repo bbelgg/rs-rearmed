@@ -279,9 +279,13 @@ const rc_mid_name rc_target_mids[] = {
     {"mp_options_signed", ADDR(PRESS_AT + 1), 0, 0, {{0}}, 0, {0}, 0},
     {"players_row_marked", ADDR(PRESS_AT + 2), 0, 1, {{"player", 'i', 0, 0}}, 1, {"skip"}, 0},
     {0}};
-// (the one edit group a built-in fix switches on; the 32-bit game has none of it)
-const rc_edit_name rc_target_edits[] = {{"four_players", 12, 0}, {0, 0, 0}};
 #endif
+// (the edit groups the built-in fixes switch on)
+const rc_edit_name rc_target_edits[] = {
+#ifndef RC_GUEST32
+    {"four_players", 12, 0},
+#endif
+    {"archive_numbers", 1, 0}, {0, 0, 0}};
 #define OFF(name) ((uint32_t)rc_off(name))
 
 // What is logged for a while: between log_start and log_stop into `logged`; logged_lines counts the lines that are
@@ -1186,7 +1190,7 @@ static const char *const SWITCHES[] = {"RS_MODS_LOG", "RS_MODS_BYPASS", "RS_MODS
                                        "RS_MODS_OVERLAY", "RS_MODS_AUTOSAVE", "RS_MODS_MULTIPLAYER",
                                        "RS_MODS_BUDGET_MS", "RS_MODS_FRAME_RATE", "RS_MODS_GUITARCADE_SKIP",
                                        "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_SOUND_LOCK",
-                                       "RS_MODS_TONE_BANKS", "RS_MODS_PLAYERS"};
+                                       "RS_MODS_TONE_BANKS", "RS_MODS_LONG_PLAY", "RS_MODS_PLAYERS"};
 static void no_switches(void) {
   for (size_t k = 0; k < sizeof SWITCHES / sizeof *SWITCHES; k++) unsetenv(SWITCHES[k]);
   setenv("RS_MODS_PLAYERS", "2", 1);  // (on by default: a test of players 3 and 4 asks for them, players())
@@ -1200,7 +1204,7 @@ static void switches(void) {
   const rs_mods_config *c = rs_mods_config_get();
   CHECK(c == &rs_mods_cfg);
   CHECK(c->bypass && c->fixes && c->intro && c->overlay && c->autosave && c->multiplayer && !c->log);
-  CHECK(c->guitarcade_skip && c->menu_retry && c->arrangements && c->sound_lock && c->tone_banks);
+  CHECK(c->guitarcade_skip && c->menu_retry && c->arrangements && c->sound_lock && c->tone_banks && c->long_play);
   CHECK(c->budget_s == RS_MODS_BUDGET_DEFAULT_S);
 #ifndef __linux__
   CHECK(c->budget_s == 0.050);  // the Mac's and Learn & Play's, as released
@@ -1224,9 +1228,10 @@ static void switches(void) {
   setenv("RS_MODS_ARRANGEMENTS", "no", 1);
   setenv("RS_MODS_SOUND_LOCK", "0", 1);
   setenv("RS_MODS_TONE_BANKS", "0", 1);
+  setenv("RS_MODS_LONG_PLAY", "0", 1);
   rs_mods_reload_config();
   CHECK(!c->intro && !c->bypass && c->log && c->fixes && c->overlay && c->autosave && c->multiplayer);
-  CHECK(!c->guitarcade_skip && !c->menu_retry && !c->arrangements && !c->sound_lock && !c->tone_banks);
+  CHECK(!c->guitarcade_skip && !c->menu_retry && !c->arrangements && !c->sound_lock && !c->tone_banks && !c->long_play);
   CHECK(c->budget_s == 0.008);
   setenv("RS_MODS_BUDGET_MS", "0", 1);  // a step a frame, as the original
   rs_mods_reload_config();
@@ -1274,6 +1279,8 @@ static void start(void) {
   CHECK_EQ(logged_lines("[rs-mods] menu movie request again: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] lock on the menus' sound parameters: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] tones' sound banks told on the game's thread: on"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] archives in one sitting: 900"), 1);
+  CHECK(rc_edit_is_on("archive_numbers"));
   CHECK_EQ(logged_lines("[rs-mods] Learn a Song alternate arrangements: on, scrolling"), 1);
   CHECK_EQ(logged_lines("[rs-mods] co-op arrangement list: on"), 1);
   CHECK_EQ(logged_lines("[rs-mods] no intro hook point") + logged_lines("[rs-mods] no DLC ownership hook point") +
@@ -5370,7 +5377,8 @@ static void tone_banks(int on) {
   alarm(0);
 }
 
-// With the switch off, the original: the engine's thread tells the game, whatever that is doing
+// With the switch off, the original: the engine's thread tells the game, whatever that is doing. And with
+// RS_MODS_LONG_PLAY off, the numbers of the game's archives are left alone
 static void tone_banks_off(void) {
   fflush(NULL);
   const pid_t p = fork();
@@ -5379,10 +5387,13 @@ static void tone_banks_off(void) {
     no_switches();
     setenv("RS_MODS_LOG", "1", 1);
     setenv("RS_MODS_TONE_BANKS", "0", 1);
+    setenv("RS_MODS_LONG_PLAY", "0", 1);
     log_start();
     rs_mods_start();
     log_stop();
     CHECK_EQ(logged_lines("[rs-mods] tones' sound banks told on the game's thread: off"), 1);
+    CHECK_EQ(logged_lines("[rs-mods] archives in one sitting: 100, as in the original"), 1);
+    CHECK(!rc_edit_is_on("archive_numbers"));
     tone_banks(0);
     _exit(0);
   }

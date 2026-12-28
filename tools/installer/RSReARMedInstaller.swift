@@ -2483,6 +2483,8 @@ let builtInMods: [BuiltInMod] = [
                detail: "Off: the game can crash there now and then, as in the original game."),
     BuiltInMod(key: "RS_MODS_TONE_BANKS", title: "No empty main menu after Multiplayer",
                detail: "Off: the menu can wait for a guitar tone's sounds for good, as in the original game."),
+    BuiltInMod(key: "RS_MODS_LONG_PLAY", title: "No crash in a very long sitting",
+               detail: "Off: the original game's crash after some 110 songs or 35 sign-ins of a second player."),
     BuiltInMod(key: "RS_MODS_FRAME_RATE", title: "Calibration and the tuner the same at any frame rate",
                detail: "Off: they count in frames, as in the original game, which goes wrong above 60 Hz."),
     BuiltInMod(key: "RS_REARMED", title: "RS Re-ARMed branding",

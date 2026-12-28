@@ -197,8 +197,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   Page Up and Down don't ([the Mac plan](../../mac/details/PLAN.md#open-issues)).
 - **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released) has run on Linux alone. A build and
   its check are owed on a Mac ([the Mac plan](../../mac/details/PLAN.md#open-issues)).
-- **A tone's sound banks** (`RS_MODS_TONE_BANKS`, not released) has run on Linux alone too, and the same is owed for
-  it.
+- **A tone's sound banks and the archives of a long sitting** (`RS_MODS_TONE_BANKS`, `RS_MODS_LONG_PLAY`, not
+  released) have run on Linux alone too, and the same is owed for them.
 - **Two crashes seen once each**: one on the stage at the tuner skip (`lp: signal 10: guest address 0x0`), and a fault
   at guest address 0x168 before it. Neither has come back.
 - **A song ending a few seconds in**: with the machine heavily loaded by other builds, a song went back to its page

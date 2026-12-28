@@ -1147,6 +1147,24 @@ Where the tuner menu sets up its buttons, it offers Skip Tuner unless the stage 
   - Room for 64 banks. With none left, Wwise's thread does it at once, as in the original.
 - **The check** holds the game thread after each bank it asks for ([TESTING.md](TESTING.md#unattended-runs)).
 
+### The archives of a long sitting
+
+`RS_MODS_LONG_PLAY=0` is the original. Shared: the edit group `archive_numbers`, one number in each game.
+
+- **The bug.** The game gives each archive it loads for a song, a guitar or a room a number, the lowest free one of 100
+  to 199 (`EntityStreamer`, 0x1003d1f20). It never frees one: an archive it lets go of keeps its entry in the list.
+  - The 101st archive gets no number. It is loaded all the same. But it can't be let go of any more, and stays in one of
+    the 20 places there are for archives in memory.
+  - About 13 archives later every place is taken. The game takes a place from the empty list, and crashes: `Segmentation
+    fault: address 0x20, at 0x100377f72 (the game's code)`.
+- **When it happens.** A song takes one number, or two for the first one. A second player's sign-in takes three, for
+  their guitar, and each visit to Multiplayer signs them in again. Both games crashed on the 36th visit of one
+  sitting. By the count, about 110 songs would do it too. The fault is the original's, in both games.
+- **The fix.** The numbers go up to 999. The game only compares them with each other, and itself leaves out the ones
+  from 1000 on where it looks for the next archive to read. The list it goes through gets longer in the same measure.
+  What that costs with hundreds of entries has not been measured.
+- **The check** is many visits to Multiplayer ([TESTING.md](TESTING.md#unattended-runs)).
+
 ### Learn a Song with more than five arrangements
 
 `RS_MODS_ARRANGEMENTS=0` is the original. Shared: the mid point `las_alt_slot`.

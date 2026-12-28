@@ -245,9 +245,11 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - a build of the app, which translates the game again for the four new hook points;
   - the check with `sound_list_mod.dylib`, switched off and on ([TESTING.md](../TESTING.md#unattended-runs));
   - for iPhone and iPad, a build (`ios/check.sh`) and a run on a device.
-- A tone's sound banks told on the game's thread (`RS_MODS_TONE_BANKS`, not released) has run on Linux alone. It has a
-  new hook point, `tone_bank_loaded`. So a build of the app, which translates the game again, and its check
-  ([TESTING.md](../TESTING.md#unattended-runs)) are owed here, for this game and Learn & Play.
+- A tone's sound banks told on the game's thread (`RS_MODS_TONE_BANKS`), and the numbers for 900 archives in one
+  sitting (`RS_MODS_LONG_PLAY`; both not released) have run on Linux alone. The first has a new hook point,
+  `tone_bank_loaded`, and the second a new edit group, `archive_numbers`. So a build of the app, which translates the
+  game again, and their checks ([TESTING.md](../TESTING.md#unattended-runs)) are owed here, for this game and Learn &
+  Play.
 - The first play of a song after an install stutters briefly on Metal, as pipelines are built on first use. A draw
   that waits for a shader compile hurries it; the gain isn't measured.
 - Mods that draw with OpenGL show nothing on Metal; they need the overlay API.

@@ -37,6 +37,8 @@
 //   RS_MODS_TONE_BANKS=0 a sound bank of a tone that is there before the game has noted that it asked for it is waited
 //                      for as long as the game runs, as in the original: the main menu may stay empty after
 //                      Multiplayer (default: the game hears of a bank on its own thread, once its notes are made)
+//   RS_MODS_LONG_PLAY=0 the game has numbers for 100 archives in one sitting, as in the original, and crashes after
+//                      about 110 songs or 35 sign-ins of a second player (default: numbers for 900)
 //   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (a beta; 4 by default, and any other value, as 2, is the game
 //                      as it is, with nothing of this read or run; never on iPhone and iPad). Their sound's data: the
 //                      sound banks and the tone manager's settings come from the overlay's players/ folder
@@ -79,6 +81,7 @@ typedef struct {
   int arrangements;     // four alternate arrangements at a time on Learn a Song's page, scrolled by the arrows and the wheel
   int sound_lock;       // a lock on the list of sound parameters the menus follow
   int tone_banks;       // the tones' sound banks that are there, told on the game's own thread
+  int long_play;        // numbers for 900 archives in one sitting, in place of 100
   int players;          // 3 or 4: a third and a fourth player; 0: the game's two
 } rs_mods_config;
 // The switches as they were last read; the defaults until then.

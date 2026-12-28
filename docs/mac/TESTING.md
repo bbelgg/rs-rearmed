@@ -744,6 +744,9 @@ logged with `RS_MODS_LOG=1`.
     mod held it there for 30 ms each time ([Linux testing](../linux/TESTING.md#unattended-runs)).
   - With `RS_MODS_TONE_BANKS=0` the main menu then stays an empty room. The game still draws, and quits.
   - Run on Linux, with both games. Not run on a Mac yet.
+- **The archives of a long sitting** (`RS_MODS_LONG_PLAY`): the log has `[rs-mods] archives in one sitting: 900`.
+  - The same visits to Multiplayer, 40 of them. With `RS_MODS_LONG_PLAY=0` the game crashes on the 36th.
+  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)). Not run on a Mac yet.
 - **Learn a Song with more than five arrangements** (`RS_MODS_ARRANGEMENTS`): the log has `[rs-mods] Learn a Song
   alternate arrangements: on`.
   - The crash needs a song with six arrangements or more: a custom song with, say, Lead, Lead 2, Rhythm, Rhythm 2,

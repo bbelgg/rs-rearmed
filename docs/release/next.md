@@ -73,3 +73,5 @@ empties this file. -->
 - **Rocksmith 2014 (Mac and Linux): the tuner shows players 3 and 4 which peg to turn.** It lights up red, as it does
   for players 1 and 2. And their strings no longer stay dark in a song after the pause menu's tuner.
 - **The main menu no longer stays an empty room after Multiplayer**, now and then: a fault the original game has too.
+- **No crash any more in a very long sitting.** The original game crashes after about 110 songs without a restart, or
+  after a second player has signed in about 35 times. In a party with Multiplayer that could come sooner.

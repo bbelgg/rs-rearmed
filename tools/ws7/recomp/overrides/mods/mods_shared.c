@@ -42,7 +42,7 @@
 // ------------------------------------------------------------------------------------------------
 rs_mods_config rs_mods_cfg = {.bypass = 1, .fixes = 1, .autosave = 1, .multiplayer = 1, .budget_s = 0.050,
                               .intro = 1, .overlay = 1, .guitarcade_skip = 1, .menu_retry = 1, .arrangements = 1,
-                              .sound_lock = 1, .tone_banks = 1};
+                              .sound_lock = 1, .tone_banks = 1, .long_play = 1};
 
 int rs_mods_env_on(const char *name, int dflt) {
   const char *v = getenv(name);
@@ -80,6 +80,7 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
   rs_mods_cfg.sound_lock = rs_mods_env_on("RS_MODS_SOUND_LOCK", 1);
   rs_mods_cfg.tone_banks = rs_mods_env_on("RS_MODS_TONE_BANKS", 1);
+  rs_mods_cfg.long_play = rs_mods_env_on("RS_MODS_LONG_PLAY", 1);
   // (their pages and sound are the menu overlay's, and the original rule for two players' inputs is for two)
   rs_mods_cfg.players = players_here() && rs_mods_cfg.overlay && rs_mods_cfg.multiplayer ? rs_mods_players_asked() : 0;
   rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
@@ -1091,6 +1092,18 @@ static int bank_points(void) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// The archives of a long sitting (RS_MODS_LONG_PLAY=0 is the original). The game gives each archive it loads for a
+// song, a guitar or a room a number, the lowest free one of 100 to 199, and never frees one: what it lets go of keeps
+// its entry in the list of loaded archives. The hundred and first gets none (-1). It is loaded all the same, but can't
+// be let go of any more, and holds its place among the 20 archives there can be at a time. Some 13 later there is no
+// place left, and the game reads past the end of the free ones and crashes. Every song takes a number, and every
+// sign-in of a second player three, for their guitar: that was the 36th visit to Multiplayer in one sitting. The
+// fault is the original's, in both games. The edit (archive_numbers) lets the numbers go up to 999. They are only
+// compared with each other, and the ones from 1000 on are what the game itself leaves out as it looks for the next.
+// ------------------------------------------------------------------------------------------------
+static int long_play(void) { return !rc_edit_enable("archive_numbers"); }
+
+// ------------------------------------------------------------------------------------------------
 // Learn a Song with more than five arrangements (RS_MODS_ARRANGEMENTS=0 is the original). The page's builder fills a
 // slot, altArrangementsP1_slot%d, for each arrangement of the song but the selected one, and the movie
 // (las_songoptions.gfx) has four: the selected arrangement and four others. A fifth alternate asks Scaleform for a
@@ -1756,6 +1769,9 @@ void rs_mods_start(void) {
                !rs_mods_cfg.sound_lock ? "off" : cache_points() ? "on" : "no points for it");
   rs_mods_logf("tones' sound banks told on the game's thread: %s",
                !rs_mods_cfg.tone_banks ? "off" : bank_points() ? "on" : "no points for it");
+  rs_mods_logf("archives in one sitting: %s", !rs_mods_cfg.long_play ? "100, as in the original"
+                                              : long_play()          ? "900"
+                                                                     : "100 (no edit for it)");
   int alt = rc_mid_add_name("las_alt_slot", on_alt_slot, NULL);
   if (alt >= 0 && !rc_mid_is_none(alt)) {
     g_alt_filled = rc_mid_value(alt, "filled");

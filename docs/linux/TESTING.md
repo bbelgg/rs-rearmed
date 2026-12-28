@@ -1032,6 +1032,20 @@ where a new profile had just been made.
   out of place, and the game quit cleanly.
 - **Not run on arm64**, where it was reported.
 
+**The archives of a long sitting** (`RS_MODS_LONG_PLAY`, not released; 2026-12-28, the same PC, the same visits to
+Multiplayer). In the Mac game a mod that isn't in the repository logged the numbers in use, and the free places for
+archives.
+
+| Game | `RS_MODS_LONG_PLAY` | Visits |
+|---|---|---|
+| Mac | off | crashed on the 36th in two of two runs, of a build without the fix: `Segmentation fault: address 0x20, at 0x100377f72 (the game's code)`. The free places fell from 13 to none once all 100 numbers were taken |
+| | on | 45, and a clean quit. 146 numbers were in use by then, and 11 to 13 places free all the time |
+| Learn & Play | off | crashed on the 36th: `lp: signal 11: guest address 0x6f687024` |
+| | on | 45, and a clean quit |
+
+- rearmed-mods 0.22.0 loaded beside both fixes in both games, and named no missing hook point.
+- **Not run**: 110 songs in one sitting, nor any of this on arm64.
+
 **The song list against the Mac's.** With the same game files, the Mac and Linux list the same songs. The exception is
 custom songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)).
 

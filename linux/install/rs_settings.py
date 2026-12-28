@@ -52,6 +52,8 @@ MODS = (
         "Off: the game can crash there now and then, as in the original game."),
     Mod("RS_MODS_TONE_BANKS", "No empty main menu after Multiplayer",
         "Off: the menu can wait for a guitar tone's sounds for good, as in the original game."),
+    Mod("RS_MODS_LONG_PLAY", "No crash in a very long sitting",
+        "Off: the original game's crash after some 110 songs or 35 sign-ins of a second player."),
     Mod("RS_MODS_FRAME_RATE", "Calibration and the tuner the same at any frame rate",
         "Off: they count in frames, as in the original game, which goes wrong above 60 Hz."),
     Mod("RS_REARMED", "RS Re-ARMed branding",

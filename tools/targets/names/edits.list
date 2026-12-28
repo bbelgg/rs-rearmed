@@ -12,3 +12,6 @@ seven_line  # Seven-String Guitar: the section string mask's bits for strings 6 
 # --- A third and a fourth player (overrides/mods/players.c, RS_MODS_PLAYERS; not released): begin
 four_players  # the counts of two players the game's setup has as numbers: its profile service sets four profiles up
 # --- A third and a fourth player: end
+# The numbers the game gives the archives it loads for a song, a guitar or a room end at 1000 in place of 200
+# (overrides/mods/mods_shared.c, RS_MODS_LONG_PLAY, in both editions)
+archive_numbers

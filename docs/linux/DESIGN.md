@@ -165,7 +165,8 @@ runs:
    stops the run if called. The image's unwind tables are registered with the host's unwinder. So a C++ exception the
    game throws (through the host's libstdc++) can unwind the game's own frames.
 4. **Patch.** The overrides and the 218 hook points are written: 5-byte jumps to stubs just past the image. Then come
-   the edit groups the built-in fixes have switched on, if any (`four_players`, unless **Players** is 2).
+   the edit groups the built-in fixes have switched on, if any (`archive_numbers`,
+   and `four_players` unless **Players** is 2).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force
    ([No filter, no mods](#online-services)). Their constructors ask for hooks and switch edit groups on, which are
    written then.
@@ -1197,6 +1198,9 @@ What differs from the Mac:
 - **A tone's sound banks, told on the game's thread** (`RS_MODS_TONE_BANKS`, not released) is the Mac's hooks too
   ([Mac design](../mac/DESIGN.md#a-tones-sound-banks-told-on-the-games-thread)). On x86-64 the Mac game, kept to one
   processor, stuck on the way back from Multiplayer without it ([TESTING.md](TESTING.md#unattended-runs)).
+- **The archives of a long sitting** (`RS_MODS_LONG_PLAY`, not released) is the Mac's edit, in both games
+  ([Mac design](../mac/DESIGN.md#the-archives-of-a-long-sitting)). Without it both games crashed on the 36th visit to
+  Multiplayer of one sitting ([TESTING.md](TESTING.md#unattended-runs)).
 - **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; new in 1.24.0; a beta, on by default). This is the
   Mac's code, hook points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this
   edition's inputs, with the Mac's overlay. Built, checked and played on x86-64 Linux

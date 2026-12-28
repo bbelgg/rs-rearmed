@@ -715,6 +715,7 @@ Each row below is a switch set away from its default, and what that does. Everyt
 | `RS_MODS_ARRANGEMENTS=0` | on | as in the original, Learn a Song's page fills a slot for every arrangement of a song. A song with more than five crashes it |
 | `RS_MODS_SOUND_LOCK=0` | on | as in the original, the menus and the sound share a list with no lock between them. The game can crash now and then as a menu opens or closes |
 | `RS_MODS_TONE_BANKS=0` | on | as in the original, a guitar tone can miss that one of its sounds has loaded. The main menu can then stay an empty room after Multiplayer |
+| `RS_MODS_LONG_PLAY=0` | on | as in the original, the game has numbers for 100 archives of songs, guitars and rooms. It crashes in a very long sitting: after about 110 songs, or 35 sign-ins of a second player |
 | `RS_MODS_LOG=1` | off | log what the built-in fixes apply to `logs/last-run.log` |
 | `RS_STEAM_DLC=LIST`, or `none` | your DLC, and the AppID of every archive in the copy's `dlc/` | only these AppIDs (or none) count as the game's DLC, in place of the list the copy keeps. For tests: that list already has every song in the copy, so no player needs it ([How the game finds DLC](#how-the-game-finds-dlc)) |
 | `RS_STEAM_ID=N` | the account whose license has the game | the Steam account the game plays as ([Game files](#game-files)) |

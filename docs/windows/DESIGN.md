@@ -714,6 +714,8 @@ What differs, fix by fix:
 - **A tone's sound banks, told on the game's thread**: the shared fix. The game has the same gap, between asking for a
   bank (0x1356330) and hearing that it is there (0x1356650). The tone system's work of a frame is 0x1352340, with its
   object in `eax`.
+- **The archives of a long sitting**: the shared fix. The game has the same search for a free number (0x1023a80), with
+  the same end.
 - **Learn a Song with more than five arrangements**: the shared fix, with this game's mid point `las_alt_slot`.
   - The slots filled so far are a local at `[esp+0x6c]` here. The Mac's is `[rbp-0x348]`.
   - The scroll of the other arrangements is shared too ([Mac design](../mac/DESIGN.md)). It uses this game's sites for

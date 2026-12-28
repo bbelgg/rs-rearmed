@@ -1219,8 +1219,10 @@ What a mod has:
   `shims/game/src/crypto_aes.c`, where the Mac uses the system's zlib and AES.
 - **The game's state, keys, settings and the companion feed** (new in 1.25.0), the Mac's code
   ([Mac design](../mac/DESIGN.md#what-the-game-is-doing)). The feed is a unix socket, which the system-call filter allows.
+  Run with the Mac game on x86-64 ([log](LOG.md)), not with Learn & Play yet.
 - **Control of the highway, the notes and the charts** (new in 1.25.0), the Mac's code
-  ([Mac design](../mac/DESIGN.md#control-of-the-highway)). Not run on Linux yet.
+  ([Mac design](../mac/DESIGN.md#control-of-the-highway)). Two of the samples, `note_names` and `trail`, have run in
+  the Mac game on x86-64. Changing a song's notes, judging or speed has not been run on Linux.
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`, the Mac shell's `rsp_overlay.c`) draws over each frame
   with the system's OpenGL, in the window's context. Its text is drawn by FreeType, with a font fontconfig finds
   (`linux/src/overlay_text.c`). The render API (`rs_render.h`) is libRSSystemGL's

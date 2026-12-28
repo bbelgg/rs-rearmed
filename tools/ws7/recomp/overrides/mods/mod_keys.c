@@ -27,6 +27,7 @@
 
 #define MAX_KEYS 128
 #define ESCAPE 0x35
+#define OPEN_KEY 0x1f  // O: with Control, the settings page
 static struct { rc_key_fn fn; void *user; int code; uint32_t mods; char who[64]; } g_on[MAX_KEYS];
 static int g_n, g_known;
 
@@ -118,10 +119,14 @@ static int is_hotkey(int code, uint32_t mods) {
   return 0;
 }
 
+// Whose a key is from its press to its release. A held key is pressed again and again, and those presses are its first
+// one's: else the Escape that closed the settings page would go on to pause the song.
+enum { UP, GAMES, MODS, PAGES };
+
 // The input sink's codes: 1 key down, 2 key up (a its code), 4 button up, 5 button down (a the button)
 static int on_input(rc_ctx *c, void *user) {
   (void)user;
-  static uint8_t taken[128], pressed[8];  // the keys and the buttons whose press the game didn't get
+  static uint8_t whose[128], pressed[8];  // the keys; the buttons whose press the game didn't get
   OV_ARGS(a, c);
   int code = OV_I32(a), key = OV_I32(a);
   rc_game_state s = {.size = sizeof s};
@@ -139,37 +144,41 @@ static int on_input(rc_ctx *c, void *user) {
     ov_ret_void(c);
     return 1;
   }
-  int take = 0;
-  if (page) {
+  const int was = whose[key];
+  if (page || was == PAGES) {
     rc_key_event e = {sizeof e, key, code == 1, modifiers()};
-    if (e.down) taken[key] = take = 1, rs_settings_key(&e);
-    else take = taken[key], taken[key] = 0;  // (the release of a key the game has seen pressed is the game's)
-    if (!take) return 0;
+    // One held since before the page opened does nothing on it, and one held since it closed nothing in the game. On the
+    // page the arrows go on while they are held; Control+O, which opens it as well as closes it, doesn't.
+    if (page && e.down && (was == UP || (was == PAGES && key != OPEN_KEY))) rs_settings_key(&e);
+    if (!e.down) whose[key] = UP;
+    else if (was == UP) whose[key] = PAGES;
+    if (!e.down && (was == UP || was == GAMES)) return 0;  // (the release of a key the game has seen pressed is the game's)
     ov_ret_void(c);
     return 1;
   }
+  int take = 0;
   if (code == 1 && (key == RC_OFF(song_search_key) || key == RC_OFF(song_search_key2)) && !rc_game_get(&s))
     search_may_open(&s, is_shift(key));
   if (code == 1 && key == ESCAPE) g_search[0] = 0;
   int typing = rc_key_typing();
-  if (typing && *g_search && g_search_shift && code == 1 && !is_modifier(key)) {
+  if (typing && *g_search && g_search_shift && code == 1 && was != MODS && !is_modifier(key)) {
     uint32_t mods = modifiers();
     if (mods & RC_KEY_SHIFT && is_hotkey(key, mods)) typing = 0;
     else g_search_shift = 0;
   }
-  if (code == 2 && taken[key]) typing = 0;  // the release of a press that was a mod's
+  if (code == 2 && was == MODS) typing = 0;  // the release of a press that was a mod's
   if (!typing) {
     rc_key_event e = {sizeof e, key, code == 1, modifiers()};
     for (int k = 0; k < g_n && !take; k++) {
       if (g_on[k].code >= 0 && g_on[k].code != key) continue;
       // a release is the mod's whatever is still held with it, if the press was
       if (g_on[k].code >= 0 && e.down && g_on[k].mods != e.mods) continue;
-      if (g_on[k].code >= 0 && !e.down && !taken[key]) continue;
+      if (g_on[k].code >= 0 && !e.down && was != MODS) continue;
       RS_MOD_CALL(g_on[k].fn, take = g_on[k].fn(&e, g_on[k].user) != 0 && e.down);
     }
-    if (code == 2) take = taken[key];
-    taken[key] = code == 1 && take;
   }
+  take |= was == MODS;  // whatever is still held with it, and whatever the mod says of it now
+  whose[key] = code == 2 ? UP : take ? MODS : GAMES;
   if (!take) return 0;
   ov_ret_void(c);
   return 1;

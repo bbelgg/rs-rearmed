@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -334,10 +335,17 @@ static void keys(void) {
   CHECK(key(0x60, 1) && key(0x60, 2) && keyed == 101);
   keyed = 0;
   CHECK(!key(0x2c, 1) && rc_key_typing() && !key(0x60, 1) && !key(0x60, 2) && !keyed);  // the search is open
-  CHECK(!key(0x35, 1) && !rc_key_typing() && key(0x60, 1) && keyed == 1);
+  CHECK(!key(0x35, 1) && !key(0x35, 2) && !rc_key_typing() && key(0x60, 1) && keyed == 1);
   key(0x60, 2);
   key(0x2c, 1), set_menu("MainMenu"), frames(1);
   CHECK(!rc_key_typing());
+
+  // held, a key is pressed again and again: the mod's until it is let go, whatever the mod says of it by then
+  keyed = 0;
+  CHECK(key(0x60, 1) && key(0x60, 1) && keyed == 2);
+  take = 0;
+  CHECK(key(0x60, 1) && key(0x60, 2) && keyed == 103 && !key(0x60, 1) && !key(0x60, 2));
+  take = 1;
 
   // Shift opens a list's search in Learn & Play, and is part of hotkeys. A screen without a search: only the latter
   CHECK(!rc_key_on("ctrl+shift+LEFT", on_key, NULL));
@@ -346,6 +354,10 @@ static void keys(void) {
   held = RC_KEY_CTRL | RC_KEY_SHIFT, keyed = 0;
   CHECK(!key(0x3b, 1) && !key(0x38, 1) && key(0x7b, 1) && key(0x7b, 2) && keyed == 101);
   CHECK(!key(0x38, 2) && !key(0x3b, 2));
+  CHECK(key(0x7b, 1));
+  held = RC_KEY_CTRL;  // Shift is let go first
+  CHECK(key(0x7b, 1) && key(0x7b, 2));
+  held = RC_KEY_CTRL | RC_KEY_SHIFT;
   // in a list the hotkey works too, again and again; without Shift a key is typing, and then Shift with it is as well
   set_menu("LearnASong_Songs"), frames(1);
   keyed = 0;
@@ -356,7 +368,7 @@ static void keys(void) {
   held = RC_KEY_CTRL | RC_KEY_SHIFT;
   CHECK(!key(0x38, 1) && !key(0x7b, 1) && !key(0x7b, 2) && !key(0x38, 2) && !keyed);
   held = 0;
-  CHECK(!key(0x35, 1) && !rc_key_typing());
+  CHECK(!key(0x35, 1) && !key(0x35, 2) && !rc_key_typing());
   // every screen with a search box, by a click on it
   static const char *const lists[] = {"ScoreAttack_Songs", "H2H_Songs", "Duet_Songs", "NonStopPlay_SongList", "ShopSongs", "ShopPacks"};
   for (size_t i = 0; i < sizeof lists / sizeof *lists; i++) {
@@ -417,6 +429,7 @@ static void settings(void) {
   CHECK(dir_for == (const void *)on_change);  // the mod is found by what it gave, not by who called
   bad.id = "a b";
   CHECK(rc_setting_add(&bad) == -1 && rc_setting_get(5) == -1);
+  CHECK(rc_setting_add(&s) == -1 && rs_settings_count() == 1);  // the same id again
   s.id = "on", s.choices = NULL, s.changed = NULL, s.label = "On";
   int on = rc_setting_add(&s);
   CHECK(!rc_setting_get(on));
@@ -429,7 +442,19 @@ static void settings(void) {
   CHECK(key(0x7c, 1) && changed == 2 && rc_setting_get(h) == 2);  // Right
   CHECK(key(0x7d, 1) && key(0x31, 1) && rc_setting_get(on) == 1);  // Down, Space
   CHECK(!key(0x7a, 2));                                        // let go what the game saw pressed
+  CHECK(key(0x7e, 1) && key(0x7e, 1) && key(0x7e, 1) && key(0x7e, 2));  // Up held goes on: from the second, to the first
+  CHECK(key(0x7c, 1) && changed == 0 && key(0x7c, 1) && changed == 1 && key(0x7c, 1) && changed == 2 && key(0x7c, 2));
   CHECK(key(0x35, 1) && !rs_settings_is_open());
+  CHECK(key(0x35, 1) && key(0x35, 1) && key(0x35, 2));  // Escape is held on: not the game's, until it is pressed again
+  CHECK(!key(0x35, 1) && !key(0x35, 2));
+  // Control+O, held, opens the page or closes it, once
+  held = RC_KEY_CTRL;
+  CHECK(key(0x1f, 1) && rs_settings_is_open() && key(0x1f, 1) && key(0x1f, 1) && rs_settings_is_open() && key(0x1f, 2));
+  CHECK(key(0x1f, 1) && !rs_settings_is_open() && key(0x1f, 1) && key(0x1f, 1) && !rs_settings_is_open() && key(0x1f, 2));
+  held = 0;
+  // Return, held as it opens the page from the game's menu, changes nothing there, and its release is the game's
+  CHECK(!key(0x24, 1) && !rc_settings_open() && key(0x24, 1) && changed == 2 && rc_setting_get(h) == 2 && !key(0x24, 2));
+  CHECK(key(0x35, 1) && key(0x35, 2) && !rs_settings_is_open());
   // a button the game saw pressed before the page was there is let go there; one pressed on the page is the page's
   CHECK(!key(0, 5) && !rc_settings_open() && !key(0, 4) && key(0, 5) && key(0, 4));
   CHECK(!rc_settings_open() && key(1, 5) && key(0x35, 1) && !rs_settings_is_open() && key(1, 4) && !key(1, 5) && !key(1, 4));
@@ -446,6 +471,15 @@ static int dial(void) {
   snprintf(a.sun_path, sizeof a.sun_path, "%s/feed.sock", dir);
   int fd = socket(AF_UNIX, SOCK_STREAM, 0);
   return connect(fd, (struct sockaddr *)&a, sizeof a) ? -1 : fd;
+}
+static void feed_fails(void) {  // after its socket is made: nothing of it stays
+  int next = dup(0);
+  close(next);
+  setrlimit(RLIMIT_NOFILE, &(struct rlimit){(rlim_t)next + 1, (rlim_t)next + 1});  // one more file: none for the pipe
+  char path[1000];
+  struct stat st;
+  snprintf(path, sizeof path, "%s/feed.sock", dir);
+  CHECK(rs_feed_open(dir) == -1 && lstat(path, &st) && dup(0) == next);
 }
 static void feed(void) {
   char line[1500];
@@ -488,6 +522,7 @@ int main(int argc, char **argv) {
   keys();
   in_a_child(without_text);
   settings();
+  in_a_child(feed_fails);
   feed();
   puts("test_mod_api: ok");
   return 0;

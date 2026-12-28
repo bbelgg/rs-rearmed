@@ -23,7 +23,8 @@ typedef struct rc_setting {
   void *user;
 } rc_setting;
 
-// Adds a setting; the texts are copied. Its handle, or -1 with a log line (something missing, no room: 256, 16 choices).
+// Adds a setting; the texts are copied. Its handle, or -1 with a log line (something missing, an id
+// the mod has added already, no room: 256, 16 choices).
 int rc_setting_add(const rc_setting *s);
 // Its value now: what was kept, else the default. -1 for no such handle
 int rc_setting_get(int handle);

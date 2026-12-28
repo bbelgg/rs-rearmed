@@ -551,22 +551,29 @@ typedef struct {
   int fd;  // the archive under it
 } opened;
 
+// The archive under v, open; -1 when it isn't there or has changed since v was made (*changed)
+static int open_unchanged(const archive *v, const char *path, int *changed) {
+  rc_file_info now;
+  int fd = open_under(path, &now);
+  *changed = fd >= 0 && (now.size != v->was.size || now.mtime != v->was.mtime);
+  if (!*changed) return fd;
+  rc_file_close(fd);
+  return -1;
+}
+
 static void *a_open(void *user, const char *path, rc_file_info *info) {
   (void)user;
   const int errno_was = errno;
   const archive *v = archive_of(path);
   opened *o = v ? malloc(sizeof *o) : NULL;
   if (o) {
-    rc_file_info now;
-    *o = (opened){v, open_under(path, &now)};
-    if (o->fd >= 0 && now.size == v->was.size && now.mtime == v->was.mtime) {
+    int changed;
+    *o = (opened){v, open_unchanged(v, path, &changed)};
+    if (o->fd >= 0) {
       *info = v->info;
       return o;
     }
-    if (o->fd >= 0) {
-      rc_file_close(o->fd);
-      fprintf(stderr, "[rc] file edits: %s has changed: as it is now, without edits\n", v->name);
-    }
+    if (changed) fprintf(stderr, "[rc] file edits: %s has changed: as it is now, without edits\n", v->name);
     free(o);
   }
   errno = errno_was;
@@ -589,9 +596,13 @@ static int a_stat(void *user, const char *path, rc_file_info *info) {
   (void)user;
   const int errno_was = errno;
   const archive *v = archive_of(path);
+  int changed, fd = v ? open_unchanged(v, path, &changed) : -1;  // (as a_open has it: the size is that of what opens)
+  if (fd >= 0) {
+    rc_file_close(fd);
+    *info = v->info;
+  }
   errno = errno_was;
-  if (v) *info = v->info;
-  return v != NULL;
+  return fd >= 0;
 }
 
 // Under the lock (rc_asset_edit) or before the game runs

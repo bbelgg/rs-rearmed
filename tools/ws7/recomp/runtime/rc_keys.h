@@ -18,7 +18,7 @@ typedef struct rc_key_event {
   int32_t down;   // 1 pressed (again while it is held), 0 let go
   uint32_t mods;  // RC_KEY_ bits
 } rc_key_event;
-// 1: the key was the mod's, and the game doesn't get it (nor its release); 0: the game gets it too
+// 1: the key was the mod's, and the game doesn't get it (nor its repeats, nor its release); 0: the game gets it too
 typedef int (*rc_key_fn)(const rc_key_event *e, void *user);
 
 // Calls fn on the game's thread for `key`: "F5", "ctrl+K", "ctrl+shift+LEFT"; with exactly these modifiers. NULL: every

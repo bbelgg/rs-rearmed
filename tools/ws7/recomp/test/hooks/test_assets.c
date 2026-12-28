@@ -397,6 +397,8 @@ static void archive(void) {
   int fd = rc_file_open("audio.psarc", O_RDONLY);
   CHECK(fd >= 0 && !rc_file_served(fd) && lines("audio.psarc has changed") == 1);
   rc_file_close(fd);
+  struct stat st;
+  CHECK(!rc_file_stat("audio.psarc", &st) && (size_t)st.st_size == before.n - 1);  // and its size
 }
 
 // A scene: a file of a .7z in an archive in a folder. And a movie that only such an archive has.

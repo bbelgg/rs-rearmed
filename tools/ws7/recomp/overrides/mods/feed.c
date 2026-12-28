@@ -206,6 +206,15 @@ static void *serve(void *arg) {
   return NULL;
 }
 
+// What a start that failed had made: no program finds a socket that nobody answers
+static int not_on(const char *path) {
+  int fd[] = {g_listen, g_wake[0], g_wake[1]};
+  g_listen = g_wake[0] = g_wake[1] = -1;
+  for (int k = 0; k < 3; k++) if (fd[k] >= 0) close(fd[k]);
+  if (path) unlink(path);
+  return -1;
+}
+
 int rs_feed_open(const char *home) {
   struct sockaddr_un a = {.sun_family = AF_UNIX};
   int len = snprintf(a.sun_path, sizeof a.sun_path, "%s/feed.sock", home && *home ? home : "");
@@ -230,13 +239,12 @@ int rs_feed_open(const char *home) {
   umask(was);
   if (!ok || listen(g_listen, 4) || pipe(g_wake)) {
     fprintf(stderr, "[feed] off: %s: %s\n", a.sun_path, strerror(errno));
-    return -1;
+    return not_on(ok ? a.sun_path : NULL);
   }
   quiet(g_listen), quiet(g_wake[0]), quiet(g_wake[1]);
   if (rc_game_on(~(uint32_t)RC_GAME_CHART, on_event, NULL) || pthread_create(&t, NULL, serve, NULL)) {
     fprintf(stderr, "[feed] off: the game's state isn't known here\n");
-    unlink(a.sun_path);
-    return -1;
+    return not_on(a.sun_path);
   }
   pthread_detach(t);
   fprintf(stderr, "[feed] on: %s\n", a.sun_path);

@@ -222,6 +222,13 @@ int rc_setting_add(const rc_setting *a) {
   char dir[1024], file[1100] = "";
   if (!rc_mod_dir_for(caller, dir, sizeof dir)) snprintf(file, sizeof file, "%s/settings.txt", dir);
   pthread_mutex_lock(&g_lock);
+  int twice = 0;
+  for (int k = 0; k < g_n; k++) twice |= *file && g_s[k].file && !strcmp(g_s[k].file, file) && !strcmp(g_s[k].id, a->id);
+  if (twice) {  // (the two would be one line of the file)
+    pthread_mutex_unlock(&g_lock);
+    fprintf(stderr, "[rc] settings: %s's %s isn't added: it has one of that id already\n", who, a->id);
+    return -1;
+  }
   int at = n < 2 || n > MAX_CHOICES || g_n == MAX_SETTINGS ? -1 : g_n;
   if (at < 0) {
     pthread_mutex_unlock(&g_lock);

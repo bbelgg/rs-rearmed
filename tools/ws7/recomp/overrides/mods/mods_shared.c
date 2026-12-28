@@ -173,7 +173,7 @@ int rs_mods_open_file(const char *path, int (*open)(void *ctx, const char *name)
   const int p = rs_mods_cfg.overlay && rc_feature_on("players") == 1 && rs_mods_players_name(path, players, sizeof players);
   const int o = rs_mods_cfg.overlay && rs_mods_overlay_name(path, overlay, sizeof overlay);
   if (rc_asset_nedits) {
-    rc_asset_source before[2];
+    rc_asset_source before[2] = {{0}};
     int n = 0;
     if (p) before[n++] = (rc_asset_source){OVERLAY_ARCHIVE, IN_OVERLAY(players)};
     if (o) before[n++] = (rc_asset_source){OVERLAY_ARCHIVE, IN_OVERLAY(overlay)};

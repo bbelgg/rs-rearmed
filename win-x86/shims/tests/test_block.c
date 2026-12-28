@@ -2,7 +2,8 @@
 // that do what the game's do, on a convolution of the test's own laid out as the game's, with responses of several
 // pieces. The engine's block is what is asked for once it has started, a convolution's Init takes a response made for
 // 128 frames, and sound comes through in blocks of 64 and of 32 as it does in blocks of 128, not a sample later, also
-// where a block isn't full, on two channels, and anew after it was cleared.
+// where a block isn't full, on two channels, and anew after it was cleared. The silent output takes as many frames in a
+// time as with blocks of 128.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,8 +18,8 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
 
 enum { DATA = 0x10000000, SELF = DATA + 0x100, HEADER = DATA + 0x200, BINS = DATA + 0x300, STACK = DATA + 0x8000,
-       IO = DATA + 0xa000, TIME = DATA + 0xb000, FREQ = DATA + 0xc000, RINGS = DATA + 0xe000, HEAP = DATA + 0x10000,
-       RESPONSE = DATA + 0x100000, ALL = 0x180000 };
+       IDLE = DATA + 0x9000, IO = DATA + 0xa000, TIME = DATA + 0xb000, FREQ = DATA + 0xc000, RINGS = DATA + 0xe000,
+       HEAP = DATA + 0x10000, RESPONSE = DATA + 0x100000, ALL = 0x180000 };
 enum { BLOCK = 128, SIZE = 256, PIECES = 6, CHANNELS = 2, FRAMES = 128 * 24, BINS_ALL = 129 };
 static const uint16_t g_bins[PIECES] = {129, 129, 16, 129, 129, 129};  // (a piece can have fewer than a sum: a silent one here)
 static int g_lines;
@@ -39,6 +40,7 @@ void RC_FN(ak_conv_room)(rc_ctx *c);
 void RC_FN(ak_conv_clear)(rc_ctx *c);
 void RC_NFN(ak_conv_block)(rc_ctx *c);
 void RC_FN(ak_effect_block)(rc_ctx *c);
+void RC_FN(ak_idle_needed)(rc_ctx *c);
 static int g_started, g_whole;  // the engine's start, and the blocks that took the game's own way
 static uint32_t g_heap;
 static void game(rc_ctx *c, void (*f)(rc_ctx *), uint32_t ecx, const uint32_t *args, int n) {
@@ -60,6 +62,16 @@ void RC_WFN(si_open)(rc_ctx *c) {
   done(c, 0, 16);
 }
 void RC_WFN(ak_effect_block)(rc_ctx *c) { done(c, w32_rd32(RC_ADDR(ak_block_frames)) & 0xffff, 0); }
+// The silent output's, 0x1a76c20: the blocks since the last time it had any, by the clock
+static uint32_t g_clock;
+void RC_WFN(ak_idle_needed)(rc_ctx *c) {
+  const uint32_t self = (uint32_t)c->r[1], ms = w32_rd32(self + 0x14), blocks = w32_arg(c, 1);
+  CHECK(ms);  // (the game divides by it)
+  const uint32_t n = (g_clock - w32_rd32(self + 0x10)) / ms;
+  w32_wr32(blocks, n);
+  if (n) w32_wr32(self + 0x10, g_clock);
+  done(c, 1, 4);
+}
 void RC_WFN(ak_conv_init)(rc_ctx *c) {
   uint32_t context = w32_arg(c, 2);
   memcpy(RC32_H(SELF + 0x30), RC32_H(HEADER), 48);
@@ -178,6 +190,18 @@ static double apart(const float *a, const float *b, uint32_t n) {
   for (uint32_t i = 0; i < n; i++) most = fmax(most, fabs(a[i])), off = fmax(off, fabs(a[i] - b[i]));
   return off / most;
 }
+// The frames the silent output takes in 1000 steps of STEP milliseconds, with a block's as its Init has them, 0x1a76b80
+static uint32_t idle(uint32_t step) {
+  const uint32_t n = w32_rd32(RC_ADDR(ak_block_frames));
+  uint32_t all = 0;
+  w32_wr32(IDLE + 0x10, g_clock), w32_wr32(IDLE + 0x14, 1000 * n / 48000);
+  for (int i = 0; i < 1000; i++) {
+    g_clock += step;
+    call(RC_FN(ak_idle_needed), IDLE, (uint32_t[]){IDLE + 0x40}, 1);
+    all += w32_rd32(IDLE + 0x40) * n;
+  }
+  return all;
+}
 int main(int argc, char **argv) {
   const int n = argc > 1 ? atoi(argv[1]) : 0;
   static float in[FRAMES], out[2 * FRAMES], want[2 * FRAMES];
@@ -225,6 +249,8 @@ int main(int argc, char **argv) {
     most = fmax(most, fabs(sum)), off = fmax(off, fabs(sum - want[i]));
   }
   CHECK(off < 1e-5 * most);
+  const uint32_t idle_1 = idle(1), idle_10 = idle(10);
+  CHECK(idle_1 == 64000 && idle_10 == 640000);
 
   // a block that isn't one: the same
   setenv("RS_WWISE_BLOCK", "48", 1);
@@ -239,6 +265,7 @@ int main(int argc, char **argv) {
   call(RC_NFN(ak_init), 0, (uint32_t[]){0, 0}, 2);
   CHECK(w32_rd32(RC_ADDR(ak_block_ms)) == (n == 64 ? 1u : 2u));  // (none is 0: the engine divides by it)
   CHECK(g_started == 3 && w32_rd32(RC_ADDR(ak_block_frames)) == (uint32_t)n && g_lines == 2);
+  CHECK(idle(1) == idle_1 && idle(10) == idle_10);
   w32_wr32(RC_ADDR(guitar_input_frames), 128);  // (as the input's constructor does, once the engine runs)
   call(RC_NFN(si_open), 0, (uint32_t[]){0, 0, 0, 0}, 4);
   CHECK(g_opened == (uint32_t)n);

@@ -1375,3 +1375,6 @@ guitar_waiting                   0x4040  # 0x17c527c
 guitar_anew                      0x4044  # 0x17c5246
 guitar_lock                      0x404c  # 0x17c5239
 # --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
+ak_idle_ms                       0x14    # 0x1a76bd7, 0x1a76c4f
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end

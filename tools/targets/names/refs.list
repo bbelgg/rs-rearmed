@@ -1025,4 +1025,5 @@ ak_conv_init              # (convolution, memory, effect's context, format, the 
 ak_conv_room              # (convolution, memory, channels) -> 1: its rings of sums made, a spectrum for each piece
 ak_conv_clear             # (convolution): the rings cleared
 ak_effect_block           # (an effect's context) -> u16: the engine's block, as an effect asks for it
+ak_idle_needed            # (silent output, uint32 *pieces) -> 1: ak_sink_needed of the output that stands in while the game's window is in the background: as many as the clock says
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end

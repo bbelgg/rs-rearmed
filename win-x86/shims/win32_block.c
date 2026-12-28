@@ -15,6 +15,9 @@
 //   - a block goes through rs_conv_block.
 // And the length of a fade is divided by the whole milliseconds of a block, of which 32 frames have none. So with 32
 // the engine has 128's, and the edits wwise_block_32 make four blocks of each: a fade lasts as long as the game has it.
+// The silent output, which the game has in place of its own while its window is in the background, divides the time
+// gone by with the same number: a division by 0, and the end of the game. It has 128's too, and takes four blocks for
+// each.
 //
 // The functions are the game's (win32.list `wrap`): the original runs in each, and alone without the switch.
 #include <stdatomic.h>
@@ -36,6 +39,7 @@ void RC_WFN(ak_conv_room)(rc_ctx *c);
 void RC_WFN(ak_conv_clear)(rc_ctx *c);
 void RC_WFN(ak_conv_block)(rc_ctx *c);
 void RC_WFN(ak_effect_block)(rc_ctx *c);
+void RC_WFN(ak_idle_needed)(rc_ctx *c);
 void RC_FN(ak_fftr)(rc_ctx *c);
 void RC_FN(ak_fftri)(rc_ctx *c);
 void RC_FN(fft_complex_mac)(rc_ctx *c);
@@ -81,6 +85,18 @@ void RC_NFN(ak_init)(rc_ctx *c) {
   }
   RC_WFN(ak_init)(c);
   if (n == 32) w32_wr32(ms, 128 / 48);
+}
+
+// How many blocks the silent output takes now, thiscall int(uint32_t *blocks), ret 4
+void RC_FN(ak_idle_needed)(rc_ctx *c) {
+  const uint32_t blocks = w32_rd32((uint32_t)c->r[4] + 4);
+  if (g_block != 32) {
+    RC_WFN(ak_idle_needed)(c);
+    return;
+  }
+  w32_wr32((uint32_t)c->r[1] + RC_OFF(ak_idle_ms), 128 / 48);
+  RC_WFN(ak_idle_needed)(c);
+  w32_wr32(blocks, 4 * w32_rd32(blocks));
 }
 
 // SoundInputPortAudio::InputOn, the input's stream opened: the input's constructor has written its frames by now

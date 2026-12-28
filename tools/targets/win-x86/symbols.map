@@ -2154,4 +2154,5 @@ ak_conv_init               0x01a03a80  thiscall  int(void *conv, void *memory, v
 ak_conv_room               0x01a039e0  thiscall  int(void *conv, void *memory, uint32_t channels)  # ret 8; from Init, and when the channels change (0x1a027a3)
 ak_conv_clear              0x01a03980  thiscall  void(void *conv)  # 0x1a026c6 (Reset), 0x1a027ba
 ak_effect_block            0x01a87c50  thiscall  uint16_t(void *context)  # the contexts' method +8, in three tables (0x1ca3b48, 0x1ca3b98, 0x1ca3be8)
+ak_idle_needed             0x01a76c20  thiscall  int(void *sink, uint32_t *pieces)  # ret 4; the silent output's method +0x20 (its table 0x1ca2938, made at 0x1a45650), asked at 0x1a4585a; divides by a block's whole milliseconds (0x1a76c4f)
 # --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end

@@ -536,8 +536,9 @@ Beside it:
 - **`LP_WINDOW_SCRIPT=20:900x700,30:toggle`** resizes the window and toggles full screen at those seconds.
   - A resize is the end of a user's drag. The log has `asked for as the game's resolution`, `d3d9: Reset 900x700`
     and `the game draws 900x700 at its own shape`.
-  - `quit` is the same as Command-Q. `unfocus` and `focus` are the window losing and regaining the keyboard. `audio`
-    is the system's default output changing.
+  - `quit` is the same as Command-Q. `unfocus` and `focus` are the window losing and regaining the keyboard. The game
+    closes its sound output in between, so they are worth a try with each `RS_WWISE_BLOCK`. `audio` is the system's
+    default output changing.
 - **The test input** (`RS_AUDIO_FAKE_INPUT`) is the Mac edition's device, with its entries, log lines and findings
   ([Mac testing](../mac/TESTING.md#unattended-runs)).
   - Here the log also has a `WASAPI capture: "RS Re-ARMed Test Input channel 1" 48000 Hz x 1 float32, ...` line for

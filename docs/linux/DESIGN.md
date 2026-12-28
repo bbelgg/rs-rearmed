@@ -1324,6 +1324,10 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
   - A fade's length is divided by the whole milliseconds of a block, in five places. 128 frames have two, 64 have one, and
     32 have none, which stopped the game. So with 32 the engine keeps the two of 128, and five edits (`wwise_block_32` in
     `tools/targets/win-x86/edits.map`) count four blocks for each. A fade then lasts as long as at 128.
+  - The game closes its sound output while its window hasn't the keyboard, and a silent output stands in until it is
+    back. That one takes blocks by the clock, divided by the same whole milliseconds, so at 32 the game crashed as soon
+    as another window was chosen. A native function in front of it (`ak_idle_needed`) counts it as the fades are. The Mac
+    game keeps its output open then, and its silent one sleeps for a block's time instead.
   - The cabinets refuse any block but 128 and 256, as in the Mac game. Their plug-in is told the block it was made for,
     and its convolution of a piece is a native one, with the Mac game's own mathematics (`shims/coreaudio/rs_audio_block.h`
     has it for both) and the game's own FFT and its multiplication of spectra. The memory for the pieces of its response's

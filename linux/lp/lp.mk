@@ -73,6 +73,7 @@ $(LP_TGT)/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/win-x86/*
 	@mkdir -p $(LP_TGT)
 	$(PYTHON) -I $(TARGET)/targets.py gen --target win-x86 $(LP_TGT) >/dev/null
 $(LP_TGT)/rc_target.c: $(LP_TGT)/rc_target_names.h
+	@:
 $(LPO)/overlay_text.o: LP_CFLAGS += $(TEXT_CFLAGS)
 LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/gl_pass.h \
     $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h $(OVERRIDES)/mods/json_values.h) $(BINK)/bink2_abi.h

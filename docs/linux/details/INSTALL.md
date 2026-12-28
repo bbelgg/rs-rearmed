@@ -877,7 +877,11 @@ source).
 - **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
-- **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files.
+- **Import from Learn & Play**, on the Mac game's page, copies Learn & Play's settings and switches into the page.
+  Learn & Play's page has **Import from Mac**. What only this page's game has stays as it is, and so do the renderer and
+  the graphics card. Nothing else is copied: no saves, songs or mods.
+- **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files. Until then,
+  neither button has changed anything, and **Cancel** leaves the settings as they were.
 
 Under each option is one line: what it is for, and whether to use it. The ⓘ after it has the whole description. It
 shows on hover, or in a bubble at a click or a touch. The bubble also names the option's key and file.

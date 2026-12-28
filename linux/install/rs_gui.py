@@ -39,6 +39,7 @@ TITLE = "RS Re-ARMed Installer"
 LISTS = ("choice", "outputs", "cards")  # an option's kinds that are a list to choose from (rs_settings.py)
 # The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py),
 # each in its own folder of the home and with its own entry in the applications menu.
+EDITIONS = ("Rocksmith 2014 for Mac", "Rocksmith 2014 Learn & Play")  # the settings pages', by lp
 GAMES = [("mac", "Rocksmith 2014 for Mac"), ("learnplay", "Learn & Play (the Windows game)")]
 STEAM_PAGE = "https://store.steampowered.com/about/"
 # (where Steam's own page has nothing for the PC: rs_install.GUIDE_ARM64)
@@ -169,8 +170,7 @@ class SettingsPage(Gtk.Dialog):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, "set_margin_" + side)(20)
-        box.pack_start(styled(label("Settings and switches: %s" % ("Rocksmith 2014 Learn & Play" if lp else
-                                                                   "Rocksmith 2014 for Mac")), "rs-sheet-title"),
+        box.pack_start(styled(label("Settings and switches: %s" % EDITIONS[lp]), "rs-sheet-title"),
                        False, False, 0)
         box.pack_start(label("Set what you want. A change takes effect the next time the game starts, with nothing to "
                              "reinstall. Empty fields and Default choices are the game's own settings.", wrap=True),
@@ -220,7 +220,7 @@ class SettingsPage(Gtk.Dialog):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.add(box)
         self.get_content_area().pack_start(scroll, True, True, 0)
-        # The buttons in a strip of their own under the list: Reset to Defaults on the left, Cancel and Save right
+        # The buttons in a strip of their own under the list: Import and Reset to Defaults left, Cancel and Save right
         area = styled(self.get_action_area(), "rs-buttons")
         area.set_property("margin", 0)
         for side in ("start", "end"):
@@ -228,9 +228,12 @@ class SettingsPage(Gtk.Dialog):
         area.set_margin_top(0)
         area.set_margin_bottom(14)
         area.set_border_width(0)
+        bring = self.add_button("Import from Mac" if lp else "Import from Learn & Play", Gtk.ResponseType.APPLY)
+        bring.set_tooltip_text("Copy the other edition's settings and switches into this page (Save keeps them).")
         reset = self.add_button("Reset to Defaults", Gtk.ResponseType.REJECT)
         reset.set_tooltip_text("Every mod on and every other switch the game's own setting (Save keeps it).")
         if isinstance(area, Gtk.ButtonBox):
+            area.set_child_secondary(bring, True)
             area.set_child_secondary(reset, True)
             area.set_layout(Gtk.ButtonBoxStyle.END)
         self.add_button("Cancel", Gtk.ResponseType.CANCEL)
@@ -321,11 +324,7 @@ class SettingsPage(Gtk.Dialog):
         line.pack_start(name, False, False, 0)
         if kind[0] in LISTS:  # (the outputs, the graphics cards: what this computer has, and the one set)
             control = rs_dropdown.Dropdown()
-            for title, v in rs_settings.choices(o, value, self.lp):
-                control.append(v or "default", title)
-            control.set_active_id(value or "default")
-            if control.get_active() < 0:
-                control.set_active(0)
+            self.fill(o, control, value)
         else:
             control = Gtk.Entry()
             control.set_text(value)
@@ -338,17 +337,63 @@ class SettingsPage(Gtk.Dialog):
             line.pack_start(info, False, False, 0)
         return self.row(line, text, there)
 
+    def fill(self, o, control, value):
+        """CONTROL shows VALUE, or the default where it is empty; a list, a value it hasn't too, as it is."""
+        kind = rs_settings.kind(o, self.lp)
+        if kind[0] == "toggle":
+            control.set_active(value == "1" if value else kind[1])
+        elif kind[0] in LISTS:
+            pairs = list(rs_settings.choices(o, value, self.lp))
+            if value and value not in [v for _, v in pairs]:
+                pairs.append((value, value))
+            control.remove_all()
+            for title, v in pairs:
+                control.append(v or "default", title)
+            control.set_active_id(value or "default")
+        else:
+            control.set_text(value)
+
+    def show_values(self, off, values):
+        """The page at OFF, the mods switched off, and VALUES, as the files would have them; nothing is written."""
+        for key, check in self.mods.items():
+            check.set_active(key not in off)
+        for key, control in self.controls.items():
+            self.fill(rs_settings.OPTION[key], control, values.get(key, ""))
+        # An advanced option that is set is in effect: it is not left out of sight
+        if any(rs_settings.advanced(rs_settings.OPTION[key]) for key in self.controls if key in values):
+            self.advanced_check.set_expanded(True)
+
     def reset(self):
-        for check in self.mods.values():
-            check.set_active(True)
+        self.show_values(set(), {})
+
+    def import_other(self):
+        """The other game's settings and switches in this page, as the Mac sheet's button does (imported): Save keeps
+        them. What only this page has stays as the page has it: the other game's files never hold those."""
+        other = os.path.dirname(self.home) if self.lp else rs_lp.home_of(self.home)
+        if not any(os.path.exists(f(other)) for f in (rs_settings.settings_file, rs_settings.options_file)):
+            alert(self, "Nothing to import", "%s has no settings of its own: everything there is at its default. This "
+                  "page is left as it is." % EDITIONS[not self.lp], Gtk.MessageType.INFO)
+            return
+        both = {o.key for o in rs_settings.shown(not self.lp) if rs_settings.available(o, not self.lp)}
+        values = {k: v for k, v in self.shown_values().items() if k not in both}
+        values.update((k, v) for k, v in rs_settings.read_options(other).items() if k in both and k in self.controls)
+        self.show_values(rs_settings.read_mods_off(other), values)
+
+    def shown_values(self):
+        """The options' values the page shows that are not the default, whether they are ones it takes or not."""
+        values = {}
         for key, control in self.controls.items():
             kind = rs_settings.kind(rs_settings.OPTION[key], self.lp)
             if kind[0] == "toggle":
-                control.set_active(kind[1])
+                if control.get_active() != kind[1]:
+                    values[key] = "1" if control.get_active() else "0"
             elif kind[0] in LISTS:
-                control.set_active(0)
-            else:
-                control.set_text("")
+                v = control.get_active_id()
+                if v and v != "default":
+                    values[key] = v
+            elif control.get_text().strip():
+                values[key] = control.get_text().strip()
+        return values
 
     def read(self):
         """(mods switched off, the options' values that are not the default, the first option whose value is not
@@ -356,24 +401,15 @@ class SettingsPage(Gtk.Dialog):
         off = {k for k, check in self.mods.items() if not check.get_active()}
         before = rs_settings.read_options(self.home)
         values = {k: v for k, v in before.items() if k not in self.controls}
-        for key, control in self.controls.items():
+        values.update(self.shown_values())
+        usb = rs_settings.USB_RULE_KEY
+        if usb in self.controls and usb in before and usb not in values:
+            values[usb] = "0"  # an answer to the window's suggestion, which it then makes no more
+        for key in self.controls:
             o = rs_settings.OPTION[key]
-            kind = rs_settings.kind(o, self.lp)
-            if kind[0] == "toggle":
-                if control.get_active() != kind[1]:
-                    values[key] = "1" if control.get_active() else "0"
-                elif key == rs_settings.USB_RULE_KEY and key in before:
-                    values[key] = "0"  # an answer to the window's suggestion, which it then makes no more
-            elif kind[0] in LISTS:
-                v = control.get_active_id()
-                if v and v != "default":
-                    values[key] = v
-            else:
-                v = control.get_text().strip()
-                if v and not rs_settings.valid(o, v, self.lp):
-                    return off, values, o
-                if v:
-                    values[key] = v
+            if key in values and rs_settings.kind(o, self.lp)[0] not in ("toggle",) + LISTS \
+                    and not rs_settings.valid(o, values[key], self.lp):
+                return off, values, o
         return off, values, None
 
     def run_page(self):
@@ -382,6 +418,9 @@ class SettingsPage(Gtk.Dialog):
             answer = self.run()
             if answer == Gtk.ResponseType.REJECT:
                 self.reset()
+                continue
+            if answer == Gtk.ResponseType.APPLY:
+                self.import_other()
                 continue
             if answer != Gtk.ResponseType.OK:
                 return False

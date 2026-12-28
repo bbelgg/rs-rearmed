@@ -290,6 +290,68 @@ class Window(unittest.TestCase):
         self.addCleanup(mac.destroy)
         self.assertIsInstance(mac.controls["RS_AUDIO_EXCLUSIVE"], Gtk.CheckButton)
 
+    def test_the_other_games_settings_imported(self):
+        """Into the page, and into the files with Save alone; what only this page has stays, changed or not."""
+        lp = rs_gui.rs_lp.home_of(self.home)
+        rs_settings.save_mods_off(lp, {"RS_MODS_FRAME_RATE"})
+        rs_settings.save_options(lp, {"RS_AUDIO_FRAMES": "128", "RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_RS_NAMES": "0",
+                                      "RS_METAL_ANISO": "3", "renderer": "vulkan", "RS_GRAPHICS_CARD": "1002:67b1"})
+        rs_settings.save_mods_off(self.home, {"RS_REARMED"})
+        rs_settings.save_options(self.home, {"RS_AUDIO_USB_STEADY": "1", "RS_FPS": "90", "RS_AUDIO_FRAMES": "512"})
+        self.choose("mac")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        page.import_other()
+        self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_MODS_FRAME_RATE"})
+        wanted = {"RS_AUDIO_USB_STEADY": "1", "RS_AUDIO_FRAMES": "128", "RS_AUDIO_EXCLUSIVE": "1",
+                  "RS_METAL_ANISO": "3"}
+        self.assertEqual(page.shown_values(), wanted)
+        self.assertEqual(rs_settings.read_options(self.home)["RS_AUDIO_FRAMES"], "512")
+        # the other way round, where the page has a switch of its own set and not saved
+        self.choose("learnplay")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.controls["RS_AUDIO_RS_NAMES"].get_active())
+        page.import_other()
+        self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_REARMED"})
+        self.assertEqual(page.shown_values(), {"RS_AUDIO_RS_NAMES": "0", "RS_FPS": "90", "RS_AUDIO_FRAMES": "512"})
+        # (the window's own choices are no part of it, and Save leaves them)
+        _, values, bad = page.read()
+        self.assertEqual((values["renderer"], values["RS_GRAPHICS_CARD"], bad), ("vulkan", "1002:67b1", None))
+
+    def test_import_then_save_or_cancel(self):
+        """The button pressed in the open page, which stays open until the next answer."""
+        rs_settings.save_options(rs_gui.rs_lp.home_of(self.home), {"RS_FPS": "90"})
+        self.choose("mac")
+        for answer, there in ((Gtk.ResponseType.CANCEL, {}), (Gtk.ResponseType.OK, {"RS_FPS": "90"})):
+            page = self.win.settings_page()
+            self.addCleanup(page.destroy)
+            GLib.idle_add(lambda: page.response(Gtk.ResponseType.APPLY) and False)
+            GLib.timeout_add(200, lambda: page.response(answer) and False)
+            self.assertEqual(page.run_page(), answer == Gtk.ResponseType.OK)
+            self.assertEqual(rs_settings.read_options(self.home), there)
+
+    def test_nothing_to_import(self):
+        for game, other in (("mac", "Learn & Play"), ("learnplay", "for Mac")):
+            self.choose(game)
+            page = self.win.settings_page()
+            self.addCleanup(page.destroy)
+            page.controls["RS_AUDIO_FRAMES"].set_text("300")
+            with mock.patch.object(rs_gui, "alert") as alert:
+                page.import_other()
+            self.assertEqual(alert.call_args[0][1], "Nothing to import")
+            self.assertIn("Rocksmith 2014 %s has no settings of its own" % other, alert.call_args[0][2])
+            self.assertEqual(page.controls["RS_AUDIO_FRAMES"].get_text(), "300")
+
+    def test_an_imported_advanced_option_is_in_sight(self):
+        rs_settings.save_options(rs_gui.rs_lp.home_of(self.home), {"RS_AUDIO_LOG": "1"})
+        self.choose("mac")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.advanced_check.get_expanded())
+        page.import_other()
+        self.assertTrue(page.advanced_check.get_expanded())
+
     def test_the_usb_suggestion_names_the_page_with_the_switch(self):
         with mock.patch.object(rs_settings, "usb_rule_suggested", return_value=["An Interface"]), \
                 mock.patch.object(self.win, "is_set_up", return_value=True), \

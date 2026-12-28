@@ -1327,6 +1327,28 @@ class TheCrew(unittest.TestCase):
             t.join(5)
             self.assertEqual(seen, [60])
 
+    def test_more_run_once_a_program_open_at_the_start_has_ended(self):
+        """MEMORY is a share of what was free as the build started (Steam open, say); it grows with what is free."""
+        more = [100]
+        crew = lp_build.Crew(4, 100, (0, 1), lambda: 1000, lambda: more[0])
+        crew.LOOK_AGAIN = 0.01
+        seen = []
+
+        def one(size):
+            with crew.place(size, size):
+                seen.append(size)
+        with crew.place(80, 80):
+            t = threading.Thread(target=one, args=(60,))
+            t.start()
+            time.sleep(0.05)
+            self.assertEqual((seen, crew.memory), ([], 100))
+            more[0] = 300
+            t.join(5)
+            self.assertEqual((seen, crew.memory), ([60], 300))
+            more[0] = 50            # (what the build itself takes isn't free any more: that takes no place away)
+            one(100)
+            self.assertEqual((seen, crew.memory), ([60, 100], 300))
+
     def test_nothing_starts_after_a_failure(self):
         crew = lp_build.Crew(1, 1000, (0, 1))
         stopped = []

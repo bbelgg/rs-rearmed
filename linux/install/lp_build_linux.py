@@ -648,8 +648,7 @@ class Run:
             CREWS[:] = [team]
             os.nice(10)   # (it takes every processor: the desktop goes first)
         jobs = team.jobs if team else jobs or lpb.default_jobs()
-        self.say("  %d jobs at a time%s" % (jobs, ", as far as they fit in %.1f GB of memory" % (team.memory / 1e9)
-                                            if team else ""))
+        self.say("  %d jobs at a time%s" % (jobs, ", " + within(team) if team else ""))
         return linux_builder(lpb)(self.work, image, dlls, game, py, jobs, self.progress, self.say, self.runner,
                                   host=self.host, crew=team, cold_opt=COLD_OPT if fast() else None)
 
@@ -704,12 +703,19 @@ COLD_OPT = "-O1 -foptimize-sibling-calls"
 COMPILE_MEMORY = {"gcc": (100 << 20, 120), "clang": (100 << 20, 80)}
 
 
-def crew(lpb, jobs=None, memory=None):
+def crew(lpb, jobs=None, memory=None, compiler=None):
     """The places for the build's commands: one for each processor thread (or JOBS), within three quarters of the
-    memory that is free now, the rest being for the desktop and what else is open."""
+    memory that is free now, the rest being for the desktop and what else is open; more, once more is free. COMPILER:
+    what it says it is; None: lp_build's own."""
     memory = lpb.available_memory() if memory is None else memory
     return lpb.Crew(jobs or len(os.sched_getaffinity(0)), memory // 4 * 3,
-                    COMPILE_MEMORY["clang" if "clang" in lpb.compiler_version() else "gcc"], lpb.available_memory)
+                    COMPILE_MEMORY["clang" if "clang" in (compiler or lpb.compiler_version()) else "gcc"],
+                    lpb.available_memory, lambda: lpb.available_memory() // 4 * 3)
+
+
+def within(crew):
+    """The CREW's memory, in the log's words."""
+    return "as far as they fit in %.1f GB of memory, and in more once more is free" % (crew.memory / 1e9)
 
 
 def abi_key(lpb, without=()):

@@ -199,6 +199,10 @@ empties this file. -->
 
 - **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
   `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.
+- **The Mac game's setup on arm64 Linux uses the whole processor.** It chose how many files to compile at once from the
+  memory free as the build began. With Steam still open on a Raspberry Pi 5 that could be one, to the end. Now more run
+  as memory gets free, in Learn & Play's setup too.
+
 - **The Mac game on arm64 Linux has its busiest functions as native code**, 51 of them: the walk through the scene, the
   drawing, the sound engine's effects and the note detection. Nothing looks or sounds different.
 

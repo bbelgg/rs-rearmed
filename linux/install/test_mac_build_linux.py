@@ -117,13 +117,14 @@ class FakeTools:
 
 class FakeNinja:
     """lp_build.Ninja's stand-in: the archive made, each compile counted."""
-    runs = []
+    runs, crew = [], None
 
     def __init__(self, path):
         self.path = path
 
-    def run(self, jobs, progress=None, log=None, retry=None):
+    def run(self, jobs, progress=None, log=None, retry=None, crew=None):
         FakeNinja.runs.append((self.path, jobs))
+        FakeNinja.crew = crew
         gen = os.path.dirname(self.path)
         if os.path.basename(gen) == "bink":
             write(os.path.join(gen, "obj", "libbink_rc.a"), "!<arch>\nbink")
@@ -644,6 +645,33 @@ class SetupRun(Tmp):
             os.remove(os.path.join(self.work, "obj", "libgame_rc.a.key.json"))
             self.setup_build()
         self.assertTrue(os.path.isdir(os.path.join(self.work, "gen")) or FakeNinja.runs)
+
+    def test_the_compiles_run_as_far_as_they_fit_in_the_free_memory(self):
+        """As Learn & Play's: a small PC with Steam still open at the start isn't held to one compile to the end."""
+        def built(**env):
+            shutil.rmtree(self.work, True)
+            FakeNinja.runs, FakeNinja.crew, self.said = [], None, []
+            with mock.patch.dict(os.environ, env), mock.patch.object(os, "nice", nice), \
+                    mock.patch.object(lpb, "available_memory", lambda: 3 << 30), \
+                    mock.patch.object(mbl, "lp_build_at", lambda root: lpb), \
+                    mock.patch.object(os, "sched_getaffinity", lambda pid: range(4)), \
+                    mock.patch.object(os, "cpu_count", lambda: 4), redirect_stdout(io.StringIO()):
+                tools = FakeTools(self.work)
+                mbl.build(self.work, self.image, sys.executable, self.host, self.tools_dir, say=self.said.append,
+                          runner=tools)
+            gen = next(c for c in tools.calls if "gen_image.py" in " ".join(c))
+            return FakeNinja.runs[0][1], FakeNinja.crew, gen[gen.index("--jobs") + 1]
+        lpb, nice = mbl.lp_build_at(mbl.ROOT), mock.Mock()
+        jobs, crew, translators = built()
+        self.assertEqual((jobs, crew.jobs, crew.memory, translators), (4, 4, (3 << 30) // 4 * 3, "4"))
+        self.assertEqual(mbl.lbl.CREWS, [crew])  # (a stop keeps its waiting compiles from starting)
+        nice.assert_called_once_with(10)
+        self.assertGreaterEqual(crew.memory, 4 * crew.memory_of(3500000))  # (four of the game's largest files)
+        self.assertIn("  4 jobs at a time, as far as they fit in 2.4 GB of memory, and in more once more is free",
+                      self.said)
+        jobs, crew, translators = built(RS_BUILD_FAST="0")
+        self.assertEqual((jobs, crew, translators), (mbl.default_jobs(lpb, "clang", 4, 3 << 30), None, str(jobs)))
+        self.assertIn("  %d jobs at a time" % jobs, self.said)
 
     def test_one_build_at_a_time(self):
         run = mbl.Run(self.work, self.host, self.tools_dir)

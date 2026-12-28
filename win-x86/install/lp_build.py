@@ -450,19 +450,26 @@ class Crew:
     """The places at which a build's commands run: JOBS of them, taken only while what all are expected to need fits in
     MEMORY (bytes) and FREE(), what the PC has free at that moment, has room for the next; one always runs. The largest
     command waiting is the next, so that no long one is left for the end, and a translation goes before any compile.
-    A_JOB: (bytes, bytes for each byte of C) a compile takes at its peak."""
+    A_JOB: (bytes, bytes for each byte of C) a compile takes at its peak. MORE(): what MEMORY would be if the build
+    started now; it grows to that when a program that was open at the start (Steam, after its downloads) has ended."""
 
     FIRST, SOON = 1 << 62, 1 << 61   # the ranks of the translations; a compile's is the size of its file
     LOOK_AGAIN = 1.0                 # seconds, when FREE() is what there is to wait for
 
-    def __init__(self, jobs, memory, a_job, free=None):
+    def __init__(self, jobs, memory, a_job, free=None, more=None):
         self.jobs, self.memory, self.a_job = max(1, jobs), memory, a_job
-        self.free = free or (lambda: memory)
+        self.free, self.more = free or (lambda: memory), more or (lambda: memory)
         self.turn = threading.Condition()
         self.waiting, self.number, self.used, self.running, self.held, self.stopped = [], 0, 0, 0, 0, False
 
     def memory_of(self, size):
         return int(self.a_job[0] + self.a_job[1] * size)
+
+    def fits(self, need):
+        """NEED bytes fit beside what runs, by what the build may take and by what is free."""
+        if self.used + need > self.memory:
+            self.memory = max(self.memory, self.more())
+        return self.used + need <= self.memory and self.free() >= need
 
     @contextlib.contextmanager
     def place(self, need, rank):
@@ -473,7 +480,7 @@ class Crew:
             heapq.heappush(self.waiting, me)
             while not self.stopped and not (
                     self.waiting[0] == me and self.running < self.jobs and not self.held and
-                    (not self.running or self.used + need <= self.memory and self.free() >= need)):
+                    (not self.running or self.fits(need))):
                 self.turn.wait(self.LOOK_AGAIN)
             self.waiting.remove(me)
             heapq.heapify(self.waiting)

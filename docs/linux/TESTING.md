@@ -759,7 +759,7 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
     sysroot there is no download.
   - the pinned clang's download, from a small archive the test makes: a partial one finished, another file refused
   - the link's command, and a part gcc fails on compiled again at -O1
-  - the places for the build's commands by the free memory, and `RS_BUILD_FAST=0`
+  - the places for the build's commands by the free memory, more of them once more is free, and `RS_BUILD_FAST=0`
   - the cleaning that keeps what a relink takes, and the relink as the link alone, with its exits 3 and 4
   - a stopped build stopping what it started
 

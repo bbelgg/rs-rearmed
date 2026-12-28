@@ -266,7 +266,12 @@ What was run (2026-12-21 and 22):
 - **The setup on an arm64 PC**: the AppImage on the M1 (8 GB, Fedora Asahi Remix, gcc 16), given a copy of the game's
   folder and no DLC. It ran twice in the same test home: before the videos' library was built, and with it. Each took 33
   minutes at one job, with a peak of 723 and 685 MB for all of the build's processes. Each left a 103 MB program that
-  starts and runs offscreen. A gcc job counted 1.2 GB then. It counts 0.8 GB now, so that PC gets two or three jobs.
+  starts and runs offscreen. A gcc job counted 1.2 GB then, and 0.8 GB in 1.24.0, which gives that PC two or three jobs.
+- **The jobs after 1.24.0** (not released) are Learn & Play's ([what keeps the build
+  short](DESIGN.md#installer-and-build)): each compile counts what its file's size says it takes, about 0.4 GB, and
+  more of them run once more memory is free. 1.24.0 chose the number once, at the start. The first setup on a
+  Raspberry Pi 5 (8 GB, 2026-12-28) began with little memory free, probably because Steam was still open, and compiled
+  with one job on its four processors.
 - **A lesson from that home**: its video played, looked at in the run's pictures ([Video](#video-bink)).
 - **On x86-64**: the installer's Python tests (318; the window's under xvfb), the build driver's and the thunks' tests,
   and `make -C linux check`.

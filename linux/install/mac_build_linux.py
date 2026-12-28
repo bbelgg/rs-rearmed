@@ -65,8 +65,9 @@ gcc; else a clang that lp_build_linux.py downloaded, where the AppImage has the 
 a file with the translated C's headers compiled as build.ninja compiles it, put in an archive, linked as mac-link.sh
 links and run. A developer's build takes $CC (default cc), which has to make arm64 Linux code (a cross compiler too:
 clang --target=aarch64-linux-gnu --sysroot=DIR), and $AR (default ar). Either is told that plain char is signed where
-it isn't already, as the shared sources expect (-fsigned-char). The jobs are as many as fit in the free memory
-(default_jobs, with gcc's measured memory); $RS_JOBS or --jobs sets them.
+it isn't already, as the shared sources expect (-fsigned-char). A compile runs on each processor thread, or $RS_JOBS or
+--jobs of them, as far as they fit in the free memory (lp_build_linux.py's crew, as Learn & Play's do), and more once
+more is free. RS_BUILD_FAST=0, or a developer's build: as many jobs as default_jobs says at the start.
 
 Stopped (SIGTERM, SIGHUP), it stops what it started and exits with 130; the next run goes on from there. With
 --progress-lines (run by the setup) it is stopped too when the setup ends, however that ends.
@@ -442,7 +443,7 @@ class Build:
         self._ninja = ninja
         self._lpb = None
         self._cc_id = None
-        self.jobs = jobs
+        self.jobs, self.crew = jobs, None  # (the setup's: Run.build)
         self.logs = os.path.join(self.work, "logs")
         self.gen = os.path.join(self.work, "gen")
         self.obj = os.path.join(self.work, "obj")
@@ -587,13 +588,18 @@ class Build:
         with open(os.path.join(self.work, "skip.txt"), "w") as f:
             f.write("".join(ln + "\n" for ln in lines))
 
+    def translators(self):
+        """The translation's processes: a job each, as many as the crew's memory has room for."""
+        room = self.crew.memory // self.lpb().Builder.WORKER_MEMORY if self.crew else self.jobs
+        return max(1, min(self.jobs, room))
+
     # 3
     def translate(self, n):
         tso = os.path.join(self.work, "tso-all.txt")
         with open(tso, "w") as f:
             f.write(TSO_ALL + "\n")
         cmd = [self.py, "-I", os.path.join(self.recomp, "build", "gen_image.py"), self.image, self.gen,
-               "--jobs", str(self.jobs), "--tso-ranges", tso, "--obj-dir", self.obj, "--target", TARGET,
+               "--jobs", str(self.translators()), "--tso-ranges", tso, "--obj-dir", self.obj, "--target", TARGET,
                "--cflags=" + TRANSLATE_CFLAGS, "--opt=" + OPT, "--skip", os.path.join(self.work, "skip.txt")]
         log = "translate.%d.log" % n
         done = threading.Event()
@@ -645,7 +651,7 @@ class Build:
         with open(os.path.join(self.logs, "compile.%d.log" % n), "w") as log:
             try:
                 ran = self.ninja()(os.path.join(self.gen, "build.ninja")).run(self.jobs, progress, log,
-                                                                              retry=compile_retry)
+                                                                              retry=compile_retry, crew=self.crew)
             except Exception as e:  # lp_build.BuildError: the command and the compiler's words
                 raise BuildError(str(e))
         self.say("  %d compiled (the rest as they were)" % ran)
@@ -749,7 +755,7 @@ class Build:
                 self.ninja()(os.path.join(self.bink_gen, "build.ninja")).run(
                     self.jobs, lambda done, total: self.progress(base + 0.005 * done / total, "%s… %d%%"
                                                                  % (label, 100 * done // total)), log,
-                    retry=compile_retry)
+                    retry=compile_retry, crew=self.crew)
             except Exception as e:  # lp_build.BuildError, as in compile()
                 raise BuildError(str(e))
         os.makedirs(self.obj, exist_ok=True)
@@ -967,9 +973,12 @@ class Run:
 
     def build(self, image, py, jobs=None, bink=None):
         b = self.builder(image, py, jobs, bink)
-        jobs = jobs or default_jobs(b.lpb(), compiler_kind(self.compiler))
-        b.jobs = jobs
-        self.say("  %d jobs at a time" % jobs)
+        if lbl.fast():
+            b.crew = lbl.crew(b.lpb(), jobs, compiler=compiler_kind(self.compiler))
+            lbl.CREWS[:] = [b.crew]
+            os.nice(10)   # (it takes every processor: the desktop goes first)
+        b.jobs = b.crew.jobs if b.crew else jobs or default_jobs(b.lpb(), compiler_kind(self.compiler))
+        self.say("  %d jobs at a time%s" % (b.jobs, ", " + lbl.within(b.crew) if b.crew else ""))
         b.build()
         rec = dict(b.record, image=os.path.abspath(image), py=py, abi=abi_key(b.lpb(), self.host))
         lbl.write_json(os.path.join(self.work, "build.json"), rec)

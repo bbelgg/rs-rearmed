@@ -498,6 +498,8 @@ class TheBuild(WithKit):
             c = lbl.crew(self.lpb, memory=8 << 30)
             self.assertEqual((c.jobs, c.memory), (len(os.sched_getaffinity(0)), 6 << 30))
             self.assertEqual(lbl.crew(self.lpb, 3, 8 << 30).jobs, 3)
+            with mock.patch.object(self.lpb, "available_memory", lambda: 16 << 30):  # (and as more gets free, of that)
+                self.assertEqual(c.more(), 12 << 30)
             gcc = c.memory_of(3 << 20)
         with mock.patch.object(self.lpb, "compiler_version", lambda: "clang version 21.1.0"):
             self.assertLess(lbl.crew(self.lpb, memory=8 << 30).memory_of(3 << 20), gcc)

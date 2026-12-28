@@ -1876,13 +1876,14 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
       changed are compiled. The others' objects are taken out of the last build's library.
   - **What keeps the build short** (not released; [figures](details/PERFORMANCE.md#learn--plays-build)).
     `RS_BUILD_FAST=0` builds as before: everything at `-O2`, as many jobs as fit in half the free memory at a
-    flat figure each.
+    flat figure each. The Mac game's build on arm64 has the first two of these ways.
     - *A command for each processor thread* (`lp_build.Crew`), the largest file first. Where some of the DLLs are built
       too, they are translated and compiled beside the game, most of them while the translator finds the game's
       functions, which one processor does.
     - *By memory.* Each compile counts what its file's size says it takes. All together stay within three quarters of
-      the memory that was free at the start, and the next one waits when the PC has less free than it needs. The
-      build runs at a lower priority than the desktop (`nice`).
+      the memory that was free at the start, and the next one waits when the PC has less free than it needs. When
+      more gets free, as when Steam is closed after its downloads, more run. The build runs at a lower priority than
+      the desktop (`nice`).
     - *Less care for code that takes no time.* `tools/targets/win-x86/hot.map` lists the 4,200 functions that take the
       time while the game runs, an eighth of the C. The translator puts the others into C files of their own, and those
       are compiled at `-O1`. A function that isn't listed runs the same. The list goes by the image's SHA-256: another

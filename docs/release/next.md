@@ -156,7 +156,8 @@ empties this file. -->
 
 - **Settings and switches on Linux is easier to find your way in.** Every heading folds, and stays as you left it. HDR's
   two brightness settings show once HDR is on. The text under each option is a few words now. The rest is behind its ⓘ.
-  The logs are under **Startup and logging**, no longer under Advanced.
+  Toggle switches at the right take the place of the checkboxes. The logs are under **Startup and
+  logging**, no longer under Advanced.
 
 - **Steam Deck: two settings are on by themselves now**, in both games. While you play, PipeWire's minimum buffer is
   lowered, for less guitar delay, and Wi-Fi power saving is off, against dropouts in Game Mode. Both are put back when

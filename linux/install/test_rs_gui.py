@@ -288,7 +288,7 @@ class Window(unittest.TestCase):
         self.choose("mac")
         mac = self.win.settings_page()
         self.addCleanup(mac.destroy)
-        self.assertIsInstance(mac.controls["RS_AUDIO_EXCLUSIVE"], Gtk.CheckButton)
+        self.assertIsInstance(mac.controls["RS_AUDIO_EXCLUSIVE"], Gtk.Switch)
 
     def test_the_other_games_settings_imported(self):
         """Into the page, and into the files with Save alone; what only this page has stays, changed or not."""
@@ -377,6 +377,34 @@ class Window(unittest.TestCase):
             self.assertEqual([n for n, h in page.sections.items() if not h.get_expanded()], ["Built-in mods", "Advanced"])
         self.assertTrue(self.save(page, lambda p: p.mods["RS_MODS_INTRO"].set_active(False)))  # (folded, and saved)
         self.assertEqual(rs_settings.read_mods_off(self.lp), {"RS_MODS_INTRO"})
+
+    def test_the_switches_and_the_fields_are_in_line_at_the_right(self):
+        for game in ("mac", "learnplay"):
+            page = self.page(game)
+            page.show()
+            for _ in range(200):
+                Gtk.main_iteration_do(False)
+            ends = set()
+            others = [page.controls[k] for k in ("RS_AUDIO_RT", "RS_AUDIO_FRAMES", "RS_FULLSCREEN")]
+            for w in list(page.mods.values()) + others:
+                x, _ = w.translate_coordinates(page, 0, 0)
+                ends.add(x + w.get_allocated_width())
+            self.assertEqual(len(ends), 1, game)
+
+    def test_a_switch_turns_by_the_keyboard_and_by_its_words(self):
+        page = self.page()
+        switch = page.mods["RS_MODS_INTRO"]
+        page.show()
+        switch.grab_focus()
+        self.assertEqual(page.get_focus(), switch)
+        self.assertTrue(Gtk.bindings_activate(page, Gdk.KEY_space, 0))  # (it turns as the slide ends)
+        end = GLib.get_monotonic_time() + 2000000
+        while switch.get_active() and GLib.get_monotonic_time() < end:
+            Gtk.main_iteration_do(False)
+        self.assertFalse(switch.get_active())
+        words = switch.get_parent().get_children()[0]
+        words.click.emit("released", 1, 1.0, 1.0)
+        self.assertTrue(switch.get_active())
 
     def test_a_value_that_isnt_taken_is_brought_in_sight(self):
         """For that time: how its heading was left is kept."""

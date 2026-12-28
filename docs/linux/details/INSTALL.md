@@ -889,8 +889,9 @@ source).
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files. Until then,
   neither button has changed anything, and **Cancel** leaves the settings as they were.
 
-Under each option is one short line. The ⓘ after it has the whole description. It
-shows on hover, or in a bubble at a click or a touch. The bubble also names the option's key and file.
+Each option has its switch, list or field at the right (switches in place of checkboxes: not released). Space turns a
+switch, and so does a click on its words. Under each option is one short line. The ⓘ after its name has the whole
+description. It shows on hover, or in a bubble at a click or a touch. The bubble also names the option's key and file.
 
 The groups are the Mac's. The switches tried for less delay or a lighter picture, and the logs, are in their groups
 here, not under Advanced, where the Mac keeps them:

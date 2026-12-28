@@ -166,7 +166,6 @@ class SettingsPage(Gtk.Dialog):
         self.home, self.lp = home, lp
         self.set_default_size(640, 620)
         self.mods, self.controls, self.unders = {}, {}, {}
-        self.names = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)  # the options' names one width: fields in a column
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, "set_margin_" + side)(20)
@@ -182,14 +181,13 @@ class SettingsPage(Gtk.Dialog):
         mods = self.section(box, "Built-in mods")
         off = rs_settings.read_mods_off(home)
         for mod in rs_settings.MODS:
-            check = Gtk.CheckButton(label=mod.title)
-            check.set_active(mod.key not in off)
+            check = Gtk.Switch(active=mod.key not in off)
             where = "%s in %s" % (mod.key, rs_settings.settings_file(home))
             check.set_tooltip_text(where)
             self.mods[mod.key] = check
             text, more = rs_settings.brief(mod, lp), rs_settings.detail(mod, lp)
             info = self.info(more, where) if more != text else None
-            mods.pack_start(self.row(check, text, info=info), False, False, 0)
+            mods.pack_start(self.row(mod.title, check, text, info), False, False, 0)
 
         values = rs_settings.read_options(home)
         for group in rs_settings.GROUPS:
@@ -260,12 +258,7 @@ class SettingsPage(Gtk.Dialog):
         """BODY is shown while HEAD's arrow is open."""
         body.set_no_show_all(True)
         self.folds.append((head, body))
-        head.connect("notify::expanded", lambda *_: self.show_body(head, body))
-
-    def show_body(self, head, body):
-        body.set_visible(head.get_expanded())
-        for name in self.names.get_widgets():  # (the names' column measured again: it was measured without these)
-            name.queue_resize()
+        head.connect("notify::expanded", lambda *_: body.set_visible(head.get_expanded()))
 
     def keep_fold(self, name):
         if not self.unfolding:
@@ -297,18 +290,35 @@ class SettingsPage(Gtk.Dialog):
                 self.fold(self.unders[o.key], bodies[o.key])
 
     @staticmethod
-    def row(control, detail, sensitive=True, info=None):
-        """A control with what it does under it, in smaller, dimmer letters, and after it INFO, if there is one."""
-        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+    def row(name, control, detail, info=None, sensitive=True, arrow=None):
+        """An option as rearmed-mods' settings app has one: its NAME, with INFO after it if there is one, over what it
+        does, in smaller, dimmer letters; and at the right end CONTROL, every row's in line. ARROW, if there is one, is
+        left of the name, in the margin. A click on the words turns a switch, as on a checkbox's."""
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        words.set_margin_start(26)
+        words.set_valign(Gtk.Align.CENTER)
+        line = Gtk.Box(spacing=2)
+        title = label(name)
+        title.set_mnemonic_widget(control)  # (what a screen reader calls it)
+        line.pack_start(title, False, False, 0)
         if info:
-            line = Gtk.Box(spacing=2)
-            line.pack_start(control, False, False, 0)
             line.pack_start(info, False, False, 0)
-            control = line
-        b.pack_start(control, False, False, 0)
-        d = styled(label(detail, dim=True, wrap=True), "rs-hint")
-        d.set_margin_start(26)
-        b.pack_start(d, False, False, 0)
+        words.pack_start(line, False, False, 0)
+        words.pack_start(styled(label(detail, dim=True, wrap=True), "rs-hint"), False, False, 0)
+        left = Gtk.EventBox()
+        left.add(words)
+        if isinstance(control, Gtk.Switch):
+            left.click = Gtk.GestureMultiPress(widget=left)  # (kept with the box: nothing else holds it)
+            left.click.connect("released", lambda *_: control.set_active(not control.get_active()))
+        if arrow:
+            over = Gtk.Overlay()
+            over.add(left)
+            over.add_overlay(arrow)
+            left = over
+        control.set_valign(Gtk.Align.CENTER)
+        b = Gtk.Box(spacing=12)
+        b.pack_start(left, True, True, 0)
+        b.pack_end(control, False, False, 0)
         b.set_sensitive(sensitive)
         return b
 
@@ -347,17 +357,8 @@ class SettingsPage(Gtk.Dialog):
         info = self.info(more, tip) if more != rs_settings.brief(o, self.lp) else None
         kind = rs_settings.kind(o, self.lp)
         if kind[0] == "toggle":
-            control = Gtk.CheckButton(label=rs_settings.title(o))
-            control.set_active(value == "1" if value else kind[1])
-            self.controls[o.key] = control
-            control.set_tooltip_text(tip)
-            return self.row(control, text, there, info)
-        line = Gtk.Box(spacing=8)
-        name = label(rs_settings.title(o))
-        name.set_margin_start(26)
-        self.names.add_widget(name)
-        line.pack_start(name, False, False, 0)
-        if kind[0] in LISTS:  # (the outputs, the graphics cards: what this computer has, and the one set)
+            control = Gtk.Switch(active=value == "1" if value else kind[1])
+        elif kind[0] in LISTS:  # (the outputs, the graphics cards: what this computer has, and the one set)
             control = rs_dropdown.Dropdown()
             self.fill(o, control, value)
         else:
@@ -367,21 +368,15 @@ class SettingsPage(Gtk.Dialog):
             control.set_width_chars(max(12, len(kind[2]) + 4))
         control.set_tooltip_text(tip)
         self.controls[o.key] = control
-        line.pack_start(control, False, False, 0)
-        if info:
-            line.pack_start(info, False, False, 0)
-        if o.key in rs_settings.UNDER:  # (a list: its arrow left of the name, in the margin)
+        arrow = None
+        if o.key in rs_settings.UNDER:  # (a list)
             arrow = self.unders[o.key] = Gtk.Expander()
             arrow.set_tooltip_text("More about %s" % rs_settings.title(o))
             arrow.set_halign(Gtk.Align.START)
             arrow.set_valign(Gtk.Align.CENTER)
             arrow.set_expanded(bool(value))
             control.connect("changed", lambda w: arrow.set_expanded(w.get_active_id() not in (None, "default")))
-            over = Gtk.Overlay()
-            over.add(line)
-            over.add_overlay(arrow)
-            line = over
-        return self.row(line, text, there)
+        return self.row(rs_settings.title(o), control, text, info, there, arrow)
 
     def fill(self, o, control, value):
         """CONTROL shows VALUE, or the default where it is empty; a list, a value it hasn't too, as it is."""

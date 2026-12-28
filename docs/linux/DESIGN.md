@@ -2222,6 +2222,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     (`LINUX_BRIEF`, and `MOD_BRIEF` for the built-in mods; 100 before, not released). Its whole description is behind an
     information button: a popover, with the description as its tooltip too. The switches tried for less delay or a lighter picture are shown in their groups
     (`LINUX_NOT_ADVANCED`). Each group has an order of its own (`LINUX_ORDER`).
+  - Each row has its switch, list or field at the right end, as rearmed-mods' settings app has its switches (not
+    released; before, checkboxes at the left).
   - Every heading of the page folds, as the Mac's Advanced does (not released). How the player left them is in
     `settings-page` in the home, for both games' pages. An option that is only for another one (`rs_settings.UNDER`)
     waits behind that one's arrow until it is on. A value that isn't valid is brought in sight, wherever it is.

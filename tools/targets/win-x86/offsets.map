@@ -1095,7 +1095,7 @@ keyed_more                       0xc     # 0x10c1f00
 keyed_key                        0x10    # 0x10c1ef4
 keyed_refs                       0x14    # 0x10c1f10
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
 entity_class                     0x5c    # 0x14c139f
 entity_values_map                0x8     # 0x14c1c22
 entity_state                     0xa8    # 0x14c1c5e
@@ -1118,7 +1118,7 @@ events_catch_up_slot             32      # +0x80 (0x147f60c)
 event_kind_slot                  7       # +0x1c (0x147f66e)
 event_handle_slot                1       # +4 (0x147f711)
 box_least                        0x20    # 0x1478ed8
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
 object_draw_slot               0x24    # 0x155fc75
 object_draw_sorted_slot        0x25    # 0x155fcc5

@@ -1510,7 +1510,8 @@ entity_group_set           0x1000e3c00  sysv  void(void *holder, void *entity, i
 guitar_camera              0x10019ed30  sysv  void(void *guitar, void *camera, const void *name)  # the guitar's cameras at +0x68, 0x28 each
 guitar_camera_drop         0x10019f070  sysv  void(void *guitar, const void *name)  # the tuner's at 0x1005270c5, the song's at 0x10043e9e1
 scene_view_ctor            0x100889cd0  sysv  void(void *view)
-scene_things_find          unsupported  scene_entity does it
+scene_things_find          unsupported  in line in scene_entity and scene_thing_held
+scene_thing_held           0x1011684f0  sysv  void *(void **held, void *holder, const void *id)  # 25 calls
 scene_view_base            unsupported  scene_view_ctor does all of it
 scene_view_table           unsupported  scene_view_ctor sets it
 scene_view_list_table      unsupported  scene_view_ctor sets it
@@ -1891,22 +1892,22 @@ named_lock                 0x10191ded0  data  void *[]  # 0x100ed19d4: a mutex, 
 beam_numbers               0x101883a84  data  float[]  # 0x10051361b, 0x100513749, 0x100513853, 0x100513710
 thread_self_at             0x1017ea860  data  void *  # the import of pthread_self
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
-entity_property_find       unsupported  not looked for: the native searches are Learn & Play's
-entity_property_of_type    unsupported  not looked for: the native searches are Learn & Play's
-entity_property_value      unsupported  not looked for: the native searches are Learn & Play's
-entity_property_current    unsupported  not looked for: the native searches are Learn & Play's
-entity_property_put        unsupported  not looked for: the native searches are Learn & Play's
-entity_property_set        unsupported  not looked for: the native searches are Learn & Play's
-entity_property_set_two    unsupported  not looked for: the native searches are Learn & Play's
-entity_property_get        unsupported  not looked for: the native searches are Learn & Play's
-numbered_place             unsupported  not looked for: the native searches are Learn & Play's
-by_object_place            unsupported  not looked for: the native searches are Learn & Play's
-named_find                 unsupported  not looked for: the native searches are Learn & Play's
-numbered_kept              unsupported  not looked for: the native searches are Learn & Play's
-events_hand_out            unsupported  not looked for: the native searches are Learn & Play's
-box_with_point             unsupported  not looked for: the native searches are Learn & Play's
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_property_find       unsupported  numbered_find does it (0x1011ef850, the same for every map with a number for a key)
+entity_property_of_type    0x1011c9a70  sysv  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # 0x1011cab90 calls it
+entity_property_value      unsupported  numbered_or_made does it (0x1011cac30)
+entity_property_current    0x1011c93e0  sysv  void *(void *entity, void *what)  # 0x1011c9300 calls it
+entity_property_put        0x1011cadf0  sysv  unsigned(void *entity, uint32_t name, const void *value, uint32_t type)
+entity_property_set        0x1011cab90  sysv  unsigned(void *entity, uint32_t name, const void *value, uint32_t type)
+entity_property_set_two    0x1011cae80  sysv  unsigned(void *entity, uint32_t name, const void *a, const void *b, uint32_t type)
+entity_property_get        0x1011c9300  sysv  unsigned(void *entity, uint32_t name, void *out)
+numbered_place             unsupported  in line where a map gets an entry
+by_object_place            unsupported  in line where a map gets an entry
+named_find                 0x1011f4fa0  sysv  void *(void *map, const void *name)  # a map's find by a string; 0x1011f06b0 calls it
+numbered_kept              0x1012fd5a0  sysv  double(void *object, uint32_t number)  # with the answer of what it keeps: a method of it; 30 calls
+events_hand_out            0x1012f1330  sysv  void(void *events, void *event, const void *id, uint8_t other)  # slot 15 of the events
+box_with_point             0x100a63100  sysv  void(void *drawer, const float point[3])  # slot 5 of 0x1018244d0; drawer_grows
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
 node_gathered              unsupported  not looked for: the native scene is Learn & Play's
 node_draw                  unsupported  node_drawn is it (0x100e88d20)

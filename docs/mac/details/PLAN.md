@@ -590,7 +590,7 @@ Being looked into, with no promise of if or when:
     add it to the modules `tools/ws7/recomp/overrides/build.sh` and `app/build-m4.sh` build and skip, its two memory
     barriers and `%f` (which it writes itself) included, translate the game again, and run it with `RS_NATIVE_JSON=check`
     through the menus. Its pauses are not measured there, and are longer, as its game is translated.
-- **The game's busiest functions natively**: Linux has 78 of them as override modules
+- **The game's busiest functions natively**: Linux has 89 of them as override modules
   (`tools/ws7/recomp/overrides/src`, not released; [Linux design](../../linux/DESIGN.md#libraries)): the walks through
   the scene, the drawing between the calls of OpenGL, the note highway, the particles, small blocks of memory, the
   sound engine's effects and the note detection. This edition translates the same code with the same fences, and could

@@ -1,0 +1,15 @@
+# Override module `things`: the searches for the scene's things (overrides/src/things_glue.c), the counterpart of the
+# lines of win32.list for win32_things.c; numbered_find and numbered_or_made, which are Learn & Play's
+# entity_property_find and entity_property_value, are the loops'. On Linux so far. The game's own beside each, for
+# RS_NATIVE_THINGS=0 and =check, and for what the native one leaves to it.
+entity_property_of_type wrap
+entity_property_current wrap
+entity_property_get wrap
+entity_property_put wrap
+entity_property_set wrap
+entity_property_set_two wrap
+numbered_kept wrap
+scene_thing_held wrap
+named_find wrap
+events_hand_out wrap
+box_with_point wrap

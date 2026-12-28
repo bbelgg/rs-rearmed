@@ -1089,30 +1089,30 @@ keyed_key                        0x20    # 0x100413f20
 keyed_refs                       0x28    # 0x100413f6b
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
 gatherer_planes                  unsupported  not looked for: the native highway is Learn & Play's
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
-entity_class                     unsupported  not looked for: the native searches are Learn & Play's
-entity_values_map                unsupported  not looked for: the native searches are Learn & Play's
-entity_state                     unsupported  not looked for: the native searches are Learn & Play's
-entity_properties_map            unsupported  not looked for: the native searches are Learn & Play's
-entity_property_type             unsupported  not looked for: the native searches are Learn & Play's
-entity_property_name             unsupported  not looked for: the native searches are Learn & Play's
-entity_property_flags            unsupported  not looked for: the native searches are Learn & Play's
-entity_property_start            unsupported  not looked for: the native searches are Learn & Play's
-entity_value_set_slot            unsupported  not looked for: the native searches are Learn & Play's
-entity_value_set_two_slot        unsupported  not looked for: the native searches are Learn & Play's
-entity_property_changed_slot     unsupported  not looked for: the native searches are Learn & Play's
-entity_value_get_slot            unsupported  not looked for: the native searches are Learn & Play's
-numbered_kept_map                unsupported  not looked for: the native searches are Learn & Play's
-events_busy                      unsupported  not looked for: the native searches are Learn & Play's
-events_late                      unsupported  not looked for: the native searches are Learn & Play's
-events_by_id                     unsupported  not looked for: the native searches are Learn & Play's
-events_by_other_id               unsupported  not looked for: the native searches are Learn & Play's
-events_by_kind                   unsupported  not looked for: the native searches are Learn & Play's
-events_catch_up_slot             unsupported  not looked for: the native searches are Learn & Play's
-event_kind_slot                  unsupported  not looked for: the native searches are Learn & Play's
-event_handle_slot                unsupported  not looked for: the native searches are Learn & Play's
-box_least                        unsupported  not looked for: the native searches are Learn & Play's
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_class                     0xb0    # 0x1011c9a8e
+entity_values_map                0x10    # 0x1011c93f6
+entity_state                     0x140   # 0x1011c943f
+entity_properties_map            0x60    # 0x1011c9aa1, of the class
+entity_property_type             0x70    # 0x1011c9abf
+entity_property_name             0x78    # 0x1011c93f3
+entity_property_flags            0x7c    # 0x1011cabc6
+entity_property_start            0x88    # 0x1011c94ae
+entity_value_set_slot            3       # +0x18 (0x1011cac00)
+entity_value_set_two_slot        5       # +0x28 (0x1011caef3)
+entity_property_changed_slot     10      # +0x50 (0x1011cac18)
+entity_value_get_slot            8       # +0x40 (0x1011c936d)
+numbered_kept_map                0xa8    # 0x1012fd5a4, its root
+events_busy                      0x198   # 0x1012f1362
+events_late                      0x19e   # 0x1012f136f
+events_by_id                     0x1a0   # 0x1012f1578
+events_by_other_id               0x1d0   # 0x1012f1571
+events_by_kind                   0x200   # 0x1012f1620
+events_catch_up_slot             34      # +0x110 (0x1012f137f)
+event_kind_slot                  7       # +0x38 (0x1012f1609)
+event_handle_slot                2       # +0x10 (0x1012f16c7)
+box_least                        0x34    # 0x100a63108, of what draws the particles
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
 object_draw_slot               unsupported  not looked for: the native scene is Learn & Play's
 object_draw_sorted_slot        unsupported  not looked for: the native scene is Learn & Play's

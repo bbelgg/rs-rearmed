@@ -1033,6 +1033,7 @@ typedef uint64_t (*plain_fn)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, u
 #include "overrides_loops.inc"
 #include "overrides_highway.inc"
 #include "overrides_particles.inc"
+#include "overrides_things.inc"
 #undef OV
 static struct {
   uint64_t address;
@@ -1058,6 +1059,8 @@ static struct {
     SWITCH("RS_NATIVE_HIGHWAY")
 #include "overrides_particles.inc"
     SWITCH("RS_NATIVE_GLUE")
+#include "overrides_things.inc"
+    SWITCH("RS_NATIVE_THINGS")
 #undef SWITCH
 #undef OV
 };

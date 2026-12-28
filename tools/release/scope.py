@@ -360,7 +360,7 @@ RULES = {
                                                     suites=["targets", "linux"]),
     # (the Mac game's busiest functions: Linux's program on arm64 and x86-64, and the tests against the game's own code)
     **{"tools/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64], suites=["targets", "linux"])
-       for m in ("scene", "drawing", "effects", "loops", "alloc", "highway", "particles")
+       for m in ("scene", "drawing", "effects", "loops", "alloc", "highway", "particles", "things")
        for f in ("ws7/recomp/overrides/src/%s_glue.c" % m, "targets/names/overrides/%s.list" % m)},
     **{"tools/ws7/recomp/overrides/src/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX, LINUX_ARM64],
                                                    suites=["targets", "linux"])

@@ -1554,6 +1554,7 @@ guitar_camera              0x011141b0  custom  void(void *guitar@esi, void *came
 guitar_camera_drop         0x011142e0  custom  void(void *guitar@esi, const void *name@ecx)  # plain ret; the Mac's 0x10019f070
 scene_view_ctor            unsupported  inlined where the pipeline makes its views (0x13482c6 to 0x13482e9)
 scene_things_find          0x014c4420  custom  void *(void *things@esi, const void *id@edx)
+scene_thing_held           unsupported  not looked for: the one of the Mac game that the native searches have
 scene_view_base            0x010b12c0  custom  void *(void *view@esi)  # 0x13482c6
 scene_view_table           0x1d29054  data  void *  # 0x13482cb
 scene_view_list_table      0x1d28570  data  void *  # 0x13482e2
@@ -1934,7 +1935,7 @@ beams_mixed                0x01ee0596  data      uint8_t  # 0x10b7e3c
 beams_mix                  0x01ee059c  data      float[3]  # 0x10b7f1c
 highway_sphere_out         0x010affd0  thiscall  uint8_t(void *highway, void *object)  # ret 4
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
 entity_property_find       0x014cc150  custom    void *(void *class_@ecx, uint32_t name@esi)  # a map's find; called from 0x14c1380
 entity_property_of_type    0x014c1380  thiscall  unsigned(void *entity, uint32_t name, uint32_t type, void **what)  # ret 0xc; called from 0x14c1850
 entity_property_value      0x014c1c10  custom    void *(void *entity, void *what@edx)  # ret 4; called from 0x14c18a5
@@ -1949,7 +1950,7 @@ named_find                 0x014f0120  stdcall   void *(void *map, const void *n
 numbered_kept              0x01479c40  thiscall  void *(void *object, uint32_t number)  # a map's find; ret 4; 33 calls
 events_hand_out            0x0147f5e0  thiscall  void(void *events, void *event, const void *id, uint8_t other)  # ret 0xc; called from 0x14be3aa
 box_with_point             0x01478ed0  thiscall  void(void *particles, const float point[3])  # ret 4; called from 0x1475410
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
 node_gathered              0x0155fbf0  thiscall  void(void *node, void *view)  # ret 4; slot 35 of the nodes' vtables: slot 35 of each child, unless the node is hidden
 node_draw                  0x0155fc40  thiscall  void(void *node)  # slot 36: slot 36 of each child, unless the node is hidden

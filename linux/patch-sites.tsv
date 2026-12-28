@@ -321,6 +321,17 @@ emitters_step	0x100a40660	6	yes
 particles_drawn	0x100a59fb0	6	yes	
 effect_tracks	0x100a4cba0	6	yes	
 steps_taken	0x1004092d0	6	yes	
+entity_property_of_type	0x1011c9a70	6	yes	
+entity_property_current	0x1011c93e0	6	yes	
+entity_property_get	0x1011c9300	6	yes	
+entity_property_put	0x1011cadf0	6	yes	
+entity_property_set	0x1011cab90	6	yes	
+entity_property_set_two	0x1011cae80	6	yes	
+numbered_kept	0x1012fd5a0	11	yes	
+scene_thing_held	0x1011684f0	6	yes	
+named_find	0x1011f4fa0	6	yes	
+events_hand_out	0x1012f1330	6	yes	
+box_with_point	0x100a63100	8	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	
 seven_cbget	0x1006eac80	6	yes	

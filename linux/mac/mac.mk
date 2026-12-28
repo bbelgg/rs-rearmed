@@ -74,6 +74,7 @@ MAC_OV_effects = $(OUT)/native/effects_glue.o
 MAC_OV_loops = $(OUT)/native/loops_glue.o
 MAC_OV_highway = $(OUT)/native/highway_glue.o
 MAC_OV_particles = $(OUT)/native/particles_glue.o
+MAC_OV_things = $(OUT)/native/things_glue.o
 MAC_OV_mods = $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o) $(LZMA_OBJ)
 MAC_OV_ALL = $(sort $(foreach m,$(MAC_MODULES),$(MAC_OV_$(m))))
 # (the archive after the objects that call it)

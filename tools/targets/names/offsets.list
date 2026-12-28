@@ -1105,7 +1105,7 @@ keyed_more                       # a place in that tree: the ones with a larger 
 keyed_key                        # a place in that tree: its key
 keyed_refs                       # a place in that tree: two references
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
 entity_class                     # an entity: its class
 entity_values_map                # an entity: its own values, a sorted tree by the hash of the property's name
 entity_state                     # an entity: its flags, a byte
@@ -1128,7 +1128,7 @@ events_catch_up_slot             # the events: does what waits
 event_kind_slot                  # an event: its kind
 event_handle_slot                # an event's handler: (who asked, event, id of two words)
 box_least                        # particles: their box, three least and three greatest coordinates
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
 object_draw_slot                    # a scene's object: (object), it and all below it are drawn now
 object_draw_sorted_slot             # a scene's object: (object, list), the same, but what is seen through goes into the list, to be drawn after the rest

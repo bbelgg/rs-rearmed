@@ -59,9 +59,9 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(LUA_OBJ) $(TEXT_OBJ) $(ARCHIVE_OBJ) $(JSON_OBJ) $(BUSY:%=$(OUT)/native/%_glue.o) \
     $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The game's busiest functions (overrides/src/busy.h): override modules of their own, each native function in front of
-# the game's own (RS_NATIVE_ALLOC, _SCENE, _DRAWING, _EFFECTS, _LOOPS, _HIGHWAY, _GLUE).
+# the game's own (RS_NATIVE_ALLOC, _SCENE, _DRAWING, _EFFECTS, _LOOPS, _HIGHWAY, _GLUE, _THINGS).
 # mac/mac.mk has them for arm64.
-BUSY = alloc scene drawing effects loops highway particles
+BUSY = alloc scene drawing effects loops highway particles things
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))

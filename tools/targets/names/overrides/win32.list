@@ -247,7 +247,7 @@ named_next wrap
 beam_step wrap
 highway_sphere_out wrap
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): begin
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
 # What looks up and sets the entities' properties, and other searches in the game's sorted trees (win32_things.c). The
 # original for LP_NATIVE_THINGS=0, for what the native one doesn't do, and on the Mac and iOS.
 entity_property_find wrap
@@ -265,7 +265,7 @@ scene_things_find wrap
 numbered_kept wrap
 events_hand_out wrap
 box_with_point wrap
-# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c; Learn & Play's alone): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
 # --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c; Learn & Play's alone): begin
 # (win32_scene2.c; the original for LP_NATIVE_SCENE=0, and on the Mac and iOS)
 node_gathered wrap

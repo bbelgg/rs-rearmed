@@ -797,6 +797,9 @@ def plain_notes(notes):
     notes = re.sub(r"(?<=\S)\n[ ]*(?![ ]*(?:[-*#>|]|\d+\.) )(?=\S)", " ", notes)
     notes = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", notes)
     return re.sub(r"(?m)^#+ +|\*\*|`", "", notes).strip()
+def no_title_bars(env=os.environ):
+    """gamescope shows this window, as a Steam Deck's Game Mode does: with no title bar, and so no X to close it."""
+    return bool(env.get("GAMESCOPE_WAYLAND_DISPLAY")) or "gamescope" in env.get("XDG_CURRENT_DESKTOP", "").lower()
 
 
 class Installer(Gtk.Window):
@@ -1021,6 +1024,7 @@ class Installer(Gtk.Window):
         self.refresh.connect("clicked", lambda w: self.start("refresh"))
         self.play = Gtk.Button(label="Play")
         self.play.connect("clicked", lambda w: self.start_game())
+        # The window's own X ends the installer, as on the Mac. A Close button only where windows have none.
         self.close_button = Gtk.Button(label="Close")
         self.close_button.connect("clicked", lambda w: self.close())
         self.install = Gtk.Button(label="Install")
@@ -1035,6 +1039,8 @@ class Installer(Gtk.Window):
 
         for w in (self.show_log, self.refresh, self.play):
             w.set_no_show_all(True)  # there when there is something for them (update_buttons)
+        self.close_button.set_no_show_all(True)
+        self.close_button.set_visible(no_title_bars())
         self.set_log(self.what_happens())
         self.show_all()
         self.update_buttons()

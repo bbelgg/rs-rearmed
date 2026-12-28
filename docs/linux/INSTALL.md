@@ -265,7 +265,7 @@ or **Windows game folder**. Your DLC isn't downloaded then.
    [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable and open it, as in
    [step 2](#2-open-it).
 2. Set **Game** to **Rocksmith 2014 for Mac** or **Learn & Play**, whichever you own, and click **Install**. To
-   stop the build, click **Close**, then **Stop and Close**. The next install goes on from there.
+   stop the build, close the window, then click **Stop and Close**. The next install goes on from there.
 3. Start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from your applications menu.
 
 On a Raspberry Pi 5, choose 1280x720 in the game's Visual Settings. Its graphics draw a song in Learn & Play at about 40

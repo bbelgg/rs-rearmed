@@ -326,6 +326,30 @@ class Window(unittest.TestCase):
                 self.assertTrue(self.save(self.win.settings_page(), lambda page: page.controls[key].set_active(0)))
                 self.assertEqual(rs_settings.read_options(home), {})
 
+    def test_the_close_button_is_for_a_window_without_an_x(self):
+        self.assertEqual(self.win.close_button.get_visible(), rs_gui.no_title_bars())
+        for env, there in (({}, False), ({"XDG_CURRENT_DESKTOP": "KDE"}, False),
+                           ({"XDG_CURRENT_DESKTOP": "gamescope"}, True),
+                           ({"GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}, True)):
+            self.assertEqual(rs_gui.no_title_bars(env), there, env)
+            with mock.patch.object(rs_gui, "no_title_bars", return_value=there):
+                win = rs_gui.Installer(self.home)
+                self.addCleanup(win.destroy)
+                self.assertEqual(win.close_button.get_visible(), there)
+
+    def test_closing_while_a_setup_runs_asks_first(self):
+        """The window's X (delete-event): Keep Going leaves both as they are."""
+        with mock.patch.object(rs_gui.Gtk, "main_quit") as quit, mock.patch.object(self.win, "stop") as stop, \
+                mock.patch.object(rs_gui.Gtk, "MessageDialog") as ask:
+            self.win.child = object()
+            ask.return_value.run.return_value = Gtk.ResponseType.CANCEL
+            self.assertTrue(self.win.emit("delete-event", rs_gui.Gdk.Event.new(rs_gui.Gdk.EventType.DELETE)))
+            self.assertFalse(quit.called or stop.called)
+            ask.return_value.run.return_value = Gtk.ResponseType.OK
+            self.assertFalse(self.win.closing())
+            self.assertTrue(quit.called and stop.called)
+            self.win.child = None
+
     def test_the_choices_wait_while_a_setup_runs(self):
         self.win.child = object()
         self.win.update_buttons()

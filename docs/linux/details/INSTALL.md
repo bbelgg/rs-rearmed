@@ -93,8 +93,8 @@ system, as for any recording program. What it needs from the desktop, and what h
 3. Leave **Mac game folder** empty and click **Install**.
 
 Whenever the setup needs you, the box above the log says what to do, with a button for it. The setup goes on by itself
-when that is done. **Stop** in the box ends the run. With no box, **Close** and then **Stop and Close** end it. What is
-done is kept, and the next run goes on from there.
+when that is done. **Stop** in the box ends the run. With no box, close the window
+and click **Stop and Close**. What is done is kept, and the next run goes on from there.
 
 Other ways it can run:
 
@@ -185,7 +185,8 @@ When a run ends, the box above the log says how it went:
   [custom songs](#how-the-game-finds-dlc).
 - Or that the install did not finish, with **Try Again** and **Show Log File**.
 
-**Install** then becomes **Install Again**, and **Close** ends the installer.
+**Install** then becomes **Install Again**. Closing the window ends the installer. In gamescope, such as a Steam Deck's
+Game Mode, windows have no X, so the installer has a **Close** button there.
 
 Later, start **RS Re-ARMed** from the applications menu. Its action **Installer and Settings** opens this window
 again. With the menu entry, a copy of the AppImage is kept in the home folder's `app/`, and the entry starts that. So
@@ -210,7 +211,7 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
    - The first build takes the longest: about 8 minutes on a 4-core PC ([figures](PERFORMANCE.md#learn--plays-build);
      not released, with 1.24.0 about 40 on a 6-core PC).
    - It needs about 2 GB. About 500 MB of that stays: the program, and what later builds and relinks use.
-   - **Close**, then **Stop and Close**, ends it. The next Install goes on from there.
+   - Closing the window, then **Stop and Close**, ends it. The next Install goes on from there.
 4. **The install.** The program goes in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu,
    when **Add the game to the applications menu** is on.
 

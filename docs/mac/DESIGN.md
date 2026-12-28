@@ -1136,8 +1136,8 @@ both games. They have not been tried on a Mac ([PLAN.md](details/PLAN.md#open-is
 ### The sound engine's block, and its render when it is needed
 
 Two more trials for less guitar delay, off by default (not released). Both came from the Linux edition, where they are
-measured ([figures](../linux/details/PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials)). They have not
-been tried on a Mac.
+measured ([figures](../linux/details/PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials)). On a Mac they were
+played at 64 and 32 once, on an M1 ([what it showed](details/PLAN.md#open-issues)), and the delay wasn't measured.
 
 **`RS_WWISE_BLOCK=128`, 64 or 32.** The engine makes 256 frames of sound at a time, 5.3 ms, whatever the output's buffer
 is. The size is a constant all through its code.

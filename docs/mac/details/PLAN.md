@@ -348,15 +348,24 @@ What the edition does today. What has not been tested is under [Open issues](#op
   the default and which go. On iPhone and iPad the app reads them from `options.env`, untried.
 - **The sound engine's block, and its render when it is needed** (`RS_WWISE_BLOCK`, `RS_AUDIO_ONE_CALLBACK`; trials, off,
   not released; [DESIGN.md](../DESIGN.md#the-sound-engines-block-and-its-render-when-it-is-needed)): written with the
-  Linux edition's code, on the installer's page, and never built or run on a Mac. The Mac's own parts were compiled
-  against stand-ins for Apple's headers, and their tests ran on Linux. Left:
-  - the build with Apple's compiler, and `ctest -R '^audio\.'`;
-  - a run at the defaults, which has to sound as before;
-  - runs at 128, 64 and 32 on the Mac's own output and on an interface, with `RS_AUDIO_LOG=1`: no blocks the output went
-    on without but at a song's start, and no crackles;
-  - the order in which Core Audio calls an interface's input and output in one cycle. With the output first, the newest
-    guitar sound misses the block, and the delay is a buffer longer than it could be;
-  - the guitar's delay measured, against the Linux edition's figures.
+  Linux edition's code, and on the installer's page.
+  - Built for the Mac and played on an M1 (MacBook Air, macOS 26.7) on 2026-12-28, with a Real Tone Cable connected, the
+    Mac's own speakers, LatencyBuffer 1 and Lower guitar latency.
+  - At 64, 55 s of title and menus: the output went on without 9 blocks, all while the game loaded, and none in the last
+    30 s. A render took 0.1 ms there.
+  - At 32, 110 s with a short song: 19 blocks while it loaded, 2 in the menus and 20 from the tuner on, each 0.67 ms of
+    sound. A render took 0.06 ms, and now and then up to 1.1 ms.
+  - The guitar was whole and no crackle was heard at either, in a short test. The cable is read by the game's own code.
+    An interface or a microphone goes through `audio_chan.c`: a microphone was open beside the cable and its queue kept
+    up, but nobody has played through one.
+  - Left:
+    - the tests, `ctest -R '^audio\.'`;
+    - a run at the defaults, which has to sound as before, and one at 128;
+    - whole songs at 64 and 32, and a guitar on an interface;
+    - why a render at 32 is late now and then in a song. The wait is 0.5 ms there;
+    - the order in which Core Audio calls an interface's input and output in one cycle. With the output first, the newest
+      guitar sound misses the block, and the delay is a buffer longer than it could be;
+    - the guitar's delay measured, against the Linux edition's figures.
 - **The guitar input's queue** (new in 1.23.0): the trim's crossfade and Lower guitar latency.
   - Built for the Mac and played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal. Two
     sessions of songs with a guitar, on 2026-12-09, with a build of the Linux branch.

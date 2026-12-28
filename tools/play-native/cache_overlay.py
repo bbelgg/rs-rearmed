@@ -792,7 +792,8 @@ MENU_OPTIONS = [
      "Shows Apple's Metal performance HUD (macOS 13 and later): frame rate{C} frame times and memory. Takes effect "
      "at once if the game started with it on{C} otherwise the next time it starts.", 22),
     ("rsModSettings", "38927", "MOD SETTINGS", "38928",
-     "The settings of your mods. Control+O opens them too{C} also while you play.", 23),
+     "For mods that keep their settings here. Others have an app of their own{C} as Re-ARMed Mods does{C} and without a "
+     "mod for it this page doesn't open. Control+O opens it too{C} also while you play.", 23),
 ]
 TEXT_COLUMNS = 8  # the table's languages after a row's id
 # Learn & Play has Metal only: its list leaves out the renderer's choice and the OpenGL engine (menu_options_common.c,

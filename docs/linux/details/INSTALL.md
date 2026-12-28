@@ -774,7 +774,9 @@ ANTI-ALIASING, TEXTURE FILTERING and PERFORMANCE OVERLAY. These are the Mac edit
 COLOR, two of them under Linux's names.
 
 A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O
-opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page.
+opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page. The page is for mods
+that keep their settings there. With none, the row is greyed with NO MOD HAS ANY, and nothing opens. Re-ARMed Mods has
+its settings in its own app.
 
 - A change is written to `options.env`, as the installer writes it.
 - LOW LATENCY, SHARPENING, ANTI-ALIASING and TEXTURE FILTERING apply at once. The others apply the next time the game

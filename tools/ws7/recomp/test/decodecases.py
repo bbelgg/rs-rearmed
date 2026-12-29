@@ -25,7 +25,8 @@ def values(i):
     for o in i.operands:
         v = {x86.X86_OP_REG: lambda: (o.reg, i.reg_name(o.reg)), x86.X86_OP_IMM: lambda: o.imm,
              x86.X86_OP_MEM: lambda: tuple(getattr(o.mem, f) for f in decode.Mem.__slots__)}[o.type]()
-        ops.append((o.type, o.size, v))
+        # (Capstone 5.0.7 never sets the size of bndmk's memory: what was in its place before)
+        ops.append((o.type, None if i.mnemonic == "bndmk" else o.size, v))
     read, written = i.regs_access()
     return (i.address, i.size, i.mnemonic, i.op_str, bytes(i.bytes), i.prefix[0], list(i.groups), ops, list(read),
             list(written))

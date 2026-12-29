@@ -496,7 +496,7 @@ class TheBuild(WithKit):
     def test_the_crew_has_a_place_for_each_processor_in_three_quarters_of_the_free_memory(self):
         with mock.patch.object(self.lpb, "compiler_version", lambda: "gcc (GCC) 16.2.1"):
             c = lbl.crew(self.lpb, memory=8 << 30)
-            self.assertEqual((c.jobs, c.memory), (len(os.sched_getaffinity(0)), 6 << 30))
+            self.assertEqual((c.jobs, c.memory), (lbl.processors(), 6 << 30))
             self.assertEqual(lbl.crew(self.lpb, 3, 8 << 30).jobs, 3)
             with mock.patch.object(self.lpb, "available_memory", lambda: 16 << 30):  # (and as more gets free, of that)
                 self.assertEqual(c.more(), 12 << 30)

@@ -4,6 +4,8 @@
 
 #include "../win32_crtfmt.c"
 
+int w32_log;  // win32_guestobj.c's log level (win32_ksync.c has it in the game)
+
 static uint64_t seed = 88172645463325252ull;
 static uint64_t rnd(void) {
   seed ^= seed << 13;

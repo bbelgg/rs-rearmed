@@ -28,7 +28,7 @@ static pthread_mutex_t cell_mu = PTHREAD_MUTEX_INITIALIZER;
 
 // The function a call through a cell's address can go to at once, for rc32_lookup (rc32_host_fn): the slot's direct
 // one, unless every call is to come through w32_hostfn_call
-extern rc_fn (*rc32_host_fn)(uint32_t g) __attribute__((weak));  // rc32_image.c; absent in tests without it
+__attribute__((weak)) rc_fn (*rc32_host_fn)(uint32_t g);  // rc32_image.c's; this one in tests without it
 static rc_fn cell_direct(uint32_t g) {
   static int off = -1;
   uint32_t n = __atomic_load_n(&ncells, __ATOMIC_ACQUIRE), k = (g - cell_area) / 4;
@@ -48,7 +48,7 @@ static uint32_t cell_new(const char *name, int conv, int words, int sret, w32_ho
     cell_area = rc32_alloc(4 * CELLS);
     if (cell_area) memset(RC32_H(cell_area), 0xcc, 4 * CELLS);  // int3: never run
     rc32_hostfn_hook_add(w32_hostfn_call);  // rc32_icall offers the cells' addresses here
-    if (&rc32_host_fn) rc32_host_fn = cell_direct;
+    rc32_host_fn = cell_direct;
   }
   if (cell_area && ncells < CELLS) {
     cells[ncells] = (cell){name, (uint8_t)conv, (uint8_t)words, (uint8_t)sret, 0, fn, dflt, direct};

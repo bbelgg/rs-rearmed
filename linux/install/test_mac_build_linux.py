@@ -654,7 +654,7 @@ class SetupRun(Tmp):
             with mock.patch.dict(os.environ, env), mock.patch.object(os, "nice", nice), \
                     mock.patch.object(lpb, "available_memory", lambda: 3 << 30), \
                     mock.patch.object(mbl, "lp_build_at", lambda root: lpb), \
-                    mock.patch.object(os, "sched_getaffinity", lambda pid: range(4)), \
+                    mock.patch.object(os, "sched_getaffinity", lambda pid: range(4), create=True), \
                     mock.patch.object(os, "cpu_count", lambda: 4), redirect_stdout(io.StringIO()):
                 tools = FakeTools(self.work)
                 mbl.build(self.work, self.image, sys.executable, self.host, self.tools_dir, say=self.said.append,

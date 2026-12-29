@@ -23,6 +23,7 @@ int steam32_dll_blocked(const char *name) { return 0; }
 int w32_host_dll(const char *dll) { return 0; }
 rc_fn w32_import(const char *name) { return 0; }
 uint32_t w32_proc_cell(const char *name, rc_fn fn) { return 0; }
+int rs_gfx_flush_cache(double max_seconds) { return 0; }  // (a Mac's linker leaves no weak name open)
 
 static int fails;
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); fails++; } } while (0)

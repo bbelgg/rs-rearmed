@@ -703,12 +703,17 @@ COLD_OPT = "-O1 -foptimize-sibling-calls"
 COMPILE_MEMORY = {"gcc": (100 << 20, 120), "clang": (100 << 20, 80)}
 
 
+def processors():
+    """The processor threads this program may use (all there are where Python can't say: a Mac, which runs the tests)."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+
+
 def crew(lpb, jobs=None, memory=None, compiler=None):
     """The places for the build's commands: one for each processor thread (or JOBS), within three quarters of the
     memory that is free now, the rest being for the desktop and what else is open; more, once more is free. COMPILER:
     what it says it is; None: lp_build's own."""
     memory = lpb.available_memory() if memory is None else memory
-    return lpb.Crew(jobs or len(os.sched_getaffinity(0)), memory // 4 * 3,
+    return lpb.Crew(jobs or processors(), memory // 4 * 3,
                     COMPILE_MEMORY["clang" if "clang" in (compiler or lpb.compiler_version()) else "gcc"],
                     lpb.available_memory, lambda: lpb.available_memory() // 4 * 3)
 

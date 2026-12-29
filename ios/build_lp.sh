@@ -124,7 +124,7 @@ step_runtime() {
     $RT -w -c "$runtime/$m.c" -o "$obj/rt/$m.o"
   done
   $RT -w -c "$tgt/rc_target.c" -o "$obj/rt/rc_target.o"
-  $RT -Wall -I"$root/win-x86/shims" -I"$root/shims/platform/include" -c "$root/win-x86/app/lp_main.c" -o "$obj/rt/lp_main.o"
+  $RT -Wall -I"$tgt" -I"$root/win-x86/shims" -I"$root/shims/platform/include" -c "$root/win-x86/app/lp_main.c" -o "$obj/rt/lp_main.o"
   $RT -Wall -c "$root/win-x86/app/lp_screen.c" -o "$obj/rt/lp_screen.o"
   $RT -Wall -c "$root/win-x86/app/lp_settings.c" -o "$obj/rt/lp_settings.o"
   rm -f "$obj/librt.a"

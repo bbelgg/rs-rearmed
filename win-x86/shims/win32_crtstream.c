@@ -37,6 +37,7 @@
 //
 // LP_NATIVE_STREAMS=0: msvcp100's run translated; =check: what can be made both ways is, and compared. On Apple's
 // systems they do so until somebody has run these there: LP_NATIVE_STREAMS=1 turns them on.
+#include <pthread.h>
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>

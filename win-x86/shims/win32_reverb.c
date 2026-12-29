@@ -8,6 +8,7 @@
 // last bit, but for which NaN a NaN is. The rounding and what becomes of denormals are the processor's setting, which
 // is the guest's (rc_sse.h). LP_NATIVE_REVERB=0: the game's own. =check: both, compared.
 #include <math.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 

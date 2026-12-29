@@ -535,6 +535,11 @@ without it is left out, with a line in the log. Mods load only with the network 
 `logs/netguard.log`. How mods hook the game: [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods). What a mod can't do
 here yet: [Known issues](#known-issues).
 
+## On an Android phone
+
+Not yet from a Mac. The Linux edition's installer, on an x86-64 PC, builds either game's app and puts it on a phone (a
+beta, not released): [how](../../linux/INSTALL.md#on-an-android-phone-beta).
+
 ## iPhone and iPad
 
 Experimental, not released, built from a clone. The same game, seam and renderer are compiled for iOS, in an app you

@@ -185,6 +185,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   x86-64 code as it is. Their status: [the Mac's plan](../../mac/PLAN.md#status),
   [Learn & Play's](../../windows/PLAN.md#status).
 
+- **Android** (a beta, not released, [android/README.md](../../../android/README.md)): an app of this edition's code for
+  each game, built on an x86-64 PC and put on the phone by the installer. Its status is
+  [in its README](../../../android/README.md#status).
+
 ## Open issues
 
 **Faults and limits**

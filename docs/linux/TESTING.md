@@ -45,6 +45,7 @@ make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's h
 make -C linux check-hdr        # HDR's mathematics and OpenGL, with no HDR screen (also in check-gl)
 python3 linux/test/test_hdr.py # HDR's window, on a Wayland compositor of its own (after `all` and check-hdr)
 make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (new in 1.24.0)
+make -C linux check-gles       # the last two on OpenGL ES 3 too, for the Android port (android/README.md)
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
 make -C linux check-lp-d3dx    # Learn & Play's native D3DX on a made-up effect (not released; also in check)
@@ -1763,6 +1764,12 @@ Not applicable. The iPhone and iPad app is the Mac and Learn & Play editions' bu
 checks it on a Mac with Xcode's iOS SDKs, and nothing of it builds or runs on Linux. See
 [the Mac edition's notes](../mac/TESTING.md#iphone-and-ipad).
 
+### Android
+
+`android/check.sh` (`android.compile`) checks the Android app on x86-64 Linux without a game, and
+`android/test/smoke.sh` plays a song in it on an emulator or a phone
+([android/README.md](../../android/README.md#check)).
+
 ### The capture VM
 
 Not applicable: the Mac game isn't packed, and the setup decrypts it on the Linux machine ([CAPTURE.md](CAPTURE.md)).
@@ -1915,9 +1922,8 @@ for a run alone. The C tests (`linux/test/`) call for the build alone. A run is 
 
 The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`,
 `test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`,
-`test_lp_build_linux.py`,
-`test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py`, `test_rs_mac.py`, `test_rs_shaders.py` and
-`test_rs_cards.py`.
+`test_lp_build_linux.py`, `test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py`, `test_rs_mac.py`,
+`test_rs_shaders.py`, `test_rs_cards.py` and `test_rs_android.py`.
 `tools/release/check.py` runs them on the machine at hand. On a Mac, their x86-64 builds and game runs skip. So
 `check.py` lists Linux's build and run as owed, not passed,
 and `checks.json` keeps them for the release commit.

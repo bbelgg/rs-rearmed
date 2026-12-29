@@ -193,3 +193,8 @@ empties this file. -->
 
 - **Custom songs can be on another disk.** Put a link to a song, or to a folder of songs, in the `dlc` folder, and the Mac
   game finds them. On the Mac and on Linux. Learn & Play already did.
+
+- **Your game on an Android phone, as a beta.** The Linux installer, on an x86-64 PC, can build an app from either of
+  your installed games and put it on your phone over USB: **Settings and switches…**, then **Put on a Phone…**. So far
+  it has been played on one phone, a Galaxy S25 Ultra, with a guitar on the Real Tone Cable: tell us how yours does. The
+  app loads mods that were made for Android.

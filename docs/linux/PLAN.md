@@ -17,6 +17,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
 | **Learn & Play** | Plays (new in 1.24.0): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
 | **arm64** | Beta (new in 1.24.0): the arm64 AppImage sets up either game, built on your PC ([INSTALL.md](INSTALL.md#arm64-beta)). Learn & Play plays on the two arm64 PCs below. The Mac game plays smoothly on the M1, with a Real Tone Cable and the lessons' videos ([ARM64.md](ARM64.md#where-the-mac-game-stands)). On the Raspberry Pi 5 it has played songs in unattended runs, unseen and silent (not released). |
+| **Android** | Beta (not released): the installer on an x86-64 PC builds either game's app and puts it on your phone ([INSTALL.md](INSTALL.md#on-an-android-phone-beta), [its status](../../android/README.md#status)). |
 
 ### Tested on
 
@@ -66,6 +67,8 @@ With no promise of when:
 - Measure JACK's delay, and handle its input as PipeWire's is.
 - Turn Steady latency for USB audio on by default, once more interfaces have been tried.
 - arm64: the Mac game on a Raspberry Pi 5 with a screen and a guitar, its setup with Steam's own download, and the sound of its lessons' videos.
+- Android (not released): other phones than the one tried, one without an Adreno chip first, and the app's parts made by
+  the Release workflow, without which its AppImage has no button for a phone.
 - Smaller fixes inside the program, among them 32-frame buffers and the points left from the code review.
 
 Every item in full: [Next work](details/PLAN.md#next-work).

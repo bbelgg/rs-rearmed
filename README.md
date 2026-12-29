@@ -134,6 +134,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Switches set in the installer (Settings and switches…) | ✅ | ✅ | ✅ |
 | Offline, no Ubisoft sign-in, your Steam profiles copied in once | ✅ | ✅ | ✅ the network guard built into the program |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the two editions shared one app; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
+| Android phone (beta, not released; built from your own game and put on the phone by the Linux installer: [how](docs/linux/INSTALL.md#on-an-android-phone-beta)) | not applicable | not applicable | ⚠️ both games play on a Galaxy S25 Ultra; with a guitar on a Real Tone Cable; no other phone tried; mods need an Android version of their own |
 | **Sound** | | | |
 | Real Tone cable | ✅ | ✅ ² | ✅ |
 | Microphone, other interfaces, Direct Connect | ✅ | ✅ | ✅ an interface's channels, Direct Connect; ⚠️ a microphone |

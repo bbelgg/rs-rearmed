@@ -811,6 +811,11 @@ library, and is only set with `launchctl setenv`. `RS_MODS_OFF` leaves some of t
 for reading, their size and date, and names in a folder's listing (`rc_file.h`, which `rc_mod.h` includes). Mods
 made for the original game that change its files may work as before: a modified `cache.psarc` is used as it is.
 
+## On an Android phone
+
+Not yet from a Mac. The Linux edition's installer, on an x86-64 PC, builds either game's app and puts it on a phone (a
+beta, not released): [how](../../linux/INSTALL.md#on-an-android-phone-beta).
+
 ## iPhone and iPad
 
 The iPhone and iPad app is experimental, not released, and built from a clone. It puts the Mac game in an app you

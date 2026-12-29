@@ -71,6 +71,14 @@ keyboard and the mouse (`linux/src/shell.c`). The packaged build (`make -C linux
 copy of that library beside the program, for systems that have none. The Mac and Learn & Play builds do not use
 it.
 
+An AppImage with the Android app's parts (`ANDROID_PARTS`) also carries SDL 3's Android build, unchanged, in the app.
+
+## The NDK's C++ library (the Android app)
+
+`libc++_shared.so` in the Android app is the NDK's (LLVM, https://libcxx.llvm.org): Apache License 2.0 with LLVM
+exceptions. It is not in this repo. The app's parts in an AppImage (`ANDROID_PARTS`) have a copy, unchanged. The NDK
+itself is in no package: the installer downloads it from Google for the player, who accepts Google's licence first.
+
 ## glslang and the Vulkan Memory Allocator (the Linux AppImage's Vulkan renderer)
 
 `libRSVulkan.so` has both compiled in. Neither is stored in this repo: `linux/install/Containerfile` takes a fixed

@@ -2259,8 +2259,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     searches', 4 million around the highway, 2 million of the reverbs', none different).
   - **On arm64**, cross-built and in emulation alone (qemu-user): 40,064 checks of the strings, 4,400 of the reverbs,
     18,400 of the searches, 9,994 around the highway and 122,294 of the scene, none different, and none of the four
-    filters. The sound's test there finds the limiter with a gain for each channel different in about 1 run of 100. The
-    tree before these changes has that too, and it is open. No game run was made on arm64.
+    filters. No game run was made on arm64.
+  - **The limiter on arm64.** Its test found a difference in about 1 round of 100 there, before these changes too. It was
+    the test's: the compiler for arm64 leaves out the translated game's way of a float through the x87 and back, which on
+    x86-64 makes a signalling NaN a quiet one and a number next to nothing 0. The native limiter does both on either
+    processor. Without such numbers 195,000 comparisons of the sound's test, 10 seeds, had none different. Nobody can
+    hear the difference: it is below 10^-37.
   - Not tried: a screen, a guitar, the mods of other projects.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.

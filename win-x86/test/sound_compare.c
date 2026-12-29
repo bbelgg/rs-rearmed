@@ -81,6 +81,21 @@ static uint64_t samples[KINDS];
 #define ASKED (memory + 0x80)
 #define BUFFER (memory + 0xc0)
 #define FOLLOWERS (memory + 0x100)
+// On arm64 the compiler leaves out the translated game's way of a float through the x87 and back, which makes a
+// signalling NaN a quiet one and, where the thread has it so, a number next to nothing 0. The native limiter does both
+// on either processor, as the game does. So there it gets none of the two, the followers' peaks and all sound.
+static void as_translated(uint32_t csr) {
+#ifdef __aarch64__
+  for (uint32_t g = FOLLOWERS; g < memory + ROOM; g += 4) {
+    if (g < FOLLOWERS + 12 * CHANNELS ? (g - FOLLOWERS) % 12 == 0 : g < memory + SOUND) continue;
+    const uint32_t v = rd(g), size = v & 0x7fffffff;
+    if (size > 0x7f800000) wr(g, v | 0x400000);
+    else if (csr & 0x8000 && size < 0x800000) wr(g, v & 0x80000000);
+  }
+#else
+  (void)csr;
+#endif
+}
 static void a_limiter(int linked, uint64_t no) {
   memset(RC32_H(memory), 0, ROOM);
   uint32_t mask = 0, channels = below(3) ? 1 + below(2) : linked ? 1 + below(7) : below(7);  // (none: a division by 0)
@@ -110,12 +125,14 @@ static void a_limiter(int linked, uint64_t no) {
   sound(at(memory + LINE), back * (channels + 1), odd);
   // From one channel to the next: now and then one lies over the other
   const uint32_t each = below(12) ? SAMPLES : below(below(3) ? 40 : SAMPLES);
-  rc_ldmxcsr(C, below(3) ? 0x9f80 : 0x1f80);
+  const uint32_t csr = below(3) ? 0x9f80 : 0x1f80;
+  rc_ldmxcsr(C, csr);
   for (int more = 1 + (int)below(4); more; more--) {
     wr(BUFFER, memory + SOUND), wr(BUFFER + 4, mask);
     const uint32_t n = below(12) ? below(4) ? 1024 : 1 + below(SAMPLES) : 0;
     *(uint16_t *)RC32_H(BUFFER + 12) = (uint16_t)each, *(uint16_t *)RC32_H(BUFFER + 14) = (uint16_t)n;
     for (uint32_t i = 0; i < CHANNELS; i++) sound(at(memory + SOUND + 4 * SAMPLES * i), SAMPLES, odd);
+    as_translated(csr);
     both_ways(!linked, (uint32_t[8]){[ECX] = SELF}, (uint32_t[]){BUFFER}, 1, 1, no);
     samples[!linked] += n * (uint64_t)channels;
   }

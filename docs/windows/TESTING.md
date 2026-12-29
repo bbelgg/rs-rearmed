@@ -197,7 +197,8 @@ The rows marked "below" check this:
   - `effects_compare`: the sound effects, on noise, tones, silence and any numbers at all, with all of the memory
     afterwards.
   - `sound_compare`: the peak limiter, the swept delay, the equaliser's filter and the level shaper, the same way, over
-    several blocks, and with the numbers next to nothing made 0 or not, as the sound engine's thread has them.
+    several blocks, and with the numbers next to nothing made 0 or not, as the sound engine's thread has them. On arm64
+    the limiter gets none of those and no signalling NaN, which the translated game there keeps as they are.
   - `reverb_compare`: the reverbs, the filter and the mixer's ramp, on objects made up as the game lays them out, with
     delay lines of any length and places near their ends, denormals kept and dropped (the sound thread drops them), and
     all of the memory afterwards. `COMPARE_ONLY` names one.

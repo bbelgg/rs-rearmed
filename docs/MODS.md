@@ -104,10 +104,11 @@ A mod can press those buttons from its own input: a controller, a foot switch or
 - Call `rc_button_init` in the constructor, then `rc_button_send(RC_BUTTON_START, 1)` and `(…, 0)` from any thread.
 - **Repeat what is held.** The game doesn't. To go on through a list, wait 400 ms, then send the press again about
   every 100 ms.
-- **Start only pauses.** To go on with the song by it too, send `RC_BUTTON_BACK` while the pause menu is up.
+- **Start only pauses.** To go on with the song by it too, send `RC_BUTTON_BACK` while the pause menu is up. Do it for a
+  new press alone (`repeat` is 0), or holding Start pauses the song and goes straight on.
   [`remote.c`](../tools/mods/samples/remote.c) does this.
 - **Listen with `rc_button_on`** to take a button, or two held together, that a mod sends. Don't read that mod's controller
-  yourself: everything would be pressed twice.
+  yourself: everything would be pressed twice. `repeat` is 1 when a held button is sent again.
 - Buttons don't set off hotkeys. While the MOD SETTINGS page is open, they control it.
 - In Learn & Play, once a mod asks for the buttons, the keyboard's F1 to F10 do what L1, L2, R1, R2, Start, View,
   Triangle, Square, L3 and R3 do.

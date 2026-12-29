@@ -1371,7 +1371,8 @@ Nothing of it hooks the game until a mod, or the companion feed, asks for someth
     R1, and the Mac's Restore Gain its Triangle, which the lists lack.
   - A button is sent to `input_sink` as a key with a code of its own, from 0x80 up, so it sets off no hotkey. The Mac
     game's table of codes (`scaleform_keycode_table`) has no F1 to F10, and room for these. Learn & Play's are in
-    `win32_input.c`.
+    `win32_input.c`. A few of Apple's keys have such codes too (Spotlight 0x81, brightness 0x90 and 0x91). The window
+    leaves those out (`rsp_shell.m`, `w32_input_key`), so that they press no button.
   - A press and its release reach the game in two frames, and what is held goes up when the window leaves the front.
 - **Settings** (`mod_settings.c`, `rc_settings.h`). One page for every mod, drawn with the overlay API. Each mod's
   choices are in `settings.txt`, in its own folder: `<home>/mods-data/<mod>/` (`rc_mod_dir`).

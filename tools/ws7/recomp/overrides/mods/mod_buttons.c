@@ -6,8 +6,9 @@
 // thing. But neither game takes the controller's names in those lists. The keyboard's KeyF1 to KeyF10 have the same
 // keys, and no list has them, so an edit puts them beside the controller's.
 //
-// A button goes in as a key with a code of its own (RC_BUTTON_KEY), which no keyboard has. The Mac game looks its codes
-// up in a table with room for them, filled here. Learn & Play's are in win-x86/shims/win32_input.c (mac_keys).
+// A button goes in as a key with a code of its own (RC_BUTTON_KEY). The Mac game looks its codes up in a table with room
+// for them, filled here. Learn & Play's are in win-x86/shims/win32_input.c (mac_keys). Apple's keyboards have a few keys
+// with such codes (Spotlight, brightness): rsp_shell.m and w32_input_key leave those out.
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -141,8 +142,8 @@ static void to_page(int b) {
 }
 
 // The first `n` listeners, or until one takes it: how many heard it, and in *took whether the last did
-static int tell(int b, int down, int n, int *took) {
-  rc_button_event e = {sizeof e, b, down, g_held};
+static int tell(int b, int down, int repeat, int n, int *took) {
+  rc_button_event e = {sizeof e, b, down, g_held, repeat};
   int k = 0, take = 0;
   while (k < n && !take) {
     RS_MOD_CALL(g_on[k].fn, take = g_on[k].fn(&e, g_on[k].user) != 0 && took);
@@ -163,10 +164,10 @@ static void press(int b) {
   }
   if (was == UP) {
     int took = 0;
-    g_heard[b] = tell(b, 1, g_non, &took);
+    g_heard[b] = tell(b, 1, 0, g_non, &took);
     g_whose[b] = took ? MODS : GAMES;
   } else {
-    tell(b, 1, g_heard[b], NULL);
+    tell(b, 1, 1, g_heard[b], NULL);
   }
   if (g_whose[b] == GAMES) to_game(b, 1);
 }
@@ -176,7 +177,7 @@ static void let_go(int b) {
   if (was == UP) return;
   g_held &= ~(1u << b);
   g_whose[b] = UP;
-  tell(b, 0, g_heard[b], NULL);
+  tell(b, 0, 0, g_heard[b], NULL);
   if (was == GAMES) to_game(b, 0);
 }
 

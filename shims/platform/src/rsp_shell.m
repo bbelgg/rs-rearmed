@@ -533,10 +533,15 @@ static NSScreen *rsp_window_screen(NSWindow *w) {
   if (rsp_flags_changed_forwards([e modifierFlags])) rsp_post_input(RSP_EV_KEYDOWN, [e keyCode], 0);
 }
 
+// Apple's keyboards have a few keys with codes from 0x80 up (Spotlight 0x81, brightness 0x90 and 0x91). The game has no
+// use for them, and there they are the controller buttons mods press (rc_button.h)
+static BOOL no_game_key(NSEvent *e) { return [e keyCode] >= 0x80; }
+
 - (void)keyDown:(NSEvent *)e {  // 0x100184b20
   if (!controller) return;
   lastInputTime = [controller renderTime];
   [controller keyDown:e];
+  if (no_game_key(e)) return;
   // (a dead key has no characters; the original's unchecked read ends the game with an exception)
   NSString *chars = [e characters];
   unichar ch = [chars length] ? [chars characterAtIndex:0] : 0;
@@ -548,6 +553,7 @@ static NSScreen *rsp_window_screen(NSWindow *w) {
   if (!controller) return;
   lastInputTime = [controller renderTime];
   [controller keyUp:e];
+  if (no_game_key(e)) return;
   NSString *chars = [e characters];
   unichar ch = [chars length] ? [chars characterAtIndex:0] : 0;
   rsp_post_input(RSP_EV_KEYUP, [e keyCode], ch);

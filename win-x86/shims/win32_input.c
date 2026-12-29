@@ -172,6 +172,7 @@ int w32_mode_is_cable(int player, int is, int mode) {
   return (c.r[0] & 0xff) != 0;
 }
 
+static void key_in(int mac, int down, uint32_t ch);
 static void key_apply(int mac, int down, uint32_t ch);
 static void move_apply(int32_t x, int32_t y, int32_t dx, int32_t dy);
 static void wheel_apply(int32_t delta);
@@ -235,10 +236,10 @@ void w32_input_frame(void) {
 }
 
 // A mod's call to input_sink: the key goes in as the host's do, so it goes through the hooks and reaches the game as
-// a window message. The Mac's values: code 1 down, 2 up, a the key, b its character.
+// a window message. The Mac's values: code 1 down, 2 up, a the key or a controller's button, b its character.
 int rc_call_seam(const char *name, const uint64_t *ints, int nint) {
   if (!name || strcmp(name, p_input.name) || nint < 3 || (ints[0] != 1 && ints[0] != 2)) return -1;
-  w32_input_key((int)ints[1], ints[0] == 1, (uint32_t)ints[2]);
+  key_in((int)ints[1], ints[0] == 1, (uint32_t)ints[2]);
   return 0;
 }
 
@@ -246,8 +247,12 @@ void w32_input_focus(int active) {
   if (!seam_hold(EV_FOCUS, active, 0, 0, 0)) w32_user_focus(active);
 }
 
-// A key from the host: macOS key code, down or up, and the character it types (0: none).
+// A key from the host: macOS key code, down or up, and the character it types (0: none). A few of Apple's keys have
+// codes from 0x80 up (Spotlight, brightness), which here are the controller buttons mods press: those are no key.
 void w32_input_key(int mac, int down, uint32_t ch) {
+  if (mac < RC_BUTTON_KEY(0)) key_in(mac, down, ch);
+}
+static void key_in(int mac, int down, uint32_t ch) {
   if (!seam_hold(EV_KEY, mac, down, (int32_t)ch, 0)) key_apply(mac, down, ch);
 }
 static void key_apply(int mac, int down, uint32_t ch) {

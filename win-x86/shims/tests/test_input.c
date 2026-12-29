@@ -138,7 +138,7 @@ int main(void) {
   CHECK(rc_call_seam("set_app_focus", args, 3));
   CHECK(rc_call_seam(NULL, args, 3));
 
-  // a controller's button (rc_button.h) is a key with a code above every key's: the hooks see the code, and the game the
+  // a controller's button (rc_button.h) is a key with a code from 0x80 up: the hooks see the code, and the game the
   // key its ui_inputmap gives the button. Held as the window goes, it goes up too
   static const uint8_t vk[RC_BUTTON_COUNT] = {38, 40, 37, 39, 13, 27, 119, 118, 112, 114, 113, 115, 120, 121, 116, 117,
                                               33, 34, 36, 35, '1', '2', '3', '4'};
@@ -156,10 +156,16 @@ int main(void) {
     w32_input_frame();
     CHECK(code == 2 && nposted == 2 && posted[1] == 0x101 && key_of[1] == vk[k] && !w32_input_vk(vk[k], 1));
   }
+  uint64_t past[3] = {1, RC_BUTTON_KEY(RC_BUTTON_COUNT), 0};
   nposted = 0;
-  w32_input_key(RC_BUTTON_KEY(RC_BUTTON_COUNT), 1, 0);
+  CHECK(!rc_call_seam("input_sink", past, 3));
   w32_input_frame();
   CHECK(!nposted);
+  // the keyboard's own keys with such codes (Spotlight 0x81, brightness 0x90) reach neither the game nor the hooks
+  code = 0;
+  for (int k = 0x80; k < 0x100; k++) w32_input_key(k, 1, 0), w32_input_key(k, 0, 0);
+  w32_input_frame();
+  CHECK(!nposted && !code);
 
   // more than the queue holds: the rest goes past the hooks, nothing is lost
   nposted = 0;

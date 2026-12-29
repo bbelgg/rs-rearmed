@@ -483,11 +483,11 @@ static void settings(void) {
 }
 
 // --- the buttons -------------------------------------------------------------------------------------------------------
-static char heard[200];
+static char heard[200];  // "+" a first press, "*" one sent again while held, "-" the release
 static int takes = -1, answers;  // the button the first listener takes; how often it sends one of its own
 static int on_button(const rc_button_event *e, void *user) {
   CHECK(e->size == sizeof *e && !(e->held >> e->button & 1) == !e->down);
-  snprintf(heard + strlen(heard), sizeof heard - strlen(heard), "%s%d%c ", (const char *)user, e->button, e->down ? '+' : '-');
+  snprintf(heard + strlen(heard), sizeof heard - strlen(heard), "%s%d%c ", (const char *)user, e->button, e->repeat ? '*' : e->down ? '+' : '-');
   if (answers) {
     answers--;
     CHECK(!rc_button_send(RC_BUTTON_L3, 1));
@@ -564,16 +564,16 @@ static void buttons(void) {
   // sent again while it is held, it repeats; a release of what isn't held is nothing
   rc_button_send(RC_BUTTON_DOWN, 1), rc_button_send(RC_BUTTON_DOWN, 1), rc_button_send(RC_BUTTON_UP, 0), frames(1);
   rc_button_send(RC_BUTTON_DOWN, 0), frames(1);
-  CHECK(game_got("+1 +1 -1 ") && heard_is("a1+ b1+ a1+ b1+ a1- b1- "));
+  CHECK(game_got("+1 +1 -1 ") && heard_is("a1+ b1+ a1* b1* a1- b1- "));
   // one that a mod takes stays its own to the release, whatever it says by then, and those after it hear nothing of it
   takes = RC_BUTTON_L3;
   rc_button_send(RC_BUTTON_L3, 1), frames(1), takes = -1;
   rc_button_send(RC_BUTTON_L3, 1), rc_button_send(RC_BUTTON_R1, 1), frames(1);
-  CHECK(game_got("+9 ") && heard_is("a12+ a12+ a9+ b9+ "));
+  CHECK(game_got("+9 ") && heard_is("a12+ a12* a9+ b9+ "));
   // and one the game has can't be taken from it halfway
   takes = RC_BUTTON_R1;
   rc_button_send(RC_BUTTON_R1, 1), rc_button_send(RC_BUTTON_L3, 0), rc_button_send(RC_BUTTON_R1, 0), frames(1);
-  CHECK(game_got("+9 -9 ") && heard_is("a9+ b9+ a12- a9- b9- "));
+  CHECK(game_got("+9 -9 ") && heard_is("a9* b9* a12- a9- b9- "));
   takes = -1;
   // a listener that sends one for each it hears holds no frame up
   answers = 3;

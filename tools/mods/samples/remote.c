@@ -56,10 +56,11 @@ static void *reader(void *unused) {
   return NULL;
 }
 
-// Start doesn't leave the game's pause menu by itself: there it is Back
+// Start doesn't leave the game's pause menu by itself: there it is Back. Not the Start still held from pausing the song
 static int on_button(const rc_button_event *e, void *user) {
   rc_game_state s = {.size = sizeof s};
-  if (e->button != RC_BUTTON_START || !e->down || rc_game_get(&s) || !strstr(s.menu, "_Pause")) return 0;
+  if (e->button != RC_BUTTON_START || !e->down || e->repeat) return 0;
+  if (rc_game_get(&s) || !strstr(s.menu, "_Pause")) return 0;
   rc_button_send(RC_BUTTON_BACK, 1);
   rc_button_send(RC_BUTTON_BACK, 0);
   return 1;

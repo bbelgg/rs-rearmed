@@ -4,7 +4,7 @@
 //
 //   static int on_button(const rc_button_event *e, void *user) {
 //     if (e->button != RC_BUTTON_L3) return 0;
-//     if (e->down) fprintf(stderr, "[my mod] L3\n");
+//     if (e->down && !e->repeat) fprintf(stderr, "[my mod] L3\n");
 //     return 1;  // the mod's: the game doesn't get it
 //   }
 //   __attribute__((constructor)) static void init(void) { rc_button_on(on_button, NULL); }
@@ -36,7 +36,8 @@ enum {
   RC_BUTTON_TONE_1, RC_BUTTON_TONE_2, RC_BUTTON_TONE_3, RC_BUTTON_TONE_4,
   RC_BUTTON_COUNT
 };
-// The key code a hook on input_sink sees for a button: above every key's
+// The key code a hook on input_sink sees for a button. A few of Apple's keys have such codes too (Spotlight's is 0x81):
+// the app keeps those from the game and from the hooks.
 #define RC_BUTTON_KEY(button) (0x80 + (button))
 
 typedef struct rc_button_event {
@@ -44,6 +45,7 @@ typedef struct rc_button_event {
   int32_t button;  // RC_BUTTON_
   int32_t down;    // 1 pressed (again when it is sent again while held), 0 let go
   uint32_t held;   // every button held now, this one too: 1 << RC_BUTTON_
+  int32_t repeat;  // 1: pressed again while held, not a first press
 } rc_button_event;
 // 1: the button was the mod's, and neither the game nor a later listener gets it; asked at its first press, and it
 // stays so until it is let go. 0: it goes on.

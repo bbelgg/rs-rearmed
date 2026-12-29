@@ -33,6 +33,7 @@ except (ImportError, ValueError):
     GTK = False
 
 if GTK:
+    import rs_android
     import rs_dropdown
     import rs_gui
     import rs_mods
@@ -1002,6 +1003,72 @@ class Window(unittest.TestCase):
         # (rs_mac.py's section, on arm64: the step line as Learn & Play's build has it)
         self.assertEqual(rs_gui.section_step("== Building the Mac game for this PC (this can take hours on a small "
                                              "PC)"), "Building the game…")
+
+    def phone(self, offered=True, there=True):
+        for patch in (mock.patch.object(rs_android, "offered", return_value=offered),
+                      mock.patch.object(rs_android, "installed", return_value=there)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_the_phones_button(self):
+        page = self.win.settings_page()  # (no parts of the app in this build)
+        self.assertIsNone(page.phone)
+        page.destroy()
+        self.phone(there=False)
+        page = self.win.settings_page()
+        self.assertFalse(page.phone.is_sensitive())
+        self.assertTrue(page.sections["On an Android phone (beta)"].get_expanded())
+        self.assertLess(list(page.sections).index("On an Android phone (beta)"), list(page.sections).index("Advanced"))
+        page.sections["On an Android phone (beta)"].set_expanded(False)  # (folds, and stays so, as any other)
+        page.destroy()
+        page = self.win.settings_page()
+        self.assertFalse(page.sections["On an Android phone (beta)"].get_expanded())
+        page.destroy()
+        with mock.patch.object(rs_android, "installed", return_value=True):
+            self.choose("learnplay")
+            page = self.win.settings_page()
+            page.mods[rs_settings.MODS[0].key].set_active(False)
+            GLib.idle_add(lambda: page.phone.clicked() and False)
+            self.assertEqual(page.run_page(), "phone")
+            page.destroy()
+        self.assertEqual(rs_settings.read_mods_off(self.lp), {rs_settings.MODS[0].key})  # (saved first)
+
+    def test_googles_licence_is_asked_before_the_tools_are_fetched(self):
+        self.phone()
+        with mock.patch.object(rs_android, "download_size", return_value=748 * 10**6):
+            page = rs_gui.PhonePage(self.win, self.home, "the game", licence=lambda: "THE TERMS")
+            self.addCleanup(page.destroy)
+            self.assertFalse(page.go.is_sensitive())  # (until the text is there)
+            page.show_terms("THE TERMS")
+            self.assertTrue(page.go.is_sensitive())
+            self.assertIn("Accept", page.go.get_label())
+            page.show_terms(None)
+            b = page.terms.get_buffer()
+            self.assertIn("could not be loaded", b.get_text(b.get_start_iter(), b.get_end_iter(), False))
+        with mock.patch.object(rs_android, "download_size", return_value=0):  # (accepted before: the tools are here)
+            page = rs_gui.PhonePage(self.win, self.home, "the game", ["one"])
+            self.addCleanup(page.destroy)
+            self.assertIsNone(page.terms)
+            self.assertEqual(page.go.get_label(), "Continue")
+
+    def test_cancel_there_starts_nothing(self):
+        for answer, started in ((Gtk.ResponseType.CANCEL, 0), (Gtk.ResponseType.OK, 1)):
+            with mock.patch.object(self.win, "phone_page", return_value=mock.Mock(run=lambda a=answer: a)), \
+                    mock.patch.object(self.win, "start") as start:
+                self.win.put_on_phone()
+            self.assertEqual(start.call_count, started)
+
+    def test_the_phones_run(self):
+        self.choose("learnplay")
+        argv = self.win.command("android")
+        self.assertEqual(argv[-4:], ["android", "--accept-licence", "--progress-lines", "--learn-play"])
+        self.win.what, self.win.stopped = "android", False
+        self.win.finished(0, "")
+        self.assertIn("RS Re-ARMed Learn & Play", self.win.guide_text.get_text())
+        self.assertFalse(self.win.guide_action.get_visible())
+        self.win.finished(1, "why")
+        self.assertIn("phone", self.win.guide_title.get_text())
+        self.assertEqual(self.win.guide_text.get_text(), "why")
 
     def test_section_step(self):
         # (the Mac installer's titles of the same steps)

@@ -333,10 +333,11 @@ def trashed(path):
 
 
 def remove(mod, home):
-    """The mod's library out of every game that has it. Its settings and its own app stay."""
+    """The mod's library out of every game that has it, the one for an Android phone too (rs_android.py: the next copy to
+    the phone takes it from there). Its settings and its own app stay."""
     refuse_running()
-    for folder in (home, os.path.join(home, "learn-play")):
-        path = os.path.join(folder, "mods", mod["library"] + ".so")
+    for folder in [os.path.join(h, m) for h in (home, os.path.join(home, "learn-play")) for m in ("mods", "android/mods")]:
+        path = os.path.join(folder, mod["library"] + ".so")
         if os.path.lexists(path):
             try:
                 trashed(path)

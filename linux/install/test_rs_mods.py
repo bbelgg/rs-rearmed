@@ -529,6 +529,9 @@ class Mods(unittest.TestCase):
         self.game("1.0.0")
         self.game("1.0.0", lp=True)
         self.game("1.0.0", mod="two")
+        phones = os.path.join(self.home, "learn-play", "android", "mods", "one.so")
+        os.makedirs(os.path.dirname(phones))
+        open(phones, "w").close()
         self.running = {"learn-play"}
         with self.assertRaisesRegex(rs_install.Failure, "The game is running"):
             self.command(remove="one")
@@ -538,6 +541,7 @@ class Mods(unittest.TestCase):
             self.assertIn("Mod One: removed.", self.command(remove="one"))
         self.assertEqual((self.lib(), self.lib(lp=True), self.lib(mod="two")), (None, None, "1.0.0"))
         self.assertEqual(sorted(os.listdir(os.path.join(self.home, "mods"))), ["one.so.removed", "two.so"])
+        self.assertEqual(os.listdir(os.path.dirname(phones)), ["one.so.removed"])  # (the phone's: rs_android.py)
         with self.assertRaisesRegex(rs_install.Failure, "There is no mod one installed. There is: two"):
             self.command(remove="one")
 

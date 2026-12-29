@@ -2253,7 +2253,9 @@ class DlcFetch:
     batches first, and one at a time only those a batch left open."""
 
     ANSWER = 600.0  # seconds Steam may take over one DLC, or write nothing of a batch's, before it counts as failed
-    QUIET = 30.0  # seconds without a word of Steam's, and no download of a batch running, until the batch is given up
+    # Seconds with no word of Steam's and nothing written until a batch is given up, where no more of its downloads run
+    # than failed
+    QUIET = 30.0
     REFUSED = 24 * 3600.0  # seconds a refusal counts: the account may buy the DLC later
 
     def __init__(self, steam, state, progress, guide, wait=120.0, gate=None, send=None, clock=time.monotonic,
@@ -2325,14 +2327,15 @@ class DlcFetch:
                     settled(len(done))
                 else:
                     whys.append(m.group(3).strip())
-            busy = len(started - done) > len(whys)
-            if busy and (looked is None or self.clock() - looked >= 5):  # a slow line, shared by the whole batch
+            running = started - done  # (or failed since: a failure's line doesn't say which)
+            if running and (looked is None or self.clock() - looked >= 5):  # a slow line, shared by the whole batch
                 looked, before = self.clock(), wrote
                 wrote = [folder_bytes(os.path.join(c, "app_%d" % a, "depot_%d" % d))[2]
-                         for c in steam_content_dirs(self.steam) for a, d in pairs if d in started - done]
+                         for c in steam_content_dirs(self.steam) for a, d in pairs if d in running]
                 if wrote != before:
                     heard = self.clock()
-            if self.clock() - heard >= (self.ANSWER if busy else self.QUIET):
+            # Nothing said and nothing written. With as many failures as running ones, those may be the ones that failed.
+            if self.clock() - heard >= (self.ANSWER if len(running) > len(whys) else self.QUIET):
                 break
             self.sleep(0.5)
         return done, whys

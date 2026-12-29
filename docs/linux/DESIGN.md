@@ -1388,8 +1388,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
      - Steam brings its window to the front once for each line, however many commands it has. It runs them all at once.
      - Its line about a failure doesn't say which DLC it means. So a batch counts only where every command is answered,
        and what failed has no depot. All else is asked for again, one DLC at a time.
-     - A batch in which Steam says nothing for 30 seconds, or writes nothing for ten minutes, is given up. What is left
-       then goes one at a time too.
+     - A batch is given up once Steam says nothing and writes nothing for 30 seconds, or for ten minutes while more
+       downloads have begun than failed. What is left then goes one at a time too.
   3. the copy in `<home>/game`, with its manifest (`gamefiles.py`, [Mac design](../mac/DESIGN.md#installer-and-build))
   4. the archives' key, from the image
   5. the title logo and the menu overlay

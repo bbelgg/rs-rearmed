@@ -2009,6 +2009,50 @@ class Dlc(SteamSteps):
             self.assertEqual(self.fetch_many(), [])
         self.assertEqual((len(self.lines), self.sent, self.kept()), (1, [], ([1, 2], [])))
 
+    def slow_beside_failures(self, takes, writes):
+        """A batch of DLC 1 to 20: 11 to 20 have no depot under the game's app, which Steam says at once and with no
+        line that they began, and 1 to 10 run for TAKES seconds, writing for the first WRITES."""
+        self.own(range(1, 21))
+        self.answers = {(APP, d): self.NO_DEPOT for d in range(11, 21)}
+        start, tick, begun, send_many = self.clock(), self.clock.sleep, [], self.send_many
+
+        def sleep(seconds):
+            tick(seconds)
+            t = self.clock() - start
+            if begun and t < min(takes, writes):
+                write(os.path.join(self.steam, "steamapps", "content", "app_%d" % APP, "depot_1", "dlc", "s1_p.psarc"),
+                      b"song" * int(1 + t // 5))
+            if begun and t >= takes:
+                begun.clear()
+                for d in range(1, 11):
+                    self.log('Depot download complete : "x\\app_%d\\depot_%d" (manifest 1) ' % (APP, d))
+
+        def begin(pairs):
+            if len(pairs) < 20:
+                return send_many(pairs)
+            self.lines.append(list(pairs))
+            for _, d in pairs[:10]:
+                self.log("Downloading depot %d (3 files, 223 MB) ... " % d)
+            for app, d in pairs[10:]:
+                self.log("Depot download failed : %s " % self.answers[(app, d)])
+            begun.append(True)
+        self.clock.sleep = sleep
+        with mock.patch.object(self, "send_many", begin):
+            self.assertEqual(self.fetch_many(batch=20), [])
+
+    def test_a_slow_download_beside_as_many_failures_is_waited_for(self):
+        self.slow_beside_failures(90, 90)
+        self.assertEqual(self.lines, [[(APP, d) for d in range(1, 21)], [(d, d) for d in range(11, 21)]])
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.kept(), (list(range(1, 21)), []))
+
+    def test_once_nothing_grows_beside_as_many_failures_the_batch_is_given_up(self):
+        """The ones that began may be the ones that failed: then it is QUIET's time, and not ANSWER's."""
+        start = self.clock()
+        self.slow_beside_failures(10000, 60)
+        self.assertEqual(len(self.lines), 1)
+        self.assertLess(self.clock() - start, 60 + gamefiles.DlcFetch.QUIET + 20)
+
     def test_a_batch_that_stops_is_given_up(self):
         self.own([1, 2])
         start, begun = self.clock(), []

@@ -61,9 +61,9 @@ class Scope(unittest.TestCase):
 
     def test_linux_alone(self):
         s = scope.scope(["linux/darwin/dw_file.c"])
-        # (the arm64 AppImage's programs compile the Darwin layer too, and the arm64 thunks read it)
+        # (the arm64 AppImage's programs compile the Darwin layer too, and the arm64 thunks read it; so does Android's app)
         self.assertEqual((s["editions"], s["build"], s["run"], sorted(s["suites"])),
-                         (["linux"], ["linux", "linux-arm64"], ["linux", "linux-arm64"], ["linux", "thunks"]))
+                         (["linux"], ["linux", "linux-arm64"], ["linux", "linux-arm64"], ["android.compile", "linux", "thunks"]))
         # (the x86-64 program's own: the Mac game's code run as it is)
         for path in ("linux/src/loader.c", "linux/patch-sites.tsv"):
             s = scope.scope([path])
@@ -295,7 +295,7 @@ class Scope(unittest.TestCase):
         self.assertEqual(scope.scope(["tools/play-native/warm-shaders.sh"])["run"], ["mac", "lp"])
         # (and the Linux installer's Learn & Play page, held to its keys, which Linux's build of it takes more of)
         self.assertEqual(scope.scope(["win-x86/app/lp_settings.c"])["suites"],
-                         ["settings", "lp.screen", "linux", "ios.compile"])
+                         ["settings", "lp.screen", "linux", "ios.compile", "android.compile"])
 
     def test_what_the_ios_build_compiles_calls_for_its_check(self):
         s = scope.scope(["ios/compat/rs_hal_ios.m"])
@@ -316,6 +316,27 @@ class Scope(unittest.TestCase):
         for path in ("tools/ws8/netguard/netguard_linux.c", "tools/ws8/netguard/netguard_test.c",
                      "linux/darwin/dw_file.c", "linux/test/layer_test.c"):
             self.assertNotIn("ios.compile", scope.scope([path])["suites"], path)
+
+    def test_the_android_app_is_checked_without_a_game_and_reaches_no_edition(self):
+        for path in ("android/app/rs_android_app.c", "linux/gl/gles.c", "linux/gl/gen_glrec.py"):
+            s = scope.scope([path])
+            self.assertEqual((s["build"], s["run"], s["suites"]), ([], [], ["android.compile"]), path)
+        self.assertEqual(scope.scope(["android/README.md"])["suites"], [])
+        # (what the x86-64 AppImage carries for its installer's button)
+        s = scope.scope(["android/deploy.py"])
+        self.assertEqual((s["build"], s["run"], s["suites"]), (["linux"], [], ["linux", "android.compile"]))
+        # (its part of linux/Makefile, for the NDK's compiler alone)
+        self.assertEqual(scope.scope(["android/android.mk"])["run"], [])
+        # what it compiles of the others' is theirs as before, and its own check's
+        for path, build in (("linux/darwin/dw_file.c", self.MAC_GAME[1:]), ("win-x86/shims/d3d9/d3d9_device.c", self.LP_GAME),
+                            ("tools/ws8/netguard/netguard_linux.c", self.MAC_GAME[1:])):
+            s = scope.scope([path])
+            self.assertEqual(s["build"], build, path)
+            self.assertIn("android.compile", s["suites"], path)
+        out = subprocess.run(["git", "-C", scope.ROOT, "grep", "-l", "__ANDROID__", "--", "*.c", "*.cpp", "*.h", "*.S"], capture_output=True, text=True)
+        if out.returncode in (0, 1):  # (not in a copy without git)
+            for path in out.stdout.split():
+                self.assertIn("android.compile", scope.scope([path])["suites"], path)
 
     def test_the_longest_prefix_decides(self):
         self.assertEqual(scope.scope(["tools/targets/win-x86/edits.map"])["run"], self.LP_GAME)

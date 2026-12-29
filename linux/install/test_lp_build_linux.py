@@ -198,6 +198,20 @@ class TheCompiler(Tmp):
         with self.assertRaises(lbl.BuildError):
             self.choose({"clang"}, {"clang"})
 
+    def test_a_cross_compilers_try_ends_at_the_link(self):
+        ran = []
+
+        def run(argv, **kw):
+            ran.append(argv)
+            return Ok()
+        self.assertIsNone(lbl.probe_cross("ndk-clang --target=aarch64-linux-android30", "llvm-ar", run))
+        self.assertEqual([a[0] for a in ran], ["ndk-clang", "llvm-ar", "ndk-clang", "ndk-clang"])
+        self.assertIn("-pie", ran[-1])
+        self.assertFalse(any("asound" in x or "stdc++" in x for a in ran for x in a))
+        os.environ["LP_CC"], os.environ["LP_AR"] = "ndk-clang", "llvm-ar"
+        c = lbl.choose_compiler(self.work, self.tools, self.host, run=run, tester=lbl.probe_cross)
+        self.assertEqual((c.kind, c.cc), ("own", "ndk-clang"))
+
     def test_on_arm64_each_compiler_is_told_char_is_signed(self):
         with mock.patch.object(lbl, "CHAR_FLAG", " -fsigned-char"):
             self.assertEqual(self.choose({"clang", "gcc", "ar"}, {"clang"}).cc, "clang -fsigned-char")

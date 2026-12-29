@@ -39,7 +39,8 @@ by its SHA-256; 0.6 GB of it is kept), with a copy of the AppImage's sysroot (li
 library's headers and start files a PC with no compiler lacks). On an arm64 PC each is told that plain char is signed
 (CHAR_FLAG), as it is on x86-64 and the Mac, which the shared sources are written for; an $LP_CC that cross-compiles
 for arm64 elsewhere says so itself. Each is tried first: a file with the translated C's headers compiled as
-build.ninja compiles them, put in an archive, linked as lp-link.sh links and run.
+build.ninja compiles them, put in an archive, linked as lp-link.sh links and run. (cross, android/build_lp.py's: an
+$LP_CC for another system, whose try ends at the link, with the C library's own libraries alone.)
 
 A command runs on each processor thread, or --jobs of them, as far as they fit in the free memory (crew): the game and
 the DLLs are translated and compiled side by side, and the functions that take no time in the game are compiled at
@@ -318,6 +319,13 @@ def probe(cc, ar, run=subprocess.run, source=None, cflags=None, link=None, libs=
             if r.returncode:
                 return "%s (exit %d): %s" % (" ".join(argv[:2]), r.returncode, (r.stderr or r.stdout).strip()[-400:])
     return None
+
+
+def probe_cross(cc, ar, run=subprocess.run):
+    """probe for a compiler whose programs run on another system (Android's NDK): all but the last step."""
+    def all_but_the_program(argv, **kw):
+        return subprocess.CompletedProcess(argv, 0, "", "") if len(argv) == 1 else run(argv, **kw)
+    return probe(cc, ar, all_but_the_program, link=["-pie"], libs=["-lm"])
 
 
 def ar_for(cc):
@@ -612,7 +620,7 @@ class Run:
     """One run of the build: the lock held, the tools copied, the compiler chosen."""
 
     def __init__(self, work, host, tools, progress=None, say=say_nothing, fetch=True, runner=subprocess.run,
-                 fetcher=None):
+                 fetcher=None, cross=False):
         self.work = os.path.abspath(work)
         self.host = os.path.abspath(host)
         self.progress = progress or (lambda f, label: None)
@@ -633,7 +641,7 @@ class Run:
             copy_kit(self.kit, headers=False)
             self.lp_build = lp_build_module(self.kit)
             self.compiler = choose_compiler(self.work, os.path.abspath(tools), self.host, fetch, self.progress, say,
-                                            runner, fetcher)
+                                            runner, fetcher, tester=probe_cross if cross else None)
             use_compiler(self.compiler)
             kit_headers(self.kit, self.lp_build, work=self.work)
         except BaseException:

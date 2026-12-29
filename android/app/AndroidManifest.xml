@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's manifest, both editions' (pack_apk.py writes the package's name, its label, its version and its target).
+     What isn't here is the point: no INTERNET permission, so the kernel gives the app no internet socket, and nothing
+     that has another program fetch for it (android/check.sh holds the built APK to the list of permissions below). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.bbelgg.rsrearmed.stub" android:versionCode="1">
+  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36" />
+  <!-- the guitar: a microphone, to Android, the cable and an interface too -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+  <application android:label="RS Re-ARMed" android:icon="@drawable/icon" android:appCategory="game" android:isGame="true"
+      android:theme="@style/Game" android:allowBackup="false" android:dataExtractionRules="@xml/transfer" android:hasFragileUserData="true" android:extractNativeLibs="false"
+      android:resizeableActivity="false" android:enableOnBackInvokedCallback="false">
+    <profileable android:shell="true" />
+    <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
+    <!-- the icon's: the root of the task, with the game over it (so not singleTask, which would end the game as the icon is
+         tapped, and the game stays however long the player was away). Not made anew by a change either: files may be coming in -->
+    <activity android:name="io.github.bbelgg.rsrearmed.RsLauncher" android:exported="true" android:theme="@style/Launcher"
+        android:alwaysRetainTaskState="true" android:windowSoftInputMode="adjustResize"
+        android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|colorMode|touchscreen|mcc|mnc|assetsPaths">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <!-- the game's, in a process of its own that ends with it: it can't be started twice in one. One task, never made anew
+         by a change of the screen (build_stub.sh gives the app without a game this one alone) -->
+    <activity android:name="io.github.bbelgg.rsrearmed.RsActivity" android:process=":game" android:exported="true" android:launchMode="singleTask"
+        android:screenOrientation="sensorLandscape" android:alwaysRetainTaskState="true"
+        android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|colorMode|touchscreen|mcc|mnc|assetsPaths">
+      <!-- a song opened with the app, from the Files app or a share sheet -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" android:mimeType="application/octet-stream" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/octet-stream" />
+      </intent-filter>
+    </activity>
+    <!-- the app's folder in the Files app (from Android 11 no file manager sees Android/data) -->
+    <provider android:name="io.github.bbelgg.rsrearmed.RsFiles" android:authorities="io.github.bbelgg.rsrearmed.stub.files"
+        android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+      <intent-filter>
+        <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+      </intent-filter>
+    </provider>
+  </application>
+</manifest>

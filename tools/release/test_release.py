@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the release tools: scope.py's rules, bump.py's edits and lib.sh's Linux files, on made-up trees. No game,
 no network, no git remote."""
+import base64
 import fnmatch
 import hashlib
 import json
@@ -611,6 +612,103 @@ class LinuxFiles(unittest.TestCase):
                            env=dict(os.environ, RS_RELEASE_OUT=self.out))
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("usage: linux.sh [x86_64|aarch64]", r.stderr)
+
+
+
+@unittest.skipUnless(sys.platform == "darwin" or shutil.which("openssl"), "no openssl program")
+class LinuxSignatures(unittest.TestCase):
+    """The AppImages signed (sign-linux.sh) and checked by publish.sh's rule, with a key made here, in a small
+    repository of the release scripts whose installer trusts that key."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.root, self.out = os.path.join(self.tmp, "repo"), os.path.join(self.tmp, "out")
+        os.makedirs(self.out)
+        shutil.copytree(HERE, os.path.join(self.root, "tools", "release"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        self.key, self.other = self.make_key("key"), self.make_key("other")
+        self.write("VERSION", "1.24.0\n")
+        self.write("tools/installer/RSReARMedInstaller.swift",
+                   'let updatePublicKey = "%s"\n' % self.sh('rel_key_public "$1"', self.key).strip())
+        git = ["git", "-C", self.root, "-c", "user.name=test", "-c", "user.email=test@example.com"]
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "test"]):
+            subprocess.run(git + args, check=True, capture_output=True)
+        self.app = os.path.join(self.out, "RS_Re-ARMed-1.24.0-%s.AppImage")
+        for arch in ("x86_64", "aarch64"):
+            with open(self.app % arch, "w") as f:
+                f.write("an AppImage " + arch)
+            self.sh('rel_linux_list_write 1.24.0 "$(git -C "$rel_root" rev-parse HEAD)" "$1" "$2"', arch,
+                    self.app % arch)
+
+    def make_key(self, name):
+        path = os.path.join(self.tmp, name)
+        with open(path, "wb") as f:
+            f.write(base64.b64encode(os.urandom(32)) + b"\n")
+        return path
+
+    def write(self, name, text):
+        path = os.path.join(self.root, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+
+    def run_in(self, argv, key=None):
+        env = {k: v for k, v in os.environ.items() if k != "RS_UPDATE_KEY"}
+        env.update({"RS_RELEASE_OUT": self.out}, **({"RS_UPDATE_KEY": key} if key else {}))
+        return subprocess.run(argv, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+    def sh(self, script, *args):
+        r = self.run_in(["bash", "-c", 'set -euo pipefail; source "$0/tools/release/lib.sh"; ' + script, self.root,
+                         *args])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def sign(self, key):
+        return self.run_in([os.path.join(self.root, "tools", "release", "sign-linux.sh")], key)
+
+    def sigs(self):
+        return sorted(n for n in os.listdir(self.out) if n.endswith(".sig"))
+
+    def test_both_are_signed(self):
+        r = self.sign(self.key)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.sigs(), [os.path.basename(self.app % a) + ".sig" for a in ("aarch64", "x86_64")])
+        good = 'rel_signed "$1" "$2" && echo yes || echo no'
+        x86, arm = self.app % "x86_64", self.app % "aarch64"
+        self.assertEqual(self.sh(good, x86, x86 + ".sig"), "yes\n")
+        self.assertEqual(self.sh(good, x86, arm + ".sig"), "no\n")
+        with open(self.key) as f:  # (no output has the key)
+            self.assertNotIn(f.read().strip(), r.stdout + r.stderr)
+
+    def test_no_key_or_another_signs_nothing(self):
+        for key, words in ((None, "RS_UPDATE_KEY is not set"), (self.other, "not the key the installers trust"),
+                           (os.path.join(self.tmp, "none"), "no key at")):
+            r = self.sign(key)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(words, r.stderr)
+            self.assertEqual(self.sigs(), [])
+
+    def test_a_file_the_lists_do_not_describe_is_not_signed(self):
+        with open(self.app % "x86_64", "a") as f:
+            f.write("changed")
+        r = self.sign(self.key)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("is not the file linux.txt describes", r.stderr)
+        self.assertEqual(self.sigs(), [])
+
+    def test_publish_says_what_is_signed(self):
+        """Without --yes it sends nothing: a missing signature is a note, a good one ok, a wrong one a NO."""
+        publish = [os.path.join(self.root, "tools", "release", "publish.sh"), "1.24.0"]
+        x86, arm = (os.path.basename(self.app % a) for a in ("x86_64", "aarch64"))
+        said = self.run_in(publish).stdout
+        self.assertIn("note %s has no signature" % x86, said)
+        self.assertIn("note %s has no signature" % arm, said)
+        self.sign(self.key)
+        shutil.copy(self.app % "x86_64" + ".sig", self.app % "aarch64" + ".sig")
+        said = self.run_in(publish).stdout
+        self.assertRegex(said, r"(?m)^ok +%s is signed with the key the installers trust" % re.escape(x86))
+        self.assertRegex(said, r"(?m)^NO +%s\.sig is not that file's signature" % re.escape(arm))
 
 
 if __name__ == "__main__":

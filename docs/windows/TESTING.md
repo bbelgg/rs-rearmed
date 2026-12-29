@@ -23,7 +23,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Third-party mods in the installer | `tools/installer/test_mods.sh` (also ctest `installer.mods`) | Shared with the Mac edition. The Third-party mods page's installs, updates, removals and refusals, on made-up releases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). |
 | Release tools | `python3 tools/release/test_release.py` (also ctest `release.tools`) | Shared with the Mac edition. What a change calls for, and a release's edits and notes. |
 | Per-game tables | `python3 tools/targets/check.py` (ctest `targets.check` runs `test_targets.py`) | Shared with the Mac edition. The names and hook points of both targets (below). |
-| Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | Shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). `test_hooks32`, `test_assets32` and `test_shared32` are this edition's runtime, and `test_hooks64`, `test_assets64` and `test_shared64` the Mac's. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs. |
+| Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | Shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). `test_hooks32`, `test_assets32` and `test_shared32` are this edition's runtime, and `test_hooks64`, `test_assets64` and `test_shared64` the Mac's. It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs. |
 | Guitar input | ctest `audio.input` (`shims/coreaudio/test`) | Shared with the Mac edition. `guitar-input.ini` and the switches, on made-up buffers. |
 | Test input | ctest `audio.fake`, `audio.fake.off`, `audio.fake.live`, `audio.fake.cables`, `audio.level`, `audio.ios.pick` (`shims/coreaudio/test`) | Shared with the Mac edition. `RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES`, the tone, WAV files, a capture's live channels, the device, and when the iOS app asks for a USB input ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). |
 | Kernel32 and input | `make -C win-x86/shims/tests test OUT=DIR` | The seam's waits, handles, files and input (below). |
@@ -56,8 +56,9 @@ The rows marked "below" check this:
     `seven_barre`).
 - **Kernel32 and input.**
   - Waits (`test_ksync`, run again with `LP_WAKE_ALL=1`): events, mutexes, semaphores, wait-any and wait-all,
-    timeouts, `PulseEvent`, an idle waiter that other objects don't wake, and a wait that keeps objects whose handles
-    are closed.
+    timeouts, `PulseEvent`, an idle waiter that other objects don't wake, a wait that keeps objects whose handles are
+    closed, and a short wait whose end the audio layer gives (not released). On Linux also the PC's clock set back
+    during a wait and a contended critical section, which neither may last longer for (not released).
   - `CloseHandle` against the other handle calls (`test_close`, under the address sanitizer).
   - Files (`test_kfile`): paths per thread, finds, the overlay folder, moves, and a file a mod's provider serves.
   - The open-file limit from 256 (`test_nofile`, `rc_nofile.h`, shared with the Mac edition).
@@ -67,6 +68,8 @@ The rows marked "below" check this:
   - The digits of `%f` made two ways (`test_digits`).
 - **Audio layer.**
   - The faces: endpoints and names, formats, rings, exclusive event mode and trimming.
+  - A shared stream filled from a thread that sleeps and looks for room, as PortAudio fills the game's, with
+    `RS_AUDIO_WAKE` off and on (not released). On the Mac it prints how even the pieces came, and holds them to nothing.
   - The hook point `si_io` on the default input. Every frame a hook writes reaches the reader in order, from the
     stream's first. It is interpolated on a stream at another rate than its device. Also checked: a buffer changed in
     place, one of the hook's own, a hook keeping buffers back, and an input's `self` over a reopening.
@@ -413,11 +416,19 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - Down to INPUT. Right steps through REAL TONE CABLE, MICROPHONE, DISCONNECTED and DIRECT CONNECT.
   - On DIRECT CONNECT, Down and Return list the inputs: 10 rows and no more, with no scrolling. Return takes one,
     shown as CURRENT INPUT.
+  - The list has no Real Tone Cable (not released), and with one plugged in the log has `[rs-mods] input list: N Real
+    Tone Cable… left out`. MICROPHONE has the same list. Taking one there shows three pages on microphones, a Return
+    each. With two cables, REAL TONE CABLE says that two were found, for some seconds.
+  - On Linux an input can be made up on a sound server: `pw-loopback` with `--playback-props "media.class=Audio/Source
+    node.name=NAME node.description=\"Its name\" audio.position=[MONO]"`, and for a cable
+    `device.vendor.id=0x12ba device.product.id=0x00ff device.bus=usb` in it too. The `--capture-props` say
+    `media.class=Audio/Sink`: what is played into that sink is what the input hears.
   - Esc asks "Calibrate now?" for a new input. Down, then Return on "Not now", saves the profile. A second Esc
     cancels the question, and stays on Path/Input.
   - The choice reaches the profile only when the game saves it: a kill loses it.
 - **In a song.** Esc opens the pause menu (LearnASong_Pause): RESUME, RESTART, TUNER, MIXER, CHORDS, EXIT.
-  - TUNER and MIXER are greyed without an input, and four Downs reach EXIT: look at a snapshot before Return.
+  - TUNER and MIXER are greyed without an input, but the Downs still step on them: five reach EXIT. Look at a snapshot
+    before Return.
   - EXIT leaves for the song's page in about 8 s, with no dialog. Esc there is the list. Esc again clears its search.
   - Space in the pause menu is Riff Repeater (LearnASong_RiffRepeater, with a notice the first time). Down twice to
     SPEED, Left moves it, and `key fwddelete` resumes.
@@ -493,6 +504,13 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
 - **Skip Tuner in the Guitarcade** (`RS_MODS_GUITARCADE_SKIP`): the Mac edition's check and its keys. The log's
   screens were the same here, to `menu: Guitarcade_Game`. Not run: the switch off, leaving the game, and a game
   played after a skip.
+- **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`): the Mac edition's check, with the same mod
+  ([Mac testing](../mac/TESTING.md#unattended-runs)). The walk is at 0x17cf690 here, and the crash's line is
+  `lp: signal 11: guest address 0xc`. Run on Linux ([Linux testing](../linux/TESTING.md#unattended-runs)), not on a Mac
+  yet.
+- **A tone's sound banks** (`RS_MODS_TONE_BANKS`) and **the archives of a long sitting** (`RS_MODS_LONG_PLAY`): the Mac
+  edition's checks ([Mac testing](../mac/TESTING.md#unattended-runs)). Run on Linux
+  ([Linux testing](../linux/TESTING.md#unattended-runs)), not on a Mac yet.
 - **The white loading screen** (`RS_MODS_MENU_RETRY`) and **Learn a Song with more than five arrangements**
   (`RS_MODS_ARRANGEMENTS`): the Mac edition's checks ([Mac testing](../mac/TESTING.md#unattended-runs)), with this
   game's files.
@@ -706,7 +724,7 @@ second run. `test_shared32` of the hooks suite holds that the switch is taken he
 - The overlay is made at the first start after Players changed. With Players at its default, 4:
   `[menus] menu overlay: made again with players 3 and 4`. After it is set back: `made again without players 3 and 4`.
   The next start has no `[menus]` line.
-- Then `[rs-mods] players: 4`, `[rc] edits four_players: on (N)` (N the group's edits, 228 now) and
+- Then `[rs-mods] players: 4`, `[rc] edits four_players: on (N)` (N the group's edits, 264 now) and
   `[rs-mods] players: 4 profiles`.
 - As the game opens its banks and the tone manager's settings, `[rs-mods] players: PATH from
   Update/patcharchives.psarc` for each. When the overlay was made without the setting, it is
@@ -922,6 +940,10 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 The Steam face also reads the Mac layer's `RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_ID`, `RS_STEAM_PERSONA`,
 `RS_STEAM_LANGUAGE` and `RS_STEAM_KEEP_CREDENTIALS` ([shims/steam/README.md](../../shims/steam/README.md)).
 libRSOpenGL's other `RS_GL_*`, `RS_MTL_*` and `RS_METAL_*` switches apply as on the Mac.
+
+The game's own renderer log is `Videodump.txt`, beside `Rocksmith.ini` in the user folder. `No shader found for object`
+in it means a run without its shaders: grey or missing shapes for the whole run
+([DESIGN.md](DESIGN.md#screen-and-window)). `Trying to Reset Device` gives the time of each Reset, in milliseconds.
 
 The game's own audio log: `[Audio] DumpAudioLog=1` in `Rocksmith.ini` writes `audiodump.txt` beside it. It lists
 each input with its USB IDs.

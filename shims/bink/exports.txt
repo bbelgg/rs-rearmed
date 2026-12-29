@@ -15,3 +15,5 @@ _BinkCloseTrack
 _BinkGetTrackData
 _BinkGetTrackID
 _BinkGetError
+_BinkCopyToBuffer
+_RSBinkAsDll

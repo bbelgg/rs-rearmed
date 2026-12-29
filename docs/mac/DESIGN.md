@@ -172,7 +172,7 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **No Real Tone Cable in the device list** of Microphone and Direct Connect (Path/Input's AVAILABLE INPUTS). The game
   lists every open input there. For a cable, it asks to go to Real Tone Cable mode, the one mode that runs it. A
   built-in fix (`mods_shared.c`, a hook after the hook point `input_list`) takes the cables' entries out. The rows left
-  keep their inputs' numbers. Not in Learn & Play yet (its list is not found).
+  keep their inputs' numbers. Learn & Play has the same (not released).
 - **An input's level.** Calibration raises the level in small steps until its meter reaches the top. The game sets
   a device's level through its `volm` property. Most interfaces have no `volm`, so calibration never finished on them.
   On the rest, `volm` is the player's own setting.
@@ -229,7 +229,15 @@ don't get faster: Wwise's 256-frame blocks set their latency.
 ## Video (Bink)
 
 The game plays its videos with Bink 2 (`libBink2Macx64.dylib`). `shims/bink` replaces it with a decoder built on a
-minimal static FFmpeg 7.1.2. The build downloads FFmpeg and checks its checksum.
+minimal static FFmpeg 7.1.2. The build downloads FFmpeg, checks its checksum, and applies two patches:
+
+- `ffmpeg-bink2.patch`, FFmpeg's unmerged Bink 2 decoder;
+- `ffmpeg-bink2-exact.patch` (not released), ours. The decoder left out some smoothing, and its pictures drifted from
+  Bink's own as a video went on. With it, every frame of the game's 394 videos is the one RAD's library for the Mac
+  makes, bit for bit. One sample of the sound in 2,700 is one off (of 32,768).
+
+Learn & Play's `bink2w32.dll` makes other pictures where a vector points outside the picture. The library makes those
+when it is told to (`RSBinkAsDll`), which only the test does: Learn & Play plays its videos with the translated DLL.
 
 ## Steam
 
@@ -362,8 +370,8 @@ edition's log. The sources are in `tools/ws7/recomp/overrides/mods`:
   both apps.
   - `mods_shared.c` has the switches, the log and the start (`rs_mods_start`: it reads the switches, raises the
     open-file limit and adds the hooks).
-  - It also has the intro skip, the song ownership during a mount, Player 2's saved input and Skip Tuner in the
-    Guitarcade.
+  - It also has the intro skip, the song ownership during a mount, Player 2's saved input, Skip Tuner in the
+    Guitarcade and the lock on the menus' sound parameters.
   - It also has what the two batched DLC mountings share: the song manifests, the loader thread's pause and a step's
     file questions.
   - `framerate.c` has the frame rate fixes.
@@ -730,6 +738,10 @@ has a view (a list of what is drawn) and a click (a view drawn through a camera 
   strings is a step of its own that takes every picture for a whole screen. So each picture is drawn over the whole of
   it, and gets to its place in the camera. That camera's frustum is made as much wider as the place is smaller
   (`rs_players_see`).
+- That step draws the strings of a guitar through the camera the guitar was given. A part of the song gives its guitar
+  its own camera (`guitar_camera`) once the game's service for cameras has turned that on, and the service has places
+  for three. Player 4's camera is turned away there, so their strings had no glow in 1.24.0. `before_camera_on` gives
+  the guitar the camera at the same moment (`part_camera_on`), under the name by which the part takes it back.
 - The game hands OpenGL a scissor box and never turns the test on, as two pictures one above the other don't meet.
   Here it is on for a click that has a part of the screen. It is off before the next target is begun, whose clearing
   it would cut.
@@ -810,8 +822,23 @@ profiles, inputs, names and own necks. Inside an event sent from there, the answ
 - A skipped tuner is ended with the game's own `tuner_end` before it is let go, since it has picks in the picture and a
   light in the guitar's list.
 - The pause menu's tuner has the game's picture for two, pair by pair. The song's highways come back as it is left.
+- The necks of players 1 and 2 stay in the picture after their turn, in the very places where 3 and 4's come. In
+  1.24.0 this game showed those: no peg lit in the second turn. `necks_away` has them in the pictures of players 3 and
+  4 for as long as that turn lasts, which the tuner doesn't show. Learn & Play has the same change; it was never seen
+  to need it.
+- The strings' glow goes in the views of its player's half of the picture, asked for by the player's number, and
+  players 3 and 4 have neither half. In the song their part at work says which picture is theirs. A tuner has the part
+  of player 1 or 2 at work, so theirs was in no view.
+  - `before_add_halves` gives it the half of that part while the turn is theirs.
+  - The tuner takes its camera back from the guitar as it ends, and the game then makes the glow for the song's camera
+    again, with the tuner's part still at work. So after the pause menu's tuner the strings of players 3 and 4 stayed
+    dark for the rest of the song, a restart too. `rs_players_view_glow` makes it once more, with their own part.
+  - A part of the song lights the strings its next notes are on, but not while a tuner has its player. It asks for the
+    tuner at the place of the player's input, and players 3 and 4 have the places of 1 and 2. So those strings were lit
+    in the pause menu's tuner. `before_strings` lets no part of theirs do it while the turn is theirs
+    (`part_strings_light`).
 - The objects' effects (the strings' glow, the headstocks' mask) are drawn once for each camera their step was given,
-  over the whole picture. The step has Player 3's camera from the song.
+  over the whole picture. The step has players 3 and 4's cameras from the song.
   - For the second pair, the game's two guitars go back to the song's cameras of the two halves.
   - While the tuner is on, the cameras that no half draws with look far to the side and see nothing. They are set so
     again each frame, and are given back what they saw as the tuner is left.
@@ -1063,6 +1090,81 @@ Where the tuner menu sets up its buttons, it offers Skip Tuner unless the stage 
   loading, then throttles the compiler ("safe load", [METAL.md](METAL.md#safe-load)). That keeps the CPU free for the
   index.
 
+### A lock on the menus' sound parameters
+
+`RS_MODS_SOUND_LOCK=0` is the original. Shared: hooks on four of the game's functions, `rtpc_cache_add`,
+`rtpc_cache_drop`, `rtpc_cache_update` and `audio_service_end`.
+
+- **The bug.** Some menus show the value of a sound parameter of Wwise's (an RTPC): Session Mode's meters, the main
+  menu's radio. The game keeps a list of the ones its menus follow, a `std::map` in its AudioService.
+  - A page puts its own in as it opens and takes them out as it closes, on the game thread. The game's log calls that
+    `RegisterRTPCForCaching`.
+  - Once a block of sound, a callback of Wwise's walks the list on the sound thread and writes the values.
+  - No lock keeps the two apart. A walk at the list's end as the last entry goes follows a null pointer. One at an
+    entry that has just gone writes a value into freed memory.
+- **When it happens.** Now and then, as a page opens or closes. It was found in a test build under load, which crashed
+  16 seconds after a song's end. The fault is the original's, in both games. On x86-64 Linux the Mac game's own code,
+  not translated, crashes of it too.
+- **The fix.** The functions that change the list hold a lock, and the walk only tries it. When it is taken, the walk is
+  left out, and the values stay a block older.
+  - The sound thread never waits, so the menus can't make it late. The game thread waits for one walk at most.
+  - No deadlock can come of it: the walk has Wwise's own lock around it, but it doesn't wait for this one.
+  - Wwise's lock would keep the two apart too. But the sound thread holds that one while it makes a whole block of
+    sound, and the menus would wait for that.
+  - The end of the game's AudioService empties the list before Wwise forgets the callback. It holds the lock to its
+    own end.
+- **How long it is held.** On an x86-64 PC under load: under a microsecond for a change, and 3 to 16 for a walk with
+  four parameters in the list, in either game. In Session Mode, which has the most, a walk took up to 20 on average.
+- **What it costs the sound thread**, with a busy program for every processor of that PC: one or two microseconds a
+  block. Meanwhile the game thread lost its processor with the lock in hand, for up to 26 ms. A sound thread that waited
+  would have been that late. Nothing of this has been measured on a Mac.
+- **The check** is a mod that changes the list all the time
+  ([TESTING.md](TESTING.md#unattended-runs)).
+
+### A tone's sound banks, told on the game's thread
+
+`RS_MODS_TONE_BANKS=0` is the original. Shared: hooks on two of the game's functions, `tone_update` and
+`tone_bank_loaded`.
+
+- **The bug.** Each effect of a guitar tone is in a sound bank of its own. A tone waits for its banks, and goes on when
+  the last one is there.
+  - The game thread asks Wwise for a bank (0x1002c55d0). Only when that call is back does it note that the bank is on its
+    way, and which tone waits for it.
+  - Wwise tells that a bank is there on a thread of its own (`tone_bank_loaded`, 0x1002c04b0), which puts on the tones
+    that wait for it.
+  - A bank that is there before the notes are made finds no tone waiting. The notes then say that it is still on its way,
+    for good. The tone is never put on, and its player's change of tone never ends.
+- **What it does.** Back from Multiplayer, the main menu waits for Player 2's change of tone to end
+  (`tone_change_busy`). It then stays an empty room, without its words. The game still draws, and quits.
+- **When it happens.** A bank is there within a millisecond on a fast disk. So the game thread only has to lose its
+  processor just after it asked. Player 2's tone must need a bank that Player 1's hasn't loaded: a new profile's does, as
+  it starts with the default tone. The fault is the original's, in both games.
+- **The fix.** Wwise's thread only notes the bank's name. The game thread then calls the game's own `tone_bank_loaded`,
+  before and after the tone system's work of a frame (`tone_update`), which is where banks are asked for. The game's
+  notes are made by then, and a tone goes on a frame later at most.
+  - No lock is held across a call of the game's. One around the asking would be a deadlock: Wwise's thread tells of a
+    bank with the AudioService's lock held, and asking takes that lock.
+  - Room for 64 banks. With none left, Wwise's thread does it at once, as in the original.
+- **The check** holds the game thread after each bank it asks for ([TESTING.md](TESTING.md#unattended-runs)).
+
+### The archives of a long sitting
+
+`RS_MODS_LONG_PLAY=0` is the original. Shared: the edit group `archive_numbers`, one number in each game.
+
+- **The bug.** The game gives each archive it loads for a song, a guitar or a room a number, the lowest free one of 100
+  to 199 (`EntityStreamer`, 0x1003d1f20). It never frees one: an archive it lets go of keeps its entry in the list.
+  - The 101st archive gets no number. It is loaded all the same. But it can't be let go of any more, and stays in one of
+    the 20 places there are for archives in memory.
+  - About 13 archives later every place is taken. The game takes a place from the empty list, and crashes: `Segmentation
+    fault: address 0x20, at 0x100377f72 (the game's code)`.
+- **When it happens.** A song takes one number, or two for the first one. A second player's sign-in takes three, for
+  their guitar, and each visit to Multiplayer signs them in again. Both games crashed on the 36th visit of one
+  sitting. By the count, about 110 songs would do it too. The fault is the original's, in both games.
+- **The fix.** The numbers go up to 999. The game only compares them with each other, and itself leaves out the ones
+  from 1000 on where it looks for the next archive to read. The list it goes through gets longer in the same measure.
+  What that costs with hundreds of entries has not been measured.
+- **The check** is many visits to Multiplayer ([TESTING.md](TESTING.md#unattended-runs)).
+
 ### Learn a Song with more than five arrangements
 
 `RS_MODS_ARRANGEMENTS=0` is the original. Shared: the mid point `las_alt_slot`.
@@ -1292,12 +1394,15 @@ What a mod has:
 
 - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points are
   listed in `tools/targets/names/hooks.list`:
-  - 28 are there for mods. Learn & Play has 24 of them.
+  - 28 are there for mods. Learn & Play has 25 of them.
   - 6 are for what a song does and how it is played (`note_judged`, `song_play_*`), in both games. Mods get the same as
     events ([below](#what-the-game-is-doing)).
-  - 165 are for three and four players, a beta, and free to change. This game has 151 of them. The other 14 are
+  - 168 are for three and four players, a beta, and free to change. This game has 154 of them. The other 14 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
-    which the same `players*.c` hook there. Learn & Play has 128 of the 165.
+    which the same `players*.c` hook there. Learn & Play has 130 of the 168.
+  - Four, in both games, are for [the lock on the menus' sound parameters](#a-lock-on-the-menus-sound-parameters) (not
+    released). A mod's hook there may look on, but has to leave the call to the game: the fix holds its lock from its
+    hook before to its hook after, and a call the mod answers itself would leave it taken.
 
   `rc_hook_add` with a game address keeps working. `rc_target()` returns `mac-x64`.
 - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables

@@ -721,6 +721,24 @@ class Refresh(Base):
         self.assertEqual(self.read("dlc/mine_m.psarc"), b"put in the copy by hand")  # never one of the copy's
         self.assertFalse(os.path.exists(listed))
 
+    def test_names_and_notes_that_are_no_utf8(self):
+        """The ENUMERATE entry writes a song's name as the folder has it, and an old archive's can be Latin-1. A
+        refresh takes it, and a steam.env with damaged bytes in it, as they are."""
+        self.mac_game()
+        self.copier().run()
+        name = b"dlc/Mot\xf6r_m.psarc"
+        try:
+            write(os.path.join(self.dest, os.fsdecode(name)), b"gone from Steam since")
+        except OSError:
+            self.skipTest("this disk takes no such name")  # (a Mac's)
+        write(os.path.join(self.dest, ".rearmed", gamefiles.ENUMERATED), name + b"\n")
+        env = os.path.join(self.dest, ".rearmed", gamefiles.STEAM_ENV)
+        with open(env, "ab") as f:
+            f.write(b"\xff\xfe\n")
+        gamefiles.refresh(self.dest, progress=quiet(), is_running=lambda e: False)
+        self.assertFalse(os.path.exists(os.path.join(self.dest, os.fsdecode(name))))
+        self.assertTrue(gamefiles.check(self.dest)[0])
+
     def test_adds_changes_removes_within_the_set_only(self):
         self.mac_game()
         self.copier().run()
@@ -1891,6 +1909,183 @@ class Dlc(SteamSteps):
         f = gamefiles.DlcFetch(self.steam, self.state, self.out, self.guide, wait, gate, self.send, self.clock,
                                self.clock.sleep, now=lambda: self.now)
         return f.run()
+
+    def send_many(self, pairs):
+        """A Steam that takes TAKES commands of a line and lets the others go, and answers them last first."""
+        self.lines.append(list(pairs))
+        for app, depot in reversed(pairs[:self.takes]):
+            self.sent, sent = [], self.sent
+            self.send(app, depot)
+            self.sent = sent
+
+    def fetch_many(self, batch=4, takes=100):
+        self.lines, self.takes = [], takes
+        gate = gamefiles.SteamGate(self.steam, gamefiles.GAME_LP, self.guide, state=lambda s: self.st,
+                                   opener=lambda u=None: None, clock=self.clock)
+        self.out = quiet()
+        return gamefiles.DlcFetch(self.steam, self.state, self.out, self.guide, 120.0, gate, self.send, self.clock,
+                                  self.clock.sleep, now=lambda: self.now, send_many=self.send_many, batch=batch).run()
+
+    NO_DEPOT = "Invalid default manifest (Missing configuration)"
+
+    def kept(self):
+        memo = gamefiles.read_json(self.state)
+        return sorted(memo.get("done", [])), sorted(memo.get("none", []))
+
+    def test_in_batches_each_form(self):
+        self.own([1, 2, 3, 4, 5, 6])
+        self.answers = {(APP, 2): self.NO_DEPOT, (APP, 5): self.NO_DEPOT, (APP, 6): self.NO_DEPOT,
+                        (6, 6): "missing depot section (Missing configuration)", (5, 5): self.NO_DEPOT}
+        self.assertEqual(self.fetch_many(), [])
+        # the second form's 2 is downloaded and 5 and 6 have none, though the failures' lines have no number
+        self.assertEqual(self.lines, [[(APP, 1), (APP, 2), (APP, 3), (APP, 4)], [(APP, 5), (APP, 6)],
+                                      [(2, 2), (5, 5), (6, 6)]])
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.kept(), ([1, 2, 3, 4], [5, 6]))
+
+    def test_a_steam_that_takes_one_command_of_a_line(self):
+        """Then the rest go one at a time, as before, and no other line has several."""
+        self.own([1, 2, 3, 4, 5, 6])
+        self.answers = {(APP, 6): self.NO_DEPOT}
+        self.assertEqual(self.fetch_many(takes=1), [])
+        self.assertEqual(self.lines, [[(APP, 1), (APP, 2), (APP, 3), (APP, 4)]])
+        self.assertEqual(self.sent, [(APP, 2), (APP, 3), (APP, 4), (APP, 5), (APP, 6), (6, 6)])
+        self.assertEqual(self.kept(), ([1, 2, 3, 4, 5, 6], []))
+        self.assertIn("Steam answered 1 of 4 DLC asked for at once", self.out.stream.getvalue())
+
+    def test_a_steam_that_takes_none_of_a_line(self):
+        self.own([1, 2, 3])
+        start = self.clock()
+        self.assertEqual(self.fetch_many(takes=0), [])
+        self.assertEqual(self.sent, [(APP, 1), (APP, 2), (APP, 3)])
+        self.assertLess(self.clock() - start, gamefiles.DlcFetch.QUIET + 10)
+
+    def test_another_failure_in_a_batch_is_asked_for_alone(self):
+        """Which DLC it was, its line doesn't say: each one left of that batch is asked for by itself."""
+        self.own([1, 2, 3, 4, 5])
+        self.answers = {(APP, 1): self.NO_DEPOT, (APP, 2): "missing license for depot (No subscription)",
+                        3: "Failed downloading 1 manifests (No connection)"}
+        self.assertEqual([d for d, _ in self.fetch_many()], [3])
+        self.assertEqual(self.lines, [[(APP, 1), (APP, 2), (APP, 3), (APP, 4)], [(APP, 5)]])
+        self.assertEqual(self.sent, [(APP, 1), (1, 1), (APP, 2), (APP, 3), (3, 3), (APP, 3), (3, 3)])
+        self.assertEqual(self.kept(), ([1, 4, 5], []))
+        self.assertEqual(list(gamefiles.read_json(self.state)["refused"][str(self.ACCOUNT)]), ["2"])
+
+    def test_a_long_download_in_a_batch_is_waited_for(self):
+        self.own([1, 2])
+        lines = [(0, "Downloading depot 1 (3 files, 223 MB) ... "), (0, "Downloading depot 2 (3 files, 5 MB) ... "),
+                 (200, "Depot download complete : \"x\\app_221680\\depot_2\" (manifest 1) "),
+                 (500, "Depot download complete : \"x\\app_221680\\depot_1\" (manifest 1) ")]
+        start, tick = self.clock(), self.clock.sleep
+
+        def sleep(seconds):
+            tick(seconds)
+            while lines and self.clock() - start >= lines[0][0]:
+                self.log(lines.pop(0)[1])
+        self.clock.sleep = sleep
+        with mock.patch.object(self, "send_many", lambda pairs: self.lines.append(list(pairs))):
+            self.assertEqual(self.fetch_many(), [])
+        self.assertEqual((len(self.lines), self.sent), (1, []))
+        self.assertEqual(self.kept(), ([1, 2], []))
+
+    def test_a_slow_line_is_waited_for_while_steam_writes(self):
+        """Every download of a batch runs at once, so the first may be whole only after a long time."""
+        self.own([1, 2])
+        lines = [(0, "Downloading depot 1 (3 files, 223 MB) ... "), (0, "Downloading depot 2 (3 files, 5 MB) ... "),
+                 (1500, "Depot download complete : \"x\\app_221680\\depot_2\" (manifest 1) "),
+                 (1500, "Depot download complete : \"x\\app_221680\\depot_1\" (manifest 1) ")]
+        start, tick = self.clock(), self.clock.sleep
+        part = os.path.join(self.steam, "steamapps", "content", "app_%d" % APP, "depot_1", "dlc", "s1_p.psarc")
+
+        def sleep(seconds):
+            tick(seconds)
+            if self.writing:
+                write(part, b"song" * int(1 + (self.clock() - start) // 60))
+            while lines and self.clock() - start >= lines[0][0]:
+                self.log(lines.pop(0)[1])
+        self.clock.sleep = sleep
+        with mock.patch.object(self, "send_many", lambda pairs: self.lines.append(list(pairs))):
+            self.writing = True
+            self.assertEqual(self.fetch_many(), [])
+        self.assertEqual((len(self.lines), self.sent, self.kept()), (1, [], ([1, 2], [])))
+
+    def slow_beside_failures(self, takes, writes):
+        """A batch of DLC 1 to 20: 11 to 20 have no depot under the game's app, which Steam says at once and with no
+        line that they began, and 1 to 10 run for TAKES seconds, writing for the first WRITES."""
+        self.own(range(1, 21))
+        self.answers = {(APP, d): self.NO_DEPOT for d in range(11, 21)}
+        start, tick, begun, send_many = self.clock(), self.clock.sleep, [], self.send_many
+
+        def sleep(seconds):
+            tick(seconds)
+            t = self.clock() - start
+            if begun and t < min(takes, writes):
+                write(os.path.join(self.steam, "steamapps", "content", "app_%d" % APP, "depot_1", "dlc", "s1_p.psarc"),
+                      b"song" * int(1 + t // 5))
+            if begun and t >= takes:
+                begun.clear()
+                for d in range(1, 11):
+                    self.log('Depot download complete : "x\\app_%d\\depot_%d" (manifest 1) ' % (APP, d))
+
+        def begin(pairs):
+            if len(pairs) < 20:
+                return send_many(pairs)
+            self.lines.append(list(pairs))
+            for _, d in pairs[:10]:
+                self.log("Downloading depot %d (3 files, 223 MB) ... " % d)
+            for app, d in pairs[10:]:
+                self.log("Depot download failed : %s " % self.answers[(app, d)])
+            begun.append(True)
+        self.clock.sleep = sleep
+        with mock.patch.object(self, "send_many", begin):
+            self.assertEqual(self.fetch_many(batch=20), [])
+
+    def test_a_slow_download_beside_as_many_failures_is_waited_for(self):
+        self.slow_beside_failures(90, 90)
+        self.assertEqual(self.lines, [[(APP, d) for d in range(1, 21)], [(d, d) for d in range(11, 21)]])
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.kept(), (list(range(1, 21)), []))
+
+    def test_once_nothing_grows_beside_as_many_failures_the_batch_is_given_up(self):
+        """The ones that began may be the ones that failed: then it is QUIET's time, and not ANSWER's."""
+        start = self.clock()
+        self.slow_beside_failures(10000, 60)
+        self.assertEqual(len(self.lines), 1)
+        self.assertLess(self.clock() - start, 60 + gamefiles.DlcFetch.QUIET + 20)
+
+    def test_a_batch_that_stops_is_given_up(self):
+        self.own([1, 2])
+        start, begun = self.clock(), []
+
+        def begin(pairs):
+            self.lines.append(list(pairs))
+            self.log("Downloading depot 1 (3 files, 223 MB) ... ")
+            begun.append(self.clock())
+        with mock.patch.object(self, "send_many", begin):
+            self.assertEqual(self.fetch_many(), [])
+        self.assertEqual(self.sent, [(APP, 1), (APP, 2)])
+        self.assertLess(self.clock() - start, gamefiles.DlcFetch.ANSWER + 30)
+
+    def test_steam_signed_out_between_batches(self):
+        self.own([1, 2, 3, 4])
+        send_many = self.send_many
+
+        def signs_out(pairs):
+            send_many(pairs)
+            self.st = gamefiles.SteamState(True, True, False)
+        with mock.patch.object(self, "send_many", signs_out):
+            failed = self.fetch_many(batch=2)
+        self.assertEqual([d for d, _ in failed], [3, 4])
+        self.assertEqual(self.kept(), ([1, 2], []))
+
+    def test_one_dlc_or_batches_of_one_go_as_before(self):
+        self.own([1])
+        self.fetch_many()
+        self.own([1, 2, 3])
+        self.fetch_many(batch=1)
+        self.assertEqual((self.lines, self.sent), ([], [(APP, 1), (APP, 2), (APP, 3)]))
+        self.assertEqual([gamefiles.dlc_batch({"RS_DLC_BATCH": v}) for v in ("1", "0", "7", "many")], [1, 1, 7, 20])
+        self.assertEqual(gamefiles.dlc_batch({}), 20)
 
     def test_ticket(self):
         self.assertEqual(gamefiles.ticket_dlc(lp_ticket([294990, 899893])), [294990, 899893])

@@ -52,7 +52,7 @@ flowchart TB
 ```
 
 Then `rs-rearmed` is one Linux process. Each of the image's imports is drawn once, in the box that answers it:
-243 + 178 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
+241 + 180 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
 
 ```mermaid
 ---
@@ -66,11 +66,11 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 211 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>37 overrides, 218 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
-    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
-    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>178 imports"]
+    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>241 imports"]
+    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>180 imports"]
     gl["The renderer: libRSOpenGL.so<br>over libRSSystemGL.so<br>105 imports"]
     cg["The Cg shim: libCg.so<br>29 imports"]
     steam["Offline Steam:<br>libsteam_api.so<br>12 imports"]
@@ -164,8 +164,9 @@ runs:
    class, it takes the host's, a library beside the program, or Bink's. Else it gets an address with no access, which
    stops the run if called. The image's unwind tables are registered with the host's unwinder. So a C++ exception the
    game throws (through the host's libstdc++) can unwind the game's own frames.
-4. **Patch.** The overrides and the 211 hook points are written: 5-byte jumps to stubs just past the image. Then come
-   the edit groups the built-in fixes have switched on, if any (`four_players`, unless **Players** is 2).
+4. **Patch.** The overrides and the 218 hook points are written: 5-byte jumps to stubs just past the image. Then come
+   the edit groups the built-in fixes have switched on, if any (`archive_numbers`,
+   and `four_players` unless **Players** is 2).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force
    ([No filter, no mods](#online-services)). Their constructors ask for hooks and switch edit groups on, which are
    written then.
@@ -219,7 +220,7 @@ flowchart TB
 | Kind | How many | What runs |
 |---|---|---|
 | Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 211 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Hook point | 218 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 191, written where hooked, 42 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
@@ -326,18 +327,18 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`. The
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
 | `bink-imports.tsv` | the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (403: 211 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (410: 218 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
 
 | Class | Imports | What answers | From |
 |---|---|---|---|
-| `same` | 243 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 153, libstdc++ 90 |
+| `same` | 241 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 151, libstdc++ 90 |
 | `shim` | 146 | one of RS Re-ARMed's libraries, built for Linux (Steam, OpenGL, Cg) | OpenGL 105, Cg 29, libsteam_api 12 |
 | `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run | libobjc 42, AppKit 14, CoreFoundation 8, ApplicationServices 7, CoreVideo 7, Foundation 6, libSystem 5, IOKit 4, Carbon 2, OpenGL 2, CoreServices 1 |
-| `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 36, CoreFoundation 29, Accelerate 5, IOKit 5 |
+| `emulate` | 77 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 38, CoreFoundation 29, Accelerate 5, IOKit 5 |
 | `adapt` | 46 | a function of the layer's with Darwin's prototype over the host's | libSystem 43, libstdc++ 3 |
 | `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph | AudioToolbox 11, CoreAudio 10, ApplicationServices 6, AudioUnit 4 |
 | `refuse` | 15 | the network, answered as with no network at all | libSystem 15 |
@@ -347,7 +348,7 @@ The classes of `darwin-imports.tsv`:
 which follows a switch's table, with the target's edits and mid points in. That is needed because the bytes at a site
 can't tell whether a branch lands inside the covered bytes.
 
-Of the 403 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
+Of the 410 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
 `seven_pubgb`, `seven_tu_ret`, `seven_al1`). They are mid points, and get a breakpoint. A hook point or the moved start
 marked so would stop the build (`gen_mids.py`), as the program has no other way to write one. And a jump can be
 written at all 153 longer edits.
@@ -589,7 +590,9 @@ picture hitch once a second.
 - **The frame rate.** The swap waits for the display (interval 1). It doesn't when the game's vertical sync is off, or
   when `RS_FPS` fixes a rate on a clock of the shell's own (`rsp_fps_wait`, the shared `rsp_fps.h`). Where a swap
   doesn't wait, the loop keeps to the display's refresh rate itself, or 60 where the display doesn't say. That is the
-  case with no display, with a compositor that doesn't hold the swap, or with the game's vertical sync off.
+  case with no display, with a compositor that doesn't hold the swap, or with the game's vertical sync off. The
+  display's rate is read again as the window goes to another screen, and as its screen gets another rate (not released;
+  not on an X server without a Wayland desktop, [open](details/PLAN.md#open-issues)).
 - **Full resolution.** `RS_METAL_RETINA=1` asks SDL for every pixel of a scaled desktop's screen
   (`SDL_WINDOW_HIGH_PIXEL_DENSITY`). The engine is told the window's size in pixels, and the pointer's points are
   turned into them. Off, the desktop enlarges the game's points.
@@ -610,7 +613,13 @@ picture hitch once a second.
   3. the render scale's pass, and sharpening
   4. the mods' overlay, and a mod's colour grade
   5. a test's picture (`--picture`)
-  6. the swap, and the low-latency wait
+  6. on Wayland with vertical sync, the frame handed to the GPU (`glFlush`, `rsl_before_swap` in `upscale.c`)
+  7. the swap, and the low-latency wait
+
+  Step 6 is there because SDL's swap on Wayland waits for the desktop's frame callback before it calls
+  `eglSwapBuffers`, and until then Mesa can hold the frame's commands back. The GPU then started each frame a refresh
+  late, and stayed half idle at its lowest clock. On GNOME 48 (Debian 13) both games ran at 30 frames a second at
+  60 Hz, and at 60 with the step (an Intel HD 630, 2026-12-24).
 
   Sharpening, low latency, MSAA and texture filtering change at once from Adv Display Settings (`rsp_live_switch` in
   `direct.c`). The others are read as the program starts.
@@ -855,7 +864,7 @@ alone are compiled as they are.
   ([Mac design](../mac/DESIGN.md#audio)).
 
   The device list of Microphone and Direct Connect has no Real Tone Cable, by the Mac's built-in fix on the hook point
-  `input_list`.
+  `input_list`. In Learn & Play too (not released).
 - **An input's level.**
   - The cable's level is its ALSA capture control. The game's level is the control's place in its range
     (`linux/src/audio_alsa.c`).
@@ -917,7 +926,15 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
 - **Output**: one graph for the process. Each render stream is a bus of it, rendered on the output's thread at 48 kHz,
   at most half the stream's ring a call. Another rate is refused, as nothing converts it. The output may ask for more
   than the ring has (PulseAudio's three buffers at once, a forced quantum). Each piece is then waited for, three
-  quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio).
+  quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio, and with ALSA and its
+  exclusive mode, not released).
+  - A sound card can say too late that it has played a period, and then takes two at once. An Intel HD Audio chip did so
+    once or twice a second with periods of 128 frames. The game had one piece ready then, and a gap of 2.7 ms went out.
+    The output's own thread asks a period before the card needs the piece, so the wait costs nothing.
+- **The sound thread in shared mode** (`ExclusiveMode=0`; not released). The game fills a shared stream from a thread
+  that sleeps a millisecond and looks for room. Its sleeps end in step with the output here
+  ([Learn & Play's design](../windows/DESIGN.md#audio)). It looks once a piece, every 2.7 ms. `RS_AUDIO_WAKE=0` is the
+  original.
 - **Inputs**: each capture stream hangs off its entry's I/O procedure. The entry's channel, the settings' gain and the
   level are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
   backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs
@@ -1150,7 +1167,7 @@ How they get into the game:
   special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
   through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`). The Mac calls its native
   verifier there.
-- The rest are hooks on the 211 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
+- The rest are hooks on the 218 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
   `mids.map`, written as [Runtime](#runtime) has it.
 
 What differs from the Mac:
@@ -1175,6 +1192,15 @@ What differs from the Mac:
   when they are switched off.
 - **The title logo** is made at setup and refresh by `tools/loadscreen/logo.py`, with Python's standard library and
   `openssl` alone. It puts the tag (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
+- **A lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released) is the Mac's hooks, in both games
+  ([Mac design](../mac/DESIGN.md#a-lock-on-the-menus-sound-parameters)). On x86-64 each game crashed without it, with
+  the list changed all the time, and ran on with it ([TESTING.md](TESTING.md#unattended-runs)).
+- **A tone's sound banks, told on the game's thread** (`RS_MODS_TONE_BANKS`, not released) is the Mac's hooks too
+  ([Mac design](../mac/DESIGN.md#a-tones-sound-banks-told-on-the-games-thread)). On x86-64 the Mac game, kept to one
+  processor, stuck on the way back from Multiplayer without it ([TESTING.md](TESTING.md#unattended-runs)).
+- **The archives of a long sitting** (`RS_MODS_LONG_PLAY`, not released) is the Mac's edit, in both games
+  ([Mac design](../mac/DESIGN.md#the-archives-of-a-long-sitting)). Without it both games crashed on the 36th visit to
+  Multiplayer of one sitting ([TESTING.md](TESTING.md#unattended-runs)).
 - **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; new in 1.24.0; a beta, on by default). This is the
   Mac's code, hook points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this
   edition's inputs, with the Mac's overlay. Built, checked and played on x86-64 Linux
@@ -1359,7 +1385,13 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
 
   Then the setup makes, in order:
   1. the Mac game, and its image decrypted
-  2. the account's DLC, fetched one depot at a time. `RS_DLC_FETCH=0` skips them.
+  2. the account's DLC, 20 depots to a command line (`gamefiles.DlcFetch`; `RS_DLC_BATCH` sets how many).
+     `RS_DLC_FETCH=0` skips them.
+     - Steam brings its window to the front once for each line, however many commands it has. It runs them all at once.
+     - Its line about a failure doesn't say which DLC it means. So a batch counts only where every command is answered,
+       and what failed has no depot. All else is asked for again, one DLC at a time.
+     - A batch is given up once Steam says nothing and writes nothing for 30 seconds, or for ten minutes while more
+       downloads have begun than failed. What is left then goes one at a time too.
   3. the copy in `<home>/game`, with its manifest (`gamefiles.py`, [Mac design](../mac/DESIGN.md#installer-and-build))
   4. the archives' key, from the image
   5. the title logo and the menu overlay
@@ -1463,12 +1495,27 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     AppImage opened before the icon was installed, and then shows no icon for the entry's windows.
 - **A release** builds the AppImage on x86-64 Linux (`tools/release/linux.sh`, the Release workflow's Linux job), and
   publishes it beside the Mac installer, from 1.23.0.
-- **A newer release, told** (`latest_release`, as the Mac installer's `latestRelease`).
+- **A newer release, offered** (`latest_release`, as the Mac installer's `latestRelease`).
   - The installer's window asks GitHub's API for the newest release when it opens, in a thread of its own, with 10 s
     and 4 MB at most.
-  - When the release is newer than the build (version numbers compared one by one), **Version … is available** shows
-    in the title row. It links to the release's page: the project's own, else its list of releases.
-  - Nothing is downloaded or replaced. The Mac installer's self-update replaces a signed app, which has no Linux form.
+  - When the release is newer than the build (version numbers compared one by one), the window offers it once
+    (new, not released): what is new in it, **Update Now**, **Open Download Page** and **Later**. The offer
+    waits while a setup runs or another page is open. The title row then has **Version … is available: get it**, which
+    opens it again.
+  - The page is the release's own, on the project's, else the project's list of releases.
+  - A build between releases (`git describe`'s number after the version) counts as the release it came after.
+  - **Update Now** (`install_update`; new, not released) replaces the AppImage, as the Mac installer replaces itself:
+    - The release has a signature beside each AppImage, made with the key that signs the Mac installer's zip
+      ([The update signature](../release/README.md#the-update-signature)).
+    - The new AppImage is downloaded beside the old one. The signature is checked with the `openssl` program (3.0 and
+      up) against `UPDATE_KEY`, before anything of the download runs. No variable changes that key.
+    - The signature says whose the file is, not which. So the version is then read from the AppImage itself, and has to
+      be the release's: an old one with a good signature is refused.
+    - Then it takes the old one's place in one step and keeps the file's name, as a menu, Steam or a script may start it
+      by that. After any failure the old one is as it was.
+    - The new one opens and says so. If it isn't the applications menu's copy, that copy becomes the new version too.
+  - Without a signature in the release, from a checkout, in a folder that can't be written to or without `openssl`, the
+    window offers the page alone.
   - The game asks nothing, and its network guard isn't involved.
   - `RS_UPDATE_URL` names a test's answer, a `file:` address too.
 - **Learn & Play** (new in 1.24.0; [the plan](details/PLAN.md#status)). It is `setup --learn-play`, or Learn & Play

@@ -318,9 +318,17 @@ static int card_held(int card) {
   return held;
 }
 
+// The server's listing is not made for two at once (PipeWire's and PulseAudio's keep their state in one place). The
+// layer has a lock for its own (dw_audio.c), but start() looks for the output's card (output_card) outside that one,
+// while the layer's watch may be listing the devices after a change: two at once crashed in PipeWire. Under it only
+// PulseAudio's own loop is locked, whose callbacks list nothing.
+static pthread_mutex_t g_listing_lock = PTHREAD_MUTEX_INITIALIZER;
+
 static int inputs(dw_audio_input *list, int max) {
   if (!g_pw) return without_gone(list, rsl_alsa_inputs(list, max));
+  pthread_mutex_lock(&g_listing_lock);
   int n = g_pw->inputs ? g_pw->inputs(list, max) : 0;
+  pthread_mutex_unlock(&g_listing_lock);
   pthread_mutex_lock(&g_known_lock);
   for (int i = 0; i < n; i++) {
     if (list[i].card < 0) continue;

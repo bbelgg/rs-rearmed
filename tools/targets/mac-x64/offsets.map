@@ -99,6 +99,7 @@ siq_bufs                          0x8     # SoundInput queue: slot buffer pointe
 siq_filled                        0x30    # SoundInput queue: int32 filled flags (5)
 siq_slot_size                     0x44    # SoundInput queue: u16 slot size (bytes)
 siq_read_off                      0x46    # SoundInput queue: u16 read offset
+siq_write_idx                     0x48    # SoundInput queue: u16 write index
 siq_read_idx                      0x4a    # SoundInput queue: u16 read index
 siq_empty                         0x4d    # SoundInput queue: u8 reader found the slot empty
 siq_lock                          0x50    # SoundInput queue: pthread mutex
@@ -541,6 +542,7 @@ colours_rgb                        0x690       # 0x1006eacc0
 colours_packed                     0x1110      # 0x1006ead17
 song_part_player                   0xc         # 0x100262719
 song_part_time                     0x4dc       # 0x10041d6b8, 0x10041e021
+part_camera_id                     0x8         # 0x10041d1c2 (its maker 0x10041cfe0)
 guitar_entry_state                 0x20        # 0x1001a9d14
 guitar_state_stage                 0x28        # 0x1001a81f9
 guitar_keeper_busy                 0x31        # 0x1001a47b4
@@ -644,6 +646,7 @@ ui_stage_data                      0x250       # 0x1002f18fd
 guitar_entry_guitar                0x8         # 0x1001a9cc9
 player_tuner_ready                 0x11        # 0x100529060 reads it for the stage's 0x1008abda0
 player_tuner_live                  0x10        # 0x100526c0a
+part_light_part                    0x10        # 0x100567be4, 0x100567c5b
 player_tuner_delete_slot           0x1         # its deleting destructor: tuner_drop 0x1005317d9
 ui_stage_definition                0x140       # 0x1002f093d
 review_song_info                   0x448       # 0x100467464

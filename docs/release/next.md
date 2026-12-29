@@ -29,3 +29,51 @@ empties this file. -->
 - **For mod authors: the highway and the arrangements.** A mod can change the highway's look and speed, what each note looks
   like, and draw on it. It can also choose arrangements, and change a song's notes, judging, difficulty and speed. Mastery
   and scores of a song altered that way aren't saved.
+- **Learn & Play no longer ends itself at the credits**, or in one lesson's video.
+- **The game no longer crashes now and then as a menu opens or closes**, for example after a song: a fault the original
+  game has too.
+- **Learn & Play has to be built again this time** (Learn & Play). On the Mac, click **Build & Install** as usual and
+  allow about 25 minutes. On Linux, click **Install Again**, for the Mac game on arm64 too. Your saves are kept.
+- **For mod authors: five more hook points** in both games. In `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update`
+  and `audio_service_end`, a hook has to leave the call to the game, as a lock is held around it. `tone_bank_loaded`
+  says, on the game's thread, that one of a guitar tone's sounds has loaded.
+- **Both games on Linux: no more crash now and then at the start in exclusive mode.** With the sound card opened for the
+  game alone, a start could, rarely, end after a few seconds.
+- **Linux: both games run at full speed on GNOME 48 (Debian 13).** With vertical sync on, they ran at half the
+  display's rate there on some graphics, about 30 frames a second at 60 Hz.
+- **Linux: both games take a new refresh rate while they run**, on a Wayland desktop. Changed from 60 to 144 Hz in the
+  desktop's settings, the game was mostly held at about 60 frames a second until you started it again.
+- **Learn & Play on Linux: an even note highway with `ExclusiveMode=0`.** With that line in the game's `Rocksmith.ini`,
+  one frame in six showed the notes a little too far or too short.
+- **Learn & Play on Linux: no more small gaps in the sound in exclusive mode.** With some sound cards, a PC's built-in
+  one among them, the music and the guitar had a gap of a few milliseconds now and then, up to about one a second.
+- **Learn & Play on Linux: a clock set back while you play no longer stops the sound.** With `ExclusiveMode=0`, the game
+  could go without sound for as long as the clock had been set back, an hour for a clock that was an hour ahead.
+- **Learn & Play: no more grey highway after resizing the window at the start.** In Windowed mode, a window resized
+  about two seconds after the start could leave the whole run without most of its shaders: a grey highway and amps, and
+  a menu room with parts missing. The new size now waits a moment. On the Mac and on Linux.
+- **An accented letter in a profile stays (Linux, the Mac game).** A letter past plain English in a player's profile, as in a
+  name or a tone's title, was left out of the save, and out of what was read back from a Mac's save.
+- **Refreshing the game files no longer stops at a song file with an odd name.** A song from an old zip can have a
+  letter such as ö written in an old way in its file's name. If the game's **ENUMERATE** entry had copied it in, each
+  refresh ended with an error.
+- **Learn & Play's setup on Linux works with clang 14 to 16.**
+  On a PC with one of these, such as Ubuntu 22.04 or Debian 12 with its own clang, it stopped with an error while it
+  compiled the game.
+- **The Linux installer offers a new version when it opens**, as the Mac's does, with what is new in it. **Update Now**
+  replaces the AppImage with the new one, once its signature checks out. Before, only a small link beside the title told
+  you. This version itself you still download from its page: the first update it can make is the one after it.
+- **The Mac game's videos on the Mac look as they were made.** The picture drifted as a video went on, and half a second
+  of the sound near its start was missing.
+- **Linux: Steam's window comes up far less often while your DLC downloads.** It came to the front for each DLC. Now
+  Steam is asked for 20 at a time, and its window comes up once for each 20. The downloads run side by side too.
+- **Learn & Play: no Real Tone Cable in the list of Microphone and Direct Connect.** Neither mode runs a cable, and the
+  Mac game leaves it out already. For mod authors, the hook point `input_list` works in Learn & Play too.
+- **Learn & Play: players 3 and 4 have the string colours of their own profile.** A third or fourth player whose
+  colour-blind setting was neither Player 1's nor Player 2's saw Player 1's colours. The Mac game had it right.
+- **Player 4's strings light up as a note comes to them**, in both games, as the other three players' do.
+- **Rocksmith 2014 (Mac and Linux): the tuner shows players 3 and 4 which peg to turn.** It lights up red, as it does
+  for players 1 and 2. And their strings no longer stay dark in a song after the pause menu's tuner.
+- **The main menu no longer stays an empty room after Multiplayer**, now and then: a fault the original game has too.
+- **No crash any more in a very long sitting.** The original game crashes after about 110 songs without a restart, or
+  after a second player has signed in about 35 times. In a party with Multiplayer that could come sooner.

@@ -72,6 +72,7 @@ efd_no_free              # u8: nonzero while the allocator's blocks are not free
 display_ratio_16_9       # double: 16/9, the shape the cameras and the display fit draw at
 settings_read            # (record): reads the display settings
 settings_apply           # (record): applies them, resetting the device
+engine_file_access       # (path, mode): whether the engine finds a file to read, in its mounted archives or on the disk
 
 # audio (overrides/src/audio_*.c)
 ak_platform_settings   # Wwise's AkPlatformInitSettings copy
@@ -602,6 +603,8 @@ input_levels              # (int player, float *noise floor, float *level): thos
 scene_entity              # (holder, &entity id) -> its place among the drawn, or null
 scene_entity_group        # (that) -> its group
 entity_group_set          # (holder, entity, int group)
+guitar_camera             # (guitar, camera, &name): the guitar gets a camera for the objects' effects, over those it has; nothing when the last has that name
+guitar_camera_drop        # (guitar, &name): takes that camera from the guitar; the one below it, if it was the last, is given again
 scene_view_ctor           # a view's constructor
 scene_things_find         # (holder's scene_things, &entity id) -> the entry of an entity, or the things themselves
 scene_view_base           # the constructor of what a view is made from

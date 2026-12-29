@@ -189,7 +189,7 @@ def build(home, image, args, progress, run_child=None):
                                  args.progress_lines, bink if os.path.isfile(bink) else None)
     code = (run_child or rs_lp.lines_through)(argv, progress)
     if code:
-        raise Failure("The build did not finish (see above). Install again to go on from where it stopped.", code)
+        raise rs_lp.build_stopped(human, work, code)
     say("== Installing")
     install(home, work, host, rsi().version())
 

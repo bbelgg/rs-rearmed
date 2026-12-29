@@ -13,6 +13,8 @@
 //     context, and the game's thread presenting again;
 //   - with "lost PID" (an X server of the test's own, PID): the server ended while the game's thread presents, the game
 //     is asked to quit by its WM_CLOSE, its thread goes on presenting, and the process is not ended by Xlib;
+//   - with "rate": the screen goes from 60 to 40 Hz under the window while the swaps wait for nothing (SDL's offscreen
+//     driver), and Present keeps to the new rate once the frames have been measured against it;
 //   - with "pictures" (a real window: xvfb-run), the pictures: the back buffer's four colours at their places,
 //     letterboxed in a window of another shape with black bars, a Reset's new size taking the window's, and each
 //     frame presented after a hand-over.
@@ -20,7 +22,7 @@
 // the call they make (lpt_wait).
 // SDL's offscreen driver keeps its first surface size, so its pictures are not checked (docs/linux/TESTING.md).
 //
-//   lp_window_test [pictures | lost PID]   prints "N passed, 0 failed"
+//   lp_window_test [pictures | rate | lost PID]   prints "N passed, 0 failed"
 #include "gl_api.h"
 #include "rs_gfx.h"
 
@@ -66,10 +68,13 @@ static void check(int ok, const char *what) {
 
 // --- what lp_window.c calls that the game's program has elsewhere ---
 static _Atomic int asked_w, asked_h;
-static _Atomic uint64_t fixed_ns;
+static _Atomic uint64_t fixed_ns, hidden_ns;
+static _Atomic int own_pace;  // (how often Present was given back to the swaps)
 void lp_game_shape(int w, int h) { (void)w, (void)h; }
 void lp_request_resolution(uint32_t hwnd, int w, int h) { (void)hwnd, asked_w = w, asked_h = h; }
-void d3d9_set_hidden_period(uint64_t ns) { (void)ns; }
+void d3d9_set_hidden_period(uint64_t ns) { hidden_ns = ns, own_pace += !ns; }
+static _Atomic int screen_hz = 60;  // (the Makefile's --wrap: the screen's rate is the test's)
+double __wrap_rsl_display_refresh(SDL_Window *window) { return (void)window, screen_hz; }
 void d3d9_set_fixed_period(uint64_t ns) { fixed_ns = ns; }
 void lp_host_fail(const char *msg) {
   printf("FAIL lp_host_fail: %s\n", msg);
@@ -299,9 +304,31 @@ static void lost(rs_gfx_context *c, double t0) {
   check(closes() == 1, "and once only");
 }
 
+// The screen's rate changed under the window ("rate")
+static int g_rate;
+static int kept_to(rs_gfx_context *c, int hz) {  // whether Present comes to keep a refresh of HZ, within 3000 frames
+  for (int k = 0; k < 3000 && hidden_ns != (uint64_t)(1e9 / hz); k++) frame(c, 320, 180, 0, 0, NULL), SDL_Delay(1);
+  return hidden_ns == (uint64_t)(1e9 / hz);
+}
+static void rate(void) {
+  rs_gfx_context *c = d3d9_platform_context(0x10010, 320, 180);
+  check(c != NULL, "the device's context");
+  if (!c) return;
+  check(kept_to(c, 60), "swaps that wait for nothing: Present keeps to the screen's 60 Hz");
+  own_pace = 0, screen_hz = 40;
+  SDL_Event e = {.type = SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED};
+  SDL_PushEvent(&e);
+  check(kept_to(c, 40), "the screen at 40 Hz from now on: Present keeps to that");
+  check(own_pace == 1, "once the frames had been measured against it");
+}
+
 static void *game(void *arg) {
   (void)arg;
   d3d9_platform_windowed(1);
+  if (g_rate) {
+    rate();
+    goto out;
+  }
   rs_gfx_context *c = d3d9_platform_context(0x10010, 1280, 720);
   double t0 = (double)SDL_GetTicksNS() / 1e9;  // (the script's seconds count from about here)
   check(c != NULL && rs_gfx_current() == c, "the device's context, current on the game's thread");
@@ -337,14 +364,15 @@ out:
 int main(int argc, char **argv) {
   g_pictures = argc > 1 && !strcmp(argv[1], "pictures");
   if (argc > 2 && !strcmp(argv[1], "lost")) g_server = (pid_t)atoi(argv[2]);
+  g_rate = argc > 1 && !strcmp(argv[1], "rate");
   keys();
   snprintf(g_dir, sizeof g_dir, "/tmp/lp_window_test.XXXXXX");
   if (!mkdtemp(g_dir)) return 1;
-  setenv("RS_GL_SNAPSHOT_DIR", g_dir, 1);
+  if (!g_rate) setenv("RS_GL_SNAPSHOT_DIR", g_dir, 1);
   setenv("RS_GL_SNAPSHOT_SECS", "0.001", 1);
-  if (!g_server) setenv("LP_WINDOW_SCRIPT", "1:1000x1000,2.2:unfocus,2.5:focus,2.8:quit", 1);
+  if (!g_server && !g_rate) setenv("LP_WINDOW_SCRIPT", "1:1000x1000,2.2:unfocus,2.5:focus,2.8:quit", 1);
   setenv("RS_FULLSCREEN", "0", 1);
-  setenv("RS_FPS", "30", 1);
+  setenv("RS_FPS", g_rate ? "0" : "30", 1);
   unsetenv("LP_OFFSCREEN");
   unsetenv("RS_METAL_SCALE");
   unsetenv("RS_METAL_SHARPEN");

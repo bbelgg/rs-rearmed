@@ -30,7 +30,7 @@
 #include "dw.h"
 #include "lp_audio.h"
 #include "rs_audio_input.h"
-#include "wa_engine.h"
+#include "wa_host.h"
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
 
@@ -332,6 +332,43 @@ static uint32_t paced(int waits, int burst, uint32_t force, float *peak) {
   return underruns;
 }
 
+// When a guest that polls a shared stream is to look for room (wa_render_look), on a stream whose places are set by hand
+// and which no device plays: a buffer of 512 frames, of which the device takes 256 at a time, and pieces of 128. The
+// device began the stream's frame 48,000 at T, a second after its first.
+static void looks(void) {
+  wa_endpoint ep;
+  wa_fmt f;
+  CHECK(wa_default_endpoint(WA_RENDER, &ep));
+  wa_fmt_mix(2, &f);
+  wa_stream *s = wa_stream_open(&ep, &f, 512, 256, 0);
+  CHECK(s && s->io_frames == 256);
+  const int64_t t = 5000000000, ms = 1000000;
+  static const struct {
+    const char *what;
+    int written, taken;   // frames beyond 48,000
+    int64_t now, want;    // after T, in us; a wanted 0: the guest's own end, a millisecond on
+  } k[] = {
+      {"the first of two pieces written", 512 + 128, 256, 600, 2667 + 500},
+      {"both written", 512 + 256, 256, 3200, 5333 + 500},
+      {"the device's call late", 512, 0, 700, 1200},
+      {"room for a piece already", 256 + 128, 256, 600, 0},
+      {"the device stopped", 512, 0, 12000, 0},
+  };
+  atomic_store(&s->line, t - 1000 * ms), atomic_store(&s->piece, 128);
+  for (size_t i = 0; i < sizeof k / sizeof *k; i++) {
+    atomic_store(&s->w, 48000 + (uint64_t)k[i].written), atomic_store(&s->r, 48000 + (uint64_t)k[i].taken);
+    int64_t now = t + k[i].now * 1000, want = k[i].want ? t + k[i].want * 1000 : now + ms;
+    CHECK((int64_t)wa_render_look(s, (uint64_t)now, (uint64_t)(now + ms)) == now + ms);  // (a stream that isn't started)
+    atomic_store(&s->running, 1);
+    int64_t got = (int64_t)wa_render_look(s, (uint64_t)now, (uint64_t)(now + ms));
+    atomic_store(&s->running, 0);
+    if (llabs(got - want) > 1000) printf("made-up: a look, %s: %.3f ms, not %.3f\n", k[i].what, (got - t) / 1e6, (want - t) / 1e6);
+    CHECK(llabs(got - want) <= 1000);
+  }
+  wa_stream_close(s);
+  printf("made-up: a polling guest's looks come as the device's playing makes room for its pieces\n");
+}
+
 static _Atomic int g_hook_calls, g_hook_on_output;
 static int on_input(rc_ctx *c, void *user) {
   (void)c, (void)user;
@@ -469,6 +506,9 @@ void lp_audio_test_more(void) {
   printf("made-up: 3 x 256 frames at once: %u underruns in 1 s (peak %.3f); 1024 frames a call: %u (peak %.3f); "
          "RS_AUDIO_ONE_CALLBACK=0, 3 x 256: %u\n", u3, peak3, u1024, peak1024, u_short);
   CHECK(!u3 && !u1024 && peak3 == 0.125f && peak1024 == 0.125f);
+
+  // a guest that polls a shared stream
+  looks();
 
   // the hand-over: an input with no output running (the graph runs for it), and with one; the hooks on the
   // output's thread then, else on the input's own

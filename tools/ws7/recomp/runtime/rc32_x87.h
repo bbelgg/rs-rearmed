@@ -65,10 +65,23 @@ static inline void rc87_fxam(rc_ctx *c) {
   else rc87_setcc(c, RC87_C2 | s);
 }
 
+// To the nearest integer, and to the even one of two: gcc and clang from 17 on have it built in.
+#ifdef __has_builtin
+#if !__has_builtin(__builtin_roundeven)
+static inline double rc87_roundeven(double v) {
+  double r = round(v);  // (the one further from zero of two)
+  return fabs(r - v) == 0.5 ? 2.0 * round(0.5 * v) : r;
+}
+#define RC87_ROUNDEVEN rc87_roundeven
+#endif
+#endif
+#ifndef RC87_ROUNDEVEN
+#define RC87_ROUNDEVEN __builtin_roundeven
+#endif
 // Round to an integer by the control word's rounding field.
 static inline double rc87_round(const rc_ctx *c, double v) {
   switch ((c->fpu.cw >> 10) & 3) {
-    case 0: return __builtin_roundeven(v);
+    case 0: return RC87_ROUNDEVEN(v);
     case 1: return floor(v);
     case 2: return ceil(v);
     default: return trunc(v);

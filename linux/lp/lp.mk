@@ -124,7 +124,7 @@ LP_WT_SRC = lp/test/lp_window_test.c lp/test/lp_window_hand.c lp/lp_window.c lp/
     $(RUNTIME)/rc32_mem.c $(RUNTIME)/rc32_teb.c $(RUNTIME)/rc32_image.c $(RUNTIME)/rc32_seh.c $(RUNTIME)/rc_file.c
 $(LPO)/lp_window_test: $(LP_WT_SRC) $(LP_H) $(LP_TGT)/rc_target_names.h | gl
 	$(CC) $(LP_CFLAGS) -w -I$(GLDIR) $(LP_WT_SRC) $(OUT)/shims/compat.o -o $@ $(SDL_LIBS:-lGL=) -L$(OUT) -lRSOpenGL \
-	    -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	    -Wl,-rpath,'$$ORIGIN/..' -Wl,--wrap=rsl_display_refresh -ldl -lm -pthread
 
 # Adv Display Settings' rows: the native half's list (the built-in fix as lp-host.o has it), Learn & Play's and the Mac
 # game's, against the overlay's for each (cache_overlay.py on Linux: LP_LINUX_MENU_OPTIONS, LINUX_MENU_OPTIONS). A
@@ -143,11 +143,22 @@ check-lp-menu: $(LPO)/lp_menu_list
 	 done
 check: check-lp-menu
 
+# The window's size as the game's resolution, with no game: win32_overrides.c compiled into the test, which has the calls
+# into the game in its hand. In make check, as it needs no window.
+$(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(LP_H) $(LP_TGT)/rc_target_names.h
+	@mkdir -p $(LPO)
+	$(CC) $(LP_CFLAGS) -w $< $(RUNTIME)/rc32_mem.c -o $@ -Wl,--unresolved-symbols=ignore-all -lm -pthread
+check-lp-resize: $(LPO)/lp_resize_test
+	$(LPO)/lp_resize_test 2>/dev/null || { $(LPO)/lp_resize_test; exit 1; }
+check: check-lp-resize
+
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
-lp-check: $(LPO)/lp_window_test check-lp-program check-lp-menu
+lp-check: $(LPO)/lp_window_test check-lp-program check-lp-menu check-lp-resize
 	$(CC) -Wall -I$(LP)/app $(LP)/test/lp_screen_test.c $(LP)/app/lp_screen.c -o $(LPO)/lp_screen_test -lm && $(LPO)/lp_screen_test
 	@# (its log, a line a frame, in lp_window_test.log, shown when it fails)
 	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(LPO)/lp_window_test 2>$(LPO)/lp_window_test.log \
+	  || { cat $(LPO)/lp_window_test.log; exit 1; }
+	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(LPO)/lp_window_test rate 2>$(LPO)/lp_window_test.log \
 	  || { cat $(LPO)/lp_window_test.log; exit 1; }
 	@if command -v xvfb-run >/dev/null; then \
 	   echo "SDL_VIDEODRIVER=x11 xvfb-run $(LPO)/lp_window_test pictures"; \
@@ -212,5 +223,5 @@ check-lp-program: $(LPO)/rs2014_lp lp/test/lp_mod_names.list
 
 check: check-lp-program
 
-.PHONY: lp lp-check check-lp-menu check-lp-program
+.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize
 endif

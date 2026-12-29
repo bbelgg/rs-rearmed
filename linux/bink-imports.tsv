@@ -10,5 +10,5 @@ AudioToolbox	_AudioQueuePause	call	stub	see AudioQueueAllocateBuffer
 AudioToolbox	_AudioQueueSetProperty	call	stub	see AudioQueueAllocateBuffer
 AudioToolbox	_AudioQueueStart	call	stub	see AudioQueueAllocateBuffer
 libSystem	_lseek	call	runtime	rc_file_lseek, as the files' reads are the runtime's
-libSystem	_pthread_cond_timedwait_relative_np	call	adapt	a wait until now and the time, on the clock the condition keeps
+libSystem	_pthread_cond_timedwait_relative_np	call	adapt	a wait until now and the time, on the steady clock
 libSystem	_thread_policy_set	call	emulate	Linux has no such policies: the call says it was done

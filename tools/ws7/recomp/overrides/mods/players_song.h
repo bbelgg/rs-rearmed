@@ -99,6 +99,8 @@ void rs_players_view_song(int players);
 void rs_players_view_tuner(int on);
 int rs_players_view_at_tuner(void);  // 1 while it has
 void rs_players_view_empty(int half);  // at the tuner, the half (0 upper, 1 lower) has nobody in it; -1: all have
+// The glow of the strings of a player of ours is made again for the song, with their part at work, after a tuner
+void rs_players_view_glow(int player);
 
 // The bar of the song's phrases, one for them all (players_skyline.c): its hook, 1 when it is in
 int rs_players_skyline_start(void);
@@ -166,6 +168,7 @@ void rs_players_camera_start(void);  // its hook; without it, and with the game'
 int rs_players_colour_set(const char *mode);
 void rs_players_colours_read(void);
 int rs_players_colour_for(void);  // whose colour is read now as one of the game's two: 2, 3, or -1
+uint32_t rs_players_colours_number(uint32_t colours, uint32_t offset, uint32_t set);  // Learn & Play: a set of ours
 void rs_players_colours_start(void);
 
 // The tuner before a song has their guitars made, of N who play, and with 0 emptied again, before the song asks for

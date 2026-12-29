@@ -133,9 +133,10 @@ void rs_players_guitars_ask(int n) {
 }
 
 uint64_t rs_players_guitar(int player) {
-  if (!ours((uint32_t)player)) return 0;
-  const uint64_t k = RS_G64() ? g_keeper[player - RS_PLAYERS_GAME] : g_game;
-  const int place = RS_G64() ? SECOND : player;
+  if (player < 0 || player >= RS_PLAYERS_MAX) return 0;
+  const int apart = RS_G64() && ours((uint32_t)player);  // in the keeper that is theirs, and not in the game's
+  const uint64_t k = apart ? g_keeper[player - RS_PLAYERS_GAME] : g_game;
+  const int place = apart ? SECOND : player;
   const uint64_t entry = k ? rs_g_at(k, RC_OFF(guitar_keeper_guitars) + place * rc_guest_ptr_size) : 0;
   const uint64_t state = entry ? rs_g_at(entry, RC_OFF(guitar_entry_state)) : 0;
   if (!state || AT(int32_t, state, RC_OFF(guitar_state_stage)) != MADE) return 0;

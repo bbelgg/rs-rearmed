@@ -82,8 +82,10 @@ audio engine's CoreAudio side, the online layer, and the built-in fixes.
 
 - `rc_hook_add_name(name, pre, post, user)` runs code before and after a named game function. The names are in
   `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 6 for what a
-  song does, in both games (new in 1.25.0). There are 166 more for
-  a third and a fourth player (new in 1.24.0), of which the Mac game has 152 and Learn & Play 128.
+  song does, in both games (new in 1.25.0). There are 168 more for
+  a third and a fourth player (new in 1.24.0), of which the Mac game has 154 and Learn & Play 130. Four more are
+  for the lock on the menus' sound parameters, and one for a tone's sound banks (`tone_bank_loaded`): not released,
+  in both games.
 - Any number of hooks can share a point. They run as they were added, and mods load in the order of their file names.
   `rc_hook_add_order(name, pre, post, user, order)` puts one earlier (below 0) or later (new in 1.25.0).
 - `rc_hook_add(addr, ...)` takes a Mac address.
@@ -96,8 +98,9 @@ A hook point is translated as `W_<addr>`. Until a hook is registered (`rc_hook_o
 and a branch more than the function. The generators refuse more than 512 hook points.
 
 The apps' own code hooks them too. The built-in fixes that are one source for both editions
-(`overrides/mods/mods_shared.c`) are pre hooks by name, built into both apps as a mod is built. They are the intro
-skip, the song ownership during a mount, and Player 2's saved input.
+(`overrides/mods/mods_shared.c`) are hooks by name, built into both apps as a mod is built. They are the intro skip, the
+song ownership during a mount, Player 2's saved input, the lock on the menus' sound parameters, and a tone's sound
+banks told on the game's thread.
 
 ### What a hook sees
 

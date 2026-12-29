@@ -58,6 +58,7 @@ siq_bufs                          unsupported  Mac-only: the 5-slot queue; see i
 siq_filled                        unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_slot_size                     unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_read_off                      unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
+siq_write_idx                     unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_read_idx                      unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_empty                         unsupported  Mac-only: the 5-slot queue; see input_queue_read in symbols.map
 siq_lock                          unsupported  Mac-only (pthread mutex)
@@ -158,9 +159,9 @@ input_first                       0x214   # input_by_name (0x17c3890) compares t
 input_size                        0x214
 input_name_slot                   0x6     # the same: [vtable+0x18] of the device, the first word of an input
 input_cable_slot                  0xc     # the same: [vtable+0x30], asked at 0x1344883 (0x13447d0, the Mac's 0x10044b040), where a yes fits the mode Real Tone Cable (0) alone; [vtable+0x3c] next, as the Mac's +0x60 and +0x78
-input_list_entry                  unsupported  input_list is not looked for
-input_list_index                  unsupported  input_list is not looked for
-input_list_cable                  unsupported  input_list is not looked for
+input_list_entry                  0x20    # 0x1344bc9: the end moves by 0x20; 0x11a1f50 divides by it
+input_list_index                  0x18    # 0x13441e9: the loop's counter (0x13443c3)
+input_list_cable                  0x1c    # 0x13441ec: slot 0xc's answer (with slot 0xf's at +0x1d)
 profile_storage_json_slot         0x2b    # 0x1440eff: [vtable+0xac], thiscall (storage, &out, "LocalProfiles.json"), one slot before the Mac's as after every destructor
 mp_options_buttons                0x1c4   # mp_options_player_rows: [page+0x1c4] asked for "NameP1" at 0x11ec906; menu_definition
 menu_page_definition              0xdc    # the way back 0x115bb60: "Controller.BackStage" read from [page+0xdc] (0x115bbe2)
@@ -548,6 +549,7 @@ colours_rgb                        0x350       # 0x109a195 in string_colour
 colours_packed                     0x890       # 0x100f56a, where the Mac's 0x1003c12e0 calls string_colour_at
 song_part_player                   0x8         # 0x1374cc6
 song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
+part_camera_id                     0x8         # 0x1371119 (its maker 0x13710d0)
 guitar_entry_state                 0x10        # 0x1117281, 0x1118216
 guitar_state_stage                 0x28        # 0x1118219
 guitar_keeper_busy                 0x19        # 0x11173cd
@@ -651,6 +653,7 @@ ui_stage_data                      0x1a0       # 0x114cf70 hands it on; calibrat
 guitar_entry_guitar                0x4         # 0x111821f
 player_tuner_ready                 0x11        # tuner_stage_in 0x12c3e80 reads it as the Mac's 0x100529060; tuners_update sets it (0x1136ef5)
 player_tuner_live                  0x10        # player_tuner_start sets it (0x112fc44), tuner_end asks and clears it (0x112feca, 0x112ff30), tuners_update asks it (0x1136dba)
+part_light_part                    0xc         # 0xfe08dc, 0xfe092d
 ui_stage_definition                0xdc        # 0x11cf79d: "Controller.NextStage" of it in review_continue; the Mac's 0x140
 review_song_info                   0x310       # 0x11ce31e, kept by review_init (0x11cd920); the Mac's 0x448
 context_session_holder             0x14        # 0x11cd931, 0x11cf98d; the Mac's 0x28

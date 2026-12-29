@@ -139,6 +139,7 @@ static void set_hidden(int hidden) {
 
 static void set_refresh(void) {
   atomic_store(&g_period, (uint64_t)(1e9 / rsl_display_refresh(g_win)));
+  atomic_store(&g_fast, 0);  // measured again, against this rate
   pace();
 }
 
@@ -550,6 +551,7 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   static int interval = -1;
   int want = rsp_fps() ? 0 : 1;
   if (want != interval) SDL_GL_SetSwapInterval(interval = want);
+  rsl_before_swap(interval == 1);
   SDL_GL_SwapWindow(g_win);
   rsl_after_swap(interval == 1);
   rsl_gl_restore(&s);
@@ -623,7 +625,9 @@ static void event(const SDL_Event *e) {
     case SDL_EVENT_WINDOW_SHOWN:
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_EXPOSED: set_hidden(0); break;
-    case SDL_EVENT_WINDOW_DISPLAY_CHANGED: set_refresh(); break;
+    // another screen, or this one at another rate (the desktop's settings, a laptop on battery)
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+    case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED: set_refresh(); break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
       atomic_store(&g_pw, e->window.data1);
       atomic_store(&g_ph, e->window.data2);

@@ -1,0 +1,1735 @@
+RS Re-ARMed's changes to FFmpeg 7.1.2 with ffmpeg-bink2.patch, under FFmpeg's licence (LGPL-2.1-or-later): the
+pictures and the sound come out as RAD's own libraries make them, Learn & Play's bink2w32.dll and the Mac game's
+libBink2Macx64.dylib, found by decoding videos (the games', and made-up ones) with both and comparing what came out.
+Nothing here is from RAD's code.
+
+- KB2g: the edges inside a macroblock's residue are smoothed before it is added to the prediction, unless the frame's
+  flags have 0x40000 (KB2j's do); the last row of blocks is smoothed as if the row went on; two blocks' DCs 0x8000
+  apart in their states are not near; the transform wraps in 16 bits.
+- KB2f: it has KB2g's edge filters, which the patch left out, its motion compensation, and its smoothing of flat blocks
+  with weights of its own; and the transform rounds as Bink's.
+- A vector that points outside the picture finds the picture's edge, not the memory before or after it: that is KB2f's,
+  and KB2g's in bink2w32.dll. The Mac game's library moves a KB2g vector inside the picture, which the decoder's option
+  vectors_inside asks for. In KB2j the vector always is moved, by another rule.
+- A run of block flags that says it is longer than the picture ends with it, and the row the flags are read beside has
+  room for its last macroblock's neighbour (both wrote past their memory with a damaged file).
+- The sound's blocks are made 16-bit samples before they are cross-faded, and the cross-fade rounds down.
+- bink2.c is compiled with its loops vectorized, which FFmpeg's build turns off, and with no contracted floats, so that
+  every CPU makes the same picture. Its busiest loops are written so that a compiler can do eight samples at a time.
+
+diff -ruN a/libavcodec/bink2.c b/libavcodec/bink2.c
+--- a/libavcodec/bink2.c
++++ b/libavcodec/bink2.c
+@@ -26,6 +26,7 @@
+ #include "libavutil/imgutils.h"
+ #include "libavutil/internal.h"
+ #include "libavutil/mem.h"
++#include "libavutil/opt.h"
+ #include "avcodec.h"
+ #include "blockdsp.h"
+ #include "codec_internal.h"
+@@ -40,8 +41,8 @@
+ #include "unary.h"
+ #include "bink2.h"
+ 
+-#include "bink2f.h"
+ #include "bink2g.h"
++#include "bink2f.h"
+ 
+ static void bink2_get_block_flags(GetBitContext *gb, int offset, int size, uint8_t *dst)
+ {
+@@ -96,7 +97,7 @@
+             if (run != flags_left) {
+                 const unsigned extra = get_bits(gb, bits);
+ 
+-                run += extra;
++                run = FFMIN(run + extra, flags_left);
+                 mode = extra == (1U << bits) - 1 ? 1 : 3;
+             }
+ 
+@@ -274,9 +275,8 @@
+         if (thread_ret[i] < 0)
+             return thread_ret[i];
+ 
+-    if (c->version > 'f' && (c->frame_flags & 0x2000)) {
++    if (c->version <= 'f' || (c->frame_flags & 0x2000))
+         bink2g_postprocess_frame(c, frame->data, frame->linesize);
+-    }
+ 
+     if (is_kf)
+         frame->flags |= AV_FRAME_FLAG_KEY;
+@@ -315,7 +315,7 @@
+ 
+ static int bink2_alloc_slice_state(Bink2Context *c, int width)
+ {
+-    const int mb_width = (width + 31) / 32;
++    const int mb_width = (width + 31) / 32 + 1; // (the first one looks at the next)
+ 
+     c->current_q = av_malloc_array(mb_width, sizeof(*c->current_q));
+     c->prev_q = av_malloc_array(mb_width, sizeof(*c->prev_q));
+@@ -363,6 +363,19 @@
+     c->avctx = avctx;
+     c->slice_ctx[0] = c;
+ 
++    /* KB2f smooths a block that has a DC alone: the picture of the blocks' DCs
++     * under a window of 11x11 samples, each worth 50 - dx * dx - dy * dy. */
++    for (int i = 0; i < 64; i++) {
++        int sum[9] = { 0 };
++
++        for (int dy = -5; dy <= 5; dy++)
++            for (int dx = -5; dx <= 5; dx++)
++                sum[(((i >> 3) + dy + 8) >> 3) * 3 + (((i & 7) + dx + 8) >> 3)] +=
++                    50 - dx * dx - dy * dy;
++        for (int j = 0; j < 9; j++)
++            c->smooth[i][j] = sum[j] * (1.0f / 3629.0f);
++    }
++
+     c->last = av_frame_alloc();
+     if (!c->last)
+         return AVERROR(ENOMEM);
+@@ -425,6 +438,7 @@
+         sc->avctx = avctx;
+         sc->version = c->version;
+         sc->has_alpha = c->has_alpha;
++        sc->vectors_inside = c->vectors_inside;
+         sc->flags = c->flags;
+         sc->dsp = c->dsp;
+         sc->col_cbp = c->col_cbp;
+@@ -465,11 +479,27 @@
+     return 0;
+ }
+ 
++static const AVOption bink2_options[] = {
++    { "vectors_inside", "before KB2j: a vector that points outside the picture is moved inside, as in RAD's "
++      "64-bit library of the Mac game, and doesn't find the picture's edge repeated, as in bink2w32.dll 2.2a",
++      offsetof(Bink2Context, vectors_inside), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1,
++      AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_DECODING_PARAM },
++    { NULL },
++};
++
++static const AVClass bink2_class = {
++    .class_name = "binkvideo2",
++    .item_name  = av_default_item_name,
++    .option     = bink2_options,
++    .version    = LIBAVUTIL_VERSION_INT,
++};
++
+ const FFCodec ff_bink2_decoder = {
+     .p.name         = "binkvideo2",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("Bink video 2"),
+     .p.type         = AVMEDIA_TYPE_VIDEO,
+     .p.id           = AV_CODEC_ID_BINKVIDEO2,
++    .p.priv_class   = &bink2_class,
+     .priv_data_size = sizeof(Bink2Context),
+     .init           = bink2_decode_init,
+     .close          = bink2_decode_end,
+diff -ruN a/libavcodec/bink2f.h b/libavcodec/bink2f.h
+--- a/libavcodec/bink2f.h
++++ b/libavcodec/bink2f.h
+@@ -167,32 +167,40 @@
+     blk[7*step] = t08 - t12;
+ }
+ 
+-static void bink2f_idct_put(uint8_t *dst, int stride, float *block)
++/* to the nearest, just under half and what is negative towards zero: as Bink */
++static inline int bink2f_round(float v)
+ {
+-    block[0] += 512.f;
++    return (int)(v + 0.4999999f);
++}
+ 
++static void bink2f_idct(float *block, int has_ac)
++{
++    if (has_ac)
++        block[0] += 512.5f;
+     for (int i = 0; i < 8; i++)
+         bink2f_idct_1d(block + i, 8);
++    for (int i = 0; i < 8; i++)
++        bink2f_idct_1d(block + i * 8, 1);
++}
++
++static void bink2f_idct_put(uint8_t *dst, int stride, float *block, int has_ac)
++{
++    bink2f_idct(block, has_ac);
+     for (int i = 0; i < 8; i++) {
+-        bink2f_idct_1d(block, 1);
+         for (int j = 0; j < 8; j++)
+-            dst[j] = av_clip_uint8(lrintf(block[j] - 512.0f));
++            dst[j] = av_clip_uint8(has_ac ? (int)block[j] - 512 : bink2f_round(block[j]));
+         block += 8;
+         dst += stride;
+     }
+ }
+ 
+ static void bink2f_idct_add(uint8_t *dst, int stride,
+-                            float *block)
++                            float *block, int has_ac)
+ {
+-    block[0] += 512.f;
+-
+-    for (int i = 0; i < 8; i++)
+-        bink2f_idct_1d(block + i, 8);
++    bink2f_idct(block, has_ac);
+     for (int i = 0; i < 8; i++) {
+-        bink2f_idct_1d(block, 1);
+         for (int j = 0; j < 8; j++)
+-            dst[j] = av_clip_uint8(dst[j] + lrintf(block[j] - 512.0f));
++            dst[j] = av_clip_uint8(dst[j] + (has_ac ? (int)block[j] - 512 : bink2f_round(block[j])));
+         block += 8;
+         dst += stride;
+     }
+@@ -434,13 +442,15 @@
+ 
+ static int bink2f_decode_ac(GetBitContext *gb, const uint8_t *scan,
+                             float block[4][64], unsigned cbp,
+-                            float q, const float qmat[64])
++                            float q, const float qmat[64],
++                            uint8_t ac_count[4])
+ {
+     int idx, next, val, skip;
+     VLC *val_vlc, *skip_vlc;
+ 
+     for (int i = 0; i < 4; i++, cbp >>= 1) {
+         memset(block[i], 0, sizeof(**block) * 64);
++        ac_count[i] = 0;
+ 
+         if (!(cbp & 1))
+             continue;
+@@ -468,7 +478,8 @@
+                     val = -val;
+             }
+ 
+-            block[i][scan[idx]] = val * q * qmat[scan[idx]];
++            block[i][scan[idx]] = val * (q * qmat[scan[idx]]);
++            ac_count[i] += val != 0;
+             if (idx > 62)
+                 break;
+             idx++;
+@@ -497,6 +508,8 @@
+ {
+     GetBitContext *gb = &c->gb;
+     float *dc = c->current_dc[c->mb_pos].dc[c->comp];
++    uint16_t *state = c->current_idc[c->mb_pos].state[c->comp];
++    uint8_t ac_count[4];
+     int q, dq, ret;
+     unsigned cbp;
+ 
+@@ -511,14 +524,16 @@
+ 
+     for (int i = 0; i < 4; i++) {
+         ret = bink2f_decode_ac(gb, bink2f_luma_scan, block, cbp >> (4 * i),
+-                               bink2f_ac_quant[q], bink2f_luma_intra_qmat);
++                               bink2f_ac_quant[q], bink2f_luma_intra_qmat, ac_count);
+         if (ret < 0)
+             return ret;
+ 
+         for (int j = 0; j < 4; j++) {
++            state[luma_repos[i * 4 + j]] = bink2g_block_state(lrintf(dc[i * 4 + j]), ac_count[j], 1);
+             block[j][0] = dc[i * 4 + j] * 0.125f;
+             bink2f_idct_put(dst + (luma_repos[i*4+j]&3) * 8 +
+-                            (luma_repos[i*4+j]>>2) * 8 * stride, stride, block[j]);
++                            (luma_repos[i*4+j]>>2) * 8 * stride, stride, block[j],
++                            cbp >> (4 * i) & 15);
+         }
+     }
+ 
+@@ -533,6 +548,8 @@
+ {
+     GetBitContext *gb = &c->gb;
+     float *dc = c->current_dc[c->mb_pos].dc[c->comp];
++    uint16_t *state = c->current_idc[c->mb_pos].state[c->comp];
++    uint8_t ac_count[4];
+     int q, dq, ret;
+     unsigned cbp;
+ 
+@@ -546,13 +563,15 @@
+     bink2f_decode_dc(c, gb, dc, 0, q, 0, 2047, flags);
+ 
+     ret = bink2f_decode_ac(gb, bink2f_chroma_scan, block, cbp,
+-                           bink2f_ac_quant[q], bink2f_chroma_qmat);
++                           bink2f_ac_quant[q], bink2f_chroma_qmat, ac_count);
+     if (ret < 0)
+         return ret;
+ 
+     for (int j = 0; j < 4; j++) {
++        state[j] = bink2g_block_state(lrintf(dc[j]), ac_count[j], 1);
+         block[j][0] = dc[j] * 0.125f;
+-        bink2f_idct_put(dst + (j & 1) * 8 + (j >> 1) * 8 * stride, stride, block[j]);
++        bink2f_idct_put(dst + (j & 1) * 8 + (j >> 1) * 8 * stride, stride, block[j],
++                        cbp & 15);
+     }
+ 
+     return 0;
+@@ -566,6 +585,8 @@
+ {
+     GetBitContext *gb = &c->gb;
+     float *dc = c->current_dc[c->mb_pos].dc[c->comp];
++    uint16_t *state = c->current_idc[c->mb_pos].state[c->comp];
++    uint8_t ac_count[4];
+     unsigned cbp;
+     int q, dq;
+ 
+@@ -580,12 +601,13 @@
+ 
+     for (int i = 0; i < 4; i++) {
+         bink2f_decode_ac(gb, bink2f_luma_scan, block, cbp >> (i * 4),
+-                         bink2f_ac_quant[q], bink2f_luma_inter_qmat);
++                         bink2f_ac_quant[q], bink2f_luma_inter_qmat, ac_count);
+         for (int j = 0; j < 4; j++) {
++            state[luma_repos[i * 4 + j]] = bink2g_block_state(lrintf(dc[i * 4 + j]), ac_count[j], 0);
+             block[j][0] = dc[i * 4 + j] * 0.125f;
+             bink2f_idct_add(dst + (luma_repos[i*4+j]&3) * 8 +
+                             (luma_repos[i*4+j]>>2) * 8 * stride, stride,
+-                            block[j]);
++                            block[j], cbp >> (4 * i) & 15);
+         }
+     }
+ 
+@@ -600,6 +622,8 @@
+ {
+     GetBitContext *gb = &c->gb;
+     float *dc = c->current_dc[c->mb_pos].dc[c->comp];
++    uint16_t *state = c->current_idc[c->mb_pos].state[c->comp];
++    uint8_t ac_count[4];
+     unsigned cbp;
+     int q, dq;
+ 
+@@ -613,12 +637,13 @@
+     bink2f_decode_dc(c, gb, dc, 0, q, -1023, 1023, 0xA8);
+ 
+     bink2f_decode_ac(gb, bink2f_chroma_scan, block, cbp,
+-                     bink2f_ac_quant[q], bink2f_chroma_qmat);
++                     bink2f_ac_quant[q], bink2f_chroma_qmat, ac_count);
+ 
+     for (int i = 0; i < 4; i++) {
++        state[i] = bink2g_block_state(lrintf(dc[i]), ac_count[i], 0);
+         block[i][0] = dc[i] * 0.125f;
+         bink2f_idct_add(dst + (i & 1) * 8 + (i >> 1) * 8 * stride, stride,
+-                        block[i]);
++                        block[i], cbp & 15);
+     }
+ 
+     return 0;
+@@ -674,275 +699,6 @@
+     }
+ }
+ 
+-#define CH1FILTER(src)    ((6*(src)[0] + 2*(src)[1] + 4) >> 3)
+-#define CH2FILTER(src)    ((  (src)[0] +   (src)[1] + 1) >> 1)
+-#define CH3FILTER(src)    ((2*(src)[0] + 6*(src)[1] + 4) >> 3)
+-
+-#define CV1FILTER(src, i)    ((6*(src)[0] + 2*(src)[i] + 4) >> 3)
+-#define CV2FILTER(src, i)    ((  (src)[0] +   (src)[i] + 1) >> 1)
+-#define CV3FILTER(src, i)    ((2*(src)[0] + 6*(src)[i] + 4) >> 3)
+-
+-static void bink2f_c_mc(Bink2Context *c, int x, int y,
+-                        uint8_t *dst, int stride,
+-                        uint8_t *src, int sstride,
+-                        int width, int height,
+-                        int mv_x, int mv_y,
+-                        int mode)
+-{
+-    uint8_t *msrc;
+-    uint8_t temp[8*9];
+-
+-    if (mv_x < 0 || mv_x >= width ||
+-        mv_y < 0 || mv_y >= height)
+-        return;
+-
+-    msrc = src + mv_x + mv_y * sstride;
+-
+-    switch (mode) {
+-    case 0:
+-        copy_block8(dst, msrc, stride, sstride, 8);
+-        break;
+-    case 1:
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CH1FILTER(msrc + i));
+-            dst  += stride;
+-            msrc += sstride;
+-        }
+-        break;
+-    case 2:
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CH2FILTER(msrc + i));
+-            dst  += stride;
+-            msrc += sstride;
+-        }
+-        break;
+-    case 3:
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CH3FILTER(msrc + i));
+-            dst  += stride;
+-            msrc += sstride;
+-        }
+-        break;
+-    case 4:
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i*stride] = av_clip_uint8(CV1FILTER(msrc + i*sstride, sstride));
+-            dst  += 1;
+-            msrc += 1;
+-        }
+-        break;
+-    case 5:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH1FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV1FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 6:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH2FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV1FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 7:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH3FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV1FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 8:
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i*stride] = av_clip_uint8(CV2FILTER(msrc + i*sstride, sstride));
+-            dst  += 1;
+-            msrc += 1;
+-        }
+-        break;
+-    case 9:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH1FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV2FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 10:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH2FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV2FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 11:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH3FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV2FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 12:
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i*stride] = av_clip_uint8(CV3FILTER(msrc + i*sstride, sstride));
+-            dst  += 1;
+-            msrc += 1;
+-        }
+-        break;
+-    case 13:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH1FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV3FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 14:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH2FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV3FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    case 15:
+-        for (int i = 0; i < 9; i++) {
+-            for (int j = 0; j < 8; j++)
+-                temp[i*8+j] = av_clip_uint8(CH3FILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 8; j++) {
+-            for (int i = 0; i < 8; i++)
+-                dst[i] = av_clip_uint8(CV3FILTER(temp+j*8+i, 8));
+-            dst  += stride;
+-        }
+-        break;
+-    }
+-}
+-
+-static void bink2f_y_mc(Bink2Context *c, int x, int y,
+-                        uint8_t *dst, int stride,
+-                        uint8_t *src, int sstride,
+-                        int width, int height,
+-                        int mv_x, int mv_y, int mode)
+-{
+-    uint8_t *msrc;
+-
+-    if (mv_x < 0 || mv_x >= width ||
+-        mv_y < 0 || mv_y >= height)
+-        return;
+-
+-    msrc = src + mv_x + mv_y * sstride;
+-
+-    if (mode == 0) {
+-        copy_block16(dst, msrc, stride, sstride, 16);
+-    } else if (mode == 1) {
+-        for (int j = 0; j < 16; j++) {
+-            for (int i = 0; i < 16; i++)
+-                dst[i] = av_clip_uint8(LHFILTER(msrc + i));
+-            dst  += stride;
+-            msrc += sstride;
+-        }
+-    } else if (mode == 2) {
+-        for (int j = 0; j < 16; j++) {
+-            for (int i = 0; i < 16; i++)
+-                dst[i*stride] = av_clip_uint8(LVFILTER(msrc + i*sstride, sstride));
+-            dst  += 1;
+-            msrc += 1;
+-        }
+-    } else if (mode == 3) {
+-        uint8_t temp[21 * 16];
+-
+-        msrc -= 2 * sstride;
+-        for (int i = 0; i < 21; i++) {
+-            for (int j = 0; j < 16; j++)
+-                temp[i*16+j] = av_clip_uint8(LHFILTER(msrc + j));
+-            msrc += sstride;
+-        }
+-        for (int j = 0; j < 16; j++) {
+-            for (int i = 0; i < 16; i++)
+-                dst[i] = av_clip_uint8(LVFILTER(temp+(j+2)*16+i, 16));
+-            dst  += stride;
+-        }
+-    }
+-}
+-
+-static int bink2f_mcompensate_chroma(Bink2Context *c, int x, int y,
+-                                     uint8_t *dst, int stride,
+-                                     uint8_t *src, int sstride,
+-                                     int width, int height)
+-{
+-    MVectors *mv = &c->current_mv[c->mb_pos].mv;
+-    int mv_x, mv_y, mode;
+-
+-    mv_x  = (mv->v[0][0] >> 2) + x;
+-    mv_y  = (mv->v[0][1] >> 2) + y;
+-    mode  =  mv->v[0][0] & 3;
+-    mode |= (mv->v[0][1] & 3) << 2;
+-    bink2f_c_mc(c, x, y, dst + x, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x = (mv->v[1][0] >> 2) + x + 8;
+-    mv_y = (mv->v[1][1] >> 2) + y;
+-    mode  =  mv->v[1][0] & 3;
+-    mode |= (mv->v[1][1] & 3) << 2;
+-    bink2f_c_mc(c, x, y, dst + x + 8, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x = (mv->v[2][0] >> 2) + x;
+-    mv_y = (mv->v[2][1] >> 2) + y + 8;
+-    mode  =  mv->v[2][0] & 3;
+-    mode |= (mv->v[2][1] & 3) << 2;
+-    bink2f_c_mc(c, x, y, dst + x + 8 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x = (mv->v[3][0] >> 2) + x + 8;
+-    mv_y = (mv->v[3][1] >> 2) + y + 8;
+-    mode  =  mv->v[3][0] & 3;
+-    mode |= (mv->v[3][1] & 3) << 2;
+-    bink2f_c_mc(c, x, y, dst + x + 8 + 8 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    return 0;
+-}
+-
+ static float bink2f_average_block(uint8_t *src, int stride)
+ {
+     int sum = 0;
+@@ -984,41 +740,6 @@
+     }
+ }
+ 
+-static int bink2f_mcompensate_luma(Bink2Context *c, int x, int y,
+-                                   uint8_t *dst, int stride,
+-                                   uint8_t *src, int sstride,
+-                                   int width, int height)
+-{
+-    MVectors *mv = &c->current_mv[c->mb_pos].mv;
+-    int mv_x, mv_y, mode;
+-
+-    mv_x  = (mv->v[0][0] >> 1) + x;
+-    mv_y  = (mv->v[0][1] >> 1) + y;
+-    mode  =  mv->v[0][0] & 1;
+-    mode |= (mv->v[0][1] & 1) << 1;
+-    bink2f_y_mc(c, x, y, dst + x, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x  = (mv->v[1][0] >> 1) + x + 16;
+-    mv_y  = (mv->v[1][1] >> 1) + y;
+-    mode  =  mv->v[1][0] & 1;
+-    mode |= (mv->v[1][1] & 1) << 1;
+-    bink2f_y_mc(c, x, y, dst + x + 16, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x  = (mv->v[2][0] >> 1) + x;
+-    mv_y  = (mv->v[2][1] >> 1) + y + 16;
+-    mode  =  mv->v[2][0] & 1;
+-    mode |= (mv->v[2][1] & 1) << 1;
+-    bink2f_y_mc(c, x, y, dst + x + 16 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x  = (mv->v[3][0] >> 1) + x + 16;
+-    mv_y  = (mv->v[3][1] >> 1) + y + 16;
+-    mode  =  mv->v[3][0] & 1;
+-    mode |= (mv->v[3][1] & 1) << 1;
+-    bink2f_y_mc(c, x, y, dst + x + 16 + 16 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    return 0;
+-}
+-
+ static int bink2f_decode_mv(Bink2Context *c, GetBitContext *gb, int x, int y,
+                             int flags, MVectors *mv)
+ {
+@@ -1057,7 +778,8 @@
+ {
+     GetBitContext *gb = &c->gb;
+     int w = c->avctx->width;
+-    int h = c->avctx->height;
++    const int ref_w = FFALIGN(w, 32); // (the planes hold whole macroblocks)
++    const int ref_h = FFALIGN(c->avctx->height, 32);
+     int flags, ret = 0;
+ 
+     memset(c->prev_mv, 0, ((c->avctx->width + 31) / 32) * sizeof(*c->prev_mv));
+@@ -1076,6 +798,8 @@
+ 
+             c->mb_pos = x / 32;
+             c->current_dc[c->mb_pos].block_type = type;
++            memset(c->current_idc[c->mb_pos].state, 0,
++                   sizeof(c->current_idc[c->mb_pos].state));
+             flags = 0;
+             if (y == start)
+                 flags |= 0x80;
+@@ -1153,46 +877,46 @@
+                 bink2f_decode_mv(c, gb, x, y, flags, &mv);
+                 bink2f_predict_mv(c, x, y, flags, mv);
+                 c->comp = 0;
+-                ret = bink2f_mcompensate_luma(c, x, y,
++                ret = bink2g_mcompensate_luma(c, x, y,
+                                               dst[0], stride[0],
+                                               src[0], sstride[0],
+-                                              w, h);
++                                              ref_w, ref_h);
+                 if (ret < 0)
+                     goto fail;
+                 c->comp = 1;
+-                ret = bink2f_mcompensate_chroma(c, x/2, y/2,
++                ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[2], stride[2],
+                                                 src[2], sstride[2],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+                 c->comp = 2;
+-                ret = bink2f_mcompensate_chroma(c, x/2, y/2,
++                ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[1], stride[1],
+                                                 src[1], sstride[1],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+                 break;
+             case RESIDUE_BLOCK:
+                 bink2f_decode_mv(c, gb, x, y, flags, &mv);
+                 bink2f_predict_mv(c, x, y, flags, mv);
+-                ret = bink2f_mcompensate_luma(c, x, y,
++                ret = bink2g_mcompensate_luma(c, x, y,
+                                               dst[0], stride[0],
+                                               src[0], sstride[0],
+-                                              w, h);
++                                              ref_w, ref_h);
+                 if (ret < 0)
+                     goto fail;
+-                ret = bink2f_mcompensate_chroma(c, x/2, y/2,
++                ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[2], stride[2],
+                                                 src[2], sstride[2],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+-                ret = bink2f_mcompensate_chroma(c, x/2, y/2,
++                ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[1], stride[1],
+                                                 src[1], sstride[1],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+                 c->comp = 0;
+@@ -1223,6 +947,11 @@
+             }
+         }
+ 
++        memcpy(c->frame_idc + (y >> 5) * ((w + 31) >> 5), c->current_idc,
++               ((w + 31) >> 5) * sizeof(*c->frame_idc));
++        memcpy(c->frame_mv + (y >> 5) * ((w + 31) >> 5), c->current_mv,
++               ((w + 31) >> 5) * sizeof(*c->frame_mv));
++
+         dst[0] += stride[0] * 32;
+         dst[1] += stride[1] * 16;
+         dst[2] += stride[2] * 16;
+diff -ruN a/libavcodec/bink2g.h b/libavcodec/bink2g.h
+--- a/libavcodec/bink2g.h
++++ b/libavcodec/bink2g.h
+@@ -310,6 +310,14 @@
+     },
+ };
+ 
++/* av_clip_uint8 of a 16-bit value, in the form that compilers do eight or sixteen at a time */
++static av_always_inline uint8_t bink2g_clip(int16_t v)
++{
++    v = v < 0 ? 0 : v;
++    return v > 255 ? 255 : v;
++}
++
++/* Bink does this in 16 bits, and what doesn't fit wraps. */
+ static inline void bink2g_idct_1d(int16_t *blk, int step, int shift)
+ {
+ #define idct_mul_a(val) ((val) + ((val) >> 2))
+@@ -317,57 +325,142 @@
+ #define idct_mul_c(val) ((val) - ((val) >> 2) - ((val) >> 4))
+ #define idct_mul_d(val) ((val) + ((val) >> 2) - ((val) >> 4))
+ #define idct_mul_e(val) ((val) >> 2)
+-    int tmp00 =  blk[3*step] + blk[5*step];
+-    int tmp01 =  blk[3*step] - blk[5*step];
+-    int tmp02 =  idct_mul_a(blk[2*step]) + idct_mul_b(blk[6*step]);
+-    int tmp03 =  idct_mul_b(blk[2*step]) - idct_mul_a(blk[6*step]);
+-    int tmp0  = (blk[0*step] + blk[4*step]) + tmp02;
+-    int tmp1  = (blk[0*step] + blk[4*step]) - tmp02;
+-    int tmp2  =  blk[0*step] - blk[4*step];
+-    int tmp3  =  blk[1*step] + tmp00;
+-    int tmp4  =  blk[1*step] - tmp00;
+-    int tmp5  =  tmp01 + blk[7*step];
+-    int tmp6  =  tmp01 - blk[7*step];
+-    int tmp7  =  tmp4 + idct_mul_c(tmp6);
+-    int tmp8  =  idct_mul_c(tmp4) - tmp6;
+-    int tmp9  =  idct_mul_d(tmp3) + idct_mul_e(tmp5);
+-    int tmp10 =  idct_mul_e(tmp3) - idct_mul_d(tmp5);
+-    int tmp11 =  tmp2 + tmp03;
+-    int tmp12 =  tmp2 - tmp03;
+-
+-    blk[0*step] = (tmp0  + tmp9)  >> shift;
+-    blk[1*step] = (tmp11 + tmp7)  >> shift;
+-    blk[2*step] = (tmp12 + tmp8)  >> shift;
+-    blk[3*step] = (tmp1  + tmp10) >> shift;
+-    blk[4*step] = (tmp1  - tmp10) >> shift;
+-    blk[5*step] = (tmp12 - tmp8)  >> shift;
+-    blk[6*step] = (tmp11 - tmp7)  >> shift;
+-    blk[7*step] = (tmp0  - tmp9)  >> shift;
+-}
+-
+-static void bink2g_idct_put(uint8_t *dst, int stride, int16_t *block)
++    int16_t tmp00 =  blk[3*step] + blk[5*step];
++    int16_t tmp01 =  blk[3*step] - blk[5*step];
++    int16_t tmp02 =  idct_mul_a(blk[2*step]) + idct_mul_b(blk[6*step]);
++    int16_t tmp03 =  idct_mul_b(blk[2*step]) - idct_mul_a(blk[6*step]);
++    int16_t tmp0  = (blk[0*step] + blk[4*step]) + tmp02;
++    int16_t tmp1  = (blk[0*step] + blk[4*step]) - tmp02;
++    int16_t tmp2  =  blk[0*step] - blk[4*step];
++    int16_t tmp3  =  blk[1*step] + tmp00;
++    int16_t tmp4  =  blk[1*step] - tmp00;
++    int16_t tmp5  =  tmp01 + blk[7*step];
++    int16_t tmp6  =  tmp01 - blk[7*step];
++    int16_t tmp7  =  tmp4 + idct_mul_c(tmp6);
++    int16_t tmp8  =  idct_mul_c(tmp4) - tmp6;
++    int16_t tmp9  =  idct_mul_d(tmp3) + idct_mul_e(tmp5);
++    int16_t tmp10 =  idct_mul_e(tmp3) - idct_mul_d(tmp5);
++    int16_t tmp11 =  tmp2 + tmp03;
++    int16_t tmp12 =  tmp2 - tmp03;
++
++    blk[0*step] = (int16_t)(tmp0  + tmp9) >> shift;
++    blk[1*step] = (int16_t)(tmp11 + tmp7) >> shift;
++    blk[2*step] = (int16_t)(tmp12 + tmp8) >> shift;
++    blk[3*step] = (int16_t)(tmp1  + tmp10) >> shift;
++    blk[4*step] = (int16_t)(tmp1  - tmp10) >> shift;
++    blk[5*step] = (int16_t)(tmp12 - tmp8) >> shift;
++    blk[6*step] = (int16_t)(tmp11 - tmp7) >> shift;
++    blk[7*step] = (int16_t)(tmp0  - tmp9) >> shift;
++}
++
++/* Both passes go over columns, eight at a time where the compiler can: the block is
++ * turned between them, and comes out as it is shown. */
++static void bink2g_idct(int16_t out[64], int16_t block[64])
+ {
+     for (int i = 0; i < 8; i++)
+         bink2g_idct_1d(block + i, 8, 0);
+     for (int i = 0; i < 8; i++)
+-        bink2g_idct_1d(block + i * 8, 1, 6);
+-    for (int i = 0; i < 8; i++) {
+         for (int j = 0; j < 8; j++)
+-            dst[j] = av_clip_uint8(block[j * 8 + i]);
+-        dst += stride;
+-    }
++            out[j * 8 + i] = block[i * 8 + j];
++    for (int i = 0; i < 8; i++)
++        bink2g_idct_1d(out + i, 8, 6);
+ }
+ 
+-static void bink2g_idct_add(uint8_t *dst, int stride, int16_t *block)
++/* (coefs: how many the block has beside its DC; with none, every sample is the same) */
++static void bink2g_idct_put(uint8_t *dst, int stride, int16_t *block, int coefs)
+ {
+-    for (int i = 0; i < 8; i++)
+-        bink2g_idct_1d(block + i, 8, 0);
+-    for (int i = 0; i < 8; i++)
+-        bink2g_idct_1d(block + i * 8, 1, 6);
+-    for (int i = 0; i < 8; i++) {
++    LOCAL_ALIGNED_16(int16_t, out, [64]);
++
++    if (!coefs) {
++        const int v = av_clip_uint8(block[0] >> 6);
++
++        for (int i = 0; i < 8; i++, dst += stride)
++            memset(dst, v, 8);
++        return;
++    }
++    bink2g_idct(out, block);
++    for (int i = 0; i < 8; i++, dst += stride)
+         for (int j = 0; j < 8; j++)
+-            dst[j] = av_clip_uint8(dst[j] + block[j * 8 + i]);
++            dst[j] = bink2g_clip(out[i * 8 + j]);
++}
++
++static void bink2g_idct_residual(int16_t *dst, int stride, int16_t *block, int coefs)
++{
++    LOCAL_ALIGNED_16(int16_t, out, [64]);
++
++    if (!coefs) {
++        const int16_t v = block[0] >> 6;
++
++        for (int i = 0; i < 8; i++, dst += stride)
++            for (int j = 0; j < 8; j++)
++                dst[j] = v;
++        return;
++    }
++    bink2g_idct(out, block);
++    for (int i = 0; i < 8; i++, dst += stride)
++        memcpy(dst, out + i * 8, 8 * sizeof(*dst));
++}
++
++/* The edge between two blocks of a macroblock's residue: p is the first sample
++ * after the edge, step goes across it and next along it. */
++static void bink2g_filter_residual_edge(int16_t *p, int step, int next,
++                                        uint16_t before_state, uint16_t after_state,
++                                        int before_dc, int after_dc)
++{
++    const unsigned before = (before_state >> 13) & 3;
++    const unsigned after  = (after_state  >> 13) & 3;
++
++    if (!(before | after) ||
++        (before == 3 && after == 3 && FFABS(before_dc - after_dc) <= 32))
++        return;
++
++    for (int i = 0; i < 8; i++, p += next) {
++        const int delta = p[0] - p[-step];
++        const int outer = (2 * delta + 8) >> 4;
++        const int inner = (4 * delta + 8) >> 4;
++
++        if (before >= 2)
++            p[-2 * step] += outer;
++        if (before >= 1)
++            p[-step] += inner;
++        if (after >= 1)
++            p[0] -= inner;
++        if (after >= 2)
++            p[step] -= outer;
++    }
++}
++
++/* Smooths the edges between the 8x8 blocks of a macroblock's residue (n blocks
++ * each way), unless the frame has its edge filters off or says that this one is
++ * not used (0x40000), then adds it to the prediction. */
++static void bink2g_add_residual(Bink2Context *c,
++                                uint8_t *dst, int stride, int16_t *res, int n,
++                                const uint16_t *state, const int *dc)
++{
++    const int size = n * 8;
++    int any = 0;
++
++    for (int i = 0; i < n * n; i++)
++        any |= dc[i] | (~state[i] & 0x6000); // (a state's strength is 3 without coefficients)
++    if (!any)
++        return;
++
++    for (int by = 0; by < n && !(c->frame_flags & 0x44000); by++)
++        for (int bx = 1; bx < n; bx++)
++            bink2g_filter_residual_edge(res + by * 8 * size + bx * 8, 1, size,
++                                        state[by * n + bx - 1], state[by * n + bx],
++                                        dc[by * n + bx - 1], dc[by * n + bx]);
++    for (int by = 1; by < n && !(c->frame_flags & 0x48000); by++)
++        for (int bx = 0; bx < n; bx++)
++            bink2g_filter_residual_edge(res + by * 8 * size + bx * 8, size, 1,
++                                        state[(by - 1) * n + bx], state[by * n + bx],
++                                        dc[(by - 1) * n + bx], dc[by * n + bx]);
++
++    for (int y = 0; y < size; y++) {
++        for (int x = 0; x < size; x++)
++            dst[x] = bink2g_clip(dst[x] + res[x]);
+         dst += stride;
++        res += size;
+     }
+ }
+ 
+@@ -680,7 +773,7 @@
+             state[raster_index] = bink2g_block_state(dc[block_index], ac_count[j], 1);
+             block[j][0] = dc[block_index] * 8 + 32;
+             bink2g_idct_put(dst + (raster_index & 3) * 8 +
+-                            (raster_index >> 2) * 8 * stride, stride, block[j]);
++                            (raster_index >> 2) * 8 * stride, stride, block[j], ac_count[j]);
+         }
+     }
+ 
+@@ -712,7 +805,7 @@
+         state[j] = bink2g_block_state(dc[j], ac_count[j], 1);
+         block[j][0] = dc[j] * 8 + 32;
+         bink2g_idct_put(dst + (j & 1) * 8 +
+-                        (j >> 1) * 8 * stride, stride, block[j]);
++                        (j >> 1) * 8 * stride, stride, block[j], ac_count[j]);
+     }
+ 
+     return 0;
+@@ -727,6 +820,8 @@
+     int *dc = c->current_idc[c->mb_pos].dc[c->comp];
+     uint16_t *state = c->current_idc[c->mb_pos].state[c->comp];
+     const int maxdc = c->frame_flags & 0x40000 ? 2047 : 1023;
++    LOCAL_ALIGNED_16(int16_t, res, [32 * 32]);
++    int rdc[16];
+     unsigned cbp;
+     int ret;
+ 
+@@ -748,11 +843,12 @@
+ 
+             state[raster_index] = bink2g_block_state(dc[block_index], ac_count[j], 0);
+             block[j][0] = dc[block_index] * 8 + 32;
+-            bink2g_idct_add(dst + (raster_index & 3) * 8 +
+-                            (raster_index >> 2) * 8 * stride,
+-                            stride, block[j]);
++            rdc[raster_index] = dc[block_index];
++            bink2g_idct_residual(res + (raster_index & 3) * 8 +
++                                 (raster_index >> 2) * 8 * 32, 32, block[j], ac_count[j]);
+         }
+     }
++    bink2g_add_residual(c, dst, stride, res, 4, state, rdc);
+ 
+     return 0;
+ }
+@@ -767,6 +863,7 @@
+     uint16_t *state = c->current_idc[c->mb_pos].state[c->comp];
+     uint8_t ac_count[4];
+     const int maxdc = c->frame_flags & 0x40000 ? 2047 : 1023;
++    LOCAL_ALIGNED_16(int16_t, res, [16 * 16]);
+     unsigned cbp;
+     int ret;
+ 
+@@ -782,9 +879,9 @@
+     for (int j = 0; j < 4; j++) {
+         state[j] = bink2g_block_state(dc[j], ac_count[j], 0);
+         block[j][0] = dc[j] * 8 + 32;
+-        bink2g_idct_add(dst + (j & 1) * 8 +
+-                        (j >> 1) * 8 * stride, stride, block[j]);
++        bink2g_idct_residual(res + (j & 1) * 8 + (j >> 1) * 8 * 16, 16, block[j], ac_count[j]);
+     }
++    bink2g_add_residual(c, dst, stride, res, 2, state, dc);
+ 
+     return 0;
+ }
+@@ -927,109 +1024,116 @@
+                             c->prev_q[c->mb_pos - 1].inter_q) + dq;
+ }
+ 
+-static const uint8_t bink2g_chroma_weights[4][2] = {
+-    { 1, 0 },
+-    { 3, 1 },
+-    { 1, 1 },
+-    { 1, 3 },
+-};
++/* The size x size block at x, y of a reference plane, with the 2 samples before it
++ * and the 3 after it that the filters read: in place, or where that reaches
++ * outside the plane a copy in buf, the plane's edge repeated. */
++#define BINK2_REF_STRIDE (16 + 5)
++static const uint8_t *bink2g_reference(const uint8_t *src, int *stride,
++                                       int width, int height,
++                                       int x, int y, int size,
++                                       uint8_t buf[BINK2_REF_STRIDE * BINK2_REF_STRIDE])
++{
++    if (x >= 2 && y >= 2 && x + size + 3 <= width && y + size + 3 <= height)
++        return src + x + y * *stride;
+ 
+-static const uint8_t bink2g_chroma_shifts[4] = { 0, 2, 1, 2 };
++    for (int j = 0; j < size + 5; j++) {
++        const uint8_t *line = src + av_clip(y - 2 + j, 0, height - 1) * *stride;
++
++        for (int i = 0; i < size + 5; i++)
++            buf[j * BINK2_REF_STRIDE + i] = line[av_clip(x - 2 + i, 0, width - 1)];
++    }
++    *stride = BINK2_REF_STRIDE;
++    return buf + 2 * BINK2_REF_STRIDE + 2;
++}
+ 
+ static void bink2g_c_mc(Bink2Context *c, int x, int y,
+-                        uint8_t *dst, int stride,
+-                        uint8_t *src, int sstride,
++                        uint8_t *restrict dst, int stride,
++                        const uint8_t *restrict src, int sstride,
+                         int width, int height,
+                         int mv_x, int mv_y,
+                         int mode)
+ {
+-    const uint8_t *msrc;
+-    int hphase, vphase, shift, rounding;
+-
+-    if (mv_x < 0 || mv_x >= width ||
+-        mv_y < 0 || mv_y >= height)
+-        return;
+-
+-    msrc = src + mv_x + mv_y * sstride;
++    uint8_t buf[BINK2_REF_STRIDE * BINK2_REF_STRIDE];
++    const uint8_t *msrc = bink2g_reference(src, &sstride, width, height,
++                                           mv_x, mv_y, 8, buf);
++    LOCAL_ALIGNED_16(uint16_t, temp, [9 * 8]);
++    uint16_t left, right, above, below;
++    int across, down;
+ 
+     if (mode == 0) {
+         copy_block8(dst, msrc, stride, sstride, 8);
+         return;
+     }
+ 
+-    hphase = mode & 3;
+-    vphase = mode >> 2;
+-    shift = bink2g_chroma_shifts[hphase] + bink2g_chroma_shifts[vphase];
+-    rounding = 1 << (shift - 1);
+-
+-    for (int y = 0; y < 8; y++) {
+-        const uint8_t *top = msrc + y * sstride;
+-        const uint8_t *bottom = top + (vphase != 0) * sstride;
+-
+-        for (int x = 0; x < 8; x++) {
+-            const int top_value = bink2g_chroma_weights[hphase][0] * top[x] +
+-                                  bink2g_chroma_weights[hphase][1] * top[x + (hphase != 0)];
+-            const int bottom_value = bink2g_chroma_weights[hphase][0] * bottom[x] +
+-                                     bink2g_chroma_weights[hphase][1] * bottom[x + (hphase != 0)];
+-            const int value = bink2g_chroma_weights[vphase][0] * top_value +
+-                              bink2g_chroma_weights[vphase][1] * bottom_value;
++    /* (a weight of 2 and 2 with the shift one further is 1 and 1: the same for every phase) */
++    right = mode & 3;
++    left  = 4 - right;
++    below = mode >> 2;
++    above = 4 - below;
++    across = right != 0;
++    down = below ? sstride : 0;
++
++    for (int y = 0; y < 9; y++, msrc += y < 8 ? sstride : down)
++        for (int x = 0; x < 8; x++)
++            temp[y * 8 + x] = left * msrc[x] + right * msrc[x + across];
++    for (int y = 0; y < 8; y++, dst += stride)
++        for (int x = 0; x < 8; x++)
++            dst[x] = (uint16_t)(above * temp[y * 8 + x] + below * temp[y * 8 + 8 + x] + 8) >> 4;
++}
++
++/* An edge in the picture: p is the first sample after it, step goes across it and
++ * next along it; before and after are the strengths of its two sides. */
++static av_always_inline void bink2g_filter_edge(uint8_t *p, int step, int next,
++                                                unsigned before, unsigned after)
++{
++    const int b2 = -(before >= 2), b1 = -(before >= 1), a1 = -(after >= 1), a2 = -(after >= 2);
++
++    if (!(before | after) || (before == 3 && after == 3))
++        return;
+ 
+-            dst[x] = (value + rounding) >> shift;
+-        }
+-        dst += stride;
++    for (int i = 0; i < 8; i++, p += next) {
++        const int16_t delta = p[0] - p[-step];
++        const int16_t outer = (int16_t)(2 * delta + 8) >> 4;
++        const int16_t inner = (int16_t)(4 * delta + 8) >> 4;
++
++        p[-2 * step] = bink2g_clip((p[-2 * step] + (outer & b2)));
++        p[-step]     = bink2g_clip((p[-step] + (inner & b1)));
++        p[0]         = bink2g_clip((p[0] - (inner & a1)));
++        p[step]      = bink2g_clip((p[step] - (outer & a2)));
+     }
+ }
+ 
+ static void bink2g_filter_vertical_edge(uint8_t *p, int stride,
+                                         unsigned left, unsigned right)
+ {
+-    const unsigned index = left | (right << 2);
+-
+-    if (!index || index == 15)
+-        return;
+-
+-    for (int y = 0; y < 8; y++, p += stride) {
+-        const int b = p[-1];
+-        const int c = p[0];
+-        const int delta = c - b;
+-        const int outer = (2 * delta + 8) >> 4;
+-        const int inner = (4 * delta + 8) >> 4;
+-
+-        if (left >= 2)
+-            p[-2] = av_clip_uint8(p[-2] + outer);
+-        if (left >= 1)
+-            p[-1] = av_clip_uint8(b + inner);
+-        if (right >= 1)
+-            p[0] = av_clip_uint8(c - inner);
+-        if (right >= 2)
+-            p[1] = av_clip_uint8(p[1] - outer);
+-    }
++    bink2g_filter_edge(p, 1, stride, left, right);
+ }
+ 
+ static void bink2g_filter_horizontal_edge(uint8_t *p, int stride,
+                                           unsigned top, unsigned bottom)
+ {
+-    const unsigned index = top | (bottom << 2);
+-
+-    if (!index || index == 15)
+-        return;
+-
+-    for (int x = 0; x < 8; x++, p++) {
+-        const int b = p[-stride];
+-        const int c = p[0];
+-        const int delta = c - b;
+-        const int outer = (2 * delta + 8) >> 4;
+-        const int inner = (4 * delta + 8) >> 4;
++    bink2g_filter_edge(p, stride, 1, top, bottom);
++}
+ 
+-        if (top >= 2)
+-            p[-2 * stride] = av_clip_uint8(p[-2 * stride] + outer);
+-        if (top >= 1)
+-            p[-stride] = av_clip_uint8(b + inner);
+-        if (bottom >= 1)
+-            p[0] = av_clip_uint8(c - inner);
+-        if (bottom >= 2)
+-            p[stride] = av_clip_uint8(p[stride] - outer);
+-    }
++/* A vector along one axis as it is followed. at: where the 16x16 quarter of the
++ * macroblock is, size: the picture's, both in luma samples; v: in half of them.
++ * In KB2j, and before it as RAD's 64-bit library of the Mac game decodes that, the
++ * block a vector makes stays inside the picture. Before KB2j the library takes what
++ * points before the picture's start from its end, as an unsigned comparison has it. */
++static av_always_inline int bink2g_vector(const Bink2Context *c, int at, int v, int size)
++{
++    const int first = v & 1 ? 5 : 0, last = 2 * size - 32 - first;
++    const int from = 2 * at + v;
++
++    if (c->version > 'i')
++        return av_clip(from, first, last) - 2 * at;
++    if (!c->vectors_inside)
++        return v;
++    if (!(v & 1))
++        return (unsigned)from <= last ? v : last - 2 * at;
++    if ((unsigned)from > last - 2)
++        return last - 5 - 2 * at;
++    return from < 4 ? 4 - 2 * at : v;
+ }
+ 
+ static int bink2g_mcompensate_chroma(Bink2Context *c, int x, int y,
+@@ -1037,80 +1141,86 @@
+                                      uint8_t *src, int sstride,
+                                      int width, int height)
+ {
+-    MVectors *mv = &c->current_mv[c->mb_pos].mv;
+-    int mv_x, mv_y, mode;
++    const MVectors *mv = &c->current_mv[c->mb_pos].mv;
+ 
+-    mv_x  = (mv->v[0][0] >> 2) + x;
+-    mv_y  = (mv->v[0][1] >> 2) + y;
+-    mode  =  mv->v[0][0] & 3;
+-    mode |= (mv->v[0][1] & 3) << 2;
+-    bink2g_c_mc(c, x, y, dst + x, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x = (mv->v[1][0] >> 2) + x + 8;
+-    mv_y = (mv->v[1][1] >> 2) + y;
+-    mode  =  mv->v[1][0] & 3;
+-    mode |= (mv->v[1][1] & 3) << 2;
+-    bink2g_c_mc(c, x, y, dst + x + 8, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x = (mv->v[2][0] >> 2) + x;
+-    mv_y = (mv->v[2][1] >> 2) + y + 8;
+-    mode  =  mv->v[2][0] & 3;
+-    mode |= (mv->v[2][1] & 3) << 2;
+-    bink2g_c_mc(c, x, y, dst + x + 8 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x = (mv->v[3][0] >> 2) + x + 8;
+-    mv_y = (mv->v[3][1] >> 2) + y + 8;
+-    mode  =  mv->v[3][0] & 3;
+-    mode |= (mv->v[3][1] & 3) << 2;
+-    bink2g_c_mc(c, x, y, dst + x + 8 + 8 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
++    for (int i = 0; i < 4; i++) {
++        const int bx = x + 8 * (i & 1), by = y + 8 * (i >> 1);
++        const int mv_x = bink2g_vector(c, 2 * bx, mv->v[i][0], 2 * width);
++        const int mv_y = bink2g_vector(c, 2 * by, mv->v[i][1], 2 * height);
++
++        bink2g_c_mc(c, x, y, dst + x + 8 * (i & 1) + 8 * (i >> 1) * stride, stride,
++                    src, sstride, width, height, (mv_x >> 2) + bx, (mv_y >> 2) + by,
++                    (mv_x & 3) | (mv_y & 3) << 2);
++    }
+ 
+     return 0;
+ }
+ 
++/* The half-pixel filter between c and d (LHFILTER). 16 bits hold every step of it, over
++ * samples and over what it made of them: said to the compiler, it does eight at a time. */
++static av_always_inline int16_t bink2g_half(int a, int b, int c, int d, int e, int f)
++{
++    const int16_t near = (int16_t)((c + d) * 19) >> 1;
++    const int16_t next = (b + e) * 2;
++    const int16_t far  = (int16_t)(a + f) >> 1;
++
++    return (int16_t)(near - next + far + 8) >> 4;
++}
++
++static av_always_inline void bink2g_half_line(int16_t *restrict dst, const uint8_t *restrict src,
++                                              ptrdiff_t step)
++{
++    for (int i = 0; i < 16; i++)
++        dst[i] = bink2g_half(src[i - 2 * step], src[i - step], src[i], src[i + step],
++                             src[i + 2 * step], src[i + 3 * step]);
++}
++
++static av_always_inline void bink2g_put_line(uint8_t *restrict dst, const int16_t *restrict src)
++{
++    for (int i = 0; i < 16; i++)
++        dst[i] = bink2g_clip(src[i]);
++}
++
++static av_always_inline void bink2g_filter_line(uint8_t *restrict dst, const int16_t *restrict src)
++{
++    int16_t line[16];
++
++    for (int i = 0; i < 16; i++)
++        line[i] = bink2g_half(src[i - 32], src[i - 16], src[i], src[i + 16], src[i + 32], src[i + 48]);
++    bink2g_put_line(dst, line);
++}
++
+ static void bink2g_y_mc(Bink2Context *c, int x, int y,
+-                        uint8_t *dst, int stride,
+-                        uint8_t *src, int sstride,
++                        uint8_t *restrict dst, int stride,
++                        const uint8_t *restrict src, int sstride,
+                         int width, int height,
+                         int mv_x, int mv_y, int mode)
+ {
+-    uint8_t *msrc;
+-
+-    if (mv_x < 0 || mv_x >= width ||
+-        mv_y < 0 || mv_y >= height)
+-        return;
+-
+-    msrc = src + mv_x + mv_y * sstride;
++    uint8_t buf[BINK2_REF_STRIDE * BINK2_REF_STRIDE];
++    const uint8_t *msrc = bink2g_reference(src, &sstride, width, height,
++                                           mv_x, mv_y, 16, buf);
++    LOCAL_ALIGNED_16(int16_t, temp, [21 * 16]);
+ 
+     if (mode == 0) {
+         copy_block16(dst, msrc, stride, sstride, 16);
+-    } else if (mode == 1) {
+-        for (int j = 0; j < 16; j++) {
+-            for (int i = 0; i < 16; i++)
+-                dst[i] = av_clip_uint8(LHFILTER(msrc + i));
+-            dst  += stride;
+-            msrc += sstride;
+-        }
+-    } else if (mode == 2) {
+-        for (int j = 0; j < 16; j++) {
+-            for (int i = 0; i < 16; i++)
+-                dst[i*stride] = av_clip_uint8(LVFILTER(msrc + i*sstride, sstride));
+-            dst  += 1;
+-            msrc += 1;
+-        }
+-    } else if (mode == 3) {
+-        int16_t temp[21 * 16];
++        return;
++    }
+ 
+-        msrc -= 2 * sstride;
+-        for (int i = 0; i < 21; i++) {
+-            for (int j = 0; j < 16; j++)
+-                temp[i*16+j] = LHFILTER(msrc + j);
+-            msrc += sstride;
++    if (mode == 1) {
++        for (int j = 0; j < 16; j++, dst += stride, msrc += sstride) {
++            bink2g_half_line(temp, msrc, 1);
++            bink2g_put_line(dst, temp);
+         }
+-        for (int j = 0; j < 16; j++) {
+-            for (int i = 0; i < 16; i++)
+-                dst[i] = av_clip_uint8(LVFILTER(temp+(j+2)*16+i, 16));
+-            dst  += stride;
++    } else if (mode == 2) {
++        for (int j = 0; j < 16; j++, dst += stride, msrc += sstride) {
++            bink2g_half_line(temp, msrc, sstride);
++            bink2g_put_line(dst, temp);
+         }
++    } else {
++        for (int j = 0; j < 21; j++)
++            bink2g_half_line(temp + j * 16, msrc + (j - 2) * sstride, 1);
++        for (int j = 0; j < 16; j++, dst += stride)
++            bink2g_filter_line(dst, temp + (j + 2) * 16);
+     }
+ }
+ 
+@@ -1119,32 +1229,17 @@
+                                    uint8_t *src, int sstride,
+                                    int width, int height)
+ {
+-    MVectors *mv = &c->current_mv[c->mb_pos].mv;
+-    int mv_x, mv_y, mode;
++    const MVectors *mv = &c->current_mv[c->mb_pos].mv;
+ 
+-    mv_x  = (mv->v[0][0] >> 1) + x;
+-    mv_y  = (mv->v[0][1] >> 1) + y;
+-    mode  =  mv->v[0][0] & 1;
+-    mode |= (mv->v[0][1] & 1) << 1;
+-    bink2g_y_mc(c, x, y, dst + x, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x  = (mv->v[1][0] >> 1) + x + 16;
+-    mv_y  = (mv->v[1][1] >> 1) + y;
+-    mode  =  mv->v[1][0] & 1;
+-    mode |= (mv->v[1][1] & 1) << 1;
+-    bink2g_y_mc(c, x, y, dst + x + 16, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x  = (mv->v[2][0] >> 1) + x;
+-    mv_y  = (mv->v[2][1] >> 1) + y + 16;
+-    mode  =  mv->v[2][0] & 1;
+-    mode |= (mv->v[2][1] & 1) << 1;
+-    bink2g_y_mc(c, x, y, dst + x + 16 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
+-
+-    mv_x  = (mv->v[3][0] >> 1) + x + 16;
+-    mv_y  = (mv->v[3][1] >> 1) + y + 16;
+-    mode  =  mv->v[3][0] & 1;
+-    mode |= (mv->v[3][1] & 1) << 1;
+-    bink2g_y_mc(c, x, y, dst + x + 16 + 16 * stride, stride, src, sstride, width, height, mv_x, mv_y, mode);
++    for (int i = 0; i < 4; i++) {
++        const int bx = x + 16 * (i & 1), by = y + 16 * (i >> 1);
++        const int mv_x = bink2g_vector(c, bx, mv->v[i][0], width);
++        const int mv_y = bink2g_vector(c, by, mv->v[i][1], height);
++
++        bink2g_y_mc(c, x, y, dst + x + 16 * (i & 1) + 16 * (i >> 1) * stride, stride,
++                    src, sstride, width, height, (mv_x >> 1) + bx, (mv_y >> 1) + by,
++                    (mv_x & 1) | (mv_y & 1) << 1);
++    }
+ 
+     return 0;
+ }
+@@ -1236,38 +1331,36 @@
+ 
+ static inline int bink2g_recon_near(uint16_t a, uint16_t b, int threshold)
+ {
+-    const int16_t ab = (int16_t)(uint16_t)(a - b);
+-    const int16_t ba = (int16_t)(uint16_t)(b - a);
+-
+-    return FFMAX(ab, ba) < threshold;
++    return FFABS((int16_t)a - (int16_t)b) < threshold;
+ }
+ 
+-static inline int bink2g_recon_mulhi(int k, int v)
++/* A line of a flat block, eight samples from three neighbouring ones' DCs: each sample's
++ * weight of the nearer side, and the shift of the farther one (none for the outermost). */
++static const int16_t bink2g_recon_mul[8]   = { 26624, 18432, 12288, 7168, 7168, 12288, 18432, 26624 };
++static const uint8_t bink2g_recon_shift[8] = { 0, 7, 5, 4, 4, 5, 7, 0 };
++
++static av_always_inline int16_t bink2g_recon_curve(int16_t base, int16_t near, int16_t far,
++                                                   int16_t mul, int shift, int16_t outer)
+ {
+-    return ((int32_t)(int16_t)k * (int16_t)v) >> 16;
++    return base + ((near * mul) >> 16) + ((int16_t)(far >> shift) & outer);
+ }
+ 
+-static inline int bink2g_recon_curve(int base, int left, int right, int pos)
++static av_always_inline void bink2g_recon_line(int16_t out[8], int base, int left, int right)
+ {
+-    switch (pos) {
+-    case 0: return base + bink2g_recon_mulhi(26624, left);
+-    case 1: return base + bink2g_recon_mulhi(18432, left) + (right >> 7);
+-    case 2: return base + bink2g_recon_mulhi(12288, left) + (right >> 5);
+-    case 3: return base + bink2g_recon_mulhi( 7168, left) + (right >> 4);
+-    case 4: return base + bink2g_recon_mulhi( 7168, right) + (left >> 4);
+-    case 5: return base + bink2g_recon_mulhi(12288, right) + (left >> 5);
+-    case 6: return base + bink2g_recon_mulhi(18432, right) + (left >> 7);
+-    default:return base + bink2g_recon_mulhi(26624, right);
++    for (int x = 0; x < 4; x++) {
++        out[x]     = bink2g_recon_curve(base, left, right, bink2g_recon_mul[x], bink2g_recon_shift[x], -(x > 0));
++        out[7 - x] = bink2g_recon_curve(base, right, left, bink2g_recon_mul[x], bink2g_recon_shift[x], -(x > 0));
+     }
+ }
+ 
+-static inline uint16_t bink2g_recon_state(const DCIPredict *row, int comp,
+-                                          int blocks_per_mb, int blocks_w,
+-                                          int block_x, int block_y)
++/* (mb_shift: a macroblock is 1 << mb_shift blocks wide) */
++static av_always_inline uint16_t bink2g_recon_state(const DCIPredict *row, int comp,
++                                                    int mb_shift, int blocks_w,
++                                                    int block_x, int block_y)
+ {
+     block_x = av_clip(block_x, 0, blocks_w - 1);
+-    return row[block_x / blocks_per_mb].state[comp]
+-              [block_y * blocks_per_mb + block_x % blocks_per_mb];
++    return row[block_x >> mb_shift].state[comp]
++              [(block_y << mb_shift) + (block_x & ((1 << mb_shift) - 1))];
+ }
+ 
+ static void bink2g_reconstruct_block(uint8_t *dst, int stride,
+@@ -1276,12 +1369,13 @@
+                                      uint16_t right, uint16_t up_left,
+                                      uint16_t up, uint16_t up_right,
+                                      uint16_t down_left, uint16_t down,
+-                                     uint16_t down_right, int threshold)
++                                     uint16_t down_right, int threshold,
++                                     const float (*smooth)[9])
+ {
+-    int center[8], top[8], bottom[8];
++    int16_t center[8], top[8], bottom[8], line[8];
+     int d, l, r, u, v, ul, ur, dl, dr;
+ 
+-    if (target < 0xE000 || width <= 0 || height <= 0)
++    if (width <= 0 || height <= 0)
+         return;
+ 
+     d  = target & 0x1FFF;
+@@ -1294,16 +1388,40 @@
+     dl = bink2g_recon_near(target, down_left,  threshold) ? down_left  & 0x1FFF : l;
+     dr = bink2g_recon_near(target, down_right, threshold) ? down_right & 0x1FFF : r;
+ 
++    if (smooth) {
++        for (int y = 0; y < FFMIN(height, 8); y++) {
++            for (int x = 0; x < FFMIN(width, 8); x++) {
++                const float *w = smooth[y * 8 + x];
++
++                /* (columns first: the order its rounding depends on) */
++                dst[x] = av_clip_uint8((int)(w[0] * (ul * 0.125f) + w[3] * (l * 0.125f) +
++                                             w[6] * (dl * 0.125f) + w[1] * (u * 0.125f) +
++                                             w[4] * (d  * 0.125f) + w[7] * (v * 0.125f) +
++                                             w[2] * (ur * 0.125f) + w[5] * (r * 0.125f) +
++                                             w[8] * (dr * 0.125f) + 0.4999999f));
++            }
++            dst += stride;
++        }
++        return;
++    }
++
++    bink2g_recon_line(center, d + 4, l - d, r - d);
++    bink2g_recon_line(top, u + 4, ul - u, ur - u);
++    bink2g_recon_line(bottom, v + 4, dl - v, dr - v);
+     for (int x = 0; x < 8; x++) {
+-        center[x] = bink2g_recon_curve(d + 4, l - d, r - d, x);
+-        top[x]    = bink2g_recon_curve(u + 4, ul - u, ur - u, x) - center[x];
+-        bottom[x] = bink2g_recon_curve(v + 4, dl - v, dr - v, x) - center[x];
++        top[x] -= center[x];
++        bottom[x] -= center[x];
+     }
+ 
+     for (int y = 0; y < FFMIN(height, 8); y++) {
++        const int16_t *near = y < 4 ? top : bottom, *far = y < 4 ? bottom : top;
++        const int16_t mul = bink2g_recon_mul[y], outer = -(y > 0 && y < 7);
++        const int shift = bink2g_recon_shift[y];
++
++        for (int x = 0; x < 8; x++)
++            line[x] = bink2g_recon_curve(center[x], near[x], far[x], mul, shift, outer) >> 3;
+         for (int x = 0; x < FFMIN(width, 8); x++)
+-            dst[x] = av_clip_uint8(bink2g_recon_curve(center[x], top[x],
+-                                                      bottom[x], y) >> 3);
++            dst[x] = bink2g_clip(line[x]);
+         dst += stride;
+     }
+ }
+@@ -1315,7 +1433,8 @@
+                                        const DCIPredict *down_row, int down_by)
+ {
+     const int chroma = comp == 1 || comp == 2;
+-    const int blocks_per_mb = chroma ? 2 : 4;
++    const int mb_shift = chroma ? 1 : 2;
++    const int blocks_per_mb = 1 << mb_shift;
+     const int plane_w = chroma ? (c->avctx->width  + 1) >> 1 : c->avctx->width;
+     const int plane_h = chroma ? (c->avctx->height + 1) >> 1 : c->avctx->height;
+     const int visible_blocks_w = (plane_w + 7) >> 3;
+@@ -1327,41 +1446,44 @@
+     const int have_down = global_y + 8 < coded_plane_h;
+ 
+     for (int bx = 0; bx < visible_blocks_w; bx++) {
+-        const uint16_t target = bink2g_recon_state(row, comp, blocks_per_mb,
++        const uint16_t target = bink2g_recon_state(row, comp, mb_shift,
+                                                    coded_blocks_w, bx, by);
++        if (target < 0xE000) // (not a flat block)
++            continue;
+         const uint16_t left = bx ?
+-                               bink2g_recon_state(row, comp, blocks_per_mb,
++                               bink2g_recon_state(row, comp, mb_shift,
+                                                   coded_blocks_w, bx - 1, by) : target;
+         const uint16_t right = bx + 1 < coded_blocks_w ?
+-                                bink2g_recon_state(row, comp, blocks_per_mb,
++                                bink2g_recon_state(row, comp, mb_shift,
+                                                    coded_blocks_w, bx + 1, by) : target;
+         const uint16_t up_left = have_up && bx ?
+-                                     bink2g_recon_state(up_row, comp, blocks_per_mb,
++                                     bink2g_recon_state(up_row, comp, mb_shift,
+                                                         coded_blocks_w, bx - 1, up_by) : 0;
+         const uint16_t up = have_up ?
+-                             bink2g_recon_state(up_row, comp, blocks_per_mb,
++                             bink2g_recon_state(up_row, comp, mb_shift,
+                                                 coded_blocks_w, bx, up_by) : target;
+         const uint16_t up_right = have_up && bx + 1 < coded_blocks_w ?
+-                                       bink2g_recon_state(up_row, comp, blocks_per_mb,
++                                       bink2g_recon_state(up_row, comp, mb_shift,
+                                                          coded_blocks_w, bx + 1, up_by) : 0;
+         const uint16_t down_left = bx ?
+                                         have_down ?
+-                                            bink2g_recon_state(down_row, comp, blocks_per_mb,
++                                            bink2g_recon_state(down_row, comp, mb_shift,
+                                                                coded_blocks_w, bx - 1, down_by) :
+-                                            (target & 0xE000) | (left & 0x1FFF) : 0;
++                                            left : 0;
+         const uint16_t down = have_down ?
+-                               bink2g_recon_state(down_row, comp, blocks_per_mb,
++                               bink2g_recon_state(down_row, comp, mb_shift,
+                                                   coded_blocks_w, bx, down_by) : target;
+         const uint16_t down_right = bx + 1 < coded_blocks_w ?
+                                          have_down ?
+-                                             bink2g_recon_state(down_row, comp, blocks_per_mb,
++                                             bink2g_recon_state(down_row, comp, mb_shift,
+                                                                 coded_blocks_w, bx + 1, down_by) :
+-                                             (target & 0xE000) | (right & 0x1FFF) : 0;
++                                             right : 0;
+ 
+         bink2g_reconstruct_block(dst + bx * 8, stride,
+                                  plane_w - bx * 8, plane_h - global_y,
+                                  left, target, right, up_left, up, up_right,
+-                                 down_left, down, down_right, threshold);
++                                 down_left, down, down_right, threshold,
++                                 c->version <= 'f' ? c->smooth : NULL);
+     }
+ }
+ 
+@@ -1420,7 +1542,8 @@
+ {
+     const int chroma = comp != 0;
+     const int plane = comp == 1 ? 2 : comp == 2 ? 1 : 0;
+-    const int blocks_per_mb = chroma ? 2 : 4;
++    const int mb_shift = chroma ? 1 : 2;
++    const int blocks_per_mb = 1 << mb_shift;
+     const int plane_w = chroma ? (c->avctx->width + 1) >> 1 : c->avctx->width;
+     const int blocks_w = (plane_w + 7) >> 3;
+ 
+@@ -1428,8 +1551,8 @@
+         return;
+ 
+     for (int bx = 1; bx < blocks_w; bx++) {
+-        const int mb = bx / blocks_per_mb;
+-        const int local_x = bx % blocks_per_mb;
++        const int mb = bx >> mb_shift;
++        const int local_x = bx & (blocks_per_mb - 1);
+         const int left_mb = local_x ? mb : mb - 1;
+         const int left_x = local_x ? local_x - 1 : blocks_per_mb - 1;
+         const uint16_t left_state = row[left_mb].state[comp]
+@@ -1472,7 +1595,8 @@
+ {
+     const int chroma = comp != 0;
+     const int plane = comp == 1 ? 2 : comp == 2 ? 1 : 0;
+-    const int blocks_per_mb = chroma ? 2 : 4;
++    const int mb_shift = chroma ? 1 : 2;
++    const int blocks_per_mb = 1 << mb_shift;
+     const int plane_w = chroma ? (c->avctx->width + 1) >> 1 : c->avctx->width;
+     const int blocks_w = (plane_w + 7) >> 3;
+ 
+@@ -1482,8 +1606,8 @@
+         return;
+ 
+     for (int bx = 0; bx < blocks_w; bx++) {
+-        const int mb = bx / blocks_per_mb;
+-        const int local_x = bx % blocks_per_mb;
++        const int mb = bx >> mb_shift;
++        const int local_x = bx & (blocks_per_mb - 1);
+         const uint16_t top_state = top_row[mb].state[comp]
+                                       [top_by * blocks_per_mb + local_x];
+         const uint16_t bottom_state = bottom_row[mb].state[comp]
+@@ -1616,7 +1740,8 @@
+ {
+     GetBitContext *gb = &c->gb;
+     int w = c->avctx->width;
+-    int h = c->avctx->height;
++    const int ref_w = FFALIGN(w, 32); // (the planes hold whole macroblocks)
++    const int ref_h = FFALIGN(c->avctx->height, 32);
+     const int mb_width = (w + 31) / 32;
+     int ret = 0, dq, flags;
+ 
+@@ -1743,21 +1868,21 @@
+                 ret = bink2g_mcompensate_luma(c, x, y,
+                                               dst[0], stride[0],
+                                               src[0], sstride[0],
+-                                              w, h);
++                                              ref_w, ref_h);
+                 if (ret < 0)
+                     goto fail;
+                 c->comp = 1;
+                 ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[2], stride[2],
+                                                 src[2], sstride[2],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+                 c->comp = 2;
+                 ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[1], stride[1],
+                                                 src[1], sstride[1],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+                 if (c->has_alpha) {
+@@ -1765,7 +1890,7 @@
+                     ret = bink2g_mcompensate_luma(c, x, y,
+                                                   dst[3], stride[3],
+                                                   src[3], sstride[3],
+-                                                  w, h);
++                                                  ref_w, ref_h);
+                     if (ret < 0)
+                         goto fail;
+                 }
+@@ -1786,21 +1911,21 @@
+                 ret = bink2g_mcompensate_luma(c, x, y,
+                                               dst[0], stride[0],
+                                               src[0], sstride[0],
+-                                              w, h);
++                                              ref_w, ref_h);
+                 if (ret < 0)
+                     goto fail;
+                 c->comp = 1;
+                 ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[2], stride[2],
+                                                 src[2], sstride[2],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+                 c->comp = 2;
+                 ret = bink2g_mcompensate_chroma(c, x/2, y/2,
+                                                 dst[1], stride[1],
+                                                 src[1], sstride[1],
+-                                                w/2, h/2);
++                                                ref_w/2, ref_h/2);
+                 if (ret < 0)
+                     goto fail;
+                 if (c->has_alpha) {
+@@ -1808,7 +1933,7 @@
+                     ret = bink2g_mcompensate_luma(c, x, y,
+                                                   dst[3], stride[3],
+                                                   src[3], sstride[3],
+-                                                  w, h);
++                                                  ref_w, ref_h);
+                     if (ret < 0)
+                         goto fail;
+                 }
+diff -ruN a/libavcodec/bink2.h b/libavcodec/bink2.h
+--- a/libavcodec/bink2.h
++++ b/libavcodec/bink2.h
+@@ -92,12 +92,14 @@
+  * Decoder context
+  */
+ typedef struct Bink2Context {
++    const AVClass   *class;
+     AVCodecContext  *avctx;
+     GetBitContext   gb;
+     BlockDSPContext dsp;
+     AVFrame         *last;
+     int             version;              ///< internal Bink file version
+     int             has_alpha;
++    int             vectors_inside;       ///< a vector that points outside the picture is moved inside it
+ 
+     DECLARE_ALIGNED(16, float, block[4][64]);
+     DECLARE_ALIGNED(16, int16_t, iblock[4][64]);
+@@ -121,6 +123,8 @@
+     DCIPredict      *frame_idc;
+     MVPredict       *frame_mv;
+ 
++    float           smooth[64][9];        ///< KB2f: a sample's weights of the DCs of its block and those around it
++
+     uint8_t         *col_cbp;
+     uint8_t         *row_cbp;
+ 
+diff -ruN a/libavcodec/binkaudio.c b/libavcodec/binkaudio.c
+--- a/libavcodec/binkaudio.c
++++ b/libavcodec/binkaudio.c
+@@ -264,11 +264,15 @@
+     for (ch = 0; ch < channels; ch++) {
+         int j;
+         int count = s->overlap_len * channels;
++        /* Bink's own decoder makes 16-bit samples of a block before it
++         * cross-fades it with the one before: the same samples here, as floats */
++        for (i = 0; i < s->frame_len; i++)
++            out[ch + ch_offset][i] = av_clip_int16(lrintf(out[ch + ch_offset][i] * 32768.0f)) / 32768.0f;
+         if (!s->first) {
+             j = ch;
+             for (i = 0; i < s->overlap_len; i++, j += channels)
+-                out[ch + ch_offset][i] = (s->previous[ch + ch_offset][i] * (count - j) +
+-                                                  out[ch + ch_offset][i] *          j) / count;
++                out[ch + ch_offset][i] = floorf((s->previous[ch + ch_offset][i] * (count - j) +
++                                                         out[ch + ch_offset][i] *          j) * 32768.0f / count) / 32768.0f;
+         }
+         memcpy(s->previous[ch + ch_offset], &out[ch + ch_offset][s->frame_len - s->overlap_len],
+                s->overlap_len * sizeof(*s->previous[ch + ch_offset]));
+diff -ruN a/libavcodec/Makefile b/libavcodec/Makefile
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -1370,3 +1370,7 @@
+ $(SUBDIR)qdm2.o: $(SUBDIR)qdm2_tables.h
+ $(SUBDIR)sinewin.o: $(SUBDIR)sinewin_tables.h
+ endif
++
++# (floats in the order they are written, for the same picture on every CPU; and
++# gcc's vectoriser, which configure turns off)
++$(SUBDIR)bink2.o: CFLAGS += -ffp-contract=off -ftree-vectorize

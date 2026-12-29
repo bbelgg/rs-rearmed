@@ -39,6 +39,7 @@ if GTK:
 import rs_lp  # noqa: E402
 import rs_mac  # noqa: E402
 import rs_settings  # noqa: E402
+from rs_install import Failure, Release  # noqa: E402
 
 
 def read(path):
@@ -232,6 +233,103 @@ class Window(unittest.TestCase):
         self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_FRAMES": "128"})
         self.assertFalse(os.path.exists(self.lp))
 
+    def offered(self, answer, do):
+        """DO, with the offer it opens answered with ANSWER: (the offer's texts, the pages opened)."""
+        seen = []
+
+        def press():
+            for w in Gtk.Window.list_toplevels():
+                if isinstance(w, Gtk.MessageDialog) and w.get_visible():
+                    words = [w.get_property("text"), w.get_property("secondary-text")]
+
+                    def look(child):
+                        if isinstance(child, Gtk.TextView):
+                            b = child.get_buffer()
+                            words.append(b.get_text(b.get_start_iter(), b.get_end_iter(), False))
+                        elif isinstance(child, Gtk.Container):
+                            child.forall(look)
+                    look(w.get_content_area())
+                    seen.append(words)
+                    w.response(answer)
+                    return False
+            return True
+        timer = GLib.timeout_add(50, press)
+        with mock.patch.object(self.win, "open_uri") as opened:
+            do()
+        if not seen:
+            GLib.source_remove(timer)
+        return seen, [c[0][0] for c in opened.call_args_list]
+
+    def test_a_newer_release_is_offered(self):
+        page = "https://example.com/v99"
+        notes = ("## What's new\r\n\r\n- **A thing**\r\n  with [more](https://a.b/c).\r\n  - And `this`\r\n\r\n"
+                 "## Install\r\n\r\nAs always")
+        seen, opened = self.offered(Gtk.ResponseType.CANCEL,
+                                    lambda: self.win.show_release(Release("99.0.0", page, notes)))
+        self.assertEqual(seen[0][0], "Version 99.0.0 is available")
+        self.assertIn("You are running v", seen[0][1])
+        self.assertEqual(seen[0][2], "What's new\n\n- A thing with more.\n  - And this")
+        self.assertEqual(opened, [])  # (Later: it stays in the title row)
+        self.assertTrue(self.win.newer.get_visible())
+        seen, opened = self.offered(Gtk.ResponseType.OK, lambda: self.win.newer.emit("activate-link"))
+        self.assertEqual((len(seen), opened), (1, [page]))
+        seen, _ = self.offered(Gtk.ResponseType.CANCEL, lambda: self.win.show_release(Release("99.0.0", page)))
+        self.assertEqual(len(seen[0]), 2)  # (a release that says nothing of itself: no empty box)
+
+    def test_update_now_only_for_a_release_it_can_check(self):
+        page, signed = "https://example.com/v99", ("https://a/app", "https://a/app.sig")
+        for release, blocked, words in ((Release("99.0.0", page), "", "Download the new AppImage"),
+                                        (Release("99.0.0", page, "", *signed), "a reason", "Download the new AppImage"),
+                                        (Release("99.0.0", page, "", *signed), "", "Update Now replaces")):
+            with mock.patch.object(rs_gui.rs_install, "update_blocked", return_value=blocked), \
+                    mock.patch.object(self.win, "update_now") as now:
+                seen, opened = self.offered(Gtk.ResponseType.ACCEPT, lambda: self.win.show_release(release))
+            self.assertIn(words, seen[0][1])
+            self.assertEqual((opened, now.call_count), ([], 1))  # (ACCEPT: the button's answer, there or not)
+
+    def test_update_now(self):
+        """What it does while the new one comes, when it is there, and when it is refused."""
+        self.win.update = Release("99.0.0", "https://example.com/v99", "", "https://a/app", "https://a/app.sig")
+
+        def run(result):
+            left = []
+            with mock.patch.object(rs_gui.rs_install, "install_update", side_effect=result), \
+                    mock.patch.object(rs_gui.rs_install, "open_updated", return_value=True) as opened, \
+                    mock.patch.object(rs_gui.Gtk, "main_quit", lambda: left.append(1)):
+                self.win.update_now()
+                self.assertTrue(self.win.updating)
+                self.assertFalse(self.win.install.get_sensitive())
+                self.assertIn("Getting version 99.0.0", self.win.newer.get_label())
+                loop, end = GLib.MainContext.default(), GLib.get_monotonic_time() + 5000000
+                while not left and self.win.updating and GLib.get_monotonic_time() < end:
+                    loop.iteration(False)
+            return left, opened.call_args
+        left, opened = run(["/a/new.AppImage"])
+        self.assertEqual((left, opened[0][:2]), ([1], ("/a/new.AppImage", self.home)))
+        seen, pages = self.offered(Gtk.ResponseType.OK, lambda: run([Failure("Not signed.")]))
+        self.assertEqual(seen[0][0], "RS Re-ARMed was not updated")
+        self.assertIn("Not signed.", seen[0][1])
+        self.assertEqual(pages, ["https://example.com/v99"])
+        self.assertFalse(self.win.updating)
+        self.assertTrue(self.win.install.get_sensitive())
+        self.assertIn("is available", self.win.newer.get_label())
+
+    def test_the_offer_waits_for_what_runs_or_is_open(self):
+        waits = mock.Mock()
+        with mock.patch.object(rs_gui.GLib, "timeout_add", waits), \
+                mock.patch.object(self.win, "offer_release") as offer:
+            self.win.child = object()
+            self.win.show_release(Release("99.0.0", "https://example.com/v99"))
+            self.win.child = None
+            page = self.win.settings_page()
+            page.show()
+            self.win.offer_when_free()
+            self.assertEqual(waits.call_count, 2)
+            offer.assert_not_called()
+            page.destroy()
+            self.win.offer_when_free()
+            offer.assert_called_once()
+
     def test_play_clicked_again_while_the_game_starts(self):
         for game, home in (("mac", self.home), ("learnplay", self.lp)):
             self.choose(game)
@@ -243,6 +341,21 @@ class Window(unittest.TestCase):
                 spawn.assert_not_called()
                 self.win.start_game()
                 spawn.assert_called_once()
+
+    def test_a_setup_elsewhere_keeps_its_log(self):
+        """Install or Refresh in a second window, while another setup of that home goes on: a line, and nothing done."""
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            self.choose(game)
+            rs_gui.rs_install.installer_log(home, "setup").close()
+            was = read(self.win.log_path())
+            with rs_gui.rs_install.one_setup(home), mock.patch.object(rs_gui, "alert") as alert, \
+                    mock.patch.object(rs_gui.subprocess, "Popen") as popen:
+                self.win.start("refresh")
+            self.assertIn("Another setup or refresh is running", alert.call_args[0][1])
+            popen.assert_not_called()
+            self.assertIsNone(self.win.child)
+            self.assertEqual(read(self.win.log_path()), was)
+            self.assertEqual(os.listdir(os.path.dirname(self.win.log_path())).count("previous-installer.log"), 0)
 
     def test_the_step_line_follows_the_setups_sections(self):
         self.win.said = []

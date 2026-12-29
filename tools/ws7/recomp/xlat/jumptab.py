@@ -408,9 +408,9 @@ class JumpTableMixin:
                 mm = ops[1].mem
                 if mm.base and mm.base != x86.X86_REG_RIP and not mm.index and not mm.segment:
                     new.add((self._jt_canon(i, mm.base), off + mm.disp, mask))
-            elif m == "and" and ops[1].type == x86.X86_OP_IMM and off == 0 and 0 <= ops[1].imm < 70000:
-                found.append((ops[1].imm, lvl, "and"))
-                new.add((reg, 0, ops[1].imm))           # keep going: a tighter compare may exist
+            elif m == "and" and ops[1].type == x86.X86_OP_IMM and off >= 0 and 0 <= ops[1].imm < 70000:
+                found.append((ops[1].imm + off, lvl, "and"))
+                new.add((reg, off, ops[1].imm))         # keep going: a tighter compare may exist
             elif m == "movzx" and ops[1].type == x86.X86_OP_MEM and ops[1].mem.scale == 1 and \
                     ops[1].mem.index and off == 0 and lvl is None and ops[1].size in (1, 2):
                 mb = self._jt_membase(fn, i, ops[1].mem)

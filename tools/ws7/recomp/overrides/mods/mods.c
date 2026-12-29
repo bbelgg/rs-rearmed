@@ -60,8 +60,9 @@ static double elapsed_s(void) {
 #define KEYTAB_CHECK_VALUE 0x24
 
 int rs_mods_keys_poll_once(void) {
-  if (!rs_mods_cfg.fixes || !rc_img_lo) return 0;
   volatile uint32_t *t = (volatile uint32_t *)(uintptr_t)RC_GA(scaleform_keycode_table);
+  // (an image a test made up is a few pages: the table isn't in it)
+  if (!rs_mods_cfg.fixes || !rc_in_image((uint64_t)(uintptr_t)&t[KEYTAB_END_INDEX])) return 0;
   if (t[KEYTAB_CHECK_INDEX] != KEYTAB_CHECK_VALUE || t[KEYTAB_END_INDEX] == KEYTAB_END_VALUE) return 0;
   if (t[KEYTAB_END_INDEX] != 0) return 0;  // something else is there: leave it
   t[KEYTAB_END_INDEX] = KEYTAB_END_VALUE;

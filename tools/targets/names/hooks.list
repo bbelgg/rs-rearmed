@@ -24,13 +24,25 @@ mp_options_select   # (page): the Multiplayer options' button with the focus is 
 mp_main_select      # (page): the Multiplayer menu's entry with the focus is chosen; players_menu.c passes the ones for two players by when more play
 mp_main_back        # (page): Escape on the Multiplayer menu; players_menu.c has it go back to the last page of the options
 input_bind          # (int input, int force): finds a slot for an input (0 Player 1's guitar, 2 Player 2's); force is 0 in every call of the game's; mods_shared.c finds Player 2's saved input first, in both editions
-input_list          # (vector *out) -> out: the inputs the device list of Microphone and Direct Connect offers (Path/Input's AVAILABLE INPUTS), one 0x28-byte entry each: the name, the input's index, its cable flag; mods_shared.c leaves the Real Tone Cables out
+input_list          # (vector *out) -> out: the inputs the device list of Microphone and Direct Connect offers (Path/Input's AVAILABLE INPUTS), one entry each (input_list_entry): the name, the input's index, its cable flag; mods_shared.c leaves the Real Tone Cables out
 play_detect_input   # (int input) -> the input's note detector, or null when the input has no slot: the detection service has one for input 0 and one for input 2; the game's lookup, by 91 calls (and Seven-String Guitar's, rearmed-mods); players.c answers for a third and a fourth player's inputs
 detect_for_input    # (detection service, int input) -> the same, as the service's method: its one caller is the feed of an input's sound, on the I/O thread; players.c
 autosave_warning    # UI event handler (menu, category, event): shows the Auto Save warning dialog; mods.c skips it
 tone_change         # (tone system, int player, int tone): asks for a player's tone; waits while a change is under way (tone_change_busy); rearmed-mods' Prevent Buggy Tones
 song_list_name      # (song lists, efd string *out, int id) -> bool: names a song list for the menus ("SONG LIST 1"; 0 All Songs, 1 Favorites, 2 the first of the profile's lists); rearmed-mods' Custom Song List Titles
 ak_src_submit       # (source, int16 *samples, uint16 frames, uint32 rate, uint32 channel mask, AkPipelineBuffer *state): a Wwise source hands a decoded block (16-bit interleaved for Vorbis) to the mixer, on the audio thread; its file (ak_src_pbi, ak_pbi_src_info, ak_src_info_file_id) and position (ak_src_position); rearmed-mods' Song Stems
+
+# --- The sound parameters (RTPCs) the menus follow: a list of the game's own, which the menus change on the game thread and the sound thread
+# reads (overrides/mods/mods_shared.c, RS_MODS_SOUND_LOCK, in both editions). The fix holds a lock from its hook before each of these to its hook
+# after: a mod's hook that answers the call itself would leave the lock taken
+rtpc_cache_add            # (audio service, &name): a menu follows a sound parameter from now on: an entry in the list
+rtpc_cache_drop           # (audio service, &name): and no more: its entry goes
+rtpc_cache_update         # (bool last): Wwise's callback, once a block of sound on the sound thread: writes the value of every parameter in the list
+audio_service_end         # (audio service) -> int: the end of the game's AudioService: empties the list, then has Wwise forget the callback
+
+# --- The sound banks of a tone: the engine tells that one is there on a thread of its own (overrides/mods/mods_shared.c, RS_MODS_TONE_BANKS, in both
+# editions). The fix answers that call from its hook and makes it again on the game thread, at the next tone_update, which is the one a mod's hook sees
+tone_bank_loaded          # (&name): a bank is there: the tones that waited for it, and for no other, are put on
 
 # --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
 split_game_def            # (&out, &part, const char *name): the definition of a split game, with the two players' parts of it; players_song.c
@@ -80,6 +92,7 @@ part_group                # (holder) -> that group: 0, 10 or 11
 entity_spawn              # (&out, spawner, name, bool, int): an entity is made from a stored one
 song_camera               # (pipeline, &entity id, u16 part): the camera of a part of the song
 song_camera_id            # (pipeline, the id in two words, u16 part): song_camera the same way
+part_camera_on            # (what the part has its camera in): the camera of a part of the song is turned on, as the part begins and as it gets another
 scene_add_to              # (pipeline, int group, node): put in the view of a group: what is drawn many at once, and is no entity's
 scene_remove_from         # (pipeline, int group, node): out of it again
 scene_remove_all          # (pipeline, &entity id, node): out of the single picture's view and both halves'
@@ -154,6 +167,7 @@ profile_save_now          # (saves, save): a player's profile is saved: its text
 profile_save_now_one      # (save): profile_save_now where that takes the save alone
 tuners_update             # (tuner manager): a frame of each tuner; one that has ended is let go
 player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the detection of its input
+part_strings_light        # (what lights a part's strings): a frame of the light on the strings of a part's guitar as notes come near them; none while a tuner has the player
 pause_stage_load          # (stage, &definition) -> bool: the pause menu of a song is made, with its small tuners: one, and in multiplayer a second; players_pause.c
 main_menu_access          # (main menu) -> bool: what Player 1 may open is written to its buttons when that changed; Disconnected closes MULTIPLAYER and the Tone Designer; players_menu.c
 main_menu_select          # (main menu, ...): a button of it is pressed; MULTIPLAYER opens a message instead while the menu keeps it closed; players_menu.c

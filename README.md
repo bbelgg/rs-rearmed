@@ -117,6 +117,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Calibration and the tuner the same at any frame rate | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz |
 | Skip Tuner in a Guitarcade game's tuner | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ⚠️ not tried on Linux |
 | A fix for the white loading screen; no crash in Learn a Song's long songs (four alternate arrangements) | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet |
+| A fix for the original game's rare crash as a menu opens or closes | ✅ | ⚠️ run on Linux, not on a Mac yet | ✅ x86-64; ⚠️ on arm64 the Mac game played with it, the crash itself not tried |
 | ENUMERATE: new songs without a restart | ✅ | ✅ | ⚠️ not tried on Linux |
 | EXIT GAME in the main menu | ✅ | ✅ | ✅ Learn & Play; ⚠️ not tried in the Mac game on Linux |
 | Scroll bars you can drag from anywhere on the bar, in Learn a Song, the Tone Designer and the game's other lists, and a bar for lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ | ⚠️ not tried on Linux |
@@ -154,7 +155,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ its Linux build (`rearmed-mods.so`, from 0.22.0): all its mods except ToneHost and Song Stems, which are Mac-only for now |
 | Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
 | **For mod authors** | | | |
-| Hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 24 of the Mac's 28 hook points for mods | ✅ the Mac's hook points; the render API on OpenGL |
+| Hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 25 of the Mac's 28 hook points for mods | ✅ the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
 | Edits of files inside the game's archives, shared by mods (`rc_asset.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ Learn & Play, not yet run |
@@ -241,7 +242,8 @@ Linux yet). For DLC bought since the install, click **Refresh Game Files** in th
 
 - Mac and Learn & Play: open the installer. It offers the new release and replaces itself. Then click
   **Build & Install**.
-- Linux: download the new AppImage, make it executable and open it once. Sometimes a game that was built on your PC has
+- Linux: open the installer. It offers the new release, and **Update Now** replaces the AppImage. In 1.24.0 and earlier,
+  download the new AppImage, make it executable and open it once. Sometimes a game that was built on your PC has
   to be built again, and a message says so ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
 
 Your saves are kept.

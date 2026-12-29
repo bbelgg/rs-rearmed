@@ -130,6 +130,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
       - the check at the mounting's end;
       - a mounting that doesn't go by the book: an enumeration during the hold, a flag cleared elsewhere, a step a
         frame;
+    - the lock on the menus' sound parameters, with a sound thread of its own: a walk in the middle of a change is left
+      out at once, a change waits for a walk's end, the lock is always given back, and none of it with the switch off;
     - the white loading screen's table: a refused request asked again when its file is indexed, by each game's form
       of the request; a movie that is gone; the 5 s fallback; the switch;
     - the arrangement slots' continuation; the scroll of Learn a Song's alternates and the co-op list, against a page
@@ -147,16 +149,19 @@ The tests by area. "Shared" means Learn & Play uses the same test.
     read back. Also files that aren't whole, and a version 1 file.
   - `test_players_mixer`: the rows of their volumes.
   - `test_players_tuner`: the tuner's turn of players 3 and 4, with Calibrate in it and its page made theirs, with four
-    playing.
+    playing. Also where the necks of all four are as the turn begins and ends.
   - `test_players_song`: their arrangements in Nonstop Play, picked again for another path, and whose guitar is made.
   - `test_players_camera`: the order of what is see-through in the optimized view.
   - `test_highway`: the highway, its notes, judging, levels, saving, camera and colours for mods, over made-up song games.
   - `test_chart`: charts made there, read, changed and written, and thousands of broken ones; the edits as a song loads.
   - `test_choice64`, `test_choice32`: inputs, profiles, arrangements and variants, with either game's layout.
   - `test_scene64`, `test_scene32`: a mod's own drawing in the scene, from the game's pipeline to the renderer.
+  - `test_players_view`: Player 4's guitar gets the camera of their part of the song, and nobody else's does. The glow
+    of the strings of players 3 and 4 is made again after a tuner, and at theirs it is in the tuner's half.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
     needs its spare slot leaves the other's alone.
-  - It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs, and the sample mods.
+  - It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs, and the sample
+    mods.
 - **Edits and mid points**: `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`).
   See [The recompiler](#the-recompiler).
 - **A library beside the image**: `recomp.library` (`tools/ws7/recomp/library/test_library.py`). It is arm64 Linux's
@@ -205,8 +210,9 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   test needs shader dumps.
 - **Cg**: `cg.*` (`shims/cg/tests`). The exports; ARB, GLSL and Metal rendering; the shader corpus (load, parameters,
   GLSL dump, and a render diff against the ARB path); a stress test in the game's call order.
-- **Bink**: `bink.exports`, `bink.decode.*`, `bink.realtime` (`shims/bink/test`). The exports against the game's
-  imports; decoding and real-time playback of game videos, which need extracted videos.
+- **Bink**: `bink.exports`, `bink.made_up`, `bink.decode.*`, `bink.realtime` (`shims/bink/test`). The exports against
+  the game's imports; the pictures of 14 videos made up on the spot, one of them cut short, against RAD's decoders'
+  (not released); decoding and real-time playback of game videos, which need extracted videos.
 - **Game libraries**: `game.offline.no_network`, `game.difftest.x86_64`, `game.native.arm64` (`shims/game/test`).
   - The online stub and crypto import nothing that talks to a network.
   - The rewritten crypto, efd, hash and Lua functions, against the original x86-64 code. This runs under Rosetta,
@@ -224,7 +230,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
 - **Shims**: `shim.<name>.macho`. Each built shim has the expected architectures and install name
   (`tools/check-shim.sh`).
 - **Linux edition**: `linux.imports` (`linux/test_import_census.py`), `linux.first_run` (`linux/test_first_run.py`),
-  `linux.loader` (`linux/test_loader.py`), `linux.install` (`linux/install/test_rs_install.py`), `linux.settings`
+  `linux.loader` (`linux/test_loader.py`), `linux.downloads` (`linux/test_downloads.py`, FFmpeg's source for both
+  editions among them), `linux.install` (`linux/install/test_rs_install.py`), `linux.settings`
   (`linux/install/test_rs_settings.py`), `linux.mods` (`linux/install/test_rs_mods.py`) and
   `loadscreen.logo` (`tools/loadscreen/test_logo.py`), in this CTest run.
   `linux.imports` tests the table of what this game imports from macOS, and what a Linux build does about each. What
@@ -629,7 +636,8 @@ runs showed. Wait for the `menu:` line, or look at a snapshot, rather than count
     times, then the new letters).
 - **The other modes**:
   - LESSONS: Down to a lesson, Return, and Return to start it. Esc gives RESUME, EXIT LESSON.
-  - SESSION MODE: Space on the band screen starts it, after the tuner.
+  - SESSION MODE: Space on the band screen starts it, after the tuner. Esc, Down, Return (EXIT SESSION) goes back to
+    the main menu. That menu keeps its cursor too, so the next time Esc and Return are enough.
   - NONSTOP PLAY: Return on START NONSTOP PLAY, then the tuner, Delete, Return.
   - GUITARCADE is the sixth entry (Down five times). Return on TECHNIQUE GAMES, Down to the second game, Return. The
     first game, Gone Wailin', has no tuner. That gives the game's tuner (Guitarcade_Tuner). `fwddelete` is Skip
@@ -732,6 +740,33 @@ logged with `RS_MODS_LOG=1`.
     its 5 s timer. That is worth a report.
   - A start with no refused request has none of these lines.
   - Not run in the game: the Mac's sites are matched by their code only.
+- **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`): the log has `[rs-mods] lock on the menus' sound
+  parameters: on` (`--init-only` is enough).
+  - The crash takes luck, so a mod provokes it: `DIR/sound_list_mod.dylib` of `tools/ws7/recomp/test/hooks`, alone in
+    the mods folder. For half of every frame it adds parameters to the game's list and takes them out again. The title
+    screen is enough.
+  - With `RS_MODS_SOUND_LOCK=0` the game crashes within a minute or two, on the sound engine's thread. The fault is in
+    the walk (`rtpc_cache_update`, 0x1013280b0) and reads the address 0x18. With the lock it runs on and quits cleanly:
+    give it five minutes.
+  - The log has a `[sound-list]` line every five seconds: the changes, the walks, and how long one of each took.
+  - `SOUND_LIST_US=0` only watches. The lines then count the game's own changes on a route through the menus, and say
+    so if a thread other than the game's makes one.
+  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)), and with this game on an M1
+    (macOS 26, 2026-12-28): a crash after 6 seconds without the lock, none in 5 minutes with it.
+- **A tone's sound banks** (`RS_MODS_TONE_BANKS`): the log has `[rs-mods] tones' sound banks told on the game's thread:
+  on`.
+  - The fault needs a second player whose tone isn't Player 1's: a new profile, or Player 1 with PATH set to Bass on
+    Multiplayer's options page. Each visit to Multiplayer signs Player 2 in. Escape from the options page goes back to
+    the main menu, whose words have to come.
+  - It also needs the game thread to lose its processor just after it asked for a bank, which is rare. On Linux a small
+    mod held it there for 30 ms each time ([Linux testing](../linux/TESTING.md#unattended-runs)).
+  - With `RS_MODS_TONE_BANKS=0` the main menu then stays an empty room. The game still draws, and quits.
+  - Run on Linux, with both games. On a Mac this game was played with the fix on, in and out of Multiplayer. The fault
+    itself has not been tried there.
+- **The archives of a long sitting** (`RS_MODS_LONG_PLAY`): the log has `[rs-mods] archives in one sitting: 900`.
+  - The same visits to Multiplayer, 40 of them. With `RS_MODS_LONG_PLAY=0` the game crashes on the 36th.
+  - Run on Linux, with both games ([Linux testing](../linux/TESTING.md#unattended-runs)). On a Mac this game was played
+    with the edit on, not for that long.
 - **Learn a Song with more than five arrangements** (`RS_MODS_ARRANGEMENTS`): the log has `[rs-mods] Learn a Song
   alternate arrangements: on`.
   - The crash needs a song with six arrangements or more: a custom song with, say, Lead, Lead 2, Rhythm, Rhythm 2,

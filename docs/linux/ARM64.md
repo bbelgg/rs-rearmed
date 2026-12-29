@@ -94,7 +94,7 @@ qemu-user there, and on the M1:
 | Compile | 491 s, 249 objects; `libgame_rc.a` 138 MB |
 | Thunks and link | 2.5 s and 0.2 s: 1,383 slots, 445 typed, 57 untyped (each a `stub` row) |
 | The program | 108 MB, with its host part's debug information; 145 MB on the M1 with its libraries and the image |
-| `--bind-only` | `imports: 681 (597 called)`: 243 the host's own, 178 the Darwin layer's, 146 the project's libraries', 16 Bink's, 98 stubs, and Bink's own 49. The same lines as x86-64's on the same image, under qemu-user and on the M1. (On the M1 a program built before the videos had Bink's 16 among the layer's 194, as no video.) 40 functions replaced, 21 hook points, 25 mid points with a hook |
+| `--bind-only` | `imports: 681 (597 called)`: 241 the host's own, 180 the Darwin layer's, 146 the project's libraries', 16 Bink's, 98 stubs, and Bink's own 49. The same lines as x86-64's on the same image, under qemu-user and on the M1. (On the M1 a program built before the videos had Bink's 16 among the layer's 196, as no video.) 40 functions replaced, 21 hook points, 25 mid points with a hook |
 | `--init-only` | 3,487 of 3,487 initializers ran, translated: in 2.2 s under qemu-user (the whole run 2.4 s), in 2-5 ms on the M1 (110 MB resident). x86-64's own code takes 2 ms on the PC |
 
 **On the M1** (16 KB pages, Fedora's glibc 2.44), the program ran in a home of its own. Its libraries were beside it as
@@ -438,10 +438,10 @@ The classes:
 | **refuse** | the network |
 | **stub** | nothing the app runs calls it |
 
-The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 243 the
-host's own, 178 the Darwin layer's, 146 the project's libraries', and 98 stubs that stop the run and name themselves. On
+The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 241 the
+host's own, 180 the Darwin layer's, 146 the project's libraries', and 98 stubs that stop the run and name themselves. On
 arm64 the other 16 are Bink's too, answered by RAD's library translated ([Video](#video-bink)). In a program built
-without it they are the layer's (194), answered as no video.
+without it they are the layer's (196), answered as no video.
 
 **What a stub rests on.** The Mac app replaces the game's own `main` and its Cocoa shell classes. It never starts the
 ARC support code linked into the game. The call sites in a build's generated C show which imports only those three
@@ -925,7 +925,7 @@ shell reads the settings files (`settings.env` with 9 keys, `options.env` with 3
 the keys are Metal's or CoreAudio's, and mean nothing on Linux.
 
 **The installer app** is Swift and AppKit. Its steps are shell commands that a command-line installer can run in the
-same order. Its self-update, a signed zip of an app, has no Linux form yet.
+same order. On Linux its self-update replaces the AppImage.
 
 ## Learn & Play
 

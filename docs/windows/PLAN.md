@@ -37,6 +37,7 @@ Each item in full: [Status](details/PLAN.md#status).
 | Issue | State |
 |---|---|
 | Two crashes, each seen once | Neither has come back. |
+| The game could crash now and then as a menu opened or closed | Fixed (not released). It was the original game's fault. The fix has run on Linux, not on a Mac yet. |
 | A large library loads slower than in the Mac edition: 2,250 song archives take 19 to 20 s | Three possible causes, not measured apart. |
 | It uses more CPU and memory than the Mac edition | 7-8% more of one core, and 0.11 GB more memory. Where it goes: [Performance](PERFORMANCE.md#cpu-and-memory). |
 | A song's start stops the picture for 2.2 s, against 0.8 s in the Mac edition | Found in a 30-minute run, with a library a mod mostly serves. Not measured without the mod. |
@@ -70,8 +71,6 @@ With no promise of when:
   highways cost, and hear from more players.
 - Try the faster menus (new in 1.24.0) on a Mac. On a Linux PC with about 2,000 songs, Learn a Song opens in 0.12 s
   instead of 0.49, and Lessons in 0.07 s instead of 0.49.
-- Leave the Real Tone Cable out of the device list of Microphone and Direct Connect. The Mac game does this already
-  (new in 1.24.0).
 - iPhone and iPad: finish the touch layout, play a song to the end, and restore the sound after a call. Then test the
   shared app on a device.
 - The checks the Mac edition has had: long sessions, and the guitar's delay measured.

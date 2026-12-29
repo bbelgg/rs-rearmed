@@ -122,6 +122,16 @@ static void test_rune(void) {
   CHECK(FN(int (*)(int), "___tolower")('Q') == 'q' && FN(int (*)(int), "___toupper")(0x3b1) == 0x3b1);
 }
 
+// The wall clock is g_ahead seconds ahead of the kernel's (the Makefile's --wrap=clock_gettime): a wait begun by it
+// goes on as if the clock were set back by as much once the wait has begun.
+static time_t g_ahead;
+int __real_clock_gettime(clockid_t clock, struct timespec *t);
+int __wrap_clock_gettime(clockid_t clock, struct timespec *t) {
+  int r = __real_clock_gettime(clock, t);
+  if (clock == CLOCK_REALTIME) t->tv_sec += g_ahead;
+  return r;
+}
+
 // A mutex and a condition as Darwin's static initializers leave them: a signature and zeros.
 static void test_static_initializers(void) {
   union { pthread_mutex_t host; uint64_t darwin[8]; } m = {.darwin = {0x32AAABA7}};
@@ -145,6 +155,39 @@ static void test_static_initializers(void) {
   CHECK(FN(int (*)(pthread_cond_t *), "_pthread_cond_signal")(&c.host) == 0);
   union { pthread_cond_t host; uint64_t darwin[6]; } c2 = {.darwin = {0x3CB0B1BB}};
   CHECK(FN(int (*)(pthread_cond_t *), "_pthread_cond_broadcast")(&c2.host) == 0 && c2.darwin[0] != 0x3CB0B1BB);
+}
+
+static double steady_ms(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+}
+
+// A condition's wait until a time and its wait for a while: neither is longer for a clock set back meanwhile, as on
+// macOS.
+static void test_timed_waits(void) {
+  typedef int (*timed)(pthread_cond_t *, pthread_mutex_t *, const struct timespec *);
+  timed until = FN(timed, "_pthread_cond_timedwait"), for_a_while = FN(timed, "_pthread_cond_timedwait_relative_np");
+  pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+  pthread_cond_t c = PTHREAD_COND_INITIALIZER;
+  const struct timespec tenth = {0, 100000000};
+  pthread_mutex_lock(&m);
+  for (g_ahead = 0; g_ahead <= 3; g_ahead += 3) {
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_nsec += tenth.tv_nsec;
+    if (t.tv_nsec >= 1000000000L) t.tv_sec++, t.tv_nsec -= 1000000000L;
+    double t0 = steady_ms();
+    CHECK(until(&c, &m, &t) == 60);
+    double t1 = steady_ms();
+    CHECK(for_a_while(&c, &m, &tenth) == 60);
+    double t2 = steady_ms();
+    CHECK(t1 - t0 >= 90 && t1 - t0 < 1000);
+    CHECK(t2 - t1 >= 99 && t2 - t1 < 1000);
+  }
+  g_ahead = 0;
+  CHECK(until(&c, &m, &(struct timespec){0, 1000000000L}) == 22);  // EINVAL
+  pthread_mutex_unlock(&m);
 }
 
 // Darwin's recursive initializer, made on first use by several threads at once: each locks it twice, which a mutex
@@ -387,6 +430,16 @@ static void test_libc(void) {
   struct float2 sc = FN(sincos_fn, "___sincosf_stret")(0.0f);
   CHECK(sc.sin == 0.0f && sc.cos == 1.0f);
   CHECK(FN(double (*)(double), "___exp10")(3.0) == 1000.0 && FN(int (*)(void), "____mb_cur_max")() == 1);
+  typedef int (*mbtowc_fn)(wchar_t *, const char *, size_t);
+  typedef int (*wctomb_fn)(char *, wchar_t);
+  for (int c = 0; c < 256; c++) {  // the C locale's characters are the bytes, all of them
+    char one[2] = {(char)c, 'x'}, back[8] = {0};
+    wchar_t w = -5;
+    CHECK(FN(mbtowc_fn, "_mbtowc")(&w, one, 1) == (c != 0) && w == c);
+    CHECK(FN(wctomb_fn, "_wctomb")(back, c) == 1 && (unsigned char)back[0] == c && !back[1]);
+  }
+  CHECK(FN(mbtowc_fn, "_mbtowc")(NULL, NULL, 0) == 0 && FN(mbtowc_fn, "_mbtowc")(NULL, "a", 0) == -1);
+  CHECK(FN(wctomb_fn, "_wctomb")(NULL, 0x2019) == 0 && FN(wctomb_fn, "_wctomb")((char[8]){0}, 0x2019) == -1);
   CHECK(!strcmp(FN(char *(*)(int, const char *), "_setlocale")(0, ""), "C"));
   CHECK(!strcmp(FN(char *(*)(int), "_strerror")(35), strerror(EAGAIN)));   // Darwin's EAGAIN
   CHECK(!strcmp(FN(char *(*)(int), "_strerror")(60), strerror(ETIMEDOUT)));
@@ -1520,6 +1573,7 @@ int main(void) {
   setenv("RS_DARWIN_LOG", "0", 1);  // what the layer refuses below is refused on purpose
   dw_init();
   test_static_initializers();
+  test_timed_waits();
   test_static_initializer_race();
   test_threads();
   test_mach();

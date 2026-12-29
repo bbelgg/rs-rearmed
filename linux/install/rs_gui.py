@@ -16,6 +16,7 @@ For a test with no person at hand: --screenshot FILE draws the window, saves a p
 with --page mods the third-party mods' (with nothing asked of the network).
 """
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -384,7 +385,7 @@ class SettingsPage(Gtk.Dialog):
                 return False
             off, values, bad = self.read()
             if bad:
-                alert(self, "That %s isn't valid" % rs_settings.title(bad).lower(), rs_settings.detail(bad, self.lp))
+                alert(self, "%s isn't valid" % rs_settings.title(bad), rs_settings.detail(bad, self.lp))
                 continue
             try:
                 rs_settings.save_mods_off(self.home, off)
@@ -618,6 +619,15 @@ def section_step(line):
     return SECTION_STEPS.get(name, name) + "…" if name else None
 
 
+def plain_notes(notes):
+    """A release's notes for a window: without the part every release has, a paragraph on one line, which the window
+    wraps, and none of Markdown's marks for bold, links and headings."""
+    notes = notes.replace("\r\n", "\n").split("\n## Install")[0]
+    notes = re.sub(r"(?<=\S)\n[ ]*(?![ ]*(?:[-*#>|]|\d+\.) )(?=\S)", " ", notes)
+    notes = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", notes)
+    return re.sub(r"(?m)^#+ +|\*\*|`", "", notes).strip()
+
+
 class Installer(Gtk.Window):
     def __init__(self, home=None, steam=None):
         super().__init__(title="%s v%s" % (TITLE, version()))
@@ -649,11 +659,13 @@ class Installer(Gtk.Window):
         v.set_valign(Gtk.Align.END)
         v.set_margin_bottom(4)
         head.pack_start(v, False, False, 0)
-        # A newer release, when there is one (ask_release): a link to its page, as the Mac installer's title row has
+        # A newer release, when there is one (ask_release): it opens the offer, as in the Mac installer's title row
         self.newer = styled(Gtk.LinkButton(uri=rs_install.PROJECT_URL + "/releases", label=""), "rs-newer")
+        self.update = None       # what it is (rs_install.Release)
+        self.updating = False    # it is being fetched and put in this one's place
         self.newer.set_valign(Gtk.Align.END)
         self.newer.set_margin_bottom(4)  # (on the version's line, and no taller than the title, so nothing moves)
-        self.newer.connect("activate-link", lambda w: self.open_uri(w.get_uri()) or True)
+        self.newer.connect("activate-link", lambda w: self.offer_release() or True)
         self.newer.set_no_show_all(True)
         head.pack_end(self.newer, False, False, 0)
         box.pack_start(head, False, False, 0)
@@ -809,19 +821,124 @@ class Installer(Gtk.Window):
         self.suggest_usb_steady()
 
     def ask_release(self):
-        """The newest release, asked of GitHub away from the window's thread: when it is newer than this build, a
-        link to its page in the title row."""
+        """The newest release, asked of GitHub away from the window's thread: when it is newer than this build, it
+        is offered, as the Mac installer does at its start."""
         def ask():
             found = rs_install.latest_release()
             if found:
-                GLib.idle_add(lambda: self.show_release(*found) and False)
+                GLib.idle_add(lambda: self.show_release(found) and False)
         threading.Thread(target=ask, daemon=True).start()
 
-    def show_release(self, newest, page):
-        self.newer.set_label("Version %s is available" % newest)
-        self.newer.set_uri(page)
-        self.newer.set_tooltip_text("You are running v%s. The link opens the release's page." % version())
+    def show_release(self, release):
+        """Offered once, and in the title row from then on for whoever chose Later."""
+        self.update = release
+        self.name_release()
+        self.newer.set_uri(release.page)
+        self.newer.set_tooltip_text("You are running v%s." % version())
         self.newer.show()
+        self.offer_when_free()
+
+    def name_release(self):
+        self.newer.set_label(("Getting version %s…" if self.updating else "Version %s is available: get it")
+                             % self.update.version)
+        self.newer.set_sensitive(not self.updating)
+
+    def offer_when_free(self):
+        """The offer, once no setup runs and no page or question is open over the window."""
+        if self.updating:
+            return
+        if self.child is not None or any(w.get_modal() and w.get_visible() for w in Gtk.Window.list_toplevels()):
+            GLib.timeout_add(500, lambda: self.offer_when_free() and False)
+        else:
+            self.offer_release()
+
+    def offer_release(self):
+        """What is new in the release, after the Mac installer's offer: this AppImage replaced by the new one, when the
+        release has a signature to check it by and this one can be replaced; else the release's page."""
+        newest, page, notes = self.update[:3]
+        blocked = rs_install.update_blocked() if self.update.signature else "It has no signature to check it by."
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO,
+                              text="Version %s is available" % newest)
+        have = "You are running v%s. " % version() + (blocked + " " if blocked and self.update.signature else "")
+        d.format_secondary_text(have + (
+            "Download the new AppImage from its page, make it executable and open it once: it takes this one's place "
+            "in the applications menu. Your saves, settings and game files are kept." if blocked else
+            "Update Now replaces this AppImage with v%s and opens it. Your saves, settings and game files are kept."
+            % newest))
+        notes = plain_notes(notes)
+        if notes:
+            text = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+            text.get_buffer().set_text(notes)
+            for side in ("left", "right", "top", "bottom"):
+                getattr(text, "set_%s_margin" % side)(8)
+            scroll = styled(Gtk.ScrolledWindow(), "rs-hint")
+            scroll.set_shadow_type(Gtk.ShadowType.IN)
+            scroll.set_size_request(460, 200)
+            scroll.add(text)
+            scroll.show_all()
+            for side in ("start", "end"):
+                getattr(scroll, "set_margin_" + side)(20)
+            d.get_content_area().pack_start(scroll, True, True, 0)
+        d.add_button("Later", Gtk.ResponseType.CANCEL)
+        d.add_button("Open Download Page", Gtk.ResponseType.OK)
+        if not blocked:
+            d.add_button("Update Now", Gtk.ResponseType.ACCEPT)
+        default = Gtk.ResponseType.OK if blocked else Gtk.ResponseType.ACCEPT
+        d.set_default_response(default)
+        d.get_widget_for_response(default).grab_focus()  # (else the notes have it, and Enter does nothing)
+        answer = d.run()
+        d.destroy()
+        if answer == Gtk.ResponseType.OK:
+            self.open_uri(page)
+        elif answer == Gtk.ResponseType.ACCEPT:
+            self.update_now()
+
+    def update_now(self):
+        """The new AppImage fetched, checked and put in this one's place, away from the window's thread, with nothing
+        else started meanwhile; then it is opened, and this window goes."""
+        if self.child is not None:
+            alert(self, "A setup is running", "RS Re-ARMed can replace itself once it has ended or been stopped.",
+                  Gtk.MessageType.INFO)
+            return
+        self.updating = True
+        self.name_release()
+        self.update_buttons()
+        release = self.update
+
+        def work():
+            try:
+                path, why = rs_install.install_update(release), ""
+            except Exception as e:  # noqa: BLE001  (whatever it is, the window goes on and says it)
+                path, why = None, str(e)
+            GLib.idle_add(lambda: self.updated(path, why) and False)
+        threading.Thread(target=work, daemon=True).start()
+
+    def updated(self, path, why):
+        if path and rs_install.open_updated(path, self.home, self.steam):
+            Gtk.main_quit()
+            return
+        self.updating = False
+        self.name_release()
+        self.update_buttons()
+        if path:
+            alert(self, "Version %s is in place" % self.update.version,
+                  "It could not be opened from here: close this window and open RS Re-ARMed again.",
+                  Gtk.MessageType.INFO)
+            return
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.ERROR,
+                              text="RS Re-ARMed was not updated")
+        d.format_secondary_text("%s\n\nThis version is as it was. Version %s is also on the download page."
+                                % (why, self.update.version))
+        d.add_buttons("Close", Gtk.ResponseType.CANCEL, "Open Download Page", Gtk.ResponseType.OK)
+        answer = d.run()
+        d.destroy()
+        if answer == Gtk.ResponseType.OK:
+            self.open_uri(self.update.page)
+
+    def show_updated(self, before):
+        """Opened by the version that replaced itself with this one (rs_install.open_updated)."""
+        self.show_guide("RS Re-ARMed is now v%s" % version(build=True), "It replaced v%s. Your saves, settings and "
+                        "game files are as they were." % before, second="")
 
     # --- the third-party mods
 
@@ -984,7 +1101,7 @@ class Installer(Gtk.Window):
                 "game on arm64 is a beta.\n" % took)
 
     def update_buttons(self):
-        running = self.child is not None
+        running = self.child is not None or self.updating
         there = self.is_set_up()
         for w in (self.game, self.game_dir, self.browse, self.menu):
             w.set_sensitive(not running)
@@ -1117,6 +1234,11 @@ class Installer(Gtk.Window):
 
     def start(self, what):
         if self.child is not None:
+            return
+        try:  # (before installer.log is started anew: the one there is the running setup's)
+            rs_install.no_setup(self.edition_home())
+        except rs_install.Failure as e:
+            alert(self, str(e), "", Gtk.MessageType.INFO)
             return
         self.what, self.stopped = what, False
         self.hide_guide()
@@ -1322,6 +1444,9 @@ def main(argv=None):
         sys.stderr.write("rs-rearmed: no display to open the installer's window on\n")
         return 1
     win = Installer(a.home, a.steam)
+    before = os.environ.pop("RS_UPDATED_FROM", "")  # (the window's alone: no game or setup it starts has it)
+    if before:
+        win.show_updated(before)
     if not a.screenshot or os.environ.get("RS_UPDATE_URL"):  # (a test's picture: only a test's answer)
         win.ask_release()
     if not a.screenshot:

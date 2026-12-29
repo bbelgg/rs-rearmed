@@ -40,7 +40,7 @@ rel_version() { head -1 "$rel_root/VERSION"; }
 rel_update_public() {
     sed -n 's/^let updatePublicKey = "\(.*\)"$/\1/p' "$rel_root/tools/installer/RSReARMedInstaller.swift"
 }
-# rel_signed ZIP SIG: is SIG that key's signature of ZIP? (Ed25519: sign.swift on a Mac; elsewhere OpenSSL 3, with
+# rel_signed FILE SIG: is SIG that key's signature of FILE? (Ed25519: sign.swift on a Mac; elsewhere OpenSSL 3, with
 # the raw key in the DER of an Ed25519 public key, whose 12 bytes of prefix are MCowBQYDK2VwAyEA in base64)
 rel_signed() {
     if [[ $(uname -s) == Darwin ]]; then
@@ -52,6 +52,34 @@ rel_signed() {
     printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' "$(rel_update_public)" > "$d/key.pem"
     tr -d ' \n\r' < "$2" | base64 -d > "$d/sig" 2> /dev/null || rc=1
     [[ $rc == 0 ]] && openssl pkeyutl -verify -pubin -inkey "$d/key.pem" -rawin -in "$1" -sigfile "$d/sig" > /dev/null 2>&1 || rc=1
+    rm -rf "$d"
+    return $rc
+}
+
+# rel_key_public KEYFILE, rel_sign KEYFILE FILE: the public half of a private key of sign.swift's, and its signature of
+# FILE, on stdout: by sign.swift on a Mac, elsewhere by OpenSSL 3, from the raw key in the DER of an Ed25519 private key
+# (16 bytes, then the key), in a file that goes at once.
+rel_key_public() {
+    if [[ $(uname -s) == Darwin ]]; then swift "$rel_here/sign.swift" public "$1"; return; fi
+    rel_with_key "$1" pkey -pubout -outform DER | tail -c 32 | base64
+}
+rel_sign() {
+    if [[ $(uname -s) == Darwin ]]; then swift "$rel_here/sign.swift" sign "$1" "$2"; return; fi
+    rel_with_key "$1" pkeyutl -sign -rawin -in "$2" -inkey | base64 -w0 && echo
+}
+# rel_with_key KEYFILE OPENSSL-ARGUMENTS...: openssl with the key's file for the option they end with, or for -in
+rel_with_key() {
+    local d rc=0 raw=$1
+    shift
+    d=$(mktemp -d)
+    { printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'; tr -d ' \n\r' < "$raw" | base64 -d; } \
+        > "$d/key.der" 2> /dev/null || rc=1
+    if [[ $rc == 0 && $(wc -c < "$d/key.der") -eq 48 ]]; then
+        [[ ${!#} == -inkey ]] && set -- "$@" "$d/key.der" -keyform DER || set -- "$@" -in "$d/key.der" -inform DER
+        openssl "$@" 2> /dev/null || rc=1
+    else
+        rc=1
+    fi
     rm -rf "$d"
     return $rc
 }

@@ -227,6 +227,18 @@ This happens only in the game's Windowed mode. In its full-screen modes the devi
 shows them (`RS_FULLSCREEN=0`, or Control-Command-F from the borderless full screen) has the layer fit that back
 buffer.
 
+A size asked for while the game mounts its archives, about two seconds after the start, waits (not released).
+
+- **The fault.** For seven frames of that mounting (0.2 s here) the engine doesn't find its shader caches. A Reset
+  makes it load its shaders again from them, and it doesn't try twice. So a Reset in those frames left the whole run
+  without most of its shaders: a menu room without its floor and logo, and a grey highway and amps in a song. The game's
+  own `Videodump.txt`, in the user folder, then has `No shader found for object`.
+- **The original** presumably does the same when F11 is pressed in those frames, which resets the device too. That is
+  inferred from its code, not run on Windows. F11 in those frames isn't covered here either.
+- **The fix** (`w32_pump`): before it applies a size, the game's thread asks the engine whether it finds a shader cache
+  (`engine_file_access`). Until it does, the size waits, for 20 seconds at most, and the log says
+  `lp: the window's size waits`.
+
 **Display sleep.** The screen saver and display sleep stay off while the game is open. `lp_window.m` holds a
 display-sleep assertion from when the window is made until the process ends, as the Mac game's view does. It holds none
 in an offscreen run (`LP_OFFSCREEN=1`).
@@ -459,6 +471,12 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
   - Devices are set to 48 kHz when they can be (`RS_AUDIO_SET_RATE`).
   - A change of the system's default output reaches the game's `IMMNotificationClient`s (`wa_com.c`). Wwise then
     makes a new sink on the new default. The Mac edition's override does this by hand.
+- **The sound thread in shared mode** (`ExclusiveMode=0`). The game then asks for a stream without events. PortAudio
+  fills it from a thread that sleeps a millisecond, looks for room for a piece of 128 frames, and sleeps again. A
+  device takes 256 at once. So two pieces are mixed a millisecond apart and the next two four milliseconds later, and
+  the song's clock, which goes by the mixing, runs as unevenly. `RS_AUDIO_WAKE=1` ends the thread's sleeps in step with
+  the device's playing (`wa_render_look`): one look a piece, 2.7 ms apart. It is on in the Linux edition, and off on
+  the Mac until it has been tried there ([PLAN.md](details/PLAN.md#open-issues)).
 - **Input buffers.** Stale input is trimmed (`RS_AUDIO_INPUT_TRIM`). The capture stream takes any buffer size
   (`input_cb`), so it needs no collection like the Mac edition's `audio_chan.c`.
 - **The guitar input's channel and gain.** The capture stream reads the device's channels. It gives the game the one
@@ -476,8 +494,8 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
   - Two inputs of one name are told apart as on the Mac: "NAME 2" for the later one by its UID, never a cable. The
     number (`rs_audio_dev_number`) is asked for where an endpoint is filled in, so the default endpoint and the list
     without channels have it too.
-  - The device list of Microphone and Direct Connect still offers a Real Tone Cable here, as the game does. The Mac's
-    fix (the hook point `input_list`) has no address in this game yet ([PLAN.md](details/PLAN.md#next-work)).
+  - The device list of Microphone and Direct Connect has no Real Tone Cable, where the game offers it (not released).
+    The Mac's built-in fix does it (`mods_shared.c`, a hook after the hook point `input_list`, here 0x1344300).
 - **The test input** (`RS_AUDIO_FAKE_INPUT`) is the Mac edition's device, from the same code
   (`shims/coreaudio/rs_audio_fake.c`). The endpoints, rates and buffer sizes here reach it through the same
   `rs_audio_hal_*` calls. A capture stream on it has no HAL unit. The device calls the stream's I/O function
@@ -690,6 +708,14 @@ What differs, fix by fix:
   - The Mac's Metal safe load isn't here ([Shader corpus](#shader-corpus)). After the warm-up, nothing keeps the CPU
     busy while the game loads. But the index can be late for other reasons too (a fast-load `cache.psarc`, a busy
     machine), and the fix covers those.
+- **A lock on the menus' sound parameters**: the shared fix. The game has the same list and the same four functions
+  (0x17cf760, 0x17cf7e0, 0x17cf690, 0x17cb520). Two take the parameter's name in `eax`. Wwise makes its sound in the
+  device's callback here ([Audio](#audio)), so the walk that must not wait is on that thread.
+- **A tone's sound banks, told on the game's thread**: the shared fix. The game has the same gap, between asking for a
+  bank (0x1356330) and hearing that it is there (0x1356650). The tone system's work of a frame is 0x1352340, with its
+  object in `eax`.
+- **The archives of a long sitting**: the shared fix. The game has the same search for a free number (0x1023a80), with
+  the same end.
 - **Learn a Song with more than five arrangements**: the shared fix, with this game's mid point `las_alt_slot`.
   - The slots filled so far are a local at `[esp+0x6c]` here. The Mac's is `[rbp-0x348]`.
   - The scroll of the other arrangements is shared too ([Mac design](../mac/DESIGN.md)). It uses this game's sites for
@@ -833,17 +859,19 @@ What differs here, part by part:
   - The mid points `cables_swap_main`, `_footer`, `_button` and `cables_swap` have Player 1's mode there.
   - They make it "not set", which is no, unless players 1 and 2 are both on a Real Tone Cable and two are connected.
     That is the Mac's rule.
-- **The edits.** The group `four_players` has 228 edits here, where the Mac's has 73. What the Mac asks of a function (a
+- **The edits.** The group `four_players` has 264 edits here, where the Mac's has 73. What the Mac asks of a function (a
   part's player and group, an input's player, the guitar keeper's places), this game has inlined at each place.
 - **The strings' colours.** Where the Mac game asks `string_colour_at`, this game works a string's colour out in place,
-  in 16 functions. Each checks the player against its two before it reads that player's set. A player past them keeps
+  in 16 functions. Each checks the player against its two before it reads that player's set. A player past them kept
   the caller's default, white.
   - `players_colours.c` hooks `string_colour` as on the Mac. For the rest it uses the mid points `colours_player1` to
     `19`, one where each function has the player before its first check. There are four in 0xfe1540, which loads the
     player again before each read.
   - At each, a player of ours is given the game's player with the same set.
-  - When neither of the two is on that set, those places have no table to read, where the Mac's hook has one. That
-    player is given Player 1, with a line in the log.
+  - When neither of the two is on that set, the Mac's hook answers from the table itself. Here the player is given a
+    number that is no player's: the one with which the place reads a word of ours for the set, as it reads the colour
+    manager's object plus four times the number, in 32 bits (`rs_players_colours_number`). The checks would refuse it,
+    so the edits (`CO1` to `CO36`) have them refuse -1 alone.
 - **The sound's data and the overlay.** The players' banks are made from this game's own, `audio/windows/init.bnk` and
   `core.bnk` (the Mac's are in `audio/mac`). `bank_players.py` reads them unchanged, and `lp_build.py` copies it into
   Learn & Play's home with `cache_overlay.py`.
@@ -863,9 +891,9 @@ What differs here, part by part:
 
 **Hook points.** `rc_hook_add_name` works as on the Mac. The hooks run on a view of the call, the Mac's SysV one, made
 from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 28 hook points
-for mods (`tools/targets/names/hooks.list`), 24 work here:
+for mods (`tools/targets/names/hooks.list`), 25 work here:
 
-- Twenty are functions of this game, some of them in this game's own shape, adapted in `symbols.map`.
+- Twenty-one are functions of this game, some of them in this game's own shape, adapted in `symbols.map`.
 - Four have no function here, and the platform layer runs them instead. `input_mode_is_cable` (new in 1.25.0) is
   inlined into a caller the built-in fix replaces, so the fix's own code runs the hooks. `input_sink` and `set_app_focus` are
   `win32_input.c`'s, as the game has window messages and an inlined tick. They have the Mac's values: macOS key codes,
@@ -873,11 +901,10 @@ for mods (`tools/targets/names/hooks.list`), 24 work here:
   through PortAudio ([Audio](#audio); new in 1.18.0). It has the Mac's arguments: a buffer a hook may change in place,
   on the device's I/O thread.
 
-The other four are `unsupported`. A hook on one gives -1 and a log line. `cables_can_swap`, `input_list`,
-`play_detect_input` and `detect_for_input` came with the Mac's work on inputs and players. They are in place in this
-game, or not found.
+The other three are `unsupported`. A hook on one gives -1 and a log line. `cables_can_swap`, `play_detect_input` and
+`detect_for_input` came with the Mac's work on inputs and players. They are in place in this game.
 
-The list has 166 more, for a third and a fourth player (new in 1.24.0). 128 of them have an address here
+The list has 168 more, for a third and a fourth player (new in 1.24.0). 130 of them have an address here
 ([the others](#a-third-and-a-fourth-player-in-this-edition)). The 31 for what a song does and how it is
 played (new in 1.25.0) are all here. So are the events, keys, controller buttons, settings and
 companion feed made from them ([Mac

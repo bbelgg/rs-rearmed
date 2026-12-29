@@ -63,7 +63,7 @@ flowchart TB
     wine["Wine<br>the Windows API and its drivers"]
   end
   linux["Linux<br>its C and C++ libraries,<br>graphics drivers and sound servers"]
-  mac -->|"243 of its 681 imports, directly"| linux
+  mac -->|"241 of its 681 imports, directly"| linux
   mac --> layer --> linux
   win --> dx --> wine
   win --> wine --> linux
@@ -77,7 +77,7 @@ flowchart TB
 
 - **Many of the game's calls go straight to Linux.** Wine translates no code either, but it has to provide every Windows
   function the game calls. macOS and Linux are both Unix-like. On x86-64 they call functions the same way and have the
-  same sizes of C types. The Mac game uses GNU's C++ library, as Linux does. So 243 of the 681 functions and objects the
+  same sizes of C types. The Mac game uses GNU's C++ library, as Linux does. So 241 of the 681 functions and objects the
   Mac game imports go straight to Linux's own libraries, among them maths, strings, memory and C++. RS Re-ARMed's Darwin
   layer handles what macOS does differently, such as file flags, error numbers and thread locks. It also stands in for
   macOS services such as Core Audio.

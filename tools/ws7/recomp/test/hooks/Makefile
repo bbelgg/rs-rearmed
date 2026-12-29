@@ -6,7 +6,8 @@
 #                        files_mod.dylib, the mod of its game runs; test_assets64, test_assets32 (the edits
 #                        mods make of the files in the game's archives, runtime/rc_asset.h, on archives made by the
 #                        test) and test_7z (those archives' reader and writer, runtime/rc_7z.c, on vectors_7z.h, which
-#                        make_7z_vectors.py made); test_framerate (the arithmetic of the frame rate
+#                        make_7z_vectors.py made); sound_list_mod.dylib, the mod of the game runs for the lock on the
+#                        menus' sound parameters (RS_MODS_SOUND_LOCK); test_framerate (the arithmetic of the frame rate
 #                        fixes, overrides/mods/framerate.h); test_fftsetup (the Mac game's FFT setups, kept and
 #                        handed out again, overrides/mods/fftsetup.c); test_quit_tables (the quit's teardown of the
 #                        JSON tables: freed when empty, kept when a load left entries, overrides/mods/quit_tables.c);
@@ -14,7 +15,9 @@
 #                        volumes, overrides/mods/players_mixer.c); test_players_tuner (their tuner's turn and their
 #                        calibration, and the game's saves aside from them, overrides/mods/players_tuner.c); test_players_song (their arrangements in
 #                        Nonstop Play and whose guitar is made, overrides/mods/players_song.c, players_guitars.c); test_players_camera (the
-#                        order of what is see-through in the optimized view, overrides/mods/players_camera.c); test_audio_in (the guitar's queues with the lean queue on: what one
+#                        order of what is see-through in the optimized view, overrides/mods/players_camera.c);
+#                        test_players_view (the camera for the glow of Player 4's strings, overrides/mods/players_view.c);
+#                        test_audio_in (the guitar's queues with the lean queue on: what one
 #                        player's input does leaves the other's alone, overrides/src/audio_in.c); test_mod_api (what mods are given of the game,
 #                        and the companion feed: overrides/mods/game_state.c, song_chart.c, highway.c, highway_view.c, player_info.c, mod_keys.c, mod_buttons.c, mod_settings.c, feed.c); test_shared64, test_shared32 (the built-in fixes both
 #                        editions share, overrides/mods/mods_shared.c: one object, built as a mod is, on both runtimes)
@@ -73,7 +76,7 @@ $(OUT)/rt32/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc*.h) | $(OUT)
 	mkdir -p $(OUT)/rt32 && $(CC) $(CFLAGS) -O0 -DRC_GUEST32 -c $< -o $@
 endif
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_players_camera $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/test_highway $(OUT)/test_chart $(OUT)/test_scene64 $(OUT)/test_scene32 $(OUT)/test_choice64 $(OUT)/test_choice32 $(OUT)/template/my-mod.$(SO) samples $(OUT)/players/players.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_players_camera $(OUT)/test_players_view $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/test_highway $(OUT)/test_chart $(OUT)/test_scene64 $(OUT)/test_scene32 $(OUT)/test_choice64 $(OUT)/test_choice32 $(OUT)/template/my-mod.$(SO) samples $(OUT)/players/players.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/sound_list_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -91,6 +94,8 @@ $(OUT)/needs/now_mod.$(SO): needs_mod.c plain_mod.c $(wildcard $(runtime)/rc_*.h
 $(OUT)/probe_mod.$(SO): probe_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
 $(OUT)/files_mod.$(SO): files_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	$(MOD) $< -o $@
+$(OUT)/sound_list_mod.$(SO): sound_list_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
 # (the mods it knows are the test's own)
 KNOWN := -DRC_MODS_KNOWN='"$(CURDIR)/mods_known_test.inc"'
@@ -125,6 +130,8 @@ $(OUT)/test_players_song: test_players_song.c $(builtin)/players_song.c $(OUT)/p
 	$(CC) $(CFLAGS) -I$(builtin) test_players_song.c $(OUT)/players_guitars.o -o $@ $(LDLIBS)
 $(OUT)/test_players_camera: test_players_camera.c $(builtin)/players_camera.c $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) -I$(builtin) test_players_camera.c -o $@ $(LDLIBS)
+$(OUT)/test_players_view: test_players_view.c $(builtin)/players_view.c $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_players_view.c -o $@ $(LDLIBS)
 $(OUT)/test_audio_in: test_audio_in.c $(recomp)/overrides/src/audio_in.c $(recomp)/overrides/src/audio.h $(OUT)/target64/rc_target_names.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) -I$(OUT)/target64 -I$(recomp)/overrides/src -I$(root)/shims/coreaudio test_audio_in.c -o $@ $(LDLIBS)
 # the template authors start from (docs/MODS.md), built by its own script with this tree's headers
@@ -182,6 +189,7 @@ test: all
 	$(OUT)/test_players_tuner
 	$(OUT)/test_players_song
 	$(OUT)/test_players_camera
+	$(OUT)/test_players_view
 	$(OUT)/test_audio_in
 	$(OUT)/test_mod_api $(OUT)
 	$(OUT)/test_highway

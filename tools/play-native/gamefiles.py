@@ -744,7 +744,7 @@ def steam_accounts(steam, app=APP_ID):
 def recorded_account(env_path):
     """The account an earlier copy recorded in steam.env, or None."""
     try:
-        with open(env_path) as f:
+        with open(env_path, errors="replace") as f:
             m = re.search(r"^RS_STEAM_ID=(\d+)\s*$", f.read(), re.MULTILINE)
     except OSError:
         return None
@@ -1484,8 +1484,9 @@ class Copier:
             m = read_json(os.path.join(meta, name))
             if m and isinstance(m.get("files"), dict):
                 previous |= set(m["files"])
-        try:  # the same as the rest of the copy, though no manifest has them yet
-            with open(os.path.join(meta, ENUMERATED)) as f:
+        # The same as the rest of the copy, though no manifest has them yet. A name can be any bytes, as in a folder.
+        try:
+            with open(os.path.join(meta, ENUMERATED), encoding="utf-8", errors="surrogateescape") as f:
                 previous |= set(f.read().split("\n")) - {""}
         except OSError:
             pass
@@ -2126,6 +2127,11 @@ def steam_command(steam, *words):
     return True
 
 
+# Several console commands for the running Steam in one line, (steam, [words, ...]): Linux's (rs_install.py), where
+# Steam brings its window to the front once for each line. None: each command goes by itself.
+steam_commands = None
+
+
 
 
 class SteamGate:
@@ -2233,19 +2239,35 @@ class ConsoleTail:
         return lines
 
 
+def dlc_batch(env=None):
+    """How many DLC go to Steam in one line, where steam_commands is there: RS_DLC_BATCH, else 20. 1: one at a time."""
+    try:
+        return max(1, min(100, int((os.environ if env is None else env).get("RS_DLC_BATCH", "20"))))
+    except ValueError:
+        return 20
+
+
 class DlcFetch:
     """Each owned DLC in turn: one command at a time, the next when Steam has answered the last (two downloads of
-    the same depot fetch everything twice)."""
+    the same depot fetch everything twice). Where several commands can go in one line (send_many), the DLC go in
+    batches first, and one at a time only those a batch left open."""
 
-    ANSWER = 600.0  # seconds Steam may take over one DLC before it counts as failed
+    ANSWER = 600.0  # seconds Steam may take over one DLC, or write nothing of a batch's, before it counts as failed
+    # Seconds with no word of Steam's and nothing written until a batch is given up, where no more of its downloads run
+    # than failed
+    QUIET = 30.0
     REFUSED = 24 * 3600.0  # seconds a refusal counts: the account may buy the DLC later
 
     def __init__(self, steam, state, progress, guide, wait=120.0, gate=None, send=None, clock=time.monotonic,
-                 sleep=time.sleep, game=None, now=time.time):
+                 sleep=time.sleep, game=None, now=time.time, send_many=None, batch=None):
         self.steam, self.state, self.progress, self.guide = steam, state, progress, guide
         self.wait, self.clock, self.sleep, self.now = wait, clock, sleep, now
         self.gate = gate or SteamGate(steam, game or GAME_LP, guide, clock=clock)
         self.send = send or (lambda app, depot: steam_command(steam, "download_depot", str(app), str(depot)))
+        self.send_many = send_many
+        if not send_many and not send and steam_commands:
+            self.send_many = lambda pairs: steam_commands(steam, [("download_depot", str(a), str(d)) for a, d in pairs])
+        self.batch = batch or dlc_batch()
 
     def ready(self):
         start = self.clock()
@@ -2281,6 +2303,83 @@ class DlcFetch:
                     return m.group(1).strip()
             self.sleep(0.5)
         return "Steam didn't answer"
+
+    def ask_many(self, pairs, settled):
+        """Steam's answers to the (app, DLC) of PAIRS, sent in one line: (the DLC downloaded, why the others failed).
+        A failure's line doesn't say which DLC it is about. Fewer answers than PAIRS: Steam went quiet before it had
+        answered them all. SETTLED(n) hears how many are downloaded so far."""
+        asked, started, done, whys = {d for _, d in pairs}, set(), set(), []
+        looked, wrote = None, None
+        tail = ConsoleTail(self.steam)
+        self.send_many(pairs)
+        heard = self.clock()
+        while len(done) + len(whys) < len(pairs):
+            for line in tail.poll():
+                m = re.search(r"Downloading depot (\d+)|Depot download complete.*depot_(\d+)|"
+                              r"Depot download failed\s*:\s*(.*)", line)
+                if not m or (m.group(3) is None and int(m.group(1) or m.group(2)) not in asked):
+                    continue
+                heard = self.clock()
+                if m.group(1):
+                    started.add(int(m.group(1)))
+                elif m.group(2):
+                    done.add(int(m.group(2)))
+                    settled(len(done))
+                else:
+                    whys.append(m.group(3).strip())
+            running = started - done  # (or failed since: a failure's line doesn't say which)
+            if running and (looked is None or self.clock() - looked >= 5):  # a slow line, shared by the whole batch
+                looked, before = self.clock(), wrote
+                wrote = [folder_bytes(os.path.join(c, "app_%d" % a, "depot_%d" % d))[2]
+                         for c in steam_content_dirs(self.steam) for a, d in pairs if d in running]
+                if wrote != before:
+                    heard = self.clock()
+            # Nothing said and nothing written. With as many failures as running ones, those may be the ones that failed.
+            if self.clock() - heard >= (self.ANSWER if len(running) > len(whys) else self.QUIET):
+                break
+            self.sleep(0.5)
+        return done, whys
+
+    def batches(self, todo, memo):
+        """TODO in batches: under the game's app, then those with no depot there under their own. The DLC left open,
+        for one at a time: where Steam failed for another reason or didn't answer, and everything after a batch Steam
+        didn't answer whole (it may not take several commands in a line)."""
+        if not self.send_many or self.batch < 2 or len(todo) < 2:
+            return todo
+        left, asking, settled = [], list(todo), 0
+        self.count(0, len(todo))
+        for own in (False, True):
+            again = []
+            while asking:
+                part, asking = asking[:self.batch], asking[self.batch:]
+                if not self.ready():
+                    return sorted(left + again + part + asking)
+                self.guide("downloading-dlc")
+                done, whys = self.ask_many([(d if own else APP_ID, d) for d in part],
+                                           lambda n, at=settled: self.count(at + n, len(todo)))
+                rest = [d for d in part if d not in done]
+                memo.setdefault("done", []).extend(d for d in part if d in done)
+                whole = len(done) + len(whys) >= len(part)
+                if whole and all(DLC_NO_DEPOT.search(w) and not DLC_NOT_OWNED.search(w) for w in whys):
+                    if own:
+                        memo.setdefault("none", []).extend(rest)
+                        settled += len(rest)
+                    else:
+                        again += rest
+                else:
+                    left += rest
+                settled += len(done)
+                write_json(self.state, memo)
+                self.count(settled, len(todo))
+                if not whole:
+                    self.progress.say("Steam answered %d of %d DLC asked for at once. The rest are asked for one at a "
+                                      "time." % (len(done) + len(whys), len(part)))
+                    return sorted(left + again + asking)
+            asking = again
+        return sorted(left)
+
+    def count(self, n, of):
+        self.progress(n / of, "%s… %d of %d" % (DLC_LABEL, n, of))
 
     def refusals(self, memo):
         """What Steam refused the signed-in account: {AppID as text: when}."""
@@ -2337,10 +2436,11 @@ class DlcFetch:
             self.guide.clear()
             return failed
         self.guide("downloading-dlc")
-        for i, dlc in enumerate(todo):
-            self.progress(i / len(todo), "%s… %d of %d" % (DLC_LABEL, i, len(todo)))
+        single = self.batches(todo, memo)
+        for i, dlc in enumerate(single):
+            self.count(len(todo) - len(single) + i, len(todo))
             if not self.ready():
-                failed += [(d, "Steam isn't signed in") for d in todo[i:]]
+                failed += [(d, "Steam isn't signed in") for d in single[i:]]
                 break
             self.guide("downloading-dlc")
             why = self.fetch(dlc, memo)
@@ -2348,7 +2448,7 @@ class DlcFetch:
                 failed.append((dlc, why))
         # Steam's content servers fail now and then ("No connection"): once more, before saying so.
         failed = [(d, w) for d, w in ((d, self.fetch(d, memo) if self.gate.ready() else w) for d, w in failed) if w]
-        self.progress(1.0, "%s… %d of %d" % (DLC_LABEL, len(todo), len(todo)))
+        self.count(len(todo), len(todo))
         self.guide.clear()
         if failed:
             self.progress.say("note: %d of your %d DLC could not be downloaded (%s: %s). Refresh Game Files tries them "

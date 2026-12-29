@@ -58,6 +58,8 @@ Steam that runs, else the one the copy was made with, else the installed one use
 program, and the game's Steam layer is given its folder (RS_STEAM_DIR).
 """
 import argparse
+import base64
+import collections
 import contextlib
 import errno
 import fcntl
@@ -74,6 +76,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -453,11 +456,17 @@ def pipe_command(pipe, words):
 
 
 def steam_command(steam, *words):
-    """A console command for the Steam that is running, which runs it as its console would: written into its pipe
-    (steam_pipe), as Steam's own program would hand it on. Each start of that program shows a window ("Starting
-    Steam...") that takes the focus, once for each DLC; so the program only where no Steam reads the pipe (it ends
-    at once when Steam runs). The log says which way the first went, and each time that changes."""
-    words = ["+" + words[0]] + list(words[1:])
+    """A console command for the Steam that is running (steam_commands)."""
+    return steam_commands(steam, [words])
+
+
+def steam_commands(steam, commands):
+    """Console commands, each a list of words, for the Steam that is running, which runs them as its console would:
+    written into its pipe (steam_pipe) in one line, as Steam's own program would hand them on. Each start of that
+    program shows a window ("Starting Steam...") that takes the focus; so the program only where no Steam reads the
+    pipe (it ends at once when Steam runs). Steam brings its own window to the front for each line, so the DLC go
+    several to a line (gamefiles.DlcFetch). The log says which way the first went, and each time that changes."""
+    words = [w for c in commands for w in ["+" + c[0]] + list(c[1:])]
     pipe = steam_pipe(steam)
     if pipe_command(pipe, words):
         route("[steam] Steam's console commands go through its pipe (%s)." % tilde(pipe))
@@ -544,7 +553,7 @@ GUIDE = {
                     "Nothing to do here: leave Steam open. Steam's own window doesn't show this download, only the "
                     "progress here does. If it is stopped, the next setup continues from where it was."),
     "downloading-dlc": ("Steam is downloading your DLC",
-                        "Nothing to do here: leave Steam open. Its window can come to the front as each DLC starts, "
+                        "Nothing to do here: leave Steam open. Its window can come to the front now and then, "
                         "which is normal. It doesn't show this download: only the progress here does."),
     "download-stalled": ("The download has stopped moving",
                          "Nothing has arrived for a while. Check that this computer is on the internet, and that "
@@ -584,6 +593,7 @@ def the_tools():
     gamefiles.steam_running = steam_running
     gamefiles.steam_open = steam_open
     gamefiles.steam_command = steam_command
+    gamefiles.steam_commands = steam_commands
     gamefiles.running = game_running
     gamefiles.PROCESS["mac"] = PROGRAM
     gamefiles.GAME_MAC = GAME_NAME
@@ -715,7 +725,7 @@ def menu_overlay(home, made=False, edition="mac", players=False, older=False):
     note = None
     if not made:
         try:
-            with open(path) as f:
+            with open(path, encoding="utf-8", errors="replace") as f:
                 same = f.read().strip() == stamp
         except OSError:
             same = False
@@ -1649,15 +1659,16 @@ def run_log(logs, name="RS Re-ARMed"):
 
 
 RUNNING_LOCK = "running.lock"  # in logs/: the start's, then the game's (one_game)
+SETUP_LOCK = "setup.lock"  # in logs/: a setup's or a refresh's (one_setup)
 
 
-def running_lock(home):
-    """HOME's logs/running.lock, taken: its file descriptor; None where nothing can be (a file system without locks, a
-    folder that can't be written). BlockingIOError when a start or a game has it."""
+def running_lock(home, name=RUNNING_LOCK):
+    """HOME's logs/running.lock (NAME), taken: its file descriptor; None where nothing can be (a file system without
+    locks, a folder that can't be written). BlockingIOError when a start or a game has it."""
     logs = os.path.join(home, "logs")
     try:
         os.makedirs(logs, exist_ok=True)
-        lock = os.open(os.path.join(logs, RUNNING_LOCK), os.O_RDWR | os.O_CREAT, 0o644)
+        lock = os.open(os.path.join(logs, name), os.O_RDWR | os.O_CREAT, 0o644)
     except OSError:
         return None
     try:
@@ -1698,6 +1709,28 @@ def one_game(home, edition=None, by_name=False, setup=False):
 def no_game(home, edition=None):
     """A Failure for a setup or a refresh while a start or a game is there (one_game)."""
     with one_game(home, edition, by_name=True, setup=True):
+        pass
+
+
+@contextlib.contextmanager
+def one_setup(home):
+    """One setup or refresh at a time in HOME (Learn & Play's: its learn-play/), as two would write the same files: a
+    Failure when another has it."""
+    try:
+        lock = running_lock(home, SETUP_LOCK)
+    except BlockingIOError:
+        raise Failure("Another setup or refresh is running in %s. Wait until it has ended, or stop it." % home)
+    try:
+        yield
+    finally:
+        if lock is not None:
+            os.close(lock)
+
+
+def no_setup(home):
+    """A Failure while another setup or refresh has HOME (one_setup): asked by a window before it starts installer.log
+    anew, as the one there is that setup's. The setup it then runs takes the lock itself."""
+    with one_setup(home):
         pass
 
 
@@ -1767,10 +1800,17 @@ def status(args, out=sys.stdout):
 
 # --- a newer release, told -----------------------------------------------------------------------------------
 # The installer's window asks GitHub for the newest release at each start, as the Mac installer does (latestRelease
-# in tools/installer/RSReARMedInstaller.swift), and shows a link to its page; the game asks nothing. RS_UPDATE_URL:
-# another answer to that question (a test's, a file: address too).
+# in tools/installer/RSReARMedInstaller.swift), and offers it; the game asks nothing. RS_UPDATE_URL: another answer to
+# that question (a test's, a file: address too); the AppImage it names is checked against UPDATE_KEY all the same.
 RELEASES_URL = "https://api.github.com/repos/bbelgg/rs-rearmed/releases/latest"
 PROJECT_URL = "https://github.com/bbelgg/rs-rearmed"
+# Whose signature a newer AppImage has to carry before this one is replaced with it: the public half of the maintainer's
+# key, the Mac installer's updatePublicKey (test_rs_install.py holds the two together).
+UPDATE_KEY = "PquA+2nIGSvLrGRK4l8NFAaYxfXMTSZ6nUdvVJdJQgc="
+
+# A newer release: its version, its page, what it says of itself, and the addresses of its AppImage for this machine and
+# of that file's signature ("": it has none this one could check)
+Release = collections.namedtuple("Release", "version page notes appimage signature", defaults=("", "", ""))
 
 
 def version_is_newer(a, b):
@@ -1782,8 +1822,8 @@ def version_is_newer(a, b):
 
 
 def latest_release(timeout=10, limit=4 << 20):
-    """The newest release when it is newer than this build: (its version, its page), else None, whatever went wrong.
-    The page is the project's own, else its list of releases (a test's answer may name any)."""
+    """The newest release when it is newer than this build (Release), else None, whatever went wrong. The page and the
+    files are the project's own (a test's answer may name any)."""
     import http.client
     import urllib.request
     test = os.environ.get("RS_UPDATE_URL")
@@ -1803,7 +1843,124 @@ def latest_release(timeout=10, limit=4 << 20):
     newest = tag[1:] if tag.startswith("v") else tag
     if not version_is_newer(newest, version(build=False)):
         return None
-    return newest, page if test or page.startswith(PROJECT_URL + "/releases/") else PROJECT_URL + "/releases"
+
+    def ours(url):
+        return bool(test) or url.startswith(PROJECT_URL + "/releases/")
+    files = {}
+    assets = release.get("assets")
+    for a in assets if isinstance(assets, list) else []:
+        name, url = (a.get("name"), a.get("browser_download_url")) if isinstance(a, dict) else (None, None)
+        if isinstance(name, str) and isinstance(url, str) and ours(url):
+            files[name] = url
+    name = "RS_Re-ARMed-%s-%s.AppImage" % (newest, MACHINE)
+    both = (files[name], files[name + ".sig"]) if name in files and name + ".sig" in files else ("", "")
+    notes = release.get("body")
+    return Release(newest, page if ours(page) else PROJECT_URL + "/releases", notes if isinstance(notes, str) else "",
+                   *both)
+
+
+def update_blocked():
+    """Why this copy can't be replaced with a newer one ("" when it can): the release's page is the way then."""
+    appimage = os.environ.get("APPIMAGE")
+    if not appimage or not os.path.isfile(appimage):
+        return "This copy doesn't run from an AppImage."
+    if not os.access(os.path.dirname(os.path.realpath(appimage)), os.W_OK):
+        return "This AppImage is in a folder that can't be written to."
+    if not shutil.which("openssl"):
+        return "Checking a download needs the openssl program, which isn't on this system."
+    return ""
+
+
+def signature_is_good(path, signature, key=None):
+    """SIGNATURE (a .sig file's bytes) is KEY's (UPDATE_KEY) of the file PATH: Ed25519, by OpenSSL 3, as the release's
+    scripts check it (tools/release/lib.sh, rel_signed). Anything that goes wrong is no."""
+    try:
+        sig = base64.b64decode(signature.strip(), validate=True)
+        raw = base64.b64decode(key or UPDATE_KEY, validate=True)
+    except ValueError:
+        return False
+    if len(sig) != 64 or len(raw) != 32:
+        return False
+    with tempfile.TemporaryDirectory(prefix="rs-rearmed-") as d:
+        public, given = os.path.join(d, "key.der"), os.path.join(d, "sig")
+        with open(public, "wb") as f:
+            f.write(bytes.fromhex("302a300506032b6570032100") + raw)  # (the DER of an Ed25519 public key)
+        with open(given, "wb") as f:
+            f.write(sig)
+        try:
+            return subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", public, "-keyform", "DER",
+                                   "-rawin", "-in", path, "-sigfile", given], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+
+def appimage_version(path):
+    """The version an AppImage says it is, read from its own files; None when it can't be read here. It runs the
+    AppImage's own unpacker: only for one whose signature is good."""
+    with tempfile.TemporaryDirectory(prefix="rs-rearmed-") as d:
+        try:
+            subprocess.run([path, "--appimage-extract", "usr/share/rs-rearmed/VERSION"], cwd=d, timeout=60, check=True,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            with open(os.path.join(d, "squashfs-root", "usr", "share", "rs-rearmed", "VERSION"), encoding="utf-8") as f:
+                return f.readline().strip()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+
+
+def fetch(url, limit, timeout=60):
+    """What is at URL, whole; a Failure when it can't be had or is larger than LIMIT."""
+    import http.client
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as answer:
+            data = answer.read(limit + 1)
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        raise Failure("The download failed (%s). Check that this computer is on the internet." % e)
+    if len(data) > limit:
+        raise Failure("The download is larger than an AppImage of RS Re-ARMed.")
+    return data
+
+
+def install_update(release):
+    """The AppImage this window runs from replaced with RELEASE's: downloaded beside it, its signature checked before
+    anything of it runs, then its version, as the signature says whose it is and not which. Returns its path. After a
+    Failure this copy is as it was. The file keeps its name: menus, Steam and scripts may start it by it."""
+    why = update_blocked()
+    if why:
+        raise Failure(why)
+    if not release.appimage or not release.signature:
+        raise Failure("Version %s has no signed AppImage on its page." % release.version)
+    path = os.path.realpath(os.environ["APPIMAGE"])
+    data, signature = fetch(release.appimage, 128 << 20), fetch(release.signature, 4096)
+    new = path + ".update"
+    try:
+        if os.path.lexists(new):  # (an update that was cut off)
+            os.unlink(new)
+        with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if not signature_is_good(new, signature):
+            raise Failure("What was downloaded doesn't carry RS Re-ARMed's signature. Nothing of it was run.")
+        os.chmod(new, 0o755)
+        if appimage_version(new) != release.version:
+            raise Failure("What was downloaded is not version %s of RS Re-ARMed for this computer." % release.version)
+        os.replace(new, path)
+    except OSError as e:
+        raise Failure("The new AppImage could not be put in place: %s" % e)
+    finally:
+        if os.path.lexists(new):
+            os.unlink(new)
+    return path
+
+
+def open_updated(path, home, steam=None):
+    """The AppImage that replaced this one, opened as its window. A download is opened as such, which makes the
+    applications menu's copy its version too (start, renew_menu)."""
+    argv = [path, "--home", home] + (["--steam", steam] if steam else [])
+    return spawn(argv + ([] if opened_download(home) else ["installer"]),
+                 dict(os.environ, RS_UPDATED_FROM=version(False)))
 
 
 # --- the applications menu -----------------------------------------------------------------------------------
@@ -2094,6 +2251,8 @@ def setup_in_window(argv, child=None, home=None):
     progress window: the bar, the step, and under it what the user has to do (Steam's steps); with HOME, what it
     says in its installer.log, as the installer's window keeps it. Cancel stops the setup; what is done is kept.
     Returns the setup's exit status (130: cancelled) and what it said last (the error's text)."""
+    if home:
+        no_setup(home)
     log = installer_log(home, "setup") if home else None
     child = subprocess.Popen(child or [sys.executable, "-I", os.path.abspath(__file__), "setup", "--progress-lines"] + argv,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -2203,7 +2362,7 @@ def start(args):
                           "or open RS Re-ARMed from a terminal.", 2)
         if on_terminal() or not shutil.which("zenity"):
             args.game, args.no_download, args.no_dlc, args.progress_lines = None, False, False, False
-            with Logged(home, "setup"), home_variable():
+            with one_setup(home), Logged(home, "setup"), home_variable():
                 setup(args)
         else:
             code, said = setup_in_window(argv, home=home)
@@ -2324,19 +2483,23 @@ def main(argv=None):
         if a.cmd in ("setup", "refresh") and a.learn_play:
             import rs_lp
             step = rs_lp.setup if a.cmd == "setup" else rs_lp.refresh
+            home = rs_lp.home_of(home_folder(a.home))
             if a.progress_lines:
-                return step(a)
-            with Logged(rs_lp.home_of(home_folder(a.home)), a.cmd):
+                with one_setup(home):
+                    return step(a)
+            with one_setup(home), Logged(home, a.cmd):
                 with home_variable():
                     code = step(a)
                 if a.cmd == "setup":  # (the window writes it itself, where its box for the menu is on)
                     add_entry(rs_lp.menu_entry, home_folder(a.home))
                 return code
         if a.cmd in ("setup", "refresh"):
+            step, home = setup if a.cmd == "setup" else refresh, home_folder(a.home)
             if a.progress_lines:  # a window's run: the window keeps the log
-                return (setup if a.cmd == "setup" else refresh)(a)
-            with Logged(home_folder(a.home), a.cmd):
-                return (setup if a.cmd == "setup" else refresh)(a)
+                with one_setup(home):
+                    return step(a)
+            with one_setup(home), Logged(home, a.cmd):
+                return step(a)
         if a.cmd == "status":
             return status(a)
         if a.cmd == "machine":

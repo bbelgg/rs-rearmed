@@ -13,10 +13,10 @@
 //            over, so the core applies none of them again.
 //
 // When the output asks for more than a render stream's ring holds (PulseAudio's three game buffers at once, a quantum
-// PipeWire or JACK forces), a piece the ring has not got yet is waited for: the game is told there is room and its
-// write is waited for, for three quarters of the request's time at most (RS_AUDIO_ONE_CALLBACK, on where the Linux
-// edition has it on: dw_audio_render_when_asked; =0 off). A wait that runs out is not tried again until the game
-// writes, so a game that has stopped writing costs one wait.
+// PipeWire or JACK forces, a card that tells of a period too late and then of two), a piece the ring has not got yet is
+// waited for: the game is told there is room and its write is waited for, for three quarters of the request's time at
+// most (RS_AUDIO_ONE_CALLBACK, on where the Linux edition has it on, dw_audio_render_when_asked, and with ALSA; =0 off).
+// A wait that runs out is not tried again until the game writes, so a game that has stopped writing costs one wait.
 //
 // The graph runs while a render stream runs, and while a capture runs on a backend that hands its inputs over on the
 // output's thread (PulseAudio, ALSA, exclusive mode), so that the guitar is heard before the game's sound starts.
@@ -169,7 +169,9 @@ static int graph_make(void) {
 static int graph_update(void) {
   int want = g_renders > 0 || (g_captures > 0 && dw_audio_hands_input());
   if (want && !g_graph_on) {
-    g_waits = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked());
+    // (A card of the game's own, ALSA, is served by a thread of this program's, which asks for a piece a period before
+    // the card needs it, so a wait costs nothing there.)
+    g_waits = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked() || dw_audio_hands_input());
     int r = graph_make() ? -1 : dw_AUGraphStart(g_graph);
     if (r) return r;
     g_graph_on = 1;
@@ -230,6 +232,7 @@ static int entry_io(uint32_t device, const void *now, const void *input, const v
 // --- the seam (wa_host.h) ---
 int wa_host_entries_budget(void) { return 0; }  // (the layer's 'dev#' is the list of entries already)
 int wa_host_applies_input(void) { return 1; }   // (the layer has applied the channel, the gain and the level)
+int wa_host_wakes_polls(void) { return 1; }
 uint32_t wa_host_capture_room(void) { return 4096; }  // (a PipeWire or JACK piece: up to a quantum of 4096)
 
 int wa_host_open(wa_stream *s) {

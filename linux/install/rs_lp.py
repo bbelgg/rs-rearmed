@@ -116,7 +116,7 @@ def build_dir(home, folder="win-x86"):
 def kept_build_dir(home):
     """The build's folder BUILD_DIR in HOME names, there now or not; None without one."""
     try:
-        with open(os.path.join(home, BUILD_DIR), encoding="utf-8") as f:
+        with open(os.path.join(home, BUILD_DIR), encoding="utf-8", errors="replace") as f:
             kept = f.read().strip()
     except OSError:
         return None
@@ -525,6 +525,15 @@ def build_room(lpi, cfg, work):
                       "there, then install again." % (work, lpi.human(free), lpi.human(need)), 4)
 
 
+def build_stopped(human, work, code):
+    """The Failure of a build that ended with CODE: a full disk is said, as the compiler's own word of it is far up."""
+    free = free_bytes(work)
+    if free < 200 << 20:
+        return Failure("The disk is full: %s free in %s. Free some space there, then install again to go on from where it "
+                       "stopped." % (human(free), work), code)
+    return Failure("The build did not finish (see above). Install again to go on from where it stopped.", code)
+
+
 def compiler_check(lp, host, say):
     """A Failure when nothing on this PC can build the game."""
     import lp_build_linux
@@ -628,7 +637,7 @@ def setup(args, run_child=None):
                                 getattr(args, "jobs", None), lines)
     code = (run_child or lines_through)(argv, progress)
     if code:
-        raise Failure("The build did not finish (see above). Install again to go on from where it stopped.", code)
+        raise build_stopped(lpi.human, work, code)
     r.make_title_logo(lp, say)
     r.menu_overlay(lp, made=True, edition="learn-play")
     # 5. the install

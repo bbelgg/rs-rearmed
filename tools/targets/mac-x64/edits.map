@@ -735,3 +735,6 @@ four_players  0x1002c7264  3:fb07f5cc  +2=03  # TG1 the last player whose tone c
 four_players  0x1002c78b0  4:05c41577  +3=03  # TG2 the last player whose tone can be read again, in a change of it
 four_players  0x1002bebde  7:9a2739b0  +3=7bce1201  # TG3 the count of players a change of tone is taken for: another constant of the game's, 4
 # --- A third and a fourth player in a song: end
+
+# the numbers of loaded archives, which are never free again: 100 to 199 in the original, 100 to 999 here
+archive_numbers  0x1003d1fbe  7:4a080d96  +3=e8030000            # the search for a free number: its end

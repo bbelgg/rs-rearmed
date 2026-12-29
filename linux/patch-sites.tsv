@@ -32,6 +32,11 @@ autosave_warning	0x1005e7e10	6	yes
 tone_change	0x1002bebc0	6	yes	
 song_list_name	0x1005dd8d0	6	yes	
 ak_src_submit	0x100b0e6a0	6	yes	
+rtpc_cache_add	0x101336910	6	yes	
+rtpc_cache_drop	0x101336aa0	6	yes	
+rtpc_cache_update	0x1013280b0	6	yes	
+audio_service_end	0x1013281c0	6	yes	
+tone_bank_loaded	0x1002c04b0	6	yes	
 split_game_def	0x1004488e0	6	yes	
 split_game_init	0x1004492b0	6	yes	
 split_game_load	0x100449670	6	yes	
@@ -73,6 +78,7 @@ entity_group_now	0x1000e3ad0	6	yes
 part_group	0x1000e3d10	11	yes	
 entity_spawn	0x1007d83e0	6	yes	
 song_camera	0x100290840	5	yes	
+part_camera_on	0x10041d290	8	yes	
 scene_add_to	0x1002925c0	6	yes	
 scene_remove_from	0x100292770	6	yes	
 scene_remove_all	0x100292520	6	yes	
@@ -142,6 +148,7 @@ profile_save	0x10023ccc0	8	yes
 profile_save_now	0x10023c510	5	yes	
 tuners_update	0x1005315c0	5	yes	
 player_tuner_start	0x100526cf0	6	yes	
+part_strings_light	0x100567bd0	6	yes	
 pause_stage_load	0x1007c2d20	6	yes	
 main_menu_access	0x100357380	6	yes	
 main_menu_select	0x10035d340	6	yes	

@@ -45,6 +45,7 @@ make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's Ope
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
+make -C linux check-lp-resize  # Learn & Play's window size as its resolution, at the start (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
@@ -66,7 +67,8 @@ What each test checks:
 
 - **Darwin layer**: `make -C linux check` (`linux/test/layer_test.c`). It calls each of the layer's functions as the
   game calls it, with Darwin's layouts and numbers:
-  - `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc and the files
+  - `errno`, pthreads and Darwin's static initializers, a condition's timed waits with the PC's clock set back during
+    them (not released), threads, the rune table, Mach, `sysctl`, libc and the files
   - the network refused
   - CoreFoundation's strings and the display's modes
   - the audio devices and graph, silent, and with a made-up backend. It covers the cable's level control, a made-up
@@ -142,6 +144,9 @@ What each test checks:
   The program goes on. Without the warning, the kernel would end it with SIGKILL at 200 ms. Where no thread can be
   made real-time, the test says so and passes. That is the case in a container, or in a program started over SSH,
   which RTKit turns away. Through the user's service manager (`systemd-run --user --wait`), it gets one.
+- **Exclusive mode's device list** (not released): `make -C linux check` (`linux/test/listing_test.c`). Four threads
+  ask for the inputs at once, over a sound server made up in the test, which must never be asked by two of them at the
+  same time. It needs no sound server and no sound card.
 - **The game's initializers**: `make -C linux check`, with the image. It runs `rs-rearmed --init-only` in a home of its
   own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`). The image is mapped and bound, the game's functions
   replaced, and every initializer run. Without the image, its line says they weren't run.
@@ -169,7 +174,8 @@ What each test checks:
 - **Learn & Play's window** (new in 1.24.0): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
   `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, and the context handed
   between threads. It also has an X server of its own (`Xvfb`), which the test ends while the window is drawn. The game
-  must be asked to quit, once, and Xlib must not end the program.
+  must be asked to quit, once, and Xlib must not end the program. And the screen gets another refresh rate under the
+  window, which the frames then keep to (not released).
 - **Learn & Play's D3D9 layer** (new in 1.24.0): `make -C linux check-d3d9`. It is the layer's host test
   (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac
   ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the
@@ -185,11 +191,17 @@ What each test checks:
   - Then come the list's order and game names, the tone through each input, the settings' gain once, the cable's control
     and another input's level with calibration's mark, 1024-frame input pieces with none dropped, the output's frames a
     call, and starts and stops.
+  - A shared stream is filled as PortAudio fills the game's, from a thread that sleeps and looks for room. With
+    `RS_AUDIO_WAKE` its pieces come evenly, one look a piece (not released).
   - 3 x 256 and 1024 frames are asked at once with no underrun (and many with `RS_AUDIO_ONE_CALLBACK=0`). The graph runs
     for an input alone. The cable is pulled out and put back while its stream runs.
 
   `test_audio --system` runs the shared test on the desktop's sound system. It plays a tone; `--system --list` lists the
   devices alone.
+- **Learn & Play's window size as its resolution** (not released): `make -C linux check-lp-resize`, also in `check` and
+  `lp-check` (`linux/lp/test/lp_resize_test.c`). It has no game: the test stands in for the calls into it. A size asked
+  for while the engine doesn't find its shader caches waits, and is applied once they are there
+  ([Windows design](../windows/DESIGN.md#screen-and-window)).
 - **Adv Display Settings' rows**: `make -C linux check-lp-menu`, also in `check` and `lp-check`. It takes the native
   half's list of RS Re-ARMed's rows on Linux (`menu_options_common.c`, as the built-in fix is compiled for
   Learn & Play's program; `linux/lp/test/lp_menu_list.c`), for Learn & Play (new in 1.24.0) and the Mac game. Each must
@@ -222,6 +234,9 @@ What each test checks:
       among it is written as the game runs.
     - every edit and mid point of the tables put in
     - Enter on the title screen leading to the profiles, past the sign-in, with the intro skip
+- **Downloads**: `python3 linux/test_downloads.py` (ctest `linux.downloads`). What the build scripts fetch: the sources
+  of zlib-ng, libpng, libjpeg-turbo, FFmpeg and Wine. A file that isn't the one expected is refused with its address and
+  asked for again at the next run, and a right one isn't fetched twice. A stand-in for curl answers, with no network.
 - **Setup**: `python3 linux/install/test_rs_install.py` (ctest `linux.install`). See
   [Installer tests](#installer-tests).
 - **Installer's settings**: `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`). See
@@ -571,6 +586,9 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - the progress window's lines
   - the newest release asked for: a test's answer through `RS_UPDATE_URL`, GitHub's stood in for, a page that isn't
     the project's, an answer too large or not 200, and versions compared number by number
+  - the AppImage replaced with a newer one, with a key made for the test: a good signature; another key's, a garbled or
+    an empty one, and a changed file, none of which is ever run; another version than the release says; a download cut
+    off; a folder that can't be written to; and the public key the Mac installer's
 
   It takes `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_` and `LP_` variable out of its environment. So
   when it is started without a terminal (by `systemd-run`, or from an editor), it opens no zenity dialog and no
@@ -644,6 +662,7 @@ player's folder out of it:
 | `LP_STEAM_PROCESS=NAME` | the process that counts as Steam running |
 | `RS_GAME_PROCESS=NAME` | the process that counts as the game running: a setup refuses while one runs, in any home |
 | `RS_DLC_FETCH=0` | the account's DLC not asked of Steam |
+| `RS_DLC_BATCH=1` | the DLC asked for one after another, as before, not 20 to a line |
 | `setup --game DIR`, `--no-download`, `--no-dlc` | a game folder from elsewhere; nothing asked of Steam; the game without its DLC |
 | `RS_NATIVE_SEED=0` | a start copies nothing of Steam's saves into `steam/`, for a prepared one |
 
@@ -684,7 +703,13 @@ python3 linux/install/rs_install.py installer --home DIR --run install --screens
 
 The window asks GitHub for the newest release when it opens. A picture (`--screenshot`) asks only `RS_UPDATE_URL`'s
 answer. A test's answer is `RS_UPDATE_URL=file:///…/latest.json`: a release's JSON as GitHub's API gives it. With a
-newer `tag_name` and its `html_url`, the title row shows **Version … is available**.
+newer `tag_name`, its `html_url` and its `body`, the window offers it, and the title row shows **Version … is
+available: get it**. With the AppImage and its `.sig` among its `assets` (`name`, `browser_download_url`), an AppImage
+offers **Update Now**.
+
+Tried on 2026-12-28 with two AppImages packed again with a test's public key and numbered 1.24.0 and 1.25.0: Update Now
+replaced the first with the second, which opened. Signed with another key, it was refused, and the first stayed as it
+was.
 
 The window needs a display and GTK 3 for Python. Without them, `installer` says so, and says that `setup`, `refresh`
 and `run` do the same from a terminal. Its work is `rs_install.py`'s own commands, run as a child with
@@ -748,6 +773,8 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   `libBink2Macx64.dylib` from the Mac game's `Rocksmith2014.app/Contents/MacOS/` into the image's folder.
 - **One game at a time.** `run` holds `logs/running.lock` of its home (Learn & Play's: of `learn-play/`) from its first
   step until the game ends. A second start in that home is refused ("… is already running, or still starting.").
+  A setup and a refresh hold `logs/setup.lock` there, so a second one is refused too, and leaves the first one's
+  `installer.log` as it is (not released).
 
 ### Unattended runs
 
@@ -935,6 +962,89 @@ frame of it (960 to frame 4800). The intro's logos aren't Bink: a start without 
 no Bink call. Return on Welcome To Rocksmith! starts the new player's questions instead (Have you played Rocksmith
 before?). Its sound went to a null sink, recorded with `parec -d NAME.monitor --file-format=wav`: about -70 dB in the
 menu, and -35 while the video talks.
+
+**The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released; 2026-12-24, the Bazzite PC, offscreen,
+`RS_AUDIO=silent`). The check is [the Mac's](../mac/TESTING.md#unattended-runs): `sound_list_mod.so` alone in
+`RS_MODS_PATH`, at the title.
+
+| Game, x86-64 | Lock | The list changed | Result |
+|---|---|---|---|
+| the Mac game | off | 3 to 13 million times | crashed in four of four runs, after 14 to 114 s: `Segmentation fault: address 0x18, at 0x101328177 (the game's code)`, on the thread `rs-wwise` |
+| | on | 35 million times in 310 s, and 124 million in 315 s | no fault, a clean quit both times |
+| Learn & Play | off | 1 to 12 million times | crashed in three of three runs, after 43 to 49 s: `lp: signal 11: guest address 0xc`, in `W_17cf690` |
+| | on | 75 million times in 200 s, and 116 million in 320 s | no fault, a clean quit both times |
+
+- One of the Mac game's four crashes was the program as it was before the lock.
+- Three of those four, and the Mac game's first run with the lock, changed the list for 2 ms of a frame
+  (`SOUND_LIST_US=2000`), the others for the mod's 8 ms. An early form of the mod, a tenth as fast, didn't crash the Mac
+  game in two minutes.
+- Under 8 ms of changes a frame, 9% of the walks were left out, in either game.
+- **The list has to become empty for the crash**, as it does when a page closes. A second mod, not in the repository,
+  changed the list in a random order, and looked the whole of it over after every frame.
+  - While it always left some entries in, neither game crashed without the lock, in two minutes and more than 110
+    million changes.
+  - With the list emptied now and then, the program as it was before the lock crashed within 40 s of its start: in four
+    of four runs of the Mac game, three of them on the Ubuntu 26.04 PC, and in two of two of Learn & Play. Learn & Play
+    with `RS_MODS_SOUND_LOCK=0` crashed too, after two minutes.
+  - With the lock, the Mac game ran three times (two on that PC) for two and a half to four minutes, and Learn & Play
+    twice for four. Each run had 110 to 260 million changes. None crashed, and the list was whole every time.
+- **What the lock costs the sound thread**: a build that timed it, with twelve busy loops beside the game, one for each
+  of the PC's processors.
+  - Taking the lock, or being refused it, took the sound thread 1.2 µs on average in the Mac game and 0.3 in Learn &
+    Play. Giving it back took half of one. The longest of these took 53. In longer runs on a busy PC a few took up to
+    6 ms: the sound thread, which had no real-time priority in these runs, lost its own processor there.
+  - Meanwhile the game thread lost its processor with the lock in hand, for up to 26 ms. 15% of the walks were left out.
+- **The game's own changes** (`SOUND_LIST_US=0`):
+  - In both games, seven on a route from the title to the main menu, into a song, out of it and back.
+  - In the Mac game, 109 with Session Mode in and out four times, a song to its end, the song again and out of it. In
+    Learn & Play, 63 with Session Mode in and out three times. Both had a made-up Real Tone Cable, in a PipeWire of its
+    own, and notes played into that moved Session Mode's meters. A change waited a microsecond or so at most for the
+    lock, and no walk was left out.
+  - Every change and every read of the list was on the game's main thread, and the walks alone on the sound engine's, in
+    Session Mode too: in the Mac game by a debugger, in Learn & Play by a build that logged them.
+  - rearmed-mods 0.23.0 was loaded beside both games, with all its hook points. Both quit cleanly.
+- **On arm64** the Mac game's translation was run under qemu-user alone. No mod loads there, as the system-call filter
+  can't be set. So the mod was linked into a test program, which ran with no network. Without the lock it crashed after
+  30 s, in the walk (`W_1013280b0`, address 0x18). With it, it ran six minutes through 4 million changes, and quit
+  cleanly.
+
+**A tone's sound banks** (`RS_MODS_TONE_BANKS`, not released; 2026-12-28, the Bazzite PC, offscreen, sound to an empty
+sink of its own). A player on an arm64 laptop had reported that the main menu stayed an empty room after Multiplayer,
+where a new profile had just been made.
+
+- **What it needs**: a Player 2 whose tone has effects Player 1's hasn't. Player 1's PATH was set to Bass for that.
+  Player 2 signs in at PROFILE, with Right, and stays signed in. Their tone is loaded again at each visit.
+- **A visit** is Return on MULTIPLAYER, 5.5 s, Escape, 3 s. A script sent these keys, and compared a picture of the
+  menu's words after each visit with the one before the first.
+- **Every bank early.** A bank that comes before the game has noted that it asked for it is rare by itself: with the
+  Mac game kept to one processor (`taskset -acp`), the first visit of one run left the empty room, but 12 of another
+  were fine. So something that isn't in the repository held the game thread for 30 ms after each bank it asked for: in
+  the Mac game a build with two more names and a mod, in Learn & Play a library in `LD_PRELOAD`.
+
+| Game | `RS_MODS_TONE_BANKS` | Visits with every bank early |
+|---|---|---|
+| Mac | off | the first one left the empty room |
+| | on | 12, and the menu came back every time |
+| Learn & Play | off | the first one left the empty room, as in a build without the fix |
+| | on | 12, and the menu came back every time |
+
+- **A song** in the Mac game, with the fix on: played, paused, left, played again, and left for another. Nothing was
+  out of place, and the game quit cleanly.
+- **Not run on arm64**, where it was reported.
+
+**The archives of a long sitting** (`RS_MODS_LONG_PLAY`, not released; 2026-12-28, the same PC, the same visits to
+Multiplayer). In the Mac game a mod that isn't in the repository logged the numbers in use, and the free places for
+archives.
+
+| Game | `RS_MODS_LONG_PLAY` | Visits |
+|---|---|---|
+| Mac | off | crashed on the 36th in two of two runs, of a build without the fix: `Segmentation fault: address 0x20, at 0x100377f72 (the game's code)`. The free places fell from 13 to none once all 100 numbers were taken |
+| | on | 45, and a clean quit. 146 numbers were in use by then, and 11 to 13 places free all the time |
+| Learn & Play | off | crashed on the 36th: `lp: signal 11: guest address 0x6f687024` |
+| | on | 45, and a clean quit |
+
+- rearmed-mods 0.22.0 loaded beside both fixes in both games, and named no missing hook point.
+- **Not run**: 110 songs in one sitting, nor any of this on arm64.
 
 **The song list against the Mac's.** With the same game files, the Mac and Linux list the same songs. The exception is
 custom songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)).
@@ -1355,8 +1465,8 @@ listed under "Linux's build" and "Linux's run":
 The setup (`linux/install/`) and the machine report (`linux/first_run.py`) are Python the AppImage carries. They call
 for a run alone. The C tests (`linux/test/`) call for the build alone. A run is of each game the change reaches.
 
-The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`, and in
-`linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`, `test_lp_build_linux.py`,
+The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`,
+`test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`, `test_lp_build_linux.py`,
 `test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py` and `test_rs_mac.py`. `tools/release/check.py` runs them on
 the machine at hand. On a Mac, their x86-64 builds and game runs skip. So `check.py` lists Linux's build and run as owed, not passed,
 and `checks.json` keeps them for the release commit.

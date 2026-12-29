@@ -21,11 +21,18 @@ for tool in curl tar make; do
 done
 mkdir -p "$prefix/src"
 tarball="$prefix/src/zlib-ng-$version.tar.gz"
-if [ ! -f "$tarball" ]; then
-  curl -fL --retry 3 --retry-all-errors -o "$tarball.part" "https://github.com/zlib-ng/zlib-ng/archive/refs/tags/$version.tar.gz"
+url=https://github.com/zlib-ng/zlib-ng/archive/refs/tags/$version.tar.gz
+# (a file that isn't the one expected is fetched again)
+if [ ! -f "$tarball" ] || [ "$(sha256sum "$tarball" | cut -d' ' -f1)" != "$sha256" ]; then
+  curl -fL --retry 3 --retry-all-errors -o "$tarball.part" "$url"
+  got=$(sha256sum "$tarball.part" | cut -d' ' -f1)
+  if [ "$got" != "$sha256" ]; then
+    echo "build-zlib-ng: $url is not the file expected (SHA-256 $got)" >&2
+    rm -f "$tarball.part"
+    exit 1
+  fi
   mv "$tarball.part" "$tarball"
 fi
-echo "$sha256  $tarball" | sha256sum -c - >/dev/null
 src="$prefix/src/zlib-ng-$version"
 rm -rf "$src" "$prefix/lib" "$prefix/include"
 mkdir -p "$src"

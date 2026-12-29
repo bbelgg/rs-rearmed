@@ -379,8 +379,6 @@ The options, the song's page, the tuner, the results and the rest are the Mac ed
 - What players 3 and 4 choose on the options is kept in `players.txt` in Learn & Play's home
   (`~/Library/Application Support/RS Re-ARMed/learn-play/`).
 - What they change in their profiles is written to them in the app's copy of the saves, as on the Mac.
-- A player whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours
-  here.
 
 What has been run and what is left: [PLAN.md](PLAN.md#next-work).
 
@@ -422,7 +420,9 @@ TEXTURE FILTERING, COLOR and PERFORMANCE OVERLAY. These are the Mac edition's th
 MULTITHREADED GL ENGINE.
 
 A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O
-opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page.
+opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page. The page is for mods
+that keep their settings there. With none, the row is greyed with NO MOD HAS ANY, and nothing opens. Re-ARMed Mods has
+its settings in its own app.
 
 - A change is written to `options.env`, as the installer writes it.
 - SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR take effect at once, as in the Mac edition. The others take
@@ -467,6 +467,9 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
 | `RS_MODS_MENU_RETRY=0` | on | a menu asked for before the game's file index has its file is not asked for again, as in the original: the screen can stay white for good |
 | `RS_MODS_ARRANGEMENTS=0` | on | Learn a Song's page fills a slot for every arrangement of a song, as in the original: a song with more than five crashes it |
+| `RS_MODS_SOUND_LOCK=0` | on | the menus and the sound share a list with no lock between them, as in the original: the game can crash now and then as a menu opens or closes |
+| `RS_MODS_TONE_BANKS=0` | on | a guitar tone can miss that one of its sounds has loaded, as in the original: the main menu can then stay an empty room after Multiplayer |
+| `RS_MODS_LONG_PLAY=0` | on | the game has numbers for 100 archives of songs, guitars and rooms, as in the original: it crashes in a very long sitting, after about 110 songs or 35 sign-ins of a second player |
 | `RS_MODS_LOG=1` | off | log what the built-in fixes apply to `logs/last-run.log` |
 | `RS_STEAM_DLC=LIST`, or `none` | your DLC, and the AppID of every archive in the copy's `dlc/` | only these AppIDs (or none) count as the game's DLC, in place of the list the copy keeps. For tests: that list has every song in the copy already, so no player needs it ([How the game finds DLC](#how-the-game-finds-dlc)) |
 | `RS_STEAM_ID=N` | the account whose license has the game | the Steam account the game plays as ([Game files](#game-files)) |
@@ -488,6 +491,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_FPS=N` | the display's rate | a fixed frame rate, a whole number from 1 to 1000, with vsync off |
 | `RS_AUDIO_FRAMES=N` | 256 | the output device's buffer, in frames (at least 32). 0 leaves the device's ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the audio thread is not a real-time thread |
+| `RS_AUDIO_WAKE=1` | off | with `ExclusiveMode=0`, the game's sound thread wakes as the device takes its sound, not every millisecond, so that the notes move evenly. On in the Linux edition; not tried on a Mac (not released; [DESIGN.md](../DESIGN.md#audio)) |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_SET_RATE=0` | on | a device is not switched to 48 kHz |
 | `RS_AUDIO_RS_NAMES=0` | on | keep CoreAudio's device names (by default only the cable is called "Rocksmith") |
@@ -618,8 +622,7 @@ device `xcrun devicectl list devices` lists is used, and a locked one refuses th
 - The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so
   far.
 - [Three and four players](#three-and-four-players) are a beta, with the Mac's
-  [known issues](../../mac/details/INSTALL.md#known-issues) ([turning it off](#turning-it-off)). Here a third or fourth
-  player whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours.
+  [known issues](../../mac/details/INSTALL.md#known-issues) ([turning it off](#turning-it-off)).
 - rearmed-mods 0.22.0 and older don't know three and four players. With Custom Tunings or Default Tones on, players 3
   and 4 miss their menus. Update rearmed-mods, or [turn three and four players off](#turning-it-off).
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs need the
@@ -635,8 +638,8 @@ device `xcrun devicectl list devices` lists is used, and a locked one refuses th
 - Mods:
   - Mods built without `rc_mod.h` are left out, with a line in the log.
   - While a mod hooks `input_sink` or `set_app_focus`, input reaches the game a frame later.
-  - 24 of the Mac's 28 hook points for mods, the overlay API and `OV_VCALL` are there. The four missing are
-    `cables_can_swap`, `input_list`, `play_detect_input` and `detect_for_input`.
+  - 25 of the Mac's 28 hook points for mods, the overlay API and `OV_VCALL` are there. The three missing are
+    `cables_can_swap`, `play_detect_input` and `detect_for_input`.
   - A mod can't yet use what else the Mac app exports beyond `rc_mod.h`, such as `ov_fn`. The mod then fails to load,
     with the reason in the log.
   - A mod can't yet change an event's arguments in `input_sink`. It can keep the event from the game.

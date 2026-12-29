@@ -427,7 +427,7 @@ check-gl: gl
 	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	@# (the context over a window's own, rs_gfx_create_current, on SDL's window without a display: Learn & Play's)
 	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_current_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_current_test \
-	    $(shell pkg-config --cflags --libs sdl3) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	    $(shell pkg-config --cflags --libs sdl3) -lEGL -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	$(CC) $(GL_TEST_FLAGS) -I$(CGS) ../shims/cg/tests/render_test.c $(OUT)/shims/compat.o -o $(GLDIR)/cg_render_test \
 	    -L$(OUT) -lCg -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/gfx_offscreen_test
@@ -510,8 +510,9 @@ endif
 
 # (the shared audio policy's header, with compat's Core Audio names: the layer answers its calls)
 $(OUT)/test/layer_test.o: ALL_CFLAGS += -Icompat -I$(POLICY)
+# (its own reading of the wall clock: a clock set back while the layer waits)
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CC) $(LDFLAGS) -Wl,--wrap=clock_gettime -o $@ $^ $(LIBS)
 
 # The layer's vector maths (darwin/dw_simd.c, dw_accelerate.c with PFFFT) on either architecture, against references
 # in doubles: SSE's and libmvec's on x86-64, NEON's and the C library's on arm64.
@@ -545,6 +546,15 @@ $(OUT)/netguard_test: test/netguard_host.c $(OUT)/native/netguard.o
 $(OUT)/rt_test: test/rt_test.c src/audio_common.c src/rsl_audio.h src/rsl.h darwin/dw.h
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -fno-strict-aliasing -O2 -g -pthread -Isrc -Idarwin \
 	    -o $@ test/rt_test.c src/audio_common.c -ldl
+
+# Exclusive mode's device list (src/audio_exclusive.c) over a made-up sound server: one listing of it at a time. Where
+# the sound is built (ALSA).
+ifneq ($(ALSA_LIBS),)
+$(OUT)/listing_test: test/listing_test.c $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_common.o \
+    $(OUT)/shell/audio_alsa.o
+	$(CC) $(AUDIO_CFLAGS) -o $@ $^ $(AUDIO_LIBS) -lm
+LISTING_TEST = $(OUT)/listing_test
+endif
 
 ifeq ($(ARCH),aarch64)
 # The 64-bit runtime (RT64 above) with no game: calls each way between native code and functions of the test's own
@@ -590,8 +600,9 @@ EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
-    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
+	$(LISTING_TEST)
 	$(OUT)/vector_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
@@ -620,9 +631,10 @@ else
 # tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
 # mac-init-check)
 check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/layer_test $(OUT)/vector_test \
-    $(OUT)/rt64_test check-steam $(LP_AUDIO_CHECK)
+    $(OUT)/rt64_test $(LISTING_TEST) check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
 	$(OUT)/layer_test
+	$(LISTING_TEST)
 	$(OUT)/vector_test
 	$(OUT)/rt_test
 	@if [ -f "$(IMAGE)" ]; then echo $(OUT)/rt64_test "$(IMAGE)"; $(OUT)/rt64_test "$(IMAGE)"; \

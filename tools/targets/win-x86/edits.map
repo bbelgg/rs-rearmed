@@ -1022,3 +1022,46 @@ four_players  0x0135760b  3:b838c4a0  =83fb04  # TL1 the players whose tones are
 four_players  0x01357b44  3:b838c4a0  =83fb04  # TG0 the players whose tone can be read again, in a change of it
 four_players  0x0135262d  3:09b12db2  =83ff04  # TG1 the players a change of tone is taken for
 four_players  0x01354e89  4:325471b5  =8b7db085db740b  # TG2 the player again, whose number in their store (the mid point tone_put) was in its place
+
+# The strings' colours (CO; players_colours.c). Each place reads the set of colours of a player in place, after a check
+# that the number is under 2: with the group on, -1 alone is refused there (cmp PLAYER, -1). The mid points
+# colours_player1 to 19 stand before the checks, and give -1 for a number that is nobody's.
+four_players  0x00f8c9e9  3:82e926bf  +2=ff       # CO1 in 0xf8c9b0: the check of the player whose set is read at 0xf8c9f9
+four_players  0x00fe167a  3:82e926bf  +2=ff       # CO2 in 0xfe1540: the check of the player whose set is read at 0xfe1683
+four_players  0x00fe16a8  3:82e926bf  +2=ff       # CO3 in 0xfe1540: the check of the player whose set is read at 0xfe16ad
+four_players  0x00fe16ce  3:82e926bf  +2=ff       # CO4 in 0xfe1540: the check of the player whose set is read at 0xfe16d3
+four_players  0x00fe16f4  3:82e926bf  +2=ff       # CO5 in 0xfe1540: the check of the player whose set is read at 0xfe16f9
+four_players  0x0100f53d  3:438d3115  +2=ff       # CO6 in 0x100f520: the check of the player whose set is read at 0x100f54c
+four_players  0x01119512  3:82e926bf  +2=ff       # CO7 in 0x11194f0: the check of the player whose set is read at 0x1119522
+four_players  0x0111954a  3:82e926bf  +2=ff       # CO8 in 0x11194f0: the check of the player whose set is read at 0x111955a
+four_players  0x0111d15d  3:089f106b  +2=ff       # CO9 in 0x111d150: the check of the player whose set is read at 0x111d16c
+four_players  0x0111d19b  3:089f106b  +2=ff       # CO10 in 0x111d150: the check of the player whose set is read at 0x111d1aa
+four_players  0x0111d1d9  3:089f106b  +2=ff       # CO11 in 0x111d150: the check of the player whose set is read at 0x111d1e8
+four_players  0x0111d217  3:089f106b  +2=ff       # CO12 in 0x111d150: the check of the player whose set is read at 0x111d226
+four_players  0x0111d255  3:089f106b  +2=ff       # CO13 in 0x111d150: the check of the player whose set is read at 0x111d264
+four_players  0x0111d293  3:089f106b  +2=ff       # CO14 in 0x111d150: the check of the player whose set is read at 0x111d2a2
+four_players  0x0111d2d1  3:089f106b  +2=ff       # CO15 in 0x111d150: the check of the player whose set is read at 0x111d2dc
+four_players  0x0111d307  3:089f106b  +2=ff       # CO16 in 0x111d150: the check of the player whose set is read at 0x111d312
+four_players  0x011337b7  3:82e926bf  +2=ff       # CO17 in 0x1133600: the check of the player whose set is read at 0x11337c8
+four_players  0x0113673b  3:82e926bf  +2=ff       # CO18 in 0x1136320: the check of the player whose set is read at 0x113674b
+four_players  0x0131ca2f  3:089f106b  +2=ff       # CO19 in 0x131ca20: the check of the player whose set is read at 0x131ca3a
+four_players  0x0131ca56  3:089f106b  +2=ff       # CO20 in 0x131ca20: the check of the player whose set is read at 0x131ca61
+four_players  0x0131ca89  3:82e926bf  +2=ff       # CO21 in 0x131ca80: the check of the player whose set is read at 0x131ca94
+four_players  0x0131cab1  3:82e926bf  +2=ff       # CO22 in 0x131ca80: the check of the player whose set is read at 0x131cabc
+four_players  0x0131cae6  3:82e926bf  +2=ff       # CO23 in 0x131cae0: the check of the player whose set is read at 0x131caf1
+four_players  0x0131cb11  3:82e926bf  +2=ff       # CO24 in 0x131cae0: the check of the player whose set is read at 0x131cb21
+four_players  0x013220a6  2:70f85b85  =83f8ff     # CO25 in 0x1321860: the check of the player whose set is read at 0x13220b8
+four_players  0x013220d5  3:82e926bf  +2=ff       # CO26 in 0x1321860: the check of the player whose set is read at 0x13220e8
+four_players  0x01324475  2:6c0d2984  =83f8ff     # CO27 in 0x1324110: the check of the player whose set is read at 0x132447f
+four_players  0x01324499  2:6c0d2984  =83f8ff     # CO28 in 0x1324110: the check of the player whose set is read at 0x13244a3
+four_players  0x013292ea  3:089f106b  +2=ff       # CO29 in 0x13292d0: the check of the player whose set is read at 0x1329302
+four_players  0x01329337  3:089f106b  +2=ff       # CO30 in 0x13292d0: the check of the player whose set is read at 0x1329347
+four_players  0x01329381  3:089f106b  +2=ff       # CO31 in 0x13292d0: the check of the player whose set is read at 0x1329391
+four_players  0x013293dc  3:82e926bf  +2=ff       # CO32 in 0x13293d0: the check of the player whose set is read at 0x13293ec
+four_players  0x0132940b  3:82e926bf  +2=ff       # CO33 in 0x13293d0: the check of the player whose set is read at 0x132941b
+four_players  0x013735f1  3:82e926bf  +2=ff       # CO34 in 0x1373520: the check of the player whose set is read at 0x1373601
+four_players  0x013ddb43  3:089f106b  +2=ff       # CO35 in 0x13dd9e0: the check of the player whose set is read at 0x13ddb4d
+four_players  0x013ddb93  3:089f106b  +2=ff       # CO36 in 0x13dd9e0: the check of the player whose set is read at 0x13ddb9d
+
+# the numbers of loaded archives, which are never free again: 100 to 199 in the original, 100 to 999 here
+archive_numbers  0x01023ad4  6:8564436d  +2=e8030000            # the search for a free number: its end

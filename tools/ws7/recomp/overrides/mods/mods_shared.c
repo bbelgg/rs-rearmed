@@ -4,6 +4,7 @@
 // functions and fields by name when it runs, so the same object is right for either game. Built into both apps
 // (overrides/mods/build.sh, win-x86/build/build_shims.sh).
 #include <ctype.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -33,13 +34,15 @@
 #include "framerate.h"
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 // ------------------------------------------------------------------------------------------------
 // Configuration
 // ------------------------------------------------------------------------------------------------
 rs_mods_config rs_mods_cfg = {.bypass = 1, .fixes = 1, .autosave = 1, .multiplayer = 1, .budget_s = 0.050,
-                              .intro = 1, .overlay = 1, .guitarcade_skip = 1, .menu_retry = 1, .arrangements = 1};
+                              .intro = 1, .overlay = 1, .guitarcade_skip = 1, .menu_retry = 1, .arrangements = 1,
+                              .sound_lock = 1, .tone_banks = 1, .long_play = 1};
 
 int rs_mods_env_on(const char *name, int dflt) {
   const char *v = getenv(name);
@@ -75,6 +78,9 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.guitarcade_skip = rs_mods_env_on("RS_MODS_GUITARCADE_SKIP", 1);
   rs_mods_cfg.menu_retry = rs_mods_env_on("RS_MODS_MENU_RETRY", 1);
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
+  rs_mods_cfg.sound_lock = rs_mods_env_on("RS_MODS_SOUND_LOCK", 1);
+  rs_mods_cfg.tone_banks = rs_mods_env_on("RS_MODS_TONE_BANKS", 1);
+  rs_mods_cfg.long_play = rs_mods_env_on("RS_MODS_LONG_PLAY", 1);
   // (their pages and sound are the menu overlay's, and the original rule for two players' inputs is for two)
   rs_mods_cfg.players = players_here() && rs_mods_cfg.overlay && rs_mods_cfg.multiplayer ? rs_mods_players_asked() : 0;
   rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
@@ -170,7 +176,7 @@ int rs_mods_open_file(const char *path, int (*open)(void *ctx, const char *name)
   const int p = rs_mods_cfg.overlay && rc_feature_on("players") == 1 && rs_mods_players_name(path, players, sizeof players);
   const int o = rs_mods_cfg.overlay && rs_mods_overlay_name(path, overlay, sizeof overlay);
   if (rc_asset_nedits) {
-    rc_asset_source before[2];
+    rc_asset_source before[2] = {{0}};
     int n = 0;
     if (p) before[n++] = (rc_asset_source){OVERLAY_ARCHIVE, IN_OVERLAY(players)};
     if (o) before[n++] = (rc_asset_source){OVERLAY_ARCHIVE, IN_OVERLAY(overlay)};
@@ -641,33 +647,32 @@ void rs_mods_mount_end(void) {
 // to Real Tone Cable mode, as no other mode runs one. The list (input_list) is a vector of entries, each the input's
 // name (an efd string), its index and its cable flag; its one caller, the list's dialog, keeps each row's index, so
 // the inputs left keep theirs. A cable's entry is taken out: its string destroyed the game's way, the entries after
-// it moved down, an inline string's two pointers (its end and the address of its size word) moved with it. The 64-bit
-// game's alone so far (Learn & Play's list is not looked for).
+// it moved down, an inline string's two pointers (its end and the address of its size word) moved with it.
 static void drop_cables(uint8_t *vec) {
   const size_t size = (size_t)RC_OFF(input_list_entry), cable = (size_t)RC_OFF(input_list_cable);
   const size_t end_at = (size_t)RC_OFF(efd_str_size), cap_at = (size_t)RC_OFF(efd_str_inline);
-  uint8_t *begin = RC_HOST(RC_LD(uint64_t, vec)), *end = RC_HOST(RC_LD(uint64_t, vec + 8)), *to = begin;
+  uint8_t *begin = rc_mod_ptr(vec), *end = rc_mod_ptr(vec + rc_guest_ptr_size), *to = begin;
   if (!begin || end < begin || (size_t)(end - begin) % size) return;
   int dropped = 0;
   for (uint8_t *e = begin; e < end; e += size) {
     if (e[cable]) {
-      OV_GUEST(efd_str_destroy, (uint64_t)(uintptr_t)RC_GUEST(e));
+      OV_GUEST(efd_str_destroy, (uint64_t)(uintptr_t)e);
       dropped++;
       continue;
     }
     if (to != e) {
-      const int inline_text = RC_LD(uint64_t, e + cap_at) == (uint64_t)(uintptr_t)RC_GUEST(e + end_at);
-      const uint64_t len = RC_LD(uint64_t, e + end_at) - (uint64_t)(uintptr_t)RC_GUEST(e);
+      const uint8_t *text_end = rc_mod_ptr(e + end_at);
+      const int in_place = rc_mod_ptr(e + cap_at) == (void *)(e + end_at);
       memmove(to, e, size);
-      if (inline_text) {
-        RC_ST(uint64_t, to + end_at, (uint64_t)(uintptr_t)RC_GUEST(to) + len);
-        RC_ST(uint64_t, to + cap_at, (uint64_t)(uintptr_t)RC_GUEST(to + end_at));
+      if (in_place) {
+        rs_g_set_ptr(to + end_at, RC_GUEST(to + (text_end - e)));
+        rs_g_set_ptr(to + cap_at, RC_GUEST(to + end_at));
       }
     }
     to += size;
   }
   if (!dropped) return;
-  RC_ST(uint64_t, vec + 8, (uint64_t)(uintptr_t)RC_GUEST(to));
+  rs_g_set_ptr(vec + rc_guest_ptr_size, RC_GUEST(to));
   static int said;
   if (!said++) rs_mods_logf("input list: %d Real Tone Cable%s left out (not for Microphone or Direct Connect)", dropped,
                             dropped == 1 ? "" : "s");
@@ -675,7 +680,7 @@ static void drop_cables(uint8_t *vec) {
 
 static void after_input_list(rc_ctx *c, void *user) {
   (void)user;
-  if (RC_HAS_OFF(input_list_cable) && rc_guest_ptr_size == 8 && c->r[0]) drop_cables(RC_HOST(c->r[0]));
+  if (c->r[0]) drop_cables((uint8_t *)(uintptr_t)c->r[0]);  // (a hook sees a host pointer)
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -952,6 +957,151 @@ static void menu_points(void) {
     return;
   g_menu.on = 1;
 }
+
+// ------------------------------------------------------------------------------------------------
+// The sound parameters the menus follow (RS_MODS_SOUND_LOCK=0 is the original). Some menus show the value of a sound
+// parameter (an RTPC of Wwise's: Session Mode's meters, the main menu's radio). The game's AudioService has a list of
+// these, a std::map from the parameter's id to its value, so that a menu reads one without asking the sound engine:
+// a page puts its own in as it opens (rtpc_cache_add) and takes them out as it closes (rtpc_cache_drop), on the game
+// thread, and a callback of Wwise's walks the list once a block, on the sound thread, and writes the values
+// (rtpc_cache_update). The game has no lock for it. A walk at the list's end as the last entry goes follows a null
+// pointer, and one at an entry that has just gone writes a value into freed memory: a crash now and then as a page
+// opens or closes. The fault is the original's, in both games. The service's end has it too: it empties the list before
+// it has Wwise forget the callback.
+//
+// Here the three that change the list hold a lock, and the walk only tries it: when it is taken, the walk is left out,
+// and the values stay a block older. So the sound thread never waits, not even for a game thread that has lost its
+// processor with the lock in hand, and the lock can be part of no deadlock: the one thread that comes to it with
+// another in hand (Wwise's own, which is held around the callbacks) does not wait for it. The game thread waits for
+// one walk at the most. A change takes under a microsecond, a walk about ten (docs/mac/DESIGN.md); the service's end
+// holds the lock to its own end, when nothing reads the values any more.
+// ------------------------------------------------------------------------------------------------
+static pthread_mutex_t g_cache_lock;  // recursive: should the service's end take a parameter out itself
+
+static int before_cache_change(rc_ctx *c, void *user) {
+  (void)c, (void)user;
+  pthread_mutex_lock(&g_cache_lock);
+  return 0;
+}
+
+static int before_cache_update(rc_ctx *c, void *user) {
+  (void)user;
+  if (!pthread_mutex_trylock(&g_cache_lock)) return 0;
+  ov_ret_void(c);
+  return 1;
+}
+
+static void after_cache(rc_ctx *c, void *user) {
+  (void)c, (void)user;
+  pthread_mutex_unlock(&g_cache_lock);
+}
+
+// 1 with every point there. Without its hook the walk is the game's, whatever the others do.
+static int cache_points(void) {
+  pthread_mutexattr_t recursive;
+  pthread_mutexattr_init(&recursive);
+  pthread_mutexattr_settype(&recursive, PTHREAD_MUTEX_RECURSIVE);
+  pthread_mutex_init(&g_cache_lock, &recursive);
+  pthread_mutexattr_destroy(&recursive);
+  int missing = rc_hook_add_name("rtpc_cache_add", before_cache_change, after_cache, NULL);
+  missing |= rc_hook_add_name("rtpc_cache_drop", before_cache_change, after_cache, NULL);
+  missing |= rc_hook_add_name("audio_service_end", before_cache_change, after_cache, NULL);
+  return !(missing | rc_hook_add_name("rtpc_cache_update", before_cache_update, after_cache, NULL));
+}
+
+// ------------------------------------------------------------------------------------------------
+// The sound banks of a tone (RS_MODS_TONE_BANKS=0 is the original). Each effect of a tone is in a sound bank of its
+// own, and the tone is put on when the last one it waits for is there. The game thread asks the sound engine for a
+// bank, and only then notes that the bank is on its way and which tone waits for it. The engine tells that a bank is
+// there on a thread of its own (tone_bank_loaded), which puts the tones on that wait for it. A bank that is there
+// before the notes are made finds no tone waiting, and the notes then say that it is still on its way: the tone waits
+// for good, its player's change of tone never ends (tone_change_busy), and a later one waits behind it. On the way
+// back from Multiplayer the main menu waits for Player 2's change to end, and stays a room without its words. A bank
+// is there within a millisecond on a fast disk, so it takes no more than the game thread losing its processor right
+// after it asked: with the game kept to one processor it was so at the first try. The fault is the original's, in
+// both games. The same thread could also put a tone on while the game thread does, having just found its banks there.
+//
+// Here the engine's thread only notes the bank's name, and the game thread tells the tone system, with the game's own
+// function, before and after the tone system's work of a frame (tone_update), which is where the banks are asked for:
+// so the game's notes are always made by then, a tone is put on by one thread, and at most a frame later.
+// ------------------------------------------------------------------------------------------------
+#define BANK_SLOTS 64   // far more than two tones have; with none left the engine's thread does it, as in the original
+#define BANK_NAME 128
+
+static struct {
+  pthread_mutex_t lock;
+  char name[BANK_SLOTS][BANK_NAME];
+  unsigned first;       // the oldest one's slot
+  atomic_uint n;
+} g_banks = {.lock = PTHREAD_MUTEX_INITIALIZER};
+static _Thread_local int t_bank_told;  // the call now running is ours
+
+static int before_bank_loaded(rc_ctx *c, void *user) {
+  (void)user;
+  if (t_bank_told) return 0;
+  OV_ARGS(a, c);
+  const void *s = OV_PTR(a, const void);
+  char name[BANK_NAME];
+  if (!s || !game_text(s, name, sizeof name)) return 0;
+  pthread_mutex_lock(&g_banks.lock);
+  const unsigned n = atomic_load(&g_banks.n);
+  if (n < BANK_SLOTS) {
+    memcpy(g_banks.name[(g_banks.first + n) % BANK_SLOTS], name, sizeof name);
+    atomic_store(&g_banks.n, n + 1);
+  }
+  pthread_mutex_unlock(&g_banks.lock);
+  if (n >= BANK_SLOTS) return 0;
+  ov_ret_void(c);
+  return 1;
+}
+
+static void tell_banks(void) {
+  static uint8_t *mem;  // a game string, and its text behind it
+  while (atomic_load(&g_banks.n)) {
+    if (!mem && !(mem = rc_guest_alloc(RS_G_STRING + BANK_NAME))) return;
+    char *text = (char *)mem + RS_G_STRING;
+    pthread_mutex_lock(&g_banks.lock);
+    memcpy(text, g_banks.name[g_banks.first], BANK_NAME);
+    g_banks.first = (g_banks.first + 1) % BANK_SLOTS;
+    atomic_fetch_sub(&g_banks.n, 1);
+    pthread_mutex_unlock(&g_banks.lock);
+    rs_g_string_over(mem, text, BANK_NAME);
+    t_bank_told = 1;
+    OV_GUEST(tone_bank_loaded, RC_GUEST(mem));
+    t_bank_told = 0;
+  }
+}
+
+static int before_tones(rc_ctx *c, void *user) {
+  (void)c, (void)user;
+  tell_banks();
+  return 0;
+}
+static void after_tones(rc_ctx *c, void *user) {
+  (void)user;
+  const uint64_t was = c->r[0];
+  tell_banks();
+  c->r[0] = was;
+}
+
+// 1 with both points there. The one that notes goes in last: what it notes has to be told.
+static int bank_points(void) {
+  if (!RC_HAS_OFF(efd_str_inline) || !RC_HAS_OFF(efd_str_size) || !RC_ADDR(tone_bank_loaded)) return 0;
+  return !rc_hook_add_name("tone_update", before_tones, after_tones, NULL) &&
+         !rc_hook_add_name("tone_bank_loaded", before_bank_loaded, NULL, NULL);
+}
+
+// ------------------------------------------------------------------------------------------------
+// The archives of a long sitting (RS_MODS_LONG_PLAY=0 is the original). The game gives each archive it loads for a
+// song, a guitar or a room a number, the lowest free one of 100 to 199, and never frees one: what it lets go of keeps
+// its entry in the list of loaded archives. The hundred and first gets none (-1). It is loaded all the same, but can't
+// be let go of any more, and holds its place among the 20 archives there can be at a time. Some 13 later there is no
+// place left, and the game reads past the end of the free ones and crashes. Every song takes a number, and every
+// sign-in of a second player three, for their guitar: that was the 36th visit to Multiplayer in one sitting. The
+// fault is the original's, in both games. The edit (archive_numbers) lets the numbers go up to 999. They are only
+// compared with each other, and the ones from 1000 on are what the game itself leaves out as it looks for the next.
+// ------------------------------------------------------------------------------------------------
+static int long_play(void) { return !rc_edit_enable("archive_numbers"); }
 
 // ------------------------------------------------------------------------------------------------
 // Learn a Song with more than five arrangements (RS_MODS_ARRANGEMENTS=0 is the original). The page's builder fills a
@@ -1615,6 +1765,13 @@ void rs_mods_start(void) {
                g_skip_offer < 0 ? "no point for it" : rs_mods_cfg.guitarcade_skip ? "on" : "off");
   menu_points();
   rs_mods_logf("menu movie request again: %s", !g_menu.on ? "no points for it" : rs_mods_cfg.menu_retry ? "on" : "off");
+  rs_mods_logf("lock on the menus' sound parameters: %s",
+               !rs_mods_cfg.sound_lock ? "off" : cache_points() ? "on" : "no points for it");
+  rs_mods_logf("tones' sound banks told on the game's thread: %s",
+               !rs_mods_cfg.tone_banks ? "off" : bank_points() ? "on" : "no points for it");
+  rs_mods_logf("archives in one sitting: %s", !rs_mods_cfg.long_play ? "100, as in the original"
+                                              : long_play()          ? "900"
+                                                                     : "100 (no edit for it)");
   int alt = rc_mid_add_name("las_alt_slot", on_alt_slot, NULL);
   if (alt >= 0 && !rc_mid_is_none(alt)) {
     g_alt_filled = rc_mid_value(alt, "filled");

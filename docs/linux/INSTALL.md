@@ -252,9 +252,12 @@ detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).
 
 ## Update and uninstall
 
-**Update**: when a newer version is out, the installer shows **Version … is available**. Download the new AppImage
-from the [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable
-([step 2](#2-open-it)) and open it once. Your saves, settings and game files are kept.
+**Update**: when a newer version is out, the installer offers it when it opens. Click **Update Now**: the new version
+takes this one's place and opens. Your saves, settings and game files are kept.
+
+If there is no **Update Now** (1.24.0 and earlier don't have it), download the new AppImage from the
+[latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable ([step 2](#2-open-it)) and
+open it once.
 
 For Learn & Play, and the Mac game on arm64, the first start after an update takes a few seconds longer.
 If a message says the game has to be built again, open the installer, choose the game under **Game**, and click
@@ -305,8 +308,6 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   - Nonstop Play ignores the favourites and the tuning filter of players 3 and 4.
   - If you give player 3 or 4 another profile, start the game again before you change anything in that profile, or the
     changes are lost.
-  - In Learn & Play, player 3 or 4 can see Player 1's string colours, if their colour-blind setting differs from both
-    players 1 and 2.
 - **Tested on eight PCs so far**, two of them arm64 ([the list](PLAN.md#tested-on)). Tell us how it runs on yours.
 - **Each game loads its own kind of custom song.** The Mac game loads only Mac ones (`*_m.psarc`), 7-string charts
   included. Learn & Play loads only PC ones (`*_p.psarc`). RS Re-ARMed has no converter.
@@ -329,7 +330,7 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   sound server or display reached over the network (`PULSE_SERVER=tcp:…`, `ssh -X`) doesn't work. The usual local ones
   do.
 - **Learn & Play**:
-  - During setup, Steam's window comes to the front once for each DLC.
+  - During setup, Steam's window comes to the front now and then: once for every 20 DLC.
   - It hasn't been tried on a Steam Deck.
 - **arm64 (beta)**:
   - The only arm64 PCs tried are an M1 MacBook Air (both games) and a Raspberry Pi 5 (Learn & Play).

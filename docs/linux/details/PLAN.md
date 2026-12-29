@@ -76,6 +76,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   no FFmpeg source ([DESIGN.md](../DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
 - **Fixes and mods** (new in 1.23.0).
   - The built-in fixes run whole: hook points, mid points, edit groups.
+  - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,
+    in both games. Checked on x86-64 with the list changed all the time ([TESTING.md](../TESTING.md#unattended-runs)).
+    On arm64 that check ran for the Mac game under emulation. On an M1 with Asahi the game was played with the lock
+    (2026-12-28), without the check. Learn & Play with it has not run on arm64.
   - The overlay API runs, and the render API on OpenGL with the Mac edition's hashes.
   - Mods load as `.so` files, behind the network guard linked into the program (`tools/ws8/netguard/netguard_linux.c`)
     and its system-call filter. The filter holds for a raw system call, and for the programs a mod starts too.
@@ -92,8 +96,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   - `install/rs_install.py` sets the game up from the player's own Steam: the Mac depot, the DLC, and the first
     Rocksmith's DLC the account owns. It puts the game in the applications menu, and starts it.
   - Its window (`install/rs_gui.py`, GTK) follows the Mac installer's. Settings and switches has every option the
-    Linux build has. It tells of a newer release as the Mac's does, with a link to its page, though it doesn't replace
-    itself.
+    Linux build has. It offers a newer release at its start as the Mac's does, and replaces itself with it once its
+    signature checks out ([DESIGN.md](../DESIGN.md#installer-and-build); not released). Not yet against a real release,
+    which needs the first one whose AppImages are signed.
   - The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
 - **Asked for** on 2026-11-27, in the project's issue 18: a Linux build, as an AppImage, by a player on Bazzite with
   KDE.
@@ -209,6 +214,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   no room for a piece of several slots. JACK runs the captures before the render in each callback, so the pieces don't
   swap places with the reads as PipeWire's did at 256 frames. A period above 128 frames has not been run. PipeWire's
   JACK library at 64 or 128 frames is not affected.
+- **A changed refresh rate on an X server, while a game runs.** A game takes its screen's new rate at once on Wayland,
+  and through Xwayland there (not released). On an X server without a Wayland desktop it doesn't: SDL 3.4.20 is told
+  nothing of a change of the rate alone, and goes on giving the old one (seen on Xvfb with `xrandr`; not tried on a real
+  Xorg). From 60 to 144 Hz the game is then mostly held at about 60 frames a second by its own wait, as it was on
+  Wayland. Starting the game again puts it right. A fix would ask the X server for that change itself (RandR's
+  `RRCrtcChangeNotify`).
 - **The game's own songs not listed for one player** (issue 18). The songs of the player's DLC were listed, and the
   game's own were not. The machines here list both (the song list against the Mac's, [the Log](../LOG.md#log),
   2026-12-08). The player's answer is still to come.
@@ -218,8 +229,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   hidden texture left bound to a unit the draw's program doesn't sample hides that draw too.
 
 - **Learn & Play** (new in 1.24.0):
-  - Steam's window comes to the front for each DLC the setup has it download. Each is a console command, and `-silent`
-    doesn't stop it. Steam's own behaviour.
+  - Steam's window comes to the front for each command line the setup hands it, `-silent` or not. Steam's own
+    behaviour. The DLC go 20 to a line (not released), so it comes up about 15 times for 220 DLC, not over 300.
+    - **Owed**: a setup with that and an account's own DLC, on a PC, on arm64 (the snap's Steam, and Asahi's in its
+      small virtual machine). There Steam is the same program, but it hasn't been seen.
   - `learn-play/game-dir` names the game folder by its whole path. So a copy of the home reads the first home's game
     until that file is changed ([TESTING.md](../TESTING.md#unattended-runs)).
 
@@ -436,8 +449,8 @@ To do before a release, and after it, with no promise of when:
     (`gamefiles.py`). But `rs-rearmed --image` checks the size alone, and only the edits check the bytes they replace.
     The overrides, hook points and mid points are written at the pinned addresses. A hash of the image at the start,
     or each site's bytes checked as an edit's are, would refuse another build there too.
-  - Exclusive mode: `output_card()` lists the server's inputs outside `g_refresh_lock`. The output's fallback to
-    PulseAudio doesn't say it renders when asked. `play()` ends for good when its card fails.
+  - Exclusive mode: the output's fallback to PulseAudio doesn't say it renders when asked. `play()` ends for good when
+    its card fails.
   - Smaller points in the sound:
     - The run-time limit of 200 ms (`RLIMIT_RTTIME`, `audio_common.c`) is set for the whole process, and kept where
       RTKit refuses, when no thread is real-time.

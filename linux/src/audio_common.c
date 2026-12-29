@@ -144,9 +144,9 @@ static void *rt_rest(void *arg) {
     // Between warnings the warning is kept before the limit, every two seconds: a library that makes threads of its
     // own real-time (PipeWire's) may set its limit, the two halves the same, after this program did
     struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
+    clock_gettime(CLOCK_MONOTONIC, &until);
     until.tv_sec += 2;
-    if (sem_timedwait(&g_rt_rest, &until)) {
+    if (sem_clockwait(&g_rt_rest, CLOCK_MONOTONIC, &until)) {
       struct rlimit limit;
       if (errno == ETIMEDOUT && !atomic_load(&g_rt_off) && !getrlimit(RLIMIT_RTTIME, &limit) &&
           limit.rlim_max != RLIM_INFINITY && limit.rlim_cur > limit.rlim_max / 4 * 3)

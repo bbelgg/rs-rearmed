@@ -90,6 +90,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **Skip Tuner in the Guitarcade** (new in 1.16.0): as the Mac edition, from the same source, with this game's point.
 - **The white loading screen and Learn a Song's long songs** (new in 1.21.0): as the Mac edition, from the same
   source, with this game's points. Not run in the game yet.
+- **A lock on the menus' sound parameters** (not released): as the Mac edition, from the same source, on this game's four
+  functions. Run on Linux, not on a Mac yet.
 - **Learn a Song's scroll bar** (new in 1.18.0): as the Mac edition, by the same overlay. This game's song list is the
   same file. The other lists, and a bar for those that had none (new in 1.18.0): as the Mac edition, by the same rule.
 - **A fixed frame rate** (new in 1.16.0): `RS_FPS=N`, the installer's Frame rate, with the Mac edition's rule and clock
@@ -119,16 +121,16 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 **Mods**
 
-- **Loading and hook points**: 24 of the Mac's 28 hook points for mods. The latest released is `si_io`, a guitar
+- **Loading and hook points**: 25 of the Mac's 28 hook points for mods. The latest released is `si_io`, a guitar
   input's buffers before the game has them (new in 1.18.0). The Mac game's CoreAudio input function has no counterpart
   here, so the capture stream runs the hooks. The overlay API, the render API, the `mods/` folder and one mod ABI with
   the Mac ([DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)): `rearmed-mods.dylib` runs as the same file. No mod code
   runs without the network guard.
-  - **The four not here** are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This
-    game has them in place, or they are not found yet. The other three of the seven, `mp_options_select`,
+  - **The three not here** are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This
+    game has them in place. The other four of the seven, `input_list` (not released), `mp_options_select`,
     `mp_main_select` and `mp_main_back`, are here.
-  - **For a third and a fourth player** (new in 1.24.0) there are 165 more, and 128 of them have an address here. The
-    other 37 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
+  - **For a third and a fourth player** (new in 1.24.0) there are 168 more, and 130 of them have an address here. The
+    other 38 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
     names of that shape, edits or mid points (`string_colour_at`'s by the mid points `colours_player1` to `19`).
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
 - **Edits and mid points, and 7-string charts**: as the Mac edition, with this game's tables
@@ -174,6 +176,11 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 **Faults and limits**
 
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
+- **A JPEG picture ended the program**, on every edition of 1.24.0. The translator read one word too many of a jump table
+  in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and left the function out. The table
+  now ends where its compare says (`xlat/x86_32.py`: `_jt_resolve`, not released), so the function is there.
+  Neither the game nor any of 2,242 custom songs has a JPEG, so nobody has met it. On a Mac it
+  has not been tried.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each. The Mac edition takes 2.3 to
   3.3 ms an archive. Three things differ, none of them measured apart:
   - 2,100 of these archives are the Mac edition's, which a mod serves in this game's form as they are opened.
@@ -188,6 +195,10 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   movie's request asked for again (`RS_MODS_MENU_RETRY`), and four alternate arrangements on the page
   (`RS_MODS_ARRANGEMENTS`). The page shows four alternates at a time, and the arrow keys and the wheel scroll the rest;
   Page Up and Down don't ([the Mac plan](../../mac/details/PLAN.md#open-issues)).
+- **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released) has run on Linux alone. A build and
+  its check are owed on a Mac ([the Mac plan](../../mac/details/PLAN.md#open-issues)).
+- **A tone's sound banks and the archives of a long sitting** (`RS_MODS_TONE_BANKS`, `RS_MODS_LONG_PLAY`, not
+  released) have run on Linux alone too, and the same is owed for them.
 - **Two crashes seen once each**: one on the stage at the tuner skip (`lp: signal 10: guest address 0x0`), and a fault
   at guest address 0x168 before it. Neither has come back.
 - **A song ending a few seconds in**: with the machine heavily loaded by other builds, a song went back to its page
@@ -222,6 +233,10 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   - This game's four frame edits (NGP `0x01365243`, PUBNL `0x01067b03`, RQ1 `0x01339533`, WC1 `0x013f60b3`) haven't
     been read against their functions' epilogues.
   - One that ends with `mov esp, ebp` needs nothing more. One that ends with `add esp` needs its partner.
+- **The sound thread's wake-ups in step with the output**, on the Mac, iPhone and iPad (not released). Linux has them on.
+  Here they stay off until someone has tried `RS_AUDIO_WAKE=1`, with `ExclusiveMode=0`. The highway should then move as
+  evenly as with `ExclusiveMode=1`, with no dropouts ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the
+  default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
   install scripts and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition
@@ -313,13 +328,11 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 Being looked into, with no promise of if or when:
 
-- **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
-  already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
-  inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not
-  found yet; it is likely near `input_bind`, 0x1344640. The same fix takes the cables out here too, once these are
-  known:
-  - the function's address;
-  - its entry's layout: `input_list_entry`, `_index`, `_cable`, and the 32-bit string's.
+- **No Real Tone Cable in the device list of Microphone and Direct Connect** (not released), as in the Mac game since
+  1.24.0. This game's list is 0x1344300, found by the ten inputs it goes through (0x1f0c2d8) and the two questions it
+  asks each. The built-in fix is the Mac's, now for either width of a pointer. Seen on Linux on 2026-12-28 with two
+  made-up cables and two microphones: the lists of both modes had the microphones alone, and the one chosen was the one
+  used, with `[rs-mods] input list: 2 Real Tone Cables left out` in the log.
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how
@@ -344,15 +357,16 @@ Being looked into, with no promise of if or when:
     - players 3 and 4's profiles written back by the game's save code. What they choose is kept in `players.txt` in
       this edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
   - **In the tables** (`tools/targets/win-x86`): the functions were found by matching them with the Mac's, and the
-    evidence is with each name. 128 of the 166 hook points of a song have an address.
+    evidence is with each name. 130 of the 168 hook points of a song have an address.
     - 14 of those are this game's own shapes of a Mac function: an entity's id where the Mac passes its address, a
       string by value, a value last on the stack. Among them are `scene_add_id`, `song_camera_id`,
       `notification_show_by_value` and `tone_knob_moved`. The Mac's table has them `unsupported`.
     - The other 38 are `unsupported` here: inlined, in another shape, or not needed. Each entry says which name, edit or
       mid point does its work, or why none does.
-    - The edit group `four_players` has 228 edits here, 73 in the Mac's. They change the loops over two players, the
+    - The edit group `four_players` has 264 edits here, 73 in the Mac's. They change the loops over two players, the
       size of the detection service and every place that looks a player's detector up, the parts' groups, the guitar
-      keeper's four places, and the places that know a player's input.
+      keeper's four places, the places that know a player's input, and the checks of a player before the strings'
+      colours.
   - **The overlay** (`tools/play-native/cache_overlay.py players GAME_DIR learn-play`): its players' files are made from
     this game's banks (`audio/windows/init.bnk`, `core.bnk`) and its `cache.psarc`. `bank_players.py` reads the banks
     unchanged.
@@ -367,11 +381,22 @@ Being looked into, with no promise of if or when:
     place, in 16 functions. Each checks the player against its two first, so a third or a fourth player's strings were
     white. Nineteen mid points (`colours_player1` to `19`), where each function has the player before its check, give
     players 3 and 4 the game's player with the same set. Seen in a run with four: every highway coloured.
+  - **A colour set neither of the game's two has** (not released): players 1 and 2 on the usual colours and Player 3 or
+    4 on the colour-blind ones, or the other way round. In 1.24.0 that player had Player 1's. Now those places read a
+    set of the player's own ([DESIGN.md](../DESIGN.md#a-third-and-a-fourth-player-in-this-edition)). Seen on Linux on
+    2026-12-28 in a song for four, players 1 and 2 on the usual colours, 3 and 4 on the colour-blind ones: each
+    player's strings, notes and open notes had their own. The glow of a string about to be played has the colours of
+    Player 1's set for everybody, as in the original and in the Mac game.
+  - **The glow of Player 4's strings** (not released): in 1.24.0 they stayed dark in both games as a note came to them,
+    as the game has places for three of the song's cameras alone
+    ([the Mac's design](../../mac/DESIGN.md#a-third-and-a-fourth-player), The picture). Seen on Linux on 2026-12-28 in a
+    song for four, in both games: they light up with the other three players'.
+  - **The tuner of players 3 and 4** (not released): its necks and the strings' glow after it have the Mac game's fixes
+    ([the Mac's design](../../mac/DESIGN.md#the-tuner)), whose faults were never seen in this game. Seen on Linux on
+    2026-12-28 with four, before a song, from its pause menu twice, and in the song after it and after a restart: the
+    pegs are red and the strings light up, as before them.
   - **Left**:
-    1. **A colour set none of the game's two has.** This is players 1 and 2 on the usual colours and Player 3 or 4 on
-       the colour-blind ones, or the other way round. The Mac answers from the colour manager's table. Here that player
-       gets Player 1's colours, with a line in the log (`player N: the strings in Player 1's colours …`). Not run.
-    2. **The rest of a game run.**
+    1. **The rest of a game run.**
        - Run so far: the overlay, the options' two pages and the tuner twice; a song for four to its end and the
          results, each player's notes scored; a song for three to its pause menu, with players 3 and 4's profiles
          written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out.
@@ -381,9 +406,9 @@ Being looked into, with no promise of if or when:
        - Not yet on a Mac: three or four players with the game's resolution below the screen's. Each player's part is
          now cut from the game's picture instead of the whole back buffer (`before_clip_lp` in `players_view.c`). It
          was seen on Linux with `RS_METAL_SCALE=150`.
-    3. **More players' word**, as on the Mac, and what three and four highways cost here
+    2. **More players' word**, as on the Mac, and what three and four highways cost here
        ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
-    4. **What the Mac's plan has left** holds here too: the difficulty players 3 and 4 reach, Nonstop Play's favourites
+    3. **What the Mac's plan has left** holds here too: the difficulty players 3 and 4 reach, Nonstop Play's favourites
        and tuning filter for them, and what the review of the code found.
 - **iPhone and iPad** ([ios/README.md](../../../ios/README.md), not released).
   - **Where it is**: built and run on an iPhone 15 Plus with a free Apple account. The game starts, draws through Metal

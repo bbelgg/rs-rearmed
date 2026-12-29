@@ -284,15 +284,30 @@ static void end_both(uint64_t m) {
   }
 }
 
-// A tuner has put their guitars in the game's halves of the picture
+// The guitar of player P goes in the half of the picture of player AS, or in the picture of ours that AS is
+static void neck_to(int p, int as) {
+  const uint64_t guitar = rs_players_guitar(p);
+  if (!guitar) return;
+  rs_g_set_part(as < RS_PLAYERS_GAME ? as + 1 : rs_players_game_id(as));
+  OV_GUEST(guitar_group_now, guitar);
+}
+
+// The necks of the game's two are there still when ours come to be tuned, in the very same places: they were seen
+// instead of ours, or through them, with pegs that never light. They leave the halves for as long as ours have them
+static void necks_away(int away) {
+  if (!rs_g_holder()) return;
+  const uint64_t was = part_now();
+  for (int p = 0; p < RS_PLAYERS_GAME; p++) neck_to(p, away ? p + RS_PLAYERS_GAME : p);
+  rs_g_set_part((int)was);
+}
+
+// A tuner has put their guitars in the game's halves of the picture, and has had the glow of their strings made there
 static void necks_back(void) {
   if (!rs_g_holder()) return;
   const uint64_t was = part_now();
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {
-    const uint64_t guitar = rs_players_guitar(p);
-    if (!guitar) continue;
-    rs_g_set_part(rs_players_game_id(p));
-    OV_GUEST(guitar_group_now, guitar);
+    neck_to(p, p);
+    rs_players_view_glow(p);
   }
   rs_g_set_part((int)was);
 }
@@ -303,6 +318,7 @@ static void ours_end(uint64_t m) {
   end_both(m);
   if (g_made) rs_players_guitars_ask(0);
   else necks_back();
+  necks_away(0);
   g_made = g_ours = 0;
   g_done = 1;
   rs_players_view_empty(-1);
@@ -362,6 +378,7 @@ static int before_complete(rc_ctx *c, void *user) {
   uint8_t *ended = &AT(uint8_t, stage, RC_OFF(tuner_stage_ended));
   const uint8_t was[] = {ended[0], ended[1]};
   end_both(m);
+  necks_away(1);
   ended[0] = ended[1] = 0;
   g_ours = 1;
   g_made = !rs_players_in_song();
@@ -479,6 +496,19 @@ static void after_leave(rc_ctx *c, void *user) {
   rs_players_view_tuner(0);
   c->r[0] = was;
   g_ours = g_done = g_ask = g_lineless = g_redraw = g_came = 0;
+}
+
+// (light): a frame of the light on the strings of a part of the song, as notes come near them. The game has none
+// while a tuner has the player, which it asks of the tuner manager by the player's input. Ours are in the places of
+// the game's two then: in a song's pause menu the strings of the notes that were coming shone through their tuner
+static int before_strings(rc_ctx *c, void *user) {
+  (void)user;
+  if (!g_ours) return 0;
+  OV_ARGS(a, c);
+  const uint64_t light = RS_G_ARG(a), part = light ? rs_g_at(light, RC_OFF(part_light_part)) : 0;
+  if (!part || AT(uint32_t, part, RC_OFF(song_part_player)) < RS_PLAYERS_GAME) return 0;
+  ov_ret_void(c);
+  return 1;
 }
 
 // --- their names -------------------------------------------------------------------------------------------
@@ -803,6 +833,7 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name(RS_G64() ? "profile_save_now" : "profile_save_now_one", before_aside, after_aside, NULL) ||
       own_way() ||
       rc_hook_add_name("neck_light_set", before_light, NULL, NULL) ||
+      rc_hook_add_name("part_strings_light", before_strings, NULL, NULL) ||
       rc_hook_add_name("player_tuner_start", before_start, NULL, NULL) ||
       rc_hook_add_name("session_tuning", before_entry, NULL, NULL) ||
       rc_hook_add_name("profile_of_player", before_entry, NULL, NULL) ||

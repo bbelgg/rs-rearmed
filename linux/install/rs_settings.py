@@ -48,6 +48,12 @@ MODS = (
         "Off: a menu can stay on the white loading screen for good, as in the original game."),
     Mod("RS_MODS_ARRANGEMENTS", "Songs with more than five arrangements in Learn a Song",
         "Off: the page crashes on such a song, as in the original game."),
+    Mod("RS_MODS_SOUND_LOCK", "No crash as a menu opens or closes",
+        "Off: the game can crash there now and then, as in the original game."),
+    Mod("RS_MODS_TONE_BANKS", "No empty main menu after Multiplayer",
+        "Off: the menu can wait for a guitar tone's sounds for good, as in the original game."),
+    Mod("RS_MODS_LONG_PLAY", "No crash in a very long sitting",
+        "Off: the original game's crash after some 110 songs or 35 sign-ins of a second player."),
     Mod("RS_MODS_FRAME_RATE", "Calibration and the tuner the same at any frame rate",
         "Off: they count in frames, as in the original game, which goes wrong above 60 Hz."),
     Mod("RS_REARMED", "RS Re-ARMed branding",
@@ -441,8 +447,9 @@ LP_DETAIL = {
                             + OPTION["RS_AUDIO_MIN_QUANTUM"].detail,
     "RS_AUDIO_ONE_CALLBACK": "When the sound system asks for more sound than the game has ready, the game is asked for "
                              "the rest and waited for, for up to three quarters of the time asked for, instead of the "
-                             "gap playing as silence. Automatic: on with PulseAudio, which can ask for several blocks "
-                             "at once; otherwise off. A trial: if the guitar ticks or drops out, choose Off.",
+                             "gap playing as silence. Automatic: on with PulseAudio and in exclusive mode, which can "
+                             "ask for several blocks at once; otherwise off. A trial: if the guitar ticks or drops "
+                             "out, choose Off.",
 }
 LP_BRIEF = {
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
@@ -804,7 +811,7 @@ def usb_rule_path(env=None):
 def usb_rule_installed(env=None):
     """The rule is in place, as this installer writes it."""
     try:
-        with open(usb_rule_path(env), encoding="utf-8") as f:
+        with open(usb_rule_path(env), encoding="utf-8", errors="replace") as f:
             return f.read() == USB_RULE
     except OSError:
         return False

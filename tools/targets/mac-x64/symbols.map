@@ -1317,6 +1317,7 @@ num_hash                     unsupported  inlined into num_dtor, num_intern and 
 display_ratio_16_9           unsupported  no such constant: the camera setup takes its render target's width / height (0x101168cdc)
 settings_read                unsupported  inlined: get_resolution and set_resolution are functions here
 settings_apply               unsupported  inlined: get_resolution and set_resolution are functions here
+engine_file_access           unsupported  not looked for: only Learn & Play's Direct3D 9 device is reset, and loads its shaders again
 # --- Adv Display Settings' own options (built in: overrides/mods/menu_options.c)
 menu_current_setting                                             0x1018783a0  data  const char *
 menu_ads_vtable                                                  0x10180c4e8  data  void *[67]
@@ -1348,6 +1349,11 @@ menu_slider_yscale                                               0x1013ecf90  da
 # Stock-game fixes (built in: tools/ws7/recomp/overrides/mods/mods_shared.c)
 menu_movie_request                                               0x100b708f0  sysv  void(void *movie, const void *id)  # GFxMovieModel's request to the asset locator (rsi: the id's two words, read at 0x100b70a4e); called by the model's setup 0x100b708a4 and by two listeners (0x100b749e7, 0x100b74a7a)
 menu_movie_request_reg                                           unsupported  the Mac's request takes the movie as its first argument and the id by pointer: menu_movie_request
+rtpc_cache_add           0x101336910  sysv  void(void *service, const void *name)  # AudioService::RegisterRTPCForCaching by its log line (0x1015117dc): the name's id (0x100ab08b0) into the service's std::map at +0x268 (a node's id at +0x20, its value at +0x24), with no lock; 17 calls, all from the menus and the main menu's page
+rtpc_cache_drop          0x101336aa0  sysv  void(void *service, const void *name)  # UnregisterRTPCForCaching (0x10151181f): the node taken out of the map and freed; 21 calls
+rtpc_cache_update        0x1013280b0  sysv  void(bool last)  # given to Wwise in the service's start (0x101326c5d, 0x100ab5f20) and called by ak_render_loop once a block, with Wwise's lock (0x101907c50) held; walks the map and asks for each value (0x100af06e0)
+audio_service_end        0x1013281c0  sysv  int(void *service)  # slot 13 of AudioService's vtable (0x101862ff8): empties the map (0x1013282a9), then takes the callback back (0x1013282f4, 0x100ab5f60)
+tone_bank_loaded         0x1002c04b0  sysv  void(const void *name)  # what the game gives its AudioService to call back for a tone's bank (0x1002c568e, 0x1002bf489); 0x1002c55d0 asks for one, and notes it (+4 = 1) after that call
 
 # wave3 alts: the scrollable "Other arrangements" list (built in: overrides/mods/mods_shared.c)
 json_find_ecx            unsupported  the Mac's json_find takes the name as an argument: json_find
@@ -1415,6 +1421,7 @@ scene_remove_all           0x100292520  sysv  void(void *pipeline, const void *i
 scene_add_halves           0x100292440  sysv  void(void *pipeline, const void *id, void *node, int split, int upper, int lower)
 scene_cameras              0x1002918d0  sysv  void(void *pipeline)
 song_camera_range          0x10041d6a0  sysv  void(void *range)
+part_camera_on             0x10041d290  sysv  void(void *part_camera)
 scene_click_draw           0x10088b800  sysv  void(void *click, uint32_t frame)
 highway_click_draw         unsupported  the highways' clicks are drawn by scene_click_draw
 scene_clip                 0x10110ce90  sysv  void(void *renderer, const float *rect)
@@ -1479,6 +1486,8 @@ input_levels               0x1001cf5a0  sysv  void(int player, float *floor, flo
 scene_entity               0x1000dcfc0  sysv  void *(void *holder, const void *id)
 scene_entity_group         0x10029b810  sysv  int(void *place)
 entity_group_set           0x1000e3c00  sysv  void(void *holder, void *entity, int group)
+guitar_camera              0x10019ed30  sysv  void(void *guitar, void *camera, const void *name)  # the guitar's cameras at +0x68, 0x28 each
+guitar_camera_drop         0x10019f070  sysv  void(void *guitar, const void *name)  # the tuner's at 0x1005270c5, the song's at 0x10043e9e1
 scene_view_ctor            0x100889cd0  sysv  void(void *view)
 scene_things_find          unsupported  scene_entity does it
 scene_view_base            unsupported  scene_view_ctor does all of it
@@ -1515,6 +1524,7 @@ profile_save_now           0x10023c510  sysv  void(void *saves, void *save)  # G
 profile_save_now_one       unsupported  profile_save_now
 tuners_update              0x1005315c0  sysv  int(void *manager)  # calls 0x100524d00 for each of the four
 player_tuner_start         0x100526cf0  sysv  void(void *tuner, int mode, int how)  # 0x100526d9c: 0x1002315d0(input)
+part_strings_light         0x100567bd0  sysv  void(void *light)  # by 0x100567b99; the tuner is that at the place of the player's input (0x100567c6a), its live byte asked by 0x100529050
 session_tuning             0x10053a290  sysv  void *(void **out, void *session, int player)  # every reader and writer of it: 0x10053a350, 0x10053a530, 0x10053a5f0, 0x10053a6c0
 profile_of_player          0x10009d390  sysv  void *(void **out, void *database, int player)  # what the profile_get and profile_set functions ask
 tuning_save                0x10053af30  sysv  void(int player, void **tuning)  # 0x1008ab295, 0x10054626d

@@ -8,7 +8,9 @@
 #include "gl_api.h"
 #include "rs_gfx.h"
 
+#include <EGL/egl.h>
 #include <SDL3/SDL.h>
+#include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -151,6 +153,29 @@ int main(void) {
     drv.Clear(GL_COLOR_BUFFER_BIT);
     drv.ReadPixels(W / 2, H / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
     check(is(px, 0, 0, 255) && drv.GetError() == 0, "the window's context is usable after destroy");
+
+    // The window gets another surface with its context current (a change to full screen, straight on the screen), and then
+    // a thread lets the context go: it is taken up again with the surface it had last, not with the first, which is gone.
+    void *gl = dlopen("libRSSystemGL.so", RTLD_NOW | RTLD_NOLOAD);
+    void *(*get)(void) = gl ? (void *(*)(void))dlsym(gl, "CGLGetCurrentContext") : NULL;
+    int (*set)(void *) = gl ? (int (*)(void *))dlsym(gl, "CGLSetCurrentContext") : NULL;
+    check(get && set, "libRSSystemGL's calls");
+    if (get && set) {
+        void *cgl = get();
+        EGLDisplay display = eglGetCurrentDisplay();
+        EGLint id = 0, n = 0;
+        eglQueryContext(display, eglGetCurrentContext(), EGL_CONFIG_ID, &id);
+        const EGLint pick[] = {EGL_CONFIG_ID, id, EGL_NONE}, size[] = {EGL_WIDTH, W, EGL_HEIGHT, H, EGL_NONE};
+        EGLConfig config;
+        eglChooseConfig(display, pick, &config, 1, &n);
+        EGLSurface second = n ? eglCreatePbufferSurface(display, config, size) : EGL_NO_SURFACE;
+        check(second != EGL_NO_SURFACE && eglMakeCurrent(display, second, second, eglGetCurrentContext()), "a second surface");
+        set(NULL);
+        check(eglGetCurrentContext() == EGL_NO_CONTEXT, "the context is let go");
+        check(set(cgl) == 0 && eglGetCurrentSurface(EGL_DRAW) == second, "taken up with the surface it had last");
+        SDL_GL_MakeCurrent(win, NULL);
+        eglDestroySurface(display, second);
+    }
 
     SDL_GL_DestroyContext(g_window_ctx);
     SDL_DestroyWindow(win);

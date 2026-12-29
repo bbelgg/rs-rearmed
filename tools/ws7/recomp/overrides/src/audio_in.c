@@ -14,8 +14,10 @@
 // starts a fresh slot and more slots are filled than one burst needs plus one, the oldest are dropped. A
 // burst needs (output buffer / 256, at least 1) Wwise blocks of 256 frames; with the output buffer
 // unknown or 512 frames and up the limit is 5 slots, and nothing is ever dropped (the original behaviour).
-// When the queue is full and the writer has overwritten the read slot, the order is already mixed up in
-// the original; the trim then drops from the read index as well. A trim is a jump in the guitar's sound (a slot,
+// When the queue is full the writer goes on over the oldest slots, and the read index no longer says which is the
+// oldest: the write index does, and the trim counts from it. (Counted from the read index, the newest slots went and
+// the stale ones stayed, and with one slot to a block it never came right again: one block in five without its
+// sound.) A trim is a jump in the guitar's sound (a slot,
 // 2.7 ms at 128 frames, gone at once), which clicks: the read after it fades from the sound that would have come
 // next (the oldest slot dropped, kept for it) into the newest kept, over a slot's length, with a raised cosine.
 //
@@ -67,6 +69,7 @@
 #define Q_FLAG(q, i) ((int32_t *)((q) + RC_OFF(siq_filled) + 4 * (i)))
 #define Q_SIZE(q) (*(uint16_t *)((q) + RC_OFF(siq_slot_size)))
 #define Q_OFF(q) (*(uint16_t *)((q) + RC_OFF(siq_read_off)))
+#define Q_WR(q) (*(uint16_t *)((q) + RC_OFF(siq_write_idx)))
 #define Q_RD(q) (*(uint16_t *)((q) + RC_OFF(siq_read_idx)))
 #define Q_EMPTY(q) (*(uint8_t *)((q) + RC_OFF(siq_empty)))
 #define Q_LOCK(q) ((pthread_mutex_t *)((q) + RC_OFF(siq_lock)))
@@ -195,6 +198,7 @@ static void trim(uint8_t *q, unsigned limit) {
   uint16_t rd = Q_RD(q);
   unsigned n = 0;
   while (n < Q_SLOTS && flag_ld(q, (rd + n) % Q_SLOTS) == 1) n++;
+  if (n == Q_SLOTS) rd = Q_WR(q) % Q_SLOTS;  // full, and perhaps written over: the next to be written is the oldest
   unsigned drop = n > limit ? n - limit : 0;
   if (drop) {  // (the oldest dropped is the sound that follows what was read last: the fade starts from it)
     queue_state *st = state_of(q);

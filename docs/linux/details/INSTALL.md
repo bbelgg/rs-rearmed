@@ -138,7 +138,8 @@ as root, it says so and stops.
    started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops. A copy of the game's own video
    library (`libBink2Macx64.dylib`) goes beside it. It plays the videos of the lessons and the calibration.
 3. **Downloading your DLC.** Steam for Linux doesn't install the Mac game, so nothing installs its DLC. The setup has
-   Steam fetch each DLC your account owns, one after another, each a download of its own ("12 of 187").
+   Steam fetch each DLC your account owns, each a download of its own, 20 at a time ("12 of 187"). Steam brings its
+   window to the front for each 20.
    - The list of what the account owns comes from its ownership ticket, where Steam wrote one. Else it comes from
      Steam's caches: the licenses in its package cache whose app info names the game as their parent.
    - A DLC that fails doesn't stop the setup. Refresh Game Files gets it later.
@@ -161,8 +162,9 @@ The window's other controls:
 - **Show Log File** opens the `logs` folder, with `installer.log`. Every setup and refresh writes it. The one before is
   kept as `previous-installer.log`.
 - Closing the window while it works asks first (**Stop and Close** or **Keep Going**).
-- When a newer release is out, **Version … is available** shows beside the title. It links to the release's page
-  ([Update and uninstall](#update-and-uninstall)).
+- When a newer release is out, the window offers it when it opens, with what is new in it. **Update Now** replaces this
+  AppImage with it, and **Open Download Page** goes to the release's page. After **Later**, **Version … is available:
+  get it** stays beside the title and opens the offer again ([Update and uninstall](#update-and-uninstall)).
 
 When a run ends, the box above the log says how it went:
 
@@ -354,6 +356,7 @@ The AppImage takes the same commands: `./RS_Re-ARMed-<version>-x86_64.AppImage s
 | `RS_STEAM_DIR` | the folder of the Steam that runs; else of the one the copy was made with; else of the installed one used last (the system's, the Flatpak's or the snap's) | Steam's folder, and so which Steam. It is started by its own program. |
 | `RS_STEAM_EXE` | that Steam's own program (`steam`, `flatpak run com.valvesoftware.Steam`, the snap's `steam`) | a program that stands in for Steam, for a test. It is started and handed each command on its command line, not through Steam's pipe. |
 | `RS_DLC_FETCH` | on | `0`: no DLC asked of Steam |
+| `RS_DLC_BATCH` | 20 | how many DLC Steam is asked for at once, 1 to 100. `1`: one after another, with Steam's window in front for each |
 | `RS_ALLOW_ROOT` | off | `1`: run as root all the same, in a container whose root is you (rootless podman's) |
 | `RS_REARMED_BIN` | the AppImage's, else the clone's `build/linux/rs-rearmed` | the program to start |
 
@@ -773,7 +776,9 @@ ANTI-ALIASING, TEXTURE FILTERING and PERFORMANCE OVERLAY. These are the Mac edit
 COLOR, two of them under Linux's names.
 
 A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O
-opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page.
+opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page. The page is for mods
+that keep their settings there. With none, the row is greyed with NO MOD HAS ANY, and nothing opens. Re-ARMed Mods has
+its settings in its own app.
 
 - A change is written to `options.env`, as the installer writes it.
 - LOW LATENCY, SHARPENING, ANTI-ALIASING and TEXTURE FILTERING apply at once. The others apply the next time the game
@@ -802,6 +807,9 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_MODS_GUITARCADE_SKIP=0` | on | A Guitarcade game's tuner has no Skip Tuner, as in the original. |
 | `RS_MODS_MENU_RETRY=0` | on | If the game asks for a menu before its file index has that menu's file, it doesn't ask again, as in the original. The screen can stay white for good. |
 | `RS_MODS_ARRANGEMENTS=0` | on | Learn a Song's page fills a slot for every arrangement of a song, as in the original. A song with more than five crashes it. |
+| `RS_MODS_SOUND_LOCK=0` | on | The menus and the sound share a list with no lock between them, as in the original. The game can crash now and then as a menu opens or closes. |
+| `RS_MODS_TONE_BANKS=0` | on | A guitar tone can miss that one of its sounds has loaded, as in the original. The main menu can then stay an empty room after Multiplayer. |
+| `RS_MODS_LONG_PLAY=0` | on | The game has numbers for 100 archives of songs, guitars and rooms, as in the original. It crashes in a very long sitting: after about 110 songs, or 35 sign-ins of a second player. |
 | `RS_MODS_LOG=1` | off | Log what the built-in fixes apply to `logs/last-run.log`. |
 | `RS_STEAM_DLC=LIST`, or `none` | your DLC, and the AppID of every archive in the copy's `dlc/` | Only these AppIDs (or none) count as the game's DLC, in place of the list the copy keeps. For tests ([How the game finds DLC](#how-the-game-finds-dlc)). |
 | `RS_STEAM_ID=N` | the account the copy recorded: on Linux mostly the one Steam last signed in | The Steam account the game plays as ([Game files](#game-files)). |
@@ -829,11 +837,12 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_INPUT_TRIM=0` | on | Stale guitar audio is not dropped. |
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK. Best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway: it is handed to the game as the output asks. |
 | `RS_AUDIO_INPUT_HAND_OVER=0` | on | With PulseAudio, exclusive mode and ALSA: the guitar input is handed to the game as it comes, as with PipeWire and JACK. It is not kept and handed over as the output asks ([DESIGN.md](../DESIGN.md#audio)). |
-| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). |
+| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play the output waits for sound the game hasn't written yet; on with PulseAudio, ALSA and exclusive mode (the last two not released). |
 | `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
 | `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio. Saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber. Off removes it. A lower delay, the same at every start, with an interface or the Real Tone cable ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | The guitar input's channel, gain, level and list: [Guitar input](#guitar-input). |
+| `RS_AUDIO_WAKE=0` | on | Learn & Play with `ExclusiveMode=0` (not released): the game's sound thread looks for room every millisecond, as in the original, and not as the output takes its sound. The notes then move less evenly ([DESIGN.md](../DESIGN.md#audio)). |
 | `RS_AUDIO_STABLE_UIDS=0` | on | The game's own device scan, which opens each input again whenever a device comes or goes. |
 | `RS_AUDIO_LOG=1` | off | Log the audio setup to `logs/last-run.log`. |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | Log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log`. |
@@ -897,7 +906,8 @@ of the Mac game's. It also has the switches its program reads on Linux:
   also change in its Audio settings.
 - **Six of Linux's own**:
   - **Sound system**, **Exclusive mode** and **ALSA output**.
-  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio).
+  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio, and
+    with ALSA and its exclusive mode, not released).
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive
     mode.
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`).
@@ -925,9 +935,13 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
 
 **Update.**
 
-- The installer's window asks GitHub for the newest release when it opens. When there is a newer one, it shows
-  **Version … is available**, a link to the release's page. It doesn't replace itself.
-- Download the new AppImage, or build again (`sh build-from-git.sh` updates the source and builds).
+- The installer's window asks GitHub for the newest release when it opens. When there is a newer one, it
+  offers it, with what is new in it.
+- **Update Now** downloads the new AppImage and checks that it carries RS Re-ARMed's signature. It puts it in this
+  one's place, under the same file name, and opens it. If anything goes wrong, this one stays as it was.
+- Some offer only the release's page: 1.24.0 and earlier, a build in a checkout, an AppImage in a folder that can't be
+  written to, and a system without the `openssl` program.
+- By hand, download the new AppImage, or build again (`sh build-from-git.sh` updates the source and builds).
 - Open the new AppImage once. With the game set up, it opens the installer's window, and the applications menu's copy
   in `app/` becomes that version. From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage menu`.
 - Its first start makes the copy's menu overlay again, where the tool for it changed ([Game files](#game-files)).

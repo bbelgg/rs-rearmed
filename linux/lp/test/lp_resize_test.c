@@ -17,8 +17,11 @@ static int test_clock(clockid_t id, struct timespec *t) {
 #include "win32_overrides.c"
 #undef clock_gettime
 
-// A variable, not a call: a linker may leave it for the loader to find, which then doesn't start the test
+// Its variables, not its calls: a linker may leave them for the loader to find, which then doesn't start the test
 uint32_t (*rs_note_timing_method)(uint32_t own, void (*after)(uint64_t object));
+rs_mods_config rs_mods_cfg;
+_Atomic int w32_dlc_archives_open;
+_Atomic unsigned w32_dlc_archive_opens;
 
 int rc32_mem_init(void);
 int rc32_mem_commit(uint32_t g, uint32_t size);

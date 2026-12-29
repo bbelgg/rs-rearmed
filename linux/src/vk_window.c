@@ -159,10 +159,17 @@ int64_t rsl_even_start(int64_t *usual, int64_t last, int64_t now, int64_t period
 // a whole one later. By the quarter a frame that KDE at 240 Hz needed was turned down more often than not. A twentieth more
 // frames will do as well, and one turned down gets its next try after five seconds, then ten: that desktop's own time changes
 // every few seconds, and one unlucky look had left a song at 120 frames a second for half a minute.
+// At 60 Hz a frame that comes late is seen the most, and a desktop that needs two refreshes and a bit makes many: KDE Plasma
+// on an M1 with Asahi, whose graphics card is slow to it, came to 41 to 55 frames a second with two under way, and to 60 with
+// three, each 4 to 12 ms later. So a refresh later and a twentieth more frames will do on such a screen: where two keep to
+// its rate no third is tried. And one turned down gets its next try after five seconds, then ten, up to forty: a look that fell
+// into a load had left the menus at 45 frames a second for half a minute.
 #define SEC INT64_C(1000000000)
+#define SLOW(period) ((period) > SEC / 80)
 #define FAST(period) ((period) < SEC / 150)
 static int third_helps(int64_t third, double third_rate, int64_t two, double two_rate, int64_t period) {
-  return third && two && third <= two + (FAST(period) ? period * 3 / 4 : period / 4) && third_rate >= two_rate * (FAST(period) ? 1.05 : 1.1);
+  int64_t later = SLOW(period) ? period : FAST(period) ? period * 3 / 4 : period / 4;
+  return third && two && third <= two + later && third_rate >= two_rate * (SLOW(period) || FAST(period) ? 1.05 : 1.1);
 }
 static void third_holds(rsl_third_rule *r, int64_t now) {
   r->down = 5 * SEC;
@@ -170,6 +177,7 @@ static void third_holds(rsl_third_rule *r, int64_t now) {
 }
 static void third_turned_down(rsl_third_rule *r, int64_t now, double two_rate, int64_t period) {
   if (FAST(period)) r->next = now + r->down, r->down = r->hold = 10 * SEC;
+  else if (SLOW(period)) r->next = now + r->down, r->hold = 10 * SEC, r->down = r->down < 20 * SEC ? r->down * 2 : 40 * SEC;
   else third_holds(r, now);
   r->down_rate = two_rate, r->again = now + r->wait;
 }

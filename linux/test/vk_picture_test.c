@@ -242,7 +242,9 @@ static int third(void) {
   int failed = 0;
   for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
     desk_game a = {.now = 1000000000}, b = a;
-    int most = t[i].hz > 150 ? 26 : 16;  // (the fourth has its tries too)
+    // (the fourth has its tries too; and a slow processor's frames differ enough by themselves for a look now and then)
+    int most = t[i].hz > 150 || t[i].cpu * t[i].hz > 1000 ? 26 : 16;
+    srand((unsigned)i + 1);  // (each by itself: another row before it changes nothing)
     desk_play(&a, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 0, 600), desk_play(&b, t[i].hz, t[i].cpu, t[i].gpu, t[i].desk, 1, 600);
     int ok = b.delay < a.delay + 250.0 / t[i].hz &&
              (t[i].more == 1 ? b.fps > t[i].hz * 0.97 && a.fps < t[i].hz * 0.8 && b.changes < most :
@@ -266,6 +268,29 @@ static int third(void) {
   ok = u.fps > v.fps * 1.7;
   failed += !ok;
   printf("%s and an uneven desktop at 240 Hz: %.1f frames a second, %.1f with two\n", ok ? "ok  " : "FAIL", u.fps, v.fps);
+  // and one at 60 Hz that needs a little more than two refreshes for many a frame, as KDE's on an M1 with Asahi
+  desk_game m = {.now = 1000000000, .jitter = 9}, n = m;
+  desk_play(&m, 60, 9, 5, 14, 1, 10), desk_play(&m, 60, 9, 5, 14, 1, 60), desk_play(&n, 60, 9, 5, 14, 0, 60);
+  ok = m.fps > 58 && n.fps < 55 && m.delay < n.delay + 16.7;
+  failed += !ok;
+  printf("%s and an uneven desktop at 60 Hz: %.1f frames a second, each there after %.1f ms; %.1f and %.1f with two\n", ok ? "ok  " : "FAIL",
+         m.fps, m.delay, n.fps, n.delay);
+  // and such a one with loads in between: it isn't left with two for long, whichever look a load fell into
+  double longest_low = 0;
+  for (int k = 0; k < 40; k++) {
+    desk_game l = {.now = 1000000000, .jitter = 9};
+    srand((unsigned)k + 1);
+    double low = 0;
+    for (double left = 4 + rand() % 60 / 10.0; l.now < 120000000000; left -= 0.1) {
+      if (left <= 0) desk_play(&l, 60, 70, 5, 14, 1, 0.3 + rand() % 7 / 10.0), left = 4 + rand() % 60 / 10.0;
+      desk_play(&l, 60, 9, 5, 14, 1, 0.1);
+      low = l.extra ? 0 : low + 0.1;
+      longest_low = low > longest_low ? low : longest_low;
+    }
+  }
+  ok = longest_low < 25;
+  failed += !ok;
+  printf("%s and that one with loads in between: two under way for %.1f s at most\n", ok ? "ok  " : "FAIL", longest_low);
   // and one whose own time changes every few seconds: it isn't left with two for long, whatever a look at them said
   int64_t longest_two = 0;
   for (int k = 0; k < 20; k++) {

@@ -516,8 +516,8 @@ To do before a release, and after it, with no promise of when:
   has one.
 - **The Vulkan renderer** (a trial, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
   been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). HDR is in it, and
-  has been seen on an HDR projector with NVIDIA's own driver. Not yet: Steam's overlay, anti-aliasing of Learn & Play's
-  menus and texts in a frame that draws no 3D stage, and menus as fast as OpenGL's on an M1 with Asahi.
+  has been seen on an HDR projector with NVIDIA's own driver. Not yet: Steam's overlay and anti-aliasing of Learn & Play's
+  menus and texts in a frame that draws no 3D stage.
   - A present that holds the game, on Wayland without `wp_fifo_v1`. Behind a window no one sees, the game stands still
     until the window is seen again, and reads none of its events. It takes `SDL_VIDEODRIVER=wayland`, as SDL goes
     through Xwayland there by itself. And one of these: a driver that doesn't tell when a frame is on the screen, a

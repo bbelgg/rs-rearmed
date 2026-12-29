@@ -1107,7 +1107,10 @@ A trial, not released yet: the games draw with OpenGL unless Vulkan is chosen.
     card is idle meanwhile. So a third may be under way there (`rsl_third_frame`). Each begins so that its commands
     reach the card just before that is done with the last one's, so none waits there (`rsl_card_start`). It is tried
     after two such seconds, and stays only where it makes frames a tenth more, each on the screen no later than before
-    by more than a quarter of a refresh. Two are seen once more before it is kept, as a load may have ended meanwhile,
+    by more than a quarter of a refresh. On a 60 Hz screen a twentieth more frames will do, each up to a refresh later:
+    KDE Plasma on an M1 with Asahi came to 41 to 55 frames a second in the menus with two, and to 60 with three, their
+    pictures about 12 ms later. One that was turned down there gets its next try after five seconds, then ten, up to
+    forty. Two are seen once more before it is kept, as a load may have ended meanwhile,
     and now and then after that, first two seconds later, as the load may still have been ending. One that was turned
     down gets its next try ten seconds later where the scene has become slower, and twice as long after that each time.
     The log says when three are on their way.

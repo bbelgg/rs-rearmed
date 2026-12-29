@@ -2266,6 +2266,27 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     processor. Without such numbers 195,000 comparisons of the sound's test, 10 seeds, had none different. Nobody can
     hear the difference: it is below 10^-37.
   - Not tried: a screen, a guitar, the mods of other projects.
+- **2026-12-29, both games on an M1 with Asahi, and Vulkan's slow menus there** (not released): Mesa 26.3.2, KDE Plasma
+  on Wayland at 60 Hz, cross-built from this branch.
+  - **Played**, silent and with the keys from a script: menus and a song in both games, with OpenGL and with Vulkan,
+    with rearmed-mods. Unseen, the Mac game reached or passed 60 frames a second at 1280x720 and Learn & Play 58 to 60.
+    Learn & Play played the song again with its native parts compared with the game's own, the nine new ones in: 33
+    million calls of the scene's, 11 million of the allocator's, 8 million of the searches', none different.
+  - **On the MacBook's own screen Vulkan came to 41 to 55 frames a second in the Mac game's menus, OpenGL to 57 to 60.**
+    The drawing wasn't the cause: unseen, Vulkan was the quicker of the two. The game's part was 8 to 10 ms, and many a
+    frame was on the screen after three refreshes, not two. A third frame under way brought up to 60 when it was tried.
+    `rsl_third_frame` turned it down each time, as each was 4 to 12 ms later, for a quarter of a refresh allowed.
+  - **Now** that rule takes a twentieth more frames, each up to a refresh later, on a screen of less than 80 Hz. The same
+    menus have 56 to 60 with Vulkan, averaged over ten seconds, each picture about 46 ms after its beginning, for 34.
+    Learn & Play has 50 to 53 with two there, and 55 to 60 with three, in its song too. The Mac game's song had 60
+    with the rule out of play: the window had no vertical sync from the song's load on. How late OpenGL's
+    pictures are there wasn't measured.
+  - **A look at two frames that fell into a load** had then turned the third down for half a minute, at 45 frames a
+    second. The next try on such a screen comes after five seconds now, then ten, twenty and forty. Two runs of the
+    menus with that, 90 seconds each, had no such stretch.
+  - The test has both desktops (`vk_picture_test third`), and its rows no longer depend on one another's random numbers.
+  - A virtual screen of KWin's on the same MacBook didn't show it: 60 frames a second with two under way.
+  - Not tried: a guitar with it, other desktops at 60 Hz.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

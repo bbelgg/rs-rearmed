@@ -359,7 +359,7 @@ int rc_file_stat(const char *path, struct stat *st) {
 }
 
 // --- FILE ---------------------------------------------------------------------------------------------------------
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 // glibc has fopencookie where macOS has funopen: the same stream over the same three functions (the Linux build
 // compiles this file for the Mac game's mods, linux/src/direct.c).
 static ssize_t c_read(void *cookie, char *buf, size_t n) { return rc_file_read((int)(intptr_t)cookie, buf, n); }
@@ -405,7 +405,12 @@ FILE *rc_file_fopen(const char *path, const char *mode) {
     errno = EMFILE;
     return 0;
   }
+#ifdef __ANDROID__
+  // (bionic keeps FILE to itself: its first fields, which its own <stdio.h> had in the open until API 24)
+  ((struct { unsigned char *p; int r, w, flags, file; } *)f)->file = fd;
+#else
   f->_file = (short)fd;  // fileno: the game asks fstat for the size of some files it opened with fopen
+#endif
   // A file's buffer, not the placeholder's: stdio sizes a stream's buffer by its descriptor (/dev/null: 64 KB) and
   // fills it anew after every fseek of a funopen stream, so a seek and a short read cost the provider 64 KB.
   setvbuf(f, 0, _IOFBF, 4096);

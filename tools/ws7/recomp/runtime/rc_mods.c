@@ -4,7 +4,8 @@
 // RS_MODS_OFF names (NAME,NAME: the file's name, with its suffix or without) isn't loaded, and one that needs a newer
 // RS Re-ARMed (rc_mod.h: RC_MOD_NEEDS) is refused with a line that says so. One that is known to be too old for this
 // RS Re-ARMed (rc_mods_known.inc) is left out before any of it runs, and the player is told (app/rc_mods_tell.h; on
-// Linux by the start, linux/install/rs_mods.py). On Linux (linux/src/main.c) a mod is a .so.
+// Linux by the start, linux/install/rs_mods.py). On Linux (linux/src/main.c) a mod is a .so,
+// and on Android (android/README.md) one made with the NDK.
 #include <ctype.h>
 #include <dirent.h>
 #include <dlfcn.h>

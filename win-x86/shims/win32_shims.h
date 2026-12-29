@@ -111,6 +111,8 @@ uint32_t w32_heap_alloc(uint32_t size);          // zeros
 uint32_t w32_heap_realloc(uint32_t p, uint32_t size, int in_place, int zero);
 int w32_heap_free(uint32_t p);       // 0 when p is no block of the heap
 uint32_t w32_heap_size(uint32_t p);  // as asked for; 0xffffffff when p is no block of the heap
+// of the word before a block, for a crash's report: in use, given back, or "" (none of the heap's)
+const char *w32_heap_said(uint32_t tag);
 uint64_t w32_heap_taken(void);       // the bytes of the arena it has taken
 // the one before it (win32_heap_old.c), which the functions above hand everything to with LP_HEAP=old
 uint32_t w32_heap_old_alloc(uint32_t size);

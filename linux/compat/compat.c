@@ -25,6 +25,15 @@
 #define FICLONE _IOW(0x94, 9, int)
 #endif
 
+#if defined(__ANDROID__) && __ANDROID_API__ < 34
+// bionic has it from Android 14: by hand below, as from a kernel without it
+static ssize_t copy_file_range(int in, off64_t *in_at, int out, off64_t *out_at, size_t n, unsigned flags) {
+  (void)in, (void)in_at, (void)out, (void)out_at, (void)n, (void)flags;
+  errno = ENOSYS;
+  return -1;
+}
+#endif
+
 static int copy_one(const char *from, const char *to, const struct stat *st) {
   int in = open(from, O_RDONLY | O_CLOEXEC);
   if (in < 0) return -1;
@@ -216,9 +225,21 @@ static int beside(const char *file, char *out, size_t n) {
   return snprintf(out, n, "%.*s/%s", dir, slash ? info.dli_fname : ".", file) < (int)n;
 }
 
+#ifdef __ANDROID__
+// The game's library is in the app's storage and the others in the app's own folder (android/app/rs_android_nogame.c),
+// where Android's linker finds them by their names: a library that isn't beside this one is asked for by its name.
+static void *open_ours(const char *path, int flags) {
+  void *lib = dlopen(path, flags);
+  return lib ? lib : dlopen(strrchr(path, '/') + 1, flags);
+}
+#else
+#define open_ours dlopen
+#endif
+
 void *rs_compat_dlopen(const char *path, int flags) {
   char ours[PATH_MAX];
-  if (path && strstr(path, "/OpenGL.framework/") && beside("libRSSystemGL.so", ours, sizeof ours)) return dlopen(ours, flags);
+  if (path && strstr(path, "/OpenGL.framework/") && beside("libRSSystemGL.so", ours, sizeof ours))
+    return open_ours(ours, flags);
   return dlopen(path, flags);
 }
 
@@ -226,7 +247,7 @@ void *rs_compat_dlsym(void *handle, const char *name) {
   void *p = dlsym(handle, name);
   if (p || handle != RTLD_DEFAULT) return p;
   char ours[PATH_MAX];
-  void *gl = beside("libRSOpenGL.so", ours, sizeof ours) ? dlopen(ours, RTLD_NOW | RTLD_NOLOAD) : NULL;
+  void *gl = beside("libRSOpenGL.so", ours, sizeof ours) ? open_ours(ours, RTLD_NOW | RTLD_NOLOAD) : NULL;
   return gl ? dlsym(gl, name) : NULL;
 }
 

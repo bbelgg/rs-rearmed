@@ -26,6 +26,10 @@ typedef struct {
 // The entries are gathered by the linker: a section whose name is a C identifier gets __start_ and __stop_ symbols.
 #define DW_FUNCTION(symbol, fn) \
   static dw_entry dw_function_##fn __attribute__((used, section("dw_set_functions"), aligned(8))) = {symbol, (void *)(fn)}
+// DW_FUNCTION for a function that Android's build alone has. A name of its own, as the thunks' generator reads the
+// registrations from the sources' text (tools/ws7/recomp/thunks/gen_thunks.py) and wants a prototype for each: one
+// inside an #ifdef __ANDROID__ has none in a Linux build, whose thunks take the C library's.
+#define DW_ANDROID_FUNCTION(symbol, fn) DW_FUNCTION(symbol, fn)
 #define DW_DATA(symbol, object) \
   static dw_entry dw_data_##object __attribute__((used, section("dw_set_objects"), aligned(8))) = {symbol, (void *)&(object)}
 

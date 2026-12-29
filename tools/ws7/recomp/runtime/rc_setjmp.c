@@ -25,8 +25,8 @@
 // reads. A newer glibc also keeps the Guarded Control Stack pointer there, at word 26, when that stack is
 // on. So on aarch64 Linux the record holds glibc's whole jmp_buf with the value inside it, at a word glibc
 // leaves alone, and the generated code (with Learn & Play's translation key) stays as it is; jmp_check
-// confirms it once in the running process.
-#if defined(__linux__) && defined(__aarch64__)
+// confirms it once in the running process. bionic's is 256 bytes, all below that word, as Darwin's is.
+#if defined(__GLIBC__) && defined(__aarch64__)
 #include <pthread.h>
 #include <stddef.h>
 #define HOST_WORDS ((sizeof(jmp_buf) + 7) / 8)
@@ -49,7 +49,7 @@ struct rc_jmp_table {
   uint64_t next, gen;
 };
 
-#if defined(__linux__) && defined(__aarch64__)
+#if defined(__GLIBC__) && defined(__aarch64__)
 // glibc's _setjmp and _longjmp in this process leave word RC_JMP_VAL as it was.
 static uint64_t jmp_probe[HOST_WORDS + 2];
 static void jmp_check(void) {
@@ -69,7 +69,7 @@ void rc_jmp_table_free(rc_jmp_table *t) { free(t); }
 // 4 r12, 5 r13, 6 r14, 7 r15, 8 rsp. 148 bytes (int[37]) hold 18 words; this uses 9.
 uint64_t *rc_jmp_enter(rc_ctx *c, uint64_t gb) {
   rc_thread *t = rc_thread_self();
-#if defined(__linux__) && defined(__aarch64__)
+#if defined(__GLIBC__) && defined(__aarch64__)
   static pthread_once_t once = PTHREAD_ONCE_INIT;
   pthread_once(&once, jmp_check);
 #endif

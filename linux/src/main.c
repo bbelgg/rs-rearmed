@@ -39,6 +39,10 @@
 #ifdef RSL_HAVE_AUDIO
 #include "rsl_audio.h"
 #endif
+#ifdef __ANDROID__
+#include "mac_android.h"
+#include "rs_android.h"
+#endif
 
 void rs_feed_start(const char *home);  // tools/ws7/recomp/overrides/mods/feed.c
 void rs_mods_rest(void);  // tools/ws7/recomp/overrides/mods/mods_shared.c
@@ -79,7 +83,14 @@ static double now(void) {
   return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
 }
 
+#ifdef __ANDROID__  // SDL's activity loads the app's library and calls this, on a thread of its own
+int SDL_main(int argc, char **argv);
+__attribute__((visibility("default"))) int SDL_main(int argc, char **argv) {
+  extern char **environ;
+  char **envp = environ;
+#else
 int main(int argc, char **argv, char **envp) {
+#endif
   // A line at a time where the output is a file or a pipe (logs/last-run.log, the installer's copy of it to a
   // terminal), as on a terminal: what the game said last before it ended is there.
   setvbuf(stdout, NULL, _IOLBF, 0);
@@ -178,6 +189,11 @@ int main(int argc, char **argv, char **envp) {
            : log_only ? "logs every socket that is not local to the kernel's log, and refuses nothing"
                       : "is on: no socket but a local one (unix, netlink), here and in every program started from here");
   }
+#ifdef __ANDROID__
+  if (rs_android_guarded(!filter)) filter = 0;  // (without it nothing starts there, but a test build in an emulator)
+  if (!bind_only && !init_only && !video && !boot && !run)
+    rs_mac_start(&path, &run);  // (the app's own start: no arguments)
+#endif
   // The renderer's library on OpenGL (its Metal backend is the Mac's), or on Vulkan for a game in a window where that is
   // chosen (renderer.c), and the Cg library's cache of program pairs out of the Mac's ~/Library.
   const char *renderer = run ? rsl_renderer(home) : "gl";
@@ -264,6 +280,10 @@ int main(int argc, char **argv, char **envp) {
     rsl_renderer_ended();
     if (count) rsl_report_calls(stdout);
     fflush(NULL);
+#ifdef __ANDROID__
+    if (!status) rs_android_close();  // (its screen ended first, so that the launcher comes, then the process)
+    rs_android_fail("The game could not start. Its log says why.");
+#endif
     _exit(status);
 #else
     (void)picture, (void)picture_frame, (void)picture_every, (void)width, (void)height, (void)keys;

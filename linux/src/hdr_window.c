@@ -161,6 +161,9 @@ static const char *hdr_env(const char *name) {
 }
 
 int rsl_hdr_asked(void) {
+#ifdef __ANDROID__
+  return RSL_HDR_OFF;  // (a Wayland desktop's; the PC's settings, which may ask for it, go to the phone the first time)
+#endif
   static int level = -1;
   if (level >= 0) return level;
   const char *e = hdr_env("RS_HDR"), *colours = hdr_env("RS_METAL_COLORS");

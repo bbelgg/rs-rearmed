@@ -574,7 +574,7 @@ public:
     streamoff _M_off;
     S _M_state;
 };
-typedef fpos<__mbstate_t> streampos;
+typedef fpos<mbstate_t> streampos;
 
 // The game imports only locale() and ~locale(): it never copies or queries one. The impl is a fixed
 // non-null token ("C" locale), never dereferenced here.
@@ -644,7 +644,7 @@ template <typename C, typename Tr = char_traits<C> > class basic_streambuf {
 public:
     typedef int int_type;
     typedef streamoff off_type;
-    typedef fpos<__mbstate_t> pos_type;
+    typedef fpos<mbstate_t> pos_type;
     static int_type eof() { return -1; }
 
     virtual ~basic_streambuf() {}

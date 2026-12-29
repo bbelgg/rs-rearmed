@@ -116,6 +116,10 @@ static int colours_vivid(void) {
 // -1 for another value.
 static int choice_of(const option *o, const char *v) {
   if (!v || !*v) return is_hdr(o) && colours_vivid() ? 1 : o->dflt;
+#ifdef __ANDROID__
+  if (o->env && !strcmp(o->env, "RS_HUD")) return strcmp(v, "0") != 0;  // (1, the frame rate alone, is on too)
+  if (!strcmp(o->id, "rsFrameRate") && !strcmp(v, "60")) return o->dflt;
+#endif
   if (is_hdr(o) && (!strcmp(v, "off") || !strcmp(v, "0"))) return o->dflt;
   if (is_toggle(o)) return !strchr("0nNfF", v[0]);
   for (int i = 0; i < o->n; i++)
@@ -251,6 +255,15 @@ static int session_set(const option *o) {
   return strcmp(v, line) != 0;
 }
 
+#ifdef __ANDROID__
+// The app changed a switch itself (the key bar's MORE): the row says so too
+void rs_menu_switched(const char *env, const char *value) {
+  for (size_t i = 0; i < NOPTS; i++)
+    if (rs_menu_opts[i].env && !strcmp(rs_menu_opts[i].env, env))
+      rs_menu_opts[i].now = choice_of(&rs_menu_opts[i], value);
+}
+#endif
+
 // The Mac's menu_options.c sets it to the shell's rsp_live_switch; Learn & Play has none.
 int (*rs_menu_live_switch)(const char *name, const char *value);
 
@@ -284,6 +297,18 @@ void rs_menu_opts_init(int lp) {
     int value = LINUX_LIST && o->env && rs_menu_switch_default ? rs_menu_switch_default(o->env) : 0;
     snprintf(path, sizeof path, "%d", value);
     if (value > 0 && choice_of(o, path) >= 0) o->dflt = choice_of(o, path);
+#ifdef __ANDROID__  // the app's own stats (android/app/rs_android_hud.c), on for now, at once; 16:9 unless asked for
+                    // (rs_android_app.c)
+    if (!strcmp(o->id, "rsPerformanceOverlay")) o->env = "RS_HUD", o->value[1] = "", o->dflt = 1;
+    if (!strcmp(o->id, "rsAnyWindowShape")) o->dflt = 0;
+    // a rate is asked of the phone's screen, and with none asked for it is 60 (android/app/rs_android_pace.c), not the
+    // screen's own
+    if (!strcmp(o->id, "rsFrameRate")) {
+      static const char *const value[] = {"30", "", "90", "120"}, *const text[] = {"30", "60", "90", "120"};
+      for (int k = 0; k < 4; k++) o->value[k] = value[k], o->text[k] = text[k];
+      o->dflt = 1;
+    }
+#endif
     o->session = session_set(o);
     o->now = choice_now(o);
     if (o->session && rs_menu_opt_here(o))
@@ -297,6 +322,9 @@ int rs_menu_choice(const option *o) { return o->now >= 0 ? o->now : o->dflt; }
 // Whether the game starts next at a fixed frame rate: the Frame Rate slider's choice, or for a rate it has no notch for
 // (90 or 144, which the installer allows) RS_FPS as the shell reads it (rsp_fps_value: a whole number from 1 to 1000).
 static int fixed_rate(const option *fps) {
+#ifdef __ANDROID__
+  return (void)fps, 0;  // (the frames wait for the phone's screen at any rate it has)
+#endif
   if (fps->now >= 0) return fps->now != fps->dflt;
   const char *v = getenv(fps->env);
   if (!v) return 0;
@@ -320,6 +348,9 @@ static int upscaled(const option *scale) {
 const char RS_MENU_SESSION[] = "SET FOR THIS SESSION";
 const char *rs_menu_locked(const option *o) {
   if (o->page) return rs_settings_count() ? NULL : "NO MOD HAS ANY";
+#ifdef __ANDROID__  // (Mesa's and a Wayland desktop's: the list is the PC's, in its copy of the game files)
+  if (is_hdr(o) || !strcmp(o->id, "rsMultithreadedGL")) return "NOT ON A PHONE";
+#endif
   const option *renderer = rs_menu_opt_of_id("rsRenderer"), *fps = rs_menu_opt_of_id("rsFrameRate");
   const option *retina = rs_menu_opt_of_id("rsFullRetina"), *scale = rs_menu_opt_of_id("rsRenderScale");
   int r = renderer ? rs_menu_choice(renderer) : LINUX_LIST ? OPENGL - 1 : METAL - 1;

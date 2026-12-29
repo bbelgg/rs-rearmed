@@ -9,10 +9,12 @@
 #define _GNU_SOURCE
 #endif
 #include "lp_host.h"
+#include "win32_shims.h"
 
 #include <SDL3/SDL.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,11 +24,21 @@
 #include <unistd.h>
 
 #include "rc_hook.h"
+#ifdef __ANDROID__
+#include "rs_android.h"
+#endif
 
 void rs_netguard_start(const char *default_log);  // netguard_linux.c
 int rs_netguard_filter(void);
 
 void lp_host_exe_dir(char *dir, size_t n) {
+#ifdef __ANDROID__
+  // the program is a library of the app's (its process is Android's own, app_process64): the image and the DLLs are in
+  // the home's image folder, where an installed Learn & Play's program is on Linux
+  char home[PATH_MAX - 8];
+  lp_host_home(home, sizeof home);
+  snprintf(dir, n, "%s/image", home);
+#else
   char exe[PATH_MAX];
   ssize_t len = readlink("/proc/self/exe", exe, sizeof exe - 1);
   if (len <= 0) {
@@ -37,6 +49,7 @@ void lp_host_exe_dir(char *dir, size_t n) {
   char *slash = strrchr(exe, '/');
   if (slash) *slash = 0;
   snprintf(dir, n, "%s", exe);
+#endif
 }
 
 int lp_host_warm_shaders(void) {
@@ -87,6 +100,9 @@ int lp_host_guard(const char *home) {
                    "covered, and no mod is loaded"
           : log_only ? "logs every socket that is not local to the kernel's log, and refuses nothing"
                      : "is on: no socket but a local one (unix, netlink), here and in every program started from here");
+#ifdef __ANDROID__
+  if (rs_android_guarded(!filter)) return 0;  // (without it nothing starts there, but a test build in an emulator)
+#endif
   return filter ? -1 : 0;
 }
 
@@ -165,6 +181,34 @@ void lp_host_loginusers(char *path, size_t n) {
   snprintf(path, n, "%s/config/loginusers.vdf", root);
 }
 
+// The processor's registers, and for each that is an address in the guest's window the four words there and what the
+// heap says of the block it begins: a call through an object that is gone shows what took its place. A pipe says
+// whether the memory can be read (a write from memory that can't be read fails, and faults nothing).
+static void fault_regs(const uint64_t *r, int count, const uint8_t *mem) {
+  char m[200];
+  int n = snprintf(m, sizeof m, "lp: registers:"), fd[2];
+  for (int k = 0; k < count; k++) {
+    if (n > 170) {
+      if (write(2, m, (size_t)n) < 0) return;
+      n = 0;
+    }
+    n += snprintf(m + n, sizeof m - (size_t)n, " %llx", (unsigned long long)r[k]);
+  }
+  m[n++] = '\n';
+  if (write(2, m, (size_t)n) < 0 || !mem || pipe2(fd, O_CLOEXEC | O_NONBLOCK)) return;
+  for (int k = 0; k < count; k++) {
+    uint64_t at = r[k] - (uint64_t)(uintptr_t)mem;  // an address of the window itself, or a guest address
+    uint32_t g = (uint32_t)(at < 1ull << 32 ? at : r[k]), w[4], tag;
+    if ((at >= 1ull << 32 && r[k] >= 1ull << 32) || g < 0x10010 || g > 0xffffffe0u || g & 3) continue;
+    if (write(fd[1], mem + g, 16) != 16 || read(fd[0], w, 16) != 16) continue;
+    const char *is = "";
+    if (write(fd[1], mem + g - 4, 4) == 4 && read(fd[0], &tag, 4) == 4) is = w32_heap_said(tag);
+    n = snprintf(m, sizeof m, "lp: register %d: 0x%x: %08x %08x %08x %08x%s\n", k, g, w[0], w[1], w[2], w[3], is);
+    if (write(2, m, (size_t)n) < 0) break;
+  }
+  close(fd[0]), close(fd[1]);
+}
+
 void lp_host_fault(int sig, siginfo_t *si, void *uc, const uint8_t *mem) {
   const uint8_t *a = si->si_addr;
   char m[200];
@@ -218,4 +262,10 @@ void lp_host_fault(int sig, siginfo_t *si, void *uc, const uint8_t *mem) {
 #undef OFF
   if (write(2, "\n", 1) < 0) return;
   rc_mods_in_stack(pcs, npcs);
+#if defined(__aarch64__)
+  fault_regs((const uint64_t *)u->uc_mcontext.regs, 31, mem);
+#else
+  // (r8 to r15, rdi, rsi, rbp, rbx, rdx, rax, rcx, rsp)
+  fault_regs((const uint64_t *)u->uc_mcontext.gregs, REG_RIP, mem);
+#endif
 }

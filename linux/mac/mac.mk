@@ -100,7 +100,7 @@ $(OUT)/native/game_%.o: $(GAME)/src/%.c $(GAME)/src/efd_internal.h $(GAME)/inclu
 	$(CC) $(NATIVE_CFLAGS) -O2 -ffp-contract=off -c -o $@ $<
 $(OUT)/native/game_%.o: $(GAME)/src/%.cpp $(GAME)/src/efd_internal.h $(GAME)/include/rs_efd.h $(GAME)/include/rs_game.h $(GAME)/include/rs_names.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CXX) -std=c++17 -O2 -g -fPIE -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -Wno-invalid-offsetof \
+	$(CXX) -std=c++17 -O2 -g $(PIE) -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -Wno-invalid-offsetof \
 	    -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(GAME)/include -I../shims/include -c -o $@ $<
 MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/src/video.o $(OUT)/src/renderer.o $(OUT)/native/mods.o \
     $(OUT)/native/native_common.o $(LAYER_OBJ) $(SHELL_OBJ) $(OUT)/native/netguard.o $(OUT)/native/compat.o $(RT64_OBJ) \
@@ -124,7 +124,8 @@ $(OUT)/native/rc_ov.o: $(OVERRIDES)/src/rc_ov.c $(OVERRIDES)/rc_ov.h $(OUT)/targ
 $(MACDIR)/mac-host.o: $(MAC_OBJ)
 	@mkdir -p $(MACDIR)
 	$(LD) -r -o $@ $^
-$(MACDIR)/mac-link.sh: mac/mac-link.sh
+MAC_LINK_SH = $(or $(ANDROID_MAC_LINK),mac/mac-link.sh)
+$(MACDIR)/mac-link.sh: $(MAC_LINK_SH)
 	@mkdir -p $(MACDIR)
 	cp $< $@
 # (zlib-ng, which the `zlib` module is over: linked as the x86-64 program links it, its names the program's own)
@@ -155,7 +156,7 @@ mac: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(MACDIR)/modul
 $(MACO)/nogame.c: $(MACDIR)/mac-host.o mac/test/nogame.py
 	nm -u $< | $(PYTHON) -I mac/test/nogame.py > $@
 $(MACO)/nogame.o: $(MACO)/nogame.c
-	$(CC) -fPIE -c -o $@ $<
+	$(CC) $(PIE) -c -o $@ $<
 $(MACO)/check/rs-rearmed: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(MACO)/nogame.o $(OUT)/libsteam_api.so \
     $(OUT)/libRSBink.so | gl
 	@mkdir -p $(MACO)/check

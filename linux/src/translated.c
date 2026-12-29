@@ -45,6 +45,11 @@
 #error "translated.c is arm64's: on x86-64 the game's code runs as it is (loader.c, patch.c)"
 #endif
 
+#ifdef __ANDROID__
+#include "rs_android.h"
+#define sigdescr_np strsignal  // bionic's, a constant too for the signals reported here
+#endif
+
 void rcapp_on_big_stack(void (*fn)(void *), void *arg);  // tools/ws7/recomp/app/seam_platform.c
 
 // The translation's tables (gen_image.py), with the runtime's defaults where a build has none (rc_hook.c, rc_mid.c)
@@ -296,6 +301,9 @@ static void on_fault(int sig, siginfo_t *si, void *ctx) {
       (unsigned long long)pc, in);
   say_where("in", pc);
   say_who(uc);
+#ifdef __ANDROID__  // (Android's own handler is next: rs_android_on_crash)
+  return;
+#endif
   _exit(4);
 }
 
@@ -312,6 +320,10 @@ static void watch_faults(void) {
   static uint8_t stack[1 << 16];  // its own: a stack that ran out is reported too
   stack_t ss = {.ss_sp = stack, .ss_size = sizeof stack};
   sigaltstack(&ss, NULL);
+#ifdef __ANDROID__
+  rs_android_on_crash(on_fault);
+  return;
+#endif
   struct sigaction sa = {0};
   sa.sa_sigaction = on_fault;
   sa.sa_flags = SA_SIGINFO | SA_ONSTACK;

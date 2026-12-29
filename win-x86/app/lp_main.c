@@ -105,6 +105,10 @@
 #include "win32_native.h"
 #include "win32_shims.h"
 #include "win32_trail.h"
+#ifdef __ANDROID__
+int rs_android_deploy(const char *package);  // android/app/rs_android_deploy.c
+void rs_android_on_crash(void (*report)(int sig, siginfo_t *si, void *uc));  // android/app/rs_android_log.c
+#endif
 #ifdef __linux__
 #include "lp_audio.h"
 #include "lp_host.h"
@@ -300,6 +304,9 @@ static void players_overlay(const char *game) {
 #endif
 }
 
+#ifdef __ANDROID__
+void rs_android_account(void);  // android/app/rs_android_app.c
+#else
 // Without Steam's list of accounts (Steam uninstalled), the account whose saves are in the Steam
 // layer's folder, when there is exactly one: its saves stay this app's saves.
 static void steam_account_default(const char *home_dir) {
@@ -334,6 +341,7 @@ static void steam_account_default(const char *home_dir) {
     setenv("RS_STEAM_ID", p, 1);
   }
 }
+#endif
 
 // The installed app's Metal disk cache, the game's and the warm-up's.
 static void metal_cache_default(void) {
@@ -509,7 +517,12 @@ static int installed_defaults(void) {
       fail_alert("RS Re-ARMed Learn & Play has no copy of the game files. Copy them from a Mac with ios/deploy_lp.sh "
                  "(or into the app's folder in the Finder or the Files app: game/, with game/.rearmed/manifest.json).");
 #endif
-#ifdef __linux__  // (the Linux edition's setup: rs_install.py, linux/install/rs_lp.py)
+#ifdef __ANDROID__  // (android/deploy.py)
+    if (access(m, F_OK) != 0)
+      fail_alert(access(meta, F_OK) == 0
+                     ? "The copy of the game files stopped before its end. Copy them from your PC again."
+                     : "The game files are not on this device yet. Copy them from your PC first.");
+#elif defined(__linux__)  // (the Linux edition's setup: rs_install.py, linux/install/rs_lp.py)
     if (access(m, F_OK) != 0)
       fail_alert(access(meta, F_OK) == 0
                      ? "The copy of the game files is incomplete (a copy or refresh was stopped). Open the RS "
@@ -534,8 +547,15 @@ static int installed_defaults(void) {
   mkdir_p(getenv("RS_STEAM_DATA_DIR"));
   char steam_env[PATH_MAX];  // the Steam facts the copy recorded (lp_settings.h)
   snprintf(steam_env, sizeof steam_env, "%s/.rearmed/steam.env", getenv("LP_GAME_DIR"));
+#ifdef __ANDROID__
+  const char *id = getenv("RS_STEAM_ID");
+  const int by_hand = id && *id;
+  lp_steam_env_apply(steam_env);
+  if (!by_hand) rs_android_account();
+#else
   lp_steam_env_apply(steam_env);
   steam_account_default(getenv("HOME"));
+#endif
 #ifdef __linux__
   // logs/last-run.log is the start's (linux/install/rs_lp.py, as the Mac game's), on a terminal as well: the output
   // is left where it goes, a line at a time where that is the log or the start's copy of it to a terminal
@@ -564,7 +584,9 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
 #ifdef __linux__
   lp_host_fault(sig, si, uc, rc_mem);  // (the pc, the word at the stack pointer, the frame-pointer chain: addr2line)
   w32_input_script_end();
+#ifndef __ANDROID__  // (there Android's own handler is next: rs_android_on_crash)
   signal(sig, SIG_DFL);
+#endif
 #else
   uint8_t *a = si->si_addr;
   char m[160];
@@ -712,6 +734,9 @@ static int warm_shaders(void) {
 // says before it quits.
 #if TARGET_OS_IPHONE
 int lp_main(int argc, char **argv) {
+#elif defined(__ANDROID__)  // SDL's activity loads the app's library and calls this, on a thread of its own
+int SDL_main(int argc, char **argv);
+__attribute__((visibility("default"))) int SDL_main(int argc, char **argv) {
 #else
 int main(int argc, char **argv) {
 #endif
@@ -724,6 +749,10 @@ int main(int argc, char **argv) {
     user_home(home, sizeof home);
     guard_filter = lp_host_guard(home);
   }
+#ifdef __ANDROID__
+  // the owner's PC copies files to the app's folder: this start's whole work (android/deploy.py)
+  if (argc > 2 && !strcmp(argv[1], "--deploy")) _exit(rs_android_deploy(argv[2]) ? 1 : 0);
+#endif
 #else
   char self[PATH_MAX];
   uint32_t sz = sizeof self;
@@ -776,12 +805,16 @@ int main(int argc, char **argv) {
   lp_audio_init(getenv("LP_USER_DIR"), getenv("LP_GAME_DIR"));
 #endif
 
+#ifdef __ANDROID__
+  rs_android_on_crash(on_fault);
+#else
   struct sigaction sa;
   memset(&sa, 0, sizeof sa);
   sa.sa_sigaction = on_fault;
   sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
   sigaction(SIGSEGV, &sa, 0);
   sigaction(SIGBUS, &sa, 0);
+#endif
 
   if (rc32_mem_init()) return 1;
   w32_init();

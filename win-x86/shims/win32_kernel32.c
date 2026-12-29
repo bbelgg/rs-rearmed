@@ -308,6 +308,9 @@ __attribute__((weak)) void w32_input_script_end(void) {}           // the log a 
 // linux/src/renderer.c: the game ends as it should; not in the tests
 __attribute__((weak)) void rsl_renderer_ended(void);
 #endif
+#ifdef __ANDROID__
+void rs_android_close(void);  // android/app: its screen ended first, so that the launcher comes, and then the process
+#endif
 _Noreturn void w32_host_exit(int code) {
   w32_crtfile_flush();
 #ifdef __linux__
@@ -316,6 +319,9 @@ _Noreturn void w32_host_exit(int code) {
   if (rs_gfx_flush_cache) rs_gfx_flush_cache(2.0);
   fflush(0);
   w32_input_script_end();
+#ifdef __ANDROID__
+  rs_android_close();
+#endif
   _exit(code);
 }
 static void k_ExitProcess(rc_ctx *c) {

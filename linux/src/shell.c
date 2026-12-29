@@ -9,6 +9,8 @@
 // Picture group that are not Metal's are here: RS_FULLSCREEN, RS_WINDOW_ANY_SHAPE, RS_FPS, RS_GL_MTENGINE.
 //
 // The window is OpenGL's, or the Vulkan renderer's where that is chosen (main.c) and can be had here (vk_window.c).
+// On Android the window is SDL's activity, the whole screen: the game draws at a size of its own, which is fitted to it
+// (android/mac/mac_android.c), and what the touch screen and the app's life ask is the shared app's (rs_android.h).
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdio.h>
@@ -24,6 +26,12 @@
 #include "rsp_platform.h"
 #include "rsp_scale.h"
 #include "seam.h"
+#ifdef __ANDROID__
+#include "mac_android.h"
+#include "rs_android.h"
+#endif
+
+void *rsl_gl_lib_fn(const char *name);  // upscale.c
 
 // What the shell's C half asks of the Mac's Metal session at the end of a run (rsp_renderer.h): the mark that the
 // session ended well, which the Vulkan renderer has here (renderer.c), and the shader cache's last write. OpenGL has neither.
@@ -124,6 +132,9 @@ enum { MIN_WINDOW_W = 800, MIN_WINDOW_H = 600 };
 // starts with, and in full screen, where the window is the desktop's size, the most the game draws, scaled up to the
 // screen as a render scale is (upscale.c). Its shape is the screen's then. A size below the floor is none.
 static int resolution(int *w, int *h) {
+#ifdef __ANDROID__
+  return 0;  // (the picture's size is the render scale's there; the PC's settings, copied the first time, may have one)
+#endif
   const char *e = getenv("RS_RESOLUTION");
   int rw, rh, n = 0;
   if (!e || sscanf(e, "%dx%d%n", &rw, &rh, &n) != 2 || e[n] || rw < MIN_WINDOW_W || rh < MIN_WINDOW_H) return 0;
@@ -236,8 +247,13 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   if (density > 1.01f)
     fprintf(stderr, "[rs-rearmed] full resolution (RS_METAL_RETINA): the desktop is scaled %.0f%%, the game draws at its "
             "%dx%d pixels\n", density * 100, w, h);
+#ifdef __ANDROID__
+  rs_mac_window(window, SDL_GL_GetCurrentContext(), &w, &h);
+  dw_display_set_modes((const int[1][2]){{w, h}}, 1);
+#else
   if (!window_any_shape()) SDL_SetWindowAspectRatio(window, 16.0f / 9.0f, 16.0f / 9.0f);
   tell_display_modes(window);
+#endif
 
   // The engine behind the hooks, and its `NSOpenGLContext`: the context as the renderer's library knows it.
   rsp_set_hooks(rcapp_seam_hooks());
@@ -267,7 +283,11 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   int scripted = opt->frames > 0 || opt->width > 0, forced = window_mode_forced();
   // RS_METAL_SCALE: the engine renders at that fraction of the window, and upscale.c scales each frame to it (up
   // below 100%, down above it)
+#ifdef __ANDROID__
+  forced = 1;  // (and W x H is the render scale's already)
+#else
   if (rsl_render_scale() != 1.0) rsp_set_render_scale(rsl_render_scale());
+#endif
   set_mode(forced >= 0 ? forced : scripted ? 0 : rsp_is_fullscreen(), w, h);
 
   int done = 0, in_fullscreen = 0, swap = -1, pointer = 1, quick = 0, hidden = 0;
@@ -280,6 +300,13 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     // The window follows the engine's mode, as the Mac shell's timer has it; the size that comes of it is told
     // to the engine when the window has it (the pixel size's event).
     int engine_fullscreen = rsp_is_fullscreen();
+#ifdef __ANDROID__  // (the whole screen, whatever the game's Windowed Mode says; the frames keep to the screen's clock
+                    // or to ours)
+    if (!engine_fullscreen) rsp_set_display_mode(1, w, h);
+    in_fullscreen = engine_fullscreen;
+    fps = rs_android_pace();
+    rs_android_wait_ms();  // (the touch screen's and the keyboard's keys that are due)
+#endif
     if (engine_fullscreen != in_fullscreen) {
       in_fullscreen = engine_fullscreen;
       rsl_hdr_fullscreen(in_fullscreen);
@@ -297,6 +324,9 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     if (fps) rsp_fps_wait(&fps_next, 1000000000ull / (uint64_t)fps);
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+#ifdef __ANDROID__
+      if (rs_android_event(&e)) continue;
+#endif
       switch (e.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -305,6 +335,10 @@ int rsl_shell_run(const rsl_shell_options *opt) {
         case SDL_EVENT_WINDOW_FOCUS_GAINED: rsp_set_focus(1); break;
         case SDL_EVENT_WINDOW_FOCUS_LOST: rsp_set_focus(0); break;
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+#ifdef __ANDROID__
+          rs_mac_resized();
+          break;
+#endif
           w = e.window.data1, h = e.window.data2;
           rsl_vk_size(w, h);
           set_mode(rsp_is_fullscreen(), w, h);
@@ -346,6 +380,12 @@ int rsl_shell_run(const rsl_shell_options *opt) {
           last_input = (double)SDL_GetTicksNS() / 1e9;
           double d = SDL_GetWindowPixelDensity(window);  // (the pointer is in points, the engine's size in pixels)
           if (d <= 0) d = 1;
+#ifdef __ANDROID__  // (the picture is a part of the screen)
+          double x, y;
+          rs_mac_mouse(e.motion.x, e.motion.y, &x, &y);
+          rsp_post_input(RSP_EV_MOUSEMOVE, rsp_mouse_engine_coord(x), rsp_mouse_engine_coord(y));
+          break;
+#endif
           rsp_post_input(RSP_EV_MOUSEMOVE, rsp_mouse_engine_coord(e.motion.x * d),
                          rsp_mouse_engine_coord((double)h - e.motion.y * d));
           break;
@@ -369,6 +409,9 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     if (act < 0) SDL_HideCursor();
     else if (act > 0) SDL_ShowCursor();
     play_script(frame + 1);
+#ifdef __ANDROID__
+    if (rs_mac_frame_begin()) swap = -1;  // (the window's new surface has EGL's own)
+#else
     if (g_vk) {  // the game's picture at the engine's size, as rsp_set_display_mode makes it (rsp_engine.c: to_engine)
       int ew = (int)lround(w * rsl_render_scale()), eh = (int)lround(h * rsl_render_scale());
       rsl_gfx.resize(g_vk, ew > 0 ? ew : 1, eh > 0 ? eh : 1);
@@ -381,6 +424,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
       SDL_GetWindowSizeInPixels(window, &w, &h);
       rsl_supersample_begin(w, h);
     }
+#endif
     if (clear_color && clear) {  // (after supersampling's start: the game's frame is off the window then)
       clear_color(0.0f, 0.0f, 0.0f, 1.0f);
       clear(0x4500);  // the colour, the depth and the stencil
@@ -389,6 +433,9 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     frame++;
     // The render scale's frame to the window's size (upscale.c), before the overlay, so the mods' text stays sharp;
     // then sharpened (RS_METAL_SHARPEN), after any scaling
+#ifdef __ANDROID__
+    rs_mac_frame_end(done);
+#else
     if (!done && g_vk) {
       rsl_gfx.scene_end(g_vk, w, h);
     } else if (!done && !hdr) {
@@ -398,6 +445,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
       else if (rsl_render_scale() > 1.0) rsl_supersample_end(w, h);
       rsl_sharpen_run(w, h);
     }
+#endif
     // The mods' drawing over the frame (shims/include/rs_overlay.h, the Mac shell's own rsp_overlay.c), before it
     // is shown or saved.
     if (!done && !hdr && overlay && rsp_overlay_active()) {
@@ -426,8 +474,20 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     if (g_vk) {
       paced = rsl_vk_wait(g_vk, (uint64_t)(1e9 / refresh));  // the wait for the screen, and then the next frame begins
     } else {
+#ifdef RS_GLES
+      static void (*mark)(void);  // (a recording's frames: gl/glrec.c)
+      static int marks;
+      if (!marks++) mark = (void (*)(void))rsl_gl_lib_fn("rs_system_gl_frame");
+      if (mark) mark();
+#endif
+#ifdef __ANDROID__
+      rsl_before_swap(swap == 1);
+      rs_android_swap(window);
+      rsl_after_swap(swap == 1);
+#else
       rsl_hdr_before_swap();
       rsl_show_frame(window, swap == 1, (uint64_t)(1e9 / refresh));  // the swap, and the wait for the screen after it
+#endif
     }
     // One frame a refresh. Where the swap does not wait for one (no display, a compositor that does not hold
     // it, vertical sync off in the game), the loop keeps to the display's rate itself: the game's clock is the
@@ -435,6 +495,9 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     // driver's, which has pictures ready again after a late one: held here, they would go on beside the refresh
     // and not with it.
     Uint64 now = SDL_GetTicksNS(), period = (Uint64)(1e9 / refresh);
+#ifdef __ANDROID__
+    period = 0;  // (its swap does wait, for a rate that changes without a word to SDL)
+#endif
     quick = now - last < period * 8 / 10 ? quick + 1 : 0;
     if (!fps && !paced && quick > (swap ? 8 : 0)) SDL_DelayPrecise(period - (now - last));
     last = SDL_GetTicksNS();

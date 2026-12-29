@@ -33,7 +33,13 @@ static uint64_t *g_counts;
 static uint32_t g_surveyed[MAX_IMPORTS];  // calls of each unanswered import, in a survey
 
 // The host's libraries that the `same` rows are in, besides the C library.
+#ifdef __ANDROID__
+// (bionic's own; the GNU C++ library the game was linked with is the program's: shims/libstdcxx/gnu)
+static const char *const k_libs[] = {"libm.so"};
+#define RTLD_DEEPBIND 0  // bionic looks a library's names up in what it was loaded with, the libraries it names
+#else
 static const char *const k_libs[] = {"libm.so.6", "libstdc++.so.6", "libgcc_s.so.1"};
+#endif
 
 // The project's replacement libraries, each built for Linux as a shared library beside this program and answering
 // the imports of one of the Mac game's libraries. One that is not there leaves its imports without an answer.
@@ -65,6 +71,11 @@ static void *shim_symbol(const char *library, const char *symbol) {
     if (strcmp(g_shims[i].library, library)) continue;
     if (!g_shims[i].tried) {
       g_shims[i].tried = 1;
+#ifdef __ANDROID__
+      // the app's libraries, found by name (they may be in the APK, which is no folder)
+      if (!(g_shims[i].handle = dlopen(g_shims[i].file, RTLD_NOW | g_shims[i].flags)))
+        fprintf(stderr, "[rs-rearmed] %s\n", dlerror());
+#else
       char path[PATH_MAX];
       ssize_t n = readlink("/proc/self/exe", path, sizeof path - 1);
       if (n < 0) return NULL;
@@ -74,6 +85,7 @@ static void *shim_symbol(const char *library, const char *symbol) {
       strcpy(slash + 1, g_shims[i].file);
       if (access(path, R_OK) == 0 && !(g_shims[i].handle = dlopen(path, RTLD_NOW | RTLD_LOCAL | g_shims[i].flags)))
         fprintf(stderr, "[rs-rearmed] %s\n", dlerror());
+#endif
     }
     return g_shims[i].handle ? dlsym(g_shims[i].handle, symbol + (symbol[0] == '_')) : NULL;
   }

@@ -161,11 +161,14 @@ int rsl_low_latency(void) {
 }
 
 // A function of libRSSystemGL's (linux/gl/picture_gl.c), the library the renderer's library loaded, beside this
-// program; NULL without it.
+// program; NULL without it, and before it is loaded.
 void *rsl_gl_lib_fn(const char *name) {
   static void *lib;
-  static int tried;
-  if (!tried++) {
+  if (!lib) {
+#ifdef __ANDROID__
+    lib =
+        dlopen("libRSSystemGL.so", RTLD_NOW | RTLD_LOCAL);  // (the app's library folder: the process is Android's own)
+#else
     char exe[4096], path[4200];
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
     if (n > 0) {
@@ -173,8 +176,9 @@ void *rsl_gl_lib_fn(const char *name) {
       char *slash = strrchr(exe, '/');
       if (slash) *slash = 0;
       snprintf(path, sizeof path, "%s/libRSSystemGL.so", exe);
-      lib = dlopen(path, RTLD_NOW | RTLD_NOLOAD);  // (only the one already loaded)
+      lib = dlopen(path, RTLD_NOW | RTLD_NOLOAD);  // (only the one already loaded; until it is, asked again)
     }
+#endif
   }
   return lib ? dlsym(lib, name) : NULL;
 }
@@ -338,12 +342,23 @@ void rsl_set_low_latency(int on) {  // (the game's thread, as the frames are)
   fprintf(stderr, "[rs-rearmed] low-latency presentation %s, from the next frame on\n", on ? "on" : "off");
 }
 
+#ifdef __ANDROID__
+int rs_android_waits_now(void);  // android/app/rs_android_pace.c
+void rs_android_hud_chip(int waits);
+// The frame's end, marked before the swap: a mark made after it can lie behind the wait for the next picture's memory,
+// which the screen lets go of at its next refresh, and the processor then waited for that too
+static GLsync g_drawn;
+#endif
 // SDL's swap on Wayland waits for the desktop's frame callback, and only then calls eglSwapBuffers. Until that call Mesa
 // keeps the end of the frame's commands, or all of them, to itself: the GPU would idle through the wait and start the
 // frame at its end, too late for the next refresh. GNOME 48 then showed each frame for two refreshes, and the half idle
 // GPU kept its lowest clock, so it stayed there (30 frames a second at 60 Hz). So the frame is handed over first.
 // Elsewhere the swap itself does that before it waits.
 void rsl_before_swap(int vsync) {
+#ifdef __ANDROID__
+  if (vsync && !g_drawn && rsl_low_latency() && rs_android_waits_now() && rsl_gl_calls("low-latency presentation"))
+    g_drawn = p_glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+#endif
   static int wayland = -1;
   if (wayland < 0) {
     const char *driver = SDL_GetCurrentVideoDriver();
@@ -353,13 +368,26 @@ void rsl_before_swap(int vsync) {
 }
 
 void rsl_after_swap(int vsync) {
+#ifdef __ANDROID__
+  GLsync fence = g_drawn;
+  g_drawn = NULL;
+  if (!fence) return;
+  rs_android_hud_chip(1);
+#else
   if (!vsync || !rsl_low_latency() || !rsl_gl_calls("low-latency presentation")) return;
   GLsync fence = p_glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!fence) return;
+#endif
   p_glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 100000000ull);  // at most 100 ms: a stall never blocks for long
   p_glDeleteSync(fence);
+#ifdef __ANDROID__
+  rs_android_hud_chip(0);
+#endif
 }
 
+#ifdef __ANDROID__
+void rs_android_hud_show(const char *value);  // android/app/rs_android_app.c
+#endif
 // A switch of Adv Display Settings changed as the game runs (rsp_live_switch, direct.c; Learn & Play's options menu):
 // 1 when it takes effect at once. Low-latency presentation and sharpening are here, and the anti-aliasing and texture
 // filtering are libRSSystemGL's (linux/gl/picture_gl.c: rs_system_gl_set_switch); the rest are read as the process
@@ -368,6 +396,9 @@ int rsl_live_switch(const char *name, const char *value) {
   const char *v = value ? value : "";
   int taken;
   if (!name) return 0;
+#ifdef __ANDROID__
+  if (!strcmp(name, "RS_HUD")) return rs_android_hud_show(v), 1;
+#endif
   if (!strcmp(name, "RS_METAL_DRAWABLES")) {
     rsl_set_low_latency(atoi(v) == 2);
     return 1;

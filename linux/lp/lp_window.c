@@ -40,6 +40,11 @@
 #include "rsp_scale.h"
 #include "win32_shims.h"
 
+#ifdef __ANDROID__
+#include "rs_android.h"
+void lp_android_follow_menus(void);  // android/learn-play/lp_android.c
+#endif
+
 #ifndef LP_VERSION
 #define LP_VERSION "dev"
 #endif
@@ -77,6 +82,7 @@ static int offscreen_asked(void) {
 // --- the desktop the game is told ------------------------------------------------------------------------------
 static int g_headless;  // no display (LP_OFFSCREEN=1 went on without one)
 
+#ifndef __ANDROID__
 // The display a mod asked for (rs_window_screen), else the primary one: its desktop size, in the game's pixels.
 static void screen_size_main(void *p) {
   int *wh = p;
@@ -92,12 +98,17 @@ static void screen_size_main(void *p) {
   wh[0] = (int)(m->w * s);
   wh[1] = (int)(m->h * s);
 }
+#endif
 
 void lp_screen_size(int *w, int *h) {
   static int cw, ch;
   if (!cw) {
     int wh[2] = {1920, 1080};
+#ifdef __ANDROID__
+    rs_android_screen(retina(), rsp_metal_scale(), &wh[0], &wh[1]);
+#else
     if (!g_headless) SDL_RunOnMainThread(screen_size_main, wh, true);
+#endif
     cw = wh[0];
     ch = wh[1];
   }
@@ -248,6 +259,11 @@ static void leave(int status) {
   w32_input_script_end();
   _exit(status);
 }
+#ifdef __ANDROID__
+// (bionic has no on_exit: atexit's last registered runs first too, without the status)
+static void on_android_exit(void) { leave(0); }
+#define on_exit(f, arg) ((void)(f), atexit(on_android_exit))
+#endif
 static void on_library_exit(int status, void *arg) {
   char who[16] = "";
   (void)arg;
@@ -479,6 +495,24 @@ static void unmake_main(void *p) {  // the Vulkan window it can't be drawn in: m
   g_win = NULL;
   g_full = g_native = 0;
 }
+#ifdef __ANDROID__
+// The frames keep to a clock of ours: 1, and the swap doesn't wait for the display. A phone's screen changes its rate
+// by itself: ours for as long as it isn't about the one asked for (RS_FPS, else 60)
+static int own_clock(void) {
+  static int now;
+  int fps = rs_android_pace();
+  if (fps != now) {
+    d3d9_set_fixed_period(fps ? 1000000000ull / (uint64_t)fps : 0);
+    if (fps)
+      fprintf(stderr, "lp: the screen doesn't run at %d Hz: a frame every %.2f ms, vsync off\n", fps, 1000.0 / fps);
+    else fprintf(stderr, "lp: the screen runs at %d Hz: the frames wait for it\n", rs_android_fps());
+    now = fps;
+  }
+  return fps != 0;
+}
+static void fixed_rate(void) {}
+#else
+static int own_clock(void) { return rsp_fps() != 0; }
 
 // RS_FPS: Present keeps the rate (with no window too), and the swap doesn't wait for the display.
 static void fixed_rate(void) {
@@ -488,6 +522,7 @@ static void fixed_rate(void) {
   if (fps && !said) fprintf(stderr, "lp: RS_FPS=%d: a frame every %.2f ms, vsync off\n", fps, 1000.0 / fps);
   said = 1;
 }
+#endif
 
 // The window's context, current on this thread through SDL, so that SDL's record of this thread names the window
 // (SDL_GL_SwapWindow asks for that). For the first device nothing holds it: the main thread let it go. A later device
@@ -588,8 +623,32 @@ void d3d9_platform_presented(rs_gfx_context *ctx) {
   if (atomic_exchange(&g_fast, alone) != alone) pace();
 }
 
+#ifdef __ANDROID__
+// The app in the background: Android takes the window's surface, so the frames wait with the context let go
+static void gate_let_go(void *u) { (void)u, SDL_GL_MakeCurrent(g_win, NULL); }
+static void gate_take(void *u) {
+  (void)u;
+  if (!SDL_GL_MakeCurrent(g_win, g_glctx)) rs_android_lost();
+  void (*fresh)(void) = (void (*)(void))rsl_gl_lib_fn("rs_system_gl_new_surface");
+  if (fresh) fresh();
+}
+#endif
+
+// What the picture leaves clear at the window's left and right: a phone's cut-outs, none elsewhere
+static int clear_side(void) {
+#ifdef __ANDROID__
+  return rs_android_side();
+#else
+  return 0;
+#endif
+}
+
 static void lp_show(void *user, unsigned tex, int w, int h) {
   (void)user;
+  static int interval = -1;
+#ifdef __ANDROID__
+  if (rs_android_gate(gate_let_go, gate_take, NULL)) interval = -1;  // (the window's new surface has EGL's own)
+#endif
   if (atomic_load(&g_display_lost)) return;  // (a swap without its X server can hold the game, which is on its way out)
   // SDL_GL_SwapWindow (rsl_show_frame) swaps only for a thread whose SDL record names the window. A thread that presents
   // for the first time has the context through the hand-over already (CGL over EGL), which SDL doesn't see: SDL's call
@@ -602,7 +661,9 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   if (!rsl_gl_calls("lp")) return;
   int ww = atomic_load(&g_pw), wh = atomic_load(&g_ph), r[4];
   if (ww <= 0 || wh <= 0) ww = w, wh = h;
-  lp_letterbox(w, h, ww, wh, r);
+  const int side = clear_side();
+  lp_letterbox(w, h, ww - 2 * side, wh, r);
+  r[0] += side;
   rsl_gl_saved s;
   rsl_gl_save(&s);  // (framebuffer 0 is the window's here: the driver's own call, not libRSOpenGL's)
   p_glDisable(GL_SCISSOR_TEST);
@@ -622,13 +683,24 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   // overlay that draws in the swap (MangoHud) may draw into whatever is bound, and with the game's back buffer bound
   // it drew off the window (Raspberry Pi OS's MangoHud)
   p_glViewport(0, 0, ww, wh);
-  static int interval = -1;
-  int want = rsp_fps() ? 0 : 1;
+  int want = own_clock() ? 0 : 1;
   if (want != interval) SDL_GL_SetSwapInterval(interval = want);
+#ifdef RS_GLES
+  static void (*mark)(void);  // (a recording's frames: gl/glrec.c)
+  static int marks;
+  if (!marks++) mark = (void (*)(void))rsl_gl_lib_fn("rs_system_gl_frame");
+  if (mark) mark();
+#endif
+#ifdef __ANDROID__
+  rsl_before_swap(interval == 1);
+  rs_android_swap(g_win);
+  rsl_after_swap(interval == 1);
+#else
   rsl_hdr_before_swap();
   // The swap, and then the wait for the screen, still in this Present: the game reads its keys and its song's clock
   // after it, as the Mac game does (frame_wait.c). A window no one can see has Present's own pacing alone.
   rsl_show_frame(g_win, interval == 1 && !atomic_load(&g_hidden), atomic_load(&g_period));
+#endif
   rsl_gl_restore(&s);
   if (rsl_hdr_on()) rsl_hdr_after_show();
   // Pacing is Present's, after the unlock (d3d9_present_wait); here it is only measured: swaps that come faster than
@@ -636,6 +708,9 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   static double last;
   static int quick;
   double t = now_s(), period = (double)atomic_load(&g_period) / 1e9;
+#ifdef __ANDROID__
+  period = 0;  // (Android's swaps do wait, for a rate that changes without a word to SDL)
+#endif
   if (interval == 1 && !atomic_load(&g_fast) && !atomic_load(&g_hidden) && last > 0 && period > 0) {
     quick = t - last < 0.8 * period ? quick + 1 : 0;
     if (quick >= 30) {
@@ -681,11 +756,15 @@ static void key_event(const SDL_KeyboardEvent *k) {
 static void mouse_to_pixels(float x, float y, int32_t *px, int32_t *py, double *k) {
   int vw = 0, vh = 0;
   SDL_GetWindowSize(g_win, &vw, &vh);
-  lp_view_to_pixels(x, y, vw, vh, g_bw, g_bh, px, py, k);
+  const int side = clear_side();
+  lp_view_to_pixels(x - (float)side, y, vw - 2 * side, vh, g_bw, g_bh, px, py, k);
   if (*k <= 0) *k = 1;
 }
 
 static void event(const SDL_Event *e) {
+#ifdef __ANDROID__
+  if (rs_android_event(e)) return;
+#endif
   if (!g_win) {
     if (e->type == SDL_EVENT_QUIT) quit();
     return;
@@ -786,7 +865,14 @@ void lp_window_init(void) {
   SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
   SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");  // (stage 3's launcher names Learn & Play's own)
   rsl_hdr_prefer_wayland();
-  if (SDL_Init(SDL_INIT_VIDEO)) return;
+  if (SDL_Init(SDL_INIT_VIDEO)) {
+#ifdef __ANDROID__
+    rs_android_init();
+    rs_android_ready();  // (the microphone asked for, before the game lists its inputs)
+    lp_android_follow_menus();
+#endif
+    return;
+  }
   if (offscreen_asked()) {
     fprintf(stderr, "lp: no display (%s): LP_OFFSCREEN=1, so on without a window\n", SDL_GetError());
     g_headless = 1;
@@ -803,6 +889,9 @@ void lp_window_loop(void) {
     for (;;) pause();
   for (;;) {
     SDL_Event e;
+#ifdef __ANDROID__
+    rs_android_wait_ms();  // (the touch screen's and the keyboard's keys that are due; every 10 ms, below)
+#endif
     if (atomic_load(&g_display_lost)) {  // (nothing more is asked of a display that isn't there)
       if (!g_quit_at) {
         fprintf(stderr, "lp: the display is gone\n");

@@ -88,8 +88,13 @@ static void after_game_frame(rc_ctx *c, void *user);
 __attribute__((used)) static int (*const g_scene_start)(rs_scene_run_fn) = rs_scene_start;
 
 // The launcher has set the environment by now, so the switches are read here (Learn & Play reads its
-// settings.env in main, and starts from there: lp_mods_init).
+// settings.env in main, and starts from there: lp_mods_init; the Android app too, which loads this as a library:
+// android/mac/mac_android.c).
+#ifdef __ANDROID__
+void rs_mods_init(void) {
+#else
 __attribute__((constructor)) static void mods_init(void) {
+#endif
   rs_mods_start();  // mods_shared.c: the switches, the open-file limit, the fixes both editions share and their points
   if (rc_hook_add_name("frontend_open_file", before_open_file, NULL, NULL))
     rs_mods_logf("no FrontEnd_OpenFile hook point");

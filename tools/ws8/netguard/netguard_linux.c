@@ -20,6 +20,9 @@
 //   RS_NETGUARD=log          log only, allow everything (to see what something tries)
 //   RS_NETGUARD_BT=1         also log each refused call's backtrace
 #define _GNU_SOURCE
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 #include <dlfcn.h>
 #include <errno.h>
 #include <execinfo.h>
@@ -79,6 +82,23 @@ void rs_netguard_start(const char *default_log) {
     logf_("I netguard pid=%d mode=%s", getpid(), g_log_only ? "log-only" : "block");
 }
 
+#if defined(__ANDROID__) && __ANDROID_API__ < 33
+// bionic has backtrace from Android 13: the unwinder's own, as it has it
+#include <unwind.h>
+struct bt { void **at; int n, max; };
+static _Unwind_Reason_Code bt_frame(struct _Unwind_Context *c, void *arg) {
+    struct bt *b = arg;
+    if (b->n == b->max) return _URC_END_OF_STACK;
+    b->at[b->n++] = (void *)_Unwind_GetIP(c);
+    return _URC_NO_REASON;
+}
+static int backtrace(void **at, int max) {
+    struct bt b = {at, 0, max};
+    _Unwind_Backtrace(bt_frame, &b);
+    return b.n;
+}
+#endif
+
 static void log_bt(void) {
     static int on = -1;
     if (on < 0) on = getenv("RS_NETGUARD_BT") && *getenv("RS_NETGUARD_BT") == '1';
@@ -123,6 +143,17 @@ static int g_filter;  // 1 once the filter is on
 // 0 with the filter on, or -1 with a line in the log (the process goes on with the forms below alone)
 int rs_netguard_filter(void) {
 #ifdef NETGUARD_ARCH
+#if defined(__ANDROID__) && defined(__aarch64__)
+    // Android's emulator on an x86-64 PC runs arm64 code by translating it, and hands its system calls to its own
+    // x86-64 kernel: there the filter would find every call another ABI's and refuse them all
+    char abi[PROP_VALUE_MAX] = "";
+    __system_property_get("ro.product.cpu.abi", abi);
+    if (!strncmp(abi, "x86", 3)) {
+      logf_("I netguard filter not set: arm64 code translated on an x86 system (%s), whose kernel sees its own calls",
+            abi);
+      return -1;
+    }
+#endif
     enum { LOCAL = sizeof netguard_local_families / sizeof *netguard_local_families };
     const uint32_t refuse = g_log_only ? SECCOMP_RET_LOG : SECCOMP_RET_ERRNO | EACCES;
     struct sock_filter f[12 + LOCAL];
@@ -257,8 +288,15 @@ ssize_t sendmsg(int fd, const struct msghdr *m, int flags) {
 }
 
 // Linux's several at once: refused whole when any of them goes out of this machine.
-DEFINE_REAL(int, sendmmsg, (int, struct mmsghdr *, unsigned int, int))
-int sendmmsg(int fd, struct mmsghdr *v, unsigned int n, int flags) {
+#ifdef __ANDROID__
+#define MMSG const struct mmsghdr  // (bionic's prototypes: this one's, and getnameinfo's sizes below)
+#define NAME_LEN size_t
+#else
+#define MMSG struct mmsghdr
+#define NAME_LEN socklen_t
+#endif
+DEFINE_REAL(int, sendmmsg, (int, MMSG *, unsigned int, int))
+int sendmmsg(int fd, MMSG *v, unsigned int n, int flags) {
     for (unsigned int i = 0; v && i < n; i++)
         if (v[i].msg_hdr.msg_name &&
             !check_send("sendmmsg", v[i].msg_hdr.msg_name, v[i].msg_hdr.msg_namelen, __builtin_return_address(0)))
@@ -342,9 +380,9 @@ int gethostbyaddr_r(const void *addr, socklen_t alen, int af, struct hostent *re
     return REAL(gethostbyaddr_r)(addr, alen, af, ret, buf, len, result, err);
 }
 
-DEFINE_REAL(int, getnameinfo, (const struct sockaddr *, socklen_t, char *, socklen_t, char *, socklen_t, int))
-int getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host, socklen_t hostlen, char *serv,
-                socklen_t servlen, int flags) {
+DEFINE_REAL(int, getnameinfo, (const struct sockaddr *, socklen_t, char *, NAME_LEN, char *, NAME_LEN, int))
+int getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host, NAME_LEN hostlen, char *serv,
+                NAME_LEN servlen, int flags) {
     char d[256];
     if (host && hostlen && !(flags & NI_NUMERICHOST) && !is_local(sa, salen, d, sizeof d)) {
         logf_("%s getnameinfo %s caller=%p", g_log_only ? "W" : "B", d, __builtin_return_address(0));

@@ -2275,3 +2275,15 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     for the event; the sample has not been run in a game since.
   - Not tried: a real controller, Learn & Play, the settings page by a button, the window losing the focus, Multiplayer,
     Session Mode, the Tone Designer, the Guitarcade.
+- **2026-12-30, what a review found in the low-delay trials, and Learn & Play on a Mac again** (not released).
+  - **The game could stop with nothing playing.** With **Render sound when it is needed** on, the Mac game's engine
+    rendered only for a callback of the output. The game's silent output has none, so its ring stayed empty. After 100 ms
+    without a callback the thread now goes by the engine's own signals (`audio_ask.c`; `test_audio_ask`).
+  - **The guitar dropped out with a smaller block and the output's buffer as it was.** Five blocks of 64 don't hold an
+    output of 256 frames and what two clocks drift apart. A made-up run of ten minutes at 50 parts in a million lost 55
+    blocks. The buffer now follows the block, in both games and every edition, and the queue is trimmed before it is full
+    when it is set larger: none lost at 64, 128 and 256 frames a call (`test_audio_in`).
+  - At 64 and 32 the guitar's input compared the device's smallest buffer with 128. It compares it with the block now
+    (`edits.map`).
+  - Learn & Play's sources for a Mac, an iPhone and an iPad missed two headers and a folder of them, and seven of the
+    Mac's test suites failed on things that only Linux has. Corrected without a Mac here: GitHub's compiles and runs them.

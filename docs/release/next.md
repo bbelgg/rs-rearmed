@@ -125,6 +125,9 @@ empties this file. -->
   again).
 - **Trials for less guitar delay, in both games on the Mac and on Linux**, in **Settings and switches**. Four switches
   take 1 to 2 ms each off the way through the game's sound engine. **Sound engine block** makes the engine work in
-  smaller steps: 128, 64 or 32 frames in place of 256 (Learn & Play: of 128). **Render sound when it is needed** is new on
-  the Mac, and in Learn & Play: it takes off the most there, 8 to 16 ms, and leaves the sound as it is. All are off by
-  default. Choose Off again if the guitar ticks or sounds wrong. The figures were measured on Linux.
+  smaller steps: 128, 64 or 32 frames in place of 256 (Learn & Play: of 128). **Render sound when it is needed** is new
+  on the Mac, and in Learn & Play: it takes off the most there, 8 to 16 ms, and leaves the sound as it is. All are off
+  by default. **Output device buffer** follows the sound engine block when it is empty. Choose Off again if the guitar
+  ticks or sounds wrong. The figures were measured on Linux. On Linux, **Render sound when it is needed** already
+  existed, and in Learn & Play it only waited for the game's own sound. If you had set it to On for both games, Learn &
+  Play now mixes its sound that way too.

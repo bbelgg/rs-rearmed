@@ -108,7 +108,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 |---|---|---|---|
 | **Playing** | | | |
 | Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ | ✅ songs, Session Mode, lessons with video, Guitarcade; ⚠️ Score Attack, Nonstop Play |
-| Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
+| Rocksmith Workshop, tone designer | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
 | Local multiplayer, each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT | ⚠️ two players alone not tried on Linux |
 | Three or four players on one screen (beta, on by default; to turn it off, set **Players** to 2 in Settings and switches) | ⚠️ beta: Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, played in test builds of both games |
 | DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |

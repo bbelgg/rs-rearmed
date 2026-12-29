@@ -11,7 +11,7 @@ The Mac edition is released.
 
 | Area | State |
 |---|---|
-| The game | The whole game, as a native app, offline: songs, Score Attack, DLC and custom songs, Session Mode, lessons with their videos and the Guitarcade. |
+| The game | The whole game, as a native app, offline: songs, Score Attack, DLC and custom songs, Session Mode, lessons with their videos, the Guitarcade and the Tone Designer. |
 | Speed | A song holds 60 fps at under half of one core, about a sixth less CPU than the original under Rosetta. |
 | Rocksmith 1 songs | Songs from the first Rocksmith play, both the disc's and its DLC. A DLC song shows only if your account owns it. |
 | Two players | Each player plays on their own input. |

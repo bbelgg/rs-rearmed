@@ -16,8 +16,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **Checked on**: an M2 MacBook Air, with a 75 Hz external display and its own Retina screen. Some runs were on an M1
   MacBook Air.
 - **Works**: the whole game as a native arm64 app, offline. That is songs, Score Attack, DLC and custom songs,
-  Session Mode, lessons with their videos, and the Guitarcade. Enumerate and EXIT GAME are in the main menu. The
-  built-in fixes work, with no intro screens or Auto Save warning.
+  Session Mode, lessons with their videos, the Guitarcade and the Tone Designer. Enumerate and EXIT GAME are in
+  the main menu. The built-in fixes work, with no intro screens or Auto Save warning.
 - **Performance**: a song holds 60 fps on a 60 Hz display at 42-43% of a core and 1.2 GB, measured on 2026-11-10.
   That is about a sixth less CPU than the original under Rosetta, measured the same day. Later runs on the same Mac
   give 44-46% and 1.3 GB, with no change in the code ([PERFORMANCE.md](PERFORMANCE.md#measured-runs)). On 75 Hz it holds

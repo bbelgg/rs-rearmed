@@ -648,8 +648,25 @@ runs showed. Wait for the `menu:` line, or look at a snapshot, rather than count
       Return on a knob gives it Left and Right until the next Return.
     - Return on CHANGE for the categories (`ToneDesigner_CategoryList`), and Return on one for its gear
       (`ToneDesigner_PedalList`, `ToneDesigner_RackList`).
-    - Esc goes back a screen at a time. From the Tone Designer's own menu it asks SAVE TONE?, where Down and Return is
-      No.
+    - Esc goes back a screen at a time. From the Tone Designer's own menu it asks SAVE TONE? when the tone has changed.
+      Down and Return is No.
+    - To save and assign: Return on SAVE TONE?, type a name, Return, and Return on ASSIGN THIS TONE. On the assignment
+      page (`ToneDesigner_AssignedToneList`), `key 2`, `3` or `4` picks the slot, and Return answers its question. That
+      ends on the main menu, so another Esc opens the quit question.
+    - TONE ASSIGNMENT (Down four times from EDIT TONE, Return) opens the same page, and assigning there ends on the Tone
+      Designer's menu. `key 1` does nothing on the page: AUTO takes no tone.
+    - LOAD TONE (Down once, Return): Return on AUTHENTIC TONE for the songs and then a song's tones
+      (`ToneDesigner_SongToneList`), or Down and Return on CUSTOM TONE for the saved ones
+      (`ToneDesigner_CustomToneList`).
+    - Keys 2, 3 and 4 play the assigned tones and 1 is AUTO, in the menus and in a song. A song shows TONE SWITCH and
+      the tone's name. The game starts on AUTO, and goes to it as a song starts and after it.
+    - The profile's `AuthenticToneSlot` is the tone in use when the game last saved (0 to 2 for keys 2 to 4, 3 for AUTO,
+      4 for the one being edited). `key 2`, then opening and leaving OPTIONS, makes it 0. The game doesn't use it: with 0
+      saved it still starts on AUTO, in both editions (2026-12-29).
+    - The profile has the tone as soon as it is saved. Give the test input a signal first: a tone saved from silence had
+      the volume -36, and one saved with a signal -19.
+    - A first visit shows a WELCOME notice (Return).
+  - The quit question keeps its cursor. After a No it opens on No, so press Up before Return.
   - Keys sent while a screen moves in are lost. The main menu loses them for longer: of seven Downs sent 20 s after it
     came up, on a busy machine, three arrived. So wait, send keys a second apart, and look at a snapshot before a
     Return that depends on the cursor.

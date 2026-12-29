@@ -562,7 +562,7 @@ check-kissfft: $(OUT)/kissfft_test
 check: check-kissfft
 
 # --- the Vulkan renderer (shims/opengl/src/vk), a library beside libRSOpenGL.so, which opens it with RS_GL_BACKEND=vulkan
-# and falls back to OpenGL without it: `make -C linux vulkan`. Being built: no release has it, and `gl` doesn't build it. It
+# and falls back to OpenGL without it: `make -C linux vulkan`. A trial: `gl` doesn't build it. It
 # needs Vulkan's headers, the Vulkan Memory Allocator's (vk_mem_alloc.h) and glslang's libraries (on Fedora vulkan-headers,
 # VulkanMemoryAllocator-devel, glslang-devel); the system's libvulkan is opened as the game runs.
 # The parts of the Metal core with no Objective-C in them are compiled as they are, as C (RSM_INTERNAL_H names the header
@@ -712,8 +712,10 @@ $(VKO)/poor/libvulkan.so.1: $(OGL)/test/vk_poor.c $(OGL)/test/vk_poor_card.c
 	$(CC) -std=gnu11 -O1 -g -Wall -shared -fPIC -fvisibility=hidden -o $@ $^ -ldl
 $(GLDIR)/vk_window_test: $(OGL)/test/vk_window_test.c $(OUT)/libRSOpenGL.so
 	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(shell pkg-config --cflags --libs sdl3) $(GL_TEST_LIBS)
-$(GLDIR)/rsp_overlay_test: $(PLATFORM)/test/rsp_overlay_test.c $(PLATFORM)/src/rsp_overlay.c $(OUT)/libRSOpenGL.so
-	$(CC) $(GL_TEST_FLAGS) -Wno-comment -I$(PLATFORM)/include $(filter %.c,$^) $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+# (-rdynamic: the overlay finds the runtime's count of a mod's time by name)
+$(GLDIR)/rsp_overlay_test: $(PLATFORM)/test/rsp_overlay_test.c $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_overlay_text.c \
+    $(OUT)/shell/overlay_text.o $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) -rdynamic -Wno-comment -I$(PLATFORM)/include $(filter %.c %/overlay_text.o,$^) $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
 # (beside libRSSystemGL.so, where the shell's supersampling looks for it)
 VK_PICTURE_SRC = test/vk_picture_test.c src/vk_window.c src/frame_wait.c src/upscale.c src/picture_grade.c \
     src/gl_pass.c src/sdl_screen.c src/hdr.c src/hdr_window.c \
@@ -1102,8 +1104,8 @@ MAC_GAME ?= 1
 APP_PROGRAMS := $(filter-out rs-rearmed $(if $(filter 1,$(MAC_GAME)),,libsteam_api.so),$(APP_PROGRAMS))
 APP_MAC = $(if $(filter 1,$(MAC_GAME)),mac $(OUT)/libsteam_api.so)
 endif
-# VULKAN=1: with the Vulkan renderer, which no release has yet (what it takes to build is at its target, above). The
-# installer's page offers it where it is there.
+# VULKAN=1: with the Vulkan renderer, as a release's has it (install/container-build.sh; what it takes to build is at its
+# target, above). The installer's page offers it where it is there.
 ifeq ($(VULKAN),1)
 APP_PROGRAMS += libRSVulkan.so cg_corpus_load lp_shaders
 APP_VULKAN = vulkan

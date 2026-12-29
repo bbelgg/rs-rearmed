@@ -569,7 +569,7 @@ int main(int argc, char **argv) {
     def test_on_linux_its_own_switches_are_taken(self):
         self.assertEqual(self.run_built("-D__linux__"), [
             "RS_AUDIO_BACKEND=pipewire", "RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "RS_AUDIO_LAST_MOMENT=1",
-            "RS_NOTE_TIMING=-20", "RS_HDR=glow", "RS_HDR_WHITE=120", "[options] RS_AUDIO_BACKEND=pipewire",
+            "RS_HDR=glow", "RS_HDR_WHITE=120", "RS_NOTE_TIMING=-20", "[options] RS_AUDIO_BACKEND=pipewire",
             "[options] ignored: RS_AUDIO_EXCLUSIVE=yes",  # (a toggle: 0 or 1)
             "[options] RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3",
             "[options] RS_AUDIO_LAST_MOMENT=0 not used: the environment has RS_AUDIO_LAST_MOMENT=1",

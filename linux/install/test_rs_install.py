@@ -960,6 +960,10 @@ class MinQuantum(unittest.TestCase):
         self.assertEqual((frames(RS_AUDIO_FRAMES="8"), frames(RS_AUDIO_FRAMES="9000"), frames(RS_AUDIO_FRAMES="-5")),
                          (32, 512, 256))
         self.assertEqual((frames(RS_AUDIO_FRAMES="0"), frames(RS_AUDIO_FRAMES="x")), (None, None))  # the game's own
+        # the sound engine's smaller block: the buffer goes with it, and may be all of its ring
+        self.assertEqual([frames(RS_WWISE_BLOCK=b) for b in ("", "256", "128", "64", "32")], [256, 256, 128, 64, 32])
+        self.assertEqual([frames(RS_WWISE_BLOCK="64", RS_AUDIO_FRAMES=n) for n in ("128", "512")], [128, 256])
+        self.assertEqual(frames(RS_WWISE_BLOCK="64", RS_AUDIO_FRAMES="512", RS_AUDIO_ONE_CALLBACK="0"), 128)
         self.ini("[Other]\nLatencyBuffer=1\n[Audio]\nLatencyBuffer=99\n")
         self.assertEqual(frames(), 256)
 

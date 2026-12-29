@@ -1022,7 +1022,8 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
 [Mac design](../mac/DESIGN.md#audio) says why.
 
 - **Output.**
-  - The device's I/O buffer is `RS_AUDIO_FRAMES` (default 256), and at most 128 on a device with inputs.
+  - The device's I/O buffer is `RS_AUDIO_FRAMES` (default 256, or a smaller block of the sound engine's), and at most
+    128 on a device with inputs.
   - `GetDevicePeriod` reports 256 frames as the default and 128 as the minimum.
   - The guest thread that feeds the device joins the device's audio workgroup as a real-time thread
     (`RS_AUDIO_RT`).

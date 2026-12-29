@@ -755,10 +755,11 @@ static const w32_slot k_props_vt[] = {
 #define HNS 10000000ull
 
 // The device period the endpoints report: one I/O buffer of the Mac policy (RS_AUDIO_FRAMES,
-// default 256 frames = 5.33 ms at 48 kHz) and half that as the minimum. PortAudio takes the
-// default period as the low latency, so a stream gets a 256-frame buffer like the Mac sink's.
+// default 256 frames = 5.33 ms at 48 kHz, or the smaller block of RS_WWISE_BLOCK) and half that as
+// the minimum. PortAudio takes the default period as the low latency, so a stream gets a 256-frame buffer like the Mac
+// sink's.
 static uint32_t period_frames_default(void) {
-  uint32_t f = rs_audio_frames_wanted(RS_AUDIO_DEFAULT_FRAMES);
+  uint32_t f = rs_audio_frames_wanted(rs_audio_default_frames());
   if (!f) f = RS_AUDIO_DEFAULT_FRAMES;
   if (f < RS_AUDIO_MIN_FRAMES) f = RS_AUDIO_MIN_FRAMES;
   return f;

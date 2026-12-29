@@ -856,12 +856,14 @@ class Start(Base):
         """The Mac game's start's two, given Learn & Play's switches, its ini's folder and the home's mark."""
         self.installed()
         write(self.ini("userdata", "game"), "[Audio]\nLatencyBuffer=1\n")
-        write(os.path.join(self.lp, "options.env"), "RS_AUDIO_MIN_QUANTUM=1\nRS_AUDIO_FRAMES=64\nRS_WIFI_POWER_SAVE_OFF=1\n")
+        write(os.path.join(self.lp, "options.env"), "RS_AUDIO_MIN_QUANTUM=1\nRS_AUDIO_FRAMES=64\nRS_WWISE_BLOCK=64\n"
+              "RS_WIFI_POWER_SAVE_OFF=1\n")
         seen = []
         with mock.patch.object(rs_install, "lower_quantum", lambda game, env, notes: seen.append((game, dict(env)))), \
                 mock.patch.object(rs_install, "wifi_awake", lambda env, notes, mark: seen.append((mark, dict(env)))):
             self.run_()
-        env = {"RS_AUDIO_MIN_QUANTUM": "1", "RS_AUDIO_FRAMES": "64", "RS_WIFI_POWER_SAVE_OFF": "1"}
+        env = {"RS_AUDIO_MIN_QUANTUM": "1", "RS_AUDIO_FRAMES": "64", "RS_WWISE_BLOCK": "64",
+               "RS_AUDIO_ONE_CALLBACK": "", "RS_WIFI_POWER_SAVE_OFF": "1"}
         self.assertEqual(seen, [(os.path.join(self.lp, "userdata", "game"), env),
                                 (os.path.join(self.home, "logs", rs_install.WIFI_MARK), env)])
         self.assertTrue(os.path.isdir(os.path.join(self.home, "logs")))

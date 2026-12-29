@@ -131,6 +131,30 @@ int main(void) {
       if (i > 0) CHECK(*(float *)(void *)out == late.last - 1);  // (the first is faded into)
     }
   }
+  // A smaller block, with an output that takes several at a time, and two devices whose clocks drift apart (50
+  // millionths, ten minutes): the queue has room for no more than one call's blocks, and stays right. An odd slot goes, crossfaded,
+  // as the sooner clock is ahead by one; none is written over, and no block goes without its sound
+  g_lean = 0, block_frames = 64;
+  for (uint32_t frames = 64; frames <= 256; frames *= 2) {
+    static queue drift;
+    double in = 0, step = 64 / 48000.0 * (1 - 50e-6);
+    unsigned over = 0, empty = 0;
+    unsigned long dropped = atomic_load(&g_dropped);
+    rs_audio_out_frames = frames;
+    queue_init(&drift);
+    Q_SIZE(drift.q) = 64 * 4;
+    *state_of(drift.q) = (queue_state){.q = drift.q, .spare = 1};
+    for (int call = 1; call <= (int)(600 * 48000 / frames); call++) {
+      double now = call * (double)frames / 48000;
+      for (; in < now; in += step) over += *Q_FLAG(drift.q, drift.wr) == 1, push(&drift);
+      now_ns = (int64_t)(now * 1e9) + 1000000000000;
+      for (uint32_t k = 0; k < frames / 64; k++) empty += read_slot(&drift) == 0;
+    }
+    dropped = atomic_load(&g_dropped) - dropped;
+    printf("audio_in: blocks of 64, %u frames a call: %u written over, %u empty, %lu dropped\n",
+           frames, over, empty, dropped);
+    CHECK(over <= 1 && empty <= 1 && dropped >= 20 && dropped <= 25);
+  }
   puts("audio_in: ok");
   return 0;
 }

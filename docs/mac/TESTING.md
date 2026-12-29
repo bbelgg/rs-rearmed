@@ -165,7 +165,10 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_players_view`: Player 4's guitar gets the camera of their part of the song, and nobody else's does. The glow
     of the strings of players 3 and 4 is made again after a tuner, and at theirs it is in the tuner's half.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
-    needs its spare slot leaves the other's alone.
+    needs its spare slot leaves the other's alone. With blocks of 64 and an input 50 parts in a million fast, ten
+    minutes at 64, 128 and 256 frames a call lose no sound but the trim's.
+  - `test_audio_ask`: the render the output asks for (`overrides/src/audio_ask.c`), and what the engine's thread does
+    with no output: once for each of the engine's own signals, until a callback asks again.
   - It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs, and the sample
     mods.
 - **Edits and mid points**: `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`).

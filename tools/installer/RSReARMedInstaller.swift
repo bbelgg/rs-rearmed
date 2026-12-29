@@ -2573,7 +2573,7 @@ func fullMatch(_ pattern: String) -> ((String) -> Bool) {
     { s in s.range(of: pattern, options: .regularExpression) != nil }
 }
 let optionSpecs: [OptionSpec] = [
-    OptionSpec(key: "RS_AUDIO_FRAMES", title: "Output device buffer", detail: "Frames per callback, at least 32; 0 leaves the device's. Default 256.",
+    OptionSpec(key: "RS_AUDIO_FRAMES", title: "Output device buffer", detail: "Frames per callback, at least 32; 0 leaves the device's. Default 256, or a smaller sound engine block's number.",
                kind: .text(check: intRange(0, 8192), hint: "256"), editions: "both", group: "Audio and guitar input", advanced: false),
     OptionSpec(key: "RS_LATENCY_BUFFER", title: "Latency buffer", detail: "The game's output buffer in steps of 256 frames, 1-16. Empty: the game's saved choice.",
                kind: .text(check: intRange(1, 16), hint: "1-16"), editions: "mac", group: "Audio and guitar input", advanced: false),
@@ -2581,7 +2581,7 @@ let optionSpecs: [OptionSpec] = [
                kind: .toggle(defaultOn: true), editions: "both", group: "Audio and guitar input", advanced: true),
     OptionSpec(key: "RS_AUDIO_INPUT_TRIM", title: "Drop stale guitar input", detail: "Up to 8 ms of old input never reaches the speakers. Off: as the original.",
                kind: .toggle(defaultOn: true), editions: "both", group: "Audio and guitar input", advanced: true),
-    OptionSpec(key: "RS_WWISE_BLOCK", title: "Sound engine block (trial)", detail: "Frames of sound the game's sound engine makes at a time. Smaller: less guitar delay, with Output device buffer at the same number and Lower guitar latency on. 32 may drop out.",
+    OptionSpec(key: "RS_WWISE_BLOCK", title: "Sound engine block (trial)", detail: "Frames of sound the game's sound engine makes at a time. Smaller: less guitar delay, with Lower guitar latency on. Output device buffer follows it if left empty. 32 may drop out.",
                kind: .choice([("256, as the original", ""), ("128", "128"), ("64", "64"), ("32", "32")]),
                lpKind: .choice([("128, as the original", ""), ("64", "64"), ("32", "32")]), editions: "both", group: "Audio and guitar input", advanced: false),
     OptionSpec(key: "RS_AUDIO_INPUT_LEAN", title: "Lower guitar latency", detail: "No spare buffer of guitar input: 2.7 ms less delay, if the interface keeps up. Off: one spare.",

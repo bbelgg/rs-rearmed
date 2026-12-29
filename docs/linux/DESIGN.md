@@ -1178,21 +1178,24 @@ alone are compiled as they are.
   default. It is on with the installer's Steady latency for USB audio, and with PulseAudio, whose backend sets
   `render_when_asked`, as its server can ask for more of the game's buffers at once than the ring holds.
 
-  The callback waits for the render three quarters of its period at most, and doesn't ask while a render is still
-  going. So a slow render (31 ms at a song's start on a Steam Deck) costs the output a period or a few of the game's
-  sound. It doesn't cost the sound server's cycle, with every other stream and the input in it. The ask and the answer
-  go through two counters, and a futex each way. The render stays on the one thread, as Wwise's ring has one writer.
-  This is the Mac's code too (`overrides/src/audio_ask.c`; [Mac design](../mac/DESIGN.md)). `audio_glue.c` has the part
-  that is Linux's: when it is on by default, and where the output's callback comes from.
-  With `RS_AUDIO_LOG=1`, the log has each five seconds' renders and their time, and how many the output went on without
+  The callback waits for the render three quarters of its period at most, and doesn't ask while a render is still going.
+  With no callback for 100 ms, as with the game's silent output, the thread goes by the engine's own signals. So a slow
+  render (31 ms at a song's start on a Steam Deck) costs the output a period or a few of the game's sound. It doesn't
+  cost the sound server's cycle, with every other stream and the input in it. The ask and the answer go through two
+  counters, and a futex each way. The render stays on the one thread, as Wwise's ring has one writer. This is the Mac's
+  code too (`overrides/src/audio_ask.c`; [Mac design](../mac/DESIGN.md)). `audio_glue.c` has the part that is Linux's:
+  when it is on by default, and where the output's callback comes from. With `RS_AUDIO_LOG=1`, the log has each five
+  seconds' renders and their time, and how many the output went on without
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
 - **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=128`, 64 or 32; a trial, off by default). Wwise
   renders 256 frames at a time, 5.3 ms, whatever the output's buffer is. The size is a constant all through its code.
   The edit groups `wwise_block_128`, `_64` and `_32` (`tools/targets/mac-x64/edits.map`) make it that size wherever
   it stands: the ring, the voices, the modulators and envelopes, the look-ahead, the effects. Below 128 the guitar's
-  input gets that size too, where the game asks for 128. `RS_AUDIO_ONE_CALLBACK` is on with it by default, and `RS_AUDIO_FRAMES`
-  says the output's buffer: a block smaller than that saves nothing, as several are then rendered at once. So there is
-  none below 32, the least the output takes. With the output at 64 frames in a made-up PipeWire (`latency_test.py`),
+  input gets that size too, where the game asks for 128. `RS_AUDIO_ONE_CALLBACK` is on with it by default. The
+  output's buffer is the block's size too, unless `RS_AUDIO_FRAMES` says another: a block smaller than the buffer saves
+  nothing, as several are then rendered at once, and the guitar's queue could run over
+  ([Mac design](../mac/DESIGN.md#the-sound-engines-block-and-its-render-when-it-is-needed)). So there is no block below
+  32, the least the output takes. With the output at 64 frames in a made-up PipeWire (`latency_test.py`),
   input to output is 13.0 ms with the game's block, 10.3 with 128 and 7.7 with 64; with 32 for both, 5.7 to 6.3.
 
   The cabinets need more than an edit. Their responses are stored as spectra of 256 frames, and the convolution plugin
@@ -1352,8 +1355,8 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
     once more than 14 blocks wait, which at 32 frames is less than one piece of some inputs. So its limit is kept in
     frames.
   - The note detection reads the same 128 frames as before, from a buffer of its own.
-  - `RS_AUDIO_ONE_CALLBACK` is on with it by default, and `RS_AUDIO_FRAMES` says the output's buffer, both as in the Mac
-    game.
+  - `RS_AUDIO_ONE_CALLBACK` is on with it by default, and the output's buffer is the block's size unless
+    `RS_AUDIO_FRAMES` says another, both as in the Mac game.
 - **Inputs**: each capture stream hangs off its entry's I/O procedure. The entry's channel, the settings' gain and the
   level are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
   backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs

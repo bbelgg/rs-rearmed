@@ -583,9 +583,10 @@ paths it takes on a Mac.
    - It applies to every program playing meanwhile.
    - By hand it is `pw-metadata -n settings 0 clock.min-quantum 128`, which lasts until PipeWire restarts.
 
-The setting in step 1 is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer, in steps of 256
-frames (5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound
-system is `RS_AUDIO_FRAMES`: 256 by default, 128 at `LatencyBuffer=1`. The sound system may use a larger one.
+The setting in step 1 is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer, in steps of 256 frames
+(5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound system
+is `RS_AUDIO_FRAMES`: 256 by default, 128 at `LatencyBuffer=1`, and no more than the sound engine's block when that is a
+smaller one. The sound system may use a larger one.
 
 **Sound** goes through the first of PipeWire, JACK and PulseAudio that is running. With none, it goes straight to the
 sound cards through ALSA. **Sound system** in Settings and switches (`RS_AUDIO_BACKEND=pipewire`, `jack`, `pulse` or
@@ -646,7 +647,8 @@ with them.
   is too slow or too busy for it has crackles or gaps. If you hear any, switch it off, or set a larger **Output device
   buffer**. In Learn & Play the game's own latency buffer (`LatencyBuffer`) makes no difference with it.
 - **Sound engine block** (`RS_WWISE_BLOCK`): the Mac game makes 256 frames of sound at a time as it comes, Learn & Play
-  128. Both can make 64 or 32, on a PC and on arm64. It only helps with the **Output device buffer** at the same number.
+  128. Both can make 64 or 32, on a PC and on arm64. The **Output device buffer** follows it when that is left empty. A
+  larger one takes the gain away.
 
 `RS_MODS_LOG=1` (**Log the built-in fixes**) has a line in `last-run.log` for each number that was changed. How they
 work: [Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine) and [Linux design](../DESIGN.md#audio).
@@ -891,13 +893,13 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_BACKEND=NAME` | the first that is running | The sound system: `pipewire`, `jack`, `pulse` or `alsa` ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_EXCLUSIVE=1` | off, or `ExclusiveMode` in `Rocksmith.ini` | Exclusive mode: the game takes its sound cards through ALSA ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_EXCLUSIVE_OUTPUT=CARD[,DEVICE]` | the interface the guitar is on, else the computer's own card | Where the game plays with ALSA. A card is named by its number, its id (the word in brackets in `/proc/asound/cards`) or a part of its name. DEVICE is one of its outputs (`/proc/asound/pcm`). Without one: device 0, or on a graphics card the HDMI or DisplayPort output a monitor is connected to. The installer's list writes `ID,DEVICE` (`NVidia,3`). `hw:1,3` is taken too. |
-| `RS_AUDIO_FRAMES=N` | 256; 128 at `LatencyBuffer=1` | The buffer asked of the sound system, in frames (32-4096). 0: the game's own ([Audio latency](#audio-latency)). |
+| `RS_AUDIO_FRAMES=N` | 256; 128 at `LatencyBuffer=1`; `RS_WWISE_BLOCK` when smaller | The buffer asked of the sound system, in frames (32-4096). 0: the game's own ([Audio latency](#audio-latency)). |
 | `RS_LATENCY_BUFFER=N` | the game's setting | The game's `LatencyBuffer`, 1-16, which each start then writes ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_RT=0` | on | The game's audio thread is not a real-time thread. |
 | `RS_AUDIO_INPUT_TRIM=0` | on | Stale guitar audio is not dropped. |
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK. Best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway: it is handed to the game as the output asks. In Learn & Play it keeps the game's own buffer of the guitar at one block, with every sound system (not released). |
 | `RS_AUDIO_INPUT_HAND_OVER=0` | on | With PulseAudio, exclusive mode and ALSA: the guitar input is handed to the game as it comes, as with PipeWire and JACK. It is not kept and handed over as the output asks ([DESIGN.md](../DESIGN.md#audio)). |
-| `RS_WWISE_BLOCK=64` | 256; Learn & Play 128 | Sound engine block (trial): 128, 64 or 32 frames made at a time in place of the game's own number, for less guitar delay ([DESIGN.md](../DESIGN.md#audio)). It goes with the same `RS_AUDIO_FRAMES`, and switches `RS_AUDIO_ONE_CALLBACK` on unless that is set. Not released. |
+| `RS_WWISE_BLOCK=64` | 256; Learn & Play 128 | Sound engine block (trial): 128, 64 or 32 frames made at a time in place of the game's own number, for less guitar delay ([DESIGN.md](../DESIGN.md#audio)). `RS_AUDIO_FRAMES` follows it unless that is set, and it switches `RS_AUDIO_ONE_CALLBACK` on unless that is set. Not released. |
 | `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play each piece of the game's sound is mixed as the sound system asks for it, and none is kept ready ([DESIGN.md](../DESIGN.md#audio), [PERFORMANCE.md](PERFORMANCE.md#learn--play-the-same-switches); not released). Not set, its output waits for sound the game hasn't written yet with PulseAudio, ALSA and exclusive mode (the last two not released). `=0` turns both off. |
 | `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | A trial, not released: 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)). In the window, both games: four switches named Guitar delay ([Less guitar delay: trials](#less-guitar-delay-trials)). |
 | `RS_AUDIO_LAST_MOMENT=1` | off | Learn & Play: `RS_AUDIO_ONE_CALLBACK=1` and `RS_AUDIO_INPUT_LEAN=1` together, as the trial's first builds called them. The window writes those two in its place. |

@@ -24,11 +24,11 @@ all: $(OUT)/libwinaudio.a
 
 $(OUT)/%.o: %.c $(HDR) | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(OUT)/rs_audio_host.o: $(coreaudio)/rs_audio_host.c $(coreaudio)/rs_audio_host.h | $(OUT)
+$(OUT)/rs_audio_host.o: $(coreaudio)/rs_audio_host.c $(coreaudio)/rs_audio_host.h $(coreaudio)/rs_audio_block.h | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(OUT)/rs_audio_input.o: $(coreaudio)/rs_audio_input.c $(coreaudio)/rs_audio_input.h $(coreaudio)/rs_audio_host.h | $(OUT)
+$(OUT)/rs_audio_input.o: $(coreaudio)/rs_audio_input.c $(coreaudio)/rs_audio_input.h $(coreaudio)/rs_audio_host.h $(coreaudio)/rs_audio_block.h | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(OUT)/rs_audio_fake.o: $(coreaudio)/rs_audio_fake.c $(coreaudio)/rs_audio_fake.h $(coreaudio)/rs_audio_host.h | $(OUT)
+$(OUT)/rs_audio_fake.o: $(coreaudio)/rs_audio_fake.c $(coreaudio)/rs_audio_fake.h $(coreaudio)/rs_audio_host.h $(coreaudio)/rs_audio_block.h | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(OUT)/win32_guestobj.o: ../win32_guestobj.c ../win32_guestobj.h | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@

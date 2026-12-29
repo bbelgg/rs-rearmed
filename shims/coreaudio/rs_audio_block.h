@@ -23,8 +23,11 @@ static inline uint32_t rs_audio_block_wanted(void) {
   const uint32_t n = v ? (uint32_t)strtoul(v, NULL, 10) : 0;
   return n == 1 ? 128 : n == 128 || n == 64 || n == 32 ? n : 0;
 }
+#endif
 
-#ifdef RS_AUDIO_BLOCK_CONVOLUTION
+// (outside the guard: rs_audio_host.h has the above without this)
+#if defined RS_AUDIO_BLOCK_CONVOLUTION && !defined RS_AUDIO_BLOCK_CONVOLUTION_H
+#define RS_AUDIO_BLOCK_CONVOLUTION_H
 // A convolution's fields, and the game's three functions, which who includes this has
 typedef struct {
   uint32_t block, size;        // B and 2B
@@ -60,6 +63,4 @@ static void rs_conv_block(const rs_conv *v, uint32_t at, float *io, uint32_t giv
   for (uint32_t i = n; i < v->block; i++) rest[i - n] = out[i] * scale + rest[i];
   memset(rest + v->block - n, 0, n * sizeof *rest);
 }
-#endif
-
 #endif

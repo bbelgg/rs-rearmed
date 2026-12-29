@@ -108,7 +108,9 @@ MULTIPLAYER = "Multiplayer"
 # In the Mac installer's order (its optionSpecs), every one of them: the Mac launcher takes them all from the file,
 # and a file brought over from a Mac keeps its lines.
 OPTIONS = (
-    Option("RS_AUDIO_FRAMES", "Output device buffer", "Frames per callback, at least 32; 0 leaves the device's. Default 256.",
+    Option("RS_AUDIO_FRAMES", "Output device buffer",
+           "Frames per callback, at least 32; 0 leaves the device's. Default 256, or a smaller sound engine "
+           "block's number.",
            text(int_range(0, 8192), "256"), AUDIO, False, "yes"),
     Option("RS_LATENCY_BUFFER", "Latency buffer",
            "The game's output buffer in steps of 256 frames, 1-16. Empty: the game's saved choice.",
@@ -118,8 +120,8 @@ OPTIONS = (
     Option("RS_AUDIO_INPUT_TRIM", "Drop stale guitar input",
            "Up to 8 ms of old input never reaches the speakers. Off: as the original.", toggle(True), AUDIO, True, "yes"),
     Option("RS_WWISE_BLOCK", "Sound engine block (trial)",
-           "Frames of sound the game's sound engine makes at a time. Smaller: less guitar delay, with Output device "
-           "buffer at the same number and Lower guitar latency on. 32 may drop out.",
+           "Frames of sound the game's sound engine makes at a time. Smaller: less guitar delay, with Lower guitar "
+           "latency on. Output device buffer follows it if left empty. 32 may drop out.",
            choice(("256, as the original", ""), ("128", "128"), ("64", "64"), ("32", "32")), AUDIO, False, "yes"),
     Option("RS_AUDIO_INPUT_LEAN", "Lower guitar latency",
            "No spare buffer of guitar input: 2.7 ms less delay, if the interface keeps up. Off: one spare.", toggle(False),
@@ -338,7 +340,8 @@ LINUX_DETAIL = {
     "RS_REARMED": "Off: the game's original title logo.",
     "RS_AUDIO_FRAMES": "The size of each block of sound the game sends to the sound system, in frames (48,000 per "
                        "second), from 32 to 4096. Smaller means less delay, with more risk of crackles. Default: 256, "
-                       "or 128 when the game's LatencyBuffer is 1, its usual setting. The sound system may use larger "
+                       "or 128 when the game's LatencyBuffer is 1, its usual setting, and never more than the sound "
+                       "engine block when that is a smaller one. The sound system may use larger "
                        "blocks than asked for.",
     "RS_WINDOW_ANY_SHAPE": "Off: the window keeps the original game's 16:9 shape.",
     "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
@@ -350,9 +353,9 @@ LINUX_DETAIL = {
                            "buffer.",
     "RS_WWISE_BLOCK": "How many frames of sound the game's sound engine makes at a time. The original game makes 256, "
                       "whatever the output device buffer is. With a smaller one the guitar comes out sooner: with an "
-                      "audio interface at 64 frames, about 5 ms sooner with 64. Set the output device buffer to the "
-                      "same number, and turn on Lower guitar latency. Render sound when it is needed goes on with it, "
-                      "unless that is off. 32 is for an interface that runs at 32 frames, and may drop out.",
+                      "audio interface at 64 frames, about 5 ms sooner with 64. Leave the output device buffer "
+                      "empty, and it follows this number, and turn on Lower guitar latency. Render sound when it is "
+                      "needed goes on with it, unless that is off. 32 is for an interface that runs at 32 frames, and may drop out.",
     "RS_AUDIO_ONE_CALLBACK": "The sound engine renders each block of sound when the sound system asks for it, with "
                              "the latest guitar input, instead of one block ahead on its own thread: 2.7 ms less "
                              "delay at 128 frames. Automatic: on with a sound engine block smaller than 256, with "
@@ -394,7 +397,7 @@ LINUX_BRIEF = {
     "RS_AUDIO_INPUT_LEAN": "2.7 ms less guitar delay at 128 frames, on PipeWire or JACK. Off if the guitar crackles.",
     "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
     "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
-    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 too. 256 if it crackles.",
+    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 or empty. 256 if it crackles.",
     "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",
     "RS_AUDIO_GUITAR_START": "Trial: 2 ms less guitar delay, by when the guitar's sound starts. Sounds the same.",
     "RS_AUDIO_GUITAR_LIMITERS": "Trial: 2 ms less guitar delay. A hard pick stroke can start a little louder.",
@@ -534,9 +537,9 @@ LP_DETAIL = {
                            "needs. Off: after a slow moment the guitar can stay up to 37 ms late, until the input "
                            "starts again. If the guitar crackles, switch it off.",
     "RS_WWISE_BLOCK": "How many frames of sound the game's sound engine makes at a time. This game makes 128, half of "
-                      "what the Mac game does. With a smaller one the guitar comes out sooner. Set the output device "
-                      "buffer to the same number, and turn on Lower guitar latency. Render sound when it is needed "
-                      "goes on with it, unless that is off. 32 is for an interface that runs at 32 frames, and may "
+                      "what the Mac game does. With a smaller one the guitar comes out sooner. Leave the output device "
+                      "buffer empty, and it follows this number, and turn on Lower guitar latency. Render sound when "
+                      "it is needed goes on with it, unless that is off. 32 is for an interface that runs at 32 frames, and may "
                       "drop out.",
     "RS_AUDIO_ONE_CALLBACK": "The game keeps finished sound ready for the sound card, about 8 ms of it, and the guitar "
                              "in it is that old when it is heard. On: the sound engine renders each block of sound "
@@ -549,7 +552,7 @@ LP_DETAIL = {
 LP_BRIEF = {
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
     "RS_AUDIO_INPUT_LEAN": "After a slow moment the guitar doesn't stay late. Off if the guitar crackles.",
-    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 too. 128 if it crackles.",
+    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 or empty. 128 if it crackles.",
     "RS_AUDIO_ONE_CALLBACK": "Trial: much less guitar delay, no sound is kept ready. Off if it ticks or drops out.",
     "RS_AUDIO_EXCLUSIVE": "Lower delay; other programs can't use the game's sound cards. Default: the game's own, on.",
     "RS_AUDIO_MIN_QUANTUM": "Only with Exclusive mode off: limits PipeWire's buffers to the game's size while you play.",

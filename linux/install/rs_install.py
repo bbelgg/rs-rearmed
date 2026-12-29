@@ -1008,9 +1008,10 @@ def write_ini(game, env):
 
 def game_frames(game, env):
     """The buffer the game asks of the sound system, in frames, as linux/darwin/dw_audio.c works it out: RS_AUDIO_FRAMES
-    (kept within 32 and 4096), else 256, and at most half the game's ring, 128 frames for each step of LatencyBuffer in
-    the copy's Rocksmith.ini (as write_ini left it). None for RS_AUDIO_FRAMES=0, or another value that is not a number:
-    the game's own, as it sets it."""
+    (kept within 32 and 4096), else 256, or the sound engine's smaller block (RS_WWISE_BLOCK); and at most half the
+    game's ring, a block for each step of LatencyBuffer in the copy's Rocksmith.ini (as write_ini left it), or all of it
+    where a smaller block is rendered as the output asks (RS_AUDIO_ONE_CALLBACK, on by itself then). None for
+    RS_AUDIO_FRAMES=0, or another value that is not a number: the game's own, as it sets it."""
     value = env.get("RS_AUDIO_FRAMES", "")
     try:
         n = int(value) if value else -1
@@ -1018,7 +1019,10 @@ def game_frames(game, env):
         return None
     if n == 0:
         return None
-    frames = 256 if n < 0 else min(max(n, 32), 4096)
+    block = {"1": 128, "128": 128, "64": 64, "32": 32}.get(env.get("RS_WWISE_BLOCK", ""), 256)
+    asked = block < 256 and (env.get("RS_AUDIO_ONE_CALLBACK") or "1")[0] not in "0nNfF"
+    step = block if asked else block // 2
+    frames = block if n < 0 else min(max(n, 32), 4096)
     section = None
     try:
         with open(os.path.join(game, "Rocksmith.ini"), encoding="utf-8", errors="replace") as f:
@@ -1029,7 +1033,7 @@ def game_frames(game, env):
                 elif section == "[Audio]" and line.startswith("LatencyBuffer="):
                     steps = line.partition("=")[2].strip()
                     if re.match(r"([1-9]|1[0-6])$", steps):
-                        frames = min(frames, 128 * int(steps))
+                        frames = min(frames, max(32, step * int(steps)))
                     break
     except OSError:
         pass

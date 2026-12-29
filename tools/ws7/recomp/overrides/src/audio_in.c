@@ -13,7 +13,8 @@
 // audio (up to 8 ms) for the whole session. The trim (RS_AUDIO_INPUT_TRIM=0 turns it off): when a read
 // starts a fresh slot and more slots are filled than one burst needs plus one, the oldest are dropped. A
 // burst needs (output buffer / 256, at least 1) Wwise blocks of 256 frames; with the output buffer
-// unknown or 512 frames and up the limit is 5 slots, and nothing is ever dropped (the original behaviour).
+// unknown or 512 frames and up the limit is 5 slots, and nothing is ever dropped (the original behaviour). With a
+// smaller block (RS_WWISE_BLOCK) the output's buffer is a block's too, unless it is set: a burst reads one slot.
 // When the queue is full the writer goes on over the oldest slots, and the read index no longer says which is the
 // oldest: the write index does, and the trim counts from it. (Counted from the read index, the newest slots went and
 // the stale ones stayed, and with one slot to a block it never came right again: one block in five without its
@@ -189,7 +190,11 @@ static unsigned trim_limit(int spare, unsigned slot_bytes, unsigned out_frames) 
                  burst_slots - 1, waits ? " (none while the queue is lean: its wait takes them)" : "");
   }
   unsigned room = !spare && waits ? 0 : burst_slots - 1;
-  return per_block * blocks + (unsigned)spare + room;
+  unsigned need = per_block * blocks, limit = need + (unsigned)spare + room;
+  // (a smaller block, its output's buffer set to several: a full queue then holds more than a call reads, and runs over
+  // as the clocks drift. The spare gives way)
+  if (AK_REFILL_FRAMES < 256 && limit >= Q_SLOTS && need < Q_SLOTS) limit = Q_SLOTS - 1;
+  return limit;
 }
 
 // Drops all but the newest `limit` of the filled run that starts at the read index (offset 0).

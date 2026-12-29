@@ -43,7 +43,7 @@ enum { SYSTEM = 1, DEVICE_OUT = 0x101, STREAM_OUT = 0x201 };
 enum { SCOPE_GLOBAL = FOURCC('g', 'l', 'o', 'b'), SCOPE_INPUT = FOURCC('i', 'n', 'p', 't'), SCOPE_OUTPUT = FOURCC('o', 'u', 't', 'p') };
 
 static double g_rate = 48000.0;
-static uint32_t g_frames = 256;  // the device's buffer: the Mac's default
+static uint32_t g_frames;  // the device's buffer, once it is set; 0: the Mac's default (rs_audio_default_frames)
 
 // RS_AUDIO_FRAMES, the installer's "Output device buffer": the output's buffer in frames, which then stays whatever
 // the game sets, as the Mac's audio module keeps it. Unset, empty or 0: the game's own (256 unless it sets
@@ -76,7 +76,8 @@ static int edge_trace(void) {
 static uint32_t out_frames(void) {
   const char *e = getenv("RS_AUDIO_FRAMES");
   long n = e && *e ? strtol(e, NULL, 10) : 0;
-  uint32_t frames = n <= 0 ? g_frames : n < 32 ? 32 : n > 4096 ? 4096 : (uint32_t)n;
+  uint32_t frames = n < 32 ? 32 : n > 4096 ? 4096 : (uint32_t)n;
+  if (n <= 0) frames = g_frames ? g_frames : rs_audio_default_frames();
   uint32_t cap = n == 0 && e && *e ? 0 : dw_audio_output_cap ? dw_audio_output_cap() : 0;  // (RS_AUDIO_FRAMES=0: as it is)
   return cap >= 32 && frames > cap ? cap : frames;
 }
@@ -226,14 +227,16 @@ uint32_t rs_audio_frames_wanted(uint32_t dflt) {
   return (uint32_t)n;
 }
 
-// A device's buffer ('fsiz'), as the Mac's policy sets one (rs_audio_host.c): RS_AUDIO_FRAMES (default min(256, CAP)),
+// A device's buffer ('fsiz'), as the Mac's policy sets one (rs_audio_host.c): RS_AUDIO_FRAMES (default min(256, CAP),
+// or a smaller block's frames),
 // kept within CAP, the device's range and 32 frames, and at most 128 on a device that has inputs; what the device
 // then says it has. The output's is the output's own (out_frames); an input's, the buffer its capture is started
 // with.
 uint32_t rs_audio_set_device_buffer(AudioObjectID dev, uint32_t cap, const char *who) {
   if (dev == 0) return 0;
   if (cap > RS_AUDIO_INPUT_FRAMES && rs_audio_has_input(dev)) cap = RS_AUDIO_INPUT_FRAMES;
-  uint32_t want = rs_audio_frames_wanted(RS_AUDIO_DEFAULT_FRAMES < cap ? RS_AUDIO_DEFAULT_FRAMES : cap), n = want;
+  const uint32_t dflt = rs_audio_default_frames();
+  uint32_t want = rs_audio_frames_wanted(dflt < cap ? dflt : cap), n = want;
   char name[128];
   rs_audio_dev_name(dev, name, sizeof name);
   struct { double lo, hi; } r = {0, 0};

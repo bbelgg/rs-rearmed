@@ -823,7 +823,8 @@ def start_game(args, home, lp, execve, run_child):
     except OSError as e:  # (the disk full, say: the game starts with the file as it is)
         notes.append("[audio] the latency buffer was not set in Rocksmith.ini: %s" % e)
         ini = latency_ini(lp, None)
-    switches = {k: setting(k) for k in ("RS_AUDIO_MIN_QUANTUM", "RS_AUDIO_FRAMES", "RS_WIFI_POWER_SAVE_OFF")}
+    switches = {k: setting(k) for k in ("RS_AUDIO_MIN_QUANTUM", "RS_AUDIO_FRAMES", "RS_WWISE_BLOCK",
+                                       "RS_AUDIO_ONE_CALLBACK", "RS_WIFI_POWER_SAVE_OFF")}
     r.lower_quantum(os.path.dirname(ini), switches, notes)
     with contextlib.suppress(OSError):  # (the mark is the home's: the Mac game's start's too)
         os.makedirs(os.path.join(home, "logs"), exist_ok=True)

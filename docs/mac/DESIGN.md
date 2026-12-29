@@ -162,9 +162,9 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 (`tools/ws7/recomp/overrides/src/audio_*.c`) replaces their CoreAudio side:
 
 - **Output.**
-  - The device runs with a 256-frame buffer (`RS_AUDIO_FRAMES`). It is at most half the game's own buffer, so 128 at
-    `LatencyBuffer=1`. It is also 128 on an interface that has inputs too: the guitar input shares its buffer and
-    opens it at 128.
+  - The device runs with a 256-frame buffer (`RS_AUDIO_FRAMES`), or with a smaller block of the sound engine's
+    (`RS_WWISE_BLOCK`). It is at most half the game's own buffer, so 128 at `LatencyBuffer=1`. It is also 128 on an
+    interface that has inputs too: the guitar input shares its buffer and opens it at 128.
   - The game's ring is split, so `LatencyBuffer=1` doesn't crackle (`RS_AUDIO_RING_SPLIT`).
   - The Wwise thread is a real-time thread in the output device's audio workgroup (`RS_AUDIO_RT`).
   - The game opens its sink once and never moves it. So when the default output changes, the override stops the
@@ -1154,7 +1154,12 @@ is. The size is a constant all through its code.
 - With 64 or 32 the game takes the guitar in blocks of that size too, where it asks for 128. `audio_chan.c` hands it
   slots of what it takes (`rs_audio_input_slot`). With slots of 128 the game would read the first half or quarter of
   each and drop the rest.
-- The output's buffer can then be as large as the game's ring, not half of it (`rs_audio_output_cap`), as each block
+- The output's buffer is the block's size too, unless `RS_AUDIO_FRAMES` says another (`rs_audio_default_frames`). A
+  larger one takes several blocks at a time. That gains nothing, and the guitar's queue holds five blocks at most. With
+  an input and an output on two clocks it then ran over again and again, and each time was a dropout. A buffer that is
+  set larger all the same keeps no spare slot in the queue (`trim_limit` in `audio_in.c`), so that the queue is trimmed
+  before it is full.
+- The output's buffer can be as large as the game's ring, not half of it (`rs_audio_output_cap`), as each block
   comes when the output asks for it. On an interface that has inputs too it is at most the guitar's slot.
 
 **`RS_AUDIO_ONE_CALLBACK=1`.** As the game has it, the engine's thread renders what the output's ring has room for, a
@@ -1164,6 +1169,10 @@ with the guitar's sound that has come by then. It is on by itself with a smaller
 - The rule is one code for every edition (`overrides/src/audio_ask.c`). The callback waits three quarters of its period
   at most, and doesn't ask while a render is still going. So a slow render costs the output a dropout and not the
   device's cycle.
+- The game's silent output has no callback to ask. The game goes over to it when the output device goes away, and it
+  frees a place in the ring by the clock and signals the engine's semaphore. So after 100 ms without a callback the
+  thread renders once for each of those signals, until a callback asks again. Without that the ring stayed empty and the
+  game could stop.
 - Here the callback is the one the game gives its audio graph (`AUGraphSetNodeInputCallback`). `audio_out.c` puts its
   own in front (`ask_first`), which asks, waits and calls the game's.
 - The wait is a Mach semaphore each way with a counter beside it (`shims/coreaudio/rs_audio_bell.h`; a futex on Linux).

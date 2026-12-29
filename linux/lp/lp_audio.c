@@ -172,7 +172,7 @@ double lp_audio_notes_early(unsigned refills) {
   if (!refills || refills > 16) refills = 4;  // (what the engine takes for 0)
   const uint32_t small = rs_audio_block_wanted(), block = small ? small : THEIR_PIECE;
   int when_asked = wa_host_asks() || rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", small || dw_audio_render_when_asked());
-  uint32_t ring = refills * block, theirs = rs_audio_frames_wanted(THEIR_PIECE);
+  uint32_t ring = refills * block, theirs = rs_audio_frames_wanted(rs_audio_default_frames());
   const uint32_t most = small && when_asked ? ring : ring / 2;
   if (!theirs) theirs = THEIR_PIECE;
   if (theirs > most) theirs = most;

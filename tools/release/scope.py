@@ -129,7 +129,7 @@ RECOMP = ("hooks", "inner64", "inner32", "hand32", "spill32", "x87", "sse", "dro
 LINUX_BUILD = ("the AppImage's make check, which links both games' programs, on x86-64 Linux (tools/release/linux.sh, "
                "the Release workflow's Linux job, or the Tests workflow's for a push's last commit); by hand, with a "
                "graphics driver, make -C linux check-gl, check-d3d9 and lp-check, and check-vulkan for the Vulkan "
-               "renderer, which no AppImage has yet")
+               "renderer")
 LINUX_RUN = ("an unattended run on x86-64 Linux of each game the change reaches, Learn & Play for win-x86/ and "
              "linux/lp/ (docs/linux/TESTING.md, Unattended runs)")
 # And the arm64 build's and its run's: the arm64 AppImage's make check has no game, so the checks that need one are by
@@ -417,9 +417,9 @@ RULES = {
        for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h", "src/rs_scene.c", "src/rs_scene.h", "src/rs_tex_who.h",
                  "src/rs_hash.h", "src/rsmtl_gfx.h", "tools/gen-gl-api.py", "tools/gen-gl-enums.py",
                  "game-gl-imports.txt", "extra-gl-imports.txt", "test/gfx_offscreen_test.c")},
-    # (the Vulkan renderer, being built and in no release: make -C linux check-vulkan, by hand, which no other build
+    # (the Vulkan renderer: make -C linux check-vulkan, by hand, which no other build
     # stands in for; the header libRSOpenGL includes on Linux; what of the Metal core the renderer compiles too, as C)
-    "shims/opengl/src/vk/": rule(build=[LINUX], suites=["linux"]),
+    "shims/opengl/src/vk/": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
     "shims/opengl/src/vk/rsvk.h": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
     **{"shims/opengl/src/metal/" + f: rule(BOTH, build=ALL, run=BOTH, suites=["ct.opengl", "ct.msl", "lp.d3d9"])
        for f in ("mtl_state.m", "mtl_extras.m", "mtl_texlog.m")},

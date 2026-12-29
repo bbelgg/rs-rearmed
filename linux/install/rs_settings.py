@@ -343,7 +343,7 @@ LINUX_ONLY = (
            "which then builds the game again.",
            toggle(False), STARTUP, True, "yes"),
 )
-# The renderer (being built, not released): the one choice with a file of its own, <home>/renderer, as on the Mac. Both programs
+# The renderer: the one choice with a file of its own, <home>/renderer, as on the Mac. Both programs
 # read it there (linux/src/renderer.c), Learn & Play's in learn-play/, and set it back to OpenGL when two games in a row drawn
 # with Vulkan ended in a crash. In the installer's window, as on the Mac, and on
 # the page too, where this build has the renderer (has_vulkan).

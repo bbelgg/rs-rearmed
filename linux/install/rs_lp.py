@@ -56,7 +56,7 @@ HOST_PART = "lp-host.o"  # the program's part the AppImage carries, which the tr
 MICROSOFTS = "microsoft"  # what LINKED says of Microsoft's C runtime (LP_MSCRT=1); lp_driver.OURS: of ours
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD_DIR put it elsewhere (build_dir)
-VULKAN = "libRSVulkan.so"  # the Vulkan renderer, only in a build that has it (make -C linux appdir VULKAN=1)
+VULKAN = "libRSVulkan.so"  # the Vulkan renderer, only in a build that has it (container-build.sh's, or make -C linux appdir VULKAN=1)
 LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", VULKAN, "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and libRSAudio*.so
 KEEPS = 500 << 20  # what stays after a build, measured with gcc on x86-64: image/ 147 MB, build/ 364 MB
 KEEPS_INSTALLED = 150 << 20  # with the build's files deleted (--delete-build)

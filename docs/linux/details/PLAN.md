@@ -391,13 +391,14 @@ To do before a release, and after it, with no promise of when:
   ([design](../DESIGN.md#installer-and-build)). Both mods' published releases were installed with it on arm64 Ubuntu
   22.04 in a container, with FUSE and without. Still to do: the same on an x86-64 PC, a game run with mods installed
   this way, and one with a mod that is left out as too old.
-- **HDR** (not released): `RS_HDR`, off by default ([how it works](../DESIGN.md#hdr)). Made on 2026-12-24 on the
-  Bazzite PC, which has no HDR screen. What was seen is the window's own values, read back as nits, and KWin's ordinary
-  picture of them.
-  - **Left: to look at it.** What only an HDR screen shows: whether the lift is too much or too little, whether the two
+- **HDR** (not released): `RS_HDR`, off by default ([how it works](../DESIGN.md#hdr)). Made on 2026-12-24 on the Bazzite
+  PC, which has no HDR screen, from the window's own values, read back as nits. Since 2026-12-28 it has been seen on the
+  Arch desktop: KWin, NVIDIA's driver and an HDR projector, both games' picture with OpenGL and with Vulkan.
+  - **Left: to look closer.** What only an HDR screen shows: whether the lift is too much or too little, whether the two
     brightnesses are easy to set, whether a projector's own tone mapping spoils either, and flicker of the lift as lamps
     move.
-  - **NVIDIA's driver** wasn't run. Reports say that it has no Wayland window of 10 bits, and half floats from version
+  - **NVIDIA's driver**: which bits its OpenGL window got wasn't noted. Reports say that it has no Wayland window of 10
+    bits, and half floats from version
     610. Before that the window should have 8 bits.
   - **GNOME, Hyprland and sway** weren't run. Each has a stand-in in `linux/test/test_hdr.py`, made from its source.
   - **What the picture was looked at in**: recordings of the OpenGL calls of Learn & Play (menus, songs, the tuner,
@@ -405,8 +406,8 @@ To do before a release, and after it, with no promise of when:
     at each level, and runs of both games into a song. Not in: Session Mode, the Mac game's Guitarcade and Multiplayer,
     and most venues.
   - Vulkan's window would give NVIDIA 10 bits before 610. It would have to be fed from OpenGL. Only if 8 bits look poor.
-  - The Mac and Learn & Play on a Mac have none of it. The curves are ready for them in `rsp_hdr.h`
-    ([Mac plan](../../mac/details/PLAN.md#next-work)).
+  - The Mac and Learn & Play on a Mac have none of it. The curves are ready for them in `rsp_hdr.h` ([Mac
+    plan](../../mac/details/PLAN.md#next-work)).
 - **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21.
   [The Mac's plan](../../mac/details/PLAN.md#next-work) says what there is.
   - **All of it is the Mac's**: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points,
@@ -509,14 +510,14 @@ To do before a release, and after it, with no promise of when:
   - To do: more room at small periods, measured for the delay it may add where the input follows the output's buffer
     (implicit feedback).
   - Until then, the advice at 32 is Lower guitar latency off.
-- **Graphics card** (`RS_GRAPHICS_CARD`, not released; [how it works](../DESIGN.md#the-graphics-card)). To try on a PC
-  with two cards: each of them with OpenGL and with Vulkan, in both games, with the window on a screen of the same card
-  and of the other. No test PC has two. The Mac and Learn & Play editions don't need it: an Apple Silicon Mac has one.
-- **The Vulkan renderer** (being built, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
-  been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). HDR is in it,
-  measured on a software driver and not yet seen on an HDR screen. Not yet:
-  NVIDIA's own driver, arm64 PCs, Steam's overlay, anti-aliasing of Learn & Play's menus and texts in a frame that draws
-  no 3D stage, and a player's own evening with it.
+- **Graphics card** (`RS_GRAPHICS_CARD`, not released; [how it works](../DESIGN.md#the-graphics-card)). The Arch desktop
+  has two, and draws on its NVIDIA card by this choice, with OpenGL and with Vulkan. Still to try there: its AMD card,
+  and the window on a screen of the other card. The Mac and Learn & Play editions don't need it: an Apple Silicon Mac
+  has one.
+- **The Vulkan renderer** (a trial, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
+  been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). HDR is in it, and
+  has been seen on an HDR projector with NVIDIA's own driver. Not yet: Steam's overlay, anti-aliasing of Learn & Play's
+  menus and texts in a frame that draws no 3D stage, and menus as fast as OpenGL's on an M1 with Asahi.
   - A present that holds the game, on Wayland without `wp_fifo_v1`. Behind a window no one sees, the game stands still
     until the window is seen again, and reads none of its events. It takes `SDL_VIDEODRIVER=wayland`, as SDL goes
     through Xwayland there by itself. And one of these: a driver that doesn't tell when a frame is on the screen, a
@@ -636,7 +637,7 @@ reach.
 - **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
 - **No Objective-C runtime**: the engine's four functions become native.
 - **OpenGL on Mesa, on both CPUs.** Mesa's OpenGL is not going away as Apple's is. A Vulkan renderer is the Metal core
-  written again. It is being built, and both games can be tried on it ([how it
+  written again. Both games can be tried on it ([how it
   works](../DESIGN.md#the-vulkan-renderer), not released). Zink is the way out where a driver lacks the compatibility
   profile.
 - **CoreAudio's device model as the audio seam**, as the iPhone and iPad app has it (`ios/compat`). So the audio policy

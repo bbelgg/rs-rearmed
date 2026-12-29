@@ -42,8 +42,7 @@ RUN if [ "$(uname -m)" = aarch64 ]; then curl -fL --retry 3 -o /tmp/capstone.whl
         && echo "${CAPSTONE_SHA256}  /tmp/capstone.whl" | sha256sum -c - \
         && python3 -m zipfile -e /tmp/capstone.whl "$(python3 -c 'import site; print(site.getsitepackages()[0])')" \
         && rm /tmp/capstone.whl && python3 -c 'import capstone'; fi
-# VULKAN=1 alone (container-build.sh's of that name): what the Vulkan renderer is built with (shims/opengl/src/vk, being
-# built, in no release). Khronos's glslang, linked in; Vulkan's headers, as this system's are too old; and the Vulkan
+# VULKAN=1 (container-build.sh's of that name): what the Vulkan renderer is built with (shims/opengl/src/vk). Khronos's glslang, linked in; Vulkan's headers, as this system's are too old; and the Vulkan
 # Memory Allocator, a header. The system's own libvulkan is opened as the game runs. Fixed releases, checked as SDL is.
 # The two whose code is in the result have their licences beside it (linux/Makefile appdir puts them into the AppImage).
 ARG VULKAN=

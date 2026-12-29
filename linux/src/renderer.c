@@ -1,4 +1,4 @@
-// Which renderer a start of a Linux program draws with (rsl.h): OpenGL, or Vulkan (a trial, being built), which the player
+// Which renderer a start of a Linux program draws with (rsl.h): OpenGL, or Vulkan (a trial), which the player
 // chooses. Strongest first, as on the Mac (shims/platform/include/rsp_renderer.h):
 //
 //   RS_GL_BACKEND=gl|vulkan  the environment: always wins, also over the crash count

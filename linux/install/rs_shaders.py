@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The games' shaders for the Vulkan renderer (being built, not released), from the player's own game files.
+"""The games' shaders for the Vulkan renderer, from the player's own game files.
 
 The renderer makes a pipeline from a pair of shaders before the game draws with it, so that no frame waits for one
 (shims/opengl/src/vk/vk_ready.c). It knows which pairs and states the games use, and needs the shaders themselves. A

@@ -710,9 +710,9 @@ backends. The split matters for Linux:
 The overlay API works on OpenGL. For parity, each extra would be written again on GL: a scaled target and a present
 pass, an anisotropy override, MSAA twins. `MANGOHUD` or `GALLIUM_HUD` can stand in for the overlay with no code.
 
-**Not yet: a Vulkan renderer.** One is being built for both CPUs ([how it works](DESIGN.md#the-vulkan-renderer), not
-released). It is the Metal core again, 10,000 lines or more, with SPIR-V for its shaders, and its tests take the OpenGL
-backend as their reference. OpenGL stays: Mesa hasn't deprecated it as Apple has.
+**A Vulkan renderer** is there for both CPUs, as a trial ([how it works](DESIGN.md#the-vulkan-renderer), not released).
+It is the Metal core again, 10,000 lines or more, with SPIR-V for its shaders, and its tests take the OpenGL backend as
+their reference. OpenGL stays: Mesa hasn't deprecated it as Apple has.
 
 **Risks**:
 

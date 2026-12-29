@@ -138,9 +138,9 @@ More: [Three and four players](details/INSTALL.md#three-and-four-players).
 
 ### HDR
 
-On an HDR screen or projector, stage lamps and other lights can be brighter than white. Text and menus stay as bright
-as before. HDR is off by default. It has been checked by measuring the picture, but no one has seen it on an HDR screen
-yet, so please [report](https://github.com/bbelgg/rs-rearmed/issues) how it looks.
+On an HDR screen or projector, stage lamps and other lights can be brighter than white. Text and menus stay as bright as
+before. HDR is off by default. It has been seen on one HDR projector, with KDE Plasma and an NVIDIA card. Please
+[report](https://github.com/bbelgg/rs-rearmed/issues) how it looks on yours.
 
 1. Turn on HDR in your desktop's display settings. You need a Wayland desktop with colour management, such as KDE
    Plasma, GNOME, Hyprland or sway. There is no HDR on X11.
@@ -352,7 +352,7 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   [the list](PLAN.md#open-issues).
 - **The game copy on another drive** (not released) needs a drive with links, such as ext4, btrfs or NTFS. exFAT and FAT
   don't work.
-- **[HDR](#hdr)** hasn't been seen on an HDR screen yet. It isn't there on X11 or in a Steam Deck's Game Mode. With
+- **[HDR](#hdr)** has been seen on one HDR projector so far. It isn't there on X11 or in a Steam Deck's Game Mode. With
   NVIDIA's driver before version 610 it probably has 8 bits a colour, which is less smooth.
 - **No network, even to this PC.** The game, and any program it or a mod starts, can't open a network connection. So a
   sound server or display reached over the network (`PULSE_SERVER=tcp:…`, `ssh -X`) doesn't work. The usual local ones

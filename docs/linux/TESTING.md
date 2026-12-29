@@ -11,7 +11,7 @@ The usual commands, from the repository's root:
 | build the program and run its tests | `make -C linux all check` | x86-64 Linux |
 | build and test the renderer and Cg | `make -C linux gl check-gl` | x86-64 Linux |
 | build and test Learn & Play's D3D9 layer (new in 1.24.0) | `make -C linux check-d3d9` | x86-64 Linux |
-| build and test the Vulkan renderer (being built, not released) | `make -C linux check-vulkan` | x86-64 Linux |
+| build and test the Vulkan renderer (a trial, not released) | `make -C linux check-vulkan` | x86-64 Linux |
 | build Learn & Play's program without the game, and test its window and its start, with its sound (new in 1.24.0) | `make -C linux lp-check` | x86-64 Linux, with `xvfb-run` for the pictures |
 | measure Learn & Play's audio layer's delay (new in 1.24.0) | `python3 linux/lp_audio_test.py` | x86-64 Linux with PipeWire |
 | run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
@@ -298,7 +298,7 @@ What each test checks:
   between threads. It also has an X server of its own (`Xvfb`), which the test ends while the window is drawn. The game
   must be asked to quit, once, and Xlib must not end the program. And the screen gets another refresh rate under the
   window, which the frames then keep to (not released).
-- **The Vulkan renderer** (being built, not released): `make -C linux check-vulkan` (`linux/test/check_vulkan.sh`).
+- **The Vulkan renderer** (a trial, not released): `make -C linux check-vulkan` (`linux/test/check_vulkan.sh`).
   - Each way back to OpenGL. `vk_poor.c` and `vk_poor_card.c` stand before the system's `libvulkan.so.1` for that. They
     hide what a poorer card lacks, give it the smallest limits and little memory, and lose it or let it hang
     (`vk_trouble_test.c`). `vk_select_test.c` makes a mod's texture rules before the renderer is chosen: what is drawn
@@ -311,27 +311,28 @@ What each test checks:
     no GLSL, depth read back, two about what a pass needn't load or store, and anti-aliasing on a target that is drawn
     over whole and not cleared. They are drawn on OpenGL and on Vulkan and the pictures compared. `fbo_mipmap` runs on
     Vulkan alone, as Mesa's OpenGL fails it.
-  - What draws through the renderer: an offscreen context's test, with the render API for mods in it, the Cg library's and
-    Learn & Play's Direct3D 9 layer's, with anti-aliasing and without.
-  - Its window has `vk_window_test.c`, on SDL's offscreen driver, and on X11 under `xvfb-run` where that is installed. It
-    draws, presents and reads back what was shown: upright, fitted, scaled, sharpened and graded, at sizes that change,
-    hidden and seen again. Those pictures are drawn a second time to be read. So on X11 the test also asks the X server
-    what is in the window (`seen`), and the two have to be the same. `vk_poor.c` makes the errors a window's calls can
-    come back with (`RS_POOR_WINDOW=present@60:lost,...`), and a card that is lost, or hangs, under the window. It also
-    has a made-up screen that no frame comes on for four seconds (`RS_POOR_SCREEN=1-5`), as with a window that something
-    covers and SDL says nothing of (`covered`). The program's frames have to go on meanwhile.
-  - The picture's way into the window has `linux/test/vk_picture_test.c`. It draws one picture with the shell's passes of
-    each renderer (the render scale, sharpening, a mod's grade, Learn & Play's back buffer in a window of another shape),
-    and the test compares the two. Its `pace` holds the rule for frames that begin evenly, against a desktop and graphics
-    cards made up in it. In its `rate` a made-up screen gets another refresh rate, and gives the pace again once the
-    program knows of it.
+  - What draws through the renderer: an offscreen context's test, with the render API for mods in it, the Cg library's
+    and Learn & Play's Direct3D 9 layer's, with anti-aliasing and without.
+  - Its window has `vk_window_test.c`, on SDL's offscreen driver, and on X11 under `xvfb-run` where that is installed.
+    It draws, presents and reads back what was shown: upright, fitted, scaled, sharpened and graded, at sizes that
+    change, hidden and seen again. Those pictures are drawn a second time to be read. So on X11 the test also asks the X
+    server what is in the window (`seen`), and the two have to be the same. `vk_poor.c` makes the errors a window's
+    calls can come back with (`RS_POOR_WINDOW=present@60:lost,...`), and a card that is lost, or hangs, under the
+    window. It also has a made-up screen that no frame comes on for four seconds (`RS_POOR_SCREEN=1-5`), as with a
+    window that something covers and SDL says nothing of (`covered`). The program's frames have to go on meanwhile.
+  - The picture's way into the window has `linux/test/vk_picture_test.c`. It draws one picture with the shell's passes
+    of each renderer (the render scale, sharpening, a mod's grade, Learn & Play's back buffer in a window of another
+    shape), and the test compares the two. Its `pace` holds the rule for frames that begin evenly, against a desktop and
+    graphics cards made up in it. In its `rate` a made-up screen gets another refresh rate, and gives the pace again
+    once the program knows of it.
   - By hand, on a desktop: `RS_GL_BACKEND=vulkan build/linux/gl/vk_window_test pace full follow`. `pace` says how many
     frames a second there are, and how long after its beginning each is on the screen. `full` goes into full screen and
     back, and minimises the window. `follow` draws for `FOLLOW` seconds (20) while you move the window, cover it, or
     give it another screen, scale or workspace, and checks every tenth frame.
   - It runs on Mesa's software driver, with Vulkan's validation layer, whose every message is a failure. Both have to be
     installed (on Fedora `mesa-vulkan-drivers` and `vulkan-validation-layers`). To build it needs Vulkan's headers, the
-    Vulkan Memory Allocator's and glslang's libraries (`vulkan-headers`, `VulkanMemoryAllocator-devel`, `glslang-devel`).
+    Vulkan Memory Allocator's and glslang's libraries (`vulkan-headers`, `VulkanMemoryAllocator-devel`,
+    `glslang-devel`).
   - A PC's graphics card shows a right picture even where a pass was told to drop something that is needed. So the cases
     also run with `RS_VK_POISON=1`, which paints whatever is dropped: magenta, and a depth of 0.5.
   - `RS_VK_CARD=1` runs it on the graphics card too. A fault there can stop the desktop, so only what is clean on the
@@ -355,13 +356,13 @@ What each test checks:
       the pixels of the Mac game's note highway differ by more than 2 of 255, and with it at most 0.03%.
 
     `--win N` draws only the last N frames before each picture, and `--draw-from N` nothing before frame N, for a slow
-    driver. `--from A --to B --finish` times those frames. Time OpenGL as the games run it: with Mesa's own thread for the
-    calls, which AMD's driver has unless `mesa_glthread=false` turns it off. `--memory` gives each buffer's data from the
-    program's own memory, as Learn & Play has it, and leaves the writing into it out of the times.
+    driver. `--from A --to B --finish` times those frames. Time OpenGL as the games run it: with Mesa's own thread for
+    the calls, which AMD's driver has unless `mesa_glthread=false` turns it off. `--memory` gives each buffer's data
+    from the program's own memory, as Learn & Play has it, and leaves the writing into it out of the times.
 
     `--times FILE` writes down every frame's times. With `--fps 60 --finish` that shows the hitches: `--fps` keeps the
-    frames as far apart as in play, so the renderer's helper threads have the time they have there. Name two empty folders
-    in `MESA_SHADER_CACHE_DIR` and `RS_METAL_CACHE_DIR` for a first play, and run it again for a second.
+    frames as far apart as in play, so the renderer's helper threads have the time they have there. Name two empty
+    folders in `MESA_SHADER_CACHE_DIR` and `RS_METAL_CACHE_DIR` for a first play, and run it again for a second.
 - **Learn & Play's D3D9 layer** (new in 1.24.0): `make -C linux check-d3d9`. It is the layer's host test
   (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac
   ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the
@@ -895,11 +896,12 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   download, a running game, a game too old). Also a mod the game starts without, what the start says of it, and Remove. It needs OpenSSL 3, and skips without it. The Mac's is
   `tools/installer/test_mods.sh`.
 - **`test_rs_shaders.py`** (ctest `linux.shaders`; the Vulkan renderer's, not released) checks when a start takes the
-  games' shaders out of the game's files, the file it makes of them, and that a start never fails by it. The steps that read
-  a game are made up. It also checks the list of pipelines built into the renderer, and `linux/record_pipelines.py`.
-- **`test_rs_cards.py`** (ctest `linux.cards`) checks the graphics cards' list and names, and what a start sets up
-  for the chosen one, with made-up cards: NVIDIA's driver and Mesa's, two alike, a card that was taken out, and an OpenGL that
-  doesn't start. `python3 linux/install/rs_cards.py` lists this PC's.
+  games' shaders out of the game's files, the file it makes of them, and that a start never fails by it. The steps that
+  read a game are made up. It also checks the list of pipelines built into the renderer, and
+  `linux/record_pipelines.py`.
+- **`test_rs_cards.py`** (ctest `linux.cards`) checks the graphics cards' list and names, and what a start sets up for
+  the chosen one, with made-up cards: NVIDIA's driver and Mesa's, two alike, a card that was taken out, and an OpenGL
+  that doesn't start. `python3 linux/install/rs_cards.py` lists this PC's.
 - **`test_rs_gui.py`** (not in ctest) builds the installer's window for real in a made-up home. It checks the page of
   each game, what it writes and where, the renderer's and the graphics card's rows, the
   setup's steps as its output comes, the drop-down lists, and the third-party
@@ -1479,16 +1481,17 @@ run, with `libRSVulkan.so` beside the program (`make -C linux vulkan`). The keys
 two can be laid side by side.
 
 - **First on the software driver**, with the validation layer: `RS_VK_VALIDATE=1 RS_VK_DEVICE=llvmpipe` and
-  `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json`. At 800x600 it draws 4 to 9 frames a second. The log must
-  have `[rs-gl] renderer: Vulkan`, and no line with `[rs-vk] validation error` or `warning`. Then on the graphics card.
+  `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json`. At 800x600 it draws 4 to 9 frames a second. The log
+  must have `[rs-gl] renderer: Vulkan`, and no line with `[rs-vk] validation error` or `warning`. Then on the graphics
+  card.
 - **The Mac game**, with a profile in its saves: `1300:return,1800:return,2700:return` goes from the title through the
   profile and the main menu to the song list. Its pictures are of the window as shown.
 - **Learn & Play**: `@callback 1101,40:24,46:24,@DLC:,10:24,22:24`, through the same to the first song's page.
 - **A headless desktop** shows the window's own part: `kwin_wayland --virtual --socket NAME` under `dbus-run-session`,
   with an `XDG_RUNTIME_DIR` and an `XDG_CONFIG_HOME` of its own. The game then runs with that `XDG_RUNTIME_DIR`,
   `WAYLAND_DISPLAY=NAME` and `SDL_VIDEODRIVER=wayland`.
-- **A whole song and out again, in either game** (2026-12-25), by the menus' names and not by frames or seconds, as those
-  move with the load. A mod of the run's own hooked `game_frame`, logged the current menu's name (as rearmed-mods'
+- **A whole song and out again, in either game** (2026-12-25), by the menus' names and not by frames or seconds, as
+  those move with the load. A mod of the run's own hooked `game_frame`, logged the current menu's name (as rearmed-mods'
   `rsm_menu` finds it), and pushed key events to SDL as a script asked for them (1280x720 and 1920x1080, silent):
 
   | Menu | Key |

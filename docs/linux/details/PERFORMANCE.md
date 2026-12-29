@@ -257,7 +257,7 @@ Measured on the Bazzite PC ([LOG.md](../LOG.md), 2026-12-09):
 
 OpenGL, in every release so far. The renderer's library runs its OpenGL path through EGL, on Mesa or NVIDIA's own driver
 (`libRSSystemGL.so`; the program sets `RS_GL_BACKEND=gl`). There is no Metal on Linux to set beside it
-([Mac](../../mac/PERFORMANCE.md#renderer) has the two side by side). The Vulkan renderer that is being built is
+([Mac](../../mac/PERFORMANCE.md#renderer) has the two side by side). The Vulkan renderer, a trial, is
 [below](#the-vulkan-renderer).
 
 The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, the Tone Designer at 60 frames a second
@@ -287,7 +287,7 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 
 ### The Vulkan renderer
 
-Being built, not released ([how it works](../DESIGN.md#the-vulkan-renderer)). Measured beside OpenGL on 2026-12-25: both
+A trial, not released ([how it works](../DESIGN.md#the-vulkan-renderer)). Measured beside OpenGL on 2026-12-25: both
 games live, silent and without mods, a song played by the keyboard alone (DISCONNECTED). Milliseconds from one frame's
 beginning to the next. The last column is what the game's thread, and all threads together, compute for a frame.
 
@@ -301,17 +301,18 @@ nothing else running, the first two minutes of a second play:
 | Learn & Play, Vulkan | 75.5 | 12.7 | 16.6 | 20.4 | 22.0 | 27.7 | 6.3, 9.9 |
 | OpenGL | 78.2 | 12.8 | 14.3 | 15.2 | 16.9 | 31.5 | 8.4, 11.5 |
 
-- **Vulkan is slower there**: 6% fewer frames a second in the Mac game, 3% in Learn & Play, and its longer frames come more
-  often. With Vulkan one finished picture waits for the screen. With two the Mac game had 61.5 frames a second, but each
-  came on the screen 13 ms later, so one it is. The graphics chip also takes longer for the Mac game's frame: 14.8 ms
-  against 13.7. One full-screen pass more is a part of that. How much was not measured. For Learn & Play's frame it takes
-  the same.
+- **Vulkan is slower there**: 6% fewer frames a second in the Mac game, 3% in Learn & Play, and its longer frames come
+  more often. With Vulkan one finished picture waits for the screen. With two the Mac game had 61.5 frames a second, but
+  each came on the screen 13 ms later, so one it is. The graphics chip also takes longer for the Mac game's frame: 14.8
+  ms against 13.7. One full-screen pass more is a part of that. How much was not measured. For Learn & Play's frame it
+  takes the same.
 - **The processor has less to do**: about a third less on the game's thread in the Mac game, a quarter less in Learn &
   Play.
 - Graphics memory: 365 MB against 314 in the Mac game, 433 against 428 in Learn & Play.
 
-**The Bazzite PC** (Ryzen 5 PRO 4650GE and its Radeon, Mesa 26.2.7), 1280x720 at 60 Hz on a desktop without a screen, beside
-other work. The least disturbed of two or three runs each, two minutes of the song (Learn & Play's are first plays):
+**The Bazzite PC** (Ryzen 5 PRO 4650GE and its Radeon, Mesa 26.2.7), 1280x720 at 60 Hz on a desktop without a screen,
+beside other work. The least disturbed of two or three runs each, two minutes of the song (Learn & Play's are first
+plays):
 
 | | Frames a second | Median | 95% | 99% | 99.9% | Longest | Game's thread, all |
 |---|---|---|---|---|---|---|---|

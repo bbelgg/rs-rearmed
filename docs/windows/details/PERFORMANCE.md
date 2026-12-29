@@ -123,10 +123,11 @@ over from it: [PLAN.md](PLAN.md#open-issues).
 
 ### Shader preparation
 
-The install compiles the game's Metal shaders, as the Mac's does ([DESIGN.md](../DESIGN.md#shader-corpus) has how).
-The build makes a corpus of 298 programs from the user's game files. The app's `--warm-shaders` compiles it into the
-system's Metal cache: 16.5 s on the M2 with that cache cold (with 281 then), and a second when it is warm. The Mac's corpus of 3880
-takes 270-390 s. It has every pair its shaders could form, where Learn & Play's has the pairs the game was seen using.
+The install compiles the game's Metal shaders, as the Mac's does ([DESIGN.md](../DESIGN.md#shader-corpus) has how). The
+build makes a corpus of 298 programs from the user's game files. The app's `--warm-shaders` compiles it into the
+system's Metal cache: 16.5 s on the M2 with that cache cold (with 281 then), and a second when it is warm. The Mac's
+corpus of 3880 takes 270-390 s. It has every pair its shaders could form, where Learn & Play's has the pairs the game
+was seen using.
 
 libRSOpenGL's Metal disk cache also warms, at the next start, what earlier runs used
 ([the Mac edition's notes](../../mac/METAL.md)). The installed app keeps it in

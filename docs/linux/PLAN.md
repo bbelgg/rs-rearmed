@@ -12,7 +12,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **The game** | Played: menus, official and custom songs from a library of about 2,000, the tuner, calibration, note detection, lessons with their videos, full screen. |
 | **Sound** | PipeWire, JACK or PulseAudio, or the sound cards through ALSA, with an exclusive mode. About 21 ms from the string to the game's sound ([Performance](PERFORMANCE.md)). |
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver. Render scale, sharpening, MSAA, anisotropic filtering, low-latency presentation, and MangoHud as the performance overlay. |
-| **HDR** | Auto HDR, Real glow and Vivid colours on a Wayland desktop, off by default (not released). Measured, not yet seen on an HDR screen ([INSTALL.md](INSTALL.md#hdr)). |
+| **HDR** | Auto HDR, Real glow and Vivid colours on a Wayland desktop, off by default (not released). Seen on one HDR projector so far ([INSTALL.md](INSTALL.md#hdr)). |
 | **Fixes and mods** | All the built-in fixes run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but ToneHost and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
 | **Learn & Play** | Plays (new in 1.24.0): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
@@ -57,7 +57,7 @@ ENUMERATE, and the AppImage on a desktop without FUSE. Every issue in full: [Ope
 With no promise of when:
 
 - Play the 1.23.0 AppImage as downloaded from the release page.
-- HDR (not released): look at it on an HDR screen, and on GNOME, Hyprland and sway.
+- HDR (not released): look at it on more HDR screens, and on GNOME, Hyprland and sway.
 - A third and a fourth player (new in 1.24.0): a beta, on by default, from the Mac's code, and played on Linux. What it
   costs a Steam Deck's graphics is still to be measured.
 - Try the installer's third-party mods page (not released) on a real PC, and play with the mods it installed.
@@ -77,8 +77,8 @@ Every item in full: [Next work](details/PLAN.md#next-work).
   code.
 - **On x86-64 the game's code runs as it is**, not translated, so fixes and mods stay one source with the Mac's.
 - **A Darwin layer of our own**, not an existing macOS layer for Linux. The game needs a few hundred functions.
-- **OpenGL on Mesa.** A Vulkan renderer is being built beside it, as a trial ([how it
-  works](DESIGN.md#the-vulkan-renderer)). It is in no release. OpenGL stays the default and the way back.
+- **OpenGL on Mesa.** A Vulkan renderer is there beside it, as a trial ([how it works](DESIGN.md#the-vulkan-renderer),
+  not released). OpenGL stays the default and the way back.
 - **An AppImage built on Ubuntu 22.04**, with a `Makefile` of its own, not the Mac's CMake. It runs on any
   distribution with glibc 2.35 or newer.
 - **Offline.** The game can't go online, and mods load only while their network access is blocked too.

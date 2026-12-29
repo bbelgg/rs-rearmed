@@ -7,7 +7,7 @@
 // (rs_gfx_create_current), which lp_show fits to the window (letterboxed) with the Linux shell's passes, sharpens,
 // grades and swaps. The context goes between threads as d3d9_ctx_egl.c has it.
 //
-// With the Vulkan renderer (being built; src/renderer.c says when it is chosen) the window has no OpenGL, and the renderer
+// With the Vulkan renderer (src/renderer.c says when it is chosen) the window has no OpenGL, and the renderer
 // shows each frame in it by itself: what lp_show does is its own then, no context has to be handed between threads, and the
 // wait for the screen comes at the end of Present, outside the device's lock (d3d9_platform_presented).
 //

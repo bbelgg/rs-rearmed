@@ -25,8 +25,8 @@
 # none (linux/Makefile appdir); a release leaves it out until THIRD_PARTY_NOTICES.md names what it holds.
 # MAC_GAME=0 (or empty; aarch64): the AppImage is made without the Mac game's part (linux/Makefile appdir), and sets up
 # Learn & Play alone. The checks have the Mac game's (mac-check, with no game) either way, as make check runs them.
-# VULKAN=1: with the Vulkan renderer (being built, in no release), and what it takes in a container image of its own
-# (linux/Makefile appdir, Containerfile). x86_64 has been built so far.
+# VULKAN=0: without the Vulkan renderer (a trial, which the player chooses in the installer; OpenGL is the default), and
+# with none of what it takes to build in the container's image (linux/Makefile appdir, Containerfile).
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
@@ -39,7 +39,7 @@ aarch64) image=localhost/rs-rearmed-linux-build-arm64 out=build/linux-release-aa
 esac
 # (glslang is linked in, from its static libraries)
 vulkan=
-[ "${VULKAN:-}" != 1 ] || { image=$image-vulkan vulkan=1; }
+[ "${VULKAN:-1}" != 1 ] || { image=$image-vulkan vulkan=1; }
 host=$(uname -m)
 [ "$host" != arm64 ] || host=aarch64  # (a Mac's name for it, whose engine's Linux is arm64)
 emulated=

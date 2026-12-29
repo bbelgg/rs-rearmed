@@ -154,9 +154,9 @@ The window's other controls:
 - **Mac game folder** stays empty for Steam's download. Choose a folder (**Browse…**) only for a game that is
   somewhere else, such as a copy from a Mac. The installer remembers it for the next **Install Again**, for each game.
   With a folder chosen, no DLC is downloaded.
-- **Renderer**, as in the Mac's window: OpenGL or Vulkan (being built, not released). It is there only where
-  the build has the Vulkan renderer. Its choice is in a file of its own, `renderer`, as the Mac's is. **Settings and
-  switches** has the same setting.
+- **Renderer**, as in the Mac's window: OpenGL or Vulkan (a trial, not released). It is there only where the build has
+  the Vulkan renderer, as a release's has. Its choice is in a file of its own, `renderer`, as the Mac's is. **Settings
+  and switches** has the same setting.
 - **Build folder** (not released), for a game that is built on your PC: Learn & Play, and the Mac game on arm64. With
   **Browse…** you choose another folder, on another drive too. The installer makes `rs-rearmed-build` in it. Its path
   can't have a space in it. The build files in the folder before are deleted once the new build is installed.
@@ -340,7 +340,7 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 |---|---|
 | `all` | A C and C++ compiler, `make`, Python 3, `curl`, `patch` and `xz`. The sources of zlib-ng, FFmpeg, libpng and libjpeg-turbo are downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
 | `gl` | OpenGL's and EGL's headers |
-| `vulkan` (being built, not released) | Vulkan's headers, the Vulkan Memory Allocator's, and glslang's libraries |
+| `vulkan` (a trial, not released) | Vulkan's headers, the Vulkan Memory Allocator's, and glslang's libraries |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
 
 `linux/install/Containerfile` lists Ubuntu's packages for all of them. An image-based system such as Bazzite or
@@ -353,7 +353,7 @@ on the host.
 | `CFLAGS` | `-O2 -g` | the compiler's flags |
 | `PYTHON` | `python3` | the Python the build's generators run with |
 | `RC_IMAGE` | `build/steamless/Rocksmith2014_x64_decrypted` | the game's decrypted code, for `make check`'s run of the game's initializers (skipped without it) |
-| `VULKAN` | | `1`: `appimage` and `appdir` carry the Vulkan renderer (being built, not released). For `container-build.sh` too, in a container of its own with what that takes |
+| `VULKAN` | off; `container-build.sh`: `1` | `1`: `appimage` and `appdir` carry the Vulkan renderer (a trial, not released). `container-build.sh` has what that takes in its container, and leaves it out with `0` |
 | `CONTAINER_ENGINE` | podman, else docker | the container tool of `container-build.sh` and `build-from-git.sh` |
 
 ### 4. Set up and play
@@ -505,7 +505,7 @@ In the table, `…` is `~/.local/share/rs-rearmed`. Where `$XDG_DATA_HOME` is se
 | `…/settings-page` | if you folded or opened a heading of that page: which are open |
 | `…/settings.env` | if you switched any off: the built-in mods switched off ([Settings and switches](#settings-and-switches)) |
 | `…/options.env` | if you set any: every other switch set ([Settings and switches](#settings-and-switches)) |
-| `…/renderer` | if you chose one: what the game draws with, `opengl` or `vulkan` (being built, not released). With Vulkan also `vulkan-session`, while the game runs, `vulkan-stopped`, from a game whose graphics card was lost or full to the next start, `renderer-fallback.txt`, after two crashes in a row, and `cache/vulkan/`: the game's shaders, taken from its files at the first start with Vulkan, as they came and as the graphics card takes them. Learn & Play has all of these in `learn-play/`. `cache/` can be deleted: the next start makes it again ([Settings and switches](#settings-and-switches)) |
+| `…/renderer` | if you chose one: what the game draws with, `opengl` or `vulkan` (a trial, not released). With Vulkan also `vulkan-session`, while the game runs, `vulkan-stopped`, from a game whose graphics card was lost or full to the next start, `renderer-fallback.txt`, after two crashes in a row, and `cache/vulkan/`: the game's shaders, taken from its files at the first start with Vulkan, as they came and as the graphics card takes them. Learn & Play has all of these in `learn-play/`. `cache/` can be deleted: the next start makes it again ([Settings and switches](#settings-and-switches)) |
 | `…/guitar-input.ini` | if you made one: the guitar input's channel and gain ([Guitar input](#guitar-input)) |
 | `…/input-level-calibrated` | made by the game's first calibration. The level saved in your profile counts from then on. Delete it to start over ([Guitar input](#guitar-input)). |
 | `…/dlc-fetched.json` | the DLC already fetched from Steam, or found to have nothing to fetch. The next setup or refresh skips them. |
@@ -602,8 +602,8 @@ paths it takes on a Mac.
 
 New, and not released. **Graphics card** in **Settings and switches**, under Picture (`RS_GRAPHICS_CARD`), says which
 card the game draws on, with OpenGL and with Vulkan. It is there when the PC has more than one, or when one was chosen
-before. Each game has its own choice. It has been tested with made-up cards and on PCs with one card, not yet on a PC
-with two.
+before. Each game has its own choice. It has been used on one PC with two, an NVIDIA and an AMD card, to draw on the
+NVIDIA one.
 
 - **Automatic**, the default: OpenGL takes the card the desktop draws with, and Vulkan the first one the system lists.
   Which screen is the main one makes no difference.
@@ -623,7 +623,8 @@ or `RS_GRAPHICS_CARD=auto` for Automatic.
 
 ### HDR
 
-New, off by default, and for both games. Its picture has been measured, not yet seen on an HDR screen.
+New, off by default, and for both games. Its picture has been measured, and seen on one HDR projector with an NVIDIA
+card, with both renderers.
 
 **HDR** in Settings and switches (`RS_HDR`), and in the game's OPTIONS → ADV DISPLAY SETTINGS, has three levels. A
 change takes effect the next time the game starts.
@@ -639,8 +640,7 @@ change takes effect the next time the game starts.
 
 **What it needs**: a Wayland desktop with colour management (color-management-v1), and a screen with HDR turned on in
 that desktop's settings. The log's `HDR` lines say what the desktop offers, what the window has, and the reason when the
-picture stays the ordinary one. HDR turned on or off while the game runs is followed. It works with either
-renderer (Vulkan is not released).
+picture stays the ordinary one. HDR turned on or off while the game runs is followed. It works with either renderer.
 
 | Desktop | HDR here |
 |---|---|
@@ -651,7 +651,7 @@ renderer (Vulkan is not released).
 | gamescope (a Steam Deck's Game Mode) | No: it doesn't offer the protocol to a game's OpenGL window. |
 | X11, and a window through Xwayland | No. |
 
-Only KWin was tried, with no HDR screen. What the others do is from their source and a stand-in for each.
+Only KWin was tried, with one HDR projector. What the others do is from their source and a stand-in for each.
 
 **The window** has 10 bits a colour, or half floats, or 8 bits, the first that the graphics driver has. Mesa has 10
 bits. NVIDIA's driver is said to have half floats from version 610, and 8 bits alone before that. 8 bits are less
@@ -904,10 +904,10 @@ source).
 
 - **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
   CoreAudio's device scan and Learn & Play's desktop size.
-- **Linux's own nineteen**:
+- **Linux's own twelve**:
   - **Resolution** ([Window modes](#window-modes)), for Learn & Play its own Resolutions setting.
-  - **Graphics card** (`RS_GRAPHICS_CARD`), on a PC with more than one
-    ([More than one graphics card](#more-than-one-graphics-card)).
+  - **Graphics card** (`RS_GRAPHICS_CARD`), on a PC with more than one ([More than one graphics
+    card](#more-than-one-graphics-card)).
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
@@ -917,9 +917,9 @@ source).
 - **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
-- **Import from Learn & Play**, on the Mac game's page, copies Learn & Play's settings and switches into the page.
-  Learn & Play's page has **Import from Mac**. What only this page's game has stays as it is.
-  Nothing else is copied: no saves, songs or mods.
+- **Import from Learn & Play**, on the Mac game's page, copies Learn & Play's settings and switches into the page. Learn
+  & Play's page has **Import from Mac**. What only this page's game has stays as it is. Nothing else is copied: no
+  saves, songs or mods.
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files. Until then,
   neither button has changed anything, and **Cancel** leaves the settings as they were.
 
@@ -1053,7 +1053,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_FULLSCREEN=1`, or `0` | the game's setting | Full screen, or a window, at every start. |
 | `RS_FPS=N` | the display's rate | A fixed frame rate, a whole number from 1 to 1000, with vsync off. |
 | `RS_WAIT_FIRST=0` | on | For a comparison (not released): the wait for the screen, and how many finished pictures wait there, as the graphics driver and SDL have them. The keys and the notes on the screen are then older on X11, with Mesa 25 and earlier ([DESIGN.md](../DESIGN.md#screen-and-window)). |
-| `RS_GL_BACKEND=vulkan`, or `gl` | the **Renderer** setting, else OpenGL | What the game draws with (being built, not released). Where Vulkan can't run, the game draws with OpenGL in the same start, and `logs/last-run.log` says why (`[rs-gl] renderer:`). After two games in a row that ended in a crash, the setting goes back to OpenGL. The first time a screen comes up it can stutter, as its shaders are made then. Not with Vulkan yet: HDR ([DESIGN.md](../DESIGN.md#the-vulkan-renderer)). |
+| `RS_GL_BACKEND=vulkan`, or `gl` | the **Renderer** setting, else OpenGL | What the game draws with (a trial, not released). Where Vulkan can't run, the game draws with OpenGL in the same start, and `logs/last-run.log` says why (`[rs-gl] renderer:`). After two games in a row that ended in a crash, the setting goes back to OpenGL. The first time a screen comes up it can stutter, as its shaders are made then. Not with Vulkan yet: HDR ([DESIGN.md](../DESIGN.md#the-vulkan-renderer)). |
 | `RS_GL_MTENGINE=1` | off | Mesa's multithreaded OpenGL: the game's drawing calls carried out on a thread of the driver's. |
 | `RS_AUDIO_BACKEND=NAME` | the first that is running | The sound system: `pipewire`, `jack`, `pulse` or `alsa` ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_EXCLUSIVE=1` | off, or `ExclusiveMode` in `Rocksmith.ini` | Exclusive mode: the game takes its sound cards through ALSA ([Audio latency](#audio-latency)). |
@@ -1142,7 +1142,8 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **The trials for less guitar delay**, not released ([above](#less-guitar-delay-trials)): **Sound engine block**
   (`RS_WWISE_BLOCK`; 128, 64 and 32 here), **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`) and the four
   named **Guitar delay**, as on the Mac game's page.
-- **Nine of Linux's own**:
+- **Eleven of Linux's own**:
+  - **Resolution** and **Graphics card**, as on the Mac game's page.
   - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
   - **Sound system**, **Exclusive mode** and **ALSA output**.
@@ -1199,9 +1200,9 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
 - When only the headers changed, that build compiles only the files the change reaches
   ([how](../DESIGN.md#installer-and-build)).
 - A build folder on another disk, chosen under **Build folder** (not released) or given to `setup --learn-play` with
-  `RS_BUILD_DIR`, is kept for later starts and installs (`learn-play/build-dir`). With its disk not
-  connected, both ask for it. If you no longer have the disk, choose another folder in the window, or delete
-  `learn-play/build-dir`. The next install then builds in RS Re-ARMed's own folder.
+  `RS_BUILD_DIR`, is kept for later starts and installs (`learn-play/build-dir`). With its disk not connected, both ask
+  for it. If you no longer have the disk, choose another folder in the window, or delete `learn-play/build-dir`. The
+  next install then builds in RS Re-ARMed's own folder.
 - The build folder's path can't have a space in it. Where RS Re-ARMed's own folder has one, the setup says how to give
   the build another.
 
@@ -1256,8 +1257,8 @@ else to know. The work still to do on them is in the [plan](../PLAN.md#open-issu
 - **Setups not tried yet**: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on
   GNOME, two players with **Players** at 2, the mouse pointer with **Full resolution** on a real scaled desktop, the
   main menu's ENUMERATE, and the AppImage on a desktop without FUSE ([Open issues](PLAN.md#open-issues)).
-- **The game copy on another drive** (not released) needs a file system with links: not exFAT or FAT
-  ([Game files](#game-files)). It hasn't been tried on a real second drive yet.
+- **The game copy on another drive** (not released) needs a file system with links: not exFAT or FAT ([Game
+  files](#game-files)). It hasn't been tried on a real second drive yet.
 - **No renderer choice** in Adv Display Settings, and HDR in the place of COLOR, which belongs to the Mac's Metal
   renderer ([Renderer](#renderer)).
 - **No network, even to this PC.** The game, and any program it or a mod starts, can open only local sockets. So a

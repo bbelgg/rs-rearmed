@@ -240,10 +240,13 @@ class Scope(unittest.TestCase):
                 self.assertTrue("linux" in r["editions"] or "linux" in r["suites"], p)
 
     def test_the_vulkan_renderer_calls_for_a_linux_build(self):
-        """No release has it yet, so no edition and no game run; but nothing else would show that it stopped compiling."""
-        for path in ("shims/opengl/src/vk/vk_host.c", "shims/opengl/src/vk/vk_host.h", "shims/opengl/test/vk_poor.c"):
+        """The renderer is in the Linux AppImage; its tests are built by hand alone, and nothing else would show that they
+        stopped compiling."""
+        for path, editions in (("shims/opengl/src/vk/vk_host.c", ["linux"]), ("shims/opengl/src/vk/vk_host.h", ["linux"]),
+                               ("shims/opengl/test/vk_poor.c", [])):
             s = scope.scope([path])
-            self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux", "linux-arm64"], []), path)
+            self.assertEqual((s["editions"], s["build"]), (editions, ["linux", "linux-arm64"]), path)
+            self.assertEqual(bool(s["run"]), bool(editions), path)
             self.assertIn("check-vulkan", scope.owed(s)[0]["how"])
         # (what of the Metal core it compiles, by linux/Makefile's list)
         with open(os.path.join(scope.ROOT, "linux", "Makefile")) as f:

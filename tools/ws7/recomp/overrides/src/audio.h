@@ -93,11 +93,13 @@ uint32_t rs_audio_ring_refills(void);
 
 // The render, and RS_AUDIO_ONE_CALLBACK (audio_ask.c): the most frames the output's buffer may have; one render on the
 // engine's thread, timed for the log; whether each is made when the output asks for it; that thread's loop then, until
-// STOP is set; and the output's callback's part, before the sink's own.
+// STOP is set, with the game's semaphore and the wait for it while no output asks; and the output's callback's part,
+// before the sink's own.
 uint32_t rs_audio_output_cap(void);
 void rs_audio_render(const char *where, uint32_t frames);
 int rs_audio_renders_when_asked(int by_default, const char *why);
-void rs_audio_render_asked(const uint8_t *stop, void (*before)(void *), void *user);
+void rs_audio_render_asked(const uint8_t *stop, uint32_t port, int (*signalled)(uint32_t port, int64_t ns),
+                           void (*before)(void *), void *user);
 void rs_audio_ask_render(uint32_t frames);
 // The AUGraphSetNodeInputCallback thunk, with the callback the game gives (an AURenderCallbackStruct, its function
 // wrapped for the host): on the Mac audio_out.c puts one of its own before it, which asks for the render.

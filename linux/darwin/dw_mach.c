@@ -98,6 +98,24 @@ int dw_semaphore_wait(unsigned port) {
 }
 DW_FUNCTION("_semaphore_wait", dw_semaphore_wait);
 
+// For the program's own code (linux/src/audio_glue.c): NS nanoseconds at most, 1 when it was signalled
+int dw_semaphore_wait_ns(unsigned port, int64_t ns) {
+  sem_t *s = sem_of(port);
+  struct timespec t;
+  int saved = errno, r;
+  if (!s) {
+    if (ns > 0) t = (struct timespec){ns / 1000000000, ns % 1000000000}, nanosleep(&t, NULL);
+    return 0;
+  }
+  clock_gettime(CLOCK_REALTIME, &t);  // (sem_timedwait's clock)
+  t.tv_sec += ns / 1000000000, t.tv_nsec += ns % 1000000000;
+  if (t.tv_nsec >= 1000000000) t.tv_sec++, t.tv_nsec -= 1000000000;
+  do r = ns > 0 ? sem_timedwait(s, &t) : sem_trywait(s);
+  while (r && errno == EINTR);
+  errno = saved;
+  return r == 0;
+}
+
 // mach_port_type: what kind of right a name is. The task's own port and a live semaphore are send rights; any
 // other name is none.
 int dw_mach_port_type(unsigned task, unsigned name, unsigned *type) {

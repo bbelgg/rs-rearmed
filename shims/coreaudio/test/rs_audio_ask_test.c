@@ -149,7 +149,7 @@ int main(void) {
   CHECK(call(&cb, 48000) < 100 && g_seen == 2);
   atomic_store(&g_renders, 0), g_engine.stop = 0;
   CHECK(!pthread_create(&t, NULL, engine, NULL));
-  sleep_ms(50);
+  sleep_ms(30);
   CHECK(!atomic_load(&g_renders));  // (nothing before it is asked for)
   double most = 0;
   for (int k = 1; k <= 200; k++) {
@@ -166,10 +166,17 @@ int main(void) {
   sleep_ms(20);
   call(&cb, 48000);
   CHECK(g_seen == 202);
+  // no output asks any more (the game's silent one plays): a render for each signal of the game's semaphore, until one
+  // does again
+  rendered(203);
+  semaphore_signal(s);
+  rendered(204);
+  call(&cb, 48000);
+  CHECK(g_seen == 205);
   // the game stops the thread: seen without its semaphore
   g_engine.stop = 1;
   pthread_join(t, NULL);
-  CHECK(call(&cb, 48000) < 100 && g_seen == 202);
+  CHECK(call(&cb, 48000) < 100 && g_seen == 205);
   printf("ask: 200 calls with their render, the slowest %.2f ms; one of 400 ms left after %.0f ms: ok\n", most, took);
   return 0;
 }

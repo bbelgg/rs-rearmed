@@ -11,6 +11,12 @@
 // while the output plays on without its block, a dropout as the game's own thread has, where a render in the callback
 // itself would hold up the sound system's whole cycle, the input with it.
 //
+// With no output that opens, or between two devices, the game plays into its silent output (0x100aa8150), whose thread
+// takes a block each block's time and signals the engine's semaphore. Nothing asks then, and an engine that isn't
+// run fills its queue of messages, where the game's own threads wait for room with no end. So after STILL_ASKING
+// without a callback the thread renders as the game has it, at each signal, until a callback asks again. Learn & Play
+// has the same (win32_lastmoment.c).
+//
 // Who calls what: the output's callback rs_audio_ask_render (on Linux the Darwin layer, linux/src/audio_glue.c; on the
 // Mac audio_out.c, which stands before the sink's own), the engine's thread (ak_lengine_thread in the same two files)
 // rs_audio_render_asked, or rs_audio_render where the game's own way is kept. The log (RS_AUDIO_LOG=1) has each five
@@ -24,6 +30,7 @@
 #include "rs_audio_bell.h"
 
 static int g_when_asked;            // RS_AUDIO_ONE_CALLBACK, as the thread started
+#define STILL_ASKING 100000000LL    // ns. With no callback for as long, the engine renders as the game has it
 static _Atomic int g_engine_live;   // the engine's thread runs: a render may be asked of it
 static rs_audio_bell g_asked;       // renders the output's callback has asked for, and those made: equal when idle
 static rs_audio_bell g_made;
@@ -126,21 +133,42 @@ int rs_audio_renders_when_asked(int by_default, const char *why) {
 }
 
 // The engine's thread: each render when the output's callback asks for it, until the game sets STOP. That is looked at
-// every 20 ms besides (the game sets it and signals the semaphore its own thread waits on, which this one doesn't).
-// BEFORE: called before each render, or NULL
-void rs_audio_render_asked(const uint8_t *stop, void (*before)(void *), void *user) {
+// every 20 ms besides (the game sets it and signals the semaphore its own thread waits on, PORT, which this one
+// doesn't). BEFORE: called before each render, or NULL. SIGNALLED: the platform's wait for that semaphore, NS at most:
+// 1 when it was signalled. It is waited for while nothing asks (above); of the signals until then, one for each of the
+// output's callbacks, none is left.
+void rs_audio_render_asked(const uint8_t *stop, uint32_t port, int (*signalled)(uint32_t port, int64_t ns),
+                           void (*before)(void *), void *user) {
+  int64_t last = rs_audio_now_ns();
+  int alone = 0;  // nothing asks: the game's own way
   atomic_store(&g_engine_live, 1);
   for (;;) {
     uint32_t asked = rs_audio_bell_count(&g_asked);
     if (asked != rs_audio_bell_count(&g_made)) {
+      if (alone) rs_audio_log("Wwise renders when the output's callback asks again");
       if (before) before(user);
       rs_audio_render("asked by the output's callback", atomic_load_explicit(&g_ask_frames, memory_order_relaxed));
       atomic_store(&g_made.count, asked);
       rs_audio_bell_wake(&g_made);
+      last = rs_audio_now_ns(), alone = 0;
       continue;
     }
     if (RC_LD(uint8_t, stop)) break;
-    rs_audio_bell_wait(&g_asked, asked, 20000000);
+    if (!alone && rs_audio_now_ns() - last < STILL_ASKING) {
+      rs_audio_bell_wait(&g_asked, asked, 20000000);
+      continue;
+    }
+    if (!alone) {
+      alone = 1;
+      rs_audio_log("no output has asked for sound for a while: Wwise renders as the game has it, until one does");
+      while (signalled(port, 0)) {
+      }
+    } else if (!signalled(port, 20000000)) {
+      continue;
+    }
+    if (rs_audio_bell_count(&g_asked) != asked || RC_LD(uint8_t, stop)) continue;
+    if (before) before(user);
+    rs_audio_render("on the engine's thread, nothing asks", AK_REFILL_FRAMES);
   }
   atomic_store_explicit(&g_engine_live, 0, memory_order_release);
 }

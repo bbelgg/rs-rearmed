@@ -36,6 +36,7 @@
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #include <dispatch/dispatch.h>
+#include <mach/mach_init.h>
 #include <mach/semaphore.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -193,6 +194,17 @@ static void follow_device(void *of) {
   rs_audio_wg_join(&e->wg, atomic_load(&g_out_dev), "Wwise thread");
 }
 
+// The game's semaphore, waited for NS at most: 1 when it was signalled
+static int signalled(uint32_t port, int64_t ns) {
+  mach_timespec_t t = {(unsigned)(ns / 1000000000), (clock_res_t)(ns % 1000000000)};
+  kern_return_t r = semaphore_timedwait(port, t);
+  if (r != KERN_SUCCESS && r != KERN_OPERATION_TIMED_OUT && ns) {  // (no semaphore: no wait either)
+    const struct timespec nap = {0, (long)(ns % 1000000000)};
+    nanosleep(&nap, NULL);
+  }
+  return r == KERN_SUCCESS;
+}
+
 void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   OV_ARGS_OF(ak_lengine_thread, a, c);
   uint8_t *self = OV_PTR(a, uint8_t);  // +0 mach semaphore, +4 stop flag
@@ -201,7 +213,7 @@ void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   engine e = {.rt = rs_audio_env_on("RS_AUDIO_RT", 1)};
   if (e.rt) make_realtime();
   if (rs_audio_renders_when_asked(0, "")) {
-    rs_audio_render_asked(self + RC_OFF(ak_lengine_stop), follow_device, &e);
+    rs_audio_render_asked(self + RC_OFF(ak_lengine_stop), RC_LD(uint32_t, self), signalled, follow_device, &e);
   } else {
     do {
       follow_device(&e);

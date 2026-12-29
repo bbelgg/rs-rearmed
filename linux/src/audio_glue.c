@@ -19,6 +19,7 @@ extern void (*dw_audio_input_handed)(int64_t arrived_ns);
 extern _Atomic int rs_audio_input_handed;       // the input queue's (audio_in.c)
 extern _Atomic int64_t rs_audio_input_arrived_ns;
 int dw_semaphore_wait(unsigned port);
+int dw_semaphore_wait_ns(unsigned port, int64_t ns);
 int dw_audio_thread_realtime(void);
 int dw_audio_render_when_asked(void);
 
@@ -61,7 +62,7 @@ void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   RC_ST(uint64_t, RC_GA(ak_lengine_thread_id), (uint64_t)(uintptr_t)pthread_self());
   RC_ST(uint32_t, RC_GA(ak_lengine_start_time), (uint32_t)time(NULL));
   if (rs_audio_renders_when_asked(dw_audio_render_when_asked(), "the sound system's default")) {
-    rs_audio_render_asked(self + RC_OFF(ak_lengine_stop), NULL, NULL);
+    rs_audio_render_asked(self + RC_OFF(ak_lengine_stop), RC_LD(uint32_t, self), dw_semaphore_wait_ns, NULL, NULL);
   } else {
     do {
       rs_audio_render("on the engine's thread", atomic_load(&rs_audio_out_frames));

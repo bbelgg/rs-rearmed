@@ -40,8 +40,9 @@ static struct {
     void (*ClearColor)(GLfloat, GLfloat, GLfloat, GLfloat);
     void (*Clear)(GLbitfield);
     void (*ReadPixels)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *);
-    void (*BindTexture)(GLenum, GLuint);
-    void (*GetTexImage)(GLenum, GLint, GLenum, GLenum, void *);
+    void (*GenFramebuffers)(GLsizei, GLuint *);
+    void (*DeleteFramebuffers)(GLsizei, const GLuint *);
+    void (*FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
     void (*PixelStorei)(GLenum, GLint);
     GLenum (*GetError)(void);
 } drv;
@@ -66,9 +67,13 @@ static void show(void *user, unsigned tex, int w, int h) {
     static unsigned char px[W * H * 4];
     memset(px, 0, sizeof px);
     drv.PixelStorei(GL_PACK_ALIGNMENT, 1);
-    drv.BindTexture(GL_TEXTURE_2D, tex);
-    drv.GetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
-    drv.BindTexture(GL_TEXTURE_2D, 0);
+    GLuint fb = 0;  // (not glGetTexImage, which OpenGL ES has not)
+    drv.GenFramebuffers(1, &fb);
+    drv.BindFramebuffer(GL_FRAMEBUFFER, fb);
+    drv.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    drv.ReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
+    drv.BindFramebuffer(GL_FRAMEBUFFER, 0);
+    drv.DeleteFramebuffers(1, &fb);
     shown.green = is(px, 0, 255, 0) && is(px + ((size_t)w * h - 1) * 4, 0, 255, 0);
 }
 
@@ -79,7 +84,10 @@ int main(void) {
         printf("FAIL no video: %s\n", SDL_GetError());
         return 1;
     }
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+    const char *es = getenv("RS_GL_ES");  // (Linux's OpenGL ES layer: a context it can be on)
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                        es && *es == '1' ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+    if (es && *es == '1') SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_Window *win = SDL_CreateWindow("gfx_current_test", W, H, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
@@ -93,8 +101,9 @@ int main(void) {
     D(ClearColor, "glClearColor");
     D(Clear, "glClear");
     D(ReadPixels, "glReadPixels");
-    D(BindTexture, "glBindTexture");
-    D(GetTexImage, "glGetTexImage");
+    D(GenFramebuffers, "glGenFramebuffers");
+    D(DeleteFramebuffers, "glDeleteFramebuffers");
+    D(FramebufferTexture2D, "glFramebufferTexture2D");
     D(PixelStorei, "glPixelStorei");
     D(GetError, "glGetError");
 #undef D

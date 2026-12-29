@@ -12,8 +12,15 @@
 # --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
-# (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default)
-CFLAGS ?= -O2 -g -fPIE
+ANDROID := $(findstring android,$(shell $(CC) -dumpmachine 2>/dev/null))
+# (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default;
+# for Android -fPIC, as there it goes into a library the app loads)
+PIE = $(if $(ANDROID),-fPIC,-fPIE)
+CFLAGS ?= -O2 -g $(PIE)
+# GLES=1: with the OpenGL ES 3 layer (gl/gles.c), which Android's build always has. A Linux build has it for the tests
+# alone (check-gles), never in a release; in an OUT of its own, as make doesn't see the switch change.
+GLES ?= $(if $(ANDROID),1)
+GLES_DEF = $(if $(filter 1,$(GLES)),-DRS_GLES)
 IMAGE ?= $(or $(RC_IMAGE),../build/steamless/Rocksmith2014_x64_decrypted)
 
 ifneq ($(shell uname -s),Linux)
@@ -187,7 +194,7 @@ LZMA_OBJ = $(OUT)/native/LzmaDec.o $(OUT)/native/Lzma2Dec.o $(OUT)/native/LzmaDe
 LZMA_LOOP = $(LZMA)/$(if $(filter x86_64,$(ARCH)),LzmaDecOpt-x86_64.S,Asm/arm64/LzmaDecOpt.S)
 $(OUT)/native/LzmaDec.o $(OUT)/native/Lzma2Dec.o: $(OUT)/native/%.o: $(LZMA)/C/%.c $(wildcard $(LZMA)/C/*.h)
 	@mkdir -p $(OUT)/native
-	$(CC) -O2 -g -fPIE -fvisibility=hidden -Wall -DZ7_LZMA_DEC_OPT -c -o $@ $<
+	$(CC) -O2 -g $(PIE) -fvisibility=hidden -Wall -DZ7_LZMA_DEC_OPT -c -o $@ $<
 $(OUT)/native/LzmaDecOpt.o: $(LZMA_LOOP) $(wildcard $(LZMA)/Asm/arm64/*.S)
 	@mkdir -p $(OUT)/native
 	$(CC) -c -o $@ $<
@@ -231,7 +238,7 @@ $(OUT)/target/overrides_vorbis.inc: $(TARGET)/names/overrides/vorbis.list
 	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
 $(OUT)/native/ak_vorbis.o: $(GAME)/src/ak_vorbis.c $(GAME)/include/rs_vorbis.h
 	@mkdir -p $(OUT)/native
-	$(CC) -std=gnu11 -Wall -Wextra -fPIE -O2 -ffp-contract=off $(CFLAGS) -I$(GAME)/include -c -o $@ $<
+	$(CC) -std=gnu11 -Wall -Wextra $(PIE) -O2 -ffp-contract=off $(CFLAGS) -I$(GAME)/include -c -o $@ $<
 # Override module `kissfft`: Wwise's Kiss FFT, one for both games too, its project's release as it is.
 KISSFFT = $(GAME)/third_party/kissfft-131.2.0
 KISSFFT_LIB = $(OUT)/native/kiss_fft.o $(OUT)/native/kiss_fftr.o
@@ -241,7 +248,7 @@ $(OUT)/target/overrides_kissfft.inc: $(TARGET)/names/overrides/kissfft.list
 	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
 $(KISSFFT_LIB): $(OUT)/native/%.o: $(KISSFFT)/%.c $(wildcard $(KISSFFT)/*.h)
 	@mkdir -p $(OUT)/native
-	$(CC) -std=gnu11 -fPIE -O2 -ffp-contract=off -DNDEBUG -DKISS_FFT_USE_ALLOCA $(CFLAGS) -c -o $@ $<
+	$(CC) -std=gnu11 $(PIE) -O2 -ffp-contract=off -DNDEBUG -DKISS_FFT_USE_ALLOCA $(CFLAGS) -c -o $@ $<
 $(OUT)/native/kissfft_glue.o: $(OVERRIDES)/src/kissfft_glue.c $(KISSFFT)/kiss_fftr.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I$(KISSFFT) -c -o $@ $<
@@ -303,7 +310,7 @@ $(OUT)/native/online.o: $(OVERRIDES)/gen/online.c $(OUT)/target/rc_target_names.
 # default may not be: its vtables are then no such program's)
 $(OUT)/native/online_stub.o: $(GAME)/src/online_stub.cpp $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CXX) -std=c++17 -O2 -g $(if $(filter x86_64,$(ARCH)),,-fPIE) -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
+	$(CXX) -std=c++17 -O2 -g $(if $(filter x86_64,$(ARCH)),,$(PIE)) -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
 	    -I$(OUT)/target -I$(RUNTIME) -I$(GAME)/include -I../shims/include -c -o $@ $<
 LAYER_OBJ = $(LAYER:%.c=$(OUT)/%.o)
 
@@ -348,7 +355,7 @@ APP = ../tools/ws7/recomp/app
 # (-Wno-comment and the two after it: the shared sources are written for clang on the Mac)
 SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-unused-variable -Wno-format-truncation \
     -Wno-unused-result \
-    -fno-strict-aliasing -pthread $(CFLAGS) $(shell pkg-config --cflags sdl3) \
+    -fno-strict-aliasing -pthread $(CFLAGS) $(GLES_DEF) $(shell pkg-config --cflags sdl3) \
     -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP) \
     -I../shims/opengl/src
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
@@ -363,13 +370,15 @@ ALL_CFLAGS_EXTRA = -DRSL_HAVE_SHELL
 # Sound (src/rsl_audio.h): ALSA's backend and the choice of a sound system are the program's; each sound server's
 # backend is a module beside it, linked to that server's library alone, built where its headers are here, so that a
 # system without the library still starts the game.
-ALSA_LIBS := $(shell pkg-config --libs alsa 2>/dev/null)
+# (Android has no ALSA, and takes the rules below for what its backend, android.mk's, shares with these)
+ALSA_LIBS := $(if $(ANDROID),-llog,$(shell pkg-config --libs alsa 2>/dev/null))
 ifneq ($(ALSA_LIBS),)
 ALL_CFLAGS_EXTRA += -DRSL_HAVE_AUDIO
 AUDIO_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -fno-strict-aliasing -pthread $(CFLAGS) \
-    $(shell pkg-config --cflags alsa) -Isrc -Idarwin
+    $(if $(ANDROID),,$(shell pkg-config --cflags alsa)) -Isrc -Idarwin
 AUDIO_LIBS = $(ALSA_LIBS) -ldl
-SHELL_OBJ += $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_select.o
+SHELL_OBJ += $(OUT)/shell/audio_common.o \
+    $(if $(ANDROID),,$(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_select.o)
 $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_select.o: \
     $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_audio.h darwin/dw.h
 	@mkdir -p $(OUT)/shell
@@ -464,7 +473,7 @@ $(OUT)/shims/compat.o: compat/compat.c $(COMPAT_H)
 	$(CC) -O2 -g -Wall -Wextra -fPIC -fvisibility=hidden -Icompat -c -o $@ compat/compat.c
 
 $(OUT)/libsteam_api.so: $(STEAM)/shim.cpp $(STEAM)/interfaces.cpp $(STEAM)/shim.h $(STEAM)/enumerate.h $(OUT)/shims/compat.o
-	$(CXX) $(SHIM_CXXFLAGS) -shared -o $@ $(STEAM)/shim.cpp $(STEAM)/interfaces.cpp $(OUT)/shims/compat.o -ldl -pthread
+	$(CXX) $(SHIM_CXXFLAGS) -shared $(ANDROID_SO) -o $@ $(STEAM)/shim.cpp $(STEAM)/interfaces.cpp $(OUT)/shims/compat.o -ldl -pthread
 
 # --- the renderer: libRSOpenGL and Cg from their own sources (shims/opengl, shims/cg), over libRSSystemGL ---
 # libRSSystemGL.so is Mesa as libRSOpenGL's OpenGL backend expects Apple's OpenGL to be (gl/system_gl.c).
@@ -482,12 +491,18 @@ $(GLDIR)/system_gl_table.c: $(GLDIR)/gl_api.inc gl/gen_system_gl.py
 
 # (render_gl.c, the render API for mods: the shared texture hash, rs_hash.h, and the API's header, rs_render.h; -lm for
 # picture_gl.c's lround, which gcc on x86-64 and clang on arm64 both call: not every system's libGL brings libm in)
+# (with GLES=1 the OpenGL ES 3 layer and the recorder of the OpenGL calls too: gl/gles.h, gl/glrec.h)
+GLES_SRC = $(if $(GLES_DEF),gl/gles.c gl/gles_shader.c gl/gles_tex.c gl/glrec.c)
+GLES_DEP = $(if $(GLES_DEF),$(GLES_SRC) gl/gles_etc.h $(GLDIR)/glrec_record.inc)
+$(GLDIR)/glrec_record.inc: gl/gen_glrec.py $(GLDIR)/gl_api.inc
+	$(PYTHON) gl/gen_glrec.py $(GLDIR)/headers $@ $(GLDIR)/glrec_replay.inc
 $(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/tile_gl.h \
-    gl/hdr_gl.c gl/hdr_gl.h $(GLDIR)/system_gl_table.c $(COMPAT_H) $(PLATFORM)/include/rsp_scale.h $(PLATFORM)/include/rsp_hdr.h $(OGL)/src/rs_hash.h \
-    ../shims/include/rs_render.h
-	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Icompat -I$(PLATFORM)/include -I$(OGL)/src -I../shims/include -shared -o $@ \
-	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/hdr_gl.c \
-	    $(GLDIR)/system_gl_table.c -lGL -lEGL -lm -ldl -pthread
+    gl/hdr_gl.c gl/hdr_gl.h gl/gles.h gl/glrec.h $(GLES_DEP) $(GLDIR)/system_gl_table.c $(COMPAT_H) \
+    $(PLATFORM)/include/rsp_scale.h $(PLATFORM)/include/rsp_hdr.h $(OGL)/src/rs_hash.h ../shims/include/rs_render.h
+	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra $(if $(GLES_DEF),$(GLES_DEF) -Wno-unused-parameter -I$(GLDIR) -Igl) \
+	    -Icompat -I$(PLATFORM)/include -I$(OGL)/src -I../shims/include -shared $(ANDROID_SO) -o $@ \
+	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/hdr_gl.c $(GLES_SRC) \
+	    $(GLDIR)/system_gl_table.c $(if $(ANDROID),,-lGL) -lEGL -lm -ldl -pthread
 
 # The wrapper table and the enum names, by the Mac build's own generators, from Khronos's headers.
 $(GLDIR)/headers/gl.h: gl/khronos_headers.py $(wildcard compat/OpenGL/*.h)
@@ -503,7 +518,7 @@ $(GLDIR)/gl_enums.inc: $(GLDIR)/headers/gl.h $(OGL)/tools/gen-gl-enums.py
 
 OGL_SRC = $(OGL)/src/rsgl.c $(OGL)/src/gltrace.c $(OGL)/src/rs_gfx.c $(OGL)/src/rs_scene.c
 $(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(OGL)/src/vk/rsvk.h $(GLDIR)/gl_api.inc $(GLDIR)/gl_enums.inc $(OUT)/shims/compat.o
-	$(CC) -std=gnu11 $(GL_CFLAGS) -shared -o $@ $(OGL_SRC) $(GLDIR)/rsmtl_stubs.c $(OUT)/shims/compat.o -ldl -lm -pthread
+	$(CC) -std=gnu11 $(GL_CFLAGS) -shared $(ANDROID_SO) -o $@ $(OGL_SRC) $(GLDIR)/rsmtl_stubs.c $(OUT)/shims/compat.o -ldl -lm -pthread
 
 # --- videos: both games' Bink library, libRSBink.so (src/imports.c binds the Mac game's imports to it, and
 # win-x86/shims/win32_bink.c opens it for Learn & Play): the Mac edition's (shims/bink), over the same FFmpeg with the
@@ -522,7 +537,7 @@ $(OUT)/ffmpeg/bink.map: $(BINK)/exports.txt
 BINK_LINK = $(FFMPEG)/lib/libavformat.a $(FFMPEG)/lib/libavcodec.a $(FFMPEG)/lib/libavutil.a $(OUT)/shims/compat.o -lm -pthread
 $(OUT)/libRSBink.so: $(BINK)/bink_shim.c $(BINK)/bink2_abi.h $(FFMPEG)/lib/libavcodec.a $(OUT)/ffmpeg/bink.map $(OUT)/shims/compat.o
 	$(CC) -std=gnu11 -O3 -g -fPIC -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
-	    -I$(FFMPEG)/include -shared -o $@ $< -Wl,--version-script=$(OUT)/ffmpeg/bink.map -Wl,-Bsymbolic -Wl,--exclude-libs,ALL \
+	    -I$(FFMPEG)/include -shared $(ANDROID_SO) -o $@ $< -Wl,--version-script=$(OUT)/ffmpeg/bink.map -Wl,-Bsymbolic -Wl,--exclude-libs,ALL \
 	    $(BINK_LINK)
 bink: $(OUT)/libRSBink.so
 # The library as the Mac game uses it (shims/bink/test/bink_play.c), over videos made of nothing whose pictures RAD's
@@ -542,7 +557,7 @@ check: check-bink
 VORBIS_SUM = e6b488bbf62e85ea
 $(OUT)/vorbis_test: test/vorbis_test.c test/game_image.h $(OUT)/native/ak_vorbis.o $(GAME)/include/rs_vorbis.h $(GAME)/include/rs_vorbis_game.h \
     $(OUT)/target/rc_target_names.h
-	$(CC) -std=gnu11 -Wall -Wextra -fPIE -O2 -pthread $(CFLAGS) $(LDFLAGS) -I$(GAME)/include -I$(OUT)/target -o $@ \
+	$(CC) -std=gnu11 -Wall -Wextra $(PIE) -O2 -pthread $(CFLAGS) $(LDFLAGS) -I$(GAME)/include -I$(OUT)/target -o $@ \
 	    test/vorbis_test.c $(OUT)/native/ak_vorbis.o -lm
 check-vorbis: $(OUT)/vorbis_test
 	@$(OUT)/vorbis_test made-up > $(OUT)/vorbis.got; cat $(OUT)/vorbis.got; grep -q "sum $(VORBIS_SUM)$$" $(OUT)/vorbis.got || \
@@ -614,7 +629,7 @@ $(GLDIR)/cg.map: $(CGS)/cg.exports
 	sed -n 's/^_\(.*\)/\1;/p' $< | { echo '{ global:'; cat; echo 'local: *; };'; } > $@
 
 $(OUT)/libCg.so: $(wildcard $(CGS)/*.cpp $(CGS)/*.h) $(GLDIR)/cg.map $(OUT)/libRSOpenGL.so $(OUT)/shims/compat.o
-	$(CXX) -std=c++17 $(GL_CFLAGS) -shared -o $@ $(CGS)/cg_shim.cpp $(CGS)/arb_parse.cpp $(CGS)/arb_glsl.cpp \
+	$(CXX) -std=c++17 $(GL_CFLAGS) -shared $(ANDROID_SO) -o $@ $(CGS)/cg_shim.cpp $(CGS)/arb_parse.cpp $(CGS)/arb_glsl.cpp \
 	    $(OUT)/shims/compat.o -Wl,--version-script=$(GLDIR)/cg.map -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN' -ldl -pthread
 
 # The Steam library's own tests (shims/steam/tests), as its Makefile runs them on the Mac: the interfaces' vtable
@@ -756,7 +771,39 @@ check-d3d9: gl $(GLDIR)/d3d9_test
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_GL_TILES=1 $(GLDIR)/d3d9_test
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_GL_TILES=poison $(GLDIR)/d3d9_test
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 LP_D3D9_FILL=check $(GLDIR)/d3d9_test
+	RS_GL_BACKEND=gl RS_GL_CHECK=1 LP_D3D9_UNSYNC=1 LP_D3D9_MAPPED=1 LP_D3D9_FILL=check $(GLDIR)/d3d9_test
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 LP_D3D9_UNSYNC=1 $(GLDIR)/d3d9_test
+
+# The renderer's, the Cg library's and the D3D9 layer's tests on OpenGL ES 3 (gl/gles.c): as Mesa has it, and as a phone's
+# lesser OpenGL ES may be (no S3TC, 256 vertex uniform vectors, 3.0, no extension the layer asks for). Then the OpenGL
+# calls of one run recorded (gl/glrec.c) and drawn again by gl/test/glreplay.c, on desktop OpenGL and on OpenGL ES. And a
+# run with programs the driver refuses: a line of the log each, and no OpenGL error. A build of its own, as no release has
+# either (GLES=1).
+# `make -C linux check-gles`
+GLES_TEST = RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_GL_ES=1
+GLES_LESS = RS_GL_ES_S3TC=0 RS_GL_ES_UNIFORMS=256 RS_GL_ES_30=1 RS_GL_ES_STRICT=1
+check-gles:
+	$(MAKE) OUT=$(OUT)/gles GLES=1 check-gles-built
+check-gles-built: check-gl check-d3d9
+	$(GLES_TEST) $(GLDIR)/gfx_offscreen_test
+	env -u RS_GL_BACKEND RS_GL_CHECK=1 RS_GL_ES=1 SDL_VIDEODRIVER=offscreen $(GLDIR)/gfx_current_test
+	$(GLES_TEST) RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
+	$(GLES_TEST) $(GLES_LESS) $(GLDIR)/gfx_offscreen_test
+	$(GLES_TEST) $(GLES_LESS) RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
+	$(GLES_TEST) $(GLDIR)/d3d9_test
+	$(GLES_TEST) RS_METAL_MSAA=4 $(GLDIR)/d3d9_test
+	$(GLES_TEST) LP_D3D9_UNSYNC=1 LP_D3D9_MAPPED=1 $(GLDIR)/d3d9_test
+	$(GLES_TEST) $(GLES_LESS) $(GLDIR)/d3d9_test
+	$(GLES_TEST) RS_GL_ES_S3TC=0 RS_GL_ES_TEX=etc2 $(GLDIR)/d3d9_test
+	$(CC) -std=gnu11 -O1 -g -Wall -Wextra gl/test/gles_tex_test.c gl/gles_tex.c -o $(GLDIR)/gles_tex_test -ldl
+	RS_GL_ES=1 $(GLDIR)/gles_tex_test $(abspath $(OUT))/libRSSystemGL.so
+	RS_GL_ES=1 $(GLES_LESS) $(GLDIR)/gles_tex_test $(abspath $(OUT))/libRSSystemGL.so
+	$(CC) -std=gnu11 -O2 -g -Wall -Wno-misleading-indentation -I$(GLDIR) gl/test/glreplay.c -o $(GLDIR)/glreplay -ldl
+	RS_GL_BACKEND=gl RS_GL_RECORD=$(GLDIR)/d3d9_test.rec $(GLDIR)/d3d9_test
+	REPLAY_CHECK=1 $(GLDIR)/glreplay $(abspath $(OUT))/libRSSystemGL.so $(GLDIR)/d3d9_test.rec
+	REPLAY_CHECK=1 RS_GL_ES=1 $(GLDIR)/glreplay $(abspath $(OUT))/libRSSystemGL.so $(GLDIR)/d3d9_test.rec
+	REPLAY_CHECK=1 RS_GL_ES=1 RS_GL_ES_FAIL=3 $(GLDIR)/glreplay $(abspath $(OUT))/libRSSystemGL.so $(GLDIR)/d3d9_test.rec 2>/dev/null | grep -x 'errors 0'
+	@rm -f $(GLDIR)/d3d9_test.rec
 
 # Learn & Play's audio layer (win-x86/shims/audio: its shared core and its WASAPI and winmm faces, as they are, with
 # linux/compat's Darwin names) on the Linux edition's sound: its host (lp/lp_audio.c) on the Darwin layer's Core Audio
@@ -778,7 +825,7 @@ $(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(wildcard ..
 	@mkdir -p $(LPA_OUT)
 	$(CC) $(LPA_CFLAGS) -c -o $@ $<
 $(LPA_OUT)/libwinaudio.a: $(LP_AUDIO_OBJ)
-	rm -f $@ && ar rcs $@ $^
+	rm -f $@ && $(AR) rcs $@ $^
 $(LPA_OUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) $(wildcard ../shims/coreaudio/*.h) \
     darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
 	@mkdir -p $(LPA_OUT)
@@ -789,9 +836,9 @@ $(LPA_OUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) $(wild
 # which finds the program's functions in it (-rdynamic).
 $(LPA_OUT)/libdarwin.a: $(LAYER_OBJ)
 	@mkdir -p $(LPA_OUT)
-	rm -f $@ && ar rcs $@ $^
-LP_SOUND_OBJ = $(LPA_OUT)/lp_audio.o $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o \
-    $(OUT)/shell/audio_select.o $(LPA_OUT)/libwinaudio.a $(LPA_OUT)/libdarwin.a
+	rm -f $@ && $(AR) rcs $@ $^
+LP_SOUND_OBJ = $(LPA_OUT)/lp_audio.o $(OUT)/shell/audio_common.o $(or $(ANDROID_LP_OBJ),$(OUT)/shell/audio_alsa.o \
+    $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_select.o) $(LPA_OUT)/libwinaudio.a $(LPA_OUT)/libdarwin.a
 LP_SOUND_LIBS = $(AUDIO_LIBS) -lm -pthread
 # The test: the layer through its guest objects, as on the Mac (with the Win32 layer's events and the 32-bit runtime)
 LPA_RT = rc32_mem rc32_teb rc32_image rc32_seh rc_file
@@ -1073,6 +1120,10 @@ check-sse:
 	cd ../tools/ws7/recomp && CC="$(CC)" $(PYTHON) -m test.x86.ssecases --out $(abspath $(OUT))/test/sse
 check: check-sse
 
+# With the NDK's compiler, the Android app's own (`make -C linux android-lp`, which android/build_lp.py runs)
+ifneq ($(ANDROID),)
+include ../android/android.mk
+endif
 # Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk
 include lp/lp.mk
 # The Mac game's on arm64, translated (its host part, without the game) and its check: mac/mac.mk
@@ -1087,6 +1138,11 @@ include mac/mac.mk
 # only where its library is there), usr/share/rs-rearmed the setup.
 # `make -C linux appimage` makes the AppImage of it with appimagetool, downloaded once (install/appimage.sh).
 # Nothing of the game is in either: the setup gets the game from the user's own Steam.
+# ANDROID_PARTS=DIR: with what the installer puts the games on an Android phone with (install/rs_android.py; x86-64's alone, as
+# Google has no NDK for Linux on arm64): the app's ready-made parts, which android/build_lp.py and build_mac.py --make-parts DIR
+# made on a PC with Android's SDK, and the builds that run on the player's PC. Nothing of a game or of the NDK is in them but
+# what the NDK links into every app. Without it the installer has no button for it.
+ANDROID_PARTS ?=
 APPDIR = $(OUT)/AppDir
 APPLIB = $(APPDIR)/usr/lib/rs-rearmed
 APPSHARE = $(APPDIR)/usr/share/rs-rearmed
@@ -1158,9 +1214,18 @@ endif
 	install -m 644 ../win-x86/image/lp_image.py $(APPSHARE)/win-x86/image/
 	install -m 644 ../win-x86/imports/lp_harvest.py ../win-x86/imports/*.tsv $(APPSHARE)/win-x86/imports/
 	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
+ifneq ($(ANDROID_PARTS),)
+	for e in learn-play mac; do [ -f "$(ANDROID_PARTS)/$$e/parts.json" ] || { echo "ANDROID_PARTS: no parts of $$e in $(ANDROID_PARTS)" >&2; exit 1; }; done
+	mkdir -p $(APPLIB)/android $(APPSHARE)/android
+	cp -a "$(ANDROID_PARTS)/learn-play" "$(ANDROID_PARTS)/mac" $(APPLIB)/android/
+	install -m 644 ../android/build_lp.py ../android/build_mac.py ../android/android_settings.py ../android/deploy.py ../android/pack_apk.py \
+	    $(APPSHARE)/android/
+	install -m 644 install/mac_build_linux.py $(APPSHARE)/
+	$(PYTHON) -I install/mac_build_linux.py kit $(APPSHARE)
+endif
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_dropdown.py \
-	    install/rs_cards.py install/rs_in_effect.py install/rs_lp.py install/rs_places.py \
+	    install/rs_cards.py install/rs_android.py install/rs_in_effect.py install/rs_lp.py install/rs_places.py \
 	    install/rs_mods.py install/lp_driver.py install/rs_shaders.py \
 	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
@@ -1201,5 +1266,5 @@ clean:
 	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/vorbis_test $(OUT)/vorbis.got $(OUT)/kissfft_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so $(OUT)/vk $(OUT)/libRSVulkan.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
-.PHONY: all gl vulkan check-vulkan glreplay bink check-bink check-vorbis check-kissfft check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
+.PHONY: all gl vulkan check-vulkan glreplay bink check-bink check-vorbis check-kissfft check check-steam check-gl check-d3d9 check-gles check-gles-built check-lp-audio rt64 appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

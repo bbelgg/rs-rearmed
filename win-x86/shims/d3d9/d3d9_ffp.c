@@ -398,8 +398,7 @@ static void make_program(d3d9_device *d, const ffp_key *k, d3d9_program *p) {
     d3d9_shader_log_program("ffp", s->vs ? s->vs->sm : 0, s->ps ? s->ps->sm : 0, k, sizeof *k, vsrc, fsrc);
     p->prog = d3d9_gl_link(vsrc, fsrc, s->vs ? bind_vs : bind_ffp, s->vs ? (void *)s->vs : (void *)k, log, sizeof log);
     if (!p->prog) {
-        fprintf(stderr, "d3d9: fixed-function program (vs %u, ps %u) failed: %s\n--- vs\n%s--- ps\n%s", k->vs_id, k->ps_id,
-                log, vsrc, fsrc);
+        d3d9_program_failed("fixed-function program", k->vs_id, k->ps_id, log, vsrc, fsrc);
         goto fail;
     }
     // attributes

@@ -8,15 +8,17 @@
 #include "hdr.h"
 #include "rsl.h"
 #include "rsl_sdl.h"
+#include "gl_pass.h"
 
 const char *rsl_sdl_tag = "[rs-rearmed]";
 
 // --- a frame as a picture, to see what was drawn where no one is looking ---
 void rsl_save_picture(SDL_Window *window, const char *path) {
-  void (*read_pixels)(int, int, int, int, unsigned, unsigned, void *) = (void (*)(int, int, int, int, unsigned, unsigned, void *))SDL_GL_GetProcAddress("glReadPixels");
-  void (*bind_framebuffer)(unsigned, unsigned) = (void (*)(unsigned, unsigned))SDL_GL_GetProcAddress("glBindFramebuffer");
-  void (*get_integer)(unsigned, int *) = (void (*)(unsigned, int *))SDL_GL_GetProcAddress("glGetIntegerv");
-  void (*pixel_store)(unsigned, int) = (void (*)(unsigned, int))SDL_GL_GetProcAddress("glPixelStorei");
+  void (*read_pixels)(int, int, int, int, unsigned, unsigned, void *) =
+      (void (*)(int, int, int, int, unsigned, unsigned, void *))rsl_gl_proc("glReadPixels");
+  void (*bind_framebuffer)(unsigned, unsigned) = (void (*)(unsigned, unsigned))rsl_gl_proc("glBindFramebuffer");
+  void (*get_integer)(unsigned, int *) = (void (*)(unsigned, int *))rsl_gl_proc("glGetIntegerv");
+  void (*pixel_store)(unsigned, int) = (void (*)(unsigned, int))rsl_gl_proc("glPixelStorei");
   int w = 0, h = 0, bound = 0, pack = 4, pbo = 0;
   SDL_GetWindowSizeInPixels(window, &w, &h);
   int wide = rsl_hdr_on() ? 2 : 1;  // (an HDR window's values, in 16 bits)
@@ -31,7 +33,7 @@ void rsl_save_picture(SDL_Window *window, const char *path) {
   get_integer(0x8caa, &bound);  // GL_READ_FRAMEBUFFER_BINDING
   get_integer(0x0d05, &pack);   // GL_PACK_ALIGNMENT
   get_integer(0x88ed, &pbo);    // GL_PIXEL_PACK_BUFFER_BINDING
-  void (*bind_buffer)(unsigned, unsigned) = (void (*)(unsigned, unsigned))SDL_GL_GetProcAddress("glBindBuffer");
+  void (*bind_buffer)(unsigned, unsigned) = (void (*)(unsigned, unsigned))rsl_gl_proc("glBindBuffer");
   if (pbo && bind_buffer) bind_buffer(0x88eb, 0);
   bind_framebuffer(0x8ca8, 0);  // the window's own
   pixel_store(0x0d05, 1);
@@ -169,7 +171,20 @@ double rsl_display_refresh(SDL_Window *window) {
 
 void rsl_gl_attributes(void) {
   // Apple's legacy context is a compatibility one: the game's stream has the alpha test and fixed-function calls.
-  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+#ifdef __ANDROID__
+  int es = 1;
+#elif defined(RS_GLES)  // (make's GLES=1, for tests: linux/gl/gles.h)
+  const char *ask = getenv("RS_GL_ES");
+  int es = ask && *ask == '1';
+#else
+  int es = 0;
+#endif
+  if (es) {
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);  // (or newer, as the driver has it: linux/gl/gles.c)
+  } else
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
   SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
   SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
   SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
@@ -182,7 +197,7 @@ void rsl_gl_attributes(void) {
 void rsl_log_graphics(void) {
   // Which graphics card and driver draw the game, and through which window system: the driver's own words (the game
   // itself is told Apple's: linux/gl/system_gl.c), for a report from a machine with several cards or an odd setup
-  const unsigned char *(*gl_string)(unsigned) = (const unsigned char *(*)(unsigned))SDL_GL_GetProcAddress("glGetString");
+  const unsigned char *(*gl_string)(unsigned) = (const unsigned char *(*)(unsigned))rsl_gl_proc("glGetString");
   if (gl_string) {
     const unsigned char *vendor = gl_string(0x1F00), *renderer = gl_string(0x1F01), *version = gl_string(0x1F02);
     fprintf(stderr, "%s graphics: %s, by %s (OpenGL %s); the window through %s\n", rsl_sdl_tag,

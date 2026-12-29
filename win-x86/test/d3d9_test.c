@@ -38,6 +38,12 @@
 #include <unistd.h>
 
 #include "win32_shims.h"
+
+#ifdef __ANDROID__
+// the app's per-screen log asks for each target's size (android/app/rs_android_hud.c); the driver test has no such log
+void rs_android_hud_target(int w, int h);
+void rs_android_hud_target(int w, int h) { (void)w; (void)h; }
+#endif
 #endif
 
 void shim_Direct3DCreate9(rc_ctx *c);
@@ -551,7 +557,9 @@ int main(int argc, char **argv) {
             if (step == 2) check(com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, first[step], 2) == D3D_OK, "VB 3 draw %d", step);
             else check(com(dev, DEV_DrawIndexedPrimitive, 6, PT_TRIANGLELIST, first[step], 0, 4, 0, 2) == D3D_OK, "VB 3 draw %d", step);
 #ifdef __linux__
-            int k = unsync ? waits[step] : 1;
+            int k = d3d9_buffer_mapped() ? 0
+                    : unsync             ? waits[step]
+                                         : 1;  // (mapped: other storage, never glBufferSubData)
             uint64_t got[2] = {d3d9_buffer_uploads[0][0] - was[0], d3d9_buffer_uploads[1][0] - was[1]};
             check(got[k] == (uint64_t)lazy && got[!k] == 0,
                   "VB 3 draw %d: %d upload %s (%llu unsynchronized, %llu with glBufferSubData)", step, lazy,
@@ -1698,6 +1706,9 @@ static void antialiasing_live(uint32_t dev, uint32_t bb, uint32_t rts, int w, in
     static const char *const counts[] = {"4", "1", "2", "8", "1", "4"};
     const char *was = getenv("RS_METAL_MSAA");
     if (rs_gfx_backend() != RS_GFX_GL) return;  // (the switch is libRSSystemGL's)
+    // OpenGL ES has no copy into samples (picture_gl.c, fill_twin); and a recording is drawn again on it
+    const char *es = getenv("RS_GL_ES");
+    if ((es && atoi(es)) || getenv("RS_GL_RECORD")) return;
     void *gl = dlopen("libRSSystemGL.so", RTLD_NOW | RTLD_NOLOAD);
     int (*set)(const char *, const char *) = 0;
     if (gl) *(void **)&set = dlsym(gl, "rs_system_gl_set_switch");

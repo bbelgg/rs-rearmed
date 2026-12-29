@@ -311,7 +311,13 @@ static uint32_t rs_dirty_group(uint32_t st) {
 }
 
 // --- render targets --------------------------------------------------------------------------
+#ifdef __ANDROID__
+void rs_android_hud_target(int w, int h);  // android/app/rs_android_hud.c
+#endif
 void d3d9_dev_bind_target(d3d9_device *d, d3d9_surface *color, d3d9_surface *depth) {
+#ifdef __ANDROID__
+    if (color) rs_android_hud_target((int)color->width, (int)color->height);
+#endif
     glBindFramebuffer(GL_FRAMEBUFFER, d->fbo);
     GLuint tex = 0;
     GLint level = 0;
@@ -460,6 +466,18 @@ void d3d9_shader_log_program(const char *kind, const d3d9_sm *vs, const d3d9_sm 
                     (unsigned long long)sm_log_hash(ps), (unsigned long long)hv, (unsigned long long)hf, hex);
 }
 
+void d3d9_program_failed(const char *what, uint32_t vid, uint32_t pid, const char *log, const char *vsrc,
+                         const char *fsrc) {
+#ifdef __ANDROID__
+    // (the sources by the names LP_SHADER_LOG writes them under: the log is one to send, and they are the game's)
+    fprintf(stderr, "d3d9: %s (vs %u, ps %u; %016llx.vert, %016llx.frag) failed, its draws are left out: %s\n", what,
+            vid, pid, (unsigned long long)fnv64(vsrc, strlen(vsrc)), (unsigned long long)fnv64(fsrc, strlen(fsrc)),
+            log);
+#else
+    fprintf(stderr, "d3d9: %s (vs %u, ps %u) failed: %s\n--- vs\n%s--- ps\n%s", what, vid, pid, log, vsrc, fsrc);
+#endif
+}
+
 static void bind_blit(GLuint p, void *arg) { (void)arg; glBindAttribLocation(p, 0, "rs_p"); }
 
 static GLuint blit_quad_buf;
@@ -469,7 +487,7 @@ void d3d9_dev_blit(d3d9_device *d, GLuint tex, const float dst[4], const float s
         char log[1024] = "";
         d3d9_shader_log_program("blit", 0, 0, 0, 0, d3d9_blit_vs, d3d9_blit_fs);
         d->blit_prog = d3d9_gl_link(d3d9_blit_vs, d3d9_blit_fs, bind_blit, 0, log, sizeof log);
-        if (!d->blit_prog) { fprintf(stderr, "d3d9: blit program: %s\n", log); return; }
+        if (!d->blit_prog) { d3d9_log_once("d3d9: blit program: %s\n", log); return; }
         d->blit_loc_rect = glGetUniformLocation(d->blit_prog, "rs_b");
         d->blit_loc_tex = glGetUniformLocation(d->blit_prog, "rs_tex");
     }
@@ -574,8 +592,7 @@ static d3d9_program *get_program(d3d9_device *d, d3d9_shader *vs, d3d9_shader *p
     p->prog = d3d9_gl_link(vsrc, ps->glsl, bind_attrs, vs, log, sizeof log);
     if (t0) lp_frame_event(LPF_PROGRAM, lp_frame_now() - t0, 0);
     if (!p->prog) {
-        fprintf(stderr, "d3d9: program (vs %u, ps %u) failed: %s\n--- vs\n%s--- ps\n%s", vid, pid, log, vsrc,
-                ps->glsl);
+        d3d9_program_failed("program", vid, pid, log, vsrc, ps->glsl);
         p->failed = 1;
         d3d9_program_failures++;
         free(vsrc);

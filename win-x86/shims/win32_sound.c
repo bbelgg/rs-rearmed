@@ -329,6 +329,62 @@ void RC_FN(parametric_eq_biquad)(rc_ctx *c) {
   w32_guest_ret(c, 0, 0);
 }
 
+// --- four filters one after the other ------------------------------------------------------------------------------
+// FutzBox's first: each sample goes through all four. {five numbers of each, .., +0x60 of each the two samples that
+// came in before and the two that went out, ..}
+typedef struct {
+  float k[4][5], unused[4];
+  struct { float in1, in2, out1, out2, unused[2]; } was[4];
+} cascade;
+_Static_assert(offsetof(cascade, was) == 0x60 && sizeof(cascade) == 0xc0, "as the game lays it out");
+static void cascaded(cascade *s, const float *in, float *out, uint32_t n) {
+  float now[4], last[4], out1[4], out2[4];
+  for (int i = 0; i < 4; i++)
+    now[i] = s->was[i].in1, last[i] = s->was[i].in2, out1[i] = s->was[i].out1, out2[i] = s->was[i].out2;
+  for (uint32_t j = 0; j < n; j++) {
+    float x = in[j];
+    for (int i = 0; i < 4; i++) {
+      const float *k = s->k[i];
+      const float y = x * k[0] + now[i] * k[1] + last[i] * k[2] - out1[i] * k[3] - out2[i] * k[4];
+      last[i] = now[i], now[i] = x, out2[i] = out1[i], out1[i] = x = y;
+    }
+    out[j] = x;
+  }
+  for (int i = 0; i < 4; i++)
+    s->was[i].in1 = now[i], s->was[i].in2 = last[i], s->was[i].out1 = out1[i], s->was[i].out2 = out2[i];
+}
+// (how many@ecx, out@edx, this, in), the caller cleans up; out may be in
+void RC_WFN(biquad_cascade)(rc_ctx *c);
+void RC_FN(biquad_cascade)(rc_ctx *c) {
+  const int m = w32_native_mode(&w32_native_sound, 1);
+  const uint32_t sp = (uint32_t)c->r[4], self = rd(sp + 4), from = rd(sp + 8), to = (uint32_t)c->r[2];
+  const uint32_t n = (uint32_t)c->r[1], size = 4 * n;
+#define APART(a, an, b, bn) ((a) + (an) <= (b) || (b) + (bn) <= (a))
+  if (!m || n >> 24 || !APART(from, size, self, sizeof(cascade)) || !APART(to, size, self, sizeof(cascade)) ||
+      (from != to && !APART(from, size, to, size))) {
+    RC_WFN(biquad_cascade)(c);
+    return;
+  }
+#undef APART
+  w32_fence_read();
+  cascade *s = RC32_H(self);
+  if (m == W32_BOTH) {
+    float *y = malloc(size + 4);
+    cascade after = *s;
+    if (y) cascaded(&after, f32(from), y, n);
+    RC_WFN(biquad_cascade)(c);
+    if (y)
+      w32_native_checked(&w32_native_sound, "four filters",
+                         same_floats(y, f32(to), n) && same_floats((float *)&after, (float *)s, sizeof after / 4));
+    free(y);
+    return;
+  }
+  w32_fence_write();
+  cascaded(s, f32(from), f32(to), n);
+  w32_fence_read();
+  w32_guest_ret(c, self, 0);
+}
+
 // --- the level shaper ---------------------------------------------------------------------------------------------
 // How far a sample is over a threshold, followed, looks a number up in a table, between two of its places; that is
 // followed in its turn, with one speed up and another down, and is the sample's gain. Then a kink for what is low, the

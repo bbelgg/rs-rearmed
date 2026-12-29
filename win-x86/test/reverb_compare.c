@@ -196,6 +196,20 @@ static void filtered(kind *which, uint64_t no) {
 static void a_filter(uint64_t no) { filtered(&filters, no); }
 static void a_single(uint64_t no) { filtered(&singles, no); }
 
+static kind levels = {"a constant level taken out", 0x1a0e860, {0}, 0, 0, 0};
+static kind levels_gain = {"and with a gain", 0x1a0e940, {0}, 0, 0, 0};
+static void levelled(kind *which, int gain, uint64_t no) {
+  start();
+  const uint32_t self = room(12), n = samples();
+  const uint32_t from = floats(n + 40);  // (behind its own numbers; now and then over them)
+  uint32_t a[3] = {plain || below(40) ? from : near(self, n + 4), n};
+  *at(self) = number(1), *at(self + 4) = number(1), *at(self + 8) = odd ? factor(1) : 0.9f + 0.0999f * number(1);
+  *at(memory + ROOM - 4) = factor(2), a[2] = rd(memory + ROOM - 4), wr(memory + ROOM - 4, 0);
+  both_ways(which, self, a, 2 + gain, n, no);
+}
+static void a_level(uint64_t no) { levelled(&levels, 0, no); }
+static void a_level_gain(uint64_t no) { levelled(&levels_gain, 1, no); }
+
 static kind ramps = {"a channel mixed in", 0x1a8fa60, {0}, 0, 0, 0};
 static kind products = {"a spectrum's product", 0x1a03d60, {0}, 0, 0, 0};
 static void a_ramp(uint64_t no) {
@@ -221,7 +235,8 @@ void compare_all(int rounds) {
   if (!memory || !before || !after[0] || !after[1]) fprintf(stderr, "no memory\n"), exit(2);
   static struct { kind *k; void (*one)(uint64_t); } const every[] = {
       {&networks, a_network}, {&reflections, a_reflection}, {&allpasses, an_allpass}, {&delays, a_delay},
-      {&matrices, a_matrix}, {&filters, a_filter}, {&singles, a_single}, {&ramps, a_ramp}, {&products, a_product}};
+      {&matrices, a_matrix}, {&filters, a_filter}, {&singles, a_single}, {&levels, a_level},
+      {&levels_gain, a_level_gain}, {&ramps, a_ramp}, {&products, a_product}};
   const char *only = getenv("COMPARE_ONLY");  // a part of a name
   for (size_t e = 0; e < sizeof every / sizeof *every; e++) {
     kind *k = every[e].k;

@@ -383,6 +383,35 @@ void RC_FN(scene_things_find)(rc_ctx *c) {
   answer(c, find64(head, rd64(id)), 0, edx, 0);
 }
 
+// The drawn thing of an entity's id, with one more that has it, or 0. (who has them@eax, where to put it, the id), ret
+// 0xc; where it was put. The game counts it once more and back on the way; where that would be its end, a count that
+// has come round, the game's own does it.
+enum { THINGS = 0x20 };
+static inline uint32_t thing_of(uint32_t head, uint64_t id) {
+  const uint32_t at = find64(head, id);
+  return at != head ? rd(at + KEY + 8) : 0;
+}
+void RC_WFN(scene_thing_held)(rc_ctx *c);
+APART held_apart(rc_ctx *c) {
+  if (mode() == W32_GAMES_OWN) return RC_WFN(scene_thing_held)(c);
+  const uint32_t sp = (uint32_t)c->r[4], out = rd(sp + 4);
+  const uint32_t thing = thing_of((uint32_t)c->r[0] + THINGS, rd64(sp + 8)), had = thing ? rd(thing) : 0;
+  RC_WFN(scene_thing_held)(c);
+  if (thing && had == 0xffffffffu) return;  // (it has gone)
+  w32_native_checked(&w32_native_things, "an id's thing held", (uint32_t)c->r[0] == out && rd(out) == thing);
+}
+void RC_FN(scene_thing_held)(rc_ctx *c) {
+  NATIVE_ELSE(held_apart, c);
+  const uint32_t sp = (uint32_t)c->r[4], out = rd(sp + 4), head = (uint32_t)c->r[0] + THINGS;
+  const uint32_t thing = thing_of(head, rd64(sp + 8)), had = thing ? rd(thing) : 0;
+  if (__builtin_expect(thing && had == 0xffffffffu, 0)) return RC_WFN(scene_thing_held)(c);
+  const uint32_t edx = rd(head + ROOT) ? rd(sp + 12) : sp + 8;
+  enter();
+  if (thing) w32_wr32(thing, had + 1);
+  w32_wr32(out, thing);
+  answer(c, out, 0, edx, 12);
+}
+
 // The entry of a name, or the head. A string {its text when it is short, else where that is; +0x10 where the text ends;
 // +0x14 the address of the word before when the text is in the string}. Names are compared byte by byte, a name before
 // what it begins.

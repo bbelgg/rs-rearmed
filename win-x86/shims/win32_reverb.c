@@ -492,6 +492,45 @@ void RC_FN(biquad_scalar)(rc_ctx *c) {
 }
 void RC_FN(biquad_block)(rc_ctx *c) { method(c, "a filter", RC_WFN(biquad_block), biquad_run, biquad_writes, 3); }
 
+// --- a constant level taken out of the sound ----------------------------------------------------------------------
+// What doesn't move isn't heard: y = x - the last x + k * the last y. this: {the last x, the last y, k}
+static int level_writes(uint32_t self, const uint32_t *a, piece *to) {
+  to[0] = (piece){self, 3}, to[1] = (piece){a[0], a[1]};
+  return 2;
+}
+static int level_fits(uint32_t self, const uint32_t *a) { return !(a[1] >> 24) && apart(a[0], 4 * a[1], self, 12); }
+static int level_run(uint32_t self, const uint32_t *a) {
+  if (!level_fits(self, a)) return 0;
+  float *w = f32(self), *x = f32(a[0]), in = w[0], out = w[1];
+  const float by = w[2];
+  for (uint32_t k = 0; k < a[1]; k++) {
+    const float s = x[k];
+    x[k] = out = out * by + (s - in), in = s;
+  }
+  w[0] = in, w[1] = out;
+  return 1;
+}
+static int level_gain_run(uint32_t self, const uint32_t *a) {  // the sound times a gain (the third) first
+  if (!level_fits(self, a)) return 0;
+  float *w = f32(self), *x = f32(a[0]), in = w[0], out = w[1], gain;
+  const float by = w[2];
+  memcpy(&gain, a + 2, 4);
+  for (uint32_t k = 0; k < a[1]; k++) {
+    const float s = x[k] * gain;
+    x[k] = out = out * by + (s - in), in = s;
+  }
+  w[0] = in, w[1] = out;
+  return 1;
+}
+void RC_WFN(dc_filter)(rc_ctx *c);
+void RC_WFN(dc_filter_gain)(rc_ctx *c);
+void RC_FN(dc_filter)(rc_ctx *c) {
+  method(c, "a constant level taken out", RC_WFN(dc_filter), level_run, level_writes, 2);
+}
+void RC_FN(dc_filter_gain)(rc_ctx *c) {
+  method(c, "a constant level taken out, with a gain", RC_WFN(dc_filter_gain), level_gain_run, level_writes, 3);
+}
+
 // --- the mixer: a channel into another, its loudness on the way to another ----------------------------------------
 // (from, to, how loud, how much louder with each sample); how many samples is at `this`, and goes in eights
 static int ramp_writes(uint32_t self, const uint32_t *a, piece *to) {

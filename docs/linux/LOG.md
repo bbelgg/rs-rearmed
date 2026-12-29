@@ -2242,6 +2242,26 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     800x600. `halves_gl_test` ends in the driver there with `RS_GL_HALVES=0`, and passes without.
   - Learn & Play played a song on the same Raspberry Pi at 58 frames a second at 640x360.
   - Not tried: a screen, a guitar, a Raspberry Pi 4.
+- **2026-12-29, Learn & Play has the nine functions that only the Mac game had as native code** (not released): a string
+  added to and let go, a map of names looked over for what nothing holds, the thing of an entity's id, the modifiers of
+  a mesh begun and ended, two filters that take a constant level out of the sound, and four filters in a row.
+  - **Held to the game's own code** on a fresh translation, x86-64, three seeds: 450,192 checks of the strings, 49,500
+    of the reverbs, 58,697 of the other effects, 207,000 of the searches, 110,013 around the highway and 3.7 million of
+    the scene, none different. The tests noticed each of 17 mistakes put in on purpose.
+  - **The string test had a hole, now closed.** The thread it ran on had no lists of free blocks, as the game's threads
+    have, so every block went the game's own way and three of the mistakes passed. It makes the lists now and fails if
+    no block comes from them.
+  - **What that gives**, game's own to native: a string in a block 244 to 149 ns, in the string itself 62 to 43; a map
+    of names 25 to 33 to 16 ns a name; an id's thing 61 to 49 ns. The filters and the modifiers gain nothing that can be
+    measured. They are here so that both games run the same way. No whole song was timed.
+  - **Played**, unseen and silent, on x86-64: the menus, a song and out again, by default and with the native parts
+    compared with the game's own (33 million calls of the scene's, 12 million of the allocator's, 8 million of the
+    searches', 4 million around the highway, 2 million of the reverbs', none different).
+  - **On arm64**, cross-built and in emulation alone (qemu-user): 40,064 checks of the strings, 4,400 of the reverbs,
+    18,400 of the searches, 9,994 around the highway and 122,294 of the scene, none different, and none of the four
+    filters. The sound's test there finds the limiter with a gain for each channel different in about 1 run of 100. The
+    tree before these changes has that too, and it is open. No game run was made on arm64.
+  - Not tried: a screen, a guitar, the mods of other projects.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

@@ -192,10 +192,18 @@ static uint64_t m_sphere(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, (void)a, called(6, self, 0);
   return 0;
 }
+static int begins;  // the modifiers are begun by themselves: the steps are looked at, and what is begun is handed out
 static uint64_t m_begin(rc_ctx *c, uint32_t self, const uint32_t *a) {
-  (void)c, (void)a, called(7, self, 0);
-  return 0;
-}  // (nothing begun: no job to hand out)
+  (void)c, called(7, self, begins ? a[0] + 31 * rd(a[1] + 4) + 961 * rd(a[1] + 8) + 29791 * a[2] : 0);
+  if (!begins) return 0;  // (nothing begun: no job to hand out)
+  if (!still && !dice(3)) {  // when it has to be done; which modifiers there are; or how many
+    const uint32_t how = dice(3);
+    if (!how) *(uint16_t *)RC32_H(a[1] + 6) = (uint16_t[]){0x8000, 0x8020, 0x8030}[dice(3)];
+    else if (how == 1) *(uint8_t *)RC32_H(a[0] + 0x145) ^= (uint8_t)dice(8);
+    else *(uint8_t *)RC32_H(a[0] + RC_OFF(mesh_modifiers_used)) = 0;
+  }
+  return 0xabcdef00u | (dice(3) ? 0 : 1 + dice(255));  // (a byte)
+}
 static uint64_t m_ready(rc_ctx *c, uint32_t self, const uint32_t *a) {  // what animates a mesh, before it is drawn
   (void)c, (void)a, called(23, self, 0);
   if (!still && !dice(12)) wr(self + RC_OFF(controller_next), 0);
@@ -212,10 +220,10 @@ static uint64_t m_new(rc_ctx *c, uint32_t self, const uint32_t *a) {  // (it let
   wr(a[0] + 4, rd(a[0] + 4) - 1);
   return 0xabcdef01u;
 }
-static int by_itself;  // the modifiers are ended by themselves, with an argument the test knows, not in an update
+static int by_itself;  // the modifiers are ended by themselves, not in an update (2, 3: the steps are on the stack)
 static uint64_t m_end(rc_ctx *c, uint32_t self, const uint32_t *a) {
   (void)c, called(8, self, by_itself == 1 ? a[0] + 31 * a[1] : by_itself ? a[0] + 31 * rd(a[1] + 4) : 0);
-  if (by_itself == 1 && !still && !dice(3)) {  // the mesh's modifiers, or the steps asked for, are others from now on
+  if (by_itself & 1 && !still && !dice(3)) {  // the mesh's modifiers, or the steps asked for, are others from now on
     uint8_t *used = RC32_H(a[0] + RC_OFF(mesh_modifiers_used));
     const uint32_t how = dice(3);
     if (!how) *(uint8_t *)RC32_H(a[0] + RC_OFF(mesh_modifiers_running)) ^= (uint8_t)dice(8);
@@ -589,13 +597,14 @@ static void check_mode(uint32_t root, uint64_t no) {
 }
 // --- the rest of the scene's functions (win32_scene2.c) ----------------------------------------------------------
 enum { GATHERED, DRAW, SORTED, READY, OF_KIND, NAMED, FOUND, VISITED, COPIED, ENDED, STATE, PLANES, BONE, SKIN, SHAPES,
-    NOW, TOLD, KEPT_OF, OTHERS };
+    NOW, TOLD, KEPT_OF, ENDS, BEGINS, OTHERS };
 static const char *const other_name[OTHERS] = {"nodes told of a picture", "nodes drawn", "nodes drawn or kept",
                                                "a mesh's modifiers ended", "a property looked for", "what has a name",
                                                "a class looked for", "entries visited", "a state copied",
                                                "a state ended", "an object's state", "a camera's planes",
                                                "a bone's matrix", "a skin's bones", "shapes mixed",
-                                               "a mesh drawn now", "an entry told", "a node kept"};
+                                               "a mesh drawn now", "an entry told", "a node kept",
+                                               "modifiers by their steps", "modifiers begun"};
 static uint32_t grown;  // a list that may have gone into a block of the game's own, 0: none
 static uint32_t state_out;  // where the function has put a state, 0: it makes none
 static uint64_t other_checks[OTHERS], other_calls[OTHERS];
@@ -696,6 +705,39 @@ static void modifiers_both(uint64_t no) {
     by_itself = 1, done++;
   }
   by_itself = 0;
+}
+// The update's two: what was begun in the last frame is ended, and the next begun, which whoever does the work is told
+// of: a table of what waits for each pair of steps, each with a list that gets longer when it is handed on
+void RC_FN(mesh_modifiers_end)(rc_ctx *c);
+void RC_FN(mesh_modifiers_begin)(rc_ctx *c);
+static uint32_t work_of(uint32_t rings) {
+  const uint32_t tasks = block(0x20), all = block(4 * rings);
+  wr(tasks + 0xc, rings), wr(tasks + 0x10, all);
+  for (uint32_t k = below(12); k; k--) {
+    const uint32_t entry = block(12), it = block(0x24), list = block(4 * 64);
+    const uint32_t until = (uint32_t[]){0x8000, 0x8010, 0x8020, 0x8030}[below(4)];
+    const uint32_t key = (below(2) ? 0x80100000u : 0x80200000u) + until;
+    wr(entry, rd(all + 4 * (key % rings))), wr(entry + 4, key), wr(entry + 8, it), wr(all + 4 * (key % rings), entry);
+    wr(it + 0x10, list), wr(it + 0x14, 64);
+  }
+  return tasks;
+}
+static void updates_both(uint64_t no) {
+  const uint32_t process = block(0x20);
+  for (int k = 0, done = 0; k < 100 && done < 8; k++) {
+    const uint32_t o = objects[below((uint32_t)nobjects)];
+    if (rd(o) != vtable[MESH] && rd(o) != vtable[SCREEN]) continue;
+    if (!*(uint8_t *)RC32_H(o + RC_OFF(mesh_modifiers_used))) continue;
+    const uint32_t in[8] = {process, 0, 0, 0x44444444, 0, 0x55555555, 0x66666666, o};
+    if (below(8)) *(uint8_t *)RC32_H(o + 0x145) |= (uint8_t)rnd();
+    by_itself = 3;
+    other_both(ENDS, RC_FN(mesh_modifiers_end), in, 0, 0, 0, 0, no);
+    by_itself = 0, begins = 1;
+    *(uint8_t *)RC32_H(process + 0x11) = (uint8_t)(below(12) ? 1 + below(255) : 0);
+    wr(process + 8, work_of(1 + below(7)));
+    other_both(BEGINS, RC_FN(mesh_modifiers_begin), in, 0, 0, 0, 0, no);
+    begins = 0, done++;
+  }
 }
 void RC_FN(object_property)(rc_ctx *c);
 void RC_FN(object_named_as)(rc_ctx *c);
@@ -1043,6 +1085,16 @@ static void others_timed(void) {
       k[n++] = (one_call){RC_FN(mesh_modifiers_ready), {0}, {objects[j], which}, 2, 2};
   for (int cold = 0; cold < 2; cold++) other_time(other_name[READY], k, n, cold);
   n = 0;
+  const uint32_t process = block(0x20);
+  *(uint8_t *)RC32_H(process + 0x11) = 1, wr(process + 8, work_of(7));
+  for (int j = 0; j < nobjects; j++)
+    if ((rd(objects[j]) == vtable[MESH] || rd(objects[j]) == vtable[SCREEN]) &&
+        *(uint8_t *)RC32_H(objects[j] + RC_OFF(mesh_modifiers_used)))
+      k[n] = (one_call){RC_FN(mesh_modifiers_end), {[EDI] = objects[j]}, {0}, 0, 0},
+      k[MOST + n++] = (one_call){RC_FN(mesh_modifiers_begin), {[EAX] = process, [EDI] = objects[j]}, {0}, 0, 0};
+  for (int cold = 0; cold < 2; cold++) other_time(other_name[ENDS], k, n, cold);
+  for (int cold = 0; cold < 2; cold++) other_time(other_name[BEGINS], k + MOST, n, cold);
+  n = 0;
   for (int j = 0; j < nobjects; j++) k[n++] = (one_call){RC_FN(object_property), {objects[j]}, {7}, 1, 1};
   for (int cold = 0; cold < 2; cold++) other_time(other_name[OF_KIND], k, n, cold);
   for (int j = 0; j < nobjects; j++) {
@@ -1138,7 +1190,7 @@ void compare_all(int rounds) {
     const int again = 1 + (int)below(3);  // the same scene walked again, as it is each frame: the trail is known then
     for (int j = 0; j < again; j++) walk_both(root, (uint64_t)k), gather_both(root, (uint64_t)k);
     if (still) check_mode(root, (uint64_t)k);
-    nodes_both(root, (uint64_t)k), modifiers_both((uint64_t)k);
+    nodes_both(root, (uint64_t)k), modifiers_both((uint64_t)k), updates_both((uint64_t)k);
     questions_both(root, (uint64_t)k), entries_both((uint64_t)k), states_both((uint64_t)k);
     numbers_both((uint64_t)k), skins_both((uint64_t)k), shapes_both((uint64_t)k), news_both((uint64_t)k);
   }

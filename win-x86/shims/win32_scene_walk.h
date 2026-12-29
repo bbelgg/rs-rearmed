@@ -34,6 +34,15 @@ static inline void method(rc_ctx *c, uint32_t fn, uint32_t self, const uint32_t 
 }
 #define METHOD(vtable, name) rd((vtable) + 4 * RC_SLOT(name))
 
+// Whether a modifier's list has a step of the frame (16 bits each), or any at all
+#define ANY_STEP 0x8000u
+static inline int has_step(uint32_t steps, uint32_t n, uint32_t step) {
+  if (step == ANY_STEP) return n != 0;
+  for (uint32_t k = 0; k < n; k++)
+    if (rd16(steps + 2 * k) == step) return 1;
+  return 0;
+}
+
 // Bits of object_flags
 #define HIDDEN 0x1u
 #define LEFT_OUT 0x400u

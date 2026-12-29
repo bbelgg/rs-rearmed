@@ -76,14 +76,16 @@ json_list_has wrap
 json_members_turn wrap
 song_stats_of wrap
 # The game's allocator (win32_efd.c), its blocks of up to 512 bytes, on the game's own lists and under its own locks, and
-# its small string made and assigned: hundreds of thousands of them a menu. The original for the rest, and for
-# LP_NATIVE_ALLOC=0.
+# its small string made, assigned, added to and ended: hundreds of thousands of them a menu. The original for the rest,
+# and for LP_NATIVE_ALLOC=0.
 efd_heap_alloc wrap
 efd_heap_free wrap
 efd_malloc wrap
 efd_alloc wrap
 string_assign wrap
 string_make wrap
+efd_str_destroy wrap
+string_append wrap
 # The walks through the scene (win32_scene.c), every frame over every object of it: where each stands, the sphere that
 # holds it, and what of it a picture shows. Native, with the memory the walk comes to next fetched ahead. The original
 # for LP_NATIVE_SCENE=0, and on the Mac and iOS.
@@ -95,6 +97,8 @@ matrix3_times wrap
 sphere_moved wrap
 sphere_with wrap
 scene_gather wrap
+mesh_modifiers_end wrap
+mesh_modifiers_begin wrap
 # The note detection's spectra (win32_spectrum.c), by PFFFT, and the window before them. The original for
 # LP_NATIVE_SPECTRUM=0, and on the Mac and iOS.
 dsp_spectrum wrap
@@ -206,6 +210,7 @@ sound_limiter_each wrap
 sound_delay_swept wrap
 parametric_eq_biquad wrap
 sound_shaper wrap
+biquad_cascade wrap
 # --- The sound engine's reverbs (win32_reverb.c), by the C beside them. The originals for LP_NATIVE_REVERB=0, and on
 # the Mac and iOS: begin
 roomverb_fdn wrap
@@ -215,6 +220,8 @@ delay_swap wrap
 delay_network_wide wrap
 biquad_block wrap
 biquad_scalar wrap
+dc_filter wrap
+dc_filter_gain wrap
 mix_ramp wrap
 fft_complex_mac wrap
 # --- The sound engine's reverbs: end
@@ -244,6 +251,7 @@ two_refs_set wrap
 keyed_ref wrap
 line_drawn wrap
 named_next wrap
+named_let_go wrap
 beam_step wrap
 highway_sphere_out wrap
 # --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
@@ -262,6 +270,7 @@ numbered_place wrap
 by_object_place wrap
 named_find wrap
 scene_things_find wrap
+scene_thing_held wrap
 numbered_kept wrap
 events_hand_out wrap
 box_with_point wrap

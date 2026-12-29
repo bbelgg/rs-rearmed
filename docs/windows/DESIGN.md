@@ -791,7 +791,9 @@ These of the game's functions now read the same values in place:
 - Blocks of up to 512 bytes come from the game's own pools, through the game's own lists for each thread and under its
   own locks. So a block made by either side can be freed by the other.
 - Larger blocks, and a list to refill or hand back, stay the game's.
-- Making and assigning the game's small string is native with it.
+- Making and assigning the game's small string is native with it, and letting it go and adding text to it (not
+  released). Text that lies over the room the string still has goes to the game's own function. On the Mac, iPhone and
+  iPad these two are off until somebody has run them there. `LP_NATIVE_ALLOC=1` turns them on.
 - `LP_NATIVE_ALLOC=0` turns them off. `LP_NATIVE_ALLOC=check` compares.
 
 **Native PNG and JPEG** (`win-x86/shims/win32_png.c`, `win32_jpeg.c`, on Linux, not released). The pictures Scaleform
@@ -832,11 +834,11 @@ The order of the visits is the game's. What animates an object, what collides, a
 are still the game's functions. None of the replaced functions is a hook point.
 
 The rest of what a song's frames do with the scene is native too (`win-x86/shims/win32_scene2.c`, not released): nodes
-drawn, or told of a picture; a mesh's modifiers ended before it is drawn; a property, a named value or all objects of a
-class looked for; the properties an object is drawn with put together; a scene's entries shown to a visitor; a camera's six
-planes; a skin's bones; and the mixing of a mesh's shapes. Most of these wait for memory as the walks do, so they fetch
-the list's next entries ahead. What a class or a property answers with a fixed number is read out of its method once. The
-engine's reference counts are the same locked additions as before, in the same places.
+drawn, or told of a picture; a mesh's modifiers begun, and ended before it is drawn; a property, a named value or all
+objects of a class looked for; the properties an object is drawn with put together; a scene's entries shown to a
+visitor; a camera's six planes; a skin's bones; and the mixing of a mesh's shapes. Most of these wait for memory as the
+walks do, so they fetch the list's next entries ahead. What a class or a property answers with a fixed number is read
+out of its method once. The engine's reference counts are the same locked additions as before, in the same places.
 
 - `LP_NATIVE_SCENE=0` turns all of it off. `LP_NATIVE_SCENE=check` compares the sums of each call, the order in which the
   game's own walk comes to the objects, and what was looked for. What calls other methods can't be run twice, so there
@@ -893,7 +895,7 @@ sample needs the one before it. The native ones do the same sums in the same ord
 same to the last bit. What they save is what the translation does around the sums. When one of the expander's times has
 changed, that call is the game's own. `LP_NATIVE_EFFECTS=0` turns them off, and `=check` compares.
 
-**Four more of the sound engine's effects** (`win-x86/shims/win32_sound.c`, on Linux, not released), with the same sums
+**Five more of the sound engine's effects** (`win-x86/shims/win32_sound.c`, on Linux, not released), with the same sums
 in the same order again. `LP_NATIVE_SOUND=0` turns them off, and `=check` compares.
 
 - The peak limiter, with one gain for all channels or one for each. The gain follows the last peak for as long as the
@@ -904,10 +906,13 @@ in the same order again. `LP_NATIVE_SOUND=0` turns them off, and `=check` compar
   channels side by side.
 - A shaper, whose gain comes from a table by how loud the sound is. The Windows game calls the C runtime's `floor` for
   every sample.
+- Four filters that each sample goes through one after the other. What they remember stays in registers from sample to
+  sample, where the game reads and writes it each time.
 
 **The sound engine's reverbs** (`win-x86/shims/win32_reverb.c`, on Linux, not released): RoomVerb's feedback networks,
 early reflections, all-passes and delays, MatrixReverb's network of sixteen lines, the convolution reverb's product of
-two spectra, the filter of two poles (other effects use it too), and the mixer's loudness ramp. The game's code
+two spectra, the filter of two poles (other effects use it too), the two filters that take a constant level out of the
+sound, and the mixer's loudness ramp. The game's code
 for them is SSE already, and the sums are the same, in the same order. What is saved is around them:
 
 - The places in the delay lines stay in registers as far as the first end of a line, instead of being read, moved on,
@@ -926,7 +931,7 @@ second number before it stores, the sum stays in doubles. The powers of two behi
 not twice for each half tone of every block. The look-up of the engine's shared strings is in the same file.
 `LP_NATIVE_DETECT=0` turns it all off, and `=check` compares.
 
-**What the game does around the note highway** (`win-x86/shims/win32_highway.c`, on Linux, not released): ten small
+**What the game does around the note highway** (`win-x86/shims/win32_highway.c`, on Linux, not released): eleven small
 functions that every frame of a song calls, some of them for each mesh or each object.
 
 - **Searches**: the stream of a mesh that has the data of a name, the counted reference a tree has for a key, and what
@@ -941,6 +946,7 @@ functions that every frame of a song calls, some of them for each mesh or each o
   lists, side by side, each a step behind the one before.
 - **A step over a map of names.** To go on from an entry, the game works out the hash of its name each time, to know
   which ring of the map it is in. The native one remembers the ring where its last step ended and looks there first.
+- **A map of names looked over** for the entries nothing has any more, which are let go. It nearly always finds none.
 - **The beams of light** over the stage: how far one is on its way, its colour, and how thick and how bright the music
   makes it. The sums are the game's, in its order and precision. A beam that begins or ends is the game's own.
 - **A line through heights**, drawn as a band: its vertices, sixteen places at a time.
@@ -958,7 +964,8 @@ by a name. What a value does when it is set, who is told, a value that isn't the
 game's own functions, called as the game calls them. Two more functions of the same thread are in that file: the one
 that hands an event to everybody who asked for it, with the next handler fetched while the one before it works, and the
 one that grows the particles' box to hold a point, which the game does on the x87. The search of a tree by an object's
-address is there too: the game counts itself into that object and out of it at every step. `LP_NATIVE_THINGS=0` turns
+address is there too: the game counts itself into that object and out of it at every step. So is the search for the
+drawn thing of an entity's id, which counts one more that has it. `LP_NATIVE_THINGS=0` turns
 all of them off, and `=check` compares the searches and the box.
 
 **The particles, and two small functions** (`win-x86/shims/win32_glue.c`, on Linux, not released): the walk over an

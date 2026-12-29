@@ -1174,10 +1174,10 @@ mesh_modifiers                 0x11c   # 0x164202b
 mesh_modifiers_on              0x145   # 0x16422e8
 modifier_submits               unsupported  not looked for: the native scene calls what uses it
 modifier_completes             unsupported  not looked for: the native scene calls what uses it
-modifier_submit_slot           unsupported  not looked for: the native scene calls what uses it
+modifier_submit_slot           0x18    # 0x16421ad
 modifier_complete_slot         unsupported  not looked for: the native scene calls what uses it
-update_tasks                   unsupported  not looked for: the native scene calls what uses it
-update_modifiers               unsupported  not looked for: the native scene calls what uses it
+update_tasks                   0x8     # 0x1642116
+update_modifiers               0x11    # 0x164212b
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 mesh_modifiers_running         0x145   # 0x164203a

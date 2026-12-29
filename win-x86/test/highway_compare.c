@@ -75,7 +75,8 @@ static uint32_t three_ways(const char *what, rc_fn f, const uint32_t in[8], cons
   if (memcmp(after[0], RC32_H(memory), ROOM) && !same_floats(after[0], RC32_H(memory), ROOM / 4))
     differ("the game's with the check on", no);
   if (!same_calls(0, 1) || !same_calls(0, 2)) differ("the calls it makes", no);
-  if (w32_native_highway.bad) differ("the game's check finds something", no), w32_native_highway.bad = 0;
+  if (w32_native_highway.bad) differ("the game's check finds something", no);
+  w32_native_highway.bad = 0;
   return r[0];
 }
 
@@ -371,6 +372,46 @@ static uint32_t a_name_map(uint32_t (*take)(uint32_t), uint32_t rings, uint32_t 
   for (uint32_t k = 0; k < rings && !*first; k++) *first = rd(all + 4 * k);
   return map;
 }
+// The map's own methods: a name that is let go of, with its reference, and the entry's end
+static uint32_t name_class;
+static uint64_t m_let_go(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, called(14, self, a[0]);
+  const uint32_t o = rd(a[0] + 8), users = o + RC_OFF(object_users);
+  if (o) wr(users, rd(users) - 1), called(15, o, rd(users));
+  return 5;
+}
+static uint64_t m_entry_end(rc_ctx *c, uint32_t self, const uint32_t *a) {  // (its place is another's from now on)
+  (void)c, called(16, self, a[0] + 31 * rd(a[0]));
+  for (uint32_t k = 0; k < 3; k++) wr(a[0] + 4 * k, dice(1 << 30));
+  return 5;
+}
+void RC_FN(named_let_go)(rc_ctx *c);
+static uint64_t let_go, left;
+static void names_let_go(uint64_t no) {
+  fresh(), counted();
+  uint32_t first;
+  const uint32_t map = a_name_map(room, 1 + below(40), below(60), &first), self = room(0x18);
+  for (uint32_t k = 0, rings = rd(map + 4); k < rings; k++)  // each its own reference, mostly; and some names twice
+    for (uint32_t e = rd(rd(map + 8) + 4 * k), last = 0; e; last = e, e = rd(e)) {
+      if (below(4) && rd(e + 8)) {
+        const uint32_t o = room(0x10);
+        wr(o, counted_class), wr(o + RC_OFF(object_users), 1 + (below(3) ? 0 : below(3))), wr(e + 8, o);
+      }
+      if (last && !below(3)) wr(e + 4, rd(last + 4));
+    }
+  uint32_t entries = 0;
+  for (int k = 0; k < 6; k++) wr(held[k] + RC_OFF(object_users), below(2));
+  for (uint32_t k = 0; k < rd(map + 4); k++)  // (every entry counts in what it has)
+    for (uint32_t e = rd(rd(map + 8) + 4 * k); e; e = rd(e), entries++)
+      for (int j = 0; j < 6; j++)
+        if (rd(e + 8) == held[j]) wr(held[j] + RC_OFF(object_users), rd(held[j] + RC_OFF(object_users)) + 1);
+  wr(self + 8, name_class), wr(self + 12, rd(map + 4)), wr(self + 16, rd(map + 8)), wr(self + 20, entries);
+  const uint32_t in[8] = {rnd(), self, rnd(), rnd(), 0, rnd(), rnd(), rnd()}, lock = RC_ADDR(named_lock);
+  const uint32_t by = rd(lock + 0x18), times = rd(lock + 0x1c);
+  three_ways("names let go", RC_FN(named_let_go), in, 0, 0, 0, ANY_ANSWER, no);
+  if (rd(lock + 0x18) != by || rd(lock + 0x1c) != times) differ("the names' lock", no);
+  left += rd(self + 20), let_go += entries - rd(self + 20);
+}
 static uint32_t name_map, name_walk;
 static void a_change_of_the_map(uint32_t self) {  // the walk's entry has another reference now, or is the last
   (void)self;
@@ -602,6 +643,10 @@ static void walk_frame(void) {  // over all of a map
     run(RC_FN(named_next), (uint32_t[8]){0, 0, wanted + 0x24}, (uint32_t[]){name_map, wanted + 0x20, wanted + 0x28}, 3, 3,
         0, "timed", 0);
 }
+static uint32_t names_owner;
+static void names_frame(void) {  // a map whose names all stay, as in most frames
+  run(RC_FN(named_let_go), (uint32_t[8]){0, names_owner}, 0, 0, 0, 0, "timed", 0);
+}
 static void beams_frame(void) {
   for (int k = 0; k < 80; k++) run(RC_FN(beam_step), (uint32_t[8]){beam_eye[k & 7]}, beam_args[k & 7], 7, 7, 0, "timed", 0);
 }
@@ -682,6 +727,13 @@ static void more_times(void) {
   name_map = a_name_map(anywhere, 37, 60, &first_name), wr(wanted + 0x28, 0);
   const double own6 = best(W32_GAMES_OWN, walk_frame, 60), native6 = best(W32_NATIVE, walk_frame, 60);
   printf("a step of a walk over 60 names: the game's own %.1f ns, native %.1f, with the test's call\n", own6, native6);
+  names_owner = anywhere(0x18), wr(names_owner + 8, name_class), wr(names_owner + 20, 60);
+  memcpy(RC32_H(names_owner + 12), RC32_H(name_map + 4), 8);
+  for (uint32_t k = 0; k < 37; k++)
+    for (uint32_t e = rd(rd(name_map + 8) + 4 * k); e; e = rd(e))
+      wr(e + 8, anywhere(0x10)), wr(rd(e + 8), counted_class), wr(rd(e + 8) + RC_OFF(object_users), 3);
+  const double own9 = best(W32_GAMES_OWN, names_frame, 60), native9 = best(W32_NATIVE, names_frame, 60);
+  printf("60 names looked over, each: the game's own %.1f ns, native %.1f\n", own9, native9);
   for (int k = 0; k < 8; k++) beam_eye[k] = a_beam(anywhere, beam_args[k]);
   const double own7 = best(W32_GAMES_OWN, beams_frame, 80), native7 = best(W32_NATIVE, beams_frame, 80);
   printf("a beam of light: the game's own %.1f ns, native %.1f, with the test's call\n", own7, native7);
@@ -736,13 +788,18 @@ void compare_all(int rounds) {
   w32_native_highway.mode = w32_native_scene.mode = W32_NATIVE;
   w32_trail_start();  // (as the game thread does)
   classes(), line_classes();
-  static void (*const each[])(uint64_t) = {a_stream, a_gathering, a_sort, a_time, two_references, a_key, a_sphere, a_walk, a_light, line};
+  name_class = w32_galloc(5 * 4);
+  wr(name_class + 8, w32_hostfn_new("let go", W32_THISCALL, 1, m_let_go, 0));
+  wr(name_class + 16, w32_hostfn_new("an entry's end", W32_THISCALL, 1, m_entry_end, 0));
+  static void (*const each[])(uint64_t) = {a_stream, a_gathering, a_sort, a_time, two_references, a_key, a_sphere,
+                                          a_walk, names_let_go, a_light, line};
   for (int r = 0; r < rounds; r++)
     for (size_t k = 0; k < sizeof each / sizeof *each; k++) each[k]((uint64_t)r);
   printf("%d of each: %llu streams found, %llu calls of a gathering, %llu things on, %llu keys found, %llu objects "
-         "ended, %llu spheres out, %llu steps over names, %llu beams, "
+         "ended, %llu spheres out, %llu steps over names, %llu names let go, %llu kept, %llu beams, "
          "%llu lines\n", rounds, (unsigned long long)streams_found, (unsigned long long)asked,
          (unsigned long long)ran, (unsigned long long)keys_found, (unsigned long long)ended, (unsigned long long)outs,
-         (unsigned long long)walked, (unsigned long long)beams, (unsigned long long)lines);
+         (unsigned long long)walked, (unsigned long long)let_go,
+         (unsigned long long)left, (unsigned long long)beams, (unsigned long long)lines);
   if (!getenv("HIGHWAY_NO_TIMES")) times();
 }

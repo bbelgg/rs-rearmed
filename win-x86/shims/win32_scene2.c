@@ -95,13 +95,6 @@ void RC_FN(node_draw_sorted)(rc_ctx *c) {
 // --- a mesh's modifiers -------------------------------------------------------------------------------------------
 // The modifiers that have begun and that `which` is about (the steps it names: where they began, where they have to be
 // done) are ended, before the mesh is drawn.
-#define ANY_STEP 0x8000u
-static inline int has_step(uint32_t steps, uint32_t n, uint32_t step) {
-  if (step == ANY_STEP) return n != 0;
-  for (uint32_t k = 0; k < n; k++)
-    if (rd16(steps + 2 * k) == step) return 1;
-  return 0;
-}
 static void modifiers_ready(rc_ctx *c, uint32_t mesh, uint32_t which) {
   const uint32_t a[2] = {mesh, which};
   for (uint32_t k = 1; k < rd8(mesh + RC_OFF(mesh_modifiers_used)); k++)

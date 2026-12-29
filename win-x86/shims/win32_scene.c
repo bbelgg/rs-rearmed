@@ -200,24 +200,92 @@ static inline void sphere_by_class(rc_ctx *c, uint32_t o) {
     method(c, fn, o, 0, 0);
   }
 }
+// What changes a mesh's streams (skinning and the like) works beside the update: what it began in the last frame has to
+// be done before the mesh is updated, and the next is begun after. Each has the steps of a frame it can begin at, and
+// those it has to be done by; two of them are the update's. A step is {.., +4 where it begins, +6 where it has to be
+// done, +8 the update}, on the guest's stack.
+#define STEP_UPDATE 0x8010u
+#define STEP_AFTER 0x8020u
+static inline void wr16(uint32_t g, uint32_t v) { const uint16_t w = (uint16_t)v; memcpy(RC32_H(g), &w, 2); }
+static inline int in_use(uint32_t mesh, uint32_t i) {  // (the game's shift takes the number's low five bits)
+  return rd8(mesh + RC_OFF(mesh_modifiers_on)) >> (i & 31) & 1;
+}
+static void modifiers_end(rc_ctx *c, uint32_t mesh) {
+  const uint64_t esp = c->r[4];
+  const uint32_t step = ((uint32_t)esp - 16) & ~15u, a[2] = {mesh, step};
+  c->r[4] = step;
+  wr16(step + 4, ANY_STEP);
+  for (uint32_t i = 0; i < rd8(mesh + RC_OFF(mesh_modifiers_used)); i++) {
+    if (!in_use(mesh, i)) continue;
+    const uint32_t m = rd(mesh + RC_OFF(mesh_modifiers) + 4 * i);
+    for (uint32_t by = STEP_UPDATE; by <= STEP_AFTER; by += STEP_AFTER - STEP_UPDATE)
+      if (has_step(rd(m + RC_OFF(modifier_end_steps)), rd(m + RC_OFF(modifier_end_count)), by)) {
+        wr16(step + 6, by);
+        method(c, METHOD(rd(m), modifier_end), m, a, 2);
+      }
+  }
+  c->r[4] = esp;
+}
+static void modifiers_begin(rc_ctx *c, uint32_t mesh, uint32_t process) {
+  const uint32_t tasks = rd(process + RC_OFF(update_tasks)), n = rd8(mesh + RC_OFF(mesh_modifiers_used));
+  if (!rd8(process + RC_OFF(update_modifiers)) || !n) return;
+  const uint64_t esp = c->r[4];
+  const uint32_t step = ((uint32_t)esp - 16) & ~15u, a[3] = {mesh, step, tasks};
+  int begun[2] = {0, 0};
+  c->r[4] = step;
+  wr16(step + 6, ANY_STEP), w32_wr32(step + 8, process);
+  for (uint32_t i = 0; i < n; i++) {
+    if (!in_use(mesh, i)) continue;
+    const uint32_t m = rd(mesh + RC_OFF(mesh_modifiers) + 4 * i);
+    for (uint32_t k = 0; k < 2; k++) {
+      const uint32_t at = k ? STEP_AFTER : STEP_UPDATE;
+      if (!has_step(rd(m + RC_OFF(modifier_begin_steps)), rd(m + RC_OFF(modifier_begin_count)), at)) continue;
+      wr16(step + 4, at);
+      method(c, METHOD(rd(m), modifier_submit), m, a, 3);
+      begun[k] |= (uint8_t)c->r[0] != 0;
+    }
+  }
+  for (uint32_t k = 0; k < 2; k++) {  // whoever does the work is told of each step that anything has begun at
+    if (!begun[k]) continue;
+    const uint32_t until = rd16(step + 6);
+    c->r[0] = (k ? STEP_AFTER : STEP_UPDATE) << 16 | until;
+    method(c, RC_ADDR(mesh_tasks_go), 0, (uint32_t[]){tasks, until == ANY_STEP ? 0xffff0000u : 0xffffffffu}, 2);
+  }
+  c->r[4] = esp;
+}
+// (mesh@edi), and (process@eax, mesh@edi)
+void RC_WFN(mesh_modifiers_end)(rc_ctx *c);
+void RC_FN(mesh_modifiers_end)(rc_ctx *c) {
+  if (mode() != W32_NATIVE) {
+    RC_WFN(mesh_modifiers_end)(c);
+    return;
+  }
+  enter();
+  modifiers_end(c, (uint32_t)c->r[7]);
+  leave();
+  w32_guest_ret(c, (uint32_t)c->r[0], 0);
+}
+void RC_WFN(mesh_modifiers_begin)(rc_ctx *c);
+void RC_FN(mesh_modifiers_begin)(rc_ctx *c) {
+  if (mode() != W32_NATIVE) {
+    RC_WFN(mesh_modifiers_begin)(c);
+    return;
+  }
+  enter();
+  modifiers_begin(c, (uint32_t)c->r[7], (uint32_t)c->r[0]);
+  leave();
+  w32_guest_ret(c, (uint32_t)c->r[0], 0);
+}
+
 static void object_update(rc_ctx *c, uint32_t o, uint32_t process) {
   if (rd8(process + RC_OFF(update_animate))) animate(c, o, rd(process + RC_OFF(update_time)), 1, W32_TRAIL_OBJECT);
   place_by_class(c, o);
   sphere_by_class(c, o);
 }
 static void mesh_update(rc_ctx *c, uint32_t o, uint32_t process) {
-  const uint64_t edi = c->r[7];
-  if (rd8(o + RC_OFF(mesh_modifiers_used))) {
-    c->r[7] = o;
-    method(c, RC_ADDR(mesh_modifiers_end), o, 0, 0);
-  }
+  if (rd8(o + RC_OFF(mesh_modifiers_used))) modifiers_end(c, o);
   if (rd8(process + RC_OFF(update_animate))) animate(c, o, rd(process + RC_OFF(update_time)), 1, W32_TRAIL_MESH);
-  if (rd8(o + RC_OFF(mesh_modifiers_used))) {
-    c->r[7] = o;
-    c->r[0] = process;
-    method(c, RC_ADDR(mesh_modifiers_begin), o, 0, 0);
-  }
-  c->r[7] = edi;
+  if (rd8(o + RC_OFF(mesh_modifiers_used))) modifiers_begin(c, o, process);
   place_by_class(c, o);
   sphere_by_class(c, o);
 }

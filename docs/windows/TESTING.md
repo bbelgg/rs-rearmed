@@ -207,6 +207,9 @@ The rows marked "below" check this:
   - `things_compare`: searches in made-up trees of every size and shape, properties read and set on made-up entities,
     events handed out to made-up handlers, and boxes with numbers of every kind: the answers, the registers, every call
     of a method, and all of the memory afterwards.
+  - `string_compare`: strings of every length added to and let go, from the game's pools and past them, with texts that
+    lie in the string itself: the texts, the room each has, the thread's lists of free blocks, and what the pools have in
+    use at the end.
   - `glue_compare`: the particles' sums, on made-up emitters, particles and sprites, some with numbers that are none, or
     written one over another, the sprites' steps and the tracks of made-up effects. The memory afterwards, the generator
     of chance and what the game's functions were given are compared. Then two small functions, the same way.

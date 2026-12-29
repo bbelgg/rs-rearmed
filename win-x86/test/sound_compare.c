@@ -1,4 +1,4 @@
-// The sound engine's peak limiter, swept delay, equaliser and level shaper done natively
+// The sound engine's peak limiter, swept delay, equaliser, four filters in a row and level shaper done natively
 // (win-x86/shims/win32_sound.c) held to the game's own code, translated, in one process, on the same made-up sound.
 // engine_compare.h has how it is started.
 //
@@ -51,9 +51,9 @@ static double spent(void) {  // of this thread's time
 }
 // The call both ways from the same memory, then with the check on
 static const char *const what[] = {"the limiter, linked", "the limiter, each channel", "the swept delay",
-                                   "the equaliser", "the shaper"};
-static const uint32_t where[] = {0x1a35ba0, 0x1a35660, 0x1a0ab70, 0x1a34ae0, 0x1ac9dc0};
-enum { LINKED, EACH, SWEPT, BAND, SHAPER, KINDS };
+                                   "the equaliser", "the shaper", "four filters"};
+static const uint32_t where[] = {0x1a35ba0, 0x1a35660, 0x1a0ab70, 0x1a34ae0, 0x1ac9dc0, 0x1ac9580};
+enum { LINKED, EACH, SWEPT, BAND, SHAPER, FOUR, KINDS };
 static double took[KINDS][2];
 static void both_ways(int which, const uint32_t in[8], const uint32_t *a, int n, int pops, uint64_t no) {
   memcpy(before, RC32_H(memory), ROOM);
@@ -230,6 +230,31 @@ static void a_shaper(uint64_t no) {
   rc_ldmxcsr(C, 0x1f80);
 }
 
+// Four filters, each made or of any numbers, from one place to another, the same, or one that lies over it
+static void a_filter_made(uint32_t k, int odd) {
+  const float far = below(4) ? 0.9f + 0.0999f * (float)below(1000) / 1000 : 0, turn = 0.001f * (float)below(3000);
+  for (uint32_t j = 0; j < 3; j++) at(k)[j] = (float)(int32_t)rnd() / 2147483648.0f;
+  at(k)[3] = -2 * far * cosf(turn), at(k)[4] = far * far;
+  if (odd && below(2)) fill(k, 5, odd);
+}
+static void four_filters(uint64_t no) {
+  memset(RC32_H(memory), 0, SOUND);
+  const int odd = below(4) ? 0 : 2 + (int)below(5);
+  for (uint32_t i = 0; i < 4; i++) a_filter_made(SELF + 20 * i, odd);
+  for (uint32_t k = 0x14; k < 0x30; k++) at(SELF)[k] = (float)(int32_t)rnd() / 2147483648.0f;
+  if (odd && below(2)) fill(SELF + 0x60, 24, odd);
+  const uint32_t in = memory + SOUND, out = below(3) ? in : below(8) ? in + 4 * SAMPLES : in + 4 * below(12);
+  rc_ldmxcsr(C, below(3) ? 0x9f80 : 0x1f80);
+  for (int more = 1 + (int)below(3); more; more--) {
+    const uint32_t n = below(12) ? 1 + below(SAMPLES) : below(5);
+    const uint32_t from = below(40) ? in : SELF + 4 * below(0x40);  // (now and then the filters are the sound)
+    sound(at(in), SAMPLES, odd);
+    both_ways(FOUR, (uint32_t[8]){[ECX] = n, [EDX] = out}, (uint32_t[]){SELF, from}, 2, 0, no);
+    samples[FOUR] += n;
+  }
+  rc_ldmxcsr(C, 0x1f80);
+}
+
 // What a sample of stereo takes in a song: loud, with the gain on its way, and quiet, with the gain at rest. And the
 // native one's worst: one channel silent, the other louder with every sample (`loud` 0)
 static void timed(int linked, float loud) {
@@ -264,7 +289,7 @@ static void timed(int linked, float loud) {
 static void timed_others(void) {
   enum { BLOCKS = 400 };
   const uint32_t sweep = memory + SOUND + 8 * SAMPLES, kept = memory + 0x200;
-  for (int which = SWEPT; which <= SHAPER; which++) {
+  for (int which = SWEPT; which <= FOUR; which++) {
     double t[2] = {0};
     for (int s = 0; s < 2; s++) {
       rng = 77;
@@ -275,6 +300,8 @@ static void timed_others(void) {
         for (uint32_t k = 0; k < SAMPLES; k++) at(sweep)[k] = 0.5f + 0.5f * sinf(0.001f * (float)k);
       } else if (which == SHAPER) {
         a_shaper_made(0);
+      } else if (which == FOUR) {
+        for (uint32_t i = 0; i < 4; i++) memcpy(at(SELF + 20 * i), (float[]){1.1f, -1.8f, 0.8f, -1.8f, 0.9f}, 20);
       } else {
         memcpy(at(SELF), (float[]){1.1f, -1.8f, 0.8f, 1.8f, -0.9f}, 20);
         wr(BUFFER, memory + SOUND), wr(BUFFER + 12, SAMPLES | SAMPLES << 16);
@@ -290,6 +317,9 @@ static void timed_others(void) {
         else if (which == SHAPER)
           run(rc32_lookup(where[which]), (uint32_t[8]){0},
               (uint32_t[]){STATE, memory + SOUND, memory + SOUND, SAMPLES}, 4, 0, KEPT, "timed", 0);
+        else if (which == FOUR)
+          run(rc32_lookup(where[which]), (uint32_t[8]){[ECX] = SAMPLES, [EDX] = memory + SOUND},
+              (uint32_t[]){SELF, memory + SOUND}, 2, 0, KEPT, "timed", 0);
         else
           run(rc32_lookup(where[which]), (uint32_t[8]){[EAX] = SELF, [EDI] = kept}, (uint32_t[]){BUFFER, 2}, 2, 0, KEPT,
               "timed", 0);
@@ -307,7 +337,7 @@ void compare_all(int rounds) {
   if (!memory || !before || !after[0] || !after[1]) fprintf(stderr, "no memory\n"), exit(2);
   for (int r = 0; r < rounds; r++)
     a_limiter(1, (uint64_t)r), a_limiter(0, (uint64_t)r), a_swept_delay((uint64_t)r), a_band((uint64_t)r),
-        a_shaper((uint64_t)r);
+        a_shaper((uint64_t)r), four_filters((uint64_t)r);
   for (int k = 0; k < KINDS; k++)
     printf("%s: a sample of the made-up sounds: the game's own %.1f ns, native %.1f\n", what[k],
            took[k][0] * 1e9 / (double)samples[k], took[k][1] * 1e9 / (double)samples[k]);

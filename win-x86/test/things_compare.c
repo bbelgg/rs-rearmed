@@ -102,12 +102,13 @@ static uint32_t to_look_for(const tree *t, int style, uint32_t *high) {
 }
 
 // --- a call both ways, then with the check on --------------------------------------------------------------------
-enum { FIND, PLACE, KEPT_AT, IDS, NAMES, OF_TYPE, VALUE, CURRENT, GET, PUT, SET, SET_TWO, HAND_OUT, BOX, OBJECT, KINDS };
+enum { FIND, PLACE, KEPT_AT, IDS, NAMES, OF_TYPE, VALUE, CURRENT, GET, PUT, SET, SET_TWO, HAND_OUT, BOX, OBJECT, HELD,
+       KINDS };
 static const char *const what[KINDS] = {
     "a property looked for", "a number's place", "what is kept under a number", "the entry of an id",
     "the entry of a name", "a property of a type", "an entity's value", "a value to read",
     "a property read", "a property put", "a property set", "one set by two words", "an event handed out",
-    "a box with a point", "an object's place"};
+    "a box with a point", "an object's place", "an id's thing held"};
 static uint64_t found[KINDS], calls[KINDS], made;
 
 // The methods' calls written down
@@ -170,6 +171,7 @@ void RC_FN(numbered_place)(rc_ctx *c);
 void RC_FN(numbered_kept)(rc_ctx *c);
 void RC_FN(by_object_place)(rc_ctx *c);
 void RC_FN(scene_things_find)(rc_ctx *c);
+void RC_FN(scene_thing_held)(rc_ctx *c);
 void RC_FN(named_find)(rc_ctx *c);
 void RC_FN(entity_property_put)(rc_ctx *c);
 void RC_FN(entity_property_set)(rc_ctx *c);
@@ -224,6 +226,15 @@ static void finds(uint64_t round) {
     in[EDX] = memory + OUT, in[ESI] = head;
     wr(memory + OUT, to_look_for(&t, style, &high)), wr(memory + OUT + 4, high);
     both_ways(IDS, RC_FN(scene_things_find), in, 0, 0, 0, ALL_REGISTERS, 0, 0, round);
+    // the same one's thing, held: none, or one that so many have (one that nobody has any more is let go of by the
+    // game's own, whose method that is)
+    const uint32_t low = rd(memory + OUT);
+    for (uint32_t j = 0; j < t.n; j++) wr(t.node[j] + 0x18, below(6) ? memory + VALUES + 0x20 * below(NVALUES) : 0);
+    for (uint32_t j = 0; j < NVALUES; j++)
+      wr(memory + VALUES + 0x20 * j, below(4) ? 1 + below(5) : 0xfffffff0u + below(15));
+    in[EAX] = head - 0x20;
+    both_ways(HELD, RC_FN(scene_thing_held), in, (uint32_t[]){memory + OUT + 8, low, high}, 3, 3,
+              KEPT | 1u << EAX | 1u << EDX, 0, 0, round);
   }
 }
 
@@ -582,6 +593,7 @@ static void times(void) {
   }
   const uint32_t heads = things + TIMED * 0x100 + 0x2000, number = things + TIMED * 0x100 + 0x3000;
   a_tree(&ids, heads, 400, 2, 0, 1);
+  for (uint32_t j = 0, one = 0; j < ids.n; j++) wr(ids.node[j] + 0x18, one = block()), wr(one, 1);
   text_at = things + TIMED * 0x100 + 0x8000;
   named.head = heads + 0x40, named.n = 40;
   const uint32_t strings = rc32_alloc(0x40 * 40);
@@ -594,6 +606,8 @@ static void times(void) {
     in[FIND][k][ECX] = classes[e % 8], in[FIND][k][ESI] = key;
     in[KEPT_AT][k][ECX] = entity_at + RC_OFF(entity_values_map) - RC_OFF(numbered_kept_map), a[KEPT_AT][k][0] = key;
     in[IDS][k][ESI] = heads, in[IDS][k][EDX] = ids.node[below(ids.n)] + 16;
+    in[HELD][k][EAX] = heads - 0x20, a[HELD][k][0] = things + TIMED * 0x100 + 0x7000;
+    memcpy(&a[HELD][k][1], RC32_H(ids.node[below(ids.n)] + 16), 8);
     a[NAMES][k][0] = named.head, a[NAMES][k][1] = named.node[below(40)] + 16;
     in[PLACE][k][EDX] = entity_at + RC_OFF(entity_values_map), in[PLACE][k][ESI] = own[e].node[i] + 16;
     in[OF_TYPE][k][ECX] = entity_at;
@@ -633,7 +647,7 @@ static void times(void) {
     in[HAND_OUT][k][ECX] = self, a[HAND_OUT][k][0] = event, a[HAND_OUT][k][1] = by_id.node[below(by_id.n)] + 16;
   static const struct { int kind, n; rc_fn f; } each[] = {
       {FIND, 0, RC_FN(entity_property_find)},   {KEPT_AT, 1, RC_FN(numbered_kept)}, {OBJECT, 1, RC_FN(by_object_place)},
-      {IDS, 0, RC_FN(scene_things_find)},       {NAMES, 2, RC_FN(named_find)},
+      {IDS, 0, RC_FN(scene_things_find)},       {HELD, 3, RC_FN(scene_thing_held)}, {NAMES, 2, RC_FN(named_find)},
       {VALUE, 1, RC_FN(entity_property_value)}, {CURRENT, 1, RC_FN(entity_property_current)},
       {PLACE, 0, RC_FN(numbered_place)},        {OF_TYPE, 3, RC_FN(entity_property_of_type)},
       {GET, 1, RC_FN(entity_property_get)},     {BOX, 1, RC_FN(box_with_point)},

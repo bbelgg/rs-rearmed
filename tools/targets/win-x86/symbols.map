@@ -1554,7 +1554,7 @@ guitar_camera              0x011141b0  custom  void(void *guitar@esi, void *came
 guitar_camera_drop         0x011142e0  custom  void(void *guitar@esi, const void *name@ecx)  # plain ret; the Mac's 0x10019f070
 scene_view_ctor            unsupported  inlined where the pipeline makes its views (0x13482c6 to 0x13482e9)
 scene_things_find          0x014c4420  custom  void *(void *things@esi, const void *id@edx)
-scene_thing_held           unsupported  not looked for: the one of the Mac game that the native searches have
+scene_thing_held           0x01539380  custom    void *(void *holder@eax, void **held, uint64_t id)  # ret 0xc; 4 calls, in line at some 25 more
 scene_view_base            0x010b12c0  custom  void *(void *view@esi)  # 0x13482c6
 scene_view_table           0x1d29054  data  void *  # 0x13482cb
 scene_view_list_table      0x1d28570  data  void *  # 0x13482e2
@@ -1735,8 +1735,8 @@ sound_expander             0x01a08300  thiscall  void(void *self, void *buffer, 
 sound_power_made           0x1ed2598   data      uint32_t  # the guard of the next, a static: bit 0; 0x1a08533
 sound_power_scale          0x1ed2594   data      float  # 2^23 log2(10); 0x1a08553
 peak_limiter_linked        unsupported  not looked for: the native limiter is the Mac game's (overrides/src/effects_glue.c)
-dc_filter                  unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
-dc_filter_gain             unsupported  not looked for: the native one is the Mac game's (overrides/src/effects_glue.c)
+dc_filter                  0x01a0e860  thiscall  void(void *self, float *p, uint32_t n)  # ret 8; y = x - x1 + k y1; its one caller 0x1a0c1b0
+dc_filter_gain             0x01a0e940  thiscall  void(void *self, float *p, uint32_t n, float gain)  # ret 0xc; the same of the sound times a gain; the three RoomVerb process functions
 # --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
 efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8
@@ -2013,7 +2013,7 @@ box_with_point             0x01478ed0  thiscall  void(void *particles, const flo
 node_gathered              0x0155fbf0  thiscall  void(void *node, void *view)  # ret 4; slot 35 of the nodes' vtables: slot 35 of each child, unless the node is hidden
 node_drawn                 unsupported  not looked for: little of the game's time
 mesh_modifiers_step        unsupported  not looked for: little of the game's time
-mesh_tasks_go              unsupported  not looked for: mesh_modifiers_begin is called whole
+mesh_tasks_go              0x0163aaa0  custom    void(uint32_t steps@eax, void *tasks, uint32_t mask)  # ret 8; 0x1642268, 0x164229e
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
 # --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
 node_draw                  0x0155fc40  thiscall  void(void *node)  # slot 36: slot 36 of each child, unless the node is hidden

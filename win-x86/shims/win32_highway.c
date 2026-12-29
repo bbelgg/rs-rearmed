@@ -389,6 +389,71 @@ void RC_FN(named_next)(rc_ctx *c) {
   w32_guest_ret(c, next, 12);
 }
 
+// (this): what nobody but the map holds is taken out of it, the whole map through, under the names' lock (a critical
+// section, who has it, how many times). The game holds each reference as it asks how many there are (two, then, where
+// nobody else has it); here that is asked without holding it, as the map's own keeps it. The entry that goes is the
+// first of that name in its ring.
+enum { NAMED_MAP = 8, MAP_USED = 0xc, LOCK_BY = 0x18, LOCK_TIMES = 0x1c, MAP_LETS_GO = 8, MAP_FREES = 0x10 };
+static uint32_t entry_first(uint32_t map) {
+  const uint32_t rings = rd(map + MAP_RINGS), all = rd(map + MAP_RING);
+  for (uint32_t k = 0, at; k < rings; k++)
+    if ((at = rd(all + 4 * k))) return at;
+  return 0;
+}
+static inline int nobody_else(uint32_t o) {
+  return o && __atomic_load_n((uint32_t *)RC32_H(o + RC_OFF(object_users)), __ATOMIC_SEQ_CST) < 2;
+}
+// Where the first entry of that name hangs in its ring
+static uint32_t first_named(uint32_t map, uint32_t called) {
+  const char *name = RC32_H(called);
+  uint32_t at = rd(map + MAP_RING) + 4 * ring_of(called, rd(map + MAP_RINGS)), it;
+  while ((it = rd(at)) && strcmp(name, RC32_H(rd(it + ENTRY_NAME)))) at = it;
+  return at;
+}
+void RC_WFN(named_let_go)(rc_ctx *c);
+void RC_FN(named_let_go)(rc_ctx *c) {
+  const int m = mode();
+  if (!m) {
+    RC_WFN(named_let_go)(c);
+    return;
+  }
+  const uint32_t map = (uint32_t)c->r[1] + NAMED_MAP, lock = RC_ADDR(named_lock);
+  if (m == W32_BOTH) {  // how many go, counted under the lock, which the game's own then takes once more
+    w32_cs_enter(c, lock);
+    uint32_t left = rd(map + MAP_USED);
+    int twice = 0;  // a name that is there twice: another entry goes than the one that was asked, so no count
+    for (uint32_t e = entry_first(map); e; e = entry_after(map, e)) {
+      left -= (uint32_t)nobody_else(rd(e + ENTRY_REF));
+      twice |= rd(first_named(map, rd(e + ENTRY_NAME))) != e;
+    }
+    RC_WFN(named_let_go)(c);
+    if (!twice) w32_native_checked(&w32_native_highway, "names let go", rd(map + MAP_USED) == left);
+    w32_cs_leave(lock);
+    return;
+  }
+  enter();
+  w32_cs_enter(c, lock);
+  w32_wr32(lock + LOCK_TIMES, rd(lock + LOCK_TIMES) + 1);
+  w32_wr32(lock + LOCK_BY, *w32_teb(c, RC32_TEB_TID));
+  for (uint32_t e = entry_first(map), next; e; e = next) {
+    next = entry_after(map, e);
+    if (!nobody_else(rd(e + ENTRY_REF))) continue;
+    const uint32_t at = first_named(map, rd(e + ENTRY_NAME));
+    uint32_t it = rd(at);
+    if (!it) continue;
+    w32_wr32(at, rd(it));
+    call(c, rd(rd(map) + MAP_LETS_GO), map, &it, 1);
+    call(c, rd(rd(map) + MAP_FREES), map, &it, 1);
+    w32_wr32(map + MAP_USED, rd(map + MAP_USED) - 1);
+  }
+  const uint32_t times = rd(lock + LOCK_TIMES) - 1;
+  w32_wr32(lock + LOCK_TIMES, times);
+  if (!times) w32_wr32(lock + LOCK_BY, 0);
+  leave();
+  w32_cs_leave(lock);
+  w32_guest_ret(c, 0, 0);
+}
+
 // --- the beams of light ----------------------------------------------------------------------------------------------
 // One of the lights that go up from the stage and come down again: where its light is and how far it shines, how its
 // beam is coloured, how thick and how bright it is by the music, by the time since it began. One that begins or ends

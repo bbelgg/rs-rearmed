@@ -281,6 +281,11 @@ static void run_tests(rsp_shell *sh) {
     CHECK(r[3].code == 2 && r[3].a == 36 && r[3].b == '\r', "keyup has no cmd bit");
     CHECK(r[4].code == 1 && r[4].a == 126 && r[4].b == 0xf700, "up arrow");
   }
+  // a key with a controller button's code (Spotlight's; rc_button.h) isn't the game's
+  base = atomic_load(&g_nrec);
+  [w sendEvent:key_event(w, NSEventTypeKeyDown, @"", @"", 0x81, 0)];
+  [w sendEvent:key_event(w, NSEventTypeKeyUp, @"", @"", 0x81, 0)];
+  CHECK(collect(base, 1) == 0, "a key from 0x80 up reached the game");
   // flagsChanged: only while Control is down, as a key-down with char 0
   base = atomic_load(&g_nrec);
   [w sendEvent:key_event(w, NSEventTypeFlagsChanged, @"", @"", 56, NSEventModifierFlagShift)];

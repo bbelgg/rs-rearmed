@@ -18,11 +18,13 @@
 #include <dlfcn.h>
 #endif
 
+#include "rc_button.h"
 #include "rc_game.h"
 #include "rc_keys.h"
 #include "rc_mod.h"
 #include "rc_who.h"
 #include "rs_mod_time.h"
+#include "mod_buttons.h"
 #include "mod_settings.h"
 
 #define MAX_KEYS 128
@@ -140,6 +142,10 @@ static int on_input(rc_ctx *c, void *user) {
     return 1;
   }
   if ((code != 1 && code != 2) || key < 0 || key >= 128) {
+    // a controller's button (mod_buttons.c) is no hotkey, but one opens a search and one closes it
+    const int button = code == 1 ? rs_button_of(key) : -1;
+    if (button == RC_BUTTON_WEST && !rc_game_get(&s)) search_may_open(&s, 0);
+    if (button == RC_BUTTON_BACK) g_search[0] = 0;
     if (!page || code < 3 || code > 5) return 0;
     ov_ret_void(c);
     return 1;

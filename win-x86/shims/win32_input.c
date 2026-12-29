@@ -19,11 +19,13 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "rc_button.h"
 #include "rc_hook.h"
 #include "win32_shims.h"
 
 // macOS key code -> DIK, VK (0: not mapped)
-static const uint8_t mac_keys[128][2] = {
+#define NKEYS RC_BUTTON_KEY(RC_BUTTON_COUNT)
+static const uint8_t mac_keys[NKEYS][2] = {
     [0x00] = {0x1e, 'A'}, [0x01] = {0x1f, 'S'}, [0x02] = {0x20, 'D'}, [0x03] = {0x21, 'F'},
     [0x04] = {0x23, 'H'}, [0x05] = {0x22, 'G'}, [0x06] = {0x2c, 'Z'}, [0x07] = {0x2d, 'X'},
     [0x08] = {0x2e, 'C'}, [0x09] = {0x2f, 'V'}, [0x0b] = {0x30, 'B'}, [0x0c] = {0x10, 'Q'},
@@ -49,6 +51,15 @@ static const uint8_t mac_keys[128][2] = {
     [0x75] = {0xd3, 0x2e}, [0x76] = {0x3e, 0x73}, [0x77] = {0xcf, 0x23}, [0x78] = {0x3c, 0x71},
     [0x79] = {0xd1, 0x22}, [0x7a] = {0x3b, 0x70}, [0x7b] = {0xcb, 0x25}, [0x7c] = {0xcd, 0x27},
     [0x7d] = {0xd0, 0x28}, [0x7e] = {0xc8, 0x26},
+    // the game's controller buttons (rc_button.h), each as the key the game's ui_inputmap gives it
+#define B(name) [RC_BUTTON_KEY(RC_BUTTON_##name)]
+    B(UP) = {0xc8, 0x26}, B(DOWN) = {0xd0, 0x28}, B(LEFT) = {0xcb, 0x25}, B(RIGHT) = {0xcd, 0x27},
+    B(CONFIRM) = {0x1c, 0x0d}, B(BACK) = {0x01, 0x1b}, B(WEST) = {0x42, 0x77}, B(NORTH) = {0x41, 0x76},
+    B(L1) = {0x3b, 0x70}, B(R1) = {0x3d, 0x72}, B(L2) = {0x3c, 0x71}, B(R2) = {0x3e, 0x73},
+    B(L3) = {0x43, 0x78}, B(R3) = {0x44, 0x79}, B(START) = {0x3f, 0x74}, B(VIEW) = {0x40, 0x75},
+    B(PAGE_UP) = {0xc9, 0x21}, B(PAGE_DOWN) = {0xd1, 0x22}, B(TOP) = {0xc7, 0x24}, B(BOTTOM) = {0xcf, 0x23},
+    B(TONE_1) = {0x02, '1'}, B(TONE_2) = {0x03, '2'}, B(TONE_3) = {0x04, '3'}, B(TONE_4) = {0x05, '4'},
+#undef B
 };
 
 #define NEV 256
@@ -161,6 +172,7 @@ int w32_mode_is_cable(int player, int is, int mode) {
   return (c.r[0] & 0xff) != 0;
 }
 
+static void key_in(int mac, int down, uint32_t ch);
 static void key_apply(int mac, int down, uint32_t ch);
 static void move_apply(int32_t x, int32_t y, int32_t dx, int32_t dy);
 static void wheel_apply(int32_t delta);
@@ -224,10 +236,10 @@ void w32_input_frame(void) {
 }
 
 // A mod's call to input_sink: the key goes in as the host's do, so it goes through the hooks and reaches the game as
-// a window message. The Mac's values: code 1 down, 2 up, a the key, b its character.
+// a window message. The Mac's values: code 1 down, 2 up, a the key or a controller's button, b its character.
 int rc_call_seam(const char *name, const uint64_t *ints, int nint) {
   if (!name || strcmp(name, p_input.name) || nint < 3 || (ints[0] != 1 && ints[0] != 2)) return -1;
-  w32_input_key((int)ints[1], ints[0] == 1, (uint32_t)ints[2]);
+  key_in((int)ints[1], ints[0] == 1, (uint32_t)ints[2]);
   return 0;
 }
 
@@ -235,12 +247,16 @@ void w32_input_focus(int active) {
   if (!seam_hold(EV_FOCUS, active, 0, 0, 0)) w32_user_focus(active);
 }
 
-// A key from the host: macOS key code, down or up, and the character it types (0: none).
+// A key from the host: macOS key code, down or up, and the character it types (0: none). A few of Apple's keys have
+// codes from 0x80 up (Spotlight, brightness), which here are the controller buttons mods press: those are no key.
 void w32_input_key(int mac, int down, uint32_t ch) {
+  if (mac < RC_BUTTON_KEY(0)) key_in(mac, down, ch);
+}
+static void key_in(int mac, int down, uint32_t ch) {
   if (!seam_hold(EV_KEY, mac, down, (int32_t)ch, 0)) key_apply(mac, down, ch);
 }
 static void key_apply(int mac, int down, uint32_t ch) {
-  if (mac < 0 || mac >= 128 || !mac_keys[mac][0]) return;
+  if (mac < 0 || mac >= NKEYS || !mac_keys[mac][0]) return;
   uint8_t dik = mac_keys[mac][0], vk = mac_keys[mac][1];
   pthread_mutex_lock(&in_mu);
   int was = in.dik[dik] & 0x80;
@@ -257,7 +273,7 @@ static void key_apply(int mac, int down, uint32_t ch) {
 // The window lost the keyboard: every key and button held goes up, as nothing tells the game later
 // (a key released in another application never reaches this one).
 static void release_held(void (*key)(int, int), void (*button)(int, int)) {
-  for (int mac = 0; mac < 128; mac++) {
+  for (int mac = 0; mac < NKEYS; mac++) {
     pthread_mutex_lock(&in_mu);
     int down = mac_keys[mac][0] && (in.dik[mac_keys[mac][0]] & 0x80);
     pthread_mutex_unlock(&in_mu);

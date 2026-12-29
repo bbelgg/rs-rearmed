@@ -1762,3 +1762,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - It showed that Escape, held on the settings page, went on to pause the song. A held key is now whose its first press
     was, until it is let go (`mod_keys.c`, every edition). Shown by `test_mod_api`; not run in a game since.
   - Not tried: a real Control+O, the page's row in the game's menu, three or four players, a guitar, Learn & Play.
+- **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
+  no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
+  - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next
+    group, favourite, search, playing a song, tone switch, pause and resume, next section, and Riff Repeater.
+  - The sample `remote.c` showed that a listener couldn't tell a held button from a new press: Start held for 1.5 s
+    paused the song and went on with it. The event now says so (`repeat`), and the sample asks. Shown by `test_mod_api`
+    for the event; the sample has not been run in a game since.
+  - Not tried: a real controller, Learn & Play, the settings page by a button, the window losing the focus, Multiplayer,
+    Session Mode, the Tone Designer, the Guitarcade.

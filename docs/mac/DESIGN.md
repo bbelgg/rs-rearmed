@@ -1333,7 +1333,7 @@ What a mod has:
   `cache.psarc`, or a movie of `static.psarc`. Every mod's edits go into one file, written to `mod-edits/` in the game's
   folder. The pre hook on `frontend_open_file` opens it before the overlay's and the game's own
   ([how it works](../recompiler/README.md#edits-of-the-games-files)).
-- **The game's state, keys and settings** (`rc_game.h`, `rc_keys.h`, `rc_settings.h`):
+- **The game's state, keys, buttons and settings** (`rc_game.h`, `rc_keys.h`, `rc_button.h`, `rc_settings.h`):
   [below](#what-the-game-is-doing).
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`) works on both renderers. Its text is drawn by CoreText,
   into an image kept while it is used. A mod that changes a game texture
@@ -1363,6 +1363,17 @@ Nothing of it hooks the game until a mod, or the companion feed, asks for someth
 - **The chart** (`song_chart.c`). It is read from the arrangement as the game loads it (`sng_*`), at full difficulty.
 - **Keys** (`mod_keys.c`, `rc_keys.h`). A key a mod takes doesn't reach the game. While the player may be typing, in a
   text entry or a song search, no mod gets one.
+- **Controller buttons** (`mod_buttons.c`, `rc_button.h`). For mods that read a controller, and those that listen.
+  - `ui_inputmap.database.json` gives each controller button a key: Cross is Return, Circle Escape, the rest F1 to F10.
+    `ui_inputactions.database.json` lists the keys and buttons for each thing a menu does, its MacOS and Win32 lists too.
+    Both games take no controller name in those lists (tried 2026-12-29). The names `KeyF1` to `KeyF10` have the same
+    keys, and no list uses them. So an edit of the file puts them beside the controller's. It also gives Switch Path its
+    R1, and the Mac's Restore Gain its Triangle, which the lists lack.
+  - A button is sent to `input_sink` as a key with a code of its own, from 0x80 up, so it sets off no hotkey. The Mac
+    game's table of codes (`scaleform_keycode_table`) has no F1 to F10, and room for these. Learn & Play's are in
+    `win32_input.c`. A few of Apple's keys have such codes too (Spotlight 0x81, brightness 0x90 and 0x91). The window
+    leaves those out (`rsp_shell.m`, `w32_input_key`), so that they press no button.
+  - A press and its release reach the game in two frames, and what is held goes up when the window leaves the front.
 - **Settings** (`mod_settings.c`, `rc_settings.h`). One page for every mod, drawn with the overlay API. Each mod's
   choices are in `settings.txt`, in its own folder: `<home>/mods-data/<mod>/` (`rc_mod_dir`).
 - **The companion feed** (`feed.c`, `RS_FEED=1`). The events as lines of JSON on a unix socket in the home

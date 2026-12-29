@@ -31,5 +31,16 @@ void rs_picture_gl_window(GLint *w, GLint *h);  // the size of what the game's f
 int rs_picture_gl_samples_target(void);          // the next draw samples the picture it draws into
 int rs_picture_gl_has(int major, int minor, const char *extension);  // the driver's version, or its own list
 int rs_picture_gl_videocore(void);               // a Raspberry Pi's graphics
+int rs_picture_gl_gap(void);  // the next draw samples a unit above one it doesn't, or may do so
+
+// halves_gl.c's: before each draw, unless off; and an upload, 1 when it has given it in halves
+extern int rs_halves_on;
+void rs_halves_draw(void);
+int rs_halves_image(GLenum target, GLint level, GLint internal, GLsizei w, GLsizei h, GLint border, GLenum format,
+                    GLenum type, const void *data);
+int rs_halves_sub_image(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type,
+                        const void *data);
+int rs_halves_compressed(GLenum target, GLint level, GLenum internal, GLsizei w, GLsizei h, GLint border, GLsizei size,
+                         const void *data);
 
 #endif

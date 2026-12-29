@@ -96,6 +96,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
     with CGL over EGL.
   - `picture_gl.c`: MSAA, anisotropic filtering and the supersampled screen
   - `tile_gl.c`: what a tile-based graphics chip, as a Raspberry Pi's, need not load or store
+  - `halves_gl.c`: uploads in two halves on a Raspberry Pi, around a fault of its driver
   - `gen_system_gl.py`, `khronos_headers.py`: the build runs them. The first makes libRSSystemGL's forwarders. The
     second makes OpenGL's headers from Khronos's, as Mesa installs them.
 - `compat/`: the few macOS functions and header names the shared code uses, so `shims/` builds from its own sources.

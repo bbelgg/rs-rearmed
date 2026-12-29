@@ -2234,6 +2234,14 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **So the DLC go 20 to a line** (`gamefiles.DlcFetch`, `rs_install.steam_commands`). The installer's own code asked
     that Steam for eight depots: two lines, six downloaded and two without a depot, in four seconds. The account had no
     DLC of the game there, so those were free ones (Steam's own runtimes). A whole setup with an account's DLC is owed.
+- **2026-12-29, the Mac game on a Raspberry Pi 5** (not released). Cross-built, with Mesa 24.2.8, offscreen and silent.
+  - It ended in the driver as Walk This Way started, every time: `rebind_sampler_views` of Mesa's v3d, called from a
+    whole upload of a one-level texture, goes through a gap in the last draw's textures. An older build of ours did it
+    too, and `RS_GL_TILES=0` made no difference.
+  - With uploads in halves after such a draw (`linux/gl/halves_gl.c`) the song played, at 45 to 50 frames a second at
+    800x600. `halves_gl_test` ends in the driver there with `RS_GL_HALVES=0`, and passes without.
+  - Learn & Play played a song on the same Raspberry Pi at 58 frames a second at 640x360.
+  - Not tried: a screen, a guitar, a Raspberry Pi 4.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

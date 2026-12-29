@@ -15,7 +15,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **Fixes and mods** | All the built-in fixes run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but ToneHost and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
 | **Learn & Play** | Plays (new in 1.24.0): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
-| **arm64** | Beta (new in 1.24.0): the arm64 AppImage sets up either game, built on your PC ([INSTALL.md](INSTALL.md#arm64-beta)). Learn & Play plays on the two arm64 PCs below. The Mac game plays smoothly on the M1, with a Real Tone Cable and the lessons' videos ([ARM64.md](ARM64.md#where-the-mac-game-stands)). It hasn't been tried on the Raspberry Pi. |
+| **arm64** | Beta (new in 1.24.0): the arm64 AppImage sets up either game, built on your PC ([INSTALL.md](INSTALL.md#arm64-beta)). Learn & Play plays on the two arm64 PCs below. The Mac game plays smoothly on the M1, with a Real Tone Cable and the lessons' videos ([ARM64.md](ARM64.md#where-the-mac-game-stands)). On the Raspberry Pi 5 it has played songs in unattended runs, unseen and silent (not released). |
 
 ### Tested on
 
@@ -64,7 +64,7 @@ With no promise of when:
 - Measure JACK's delay, and handle its input as PipeWire's is.
 - Let RS Re-ARMed's copy of the game live on another drive than the home folder.
 - Turn Steady latency for USB audio on by default, once more interfaces have been tried.
-- arm64: the Mac game on a Raspberry Pi 5, its setup with Steam's own download, and the sound of its lessons' videos.
+- arm64: the Mac game on a Raspberry Pi 5 with a screen and a guitar, its setup with Steam's own download, and the sound of its lessons' videos.
 - Smaller fixes inside the program, among them 32-frame buffers and the points left from the code review.
 
 Every item in full: [Next work](details/PLAN.md#next-work).

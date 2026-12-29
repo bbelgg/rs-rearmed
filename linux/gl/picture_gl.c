@@ -750,6 +750,17 @@ static uint32_t sampled_units(void) {
   return m | g_fixed_units;
 }
 
+// halves_gl.c's. An ARB program's and fixed function's textures keep their units' places in the driver; Mesa counts a
+// GLSL program's samplers one after another, whatever units they hold.
+int rs_picture_gl_gap(void) {
+  if (g_program) {
+    glsl_rec *r = glsl_of(g_program, 0);
+    if (r && r->known && r->fragment) return 0;
+  }
+  const uint32_t m = sampled_units();
+  return m == ~0u || (m & (m + 1));
+}
+
 static GLuint own_color(void) {
   fbo_rec *r = fbo_of(g_bound, 0);
   return r ? r->color : 0;
@@ -1122,7 +1133,8 @@ EXPORT void glDeleteTextures(GLsizei n, const GLuint *list) {
 EXPORT void glTexImage2D(GLenum target, GLint level, GLint internal, GLsizei w, GLsizei h, GLint border, GLenum format,
                          GLenum type, const void *data) {
   MESA_FN(real, void (*)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *), "glTexImage2D");
-  real(target, level, internal, w, h, border, format, type, data);
+  if (!rs_halves_image(target, level, internal, w, h, border, format, type, data))
+    real(target, level, internal, w, h, border, format, type, data);
   if (target != GL_TEXTURE_2D || level) return;
   GLuint unit = g_active - GL_TEXTURE0;
   if (unit >= 32) return;

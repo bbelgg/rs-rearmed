@@ -773,6 +773,15 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   all of them questions about OpenGL's state, would be for nothing on a PC. `RS_GL_TILES=1` turns them on for any chip
   and `0` turns them off. `poison` fills what is given up with magenta first, so that a mistake shows on any chip. Only
   one doesn't: a depth given up in the middle of a pass, which V3D alone draws wrong.
+- **Uploads in halves on a Raspberry Pi** (`linux/gl/halves_gl.c`, not released), around a fault of Mesa's v3d. The Mac
+  game ended in the driver there as a song started.
+  - A one-level texture given whole gets new memory, and v3d goes through the textures of the last draw to point them at
+    it. A fragment program that samples units 0 and 2 leaves a gap at 1, which v3d reads through. Mesa's main branch
+    still had it on 2026-12-29.
+  - So after a draw with such a gap, an upload is given as two halves, which never get there. A single block of 4 by 4
+    is given room for smaller levels first. A texture of one pixel is left as it is.
+  - Only on V3D, as half an upload has to wait for the draws that still read the texture. `RS_GL_HALVES=1` does it to
+    every upload on any chip, and `0` to none.
 - **Draws that sample the texture they draw into** have a texture barrier before them, where the Metal core samples a
   copy. The tuner blurs its peg's glow in place that way, twice a frame.
   - OpenGL leaves such a draw undefined. A driver that keeps a pass in tile memory (Mesa's asahi on an Apple M1) gives

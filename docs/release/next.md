@@ -115,6 +115,9 @@ empties this file. -->
   against the music, in milliseconds, for a screen that shows the picture late or speakers that are a few milliseconds
   late. Set the game's own **Display Lag Correction** first (OPTIONS, VISUAL SETTINGS). Note timing adds to it, and can
   also bring the notes later. When a note counts as hit doesn't change.
+- **Linux on a Raspberry Pi: Rocksmith 2014 no longer crashes as a song starts.** The Raspberry Pi's graphics driver has
+  a fault that the game met there. It is worked around. A song then ran at 45 to 50 frames a second at 800x600 on a
+  Raspberry Pi 5.
 - **Linux on a Raspberry Pi: a song's picture takes about a quarter less time.** The graphics chip no longer loads and
   stores pictures that nobody looks at, and textures have the game's own filtering there by default. **Texture
   filtering** in Settings and switches brings the sharper 16x back. Choose 1280x720 in the game's Visual Settings: a

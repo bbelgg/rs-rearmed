@@ -128,7 +128,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; it tells you about a new release but doesn't install it |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ either game, by Steam for Linux |
 | Learn & Play on Linux, built on your PC by the Linux installer | not applicable | not applicable | ✅ on x86-64; ✅ on arm64 as a beta, tested on a Raspberry Pi 5 and an M1 MacBook Air: [how](docs/linux/INSTALL.md#learn--play) |
-| The Mac game on arm64 Linux | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ not tried on a Raspberry Pi: [how](docs/linux/INSTALL.md#arm64-beta) |
+| The Mac game on arm64 Linux | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ on a Raspberry Pi 5 only in unattended runs: [how](docs/linux/INSTALL.md#arm64-beta) |
 | Learn & Play needs no Microsoft library to set up (not released) | not applicable | ❌ four, from Steam or from Microsoft | ✅ |
 | Switches set in the installer (Settings and switches…) | ✅ | ✅ | ✅ |
 | Offline, no Ubisoft sign-in, your Steam profiles copied in once | ✅ | ✅ | ✅ the network guard built into the program |

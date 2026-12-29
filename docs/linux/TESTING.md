@@ -266,6 +266,10 @@ What each test checks:
   `RS_GL_TILES=1`, `poison` and `0`. It draws quads that cover their target, and ones that don't by one thing each: a
   number, a vertex, a viewport, a test, a discard. It counts what was given up and compares every pixel. The count alone
   shows a depth given up in the middle of a pass, which only a Raspberry Pi's V3D draws wrong.
+
+  `linux/test/halves_gl_test.c` checks the uploads given in halves around a fault of V3D's driver (not released), with
+  `RS_GL_HALVES=1` and as it is by default. After a draw that samples units 0 and 2 it gives textures of every shape,
+  reads them back and compares every pixel. On a Raspberry Pi, `RS_GL_HALVES=0` shows the fault: it ends in the driver.
 - **Learn & Play's window** (new in 1.24.0): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
   `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, and the context handed
   between threads. It also has an X server of its own (`Xvfb`), which the test ends while the window is drawn. The game
@@ -1677,6 +1681,7 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_NATIVE_DETECT=0`, `=check` | the same for the note detection's own sums. Learn & Play's is `LP_NATIVE_DETECT` |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |
 | `RS_GL_TILES=1`, `0` or `poison` | what a tile-based graphics chip need not load or store, given up on any chip, or on none (`linux/gl/tile_gl.c`, not released; by default on a Raspberry Pi's alone). `poison` fills it with magenta, and a depth with 0.5, first: magenta in the picture, or anything drawn otherwise than with `0`, is a mistake |
+| `RS_GL_HALVES=1` or `0` | a texture's first level uploaded in two halves: every one on any chip, or none (`linux/gl/halves_gl.c`, not released; by default on a Raspberry Pi's alone, after a draw that would end in its driver) |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format. The lines have the seconds since the start where the Mac's have the frame, and there is no `FILE.draws`. Each content is saved to DIR. Textures of those hashes are drawn solid magenta. |
 | `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit; an OpenGL error check after every call (`check-gl` runs with it); counts; the load and every first error; the sources handed to `glShaderSource` |
 | `RS_GL_TRACE_DIR=DIR` and the rest of the Mac's frame tracer | compiled into libRSOpenGL, but nothing ends its frames here. An experiment that called its `rs_tr_frame_end` before each swap (`linux/src/shell.c`) traced the blank second ([LOG.md](LOG.md), 2026-12-10). |

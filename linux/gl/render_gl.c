@@ -468,7 +468,8 @@ void rs_render_gl_deleted(GLsizei n, const GLuint *list) {
 EXPORT void glCompressedTexImage2D(GLenum target, GLint level, GLenum internal, GLsizei w, GLsizei h, GLint border,
                                    GLsizei size, const void *data) {
   MESA_FN(real, void (*)(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void *), "glCompressedTexImage2D");
-  real(target, level, internal, w, h, border, size, data);
+  if (!rs_halves_compressed(target, level, internal, w, h, border, size, data))
+    real(target, level, internal, w, h, border, size, data);
   if (target != GL_TEXTURE_2D || level) return;
   game_tex *t = tex_of(bound_2d(), 1);
   if (!t) return;
@@ -484,7 +485,8 @@ EXPORT void glCompressedTexImage2D(GLenum target, GLint level, GLenum internal, 
 EXPORT void glTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format,
                             GLenum type, const void *data) {
   MESA_FN(real, void (*)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *), "glTexSubImage2D");
-  real(target, level, x, y, w, h, format, type, data);
+  if (!rs_halves_sub_image(target, level, x, y, w, h, format, type, data))
+    real(target, level, x, y, w, h, format, type, data);
   if (target != GL_TEXTURE_2D || (!g_texlog && !atomic_load(&g_nrules))) return;
   game_tex *t = tex_of(bound_2d(), 0);
   if (!t) return;
@@ -531,7 +533,8 @@ static void upload(const struct rule *r) {
   store(GL_UNPACK_SKIP_ROWS, 0);
   store(GL_UNPACK_SKIP_PIXELS, 0);
   store(GL_UNPACK_ALIGNMENT, 4);
-  image(GL_TEXTURE_2D, 0, GL_RGBA8, r->rgba_w, r->rgba_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, r->rgba);
+  if (!rs_halves_image(GL_TEXTURE_2D, 0, GL_RGBA8, r->rgba_w, r->rgba_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, r->rgba))
+    image(GL_TEXTURE_2D, 0, GL_RGBA8, r->rgba_w, r->rgba_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, r->rgba);
   pop();
   if (pbo) bind_buffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
   param(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
@@ -608,6 +611,7 @@ static void draw_end(void) {
 // target may have it cleared (tile_gl.c, which is told of it by what follows CALL).
 #define DRAW(call, ...)                                 \
   do {                                                  \
+    if (rs_halves_on) rs_halves_draw();                 \
     if (g_own_units) rs_picture_gl_own_target();        \
     if (!g_rule_units) {                                \
       if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);   \

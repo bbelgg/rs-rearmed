@@ -50,6 +50,7 @@ headers say how each call behaves.
 | Know a song's arrangements, choose one, or offer a variant | `rc_arrangement_on_page`, `rc_arrangement_choose` | `rc_arrangement.h` |
 | Take the place of a built-in feature | `rc_feature_replace` | `rc_feature.h` |
 | Take a hotkey, or press a key | `rc_key_on`, `rc_key_send` | `rc_keys.h` |
+| Press the game's controller buttons, or hear the ones a mod presses | `rc_button_send`, `rc_button_on` | `rc_button.h` |
 | Give the player settings | `rc_setting_add` | `rc_settings.h` |
 | Change a file in any of the game's archives, but not a song's in `dlc/` | `rc_asset_edit` | `rc_asset.h`, `rc_asset_help.h` |
 | Give the game a file of your own | `rc_file_provide` | `rc_file.h` |
@@ -95,10 +96,27 @@ Save it as `my.c`, and build it with `tools/mod-template/build.sh --install my.c
   be hit, setting the level, slowing the song, looping and editing the chart. Its mastery and scores are then not
   written to the player's profile. If your mod makes a song easier or harder another way, call `rc_play_alter`.
 
+## The game's controller buttons
+
+RS Re-ARMed reads no controller, but the games still know what each button of a console's controller does on each screen.
+A mod can press those buttons from its own input: a controller, a foot switch or MIDI.
+
+- Call `rc_button_init` in the constructor, then `rc_button_send(RC_BUTTON_START, 1)` and `(…, 0)` from any thread.
+- **Repeat what is held.** The game doesn't. To go on through a list, wait 400 ms, then send the press again about
+  every 100 ms.
+- **Start only pauses.** To go on with the song by it too, send `RC_BUTTON_BACK` while the pause menu is up.
+  [`remote.c`](../tools/mods/samples/remote.c) does this.
+- **Listen with `rc_button_on`** to take a button, or two held together, that a mod sends. Don't read that mod's controller
+  yourself: everything would be pressed twice.
+- Buttons don't set off hotkeys. While the MOD SETTINGS page is open, they control it.
+- In Learn & Play, once a mod asks for the buttons, the keyboard's F1 to F10 do what L1, L2, R1, R2, Start, View,
+  Triangle, Square, L3 and R3 do.
+
 ## The rules
 
 - **Ask in the constructor.** It runs before any of the game's code. Hooks, edits, events, keys and settings are all
-  asked for there. If you only read the state with `rc_game_get`, call it once there too: that starts the following.
+  asked for there, and the controller buttons. If you only read the state with `rc_game_get`, call it once there too:
+  that starts the following.
 - **Say what you need.** Put `RC_MOD_NEEDS(2, "1.25.0")` in your mod: the interface's level (`RC_MOD_API` in
   `rc_hook.h`) and the release that brought it. An older RS Re-ARMed then doesn't load the mod, and its log says which
   release to get. 1.24.0 and before don't know this. There, a mod with newer calls fails with a load error.
@@ -108,7 +126,8 @@ Save it as `my.c`, and build it with `tools/mod-template/build.sh --install my.c
 - **Hotkeys rest while the player may be typing.** That is in a text entry and in a song search. A click in a song
   list may have opened the search, so it counts too. Escape or another screen ends it. In Learn & Play, Shift opens the
   search. A hotkey with Shift still works there until the player types.
-- **Don't wait.** Reading a big file or sleeping in an event stops the game. Use a thread of your own.
+- **Don't wait.** Reading a big file or sleeping in an event stops the game. Use a thread of your own. That
+  thread should wait in `read` or `poll`, not in `fgets` or `fread`, or Learn & Play can't quit.
 - **Stay offline.** The network guard refuses every connection to the internet. On Linux, only unix sockets work.
 - **Never write the player's saves or the game's archives.**
 

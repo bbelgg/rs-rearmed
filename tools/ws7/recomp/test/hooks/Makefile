@@ -16,7 +16,7 @@
 #                        Nonstop Play and whose guitar is made, overrides/mods/players_song.c, players_guitars.c); test_players_camera (the
 #                        order of what is see-through in the optimized view, overrides/mods/players_camera.c); test_audio_in (the guitar's queues with the lean queue on: what one
 #                        player's input does leaves the other's alone, overrides/src/audio_in.c); test_mod_api (what mods are given of the game,
-#                        and the companion feed: overrides/mods/game_state.c, song_chart.c, highway.c, highway_view.c, player_info.c, mod_keys.c, mod_settings.c, feed.c); test_shared64, test_shared32 (the built-in fixes both
+#                        and the companion feed: overrides/mods/game_state.c, song_chart.c, highway.c, highway_view.c, player_info.c, mod_keys.c, mod_buttons.c, mod_settings.c, feed.c); test_shared64, test_shared32 (the built-in fixes both
 #                        editions share, overrides/mods/mods_shared.c: one object, built as a mod is, on both runtimes)
 OUT      ?= build
 root     := ../../../../..
@@ -31,7 +31,7 @@ game     := $(root)/shims/game
 ASSETS   := $(runtime)/rc_asset.c $(runtime)/rc_7z.c $(runtime)/rc_psarc.c $(runtime)/rc_file.c $(game)/src/crypto_aes.c
 ASSETS_H := $(wildcard $(runtime)/rc*.h) $(game)/include/rs_crypto.h archives.h
 # what mods are given of the game, and the companion feed (mods_shared.c links them in)
-API      := $(OUT)/game_state.o $(OUT)/song_chart.o $(OUT)/chart_sng.o $(OUT)/chart_edit.o $(OUT)/highway.o $(OUT)/highway_view.o $(OUT)/highway_parts.o $(OUT)/highway_colours.o $(OUT)/play_speed.o $(OUT)/player_info.o $(OUT)/mod_keys.o $(OUT)/mod_settings.o $(OUT)/feed.o
+API      := $(OUT)/game_state.o $(OUT)/song_chart.o $(OUT)/chart_sng.o $(OUT)/chart_edit.o $(OUT)/highway.o $(OUT)/highway_view.o $(OUT)/highway_parts.o $(OUT)/highway_colours.o $(OUT)/play_speed.o $(OUT)/player_info.o $(OUT)/mod_keys.o $(OUT)/mod_buttons.o $(OUT)/mod_settings.o $(OUT)/feed.o
 SHARED   := $(API) $(OUT)/player_choice.o $(OUT)/mods_shared.o $(OUT)/mods_common.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o $(OUT)/players_signin.o \
             $(OUT)/players_song.o $(OUT)/players_view.o $(OUT)/players_tones.o $(OUT)/players_guitars.o $(OUT)/players_scene.o \
             $(OUT)/players_camera.o $(OUT)/players_mixer.o $(OUT)/players_tuner.o $(OUT)/players_results.o $(OUT)/players_nonstop.o $(OUT)/players_arrangement.o $(OUT)/players_saved.o $(OUT)/players_colours.o $(OUT)/players_skyline.o $(OUT)/players_pause.o $(OUT)/players_names.o $(OUT)/players_text.o

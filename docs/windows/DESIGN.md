@@ -879,7 +879,8 @@ game, or not found.
 
 The list has 166 more, for a third and a fourth player (new in 1.24.0). 128 of them have an address here
 ([the others](#a-third-and-a-fourth-player-in-this-edition)). The 31 for what a song does and how it is
-played (new in 1.25.0) are all here. So are the events, keys, settings and companion feed made from them ([Mac
+played (new in 1.25.0) are all here. So are the events, keys, controller buttons, settings and
+companion feed made from them ([Mac
 design](../mac/DESIGN.md#what-the-game-is-doing)), and the control of the highway ([Mac
 design](../mac/DESIGN.md#control-of-the-highway)).
 

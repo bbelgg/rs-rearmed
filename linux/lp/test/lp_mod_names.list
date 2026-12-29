@@ -86,7 +86,10 @@ steam32h_file_write
 rs_players_colour_for
 rs_players_guitar_for
 # What the app finds out for the mods, their keys, their settings and their place in the order (rc_hook.h, rc_mod.h,
-# rc_game.h, rc_keys.h, rc_settings.h), and the overlay API's text: no mod out yet looks these up
+# rc_game.h, rc_keys.h, rc_button.h, rc_settings.h), and the overlay API's text: no mod out yet looks these up
+rc_button_init
+rc_button_on
+rc_button_send
 rc_chart_cut
 rc_chart_drop_chords
 rc_chart_get

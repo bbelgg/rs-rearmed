@@ -4,13 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rc_button.h"
 #include "rc_hook.h"
 #include "win32_shims.h"
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
 
-static uint32_t posted[32], nposted, focus = 99, nfocus;
-void w32_post_input(uint32_t msg, uint32_t wp, uint32_t lp) { posted[nposted++ % 32] = msg; }
+static uint32_t posted[32], key_of[32], nposted, focus = 99, nfocus;
+void w32_post_input(uint32_t msg, uint32_t wp, uint32_t lp) { key_of[nposted % 32] = wp; posted[nposted++ % 32] = msg; }
 void w32_user_focus(int active) { focus = (uint32_t)active; nfocus++; }
 
 // si_io is the audio layer's point (audio/wa_engine.c): the seam hands its hooks on
@@ -136,6 +137,29 @@ int main(void) {
   CHECK(rc_call_seam("input_sink", args, 3));
   CHECK(rc_call_seam("set_app_focus", args, 3));
   CHECK(rc_call_seam(NULL, args, 3));
+
+  // a controller's button (rc_button.h) is a key with a code above every key's: the hooks see the code, and the game the
+  // key its ui_inputmap gives the button. Held as the window goes, it goes up too
+  static const uint8_t vk[RC_BUTTON_COUNT] = {38, 40, 37, 39, 13, 27, 119, 118, 112, 114, 113, 115, 120, 121, 116, 117,
+                                              33, 34, 36, 35, '1', '2', '3', '4'};
+  w32_input_release_all();  // (the keys of the checks above)
+  w32_input_frame();
+  for (uint32_t k = 0; k < RC_BUTTON_COUNT; k++) {
+    uint64_t press[3] = {1, RC_BUTTON_KEY(k), 0}, let_go[3] = {2, RC_BUTTON_KEY(k), 0};
+    nposted = 0;
+    CHECK(!rc_call_seam("input_sink", press, 3));
+    w32_input_frame();
+    CHECK(code == 1 && a == RC_BUTTON_KEY(k) && nposted == 1 && posted[0] == 0x100 && key_of[0] == vk[k]);
+    CHECK(w32_input_vk(vk[k], 1) == 0x8000);
+    if (k % 2) CHECK(!rc_call_seam("input_sink", let_go, 3));
+    else w32_input_release_all();
+    w32_input_frame();
+    CHECK(code == 2 && nposted == 2 && posted[1] == 0x101 && key_of[1] == vk[k] && !w32_input_vk(vk[k], 1));
+  }
+  nposted = 0;
+  w32_input_key(RC_BUTTON_KEY(RC_BUTTON_COUNT), 1, 0);
+  w32_input_frame();
+  CHECK(!nposted);
 
   // more than the queue holds: the rest goes past the hooks, nothing is lost
   nposted = 0;

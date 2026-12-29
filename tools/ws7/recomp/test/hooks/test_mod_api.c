@@ -1,4 +1,4 @@
-// What mods are given of the game (runtime/rc_game.h, rc_keys.h, rc_settings.h) and the companion feed, without a game:
+// What mods are given of the game (runtime/rc_game.h, rc_keys.h, rc_button.h, rc_settings.h) and the companion feed, without a game:
 // the objects as both editions link them, over a small stand-in for the runtime and the game (its menu, its sound
 // engine, a song's chart). What the real game's memory looks like is the tables', and a game run's to show.
 //   test_mod_api DIR   DIR: a folder for the settings' file and the feed's socket
@@ -17,6 +17,8 @@
 #endif
 
 #include "rc.h"
+#include "rc_asset.h"
+#include "rc_button.h"
 #include "rc_game.h"
 #include "rc_hook.h"
 #include "rc_keys.h"
@@ -63,6 +65,19 @@ static rc_mid_fn on_loaded;
 int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) { (void)name, (void)user; on_loaded = fn; return 0; }
 int rc_mid_add_order(const char *name, rc_mid_fn fn, void *user, int order) { (void)order; return rc_mid_add_name(name, fn, user); }
 int rc_mid_value(int point, const char *v) { (void)point, (void)v; return 0; }
+static rc_asset_fn edit_actions;
+static int no_edits;
+int rc_asset_edit(const char *name, rc_asset_fn fn, void *user) {
+  (void)user;
+  CHECK(!strcmp(name, "manifests/ui_inputactions.database.json"));
+  edit_actions = fn;
+  return no_edits ? -1 : 0;
+}
+struct rc_asset_out { char text[2000]; size_t n; };
+void rc_asset_set(rc_asset_out *out, const void *data, size_t n) {
+  CHECK(n < sizeof out->text);
+  memcpy(out->text, data, n), out->text[n] = 0, out->n = n;
+}
 int rc_mid_is_none(int point) { (void)point; return 0; }
 static uint64_t loaded_song;
 uint64_t rc_mid_get(const rc_mid_frame *f, int v) { (void)f, (void)v; return loaded_song; }
@@ -94,14 +109,16 @@ int64_t rc_off(const char *name) {
 static uint8_t ak_on = 1;
 static char *ui;  // the UI manager
 static char menu[256], manager[64];
+static uint32_t keycodes[255];
 uint64_t rc_addr(const char *name) {
+  if (!strcmp(name, "scaleform_keycode_table")) return (uint64_t)(uintptr_t)keycodes;
   if (!strcmp(name, "ak_initialized")) return (uint64_t)(uintptr_t)&ak_on;
   if (!strcmp(name, "ui_manager")) return (uint64_t)(uintptr_t)&ui;
   return 0;
 }
 static int32_t sound[64];  // by its playing ID: ms, -1 gone
 static char seeked[200];
-static int sunk[8], nsunk;
+static int sunk[64], sunk_as[64], sunk_ch[64], nsunk;
 static uint32_t stretched_by;
 static float stretch;
 uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
@@ -123,7 +140,7 @@ uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
     CHECK(a[0] == 0x77 && a[1] == 2);
     stretched_by = (uint32_t)a[2];
   }
-  if (!strcmp(name, "input_sink")) sunk[nsunk++] = (int)a[1];
+  if (!strcmp(name, "input_sink")) sunk_as[nsunk] = (int)a[0], sunk_ch[nsunk] = (int)a[2], sunk[nsunk++] = (int)a[1];
   return 0;
 }
 uint64_t ov_vcall_n(uint64_t self, int slot, const uint64_t *a, int n) { (void)self, (void)slot, (void)a, (void)n; return 0; }
@@ -465,6 +482,153 @@ static void settings(void) {
   CHECK(!strcmp(all, "# mine\nolder = 7\nspeed = FASTEST\non = ON\n"));
 }
 
+// --- the buttons -------------------------------------------------------------------------------------------------------
+static char heard[200];
+static int takes = -1, answers;  // the button the first listener takes; how often it sends one of its own
+static int on_button(const rc_button_event *e, void *user) {
+  CHECK(e->size == sizeof *e && !(e->held >> e->button & 1) == !e->down);
+  snprintf(heard + strlen(heard), sizeof heard - strlen(heard), "%s%d%c ", (const char *)user, e->button, e->down ? '+' : '-');
+  if (answers) {
+    answers--;
+    CHECK(!rc_button_send(RC_BUTTON_L3, 1));
+  }
+  return *(const char *)user == 'a' && e->button == takes;
+}
+static int heard_is(const char *s) {
+  int is = !strcmp(heard, s);
+  if (!is) fprintf(stderr, "heard \"%s\", not \"%s\"\n", heard, s);
+  heard[0] = 0;
+  return is;
+}
+// What the game got since the last time: "+" or "-" and the button
+static int game_got(const char *s) {
+  char got[200] = "";
+  for (int k = 0; k < nsunk; k++)
+    snprintf(got + strlen(got), sizeof got - strlen(got), "%s%d ", sunk_as[k] == 1 ? "+" : "-", sunk[k] - RC_BUTTON_KEY(0));
+  nsunk = 0;
+  if (strcmp(got, s)) fprintf(stderr, "the game got \"%s\", not \"%s\"\n", got, s);
+  return !strcmp(got, s);
+}
+static void without_buttons(void) {
+  no_edits = 1;
+  CHECK(rc_button_on(on_button, "a") == -1 && rc_button_init() == -1 && rc_button_send(RC_BUTTON_UP, 1) == -1);
+}
+static void bindings(void) {
+  static const char in[] =
+      "{ \"Static\" : { \"UI\" : { \"InputActionMap\" : \r\n{\n"
+      "\t\"Sort\" :\n\t{\n\t\t\"Icon\" : \"MacOS\",\n\t\t\"Win32\" : [\"ButtonR\", \"KeyTab\"],\n"
+      "\t\t\"MacOS\" : [\n\t\t\t\"KeyTab\",\n\t\t\t\"ButtonR\"\n\t\t],\n\t\t\"PS4\" : [\"ButtonR\"]\n\t},\n"
+      "\t\"Select\" : { \"MacOS\" : [\"ButtonDown\", \"KeyEnter\"], \"Win32\" : [] },\n"
+      "\t\"Two\" : { \"MacOS\" : [\"ButtonLeft\", \"ButtonUp\", \"KeyF8\"] },\n"
+      "\t\"InputChangeInstrumentPath\" : { \"MacOS\" : [\"KeyTab\"], \"Win32\" : [] },\n"
+      "\t\"InputRestoreDefaults\" : { \"MacOS\" : [\"KeyTab\"], \"Win32\" : [\"ButtonUp\"] }\n} } } }\n";
+  static const char want[] =
+      "{ \"Static\" : { \"UI\" : { \"InputActionMap\" : \r\n{\n"
+      "\t\"Sort\" :\n\t{\n\t\t\"Icon\" : \"MacOS\",\n\t\t\"Win32\" : [\"ButtonR\", \"KeyTab\", \"KeyF3\"],\n"
+      "\t\t\"MacOS\" : [\n\t\t\t\"KeyTab\",\n\t\t\t\"ButtonR\", \"KeyF3\"\n\t\t],\n\t\t\"PS4\" : [\"ButtonR\"]\n\t},\n"
+      "\t\"Select\" : { \"MacOS\" : [\"ButtonDown\", \"KeyEnter\"], \"Win32\" : [] },\n"
+      "\t\"Two\" : { \"MacOS\" : [\"ButtonLeft\", \"ButtonUp\", \"KeyF8\", \"KeyF7\"] },\n"
+      "\t\"InputChangeInstrumentPath\" : { \"MacOS\" : [\"KeyTab\", \"KeyF3\"], \"Win32\" : [\"KeyF3\"] },\n"
+      "\t\"InputRestoreDefaults\" : { \"MacOS\" : [\"KeyTab\", \"KeyF7\"], \"Win32\" : [\"ButtonUp\", \"KeyF7\"] }\n} } } }\n";
+  rc_asset_out out = {0};
+  CHECK(edit_actions(NULL, (const uint8_t *)in, sizeof in - 1, &out) == 1);
+  if (strcmp(out.text, want)) fprintf(stderr, "%s", out.text);
+  CHECK(!strcmp(out.text, want));
+  // its own result again, another file, and one cut short at every place: left as they are, or edited in what is whole
+  rc_asset_out again = {0};
+  CHECK(edit_actions(NULL, (const uint8_t *)want, sizeof want - 1, &again) == -1 && !again.n);
+  CHECK(edit_actions(NULL, (const uint8_t *)"{}", 2, &again) == -1 && edit_actions(NULL, (const uint8_t *)"", 0, &again) == -1);
+  for (size_t n = 0; n < sizeof in; n++) {
+    char *cut = malloc(n + 1);
+    memcpy(cut, in, n), cut[n] = 0;
+    edit_actions(NULL, (const uint8_t *)cut, n, &again);
+    free(cut);
+  }
+}
+static void buttons(void) {
+  set_menu("MainMenu"), frames(1);
+  CHECK(rc_button_send(RC_BUTTON_UP, 1) == -1);  // no mod has asked
+  CHECK(!rc_button_on(on_button, "a") && !rc_button_on(on_button, "b") && !rc_button_init() && rc_button_on(NULL, NULL) == -1);
+  CHECK(rc_button_send(-1, 1) == -1 && rc_button_send(RC_BUTTON_COUNT, 1) == -1);
+  bindings();
+  nsunk = 0, keycodes[RC_BUTTON_KEY(RC_BUTTON_VIEW)] = 5;
+  // the game has it in its next frame, and the release a frame later, each with its key's code in the Mac's table
+  CHECK(!rc_button_send(RC_BUTTON_CONFIRM, 1) && !rc_button_send(RC_BUTTON_CONFIRM, 0) && game_got(""));
+  frames(1);
+  CHECK(sunk_ch[0] == '\r' && game_got("+4 ") && heard_is("a4+ b4+ "));
+  frames(1);
+  CHECK(game_got("-4 ") && heard_is("a4- b4- "));
+  CHECK(keycodes[RC_BUTTON_KEY(RC_BUTTON_CONFIRM)] == 13 && !keycodes[RC_BUTTON_KEY(RC_BUTTON_L2)]);
+  rc_button_send(RC_BUTTON_VIEW, 1), frames(1), rc_button_send(RC_BUTTON_VIEW, 0), frames(1);
+  CHECK(keycodes[RC_BUTTON_KEY(RC_BUTTON_VIEW)] == 5 && game_got("+15 -15 ") && heard_is("a15+ b15+ a15- b15- "));
+  // sent again while it is held, it repeats; a release of what isn't held is nothing
+  rc_button_send(RC_BUTTON_DOWN, 1), rc_button_send(RC_BUTTON_DOWN, 1), rc_button_send(RC_BUTTON_UP, 0), frames(1);
+  rc_button_send(RC_BUTTON_DOWN, 0), frames(1);
+  CHECK(game_got("+1 +1 -1 ") && heard_is("a1+ b1+ a1+ b1+ a1- b1- "));
+  // one that a mod takes stays its own to the release, whatever it says by then, and those after it hear nothing of it
+  takes = RC_BUTTON_L3;
+  rc_button_send(RC_BUTTON_L3, 1), frames(1), takes = -1;
+  rc_button_send(RC_BUTTON_L3, 1), rc_button_send(RC_BUTTON_R1, 1), frames(1);
+  CHECK(game_got("+9 ") && heard_is("a12+ a12+ a9+ b9+ "));
+  // and one the game has can't be taken from it halfway
+  takes = RC_BUTTON_R1;
+  rc_button_send(RC_BUTTON_R1, 1), rc_button_send(RC_BUTTON_L3, 0), rc_button_send(RC_BUTTON_R1, 0), frames(1);
+  CHECK(game_got("+9 -9 ") && heard_is("a9+ b9+ a12- a9- b9- "));
+  takes = -1;
+  // a listener that sends one for each it hears holds no frame up
+  answers = 3;
+  rc_button_send(RC_BUTTON_L1, 1), frames(1);
+  CHECK(game_got("+8 "));
+  frames(1);
+  CHECK(game_got("+12 +12 "));
+  answers = 0, frames(1);
+  rc_button_send(RC_BUTTON_L1, 0), rc_button_send(RC_BUTTON_L3, 0), frames(2);
+  nsunk = 0, heard[0] = 0;
+  // the window leaves the front: what is held goes up, and nothing is pressed until it is back
+  rc_button_send(RC_BUTTON_R2, 1), frames(1), rc_button_send(RC_BUTTON_L2, 1);
+  CHECK(!run("set_app_focus", 0, 0, 0, 0));
+  frames(1);
+  CHECK(game_got("+11 -11 ") && heard_is("a11+ b11+ a11- b11- "));
+  CHECK(!rc_button_send(RC_BUTTON_R2, 1));
+  frames(1);
+  CHECK(!run("set_app_focus", 1, 0, 0, 0));
+  frames(1);
+  CHECK(game_got("") && !rc_button_send(RC_BUTTON_R2, 0));
+  frames(1);
+  CHECK(game_got("") && heard_is(""));
+  // no hotkey goes off by a button, but one opens a list's search and one closes it
+  set_menu("LearnASong_Songs"), frames(1), keyed = 0;
+  CHECK(!rc_key_typing() && !key(RC_BUTTON_KEY(RC_BUTTON_L1), 1) && !rc_key_typing() && !key(RC_BUTTON_KEY(RC_BUTTON_WEST), 1));
+  CHECK(rc_key_typing() && !key(RC_BUTTON_KEY(RC_BUTTON_BACK), 1) && !rc_key_typing() && !keyed);
+  // the mods' settings page has them while it is open, and no listener hears those
+  set_menu("MainMenu"), frames(1);
+  rc_button_send(RC_BUTTON_CONFIRM, 1), frames(1), heard_is("a4+ b4+ ");
+  CHECK(!rc_settings_open());
+  changed = -1;
+  int was = rc_setting_get(0);
+  rc_button_send(RC_BUTTON_CONFIRM, 1), rc_button_send(RC_BUTTON_CONFIRM, 0), frames(1);  // held as it opened
+  CHECK(game_got("+4 -4 ") && changed == -1 && heard_is("a4- b4- "));
+  while (rc_setting_get(0) == was) {  // (wherever the page was left, Up gets to the first setting)
+    rc_button_send(RC_BUTTON_RIGHT, 1), frames(1), rc_button_send(RC_BUTTON_RIGHT, 0);
+    rc_button_send(RC_BUTTON_UP, 1), frames(1), rc_button_send(RC_BUTTON_UP, 0), frames(1);
+  }
+  CHECK(changed >= 0 && rs_settings_is_open() && game_got(""));
+  rc_button_send(RC_BUTTON_BACK, 1), frames(1);
+  CHECK(!rs_settings_is_open());
+  rc_button_send(RC_BUTTON_BACK, 1), frames(1), rc_button_send(RC_BUTTON_BACK, 0), frames(1);
+  CHECK(game_got("") && heard_is(""));  // held on: not the game's, until it is pressed again
+  rc_button_send(RC_BUTTON_BACK, 1), frames(1), rc_button_send(RC_BUTTON_BACK, 0), frames(1);
+  CHECK(game_got("+5 -5 "));
+  heard[0] = 0;
+  // more than there is room for while no frame comes: the game sees all of it let go, and the last release still works
+  rc_button_send(RC_BUTTON_L1, 1), frames(1);
+  CHECK(game_got("+8 "));
+  for (int k = 0; k < 256; k++) rc_button_send(RC_BUTTON_L1, 1);
+  frames(1);
+  CHECK(game_got("-8 "));
+  heard[0] = 0;
+}
+
 // --- the feed ----------------------------------------------------------------------------------------------------------
 static int dial(void) {
   struct sockaddr_un a = {.sun_family = AF_UNIX};
@@ -522,6 +686,8 @@ int main(int argc, char **argv) {
   keys();
   in_a_child(without_text);
   settings();
+  in_a_child(without_buttons);
+  buttons();
   in_a_child(feed_fails);
   feed();
   puts("test_mod_api: ok");

@@ -24,6 +24,8 @@ empties this file. -->
   off until you turn it on in the settings.
 - **For mod authors:** a [guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/MODS.md) and a template. A mod can now
   follow songs and notes, take hotkeys, draw text and have settings, with the same code in both games.
+- **For mod authors: the controller buttons.** RS Re-ARMed itself still reads no controller. A mod that reads one can now
+  press the game's own controller buttons, so you can use it in the menus and songs.
 - **For mod authors: the highway and the arrangements.** A mod can change the highway's look and speed, what each note looks
   like, and draw on it. It can also choose arrangements, and change a song's notes, judging, difficulty and speed. Mastery
   and scores of a song altered that way aren't saved.

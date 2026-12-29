@@ -279,7 +279,7 @@ RULES = {
        for f in ("runtime/rc.h", "runtime/rc_7z.c", "runtime/rc_7z.h", "runtime/rc_abi.h", "runtime/rc_asset.c",
                  "runtime/rc_asset.h", "runtime/rc_asset_help.h", "runtime/rc_asset_int.h", "runtime/rc_call.h",
                  "runtime/rc_cc.h",
-                 "runtime/rc_arrangement.h", "runtime/rc_chart.h", "runtime/rc_feature.h", "runtime/rc_file.c",
+                 "runtime/rc_arrangement.h", "runtime/rc_button.h", "runtime/rc_chart.h", "runtime/rc_feature.h", "runtime/rc_file.c",
                  "runtime/rc_file.h", "runtime/rc_game.h", "runtime/rc_highway.h", "runtime/rc_hook.c",
                  "runtime/rc_hook.h", "runtime/rc_input.h", "runtime/rc_keys.h", "runtime/rc_profile.h",
                  "runtime/rc_mid.c", "runtime/rc_mid.h", "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h",

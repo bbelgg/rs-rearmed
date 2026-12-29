@@ -448,7 +448,8 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - MULTIPLAYER, with `RS_MODS_PLAYERS=2`: Return on the notice MULTIPLAYER INPUT SUPPORT, on the second profile, on
     CONTINUE, on the mode and the first song, and on Play Song. Then Skip Tuner and Return: a split-screen song.
     Player 2's profile needs an input, or it stops at "It sounds like Player 2's cable is unplugged".
-  - TONE DESIGNER: Return on EDIT TONE.
+  - TONE DESIGNER: Return on EDIT TONE. Saving, assigning and loading a tone take the Mac edition's keys
+    ([Mac testing](../mac/TESTING.md#unattended-runs), under "The lists"). Run here on 2026-12-29, with a restart.
 - **The lists** are as the Mac edition's ([Mac testing](../mac/TESTING.md#unattended-runs)), screen for screen and
   with the same `menu:` names. They are the profile list, Nonstop Play's SONG LIST EDITOR, and the Tone Designer's
   categories and gear behind EDIT TONE, a slot and CHANGE. Take the same care with keys in a screen's first seconds.

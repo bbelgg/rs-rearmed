@@ -10,7 +10,7 @@ other editions' plans: [Mac](../mac/PLAN.md), [Linux](../linux/PLAN.md). Earlier
 | | |
 |---|---|
 | **Release** | Released. It has had far less testing than the Mac edition. |
-| **The game** | Played offline: songs to the end, Score Attack, the Guitarcade, Session Mode, Nonstop Play, the video lessons and the Tone Designer's Edit Tone. Custom songs and DLC load. The Uplay screens are skipped. |
+| **The game** | Played offline: songs to the end, Score Attack, the Guitarcade, Session Mode, Nonstop Play, the video lessons and the Tone Designer. Custom songs and DLC load. The Uplay screens are skipped. |
 | **Songs of the first Rocksmith** | Shown for the packs your account owns, as in the Mac edition. |
 | **Two players** | Each player on their own input. |
 | **Three and four players** | A beta (new in 1.24.0), on by default: Play a Song and Nonstop Play for up to four on one screen. |

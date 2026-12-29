@@ -1781,3 +1781,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **So the DLC go 20 to a line** (`gamefiles.DlcFetch`, `rs_install.steam_commands`). The installer's own code asked
     that Steam for eight depots: two lines, six downloaded and two without a depot, in four seconds. The account had no
     DLC of the game there, so those were free ones (Steam's own runtimes). A whole setup with an account's DLC is owed.
+- **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
+  no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
+  - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next
+    group, favourite, search, playing a song, tone switch, pause and resume, next section, and Riff Repeater.
+  - The sample `remote.c` showed that a listener couldn't tell a held button from a new press: Start held for 1.5 s
+    paused the song and went on with it. The event now says so (`repeat`), and the sample asks. Shown by `test_mod_api`
+    for the event; the sample has not been run in a game since.
+  - Not tried: a real controller, Learn & Play, the settings page by a button, the window losing the focus, Multiplayer,
+    Session Mode, the Tone Designer, the Guitarcade.

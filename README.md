@@ -108,7 +108,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 |---|---|---|---|
 | **Playing** | | | |
 | Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ | ✅ songs, Session Mode, lessons with video, Guitarcade; ⚠️ Score Attack, Nonstop Play |
-| Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
+| Rocksmith Workshop, tone designer | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
 | Local multiplayer, each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT | ⚠️ two players alone not tried on Linux |
 | Three or four players on one screen (beta, on by default; to turn it off, set **Players** to 2 in Settings and switches) | ⚠️ beta: Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, played in test builds of both games |
 | DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |
@@ -160,6 +160,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
 | Edits of files inside the game's archives, shared by mods (`rc_asset.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ Learn & Play, not yet run |
 | Songs, notes, hotkeys and settings for mods, and the companion feed (`rc_game.h`, `rc_keys.h`, `rc_settings.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ hotkeys from a real keyboard, and Learn & Play, not yet tried |
+| The game's controller buttons, for a mod that reads a controller (`rc_button.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ Learn & Play, not yet tried |
 
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`). The Mac game reads the Mac ones (`*_m.psarc`), on the Mac and
 on Linux. Official DLC comes in both, and the installer has Steam fetch what your account owns. Custom songs often

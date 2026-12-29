@@ -16,9 +16,9 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **Released**: `VERSION` says which release this is. An item marked as not released is on `main` only.
 - **Checked on**: one Mac (M2), with a 75 Hz external display and the built-in Retina screen.
 - **Works**: the game offline, with the Uplay screens skipped. Songs to the end, Score Attack, the Guitarcade, Session
-  Mode, Nonstop Play, the video lessons and the Tone Designer's Edit Tone. Custom songs and DLC. Enumerate, EXIT GAME
-  and Refresh Game Files. Command-Q and the close button, in 0.3-0.5 s. The built-in fixes, with no intro screens or
-  Auto Save warning.
+  Mode, Nonstop Play, the video lessons and the Tone Designer. Custom songs and DLC. Enumerate, EXIT GAME and
+  Refresh Game Files. Command-Q and the close button, in 0.3-0.5 s. The built-in fixes, with no intro screens or Auto
+  Save warning.
 - **Performance**: a song holds the display's rate: 60 fps on a 60 Hz display, 74.9 on 75 Hz. It takes 51.7-53.5% of
   a core and 1.38-1.39 GB. That is about the CPU of the original under Rosetta. The Mac edition takes 44.4-45.9% and
   1.26-1.28 GB ([PERFORMANCE.md](PERFORMANCE.md#toward-the-mac-edition)). The title is up in about 7 s. Guest memory

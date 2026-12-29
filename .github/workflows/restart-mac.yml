@@ -1,0 +1,89 @@
+# Restarts the Tests workflow's Mac job when GitHub had no Mac for it. GitHub cancels a job that no runner has taken
+# after 15 minutes, and the run then counts as failed though nothing was tested.
+#
+# Such a job is told from a real failure by what GitHub says of it: cancelled, with no runner and no step, in a run that
+# failed. A run that a newer push or a person cancelled is itself "cancelled", and is left alone, as is a Mac job that
+# ran and failed. Only the Mac job is run again: a Linux job that failed stays failed.
+#
+# It waits before each restart, longer each time (WAITS), and gives up after the last: some 4 1/2 hours in all. The
+# count is the run's own attempt number, so restarts by hand count too. GitHub starts this workflow again when the
+# attempt it started ends, also for one started with the workflow's own token.
+#
+# It is a workflow of its own because a run can't restart itself while it is going. GitHub takes it from main alone,
+# whatever branch the tests ran on. It checks out nothing and runs nothing of the tested commit, as its token
+# (actions: write, the least that restarts a job) could also start and disable workflows, delete runs and artifacts,
+# and approve runs from forks.
+name: Restart Mac
+
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  restart:
+    name: Restart Mac
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110   # (the longest wait, and some)
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      JOB: Mac                 # the job's name in tests.yml
+      WAITS: 5 15 30 60 90     # minutes before each restart: as many restarts as numbers
+    steps:
+      - name: Restart the Mac job if it never got a Mac
+        run: |
+          say() { echo "$*" | tee -a "$GITHUB_STEP_SUMMARY"; }
+
+          job=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq "
+            .jobs[] | select(.name == \"$JOB\" and .conclusion == \"cancelled\"
+              and (.runner_id // 0) == 0 and (.steps | length) == 0) | .id")
+          if [[ -z $job ]]; then
+            say "The $JOB job of run $RUN isn't one that never got a runner: nothing to restart."
+            exit 0
+          fi
+
+          read -ra waits <<< "$WAITS"
+          if (( ATTEMPT > ${#waits[@]} )); then
+            say "No runner for the $JOB job of run $RUN (attempt $ATTEMPT), and no restarts left: restart it by hand."
+            exit 0
+          fi
+          minutes=${waits[ATTEMPT - 1]}
+          say "No runner took the $JOB job of run $RUN (attempt $ATTEMPT): restarting it in $minutes minutes."
+          sleep "${minutes}m"
+
+          # Someone may have restarted it meanwhile
+          run=$(gh api "repos/$REPO/actions/runs/$RUN")
+          if [[ $(jq -r '"\(.status) \(.run_attempt)"' <<< "$run") != "completed $ATTEMPT" ]]; then
+            say "It has been restarted meanwhile: nothing to do."
+            exit 0
+          fi
+
+          # A restarted run joins its concurrency group again, where it would cancel a newer run of the same branch or
+          # pull request (tests.yml). On main each commit is a group of its own.
+          event=$(jq -r .event <<< "$run")
+          branch=$(jq -r .head_branch <<< "$run")
+          if [[ $event == pull_request || $branch != main ]]; then
+            newer=$(gh api -X GET "repos/$REPO/actions/workflows/$(jq -r .workflow_id <<< "$run")/runs" \
+              -f event="$event" -f branch="$branch" -f per_page=100 | jq -r --argjson run "$run" '
+                [.workflow_runs[] | select(.run_number > $run.run_number
+                  and .head_repository.full_name == $run.head_repository.full_name)][0].id // empty')
+            if [[ -n $newer ]]; then
+              say "The branch has a newer run, $newer: this one stays as it is."
+              exit 0
+            fi
+          fi
+
+          gh api -X POST "repos/$REPO/actions/jobs/$job/rerun" > /dev/null
+          say "Restarted: attempt $((ATTEMPT + 1))."

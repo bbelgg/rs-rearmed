@@ -336,6 +336,11 @@ GitHub's Mac is a virtual one. It has Metal, through a virtual device, and no Op
 The Metal halves run there, and a Mac runs the rest. A new test that draws with OpenGL gets the label. A new check
 that something keeps pace with real time is left out there the same way.
 
+When GitHub has no Mac to spare, it cancels the job `Mac` after 15 minutes, before its first step, and the run counts as
+failed. The **Restart Mac** workflow (`.github/workflows/restart-mac.yml`) then restarts that job alone, up to five
+times, after 5, 15, 30, 60 and 90 minutes. It leaves a job that ran and failed, a run someone cancelled, and a run whose
+branch has a newer one. Its own run's summary says what it did. After the fifth, restart the job by hand.
+
 Which checks a pull request has to pass before it can be merged is a repository setting, which its owner turns on.
 It is a ruleset (or branch protection) on `main` that requires the status checks `Mac` and `Linux`. GitHub offers a
 check there once the workflow has run in the repository. A first pull request from a fork runs once a maintainer

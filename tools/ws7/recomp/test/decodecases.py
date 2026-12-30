@@ -32,6 +32,13 @@ def values(i):
             list(written))
 
 
+def places(i):
+    """Where its displacement and its immediate are in its bytes, and their sizes."""
+    # (Capstone 5.0.7 never sets the immediate's size of the 32-bit far jump and call, ea and 9a, either)
+    far = i.mnemonic in ("ljmp", "lcall") and i.operands[0].type == x86.X86_OP_IMM
+    return i.disp_offset, i.disp_size, i.imm_offset, None if far else i.imm_size
+
+
 def encodings(count):
     rnd = random.Random(1)
     for _ in range(count):
@@ -70,10 +77,10 @@ def main():
             theirs.skipdata = True
             every = list(theirs.disasm(code, base))
             theirs.skipdata = False
-            want = [values(i) + (i.disp_offset, i.disp_size, i.imm_offset, i.imm_size) for i in every
+            want = [values(i) + places(i) for i in every
                     if i.id and i.size > 4 and any(marked[i.address - base:i.address - base + i.size - 3])]
             got, end = ours.sweep(code, base, marked)
-            got = [values(i) + (i.disp_offset, i.disp_size, i.imm_offset, i.imm_size) for i in got]
+            got = [values(i) + places(i) for i in got]
             swept += len(got)
             if got != want or end != base + size:
                 bad.append("a sweep of %d bytes: %d instructions, not %d" % (size, len(got), len(want)))

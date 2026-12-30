@@ -547,7 +547,8 @@ Play's checks and, of the Mac game's, those that need no game ([The recompiler](
 That is Linux's build of [Release checks](#release-checks) for the commit, which `check.py` on a Mac names as owed.
 Where the commit has no Linux edition, the job says so and passes. Its job `Mac` runs `check.py --all` on GitHub's
 Mac, this edition's `linux` suite among them, and there what needs x86-64 Linux skips
-([Mac testing](../mac/TESTING.md#on-github)).
+([Mac testing](../mac/TESTING.md#on-github)). When GitHub had no Mac for that job, the **Restart Mac** workflow restarts
+it, as that page says.
 
 What it leaves out:
 

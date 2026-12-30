@@ -150,6 +150,7 @@ rc_play_speed
 rc_play_speed_now
 rc_player_follow
 rc_player_get
+rc_player_heard
 rc_players_playing
 rc_setting_add
 rc_setting_get

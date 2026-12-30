@@ -42,6 +42,7 @@ headers say how each call behaves.
 | Move to another place in the song | `rc_game_seek` | `rc_game.h` |
 | Pause, resume, leave or start a song, or bring the window to the front | `rc_game_can_control`, then `rc_game_pause` and the others | `rc_game.h` |
 | Know who plays: instrument, tuning, level, hits | `rc_player_follow`, `rc_player_get` | `rc_player.h` |
+| Know which note the game hears a player play | `rc_player_heard` | `rc_player.h` |
 | Change the highway: speed, length, shape, camera, colours, or hide its parts | `rc_highway_on`, `rc_highway_on_spot`, `rc_highway_on_camera`, `rc_highway_on_colours` | `rc_highway.h` |
 | Leave out, change, hide, move or judge notes | `rc_note_on_spawn`, `rc_note_on_look`, `rc_note_on_judge` | `rc_notes.h` |
 | Set the difficulty level, the song's speed, or a loop | `rc_play_on_level`, `rc_play_speed`, `rc_play_loop` | `rc_play.h` |

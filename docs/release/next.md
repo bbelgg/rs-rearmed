@@ -28,6 +28,7 @@ empties this file. -->
   press the game's own controller buttons, so you can use it in the menus and songs.
 - **For mod authors: pausing and starting songs.** A mod can pause and resume a song. In Learn a Song it can also
   leave the song and start it again. With such a mod, a pedal, a phone or your voice can do this while you hold the guitar.
+- **For mod authors: what the player plays.** A mod can ask which note the game hears a player play.
 - **For mod authors: the highway and the arrangements.** A mod can change the highway's look and speed, what each note looks
   like, and draw on it. It can also choose arrangements, and change a song's notes, judging, difficulty and speed. Mastery
   and scores of a song altered that way aren't saved.

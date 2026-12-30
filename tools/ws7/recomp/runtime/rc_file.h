@@ -84,7 +84,8 @@ int rc_file_served(int fd);
 // A served file as a FILE (funopen), whose fileno is the placeholder descriptor: fread, fseek, ftell, fstat of its
 // fileno and fclose work as on a file.
 FILE *rc_file_fopen(const char *path, const char *mode);
-// A folder's listing with the providers' names added and hidden ones left out
+// A folder's listing with the providers' names added and hidden ones left out. A link has the type (d_type) of
+// what it leads to, unless that is nothing or a folder the link is in.
 DIR *rc_file_opendir(const char *path);
 struct dirent *rc_file_readdir(DIR *d);
 int rc_file_closedir(DIR *d);

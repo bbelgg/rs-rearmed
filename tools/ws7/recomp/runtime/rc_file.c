@@ -483,12 +483,41 @@ DIR *rc_file_opendir(const char *path) {
   return d;
 }
 
+// 1 when the folder st is d's own or one above it: a link to it would be listed inside itself, over and over
+static int dir_above(DIR *d, const struct stat *st) {
+  char up[PATH_MAX] = ".";
+  struct stat at, last = {0};
+  for (size_t n = 1; n + 4 < sizeof up && !fstatat(dirfd(d), up, &at, 0); n += 3) {
+    if (at.st_dev == st->st_dev && at.st_ino == st->st_ino) return 1;
+    if (n > 1 && at.st_dev == last.st_dev && at.st_ino == last.st_ino) return 0;  // the root
+    last = at;
+    memcpy(up + n, "/..", 4);
+  }
+  return 0;
+}
+
+// The system's next entry, a link as what it leads to. The Mac game goes by the entry's type and takes files and
+// folders alone, so a song or a folder of songs kept on another disk behind a link was left out. A link that leads
+// nowhere, or to a folder it is in, stays a link.
+static struct dirent *real_entry(DIR *d) {
+  struct dirent *e = readdir(d);
+  if (!e || (e->d_type != DT_LNK && e->d_type != DT_UNKNOWN)) return e;  // (unknown: a file system that does not say)
+  int errno_was = errno;
+  struct stat st;
+  if (!fstatat(dirfd(d), e->d_name, &st, 0)) {
+    if (S_ISREG(st.st_mode)) e->d_type = DT_REG;
+    else if (S_ISDIR(st.st_mode) && !dir_above(d, &st)) e->d_type = DT_DIR;
+  }
+  errno = errno_was;  // readdir's end and its error differ by errno alone
+  return e;
+}
+
 struct dirent *rc_file_readdir(DIR *d) {
   vdir *v = nprov() ? dir_of(d, 0) : 0;
-  if (!v) return readdir(d);
+  if (!v) return real_entry(d);
   int n = nprov();
   while (!v->real_done) {
-    struct dirent *e = readdir(d);
+    struct dirent *e = real_entry(d);
     if (!e) {
       v->real_done = 1;
       break;

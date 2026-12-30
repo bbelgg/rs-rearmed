@@ -61,8 +61,12 @@ static void rendered(int n) {  // N renders in all, waited for, and no more
   CHECK(atomic_load(&renders) == n);
 }
 
+// (the thread then takes no slow moment of the computer for an output that is gone)
+#define FOR_EVER (3600 * 1000000000LL)
+
 int main(void) {
   pthread_t t;
+  const int64_t a_while = atomic_load(&rs_audio_still_asking);
   rc_slide = (uint64_t)(uintptr_t)globals - (RC_ADDR(ak_render_engine) & ~0xfffull);
   signal_it(1000);  // (those of an output that played before)
   CHECK(!pthread_create(&t, NULL, engine, NULL));
@@ -72,6 +76,7 @@ int main(void) {
   for (int n = 2; n < 10; n++) signal_it(1), rendered(n);
 
   // an output asks: each ask has its render, and the signal that its callback gives makes none
+  atomic_store(&rs_audio_still_asking, FOR_EVER);
   atomic_store(&renders, 0);
   for (int n = 1; n <= 50; n++) {
     rs_audio_ask_render(48000);
@@ -80,8 +85,10 @@ int main(void) {
     if (n % 10 == 0) nap(5);
   }
   // it has gone: one again, and one for each signal; and back
+  atomic_store(&rs_audio_still_asking, a_while);
   rendered(51);
   signal_it(1), rendered(52);
+  atomic_store(&rs_audio_still_asking, FOR_EVER);
   rs_audio_ask_render(48000);
   CHECK(atomic_load(&renders) == 53);
 

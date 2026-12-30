@@ -101,6 +101,7 @@ int rs_audio_renders_when_asked(int by_default, const char *why);
 void rs_audio_render_asked(const uint8_t *stop, uint32_t port, int (*signalled)(uint32_t port, int64_t ns),
                            void (*before)(void *), void *user);
 void rs_audio_ask_render(uint32_t frames);
+extern _Atomic int64_t rs_audio_still_asking;
 // The AUGraphSetNodeInputCallback thunk, with the callback the game gives (an AURenderCallbackStruct, its function
 // wrapped for the host): on the Mac audio_out.c puts one of its own before it, which asks for the render.
 void rs_audio_output_callback(void *callback);

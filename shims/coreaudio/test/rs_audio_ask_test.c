@@ -147,6 +147,9 @@ int main(void) {
   rs_audio_output_callback(&cb);
   CHECK(cb.inputProc != sink && cb.inputProcRefCon != &g_calls);
   CHECK(call(&cb, 48000) < 100 && g_seen == 2);
+  // (a slow moment of the computer isn't an output that is gone)
+  const int64_t a_while = atomic_load(&rs_audio_still_asking), for_ever = 3600 * 1000 * (int64_t)MS;
+  atomic_store(&rs_audio_still_asking, for_ever);
   atomic_store(&g_renders, 0), g_engine.stop = 0;
   CHECK(!pthread_create(&t, NULL, engine, NULL));
   sleep_ms(30);
@@ -163,14 +166,16 @@ int main(void) {
   CHECK(took >= 36 && took < 300 && next < 200 && g_seen == 200);
   atomic_store(&g_slow, 0);
   rendered(201);
-  sleep_ms(20);
+  sleep_ms(200);  // (until the thread has said so)
   call(&cb, 48000);
   CHECK(g_seen == 202);
   // no output asks any more (the game's silent one plays): a render for each signal of the game's semaphore, until one
   // does again
+  atomic_store(&rs_audio_still_asking, a_while);
   rendered(203);
   semaphore_signal(s);
   rendered(204);
+  atomic_store(&rs_audio_still_asking, for_ever);
   call(&cb, 48000);
   CHECK(g_seen == 205);
   // the game stops the thread: seen without its semaphore

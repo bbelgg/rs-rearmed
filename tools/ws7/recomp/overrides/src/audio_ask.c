@@ -13,7 +13,7 @@
 //
 // With no output that opens, or between two devices, the game plays into its silent output (0x100aa8150), whose thread
 // takes a block each block's time and signals the engine's semaphore. Nothing asks then, and an engine that isn't
-// run fills its queue of messages, where the game's own threads wait for room with no end. So after STILL_ASKING
+// run fills its queue of messages, where the game's own threads wait for room with no end. So after 100 ms
 // without a callback the thread renders as the game has it, at each signal, until a callback asks again. Learn & Play
 // has the same (win32_lastmoment.c).
 //
@@ -30,7 +30,8 @@
 #include "rs_audio_bell.h"
 
 static int g_when_asked;            // RS_AUDIO_ONE_CALLBACK, as the thread started
-#define STILL_ASKING 100000000LL    // ns. With no callback for as long, the engine renders as the game has it
+// ns. With no callback for as long, the engine renders as the game has it (the tests set it, for a busy computer)
+_Atomic int64_t rs_audio_still_asking = 100000000;
 static _Atomic int g_engine_live;   // the engine's thread runs: a render may be asked of it
 static rs_audio_bell g_asked;       // renders the output's callback has asked for, and those made: equal when idle
 static rs_audio_bell g_made;
@@ -154,7 +155,7 @@ void rs_audio_render_asked(const uint8_t *stop, uint32_t port, int (*signalled)(
       continue;
     }
     if (RC_LD(uint8_t, stop)) break;
-    if (!alone && rs_audio_now_ns() - last < STILL_ASKING) {
+    if (!alone && rs_audio_now_ns() - last < atomic_load_explicit(&rs_audio_still_asking, memory_order_relaxed)) {
       rs_audio_bell_wait(&g_asked, asked, 20000000);
       continue;
     }

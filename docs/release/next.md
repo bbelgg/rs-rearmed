@@ -134,3 +134,5 @@ empties this file. -->
   ticks or sounds wrong. The figures were measured on Linux. On Linux, **Render sound when it is needed** already
   existed, and in Learn & Play it only waited for the game's own sound. If you had set it to On for both games, Learn &
   Play now mixes its sound that way too.
+- **Custom songs can be on another disk.** Put a link to a song, or to a folder of songs, in the `dlc` folder, and the Mac
+  game finds them. On the Mac and on Linux. Learn & Play already did.

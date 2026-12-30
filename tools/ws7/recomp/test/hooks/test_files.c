@@ -74,6 +74,42 @@ static int list(char *out, size_t n) {
   return k;
 }
 
+// a link is listed as what it leads to; one that leads nowhere, or to a folder it is in, as a link
+static int type_of(const char *d, const char *name) {
+  DIR *l = rc_file_opendir(d);
+  CHECK(l);
+  int type = -1;
+  for (struct dirent *e; (e = rc_file_readdir(l));)
+    if (!strcmp(e->d_name, name)) type = e->d_type;
+  CHECK(!rc_file_closedir(l));
+  return type;
+}
+static void links(void) {
+  static const struct { const char *to, *name; int type; } link[] = {
+      {"../../real.bin", "file", DT_REG}, {"../away", "folder", DT_DIR}, {"file", "twice", DT_REG},
+      {"nowhere", "broken", DT_LNK},      {"round", "round", DT_LNK},    {".", "self", DT_LNK},
+      {"../..", "above", DT_LNK},         {"/", "root", DT_LNK},
+  };
+  char sub[1100], p[1200];
+  snprintf(p, sizeof p, "%s/.links", dir);  // (a name list() leaves out)
+  CHECK(!mkdir(p, 0755));
+  snprintf(p, sizeof p, "%s/.links/away", dir);
+  CHECK(!mkdir(p, 0755));
+  snprintf(sub, sizeof sub, "%s/.links/dlc", dir);
+  CHECK(!mkdir(sub, 0755));
+  for (size_t k = 0; k < sizeof link / sizeof *link; k++) {
+    snprintf(p, sizeof p, "%s/%s", sub, link[k].name);
+    CHECK(!symlink(link[k].to, p));
+  }
+  for (size_t k = 0; k < sizeof link / sizeof *link; k++) {
+    int type = type_of(sub, link[k].name);
+    if (type != link[k].type) fprintf(stderr, "link %s: type %d\n", link[k].name, type);
+    CHECK(type == link[k].type);
+  }
+  snprintf(p, sizeof p, "rm -rf '%s/.links'", dir);
+  CHECK(!system(p));
+}
+
 int main(void) {
   const char *tmp = getenv("TMPDIR");
   char p[1200], out[512];
@@ -95,6 +131,7 @@ int main(void) {
   CHECK(rc_file_open(served, O_RDONLY) < 0 && errno == ENOENT && rc_file_stat(served, &st) < 0);
   CHECK(!rc_file_fopen(served, "rb"));
   CHECK(list(out, sizeof out) == 2 && strstr(out, "/hidden.bin/"));
+  links();
   static const rc_file_provider incomplete = {.open = p_open};
   CHECK(rc_file_provide(&incomplete) < 0 && !rc_file_nproviders);
 
@@ -181,6 +218,7 @@ int main(void) {
   printf("listing: %s\n", out);
   CHECK(n == 2 && strstr(out, "/real.bin/") && strstr(out, "/served.bin/") && !strstr(out, "hidden"));
   CHECK(strstr(out, "/real.bin/") < strstr(out, "/served.bin/"));
+  links();  // with a provider too
   DIR *other = rc_file_opendir("/usr");  // another folder: as it is
   CHECK(other && rc_file_readdir(other) && !rc_file_closedir(other));
   CHECK(!rc_file_opendir("/nonexistent-folder"));

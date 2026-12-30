@@ -1012,7 +1012,9 @@ static pthread_mutex_t *cs_mutex(uint32_t cs) {
     pthread_mutex_lock(&cs_mu);
     k = w32_rd32(cs);
     if (!k || k > cs_n) {  // still not: this thread initialises it (another may have meanwhile)
-      fprintf(stderr, "w32: critical section 0x%x used before InitializeCriticalSection\n", cs);
+      // (A program may initialise one in its data, as Wine's do: {debug information, a LockCount of -1, 0, 0, 0, 0})
+      if (w32_rd32(cs + 4) != 0xffffffffu)
+        fprintf(stderr, "w32: critical section 0x%x used before InitializeCriticalSection\n", cs);
       cs_init_locked(cs);
       k = w32_rd32(cs);
     }
@@ -1037,11 +1039,14 @@ static void cs_delete(uint32_t cs) {
   }
   pthread_mutex_unlock(&cs_mu);
 }
+void w32_cs_init(uint32_t cs) { cs_init(cs); }
+void w32_cs_delete(uint32_t cs) { cs_delete(cs); }
 static void k_InitializeCriticalSection(rc_ctx *c) { cs_init(w32_arg(c, 0)); w32_ret(c, 0, 1); }
 static void k_InitializeCriticalSectionAndSpinCount(rc_ctx *c) { cs_init(w32_arg(c, 0)); w32_ret(c, 1, 2); }
 static void k_InitializeCriticalSectionEx(rc_ctx *c) { cs_init(w32_arg(c, 0)); w32_ret(c, 1, 3); }
 static void k_SetCriticalSectionSpinCount(rc_ctx *c) { w32_ret(c, 0, 2); }
 static void k_DeleteCriticalSection(rc_ctx *c) { cs_delete(w32_arg(c, 0)); w32_ret(c, 0, 1); }
+__thread uint32_t w32_cs_last;
 void w32_cs_enter(rc_ctx *c, uint32_t cs) {
 #ifdef __linux__
   // contended: a first 2 ms with the OpenGL context kept, then without it (w32_ctx_park)
@@ -1059,6 +1064,7 @@ void w32_cs_enter(rc_ctx *c, uint32_t cs) {
 #else
   pthread_mutex_lock(cs_mutex(cs));
 #endif
+  w32_cs_last = cs;
   w32_wr32(cs + 8, w32_rd32(cs + 8) + 1);
   w32_wr32(cs + 12, me(c));
 }
@@ -1076,15 +1082,13 @@ static void k_LeaveCriticalSection(rc_ctx *c) {
   w32_cs_leave(w32_arg(c, 0));
   w32_ret(c, 0, 1);
 }
-static void k_TryEnterCriticalSection(rc_ctx *c) {
-  uint32_t cs = w32_arg(c, 0);
-  int ok = pthread_mutex_trylock(cs_mutex(cs)) == 0;
-  if (ok) {
-    w32_wr32(cs + 8, w32_rd32(cs + 8) + 1);
-    w32_wr32(cs + 12, me(c));
-  }
-  w32_ret(c, ok, 1);
+int w32_cs_try(rc_ctx *c, uint32_t cs) {
+  if (pthread_mutex_trylock(cs_mutex(cs))) return 0;
+  w32_wr32(cs + 8, w32_rd32(cs + 8) + 1);
+  w32_wr32(cs + 12, me(c));
+  return 1;
 }
+static void k_TryEnterCriticalSection(rc_ctx *c) { w32_ret(c, (uint32_t)w32_cs_try(c, w32_arg(c, 0)), 1); }
 
 // --- interlocked, SLists -----------------------------------------------------------------------
 static uint32_t *g32p(uint32_t g) { return (uint32_t *)RC32_H(g); }

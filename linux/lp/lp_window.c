@@ -49,6 +49,7 @@ void w32_input_mouse_wheel(int32_t delta);
 void w32_input_mouse_button(int button, int down);
 void w32_input_view_height(int32_t h);
 void w32_input_script(void);
+void w32_input_script_end(void);
 void w32_input_release_all(void);
 void w32_input_focus(int active);
 void w32_post_input(uint32_t msg, uint32_t wp, uint32_t lp);
@@ -234,10 +235,14 @@ static void quit(void) {
 static void leave(int status) {
   rs_gfx_flush_cache(2.0);
   fflush(0);
+  w32_input_script_end();
   _exit(status);
 }
 static void on_library_exit(int status, void *arg) {
+  char who[16] = "";
   (void)arg;
+  pthread_getname_np(pthread_self(), who, sizeof who);
+  fprintf(stderr, "lp: exit(%d) called on the thread \"%s\", not the game's ExitProcess: the program ends\n", status, who);
   leave(status);
 }
 
@@ -522,8 +527,9 @@ static void snapshot(void) {
 static void lp_show(void *user, unsigned tex, int w, int h) {
   (void)user;
   if (atomic_load(&g_display_lost)) return;  // (a swap without its X server can hold the game, which is on its way out)
-  // SDL_GL_SwapWindow swaps only for a thread whose SDL record names the window. A thread that presents for the first
-  // time has the context through the hand-over already (CGL over EGL), which SDL doesn't see: SDL's call makes it so.
+  // SDL_GL_SwapWindow (rsl_show_frame) swaps only for a thread whose SDL record names the window. A thread that presents
+  // for the first time has the context through the hand-over already (CGL over EGL), which SDL doesn't see: SDL's call
+  // makes it so.
   if (SDL_GL_GetCurrentWindow() != g_win && !SDL_GL_MakeCurrent(g_win, g_glctx)) {
     static int said;
     if (!said++) fprintf(stderr, "lp: a Present from another thread can't be shown: %s\n", SDL_GetError());
@@ -551,9 +557,9 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   static int interval = -1;
   int want = rsp_fps() ? 0 : 1;
   if (want != interval) SDL_GL_SetSwapInterval(interval = want);
-  rsl_before_swap(interval == 1);
-  SDL_GL_SwapWindow(g_win);
-  rsl_after_swap(interval == 1);
+  // The swap, and then the wait for the screen, still in this Present: the game reads its keys and its song's clock
+  // after it, as the Mac game does (frame_wait.c). A window no one can see has Present's own pacing alone.
+  rsl_show_frame(g_win, interval == 1 && !atomic_load(&g_hidden), atomic_load(&g_period));
   rsl_gl_restore(&s);
   // Pacing is Present's, after the unlock (d3d9_present_wait); here it is only measured: swaps that come faster than
   // the display (a compositor that does not hold them, a hidden Wayland window) for 30 frames in a row get its rate.

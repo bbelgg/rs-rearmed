@@ -26,7 +26,9 @@
 #include "rc_abi.h"
 #include "rc_hook.h"
 #include "mods_shared.h"
+#include "note_timing.h"
 #include "players.h"
+#include "win32_guestobj.h"
 #include "win32_shims.h"
 
 // `ret` (ret 0): the return address into c->ret_to, esp past it. For a function with no stack
@@ -121,7 +123,25 @@ void RC_NFN(frontend_open_file)(rc_ctx *c) {
 // intro skip, the song ownership during a mount, the mounting's song manifests and file questions, the frame rate
 // fixes (framerate.c). At the start of lp_main.c, once settings.env is in the environment and the log is set up.
 // ------------------------------------------------------------------------------------------------
-void lp_mods_init(void) { rs_mods_start(); }
+
+// What note_timing.c puts in a vtable of the game's in place of one of its methods (rs_note_timing_method): a cell of
+// win32_guestobj.c's that runs the method and then what is to come after it, on the same object
+static struct { uint32_t own; void (*after)(uint64_t object); } g_method;
+static uint64_t method(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)a;
+  uint32_t r = w32_guest_call(c, g_method.own, W32_THISCALL, self, NULL, 0, NULL);
+  g_method.after(self);
+  return r;
+}
+static uint32_t method_new(uint32_t own, void (*after)(uint64_t object)) {
+  g_method.own = own, g_method.after = after;
+  return w32_hostfn_new("song_part_tick", W32_THISCALL, 0, method, 0);
+}
+
+void lp_mods_init(void) {
+  rs_note_timing_method = method_new;
+  rs_mods_start();
+}
 #include "../../shims/opengl/src/rs_scene.h"
 // Only the renderer asks for this, by its name (shims/opengl/src/rs_scene.c): kept in the program
 __attribute__((used)) static int (*const g_scene_start)(rs_scene_run_fn) = rs_scene_start;

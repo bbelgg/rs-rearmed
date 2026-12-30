@@ -1,5 +1,6 @@
 // The file half of kernel32 (win32_kfile.c) on a folder of its own: paths resolved from two threads
-// at once stay each thread's own, a find gives its handle back (FindClose, and a find with no match),
+// at once stay each thread's own, a name in other capitals is found, also one put in, renamed or deleted
+// a moment ago, a find gives its handle back (FindClose, and a find with no match),
 // a name with [ matches itself, a folder in both the overlay and the game folder lists both, a host
 // path works in a find and only inside the guest's folders, a move out of the game folder leaves the file there, GetFullPathNameW's
 // file part, a file a mod's provider serves (rc_file.h): found, sized, read, seeked and mapped as a file is, and a
@@ -20,15 +21,15 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
 #define INVALID 0xffffffffu
 
-extern const w32_dll w32_dll_kernel32_file;
+extern const w32_dll w32_dll_kernel32_file, w32_dll_ntdll_file;
 static rc_fn fn(const char *name) {
-  for (const w32_dll *d = &w32_dll_kernel32_file; d; d = d->more)
+  for (const w32_dll *d = name[0] == 'N' ? &w32_dll_ntdll_file : &w32_dll_kernel32_file; d; d = d->more)
     for (int k = 0; k < d->n; k++)
       if (!strcmp(d->fns[k].name, name)) return d->fns[k].fn;
   fprintf(stderr, "FAIL: no %s\n", name);
   exit(1);
 }
-// a kernel32 call in the import convention: arguments at esp, no return address
+// a call in the import convention: arguments at esp, no return address
 static uint32_t call(rc_ctx *c, const char *f, int n, const uint32_t *a) {
   uint32_t esp0 = (uint32_t)c->r[4];
   c->r[4] -= 4u * (uint32_t)n;
@@ -164,6 +165,42 @@ int main(void) {
   printf("%d lookups on %d threads: %d wrong\n", PATHS * ROUNDS, PATHS, atomic_load(&wrong));
   CHECK(atomic_load(&wrong) == 0);
 
+  // 1b. a name in other capitals than the disk's: a song put into dlc/ while the game runs is found at once, under its
+  // new name after a rename, and not once it is gone. Of two that differ in capitals alone, the first in byte order
+  snprintf(p, sizeof p, "%s/Songs", game); mkdir(p, 0755);
+  uint32_t ca[1] = {gstr("c:\\rocksmith2014\\songs\\new song_p.PSARC")};
+  for (int k = 0; k < 3; k++) {
+    char q[1200];
+    CHECK(call(c, "GetFileAttributesA", 1, ca) == INVALID);
+    snprintf(p, sizeof p, "%s/Songs/Old Song_p.psarc", game); put(p);
+    CHECK(call(c, "GetFileAttributesA", 1, ca) == INVALID);
+    snprintf(q, sizeof q, "%s/Songs/New Song_p.psarc", game);
+    CHECK(!rename(p, q));
+    CHECK(call(c, "GetFileAttributesA", 1, ca) == 0x20);
+    CHECK(!unlink(q));
+  }
+  CHECK(call(c, "GetFileAttributesA", 1, ca) == INVALID);
+  // a file the game makes, asked for and deleted under other capitals
+  uint32_t mf[7] = {gstr("C:\\Rocksmith2014\\Songs\\Made.tmp"), 0x40000000u, 0, 0, 2, 0x80, 0};  // GENERIC_WRITE, CREATE_ALWAYS
+  uint32_t ma[1] = {gstr("C:\\Rocksmith2014\\songs\\MADE.TMP")};
+  for (int k = 0; k < 3; k++) {
+    uint32_t made = call(c, "CreateFileA", 7, mf);
+    CHECK(made != INVALID && call(c, "CloseHandle", 1, &made));
+    CHECK(call(c, "GetFileAttributesA", 1, ma) != INVALID);
+    CHECK(call(c, "DeleteFileA", 1, ma));
+    CHECK(call(c, "GetFileAttributesA", 1, ma) == INVALID);
+  }
+#ifdef __linux__
+  char two[1200];
+  snprintf(p, sizeof p, "%s/Songs/two.txt", game);
+  snprintf(two, sizeof two, "%s/Songs/TWO.txt", game);
+  put(p), put(two);
+  int tf = open(two, O_WRONLY | O_APPEND);
+  CHECK(tf >= 0 && write(tf, "xx", 2) == 2 && !close(tf));
+  uint32_t ta[3] = {gstr("C:\\Rocksmith2014\\songs\\Two.TXT"), 0, w32_galloc(36)};
+  CHECK(call(c, "GetFileAttributesExA", 3, ta) && w32_rd32(ta[2] + 32) == 3);
+#endif
+
   // 2. a find gives its handle back, hit or miss: far more of them than there are handles
   snprintf(p, sizeof p, "%s/one.txt", game); put(p);
   for (int k = 0; k < 20000; k++) {
@@ -174,6 +211,18 @@ int main(void) {
   uint32_t h = w32_handle_new(H_EVENT, &o);
   CHECK(h && o);  // the table did not fill
   w32_handle_close(h);
+
+  // 2b. what is known of an open file: ntdll's answer (Wine's _fstat asks it) is kernel32's
+  uint32_t of[7] = {gstr("C:\\Rocksmith2014\\one.txt"), 0x80000000u, 0, 0, 3, 0x80, 0};  // GENERIC_READ, OPEN_EXISTING
+  uint32_t open = call(c, "CreateFileA", 7, of), known = w32_galloc(52), basic = w32_galloc(40), standard = w32_galloc(24);
+  CHECK(call(c, "GetFileInformationByHandle", 2, (uint32_t[]){open, known}));
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, basic, 40, 4}) == 0);
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, standard, 24, 5}) == 0);
+  CHECK(!memcmp(RC32_H(basic), RC32_H(known + 4), 24) && w32_rd32(basic + 32) == w32_rd32(known));
+  CHECK(w32_rd32(standard + 8) == w32_rd32(known + 36) && w32_rd32(standard + 16) == 1 && !w32_rd32(standard + 20));
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, standard, 24, 99}) == 0xc0000003u);
+  CHECK(call(c, "CloseHandle", 1, &open));
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, standard, 24, 5}) == 0xc0000008u);
 
   // 3. [ is a character
   char out[1024];
@@ -241,6 +290,21 @@ int main(void) {
   CHECK(!stat(p, &st));
   snprintf(p, sizeof p, "%s/game/moved.txt", user);
   CHECK(!stat(p, &st));
+
+  // 6b. MoveFileExW replaces a file only when it is asked to (1)
+  snprintf(p, sizeof p, "%s/again.txt", game); put(p);
+  uint32_t mx[3] = {gwstr("C:\\Rocksmith2014\\again.txt"), gwstr("C:\\Rocksmith2014\\moved.txt"), 2};
+  CHECK(!call(c, "MoveFileExW", 3, mx) && *w32_teb(c, RC32_TEB_LASTERR) == W32_ERROR_ALREADY_EXISTS);
+  mx[2] = 1;
+  CHECK(call(c, "MoveFileExW", 3, mx));
+
+  // 6c. an empty path has no attributes, and is not the current directory
+  uint32_t none[3] = {gstr(""), 0, w32_galloc(36)}, wnone[3] = {gwstr(""), 0, none[2]};
+  CHECK(call(c, "GetFileAttributesA", 1, none) == INVALID && *w32_teb(c, RC32_TEB_LASTERR) == W32_ERROR_PATH_NOT_FOUND);
+  CHECK(call(c, "GetFileAttributesW", 1, wnone) == INVALID);
+  CHECK(!call(c, "GetFileAttributesExA", 3, none) && !call(c, "GetFileAttributesExW", 3, wnone));
+  none[0] = gstr(".");
+  CHECK(call(c, "GetFileAttributesA", 1, none) == 0x10);  // which "." is
 
   // 7. GetFullPathNameW: the file part is the name
   uint32_t buf = w32_galloc(1024), part = w32_galloc(4);

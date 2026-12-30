@@ -23,6 +23,9 @@
 #   RC_PGO=gen   instrumented app, profiles in OUTDIR/pgo (RC_PGO_DIR);  RC_PGO=use:FILE.profdata
 #   RC_JOBS=N    compile jobs (default: all cores)
 # Target: RC_TARGET (default mac-x64) names the game the image is from (tools/targets/<id>).
+# RS_BUILD_ONLINE=0 leaves out what nothing in the game reaches with these modules in: the old online services' code and
+#   Crypto++ (drops.map: online_code, crypto_code), a tenth of the C. So far it has been built and played on Linux
+#   alone (docs/mac/details/PLAN.md), so the default builds it in.
 # Then: tools/play-native/install.sh OUTDIR/app/Rocksmith2014.app
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -62,6 +65,9 @@ for m in $modules; do
     # (a module without one would be linked beside the translation of what it defines)
     [ -f "$RC_TARGET_DIR/skip/$m.skip" ] || { echo "no skip file for the override module $m ($RC_TARGET_DIR/skip)" >&2; exit 1; }
     grep -v '^#' "$RC_TARGET_DIR/skip/$m.skip" >> "$out/skip.txt" || true
+    if [ "${RS_BUILD_ONLINE:-1}" = 0 ] && [ -f "$RC_TARGET_DIR/skip/${m}_code.skip" ]; then
+      grep -v '^#' "$RC_TARGET_DIR/skip/${m}_code.skip" >> "$out/skip.txt" || true
+    fi
 done
 
 export RC_GEN_DIR=$out/gen RC_OBJ_DIR=$out/obj

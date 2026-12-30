@@ -226,6 +226,7 @@ Variables the build reads:
 | `RC_PGO` | none | `gen`: an instrumented build; `use:FILE.profdata`: optimise with a profile |
 | `RC_PGO_DIR` | `<output>/pgo` | where an instrumented game writes its profiles |
 | `RC_JOBS` | all cores | parallel compile jobs |
+| `RS_BUILD_ONLINE` | on | `0`: leave out the code the game can't reach, the old online services above all: a shorter build (not released; not tried on a Mac yet: [the design](../DESIGN.md#what-the-build-leaves-out)) |
 | `RS_SHADER_CORPUS` | on | `0`: no shader corpus |
 | `RS_MSL_CORPUS_FILE` | none | bundle this `rsmsl-corpus.bin` instead of making one |
 | `RS_MSL_VERIFY` | off | `1`: also check every corpus program against OpenGL (a few minutes) |
@@ -474,7 +475,39 @@ count. That start writes `opengl` into `renderer`, shows a notification and expl
 
 The setting is `LatencyBuffer` in `Rocksmith.ini`: the game's output buffer, in steps of 256 frames (5.3 ms). The
 launcher keeps it across launches, and sets it to `RS_LATENCY_BUFFER` when that is set. The output device's buffer
-is `RS_AUDIO_FRAMES`. Its default is 256, or 128 at `LatencyBuffer=1` and on an interface that also has inputs.
+is `RS_AUDIO_FRAMES`. Its default is 256, or 128 at `LatencyBuffer=1` and on an interface that also has inputs, and
+no more than the sound engine's block when that is a smaller one.
+
+#### Less guitar delay: trials
+
+Switches in the installer's Settings and switches…, the same ones for both games, change the game's sound engine for
+less delay between the guitar and its sound. All are off and not released, and none has been tried on a Mac. The figures
+are the Linux edition's, at 128 frames where nothing else is said. They are there to be compared by ear: switch on one
+at a time, start the game again and play. The first adds nothing to hear but the delay. The others could change the
+sound a little, and what to listen for is in the last column.
+
+| Switch | Less delay | Listen for |
+|---|---|---|
+| Guitar delay: start on a whole block | 2 ms | nothing |
+| Guitar delay: limiters without look-ahead | 2 ms | the very start of a hard pick stroke, with a loud guitar |
+| Guitar delay: a quicker noise gate | about 2 ms for a note after a silence | clicks or crackling as a quiet note starts or a string is touched |
+| Guitar delay: last limiter without look-ahead | 1 ms, for the song too | the loudest moments of a song |
+| Render sound when it is needed | the Mac game 3 ms, Learn & Play 8 to 11 | crackles, gaps |
+| Sound engine block, at 64 with the output device buffer at 64 | the Mac game about 5 ms, Learn & Play 1 to 3 on top of the one above, which goes on with it | crackles, gaps |
+
+The last two change nothing in the sound itself, but leave the Mac less time to make it. **Lower guitar latency** goes
+with them.
+
+- **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`): the game then has no finished sound in hand, so a Mac that
+  is too busy for it has crackles or gaps. If you hear any, switch it off, or set a larger **Output device buffer**. In
+  Learn & Play the game's own latency buffer (`LatencyBuffer`) makes no difference with it.
+- **Sound engine block** (`RS_WWISE_BLOCK`): this game makes 256 frames of sound at a time as it comes, Learn & Play
+  128. Both can make 64 or 32. The **Output device buffer** follows it when that is left empty. A larger one takes the
+  gain away. Nothing is built again for it: the next start has it.
+
+`RS_AUDIO_LOG=1` (**Log the audio setup**) says in `last-run.log` which block is in use, and how many blocks came too late.
+How they work: [the four](../DESIGN.md#the-guitars-delay-in-the-sound-engine) and
+[the last two](../DESIGN.md#the-sound-engines-block-and-its-render-when-it-is-needed).
 
 ### Guitar input
 
@@ -710,6 +743,10 @@ Each row below is a switch set away from its default, and what that does. Everyt
 | `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with three or four players on: the saved profile and the input (as the game lists it) that a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](../TESTING.md#by-hand-and-with-computer-use)) |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)). Set for the install, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
+| `RS_NOTE_TIMING=N` | 0 | the notes and the lyrics come N ms sooner against the music, -300 to 300, or later below 0, on top of the game's own Display Lag Correction (OPTIONS, VISUAL SETTINGS). When a note counts as hit stays as it is. Not on the installer's page yet, and not tried on a Mac (not released; [DESIGN.md](../DESIGN.md#the-notes-against-the-music)) |
+| `RS_WWISE_BLOCK=64`, or `128`, `32` | 256 | Sound engine block (a trial, not released, tried on one Mac): the frames of sound the game's sound engine makes at a time, for less guitar delay ([Less guitar delay: trials](#less-guitar-delay-trials)). `RS_AUDIO_FRAMES` follows it unless that is set, and it switches `RS_AUDIO_ONE_CALLBACK` on unless that is set |
+| `RS_AUDIO_ONE_CALLBACK=1` | off; on with a smaller `RS_WWISE_BLOCK` (`=0`, or Off on the page, turns it off there) | Render sound when it is needed (a trial, not released, tried on one Mac with a smaller block): the game's sound engine makes each block when the output asks for it, with the newest guitar sound in it, not a period ahead ([Less guitar delay: trials](#less-guitar-delay-trials)) |
+| `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | Four switches named Guitar delay (a trial, not released, not tried on a Mac): 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../DESIGN.md#the-guitars-delay-in-the-sound-engine)) |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
 | `RS_MODS_MENU_RETRY=0` | on | as in the original, a menu asked for before the game's file index has its file is not asked for again. The screen can then stay white for good |
 | `RS_MODS_ARRANGEMENTS=0` | on | as in the original, Learn a Song's page fills a slot for every arrangement of a song. A song with more than five crashes it |
@@ -735,7 +772,7 @@ Each row below is a switch set away from its default, and what that does. Everyt
 | `RS_WINDOW_ANY_SHAPE=0` | on | a window keeps 16:9, as in the original ([Window modes](#window-modes)) |
 | `RS_FPS=N` | the display's rate | a fixed frame rate, a whole number from 1 to 1000, with vsync off. Not with `RS_RENDER_THREAD=0`, where the frames keep the display's rate |
 | `RS_GL_MTENGINE=1` | off | Apple's multithreaded GL engine (OpenGL only) |
-| `RS_AUDIO_FRAMES=N` | 256 | the output device's buffer, in frames (at least 32). 0 leaves the device's own ([Audio latency](#audio-latency)) |
+| `RS_AUDIO_FRAMES=N` | 256; `RS_WWISE_BLOCK` when smaller | the output device's buffer, in frames (at least 32). 0 leaves the device's own ([Audio latency](#audio-latency)) |
 | `RS_LATENCY_BUFFER=N` | the game's setting | the game's `LatencyBuffer`, 1-16, which the launcher then writes ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |

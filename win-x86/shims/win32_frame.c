@@ -74,7 +74,8 @@ static void note(int what, uint64_t ticks) {
 // core) with its name: the guest's threads are "w32 game" and "w32 thread <start address>"
 // (win32_ksync.c), the others carry the system's names (CoreAudio, Metal). Threads under 0.5%
 // are left out. A second line says how much of the guest's memory has gone: the arena (it never
-// shrinks), VirtualAlloc's and VirtualFree's calls, the threads made, the handles open.
+// shrinks), what the heap has of it, VirtualAlloc's and VirtualFree's calls, the threads made, the
+// handles open.
 #define TCPU_MAX 256
 extern unsigned long w32_valloc_calls, w32_valloc_bytes, w32_vfree_calls, w32_threads_made, d3d9_programs_made;
 unsigned w32_handles_open(void);
@@ -169,9 +170,9 @@ static void *thread_cpu(void *arg) {
         o += snprintf(line + o, sizeof line - (size_t)o, " [%s %.1f%%]", now[k].name[0] ? now[k].name : "?", pc);
     }
     fprintf(stderr, "%s total %.1f%%\n", line, total);
-    fprintf(stderr, "lp: memory: arena %u MB, VirtualAlloc %lu (%lu MB), VirtualFree %lu, %lu threads made, %u handles open, %lu GL programs\n",
-            rc32_arena_used() >> 20, w32_valloc_calls, w32_valloc_bytes >> 20, w32_vfree_calls, w32_threads_made,
-            w32_handles_open(), d3d9_programs_made);
+    fprintf(stderr, "lp: memory: arena %u MB, heap %u MB, VirtualAlloc %lu (%lu MB), VirtualFree %lu, %lu threads made, %u handles open, %lu GL programs\n",
+            rc32_arena_used() >> 20, (uint32_t)(w32_heap_taken() >> 20), w32_valloc_calls, w32_valloc_bytes >> 20,
+            w32_vfree_calls, w32_threads_made, w32_handles_open(), d3d9_programs_made);
     memcpy(last, now, sizeof now);
     nlast = nnow;
     t_last = t;

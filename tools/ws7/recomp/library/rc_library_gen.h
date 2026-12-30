@@ -15,8 +15,10 @@ RC_AI rc_v128 rc_pmaddubsw(rc_v128 a, rc_v128 b) {
 #else
 RC_AI rc_v128 rc_pmaddubsw(rc_v128 a, rc_v128 b) {
   rc_vu x = RC_U(a), y = RC_U(b), r;
-  for (int i = 0; i < 8; i++)
-    r.sw[i] = rc_clampi((int)x.b[2 * i] * y.sb[2 * i] + (int)x.b[2 * i + 1] * y.sb[2 * i + 1], -32768, 32767);
+  for (int i = 0; i < 8; i++) {
+    int n = (int)x.b[2 * i] * y.sb[2 * i] + (int)x.b[2 * i + 1] * y.sb[2 * i + 1];
+    r.sw[i] = n < -32768 ? -32768 : n > 32767 ? 32767 : n;
+  }
   return r.v;
 }
 #endif

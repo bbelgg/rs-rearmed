@@ -311,6 +311,12 @@ void wa_stream_signal(wa_stream *s) {
   if (s->notify) s->notify(s->notify_arg);
 }
 
+void wa_render_ask(wa_stream *s) {
+  atomic_store(&s->asked, 1);
+  wa_stream_signal(s);
+}
+static int only_when_asked(wa_stream *s) { return s->on_ask && atomic_load_explicit(&s->fed, memory_order_relaxed); }
+
 
 uint32_t wa_render_queued(wa_stream *s) {
   uint64_t w = atomic_load_explicit(&s->w, memory_order_acquire);
@@ -356,7 +362,7 @@ uint32_t wa_stream_render_io(wa_stream *s, float *out, uint32_t frames) {
   // a CAS: the guest side moves r itself when it overfills the ring (wa_render_write)
   atomic_compare_exchange_strong_explicit(&s->r, &r, r + n, memory_order_release, memory_order_relaxed);
   atomic_fetch_add_explicit(&s->played, frames, memory_order_relaxed);
-  if (s->ring_frames - (uint32_t)(w - r - n) >= s->period_frames) wa_stream_signal(s);
+  if (s->ring_frames - (uint32_t)(w - r - n) >= s->period_frames && !only_when_asked(s)) wa_stream_signal(s);
   return n;
 }
 
@@ -621,6 +627,7 @@ fail:
 
 void wa_stream_close(wa_stream *s) {
   if (!s) return;
+  if (s->taken) wa_ask_input(s, 0);
   wa_host_close(s);
   free(s->ring);
   free(s->conv);
@@ -656,11 +663,13 @@ int wa_stream_start(wa_stream *s) {
     return -1;
   }
   atomic_store(&s->running, 1);
+  if (s->taken) wa_ask_input(s, 1);
   return 0;
 }
 
 int wa_stream_stop(wa_stream *s) {
   if (!atomic_load(&s->running)) return 0;
+  if (s->taken) wa_ask_input(s, 0);
   wa_host_stop(s);
   atomic_store(&s->running, 0);
   return 0;
@@ -676,7 +685,26 @@ uint32_t wa_render_padding(wa_stream *s) {
   uint64_t w = atomic_load_explicit(&s->w, memory_order_relaxed);
   uint64_t r = atomic_load_explicit(&s->r, memory_order_acquire);
   uint32_t q = (uint32_t)(w - r);
+  if (only_when_asked(s)) {  // (a guest that looks for room: a piece's when asked, what there is until one is known)
+    uint32_t piece = atomic_load_explicit(&s->piece, memory_order_relaxed);
+    if (!atomic_load(&s->asked)) q = s->buffer_frames;
+    else if (piece && piece < s->buffer_frames && q < s->buffer_frames - piece) q = s->buffer_frames - piece;
+  }
   return q > s->buffer_frames ? s->buffer_frames : q;
+}
+
+// RS_AUDIO_LOG=1: how far ahead of the device the guest writes, each five seconds, on the guest's thread
+static void ahead_report(wa_stream *s, int64_t ahead, uint32_t frames) {
+  if (!rs_audio_log_on()) return;
+  if (!s->ahead_n || ahead < s->ahead_least) s->ahead_least = ahead;
+  if (!s->ahead_n || ahead > s->ahead_most) s->ahead_most = ahead;
+  s->ahead_sum += ahead;
+  s->ahead_n++;
+  if ((s->ahead_frames += frames) < 5 * s->fmt.rate) return;
+  rs_audio_log("WASAPI render: the game writes %u frames at a time, %.2f ms ahead of the device (%.2f to %.2f), %u underruns",
+               frames, (double)s->ahead_sum / s->ahead_n / 1e6, (double)s->ahead_least / 1e6, (double)s->ahead_most / 1e6,
+               atomic_load(&s->underruns));
+  s->ahead_frames = s->ahead_n = 0, s->ahead_sum = 0;
 }
 
 void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
@@ -698,10 +726,22 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
   } else {
     ring_write(s, w, NULL, frames);
   }
+  atomic_store(&s->asked, 0);
   atomic_store_explicit(&s->w, w + frames, memory_order_release);
   atomic_store_explicit(&s->fed, 1, memory_order_relaxed);
-  atomic_store_explicit(&s->piece, frames, memory_order_relaxed);
+  int64_t line = atomic_load_explicit(&s->line, memory_order_relaxed);
+  if (line) {
+    int64_t ahead = line + frames_ns(s, w + frames) - now_ns();
+    atomic_store_explicit(&s->ahead, ahead, memory_order_relaxed);
+    atomic_store_explicit(&s->piece, frames, memory_order_relaxed);
+    ahead_report(s, ahead, frames);
+  }
   if (s->written) s->written(s);
+}
+
+int64_t wa_render_ahead(wa_stream *s, uint32_t *piece) {
+  *piece = atomic_load(&s->piece);
+  return *piece && atomic_load(&s->line) && atomic_load(&s->fed) ? atomic_load(&s->ahead) : INT64_MIN;
 }
 
 // In step with the device's playing, whatever the pieces it takes at a time: a guest that keeps the buffer full has room
@@ -710,10 +750,12 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
 // was, and what an input gave in the same moment is there when the engine mixes.
 #define LOOK_AFTER 500000  // ns
 #define LOOK_AGAIN 500000  // the device's call is late
+#define LOOK_ASKED 250000  // the host asks for each piece: it is waiting for this one
 uint64_t wa_render_look(wa_stream *s, uint64_t now, uint64_t end) {
   int64_t line = atomic_load(&s->line), t = (int64_t)now, period = frames_ns(s, s->period_frames);
   uint64_t w = atomic_load(&s->w), queued = w - atomic_load(&s->r);
   uint32_t piece = atomic_load(&s->piece), more = piece > s->io_frames ? piece - s->io_frames : 0;
+  if (only_when_asked(s) && atomic_load(&s->running)) return now + LOOK_ASKED < end ? now + LOOK_ASKED : end;
   if (!line || !piece || w < s->buffer_frames || !atomic_load(&s->running)) return end;
   int64_t at = line + frames_ns(s, w - s->buffer_frames + more) + LOOK_AFTER;
   if (at > t) return (uint64_t)(at < t + period ? at : t + period);
@@ -764,6 +806,11 @@ void wa_capture_consume(wa_stream *s, uint32_t frames) {
   uint64_t w = atomic_load_explicit(&s->w, memory_order_acquire);
   if (frames > (uint32_t)(w - r)) frames = (uint32_t)(w - r);
   atomic_store_explicit(&s->r, r + frames, memory_order_release);
+  if (s->taken) s->taken(s);
+}
+int wa_capture_waits(wa_stream *s) {
+  uint64_t r = atomic_load_explicit(&s->r, memory_order_acquire);
+  return (uint32_t)(atomic_load_explicit(&s->w, memory_order_relaxed) - r) >= s->period_frames;
 }
 
 uint64_t wa_capture_position(wa_stream *s) { return atomic_load(&s->r); }

@@ -18,8 +18,8 @@ stands.
 
 The x86-64 code of the Mac game already suits an x86-64 PC, so none of it is translated. A loader maps the game's
 program as it is, and answers the 681 things it imports, from macOS and from the libraries that come with the game
-(Cg, Steam, RAD's Bink). Linux pieces stand in for all of them but the 98 that nothing calls and Bink's 16, which RAD's
-own library answers.
+(Cg, Steam, RAD's Bink). Linux pieces stand in for all of them but the 98 that nothing calls and Bink's 16, which the
+Mac edition's Bink library answers, built for Linux (not released; in 1.24.0 RAD's own does).
 
 In the drawings:
 
@@ -66,9 +66,9 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 218 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
-      bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
+      stubs["Patch stubs, past the image<br>316 overrides, 224 hook points,<br>and those in use of<br>191 mid points and<br>161 longer edits"]
     end
+    bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>241 imports"]
     darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>180 imports"]
     gl["The renderer: libRSOpenGL.so<br>over libRSSystemGL.so<br>105 imports"]
@@ -91,8 +91,8 @@ flowchart LR
   classDef sys fill:#e6e6e6,stroke:#b3b3b3,color:#111
   classDef mod fill:#fff,stroke:#111,stroke-width:2px,stroke-dasharray:6 4,color:#111
   classDef none fill:#fff,stroke:#888,stroke-dasharray:2 3,color:#666
-  class image,bink game
-  class stubs,darwin,gl,cg,steam,sound,shell rs
+  class image game
+  class stubs,darwin,gl,cg,steam,bink,sound,shell rs
   class same,egl sys
   class mods mod
   class stub none
@@ -113,9 +113,9 @@ imports, five layers keep the game offline ([Online services](#online-services))
 The boxes:
 
 - **The loader** ([Runtime](#runtime)) does dyld's work. It maps the image at its own address. It binds the image's
-  imports, writes the patches, makes the code read-execute, and runs the game's 3,487 static initializers. RAD's Bink
-  library, the game's own, is read from beside the image file. It is mapped wherever there is room, rebased, and bound
-  through the same table. It plays the lessons' and the menus' videos ([Video](#video-bink)).
+  imports, writes the patches, makes the code read-execute, and runs the game's 3,487 static initializers.
+- **The videos' library** plays the lessons' and the menus' videos, in the place of the game's own, RAD's
+  ([Video](#video-bink)).
 - **The Darwin layer** ([Platform](#platform)) stands in for macOS's own numbers, layouts and services:
   - Darwin's errno numbers, open flags and `struct stat`
   - paths in any letter case
@@ -158,13 +158,12 @@ runs:
 
 1. **Guard.** Once the processor is found to have SSSE3, the network guard's log opens and the seccomp filter is set.
    This is before any library of the game's is loaded.
-2. **Map.** The image goes to 0x100000000, its own address ([Runtime](#runtime)). RAD's Bink library is mapped where
-   there is room, and rebased.
+2. **Map.** The image goes to 0x100000000, its own address ([Runtime](#runtime)).
 3. **Bind.** Each import is bound by name. It takes the Darwin layer's function where there is one. Else, by its row's
-   class, it takes the host's, a library beside the program, or Bink's. Else it gets an address with no access, which
+   class, it takes the host's, or a library's beside the program. Else it gets an address with no access, which
    stops the run if called. The image's unwind tables are registered with the host's unwinder. So a C++ exception the
    game throws (through the host's libstdc++) can unwind the game's own frames.
-4. **Patch.** The overrides and the 218 hook points are written: 5-byte jumps to stubs just past the image. Then come
+4. **Patch.** The overrides and the 224 hook points are written: 5-byte jumps to stubs just past the image. Then come
    the edit groups the built-in fixes have switched on, if any (`archive_numbers`,
    and `four_players` unless **Players** is 2).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force
@@ -219,10 +218,10 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 218 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Override | online 9, audio 3, zlib 8, AES 4, Vorbis 3, Kiss FFT 3, JSON 14, the strings 2, the archives 3, libpng 26, libjpeg 10, Lua 106, the busiest functions 112, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Hook point | 224 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Edit | 161 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 | Mid point | 191, written where hooked, 42 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
-| Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
 **Beside the Mac edition.** The Mac edition starts from the same image and translates it to C for arm64. Linux leaves
 that step out. A loader, a Darwin layer and a patcher of its own take its place, and most of the rest is one source
@@ -232,12 +231,12 @@ with the Mac.
 |---|---|---|
 | CPU | arm64 (Apple silicon) | x86-64 |
 | The game's code | translated to C at build time ([recompiler](../recompiler/README.md)) | the original x86-64 code, mapped and run |
-| The game's imports | thunks to native replacements | bound by name: the host's own, the Darwin layer's, one of RS Re-ARMed's libraries, or RAD's Bink library |
+| The game's imports | thunks to native replacements | bound by name: the host's own, the Darwin layer's, or one of RS Re-ARMed's libraries |
 | Native code at game functions | made while translating | patches written into the loaded code (`linux/src/patch.c`) |
 | Renderer | `libRSOpenGL` on Metal by default, or Apple's OpenGL | `libRSOpenGL` on the system's OpenGL through EGL |
 | Shell | `shims/platform` (Cocoa) | the Mac shell's C half and `linux/src/shell.c` (SDL 3) |
 | Audio | CoreAudio | the Darwin layer's CoreAudio device model, on PipeWire, JACK, PulseAudio or ALSA |
-| Videos | a Bink shim over FFmpeg | RAD's own Bink library, the game's |
+| Videos | a Bink shim over FFmpeg | the same (not released) |
 | Network guard | `libnetguard.dylib`, inserted at launch | linked into the program, with a system-call filter (seccomp) for raw calls and the programs it starts |
 | Mods | `.dylib` files, arm64 | `.so` files, x86-64 |
 | Package | an app built on the player's Mac | an AppImage, built once, with no game code in it |
@@ -317,6 +316,18 @@ with no diagnostic (243 parts, [LOG.md](LOG.md), 2026-11-26). The original's cod
 the shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game is translated as on the
 Mac (new in 1.24.0): [ARM64.md](ARM64.md#translation).
 
+### What the build leaves out
+
+Not applicable to the Mac game on x86-64, whose code is all there and runs as it is. The two games that are
+translated on Linux leave out what they can't reach, the old online services above all (not released):
+
+- Learn & Play, a quarter of its code ([Windows design](../windows/DESIGN.md#what-the-build-leaves-out));
+- the Mac game on arm64, a tenth ([ARM64.md](ARM64.md#translation)).
+
+If the game gets to a function left out, the run ends with its address in the log, with exit status 5 on arm64. The
+setting **Build the old online code too** (`RS_BUILD_ONLINE=1`) is for developers. It builds all of it in at the next
+setup.
+
 ## Per-game tables
 
 The Mac target's tables are used as they are. `tools/targets/targets.py gen --target mac-x64` makes the game's
@@ -326,9 +337,9 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`. The
 | Table | What | Made and checked by |
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
-| `bink-imports.tsv` | the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (410: 218 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
-| `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
+| `bink-imports.tsv` | for `RS_NATIVE_BINK=0`, the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables, and the moved starts of `sng_verify`, the JSON's and the busiest functions (542: 224 hook points, 127 moved starts, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (161): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
 
@@ -336,7 +347,7 @@ The classes of `darwin-imports.tsv`:
 |---|---|---|---|
 | `same` | 241 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 151, libstdc++ 90 |
 | `shim` | 146 | one of RS Re-ARMed's libraries, built for Linux (Steam, OpenGL, Cg) | OpenGL 105, Cg 29, libsteam_api 12 |
-| `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
+| `game` | 16 | the videos' library, `libRSBink.so`; with `RS_NATIVE_BINK=0` the game's own, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run | libobjc 42, AppKit 14, CoreFoundation 8, ApplicationServices 7, CoreVideo 7, Foundation 6, libSystem 5, IOKit 4, Carbon 2, OpenGL 2, CoreServices 1 |
 | `emulate` | 77 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 38, CoreFoundation 29, Accelerate 5, IOKit 5 |
 | `adapt` | 46 | a function of the layer's with Darwin's prototype over the host's | libSystem 43, libstdc++ 3 |
@@ -348,10 +359,10 @@ The classes of `darwin-imports.tsv`:
 which follows a switch's table, with the target's edits and mid points in. That is needed because the bytes at a site
 can't tell whether a branch lands inside the covered bytes.
 
-Of the 410 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
-`seven_pubgb`, `seven_tu_ret`, `seven_al1`). They are mid points, and get a breakpoint. A hook point or the moved start
+Of the 542 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`, `seven_pubwu`,
+`seven_pubgb`, `seven_tu_ret`, `seven_al1`). They are mid points, and get a breakpoint. A hook point or a moved start
 marked so would stop the build (`gen_mids.py`), as the program has no other way to write one. And a jump can be
-written at all 153 longer edits.
+written at all 161 longer edits.
 
 If an edit's new instructions branch to the end of its range or past it, the branch goes to the game's own code at that
 address. The translator does the same. That is [the targets' rule](../../tools/targets/README.md#edits-and-mid-points),
@@ -377,17 +388,17 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
     written and run. `__DATA` is as before.
   - dyld's bind opcodes are run. The image's `__eh_frame` is registered with the unwinder that the host's libstdc++
     throws through (libgcc's `__register_frame`, looked up at run time).
-  - Before the image's binds, the game's own Bink library is loaded the same way, when it is beside the image. As a
-    library, it needs three more steps: it is mapped where there is room (its file puts it at 0), its pointers are
-    rebased (dyld's rebase opcodes), and its exports are read from its symbol table. Its segments get exactly the file's
-    protections, as nothing writes into it ([Video](#video-bink)).
+  - With `RS_NATIVE_BINK=0`, the game's own Bink library is loaded the same way before the image's binds, when it is
+    beside the image. As a library, it needs three more steps: it is mapped where there is room (its file puts it at 0),
+    its pointers are rebased (dyld's rebase opcodes), and its exports are read from its symbol table. Its segments get
+    exactly the file's protections, as nothing writes into it ([Video](#video-bink)).
 - **The imports** (`imports.c`). An import takes, in this order:
   1. the Darwin layer's, where it has one
   2. for a `same` row, the host's own. It is looked up across the process, with `libm.so.6`, `libstdc++.so.6` and
      `libgcc_s.so.1` loaded first.
   3. for a `shim` row, the library of its name beside the program: `libsteam_api.so`, `libRSOpenGL.so` for OpenGL,
      `libCg.so`
-  4. for a `game` row, the function that RAD's Bink library exports
+  4. for a `game` row, `libRSBink.so`'s function, or the one that RAD's Bink library exports
 
   RAD's library's own imports are answered from the same table, in the same way. The report counts its imports apart
   from the image's. Every other import gets an address of its own in a region with no access. Its first call, or read
@@ -405,7 +416,8 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
   within reach of a 32-bit displacement both ways.
   - An **override** (`rc_ov.h`) takes the function's place. The stub puts the CPU's registers into an `rc_ctx`, whose
     layout a static assertion holds to the stub's offsets. It calls the native function, and returns `rax`, `rdx`,
-    `xmm0` and `xmm1` to the game's caller. None of the function's instructions run.
+    `xmm0` and `xmm1` to the game's caller. None of the function's instructions run. For the busiest functions the
+    stub saves only the registers they are given.
   - A **hook point** (`rc_hook.h`) makes the same context, and calls the runtime's own `rc_hook_call`. Its `orig` runs
     the function from the context: the argument registers loaded, eight words of stack arguments copied, the
     instructions the jump covered moved behind the stubs, then a jump to the rest.
@@ -464,6 +476,22 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
   Only an image of the game's size is patched, so the tests' made-up images run plain. The switches and exit statuses
   are listed at the top of `linux/src/main.c`.
 
+### Huge pages
+
+Both games go from object to object all over their memory. The processor has to look up the address of each page it
+hasn't used lately, some 20,000 times a frame. So the games' memory is asked for in pages of 2 MB instead of 4 KB, where
+the system gives them to a program that asks (`madvise`; `rs_huge_page` in `linux/compat/compat.c`). Most do.
+
+- **The Mac game**: its image (`loader.c`, and `rc_image.c` on arm64) and its heap. The heap is glibc's, which takes
+  the wish from the environment before the program runs. So the start sets `glibc.malloc.hugetlb=1` in `GLIBC_TUNABLES`
+  (`huge_heap` in `rs_install.py`).
+- **Learn & Play**: the guest's window (`rc32_mem.c`), whose arena is handed out in whole huge pages. The threads'
+  stacks, of which little is ever touched, lie together on ordinary ones.
+- **What it saves and costs** is in [PERFORMANCE](details/PERFORMANCE.md#huge-pages).
+- **With pages of 16 or 64 KB**, as on some arm64 systems, nothing is asked for. A huge page is 32 MB or more there, and
+  each ordinary one covers as much as four or sixteen here.
+- `RS_HUGE_PAGES=0` in the environment turns it off, for both games.
+
 ## Platform
 
 `linux/darwin` is the Darwin layer. It holds the functions and objects that answer the game's `adapt`, `emulate`,
@@ -497,6 +525,15 @@ gathers them. `[darwin]` lines on standard error say what it refused or didn't k
     it. It is never a second name beside it.
   - Of two names in one folder that differ only in case, the first in byte order is found (`Song_p.psarc` before
     `song_p.psarc`), whatever order the folder lists them in.
+  - The names of the last 16 folders asked about are kept (`rc_folder.c` in the recompiler's runtime). Learn & Play's
+    Win32 seam asks the same source on Linux. An answer from it is the one that reading the folder again would give:
+    - Each question first asks for the folder's times. A file added, renamed or deleted, by the game, a mod or anyone
+      else, changes them, and the folder is read again.
+    - A folder that changed in the last 3 seconds is read for each question, as a file system's times can be 2 seconds
+      apart (FAT).
+    - When the game itself makes, renames or deletes a file, or lists a folder, no names from before that count any more.
+    - Nothing is kept for more than 2 seconds. Over a network (SMB), a folder's times can come a second late, and some
+      file systems don't change them. So a file added there by another program is found 2 seconds later at the latest.
 - **Threads** (`dw_pthread.c`), as on macOS:
   - Darwin's static initializers, made on first use
   - Darwin's error numbers
@@ -587,12 +624,31 @@ picture hitch once a second.
   as a window.
 - **The window's shape.** The window can take any shape, and the game follows it, as on the Mac. `RS_WINDOW_ANY_SHAPE=0`
   keeps it at 16:9.
-- **The frame rate.** The swap waits for the display (interval 1). It doesn't when the game's vertical sync is off, or
-  when `RS_FPS` fixes a rate on a clock of the shell's own (`rsp_fps_wait`, the shared `rsp_fps.h`). Where a swap
-  doesn't wait, the loop keeps to the display's refresh rate itself, or 60 where the display doesn't say. That is the
-  case with no display, with a compositor that doesn't hold the swap, or with the game's vertical sync off. The
-  display's rate is read again as the window goes to another screen, and as its screen gets another rate (not released;
-  not on an X server without a Wayland desktop, [open](details/PLAN.md#open-issues)).
+- **The frame rate.** A frame ends with the wait for the display (below). There is none when the game's vertical sync
+  is off, or when `RS_FPS` fixes a rate on a clock of the shell's own (`rsp_fps_wait`, the shared `rsp_fps.h`). Where
+  nothing waits, the loop keeps to the display's refresh rate itself, or 60 where the display doesn't say. That is the
+  case with no display, with a compositor that doesn't hold a frame, or with the game's vertical sync off. A few quick
+  frames in a row aren't held: they follow a late one, and then the loop is with the display again. The display's rate
+  is read again as the window goes to another screen, and as its screen gets another rate (not released; not on an X
+  server without a Wayland desktop, [open](details/PLAN.md#open-issues)).
+- **The wait for the display** (`linux/src/frame_wait.c`, both games'; not released) comes right after the swap. So the
+  next frame reads its keys and its song's clock after the wait, not before it. While the game makes a frame, one
+  finished picture waits for the screen and no more. That is what the Mac app's three drawables come to. So every frame
+  has the same way to the screen, two refreshes and the desktop's own time, and the notes keep their place against the
+  music.
+  - **On X11**, Mesa up to 25 waits for a free picture, where the next frame first draws into the window. By then two
+    finished pictures wait, or one, or none, as earlier frames have left it. The program waits until the picture
+    before the one just handed over is on the screen (`EGL_CHROMIUM_sync_control`, Mesa's count of them). Mesa from 26 on
+    lets one picture wait itself, so there it changes nothing. A driver without that count keeps its own queue.
+  - **On Wayland**, SDL has it so already. It waits for the desktop's answer to the last frame (`wl_surface.frame`),
+    then hands over this one.
+  - **Where frames come late**, two finished pictures may wait on X11, as in the driver's own queue. The game then
+    begins a frame while the graphics card is still at the one before the last, and the card has no gap in its work. The
+    rule (`rsl_more_waits`; its test is `linux/test/wait_test.c`): more than three frames late in each of two seconds,
+    for ten seconds and then longer each time. A frame that takes 60 ms and three refreshes too many is a load, not a
+    late one. The log says when.
+  - `RS_WAIT_FIRST=0` leaves the wait and the queue to the driver and SDL. The figures:
+    [PERFORMANCE.md](details/PERFORMANCE.md#the-picture-and-the-music).
 - **Full resolution.** `RS_METAL_RETINA=1` asks SDL for every pixel of a scaled desktop's screen
   (`SDL_WINDOW_HIGH_PIXEL_DENSITY`). The engine is told the window's size in pixels, and the pointer's points are
   turned into them. Off, the desktop enlarges the game's points.
@@ -605,7 +661,15 @@ picture hitch once a second.
     time at 100%, 72% at 150%, and 99% at 200% ([LOG.md](LOG.md), 2026-11-29).
 - **Sharpening** (`RS_METAL_SHARPEN`, 0 to 100), after any scaling, with the Mac's filter (`rsm_sharpen_fs`).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`, with vertical sync). After each swap, the shell waits for the
-  GPU to finish that frame, so none is queued behind the one on its way to the screen.
+  GPU to finish that frame. And no finished picture waits for the screen (not released), as with the Mac app's two
+  drawables: a frame is there a refresh sooner, if its work leaves time. On Wayland the program then waits for the
+  answer to the frame it has just handed over, on a queue of its own, and SDL for none.
+  - The processor's and the graphics card's work on a frame have one refresh together then. Where more than three frames
+    in a second come late, one picture waits again, by the same rule: for ten seconds first, for up to ten minutes later
+    on. Until then the program doesn't wait for the GPU.
+  - Through Xwayland it always comes to that, and the setting gains nothing. A picture goes to the desktop at one
+    refresh there, and is on the screen at the next.
+  - A window that no one sees gets no answers on Wayland. The program then waits 50 ms a frame, as SDL does.
 - **Multithreaded GL Engine** (`RS_GL_MTENGINE=1`): Mesa's own thread for the OpenGL calls (`mesa_glthread`).
 - **A frame**, in order:
   1. a black clear of colour, depth and stencil, through the game's OpenGL, as the Mac's `drawView` starts each frame
@@ -614,7 +678,7 @@ picture hitch once a second.
   4. the mods' overlay, and a mod's colour grade
   5. a test's picture (`--picture`)
   6. on Wayland with vertical sync, the frame handed to the GPU (`glFlush`, `rsl_before_swap` in `upscale.c`)
-  7. the swap, and the low-latency wait
+  7. the swap, the low-latency wait for the GPU, and the wait for the display
 
   Step 6 is there because SDL's swap on Wayland waits for the desktop's frame callback before it calls
   `eglSwapBuffers`, and until then Mesa can hold the frame's commands back. The GPU then started each frame a refresh
@@ -633,9 +697,14 @@ picture hitch once a second.
 - **Drawing.** The game's own thread draws and presents. The Direct3D 9 layer draws into a framebuffer whose colour is a
   texture (`rs_gfx_create_current`, over the window's context). Present fits it to the window, letterboxed
   (`lp_letterbox`), through this program's passes: the render scale's filters, sharpening and a mod's colour grade.
+- **The wait for the display** is the shell's own (above), at the end of Present (not released). Before, the wait came
+  in the next Present. So the game had read its keys and its clock before it, and the finished frame lay while it
+  lasted.
 - **One context, several threads.** EGL lets a context be current on one thread at a time, so the layer hands the
   window's one context over (`linux/lp/d3d9_ctx_egl.c`). The presenting thread keeps it. Another thread that calls the
-  device takes it for the call. A thread lets it go before a Win32 wait. `LP_GL_LOG=1` logs the hand-overs.
+  device takes it for the call. A thread lets it go before a Win32 wait, when it ends, and at the end of a call once
+  another thread asks. So having the context is the device's lock: the presenting thread's calls take no mutex and make
+  no context current. `LP_GL_LOG=1` logs the hand-overs.
 - **Dynamic buffers.** A dynamic buffer's upload at a draw is written without waiting for the GPU, where the game's
   locks allow it and Mesa runs no thread of its own for OpenGL
   ([Learn & Play's design](../windows/DESIGN.md#direct3d-9)). `LP_D3D9_UNSYNC=0` and `=1` decide it.
@@ -650,8 +719,10 @@ picture hitch once a second.
   the app keeps its own log, and only where it has no terminal.
 - **Its build.** `linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`. The AppImage carries that
   for the setup to link with the translated game (`lp-link.sh`, with ALSA's library). The sound servers' modules are
-  found beside the program, as this program's are. zlib-ng is in it too, for the game's `compress2`
-  ([Learn & Play design](../windows/DESIGN.md#libraries)).
+  found beside the program, as this program's are. This program's zlib-ng, encryption, LZMA decoder, libpng,
+  libjpeg-turbo, Vorbis decoder, Kiss FFT and PFFFT (for its note detection) are in it too (all but zlib-ng's
+  `compress2` not released), and so is the game's C runtime (not released; [Learn & Play
+  design](../windows/DESIGN.md#libraries)).
 
 ## Renderer
 
@@ -674,7 +745,11 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   - Played on Mesa, with AMD's graphics (the Bazzite PC and the Steam Deck) and Intel's (the Ubuntu PC's HD Graphics
     4600). Played on NVIDIA's own driver (the Arch desktop).
 - **The picture's options** that are the Metal renderer's on the Mac (`linux/gl/picture_gl.c`, in the same library):
-  - anisotropic filtering of the textures the game filters between mipmaps (`RS_METAL_ANISO`, 1 to 16, default 16)
+  - anisotropic filtering of the textures the game filters between mipmaps (`RS_METAL_ANISO`, 1 to 16, default 16). On a
+    Raspberry Pi's graphics, which Mesa calls V3D, the default is 1, the game's own (not released): 16x is slow there
+    ([Performance](details/PERFORMANCE.md#a-raspberry-pi-5)). The log says which was taken and why. Adv Display Settings
+    asks the renderer for the default (`rs_gfx_switch_default`), and the installer's page asks the kernel whose graphics
+    these are
   - MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8). It works through a multisampled twin of each
     framebuffer, resolved into the game's own textures. The default here is 1, off, where the Mac's is 4, for the cost
     on a GPU in the processor.
@@ -685,6 +760,28 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   are in place, and the render size is its back buffer's (`rs_system_gl_back_buffer`).
 
   `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
+- **What a tile-based graphics chip need not move** (`linux/gl/tile_gl.c`, not released). Such a chip draws a pass in
+  memory of its own. It reads every picture attached into that memory first and writes it back after, wanted or not.
+  Two rules tell it what nobody wants, only where that is certain, so the picture stays the same to the byte:
+  - A depth and stencil that a clear is about to cover whole are given up first (`glInvalidateFramebuffer`), when the
+    pass before used them with another picture.
+  - A target whose first draw covers all of it is cleared first, so that its old contents aren't read. That the draw
+    covers it is measured on the graphics chip, once, and holds while its program, numbers, vertices and size stay the
+    same.
+
+  They are on by default on a Raspberry Pi's V3D alone. What they add, about 1,000 calls to the driver a frame, nearly
+  all of them questions about OpenGL's state, would be for nothing on a PC. `RS_GL_TILES=1` turns them on for any chip
+  and `0` turns them off. `poison` fills what is given up with magenta first, so that a mistake shows on any chip. Only
+  one doesn't: a depth given up in the middle of a pass, which V3D alone draws wrong.
+- **Uploads in halves on a Raspberry Pi** (`linux/gl/halves_gl.c`, not released), around a fault of Mesa's v3d. The Mac
+  game ended in the driver there as a song started.
+  - A one-level texture given whole gets new memory, and v3d goes through the textures of the last draw to point them at
+    it. A fragment program that samples units 0 and 2 leaves a gap at 1, which v3d reads through. Mesa's main branch
+    still had it on 2026-12-29.
+  - So after a draw with such a gap, an upload is given as two halves, which never get there. A single block of 4 by 4
+    is given room for smaller levels first. A texture of one pixel is left as it is.
+  - Only on V3D, as half an upload has to wait for the draws that still read the texture. `RS_GL_HALVES=1` does it to
+    every upload on any chip, and `0` to none.
 - **Draws that sample the texture they draw into** have a texture barrier before them, where the Metal core samples a
   copy. The tuner blurs its peg's glow in place that way, twice a frame.
   - OpenGL leaves such a draw undefined. A driver that keeps a pass in tile memory (Mesa's asahi on an Apple M1) gives
@@ -735,8 +832,26 @@ the driver compiles the game's programs as it loads them.
 
 ## Libraries
 
-The game's statically linked libraries run as the original's, as nothing is translated: zlib, libpng, libjpeg, Lua,
-its crypto, `efd`, and the DSP code. Two are replaced, for speed:
+Both games have the open libraries they use inside them, in versions of 2012 and before. On Linux they have one version
+of each instead, from one source, on x86-64 and on arm64:
+
+| Library | In the games | On Linux, both games | Gains |
+|---|---|---|---|
+| zlib, unpacking | 1.2.3 (the Mac game), 1.2.7 (Learn & Play) | zlib-ng 2.3.3 | time |
+| Encryption | Crypto++, the Rijndael reference code | `shims/game`'s, on the processor's AES instructions | time |
+| 7-Zip | LZMA SDK 9.20 | LZMA SDK 26.06 | time |
+| Vorbis | Tremor, changed by Audiokinetic | Tremor, changed the same way | one version, a little time |
+| Kiss FFT | an old copy | 131.2.0 | one version |
+| libpng | 1.5.13 | 1.6.59 | the fixes since 2012 |
+| libjpeg | 8d | libjpeg-turbo 3.2.2 | the fixes since 2012 |
+| Bink 2 | RAD's own library | FFmpeg 7.1.2 ([Video](#video-bink)) | time in the setup |
+| Lua | 5.1.4 with LNUM | the same, in the Mac game alone | one version |
+
+Released in 1.24.0 are the Mac game's zlib and its AES, and Learn & Play's packing of the profile. The rest is not
+released. Learn & Play keeps its own Lua, translated ([why](../windows/DESIGN.md#libraries)). Both games keep their own
+TLSF, TinyXML and Scaleform, whose insides their other code uses directly, and Learn & Play its PortAudio.
+
+On x86-64 the Mac game's own copies could run as they are, as nothing is translated there. One by one, for that game:
 
 - **zlib.** The Mac app's `zlib` override module answers all eight functions, over zlib-ng
   (`linux/zlib/build-zlib-ng.sh`). zlib-ng is 2.3.3, downloaded and checked, static, with its SIMD chosen as it runs.
@@ -744,12 +859,229 @@ its crypto, `efd`, and the DSP code. Two are replaced, for speed:
   load, is never met.
 - **AES.** The AES of the game's crypto is four functions of the `crypto` module: a block either way, and Crypto++'s
   CTR and CFB decryption, which the songs' files and the archives' tables use. They run on the processor's AES
-  instructions (`shims/game/src/crypto_aes.c`), or the reference algorithm where there are none.
+  instructions, x86-64's or arm64's (`shims/game/src/crypto_aes.c`; arm64's are not released), or the reference
+  algorithm where there are none.
+- **7-Zip** (not released). A start unpacks the ten or so 7-Zip archives in `cache.psarc` and the menu overlay. Both
+  games do that with the LZMA SDK of 2010 inside them. Its two busy functions, a folder unpacked and the CRC-32, are
+  hook points now, `sz_folder_decode` and `sz_crc_update`. The hooks (`overrides/mods/sevenzip.c`, one source for both
+  games on either CPU) answer them with today's SDK, 26.06 (`shims/game/third_party/lzma-26.06`), and zlib-ng.
+  - The game's own code still reads an archive's lists and its stream. It also unpacks a folder the hooks don't know (a
+    file stored as it is, or packed with a filter), which the games' archives don't have.
+  - What makes the difference is the SDK's own loop in assembly. The SDK has arm64's in GNU syntax, and x86-64's for
+    MASM alone: `x86_64.py` beside it made the GNU form once, and held the two to be the same instructions.
+  - `RS_NATIVE_7Z=0` is the game's own decoder. `check` runs both, and logs any difference.
+- **PNG and JPEG** (not released). libpng 1.6.59 and libjpeg-turbo 3.2.2 (`linux/pictures/build-pictures.sh`: downloaded,
+  checked, static, their names hidden) take the place of the game's libpng 1.5.13 and libjpeg 8d. They answer every
+  function the game calls of either, as the Mac app's `png` and `jpeg` modules do.
+  - The gain is the fixes since 2012, not speed. Neither game has a PNG or a JPEG among its files, and none of 2,242
+    custom songs has one. Only Scaleform's loaders would read one. So neither library is built with its vector code:
+    one plain C gives the same pixels on every processor.
+  - libpng 1.6 gives the pixels 1.5 gives, in all of the 25,271 PNGs found on a PC. Where a made-up picture of 16 bits a
+    colour is cut to 8 with a gamma, a value may be 1 apart. A damaged file is refused in 1.6's words.
+  - libjpeg-turbo is built for libjpeg 8's interface, as the game has the library's structs in its own memory. Every
+    field of them has libjpeg 8's place, and the sizes are checked as it is compiled. The numbers in a picture and its
+    brightness come out the same. Its colours do too where they are stored in full. Where they are stored at half the
+    size, as in most photographs, libjpeg-turbo draws them out as libjpeg 6 did, and libjpeg 8 in a way of its own. Of
+    2,036 JPEGs found on a PC 1,606 came out the same. The other 430 are 39 dB apart in the median, 27 at worst. A
+    picture made with libjpeg 8's own extension of JPEG (blocks of another size) isn't read, as in most programs.
+  - IJG's own libjpeg 10 would be closer in those colours. It has no published checksum or signature, and its structs
+    are not the game's.
+- **Lua** (not released). The Mac app's Lua: 5.1.4 with the LNUM patch, which the game's scripts are compiled for
+  (`shims/game/third_party/lua-5.1.4-lnum`). It is the language and its interface, the 106 functions the game calls.
+  `string`, `table` and the other standard libraries stay the game's own, on top of it.
+- **Vorbis** (not released). Every song and most of the game's sounds are Vorbis, decoded inside Wwise by Audiokinetic's
+  changed copy of Xiph's Tremor. Both games now have one decoder, on x86-64 and arm64: the same Tremor, changed in the
+  same way (`shims/game/src/ak_vorbis.c`).
+  - It stands behind the three functions the sound engine calls: a sound's setup, its end, and packets decoded. The
+    Mac game has them from the `vorbis` override module, Learn & Play from `win-x86/shims/win32_vorbis.c`.
+  - The tables and the codebooks are read from the player's own game.
+  - Its samples are the game's to the bit, in both games and on both processors ([TESTING.md](TESTING.md#vorbis)).
+  - It never reads or writes outside a buffer, whatever a custom song's file says. A setup it can't read is refused, and
+    that sound doesn't play. The game's own decoder doesn't check.
+  - `RS_NATIVE_VORBIS=0` plays with the game's own on x86-64. On arm64 that isn't built.
+- **Kiss FFT** (not released). Wwise's convolution reverb and phase vocoder have a renamed copy of it. Both games now
+  have Kiss FFT 131.2.0, as its project released it (`shims/game/third_party/kissfft-131.2.0`), behind the three
+  functions they call: the `kissfft` override module, and `win-x86/shims/win32_kissfft.c`.
+  - The transform there is the game's to the bit. The one back is too, except at sizes of 4 to a power, where the game
+    adds in another order: at most 3e-7 of the largest number apart.
+  - `RS_NATIVE_KISSFFT=0` leaves the game's own, as for Vorbis.
 
-The game's own zlib 1.2 and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites
-(`png`, `jpeg`, `lua`, `efd`, `dsp`, and the DSA check and the key unpacker of `crypto`) would put native code in the
-place of native code, so they aren't applied. `linux/test/crypto_test.c` holds the two against the game's own
+On x86-64 the two sides have one calling convention, so each of the game's functions becomes a jump to the library's
+(`linux/src/libraries.c`). `RS_NATIVE_PNG=0`, `RS_NATIVE_JPEG=0` and `RS_NATIVE_LUA=0` each leave the game's own copy
+running. On arm64 the Mac app's adapters stand between them. The game's own copies aren't in the translation there, so
+these switches, Vorbis's and Kiss FFT's do nothing but say so ([ARM64.md](ARM64.md#libraries)).
+`linux/test/crypto_test.c`, `libraries_test.c`, `vorbis_test.c` and `kissfft_test.c` hold them all against the game's own
 ([TESTING.md](TESTING.md)).
+
+Learn & Play has the same zlib, libpng and libjpeg-turbo, but not the same Lua
+([its design](../windows/DESIGN.md#libraries)).
+
+The check of a song's signature (`crypto`'s DSA) is the Mac app's rewrite too (on x86-64 not released). The key
+unpacker there is the game's own, and so are the functions of the Mac app's `efd` and `dsp`. On arm64 all of them are
+native, in the place of translated code. `RS_NATIVE_CRYPTO=0` leaves the game's own AES and signature check running on
+x86-64, and `=check` compares the signature's.
+
+**The game's strings counted** (not released; the `text` override module, `utf8_text.h`). The game keeps its strings in
+UTF-8, and counts through the whole of one each time it asks for its length, or for one of its characters. When it takes
+the hash of a name, it asks for both at each character. That was three quarters of what a song's archive cost the
+game's thread while it was mounted.
+
+- The length and the character with a number are native now, on x86-64 and arm64. They pass over eight bytes at once
+  where each is a character by itself, and take a longer character as the game does.
+- Learn & Play's two functions are the same ones, from the same source (`win-x86/shims/win32_text.c`), on Linux alone
+  so far.
+- `RS_NATIVE_TEXT=0` runs the game's own functions, or on arm64 counts a character at a time as they do.
+  `LP_NATIVE_TEXT=0` runs Learn & Play's own.
+
+**The game's JSON** (`tools/ws7/recomp/overrides/src/json_glue.c`, not released). The songs' manifests, the profile and
+the menus' data are JSON values in the game's memory. Most of the pause as Learn a Song opens or closes was the code
+that reads them. These of the game's functions now read the same values in place, as Learn & Play's do:
+
+| Function | What it did for each call |
+|---|---|
+| a member by name | made an interned key (an allocation, a lock, a hash table), searched with it and freed it |
+| a member put in its place | moved every member between the object's end and that place by one, each with the counts of its key and its value up and down |
+| a song by a lesson's key | listed all the songs, with a reference to each, and copied each one's key |
+| a text by name, and a text among a list's | made the same key; compared the list's values one by one, each through a copy |
+| a tuning's name | listed the tuning definitions and formatted "string0", "string1" and so on, for every song |
+| a player's record of a song | built the song's id as text and looked up three names |
+| the profile as text | copied the whole tree, printed the copy token by token and destroyed it |
+| the interned keys, a printf into a string | the same in many more steps |
+
+- Lessons asks for the song of each lesson in one go. The places of the keys passed on the way are kept that long, so
+  the songs are looked through once.
+- How a value is read is one source for both games (`overrides/mods/json_values.h`), for 32 and 64 bits.
+- A native one that meets something it doesn't know (a path, a name twice in an object, another kind of value) hands
+  the untouched call to the game's own function. So does the tuning's name while a mod has a hook on a mid point
+  inside it (Seven-String Guitar's two). A hook point the original called (`profile_of_player`) is still called.
+- The game's own function stays: on x86-64 its code as it is, entered past the jump written at its start
+  (`rsl_install_json` in `linux/src/patch.c`). On arm64 its translation, kept beside the native one
+  ([recompiler](../recompiler/README.md#the-64-bit-front-end-mac)).
+- `RS_NATIVE_JSON=0` turns them off. `RS_NATIVE_JSON=check` runs both and logs any difference.
+
+**The Mac game's busiest functions** (not released; `tools/ws7/recomp/overrides/src/busy.h` and the modules named
+below). 112 functions are native, each written from the game's own instructions: those that take much of the time in
+the profiles from an x86-64 PC, and the counterpart of each that is native in Learn & Play. On arm64 they stand in for
+translated code, where nearly every read and write has a fence, for x86's order of memory. On x86-64 they stand in for
+the game's own machine code: not to be faster there, but so that both games, on both kinds of processor, run the same
+parts as code that can be read and changed.
+
+- They give the game's bits: the same sums in single precision, in its order, each rounded by itself. Where a sum is no
+  number, it is made again by x86's rule for which NaN is kept. (The particles', the detection's and the skins' sums may
+  give another NaN.)
+- A fence stands at each function's edges and around each call of the game's code. To another thread each stretch
+  between two fences is one step. That is enough for code that waits for no other thread and tells none anything by
+  plain memory. Each function was read for that. No test shows it.
+- The game's own function stays beside each: on arm64 its translation, on x86-64 its code, entered past the jump
+  written at its start (`rsl_install_busy` in `linux/src/patch.c`). A switch for each group runs it (`=0`), and on
+  x86-64 then no jump is written. `=check` runs both and logs any difference. The switches are `RS_NATIVE_SCENE`,
+  `_DRAWING`, `_EFFECTS`, `_LOOPS`, `_ALLOC`, `_HIGHWAY`, `_GLUE`, `_THINGS` and `_DETECT`
+  ([Testing](TESTING.md#diagnostics)).
+- Each module has a test that holds it to the game's own machine code on x86-64, and to the answers of that under
+  qemu-user ([Testing](TESTING.md)). On x86-64 a song was played with all of them at `check`, with no difference in more
+  than 52 million calls. On arm64 no program with them has run a game yet, and no time
+  is measured.
+- What the Mac's compiler put into its callers has no function to stand in for. Of what is native in Learn & Play, a
+  particle's fading, a bone's matrix, the count of a mesh's triangles and the search for a spectrum's peak are native
+  here in their callers. The string made and assigned and the ring of the guitar's sound stay the game's own.
+- Learn & Play's counterparts are other code, for another compiler's game ([Windows
+  design](../windows/DESIGN.md#libraries)).
+
+*The walks through the scene* (`scene_glue.c`), 14 functions: what animates an object, its place, the spheres around
+things, the update of nodes and meshes, a mesh's modifiers, and the list of what is there to draw.
+
+- Methods are called in the game's order. One that does nothing, or only answers its class or a number, is read from
+  its code once and not called.
+- A node that turns to the camera, and a list with no room left, go to the game's own function.
+
+*The sound engine's effects* (`effects_glue.c`), 18 functions: the expander, the equalizer's filter, the room reverb's
+delay network, reflections and all-pass, two limiters, a network of sixteen delay lines, the flanger, a mix with a
+ramp, a curve on the level, small filters and delays, and the convolution reverb's sum of products. On the x86-64 PC
+they were about 61% of the sound engine's thread. The translation asks after every sum whether it is a NaN. A native
+one asks a step's last results, on either processor.
+
+*The note detection's spectra and the longest loops* (`loops_glue.c`), 10 functions:
+
+| Function | What it does |
+|---|---|
+| `dsp_fft`, `dsp_spectrum` | the note detection's transform, two fifths of its thread, and the spectrum around it |
+| `note_repeats`, `note_levels` | how many of the last second's blocks are marked; how loud each of the 128 notes is |
+| `crowd_sort` | the order of the crowd's 2,048 sprites, each frame |
+| `mesh_stream_of` | a mesh's stream by its meaning |
+| `numbered_find`, `numbered_or_made`, `sphere_followed` | three look-ups in trees |
+| `steam_request_of` | whether the answer for one of the shop's packs has come |
+
+- The transform is the game's own, radix 2 in its order, four numbers at a time, with its factors made once. PFFFT,
+  which Learn & Play's has, would give other bits. On the x86-64 PC it takes a quarter of the time of the game's own
+  code (4,096 points: 20 us and 79 us).
+- An answer that has come, a thing not made yet and a sphere that has changed go to the game's own function.
+- The copy of the ring of samples (0x100233db0) stays the game's own. Its places are what one thread tells another, and
+  fences at a function's edges are not shown to be enough there.
+
+*The drawing* (`drawing_glue.c`), nine functions. For each mesh of each frame the engine goes through them between its
+calls of OpenGL:
+
+| Function | What it does for each mesh |
+|---|---|
+| a mesh's states | blending, the alpha test, the stencil, lines or areas and the depth test, told to GL and kept with what they were |
+| the stages' textures (two) | finds the texture of each stage of the shader, and its clamp mode and filters |
+| a texture to GL | gives Cg the texture, and GL its sampler states |
+| the vertex streams | a buffer, a place and a stride for each of the shader's inputs |
+| a shader's constants, and one constant | asks each one's function for its value; gives Cg a value |
+| a list of meshes | the loop over a shader's meshes, passes and parts, down to the draw call |
+| is anything shown | asks for each thing of two lists, until one is |
+
+- GL and Cg are called with the same arguments in the same order, through the image's import slots. So a mod or another
+  renderer that stands there sees the same calls. The driver's part of the time stays what it was.
+- What is rare goes to the game's own function, kept beside: a constant that isn't looked up yet, a
+  light's or an effect's texture, a texture that isn't GL's yet.
+- The references to a stage and to a mesh's streams are counted by atomic steps, as in the game.
+- `RS_NATIVE_DRAWING=check` compares the stages' textures and states alone, which can be found twice. The rest would
+  draw twice, and is native there.
+
+*The small blocks of memory* (`alloc_glue.c`), eight functions: the engine's allocator for blocks of 8 to 512 bytes,
+and its small string added to and let go. Every string, JSON value and list node of the game is such a block. The
+native ones work on the game's own lists, with its own lock, so a block made by either is freed by the other. A larger
+block, an empty list to fill and a full one to hand back are the game's own functions'.
+
+*Around the note highway* (`highway_glue.c`), nine functions: the six planes of the picture, what a highway has to
+draw, what is out of the picture, the order from far to near, the beams of light, a line, and the look-ups by key and
+by name on the way.
+
+*The particles* (`particles_glue.c`), ten functions: how many particles an emitter gives off in a frame, each one's
+colour, size, turn and picture at its age, its four corners in the vertex buffer, and a group of steps handed on. An
+animation that ends goes to the game's own function, before anything is written.
+
+*The searches for the scene's things* (`things_glue.c`), 11 functions: a property of an entity by the hash of its name,
+read and set, a thing by its number or its id, an entry by its name, who asked for an event, and a box grown to hold a
+point. A search ends where the key is. The game's goes on to the end of the branch.
+
+*The note detection's own sums* (`detect_glue.c`), six functions: what the detection makes of a block of the guitar's
+sound and its spectra, how strong each half tone is, and its pitch. They decide whether a note counts, so every number
+is the game's to the last bit, and is left where the game leaves it.
+
+*The rest of the scene* (`nodes_glue.c`; its switch is `RS_NATIVE_SCENE`), 11 functions: what a node hands on to what
+is below it, the objects of a class, an object's extra data by name, the state an object is drawn with, a skin's bones,
+a mesh mixed from several shapes, and which of a scene's entries are new. Learn & Play's list has more names: five of
+them are functions of the walks above.
+
+*The rest of the drawing* (`passes_glue.c`; its switch is `RS_NATIVE_DRAWING`), six functions: a mesh's place given to
+the renderer, a pass's states, textures and constants, and a mesh drawn on its own.
+
+**A file looked for in all archives** (not released; the `archive` override module, the Mac game's). The game asks every
+archive in turn for each file it opens, and there is one for each song. While songs are mounted it opens several files
+for each, so this work grows with the square of their number. Three functions of it are native now:
+
+- For each question, an archive copied the path, folded its case, took its MD5 from a table under a lock, and looked for
+  the MD5 in its table of contents. All archives are asked for the same path. So the MD5 is made once, by the game's own
+  functions, and an archive only looks into its table.
+- Before it asked the first archive, the game copied the set of all of them and sorted the copy by priority. Now the set
+  is read in place, under the same lock, and the highest priority is asked first.
+- The answer is the game's. Where two archives of one priority have the file, the game takes the last of its sorted
+  list. Then the game's own sort is run.
+- `RS_NATIVE_ARCHIVES=0` runs the game's own functions. On arm64, where those aren't in the program, it makes the MD5
+  for each archive and sorts each list, as they do.
+- Learn & Play's look-ups gain the same way, in that game's own two functions ([its design](../windows/DESIGN.md#libraries)).
 
 The game's C++ library is the system's GNU libstdc++: 91 of the 93 imports of `libstdc++.6.dylib` are `same` rows. The
 Mac app takes Apple's copy of it in the same way. Two shims aren't used here: `shims/libstdcxx`, the Mac's link stub,
@@ -846,12 +1178,31 @@ alone are compiled as they are.
   default. It is on with the installer's Steady latency for USB audio, and with PulseAudio, whose backend sets
   `render_when_asked`, as its server can ask for more of the game's buffers at once than the ring holds.
 
-  The callback waits for the render three quarters of its period at most, and doesn't ask while a render is still
-  going. So a slow render (31 ms at a song's start on a Steam Deck) costs the output a period or a few of the game's
-  sound. It doesn't cost the sound server's cycle, with every other stream and the input in it. The ask and the answer
-  go through two counters, and a futex each way. The render stays on the one thread, as Wwise's ring has one writer.
-  With `RS_AUDIO_LOG=1`, the log has each five seconds' renders and their time, and how many the output went on without
+  The callback waits for the render three quarters of its period at most, and doesn't ask while a render is still going.
+  With no callback for 100 ms, as with the game's silent output, the thread goes by the engine's own signals. So a slow
+  render (31 ms at a song's start on a Steam Deck) costs the output a period or a few of the game's sound. It doesn't
+  cost the sound server's cycle, with every other stream and the input in it. The ask and the answer go through two
+  counters, and a futex each way. The render stays on the one thread, as Wwise's ring has one writer. This is the Mac's
+  code too (`overrides/src/audio_ask.c`; [Mac design](../mac/DESIGN.md)). `audio_glue.c` has the part that is Linux's:
+  when it is on by default, and where the output's callback comes from. With `RS_AUDIO_LOG=1`, the log has each five
+  seconds' renders and their time, and how many the output went on without
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
+- **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=128`, 64 or 32; a trial, off by default). Wwise
+  renders 256 frames at a time, 5.3 ms, whatever the output's buffer is. The size is a constant all through its code.
+  The edit groups `wwise_block_128`, `_64` and `_32` (`tools/targets/mac-x64/edits.map`) make it that size wherever
+  it stands: the ring, the voices, the modulators and envelopes, the look-ahead, the effects. Below 128 the guitar's
+  input gets that size too, where the game asks for 128. `RS_AUDIO_ONE_CALLBACK` is on with it by default. The
+  output's buffer is the block's size too, unless `RS_AUDIO_FRAMES` says another: a block smaller than the buffer saves
+  nothing, as several are then rendered at once, and the guitar's queue could run over
+  ([Mac design](../mac/DESIGN.md#the-sound-engines-block-and-its-render-when-it-is-needed)). So there is no block below
+  32, the least the output takes. With the output at 64 frames in a made-up PipeWire (`latency_test.py`),
+  input to output is 13.0 ms with the game's block, 10.3 with 128 and 7.7 with 64; with 32 for both, 5.7 to 6.3.
+
+  The cabinets need more than an edit. Their responses are stored as spectra of 256 frames, and the convolution plugin
+  refuses another block, so the guitar would play without its cabinet. `overrides/src/audio_conv.c` does the same
+  convolution for a smaller block, with no delay of its own, for 256 / N times the work. The translated Mac
+  game (Linux on arm64, macOS) has the edits for all three sizes, each with its switch. Learn & Play has its own way to
+  smaller blocks (below).
 - **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, is
   compiled as it is.
   - The Real Tone Cable comes first. Then each channel of an interface (a device that plays and records), as an input
@@ -935,6 +1286,77 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
   that sleeps a millisecond and looks for room. Its sleeps end in step with the output here
   ([Learn & Play's design](../windows/DESIGN.md#audio)). It looks once a piece, every 2.7 ms. `RS_AUDIO_WAKE=0` is the
   original.
+- **The notes against the music** (`lp_audio_notes_early`; not released). The highway goes by the piece the engine is
+  mixing ([Mac design](../mac/DESIGN.md#the-notes-against-the-music)). In Learn & Play a piece leaves sooner after that
+  than in the Mac game, so its notes come later against the music. At the settings the games come with, 640 frames are
+  before a piece here as it is mixed, and 1,024 there (13.3 and 21.3 ms). The original on Windows has a difference of
+  the kind too, from the same buffers.
+  - Once a frame, the difference is worked out from the stream's own numbers: how far ahead of the output the game
+    writes (`wa_render_ahead`, measured at each write), the pieces its engine keeps ready, what the sound system asks
+    for at a time, and what it keeps queued itself as far as that goes with the game's buffer (`buffer_delay`). That is
+    a cycle on PipeWire, two or three buffers through ALSA, and nothing on PulseAudio and JACK. A guitar's input on the
+    output's clock sets PipeWire's cycle for both games alike.
+  - The other side is the Mac game's on the same sound system and settings: a ring of the same setting's pieces of 256,
+    and the output's buffer it asks for.
+  - The notes and the lyrics are drawn as much sooner (`note_timing.c`). When a note counts as hit stays as it is.
+    `RS_MODS_NOTE_SYNC=0` is the original, and `RS_MODS_LOG=1` logs the difference.
+- **Mixing at the last moment** (`RS_AUDIO_ONE_CALLBACK=1`; a trial, off, not released). It is what the switch does in
+  the Mac game, for this game's own way of making sound. Here the guitar waits behind sound that is already finished.
+  - The game's own sink has 16 places. Its engine's thread keeps as many of them filled as the game's `LatencyBuffer`.
+    PortAudio's callback takes the next one, copies it into the stream's buffer and wakes the engine, which mixes one
+    more. The stream's buffer has a piece or two as well. So a piece is played three or four pieces after it was mixed,
+    with a guitar that old in it.
+  - On: the output's thread asks for each piece as it needs it (`wa_ask_piece` in `win-x86/shims/audio/wa_ask.c`, which
+    the Mac's host calls too), and a chain of threads makes it. The stream's event wakes the callback, the callback finds
+    its place empty and wakes the engine, and the engine reads the guitar's newest sound and mixes one piece. The output
+    waits three quarters of the request's time at most. A piece that comes later than that is played at the next request,
+    and a gap goes out in its place.
+  - The game's side is four of its functions with a native one in front (`win-x86/shims/win32_lastmoment.c`; `wrap` in
+    `tools/targets/names/overrides/win32.list`): the sink's callback, its count of pieces to mix, the engine's render of
+    a piece, and the guitar's read. The game's own code does the work in each of them, so the sound is the game's.
+  - With no callback for 100 ms, or while the engine sleeps, the game's own rule holds again. After one wait in vain the
+    output waits no more until a piece has come.
+  - The guitar's sound of the same moment is given to the game first. Where the backend hands inputs over on the
+    output's thread, the request waits half a millisecond at most for the game to take it (`inputs_taken`).
+  - `RS_AUDIO_INPUT_LEAN=1` is the guitar's half of it, as in the Mac game. The game keeps the guitar's sound in a
+    buffer that it trims only above 14 pieces. So what a slow moment left there was heard late for the rest of the run.
+    On, one piece is kept, and what more waited at every read of the last 85 ms is dropped, with a crossfade over 5 ms
+    at most. After a read that finds too little, a piece more is kept, until it has gone unneeded for 22 seconds, and
+    twice as long each time.
+  - A computer can be too busy for it. After three late pieces in ten seconds the output asks for the next piece as soon
+    as it has played one, so that one is ready and has a whole period to come: 2.7 ms more delay at 128 frames. That
+    lasts half a minute, and twice as long each time soon after.
+  - `RS_AUDIO_LOG=1` says how long the pieces took, how many were late, and what was given up of the guitar's buffer.
+  - It works on every backend. With `RS_AUDIO_ONE_CALLBACK` not set, the output waits for sound as above on PulseAudio
+    and ALSA, and nothing is mixed later than the game does it. `RS_AUDIO_LAST_MOMENT=1`, from the trial's first builds,
+    is this switch and the lean one together.
+- **Smaller blocks of the sound engine** (`RS_WWISE_BLOCK=64` or 32; a trial, off, not released). This game's Wwise
+  renders 128 frames at a time, half of the Mac game's 256, so 128 is the original here.
+  - This version of the engine has the size in a variable, which the game sets just before it starts the engine (128, or
+    256 with `Win32UltraLowLatencyMode=0`), and nearly everything goes by it: the voices, the effects, the sink and
+    PortAudio's stream. A native function in front of the engine's start (`win-x86/shims/win32_block.c`) writes the
+    smaller one there.
+  - A fade's length is divided by the whole milliseconds of a block, in five places. 128 frames have two, 64 have one, and
+    32 have none, which stopped the game. So with 32 the engine keeps the two of 128, and five edits (`wwise_block_32` in
+    `tools/targets/win-x86/edits.map`) count four blocks for each. A fade then lasts as long as at 128.
+  - The game closes its sound output while its window hasn't the keyboard, and a silent output stands in until it is
+    back. That one takes blocks by the clock, divided by the same whole milliseconds, so at 32 the game crashed as soon
+    as another window was chosen. A native function in front of it (`ak_idle_needed`) counts it as the fades are. The Mac
+    game keeps its output open then, and its silent one sleeps for a block's time instead.
+  - The cabinets refuse any block but 128 and 256, as in the Mac game. Their plug-in is told the block it was made for,
+    and its convolution of a piece is a native one, with the Mac game's own mathematics (`shims/coreaudio/rs_audio_block.h`
+    has it for both) and the game's own FFT and its multiplication of spectra. The memory for the pieces of its response's
+    past comes from the engine, as before. `RS_MODS_LOG=1` says how many pieces a cabinet has, and the log names a cabinet
+    that is left out.
+  - The guitar's input has its stream opened with 128 frames of its own, from a second variable. A native function in
+    front of its opening writes the smaller block there too, or the input would be handed over two or four blocks at a
+    time, and most of it be heard later than it need be.
+  - A sound system can still give the input in larger pieces than such a block. The game drops all of its input buffer
+    once more than 14 blocks wait, which at 32 frames is less than one piece of some inputs. So its limit is kept in
+    frames.
+  - The note detection reads the same 128 frames as before, from a buffer of its own.
+  - `RS_AUDIO_ONE_CALLBACK` is on with it by default, and the output's buffer is the block's size unless
+    `RS_AUDIO_FRAMES` says another, both as in the Mac game.
 - **Inputs**: each capture stream hangs off its entry's I/O procedure. The entry's channel, the settings' gain and the
   level are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
   backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs
@@ -944,7 +1366,6 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
 - **Not here**:
   - the Mac's test input
   - WASAPI's notice of a new default output. The backends follow the desktop's default themselves.
-  - Lower guitar latency. The guitar's queue is the Mac game's, and Learn & Play's input is its own stream's ring.
 
 ### Your own plug-in
 
@@ -953,14 +1374,31 @@ game's side would be as on the Mac: the hook point `ak_set_rtpc_name` is written
 
 ## Video (Bink)
 
-The game plays its videos with Bink 2: the lessons' videos, the calibration's, and the menus' help. The intro's logos
-aren't Bink. On Linux it plays them with its own library, RAD's `libBink2Macx64.dylib` from its folder. That is x86-64
-code like the game's, as Learn & Play plays them with its own `bink2w32.dll`. The Mac edition, on arm64, has
-`shims/bink` over FFmpeg instead.
+The games play their videos with Bink 2: the lessons' videos, the calibration's, the credits, and the menus' help. The
+intro's logos aren't Bink.
 
-The setup copies the library beside the image (`<home>/image/`). A start copies it there from the Mac game's folder
-when an older setup left none. The loader loads it before the image's binds ([Runtime](#runtime)). Its exported
-functions answer the game's 16 imports of it (class `game`).
+**Both games' videos are native** (not released), on x86-64 and arm64. `libRSBink.so` plays them. It is the Mac
+edition's Bink library ([Mac design](../mac/DESIGN.md#video-bink)) built for Linux: FFmpeg's Bink 2 decoder with two
+patches.
+
+- **The Mac game's** 16 imports of its Bink library are bound to it. On arm64 the library calls the game's own file
+  reader through the recompiler's runtime (`bink_set_io` in `src/translated.c`).
+- **Learn & Play's** 14 imports of `bink2w32.dll` reach it through `win32_bink.c`
+  ([Windows design](../windows/DESIGN.md#video-bink)).
+- **The pictures are each game's own**, bit for bit: every frame of the 394 videos of each game is the one its RAD
+  library makes. The sound has as many samples in each frame, and one in 2,700 is one off (of 32,768).
+- **The two RAD libraries differ** where a vector points outside the picture. The Mac's moves it inside, and the DLL
+  repeats the picture's edge. The library does as the Mac's, or as the DLL's when Learn & Play asks for it
+  (`RSBinkAsDll`).
+- **It is a library of its own** because FFmpeg is LGPL: a player can replace it
+  ([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)). The AppImage carries it. The setup puts it beside a program
+  built on the PC: in `learn-play/image`, and on arm64 in `image`.
+
+**The Mac game's own library**, RAD's `libBink2Macx64.dylib`, plays its videos in 1.24.0. It still does with
+`RS_NATIVE_BINK=0`, a developer's switch to compare the two. The setup copies the file beside the image
+(`<home>/image/`). The loader loads it before the image's binds ([Runtime](#runtime)), and its exported functions answer
+the 16 imports. On arm64 it has to be translated: `RS_BUILD_BINK=1`, set for the setup
+([ARM64.md](ARM64.md#video-bink)).
 
 What RAD's library asks of macOS is the image's own imports, but for ten (`linux/bink-imports.tsv`):
 
@@ -970,15 +1408,13 @@ What RAD's library asks of macOS is the image's own imports, but for ten (`linux
   (`BinkSetSoundTrack`, `BinkOpenTrack`, `BinkGetTrackData`) into its own mixer. It reads the files through its own
   I/O (`BinkSetIO`).
 
-The report at the start has a line of its own for them:
-`the Bink library's imports: 49 (48 called), 39 of them the image's too`. Without the library (a home whose game folder
-has gone), the game's calls of it answer 0. The game then runs as far as its first video, a lesson's say. There its
-alert says that it "cannot run without a video texture", and it ends. The setup and the start say so beforehand.
+The report at the start then has a line of its own for them:
+`the Bink library's imports: 49 (48 called), 39 of them the image's too`. With neither library the game's calls answer
+0. The game then runs as far as its first video, a lesson's say. There its alert says that it "cannot run without a
+video texture", and it ends.
 
-On arm64 (new in 1.24.0) the library is translated with the game and loaded from the same file, by the recompiler's
-runtime instead of `loader.c`: [ARM64.md](ARM64.md#video-bink). `rs-rearmed --video FILE` (`src/video.c`) decodes one
-video through the library on either CPU, and prints a hash of each frame, to compare the two
-([TESTING.md](TESTING.md#the-games-videos-on-arm64)).
+`rs-rearmed --video FILE` (`src/video.c`) decodes one video through either library, on either CPU, and prints a hash of
+each frame. `linux/video_test.py` compares them ([TESTING.md](TESTING.md#the-games-videos)).
 
 ## Steam
 
@@ -1164,10 +1600,10 @@ The fixes are the Mac app's, one source. Every file of `tools/ws7/recomp/overrid
 How they get into the game:
 
 - The thirteen functions of `tools/targets/names/overrides/mods.list` are overrides, jumps at their entries. One is
-  special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
-  through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`). The Mac calls its native
-  verifier there.
-- The rest are hooks on the 218 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
+  special: the `.sng` signature check's replacement makes the check itself for every caller but the song loader, by the
+  native verifier, as on the Mac. `RS_NATIVE_CRYPTO=0` or `check` runs the game's own through the function's moved first
+  instructions (`rs_crypto_dsa_verify` in `patch.c`).
+- The rest are hooks on the 224 hook points of `tools/targets/names/hooks.list`, and on the mid points of the Mac's
   `mids.map`, written as [Runtime](#runtime) has it.
 
 What differs from the Mac:
@@ -1334,21 +1770,23 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     Each sound server's module goes in where its headers are.
   - `gl` builds `libRSSystemGL.so`, `libRSOpenGL.so` and `libCg.so`.
   - `check`, `check-steam` and `check-gl` run the tests ([TESTING.md](TESTING.md)).
-  - Nothing is built for the videos.
+  - `bink`, a part of the first, builds `libRSBink.so`, for both games' videos ([Video](#video-bink)): FFmpeg's
+    source, downloaded once and checked against its SHA-256, with two patches. It takes under a minute.
   - The program is linked with `-rdynamic`, and finds its libraries beside it (`$ORIGIN`).
 - **The AppImage.** `make -C linux appdir` lays it out:
   - the program and its libraries in `usr/lib/rs-rearmed`, with the build system's SDL 3, the one library a system may
     lack
   - the setup in `usr/share/rs-rearmed`: `rs_install.py`, `rs_settings.py`, `rs_gui.py`, `rs_dropdown.py`,
     `rs_mods.py` with the Mac installer's `mods.json`, the version, the commit built, the licences, and the Mac tools it
-    uses (`gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`, `psarc_pack.py`, `logo.py` with `tag.png`, `targets.py` with
-    `mac-x64/target.toml`)
+    uses (`gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`,
+    `psarc_pack.py`, `logo.py` with `tag.png`, `targets.py` with `mac-x64/target.toml`)
   - `usr/bin/rs-rearmed` as the command: `install/launch.sh`. It runs the setup with the system's Python 3, and says
     so in a window when there is none.
 
   `make -C linux appimage` packs it with appimagetool 1.9.1 and the type 2 runtime of 2025-11-08. Each is downloaded
-  once, and checked against its SHA-256. The AppImage carries no FFmpeg and nothing of the game's: the videos' library
-  comes from the player's copy. The system's C library, libstdc++, OpenGL and sound servers are used, not carried.
+  once, and checked against its SHA-256. The AppImage carries nothing of the game's. It carries FFmpeg in
+  `libRSBink.so`, whose source and patches are left beside it for a release to offer. The system's C library, libstdc++,
+  OpenGL and sound servers are used, not carried.
 - **Third-party mods…** (`install/rs_mods.py`, and `ModsPage` in `install/rs_gui.py`): the Mac installer's page, with
   its rules and its list ([Mac design](../mac/DESIGN.md#installer-and-build)). What differs here:
   - The signature is checked with the `openssl` program. That needs OpenSSL 3; an older one gets a message, and no
@@ -1525,19 +1963,49 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     1. the seed, checked first
     2. Steam's console download of depot 221683, and the DLC
     3. the copy in `learn-play/game`
-    4. Microsoft's DLLs, their cabinets read by `cab.py`
-    5. a venv of the system's Python with pinned wheels
-    6. the code image, unpacked with the seed (`RS_LP_SEED` at the AppImage's build, never in git)
-    7. the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`)
-  - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc, with its jobs by the free memory. Else it
-    downloads clang 23.1.8 into `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with
-    the AppImage's `lp-host.o`.
-  - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs,
-    and the AppImage's libraries and sound modules beside them.
+    4. a venv of the system's Python with pinned wheels, from PyPI: all that the setup downloads besides the game
+    5. the code image, unpacked with the seed (`RS_LP_SEED` at the AppImage's build, never in git)
+    6. the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`)
+  - **The DLLs that something else stands in for** (`NATIVE` in `win-x86/install/lp_build.py`; new, not released) are
+    not downloaded or translated: native code is in their place. They are Microsoft's C and C++ libraries ([Windows
+    design](../windows/DESIGN.md#libraries)), D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)) and
+    `bink2w32.dll` ([Video](#video-bink)). `LP_MSCRT=1`, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1`, set
+    for the setup, put them in, to compare the two. The setup then has a step more, **Microsoft libraries**: from
+    Steam's Common Redistributables, else from Microsoft, their cabinets read by `cab.py`.
+    - Where a build has Microsoft's C runtime, a start with `LP_MSCRT=1` links it in again, and one with `LP_MSCRT=0`
+      leaves it out.
+    - A developer's AppImage can carry Wine's, compiled (`lp-crt.o`, [its page](../../win-x86/crt/wine/README.md)). Its
+      setup links that in.
+    - The build's key says which are left out (`abi_key`). An earlier version, whose program has no native code for
+      them, then asks for a build of its own.
+  - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc. Else it downloads clang 23.1.8 into
+    `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with the AppImage's `lp-host.o`.
+  - **A build after an update** keeps what the update doesn't reach, for the Mac game on arm64 too.
+    - The runtime's headers are compared as the PC's compiler has them (`kit_headers`, and `headers_changed` in
+      `win-x86/install/lp_build.py`). When it has the same of both, the last build stands, and the start links it. A
+      change for the other processor alone is one of those.
+    - Else the game is translated again, as its C isn't kept. Of Learn & Play, only the files that name something that
+      changed are compiled. The others' objects are taken out of the last build's library.
+  - **What keeps the build short** (not released; [figures](details/PERFORMANCE.md#learn--plays-build)).
+    `RS_BUILD_FAST=0` builds as before: everything at `-O2`, as many jobs as fit in half the free memory at a
+    flat figure each. The Mac game's build on arm64 has the first two of these ways.
+    - *A command for each processor thread* (`lp_build.Crew`), the largest file first. Where some of the DLLs are built
+      too, they are translated and compiled beside the game, most of them while the translator finds the game's
+      functions, which one processor does.
+    - *By memory.* Each compile counts what its file's size says it takes. All together stay within three quarters of
+      the memory that was free at the start, and the next one waits when the PC has less free than it needs. When
+      more gets free, as when Steam is closed after its downloads, more run. The build runs at a lower priority than
+      the desktop (`nice`).
+    - *Less care for code that takes no time.* `tools/targets/win-x86/hot.map` lists the 4,200 functions that take the
+      time while the game runs, an eighth of the C. The translator puts the others into C files of their own, and those
+      are compiled at `-O1`. A function that isn't listed runs the same. The list goes by the image's SHA-256: another
+      image has all of it at `-O2`.
+  - **The install** is `learn-play/image`, with a menu entry of its own. It holds `rs2014_lp`, `lp_game.exe`, the DLLs
+    if there are any, and the AppImage's libraries and sound modules beside them.
   - **The start.** `run --learn-play` takes `learn-play/logs/running.lock`, as the Mac game's start takes its own. Then
-    it relinks the program, the link alone, when the AppImage's `lp-host.o` changed. If it can't, the program linked
-    before starts with the menus it had. When only the AppImage's libraries changed (`.linked` has each one's SHA-256),
-    it puts them beside the program.
+    it relinks the program, the link alone, when the AppImage's `lp-host.o` changed. If it can't, the
+    program linked before starts with the menus it had. When only the AppImage's libraries changed (`.linked` has each
+    one's SHA-256), it puts them beside the program.
   - **A build folder** given with `RS_BUILD_DIR` is recorded in `learn-play/build-dir`, for the starts and setups after
     it.
   - The start and the build folder are one code with the Mac game's on arm64 (`rs_lp.py`, `rs_mac.py`).

@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "rc_file.h"
+#include "rc_folder.h"
 #include "win32_handles.h"
 
 static const char GAME_WIN[] = "C:\\Rocksmith2014";
@@ -84,6 +85,11 @@ static void full_win(const char *in, char *out, size_t n) {
 }
 
 // a component of dir named `name` without case, written over name; 0 when there is none
+#ifdef __linux__
+#define ci_find rc_folder_find  // the folder's names kept from one question to the next, one source with the Mac game
+#define names_changed rc_folder_forget
+#else
+static void names_changed(void) {}
 static int ci_find(const char *dir, char *name) {
   DIR *d = opendir(dir);
   if (!d) return 0;
@@ -98,6 +104,7 @@ static int ci_find(const char *dir, char *name) {
   closedir(d);
   return ok;
 }
+#endif
 
 // base + "/" + rest (rest with backslashes), each component found without case when it does not
 // exist as spelt
@@ -233,6 +240,7 @@ static char *map_path(const char *win, char *host, size_t n, int wr) {
         if (in >= 0) close(in);
         if (out >= 0) close(out);
       }
+      names_changed();
       snprintf(host, n, "%s", ovl);
     }
   } else {
@@ -340,6 +348,7 @@ static uint32_t create_file(rc_ctx *c, const char *win, uint32_t access, uint32_
     if (e != ENOENT || flog()) fprintf(stderr, "w32: file: open \"%s\" (%s) failed: %s\n", win, host, strerror(e));
     return 0xffffffffu;
   }
+  if (!existed) names_changed();
   w32_obj *o;
   uint32_t h = w32_handle_new(H_FILE, &o);
   if (!h) { rc_file_close(fd); return 0xffffffffu; }
@@ -353,6 +362,40 @@ static uint32_t create_file(rc_ctx *c, const char *win, uint32_t access, uint32_
   w32_set_error(c, existed && (disp == 2 || disp == 4) ? W32_ERROR_ALREADY_EXISTS : 0);
   if (flog()) fprintf(stderr, "w32: file: open \"%s\" -> 0x%x\n", win, h);
   return h;
+}
+// The same for msvcr100's streams (win32_crtfile.c), which are native: an open as CreateFile's, reads and writes as
+// ReadFile's and WriteFile's, with the error where the guest looks for it
+uint32_t w32_file_open(rc_ctx *c, const char *win, uint32_t access, uint32_t disp) { return create_file(c, win, access, disp, 0); }
+int w32_file_host_fd(uint32_t h) { return w32_file_fd(h); }
+int w32_file_done(uint32_t h) { return w32_handle_close(h); }
+int64_t w32_file_get(rc_ctx *c, uint32_t h, void *buf, uint32_t n) {  // what is there, up to n; 0 at the end; -1
+  w32_obj *o = w32_handle_get(h, H_FILE);
+  if (!o) return w32_set_error(c, W32_ERROR_INVALID_HANDLE), -1;
+  if (o->u.file.console && o->u.file.fd == 0) return 0;  // (as in ReadFile)
+  uint64_t t0 = LP_FRAME_ON() ? lp_frame_now() : 0;
+  uint32_t got = 0;
+  while (got < n) {
+    ssize_t r = rc_file_read(o->u.file.fd, (char *)buf + got, n - got);
+    if (r < 0 && errno == EINTR) continue;
+    if (r < 0) return set_errno_err(c), -1;
+    if (!r) break;
+    got += (uint32_t)r;
+  }
+  if (got && o->u.file.dlc) o->u.file.dlc = 2;
+  if (t0) lp_frame_event(LPF_FILE_READ, lp_frame_now() - t0, 0);
+  if (flog() > 1)
+    fprintf(stderr, "w32: file: read 0x%x \"%s\" for a stream: %u of %u\n", h, o->u.file.path ? o->u.file.path : "", got, n);
+  return got;
+}
+int w32_fd_put(rc_ctx *c, int fd, const void *buf, size_t n) {  // all of it, or -1
+  while (n) {
+    ssize_t r = write(fd, buf, n);
+    if (r < 0 && errno == EINTR) continue;
+    if (r < 0) return set_errno_err(c), -1;
+    buf = (const char *)buf + r;
+    n -= (size_t)r;
+  }
+  return 0;
 }
 static void k_CreateFileA(rc_ctx *c) {
   w32_ret(c, create_file(c, w32_cstr(w32_arg(c, 0)), w32_arg(c, 1), w32_arg(c, 4), w32_arg(c, 5)), 7);
@@ -510,6 +553,29 @@ static void k_GetFileInformationByHandle(rc_ctx *c) {
   w32_wr32(b + 48, (uint32_t)st.st_ino);
   w32_ret(c, 1, 2);
 }
+// ntdll's NtQueryInformationFile (handle, status block, buffer, its size, class), for the two classes Wine's _fstat asks
+static void n_NtQueryInformationFile(rc_ctx *c) {
+  struct stat st;
+  w32_obj *o = w32_handle_get(w32_arg(c, 0), H_FILE);
+  uint32_t b = w32_arg(c, 2), n = w32_arg(c, 3), class = w32_arg(c, 4), status = 0;
+  if (!o || rc_file_fstat(o->u.file.fd, &st)) {
+    status = 0xc0000008u;  // STATUS_INVALID_HANDLE
+  } else if (class == 4 && n >= 40) {  // FileBasicInformation: the times, and the attributes
+    w32_wr64(b, filetime(ST_CREATED(st)));
+    w32_wr64(b + 8, filetime(ST_READ(st)));
+    w32_wr64(b + 16, filetime(ST_WRITTEN(st)));
+    w32_wr64(b + 24, filetime(ST_WRITTEN(st)));
+    w32_wr64(b + 32, attrs(&st, o->u.file.path ? o->u.file.path : ""));
+  } else if (class == 5 && n >= 24) {  // FileStandardInformation: the size (as allocated, and its own), and the links
+    w32_wr64(b, ((uint64_t)st.st_size + 4095) & ~4095ull);
+    w32_wr64(b + 8, (uint64_t)st.st_size);
+    w32_wr32(b + 16, (uint32_t)st.st_nlink);
+    w32_wr32(b + 20, S_ISDIR(st.st_mode) ? 0x100 : 0);
+  } else {
+    status = 0xc0000003u;  // STATUS_INVALID_INFO_CLASS
+  }
+  w32_ret(c, status, 5);
+}
 static void k_LockFile(rc_ctx *c) { w32_ret(c, 1, 5); }
 static void k_UnlockFile(rc_ctx *c) { w32_ret(c, 1, 5); }
 static void k_DeviceIoControl(rc_ctx *c) {
@@ -519,9 +585,16 @@ static void k_DeviceIoControl(rc_ctx *c) {
 }
 
 // --- attributes, delete, move, directories -----------------------------------------------------
+// An empty path names nothing, though it would map to the current directory: Wine's _stat asks for one as it comes
+static int no_path(rc_ctx *c, const char *win) {
+  if (win && *win) return 0;
+  w32_set_error(c, W32_ERROR_PATH_NOT_FOUND);
+  return 1;
+}
 static uint32_t get_attrs(rc_ctx *c, const char *win) {
   char host[PATH_MAX];
   struct stat st;
+  if (no_path(c, win)) return 0xffffffffu;
   w32_path(win, host, sizeof host);
   if (rc_file_stat(host, &st)) {
     set_open_err(c, host);
@@ -539,6 +612,7 @@ static void k_GetFileAttributesW(rc_ctx *c) {
 static int attr_data(rc_ctx *c, const char *win, uint32_t b) {
   char host[PATH_MAX];
   struct stat st;
+  if (no_path(c, win)) return 0;
   w32_path(win, host, sizeof host);
   if (rc_file_stat(host, &st)) {
     set_open_err(c, host);
@@ -576,7 +650,8 @@ static int do_path(rc_ctx *c, const char *win, path_op op, const char *what) {
   char host[PATH_MAX];
   path_w(win, host, sizeof host, 1);
   int ok = op(host) == 0;
-  if (!ok) set_errno_err(c);
+  if (ok) names_changed();
+  else set_errno_err(c);
   if (flog() || !ok) fprintf(stderr, "w32: file: %s \"%s\"%s\n", what, win, ok ? "" : " failed");
   return ok;
 }
@@ -587,21 +662,47 @@ static void k_RemoveDirectoryA(rc_ctx *c) { w32_ret(c, do_path(c, w32_cstr(w32_a
 static void k_RemoveDirectoryW(rc_ctx *c) { char n[1024]; w32_ret(c, do_path(c, w32_wstr(w32_arg(c, 0), n, sizeof n), rmdir, "rmdir"), 1); }
 static void k_CreateDirectoryA(rc_ctx *c) { w32_ret(c, do_path(c, w32_cstr(w32_arg(c, 0)), mkdir1, "mkdir"), 2); }
 static void k_CreateDirectoryW(rc_ctx *c) { char n[1024]; w32_ret(c, do_path(c, w32_wstr(w32_arg(c, 0), n, sizeof n), mkdir1, "mkdir"), 2); }
-static int move(rc_ctx *c, const char *a, const char *b) {
+static int move(rc_ctx *c, const char *a, const char *b, int replace) {
   char ha[PATH_MAX], hb[PATH_MAX];
   struct stat st;
   // the game folder is read-only here too: a file only there is copied to the overlay and that copy moves
   path_w(a, ha, sizeof ha, 2);
   path_w(b, hb, sizeof hb, 1);
-  if (!stat(hb, &st)) { w32_set_error(c, W32_ERROR_ALREADY_EXISTS); return 0; }  // MoveFile does not replace
+  if (!replace && !stat(hb, &st)) { w32_set_error(c, W32_ERROR_ALREADY_EXISTS); return 0; }
   int ok = rename(ha, hb) == 0;
-  if (!ok) set_errno_err(c);
+  if (ok) names_changed();
+  else set_errno_err(c);
   return ok;
 }
-static void k_MoveFileA(rc_ctx *c) { w32_ret(c, move(c, w32_cstr(w32_arg(c, 0)), w32_cstr(w32_arg(c, 1))), 2); }
+static void k_MoveFileA(rc_ctx *c) { w32_ret(c, move(c, w32_cstr(w32_arg(c, 0)), w32_cstr(w32_arg(c, 1)), 0), 2); }
 static void k_MoveFileW(rc_ctx *c) {
   char a[1024], b[1024];
-  w32_ret(c, move(c, w32_wstr(w32_arg(c, 0), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b)), 2);
+  w32_ret(c, move(c, w32_wstr(w32_arg(c, 0), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b), 0), 2);
+}
+static void k_MoveFileExW(rc_ctx *c) {  // MOVEFILE_REPLACE_EXISTING is 1
+  char a[1024], b[1024];
+  w32_ret(c, move(c, w32_wstr(w32_arg(c, 0), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b), w32_arg(c, 2) & 1), 3);
+}
+
+// For msvcr100's own (win32_crtfile.c): stat, remove, _mkdir, rename and _getcwd
+int w32_file_look(rc_ctx *c, const char *win, struct stat *st, char *drive, int *root) {  // 1: st is what is there
+  char full[2048], host[PATH_MAX];
+  if (no_path(c, win)) return 0;
+  full_win(win, full, sizeof full);
+  *drive = full[0];
+  *root = !full[3];
+  w32_path(win, host, sizeof host);
+  if (!rc_file_stat(host, st)) return 1;
+  set_open_err(c, host);
+  return 0;
+}
+int w32_file_delete(rc_ctx *c, const char *win) { return do_path(c, win, unlink, "delete"); }
+int w32_dir_make(rc_ctx *c, const char *win) { return do_path(c, win, mkdir1, "mkdir"); }
+int w32_file_move(rc_ctx *c, const char *a, const char *b) { return move(c, a, b, 0); }
+void w32_cwd(char *out, size_t n) {
+  pthread_mutex_lock(&cwd_mu);
+  snprintf(out, n, "%s", cwd_win);
+  pthread_mutex_unlock(&cwd_mu);
 }
 
 // --- current directory, full paths, temp, drives -----------------------------------------------
@@ -697,7 +798,7 @@ static uint32_t temp_name(rc_ctx *c, const char *dir, const char *pre, uint32_t 
     if (uniq) return u;
     char host[PATH_MAX];
     int fd = open(w32_path(out, host, sizeof host), O_CREAT | O_EXCL | O_WRONLY, 0644);
-    if (fd >= 0) { close(fd); return u; }
+    if (fd >= 0) { close(fd); names_changed(); return u; }
     if (errno != EEXIST) break;
   }
   set_errno_err(c);
@@ -784,6 +885,7 @@ static uint32_t find_first(rc_ctx *c, const char *win, uint32_t fd, int wide) {
   if (sl) *sl = 0;
   if (on_host) snprintf(host, sizeof host, "%s", sl == full ? "/" : full);  // checked with its last part
   else w32_path(sl == full + 2 ? (strcat(full, "\\"), full) : full, host, sizeof host);
+  names_changed();  // (perhaps: what is looked up after a listing is to be as new as the listing)
   DIR *d = rc_file_opendir(host);
   if (!d) {
     set_open_err(c, host);
@@ -896,6 +998,7 @@ static const w32_export fns[] = {
     E(GetFileAttributesA), E(GetFileAttributesW), E(GetFileAttributesExA), E(GetFileAttributesExW),
     E(SetFileAttributesA), E(SetFileAttributesW), E(DeleteFileA), E(DeleteFileW), E(RemoveDirectoryA),
     E(RemoveDirectoryW), E(CreateDirectoryA), E(CreateDirectoryW), E(MoveFileA), E(MoveFileW),
+    E(MoveFileExW),
     E(GetCurrentDirectoryA), E(GetCurrentDirectoryW), E(SetCurrentDirectoryA), E(SetCurrentDirectoryW),
     E(GetWindowsDirectoryA), E(GetSystemDirectoryA),
     E(GetFullPathNameA), E(GetFullPathNameW), E(GetTempPathA), E(GetTempPathW), E(GetTempFileNameA),
@@ -905,3 +1008,5 @@ static const w32_export fns[] = {
 };
 extern const w32_dll w32_dll_kernel32_sync;
 W32_DLL(w32_dll_kernel32_file, "kernel32.dll", fns, &w32_dll_kernel32_sync);
+static const w32_export nt_fns[] = {{"NtQueryInformationFile", n_NtQueryInformationFile}};
+W32_DLL(w32_dll_ntdll_file, "ntdll.dll", nt_fns, 0);

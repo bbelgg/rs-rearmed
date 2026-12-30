@@ -12,6 +12,7 @@ import json
 import os
 import platform
 import shutil
+import struct
 import sys
 import tarfile
 import tempfile
@@ -33,10 +34,18 @@ def write(path, data=b"x"):
     return path
 
 
+def pe_at(base):
+    """As much of a PE32 as says it is at base already."""
+    d = bytearray(0x80)
+    struct.pack_into("<I", d, 0x3c, 0x40)
+    struct.pack_into("<I", d, 0x40 + 24 + 28, base)
+    return bytes(d)
+
+
 def fake_host(top):
     """--host as the AppImage's usr/lib/rs-rearmed/learn-play is, in its folder of libraries."""
-    for f in ("learn-play/lp-host.o", "learn-play/lp-link.sh", "learn-play/sysroot/usr/include/string.h",
-              "libRSOpenGL.so", "libSDL3.so.0"):
+    for f in ("learn-play/lp-host.o", "learn-play/lp-crt.o", "learn-play/lp-link.sh",
+              "learn-play/sysroot/usr/include/string.h", "libRSOpenGL.so", "libSDL3.so.0"):
         write(os.path.join(top, f), f.encode())
     return os.path.join(top, "learn-play")
 
@@ -53,7 +62,7 @@ class Tmp(unittest.TestCase):
         env = mock.patch.dict(os.environ, {})
         env.start()
         self.addCleanup(env.stop)
-        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD"):
+        for k in ("LP_CC", "LP_AR", "LP_KEEP_BUILD", "LP_MSCRT", "LP_BUILD_D3DX", "LP_BUILD_BINK"):
             os.environ.pop(k, None)
 
 
@@ -82,6 +91,58 @@ class TheKit(Tmp):
         lbl.copy_kit(share, prune=False)
         self.assertTrue(os.path.isfile(mine))
         self.assertTrue(os.path.isfile(os.path.join(share, "tools", "ws7", "recomp", "build", "gen_image_pe.py")))
+
+    def test_headers_the_compiler_has_the_same_of_stay_the_last_builds(self):
+        # an update: the tools are this version's, the runtime's headers only when the compiler sees them change. The
+        # libraries with no record of the headers they were made with are given one
+        kit, work = os.path.join(self.top, "work", "kit"), os.path.join(self.top, "work")
+        lbl.copy_kit(kit)
+        now = {n: open(os.path.join(ROOT, lbl.HEADERS, n)).read() for n in os.listdir(os.path.join(ROOT, lbl.HEADERS))
+               if n.endswith(".h")}
+        old = dict(now, **{"rc_sse.h": now["rc_sse.h"] + "// a line more\n", "gone.h": "// not in this version\n"})
+
+        def before():
+            shutil.rmtree(os.path.join(kit, lbl.HEADERS))
+            for n, t in old.items():
+                write(os.path.join(kit, lbl.HEADERS, n), t)
+            write(os.path.join(kit, "VERSION"), "1.0.0\n")
+
+        def there():
+            d = os.path.join(kit, lbl.HEADERS)
+            return {n: open(os.path.join(d, n)).read() for n in os.listdir(d)}
+
+        libs = [write(os.path.join(work, d, "obj", "libgame_rc.a"))
+                for d in ("game", "modules/a", "modules/b", "modules/c")]
+        for lib in libs[:3]:
+            write(lib + ".key", "k")
+        write(libs[2] + ".made", "{}")
+        lpb = types.SimpleNamespace(runtime_headers=lambda d: {n: open(os.path.join(d, n)).read() for n in os.listdir(d)
+                                                               if n.endswith(".h")})
+        before()
+        lbl.copy_kit(kit, headers=False)
+        self.assertEqual(there(), old)
+        self.assertEqual(open(os.path.join(kit, "VERSION")).read(), open(os.path.join(ROOT, "VERSION")).read())
+        lpb.headers_changed = mock.Mock(return_value=set())
+        lbl.kit_headers(kit, lpb, work=work, cc="cc")
+        lpb.headers_changed.assert_called_once_with(old, now, cc="cc")
+        self.assertEqual(there(), old)
+        self.assertFalse(os.path.exists(libs[0] + ".made"))
+        for changed in ({"rc_addps"}, None):
+            before()
+            lbl.copy_kit(kit, headers=False)
+            lpb.headers_changed = mock.Mock(return_value=changed)
+            lbl.kit_headers(kit, lpb, work=work)
+            self.assertEqual(there(), now)
+            self.assertEqual(lbl.kit_hash(kit), lbl.kit_hash())
+        self.assertEqual(lbl.read_json(libs[0] + ".made"), {"headers": old})
+        self.assertEqual(lbl.read_json(libs[1] + ".made"), {"headers": old})
+        self.assertEqual(lbl.read_json(libs[2] + ".made"), {})          # its own record
+        self.assertFalse(os.path.exists(libs[3] + ".made"))             # a build that was stopped
+        lpb.headers_changed = mock.Mock(side_effect=AssertionError)     # the same: not asked
+        lbl.kit_headers(kit, lpb, work=work)
+        shutil.rmtree(kit)
+        lbl.copy_kit(kit, headers=False)                                # the first build: all of them
+        self.assertEqual(lbl.kit_hash(kit), lbl.kit_hash())
 
     def test_the_main_kit_command(self):
         share = os.path.join(self.top, "share")
@@ -320,27 +381,73 @@ class TheBuild(WithKit):
             return Ok()
 
         b = lbl.linux_builder(self.lpb)(work, image, self.top, self.top, sys.executable, 2, run=runner, host=host)
-        units = [types.SimpleNamespace(name=n, lib=os.path.join(work, n if n == "game" else "modules/" + n, "obj",
-                                                                "libgame_rc.a")) for n in
-                 ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32", "game"]]
         b.label = "Building the app"
-        with mock.patch.object(b, "units", lambda: units):
-            b.app()
+        b.app()
         cmd, env = calls[0]
         self.assertEqual(cmd[:4], ["/bin/sh", os.path.join(host, "lp-link.sh"), os.path.join(work, "out", "rs2014_lp.new"),
                                    os.path.join(host, "lp-host.o")])
+
+        def modules(args):
+            return [os.path.basename(os.path.dirname(os.path.dirname(a))) for a in args]
         rest = cmd[4:]
         self.assertTrue(rest[0].endswith("game/obj/libgame_rc.a"))
-        self.assertEqual([os.path.basename(os.path.dirname(os.path.dirname(a))) for a in rest[1:6]],
-                         ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32"])
-        self.assertEqual(rest[6:], ["-Wl,-u,d3dcompiler_42_rc32_mod", "-Wl,-u,bink2w32_rc32_mod"])
+        # the AppImage's C runtime, and not Microsoft's, which an earlier version translated; then every other DLL whose
+        # library is there, one with native code in its place too. All of them are left there
+        self.assertEqual(rest[1], os.path.join(host, "lp-crt.o"))
+        self.assertEqual(modules(rest[2:5]), ["d3dx9_42", "d3dcompiler_42", "bink2w32"])
+        named = ["-Wl,-u,d3dx9_42_rc32_mod", "-Wl,-u,d3dcompiler_42_rc32_mod", "-Wl,-u,bink2w32_rc32_mod"]
+        self.assertEqual(rest[5:], named)
         self.assertEqual(env["LP_LIBS"], os.path.dirname(host))
         out = os.path.join(work, "out")
         self.assertTrue(os.path.isfile(os.path.join(out, "rs2014_lp")))
         self.assertTrue(os.path.isfile(os.path.join(out, "lp_game.exe")))
         self.assertEqual(sorted(os.listdir(os.path.join(out, "dlls"))),
                          sorted(n + ".dll" for n, _, _ in self.lpb.MODULES))
+        self.assertTrue(all(os.path.isfile(a) for a in rest[:5]))
         self.assertFalse(b.corpus())
+        # Microsoft's two when asked, and none from an AppImage that has no lp-crt.o: ours is in lp-host.o
+        os.environ["LP_MSCRT"] = "1"
+        b.app()
+        os.environ.pop("LP_MSCRT")
+        os.remove(os.path.join(host, "lp-crt.o"))
+        b.app()
+        cmd = calls[1][0]
+        self.assertEqual(modules(cmd[5:10]), ["msvcr100", "msvcp100", "d3dx9_42", "d3dcompiler_42", "bink2w32"])
+        self.assertEqual(cmd[10:], named)
+        cmd = calls[2][0]
+        self.assertEqual(modules(cmd[5:8]), ["d3dx9_42", "d3dcompiler_42", "bink2w32"])
+        self.assertEqual(cmd[8:], named)
+
+    def test_a_dll_with_something_in_its_place_is_left_out_unless_asked_for(self):
+        work = os.path.join(self.top, "work")
+        dlls, game = os.path.join(self.top, "dlls"), os.path.join(self.top, "game")
+        os.makedirs(game)
+        image = write(os.path.join(self.top, "img", "Rocksmith2014.exe"), b"MZ")
+        native = sorted(self.lpb.NATIVE)
+        asked = {switch: "1" for switch in self.lpb.NATIVE.values()}
+        b = lbl.linux_builder(self.lpb)(work, image, dlls, game, sys.executable, 2, host=self.top)
+        with mock.patch.object(self.lpb.sys, "platform", "linux"):
+            self.assertEqual(sorted(self.lpb.left_out()), native)
+            b.check_inputs()  # (none of them is there)
+            # what a build before left of them isn't linked again
+            left = [write(os.path.join(work, f % n)) for n in native
+                    for f in ("modules/%s/obj/libgame_rc.a", "modules/in/%s.dll", "out/dlls/%s.dll")]
+            b.stage_dlls()
+            self.assertEqual([p for p in left if os.path.exists(p)], [])
+            with mock.patch.dict(os.environ, asked):
+                self.assertEqual(self.lpb.modules(), self.lpb.MODULES)
+                self.assertRaisesRegex(self.lpb.BuildError, "no msvcr100.dll", b.check_inputs)
+                write(os.path.join(dlls, "msvcr100.dll"))
+                write(os.path.join(dlls, "msvcp100.dll"))
+                self.assertRaisesRegex(self.lpb.BuildError, "no d3dx9_42.dll", b.check_inputs)
+                write(os.path.join(dlls, "d3dx9_42.dll"))
+                write(os.path.join(dlls, "D3DCompiler_42.dll"), pe_at(0x11000000))
+                self.assertRaisesRegex(self.lpb.BuildError, "no bink2w32.dll in the game folder", b.check_inputs)
+                write(os.path.join(game, "bink2w32.dll"), pe_at(0x12000000))
+                b.check_inputs()
+                b.stage_dlls()
+            for n in native:
+                self.assertTrue(os.path.isfile(os.path.join(work, "modules", "in", n + ".dll")), n)
 
     def test_a_part_the_compiler_fails_on_by_itself_is_compiled_again_at_o1(self):
         gen = os.path.join(self.top, "gen")
@@ -360,6 +467,42 @@ class TheBuild(WithKit):
         self.assertTrue(os.path.isfile(os.path.join(gen, "a.o")))
         self.assertIn("tried again as: sh %s -o %s/a.o -w -O1 " % (cc, gen), log.getvalue())
         self.assertIsNone(retry("cc -O1 -c x.c", "internal compiler error"))
+        for said in ("gcc: fatal error: Killed signal terminated program cc1\ncompilation terminated.",
+                     "clang: error: unable to execute command: Killed", "\nKilled"):   # (no memory: once more, as it was)
+            self.assertEqual(retry("cc -O2 -c x.c", said), "cc -O2 -c x.c")
+
+    def test_a_compile_the_system_ended_is_tried_once_more(self):
+        gen = os.path.join(self.top, "gen")
+        cc = write(os.path.join(self.top, "cc.sh"), '[ -f "$2.once" ] || { : > "$2.once"; kill -9 $$; }; : > "$2"\n')
+        write(os.path.join(gen, "a.c"), "")
+        write(os.path.join(gen, "build.ninja"), "cc = sh %s\nrule cc\n  command = $cc -o $out -c $in\n"
+              "build %s/a.o: cc %s/a.c\n" % (cc, gen, gen))
+        self.assertEqual(self.lpb.Ninja(os.path.join(gen, "build.ninja")).run(
+            1, retry=lbl.linux_builder(self.lpb).compile_retry), 1)
+        self.assertTrue(os.path.isfile(os.path.join(gen, "a.o")))
+
+    def test_the_short_ways_and_their_switch(self):
+        """RS_BUILD_FAST=0: one image after another, everything at -O2."""
+        run = types.SimpleNamespace(lp_build=self.lpb, say=lbl.say_nothing, work=self.top, progress=None, runner=None,
+                                    host=self.top)
+        with mock.patch.object(self.lpb, "compiler_version", lambda: "gcc (GCC) 16.2.1"), \
+                mock.patch.object(os, "nice", lambda n: n):
+            for said in None, "1", "0":
+                with mock.patch.dict(os.environ, {"RS_BUILD_FAST": said} if said else {}):
+                    b = lbl.Run.builder(run, "I", "D", "G", "P")
+                    self.assertEqual((bool(b.crew), b.cold_opt), (False, None) if said == "0" else (True, lbl.COLD_OPT))
+        self.assertIn("-foptimize-sibling-calls", lbl.COLD_OPT)
+
+    def test_the_crew_has_a_place_for_each_processor_in_three_quarters_of_the_free_memory(self):
+        with mock.patch.object(self.lpb, "compiler_version", lambda: "gcc (GCC) 16.2.1"):
+            c = lbl.crew(self.lpb, memory=8 << 30)
+            self.assertEqual((c.jobs, c.memory), (lbl.processors(), 6 << 30))
+            self.assertEqual(lbl.crew(self.lpb, 3, 8 << 30).jobs, 3)
+            with mock.patch.object(self.lpb, "available_memory", lambda: 16 << 30):  # (and as more gets free, of that)
+                self.assertEqual(c.more(), 12 << 30)
+            gcc = c.memory_of(3 << 20)
+        with mock.patch.object(self.lpb, "compiler_version", lambda: "clang version 21.1.0"):
+            self.assertLess(lbl.crew(self.lpb, memory=8 << 30).memory_of(3 << 20), gcc)
 
     def test_the_jobs_count_the_free_memory(self):
         mi = write(os.path.join(self.top, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 8388608 kB\n")
@@ -371,6 +514,7 @@ class TheBuild(WithKit):
         lbl.write_json(os.path.join(work, "build.json"), {"image": "i"})
         lbl.write_json(os.path.join(work, "compiler.json"), {"kind": "gcc"})
         keep = [write(os.path.join(work, f)) for f in ("game/obj/libgame_rc.a", "game/obj/libgame_rc.a.key",
+                                                        "game/obj/libgame_rc.a.made",
                                                         "modules/msvcr100/obj/libgame_rc.a", "modules/in/msvcr100.dll",
                                                         "out/rs2014_lp", "out/lp_game.exe", "out/dlls/msvcr100.dll")]
         gone = [write(os.path.join(work, f)) for f in ("game/obj/x.o", "game/gen/x.c", "modules/msvcr100/gen/a.c",
@@ -398,6 +542,7 @@ class TheRelink(WithKit):
     def setUp(self):
         super().setUp()
         self.work = os.path.join(self.top, "work")
+        self.host = fake_host(os.path.join(self.top, "program"))
         self.rec = {"image": write(os.path.join(self.top, "img", "R.exe")), "dlls": os.path.join(self.top, "dlls"),
                     "game": os.path.join(self.top, "game"), "py": "P", "abi": lbl.abi_key(self.lpb)}
         lbl.write_json(os.path.join(self.work, "build.json"), self.rec)
@@ -406,8 +551,8 @@ class TheRelink(WithKit):
 
     def relink(self):
         with mock.patch.object(lbl, "Run") as run:
-            run.return_value.lp_build = self.lpb
-            code = lbl.relink(self.work, "H", "T")
+            run.return_value.lp_build, run.return_value.host = self.lpb, self.host
+            code = lbl.relink(self.work, self.host, "T")
         return code, run
 
     def test_the_link_alone_from_what_the_build_kept(self):
@@ -421,14 +566,13 @@ class TheRelink(WithKit):
         run.return_value.close.assert_called_once_with()
 
     def test_the_link_is_the_builds_last_step(self):
-        host = fake_host(os.path.join(self.top, "program"))
         r = lbl.Run.__new__(lbl.Run)
-        r.work, r.host, r.lp_build, r.say, r.progress = self.work, host, self.lpb, lbl.say_nothing, mock.Mock()
+        r.work, r.host, r.lp_build, r.say, r.progress = self.work, self.host, self.lpb, lbl.say_nothing, mock.Mock()
         r.runner = mock.Mock()
         with mock.patch.object(lbl, "linux_builder") as lb:
             r.link(self.rec)
         lb.assert_called_once_with(self.lpb)
-        self.assertEqual(lb.return_value.call_args.kwargs["host"], host)
+        self.assertEqual(lb.return_value.call_args.kwargs["host"], self.host)
         lb.return_value.return_value.app.assert_called_once_with()  # the link, and no translation or compile
         lb.return_value.return_value.run.assert_not_called()
 
@@ -442,6 +586,46 @@ class TheRelink(WithKit):
         del self.rec["abi"]  # a build that recorded none
         lbl.write_json(os.path.join(self.work, "build.json"), self.rec)
         self.assertEqual(self.relink()[0], lbl.EXIT_REBUILD)
+
+    def test_a_build_without_a_dll_is_no_older_versions_to_link(self):
+        """A program of a version before the native code lacks what stands in for the DLL: the build's key isn't the one
+        that version looks for, so it asks for a build. This one links it."""
+        without = ["d3dx9_42"]
+        self.rec.update(without=without, abi=lbl.abi_key(self.lpb, without))
+        self.assertNotEqual(self.rec["abi"], lbl.abi_key(self.lpb))
+        lbl.write_json(os.path.join(self.work, "build.json"), self.rec)
+        code, run = self.relink()
+        self.assertEqual(code, 0)
+        run.return_value.link.assert_called_once_with(self.rec)
+
+    def test_microsofts_c_runtime_is_linked_only_where_it_was_built(self):
+        def asked():
+            os.environ.pop("LP_MSCRT", None)  # (each start's own)
+            return self.relink()[0]
+        self.assertEqual(asked(), 0)
+        with mock.patch.object(lbl.lp_driver, "choose_crt", lambda host: None):  # LP_MSCRT=1
+            self.assertEqual(asked(), lbl.EXIT_REBUILD)
+            for n in self.lpb.CRT:
+                write(lbl.module_library(self.work, n))
+            self.assertEqual(asked(), 0)
+
+    def test_which_c_runtime(self):
+        own, choose, ours = os.path.join(self.host, "lp-crt.o"), lbl.lp_driver.choose_crt, lbl.lp_driver.OURS
+        for asked, before, there, wanted in ((None, False, True, own), ("0", False, True, own), ("1", False, True, None),
+                                             (None, True, True, None), ("0", True, True, own), (None, False, False, ours),
+                                             ("0", False, False, ours), ("1", False, False, None),
+                                             (None, True, False, None)):
+            os.environ.pop("LP_MSCRT", None)
+            if asked:
+                os.environ["LP_MSCRT"] = asked
+            if not there and os.path.exists(own):
+                os.remove(own)
+            self.assertEqual(choose(self.host, before), wanted, (asked, before, there))
+            self.assertEqual(os.environ["LP_MSCRT"], "0" if wanted else "1")
+            self.assertEqual(choose(self.host), wanted)  # (settled, for the driver too)
+        os.environ.pop("LP_MSCRT", None)
+        with mock.patch.dict(os.environ, {"LP_BUILD_D3DX": "1"}):  # Microsoft's D3DX takes more names than ours has
+            self.assertEqual(choose(self.host), None)
 
     def test_the_key_leaves_out_the_compiler_and_the_python(self):
         k = lbl.abi_key(self.lpb)
@@ -492,12 +676,21 @@ class TheStop(Tmp):
         self.assertLess(found.index(14), found.index(13))
         self.assertEqual(lbl.descendants(99, proc), [])
 
-    def test_stopping_signals_each_of_them(self):
-        proc = self.proc({os.getpid(): ("python3", 1), 50001: ("sh", os.getpid()), 50002: ("cc1", 50001)})
-        sent = []
-        with mock.patch.object(lbl.time, "sleep"):
-            lbl.stop_children(proc, lambda pid, sig: sent.append((pid, sig)))
+    def test_stopping_signals_each_of_them_until_none_is_left(self):
+        there = {os.getpid(): ("python3", 1), 50001: ("sh", os.getpid()), 50002: ("cc1", 50001)}
+        proc, sent, looks = self.proc(there), [], []
+
+        def sleep(secs):
+            looks.append(secs)
+            if len(looks) == 2:   # (what started between the first look and the second is gone too)
+                shutil.rmtree(os.path.join(proc, "50001"))
+                shutil.rmtree(os.path.join(proc, "50002"))
+        lbl.stop_children(proc, lambda pid, sig: sent.append((pid, sig)), sleep)
         self.assertEqual(sent, [(50002, lbl.signal.SIGTERM), (50001, lbl.signal.SIGTERM)] * 2)
+        self.proc(there)
+        del sent[:]
+        lbl.stop_children(proc, lambda pid, sig: sent.append((pid, sig)), lambda secs: None)
+        self.assertEqual(sent[-2:], [(50002, lbl.signal.SIGKILL), (50001, lbl.signal.SIGKILL)])   # (it won't end)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux's /proc and PR_SET_PDEATHSIG")
     @unittest.skipIf(os.environ.get("RS_EMULATED"), "an emulated system (make check EMULATED=1): under qemu-user the "
@@ -522,6 +715,45 @@ class TheStop(Tmp):
         else:
             os.kill(kid, 9)
             self.fail("the compile went on")
+
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux's /proc")
+    @unittest.skipIf(os.environ.get("RS_EMULATED"), "an emulated system (make check EMULATED=1), as above")
+    def test_nothing_new_starts_as_a_build_of_several_images_stops(self):
+        """The commands that end give their places to those of the other images: none of them may go on alone."""
+        code = """import os, signal, subprocess, sys, threading
+sys.path.insert(0, %r); sys.path.insert(0, %r)
+import lp_build, lp_build_linux as l
+signal.signal(signal.SIGTERM, l.on_stop)
+l.CREWS[:] = [lp_build.Crew(2, 1 << 30, (1, 1))]
+def image(top):
+    os.mkdir(top)
+    with open(top + "/build.ninja", "w") as f:
+        f.write("rule cc\\n  command = echo && sleep 60\\n")
+        for n in "abcd":
+            open(top + "/" + n, "w").close()
+            f.write("build %%s/%%s.o: cc %%s/%%s\\n" %% (top, n, top, n))
+    try:
+        lp_build.Ninja(top + "/build.ninja").run(4, crew=l.CREWS[0])
+    except (lp_build.BuildError, lp_build.Stopped):
+        pass
+for k in "123":
+    threading.Thread(target=image, args=(%r + k,), daemon=True).start()
+while len(l.descendants(os.getpid())) < 2:
+    signal.sigtimedwait([], 0.01)
+print("at work", flush=True)
+signal.sigtimedwait([], 60)
+""" % (HERE, os.path.join(HERE, "..", "..", "win-x86", "install"), os.path.join(self.top, "image"))
+        import subprocess
+        d = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, start_new_session=True)
+        self.assertEqual(d.stdout.readline(), "at work\n")
+        d.terminate()
+        self.assertEqual(d.wait(30), 130)
+        try:
+            os.killpg(d.pid, 9)
+        except ProcessLookupError:
+            return
+        self.fail("a command went on")
 
 
 class TheCommand(Tmp):

@@ -1,7 +1,7 @@
-# What RAD's Bink library (the game's libBink2Macx64.dylib, which linux/src/loader.c loads beside the image) imports
-# from macOS that the game's own image does not: the rest of its imports are rows of darwin-imports.tsv, and get the
-# answers the game's get. Same columns as that table. linux/import_census.py --library checks this file against the
-# library.
+# What RAD's Bink library (the game's libBink2Macx64.dylib, which linux/src/loader.c loads beside the image with
+# RS_NATIVE_BINK=0) imports from macOS that the game's own image does not: the rest of its imports are rows of
+# darwin-imports.tsv, and get the answers the game's get. Same columns as that table. linux/import_census.py --library
+# checks this file against the library.
 AudioToolbox	_AudioQueueAllocateBuffer	call	stub	RAD's own sound output, which the game never turns on: it takes the videos' sound itself (BinkOpenTrack, BinkGetTrackData)
 AudioToolbox	_AudioQueueDispose	call	stub	see AudioQueueAllocateBuffer
 AudioToolbox	_AudioQueueEnqueueBuffer	call	stub	see AudioQueueAllocateBuffer

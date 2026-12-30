@@ -1,5 +1,5 @@
-// The image mapped at its own address, bound, and its initializers run; and beside it the game's own Bink library,
-// RAD's, mapped where there is room and bound in the same way. See rsl.h. The form is that of
+// The image mapped at its own address, bound, and its initializers run; and beside it, with RS_NATIVE_BINK=0, the
+// game's own Bink library, RAD's, mapped where there is room and bound in the same way. See rsl.h. The form is that of
 // shims/game/harness/rsimage.c, which does the same in an Intel process on a Mac.
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -18,6 +18,8 @@
 #include "macho.h"
 #include "rc_hook.h"
 #include "rsl.h"
+
+size_t rs_huge_page(void);  // linux/compat/compat.c (rs_linux.h)
 
 #ifndef MAP_FIXED_NOREPLACE
 #define MAP_FIXED_NOREPLACE 0x100000
@@ -524,6 +526,10 @@ static int map_macho(macho *m, int own_address) {
     return -1;
   }
   if (at == MAP_FAILED) return fail(m->path, "no room for it");
+  // On huge pages where the system has them (rs_linux.h): the copy below touches every byte of it anyway, and 28 MB of
+  // code and data in 4 KB pages are more than the processor's address caches hold.
+  size_t huge = rs_huge_page();
+  if (huge && len >= huge) madvise(at, len, MADV_HUGEPAGE);
   m->slide = (uint64_t)at - m->lo;
   for (int i = 0; i < m->nsegs; i++) m->segs[i] += m->slide;
   m->lo += m->slide, m->hi += m->slide;
@@ -547,9 +553,11 @@ static int bind_macho(const macho *m) {
 // RAD's Bink library, the game's libBink2Macx64.dylib, which the setup copies beside the image: mapped, rebased,
 // bound as the image is (its imports have rows in the same tables: linux/bink-imports.tsv) and its segments given
 // the file's protections, as nothing writes into it. Its exported functions answer the game's imports of it. 0 with
-// it loaded or not there; -1 for a file that is there and cannot be.
+// it loaded, not there, or not wanted, as the project's library plays the videos; -1 for a file that is there and cannot
+// be.
 static int load_bink(const char *image) {
   static macho m;
+  if (rsl_bink_native()) return 0;
   char path[4096];
   const char *slash = strrchr(image, '/');
   int dir = slash ? (int)(slash - image) + 1 : 0;

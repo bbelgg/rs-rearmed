@@ -35,6 +35,14 @@ extern "C"
 #endif
 int sysctlbyname(const char *name, void *old, size_t *oldlen, void *new_value, size_t newlen);
 
+// The size of the huge pages to ask for (madvise's MADV_HUGEPAGE) for memory a game goes all over, 0 for none: 2 MB
+// where the system has them and pages of 4 KB. With larger pages a huge one is 32 MB or more, for which nothing here is
+// made, and the processor's address cache reaches further by itself. RS_HUGE_PAGES=0 turns them off.
+#ifdef __cplusplus
+extern "C"
+#endif
+size_t rs_huge_page(void);
+
 // Darwin's clock by number of nanoseconds, and its clock that does not count sleep.
 #include <stdint.h>
 #include <time.h>

@@ -30,12 +30,20 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Audio layer | `make -C win-x86/shims/audio test OUT=DIR` (`test_audio --list` prints the endpoints the game would see) | The WASAPI and winmm faces on CoreAudio, the hook point `si_io`, and the test input (below). |
 | Steam face | `make -C win-x86/shims/steam test OUT=DIR` | The guest ABI end to end (`test_steam32`): exports, interface vtables, `thiscall`, callbacks and call results. |
 | Online layer | `make -C win-x86/online test OUT=DIR` | The three vtables in guest memory, with fake game functions: every replaced slot, the posted events, and a layout that doesn't match being left alone. |
-| D3D9 layer | `win-x86/test/d3d9_test.sh <cmake build dir> [out dir]` (needs `cmake --build <dir> --target opengl`) | The layer's host test, on both libRSOpenGL backends. Fixed-function draws checked pixel by pixel, every stage operation, lights, fog, generated texture coordinates, the draw-time upload of dynamic buffers, and the wait in Present while the window is hidden. |
+| D3D9 layer | `win-x86/test/d3d9_test.sh <cmake build dir> [out dir]` (needs `cmake --build <dir> --target opengl`) | The layer's host test, on both libRSOpenGL backends. Fixed-function draws checked pixel by pixel, every stage operation, lights, fog, generated texture coordinates, the draw-time upload of dynamic buffers, the range of vertices a draw reads (the vector search against the plain one, and the ranges kept), and the wait in Present while the window is hidden. On Linux also buffers filled in one go, in part, and as the draws read them, and the device passed between four threads and kept by one that ends. |
+| Native drawing | `win-x86/test/draw_compare.sh BUILD LINUX OUT [CASES [SEED]]` (on Linux) | The native drawing against the engine's own functions, translated, on made-up meshes (below). It takes an install's build of the game. |
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | The window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE`, and the resolution a resized window asks for. |
 | iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | The part of the iPhone and iPad build that needs no game, for the device and the simulator (below). |
-| CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-eh OUT/eh.dll]` | The translated CRT without the game, and the native math overrides (below). |
+| CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-times N] [-eh OUT/eh.dll]` | The translated CRT without the game, and every native override against it (below). |
+| CRT pair | `win-x86/crt/tests/pair.py --own OUT`, or `pair.py lp-crt.tar.xz OUT` for Wine's; on Linux `make -C linux check-lp-crt` | (not released) Whether Linux's C runtime, this project's own, answers as Microsoft's does (below). |
+| CRT maker | `python3 -m unittest discover -s win-x86/crt/wine -p 'test_*.py'` | (not released) What makes that pair, with no Wine and no compiler: the export lists, and what the translator refuses. |
+| Native D3DX | `test_d3dx`, in the suite of `win-x86/shims/tests` above | Matrices, constant tables, and a compiled effect made by the test: its descriptions, what a pass sets, a preshader, and the file damaged 62,000 ways, under the address sanitizer. |
+| Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
+| Native libraries | on Linux, `win-x86/test/natives_compare.sh <an install's build/lp> <build/linux> OUT [IMAGE DLLS [GAME_DIR]]` | What stands in the place of the game's own libraries against the game's code, translated, in one process (not released; below). |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | The translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, and an effect against the D3D9 layer. |
-| Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2> [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM (below). |
+| Native engine code | on Linux, `win-x86/test/engine_compare.sh <an install's build/lp> <build/linux> OUT [IMAGE DLLS [ROUNDS]]` | The native forms of the engine's busiest functions against the game's own code, translated, on made-up inputs (below). |
+| Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2>... [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM. On Linux, where the videos are native, the two players side by side (below). |
+| Pictures | on Linux, `win-x86/test/library_compare.sh pictures_compare <an install's build/lp> <build/linux> OUT [IMAGE DLLS]` | The native libpng and libjpeg-turbo against the game's own code, translated, in one process (not released; below). |
 
 The rows marked "below" check this:
 
@@ -44,6 +52,8 @@ The rows marked "below" check this:
     `file://` downloads.
   - The steps checked include the build with a fake translator and compiler, the app's copy of the game files
     (`game-copy`, `game-refresh`), the app bundle, and cleaning.
+  - What a change of the runtime's headers compiles again (`TestHeaders`), with the compiler that is there: the
+    library is then the one a build from nothing makes, byte for byte.
   - The committed harvester is checked against its SHA-256.
   - `LP_REDIST_REAL=1` also extracts the real DLLs from this Mac's Steam. `LP_GAME_REAL=<depot folder>` checks a real
     download.
@@ -54,6 +64,18 @@ The rows marked "below" check this:
   - The edits and mid points are held to what rearmed-mods' one source for both games needs (`InnerRules`, as on the
     Mac). This includes this edition's injected `Entity_SetScale` calls, in groups of their own (`seven_glow`,
     `seven_barre`).
+- **Native drawing** (`win-x86/test/draw_compare.c`). It makes up meshes, shaders, passes, constants and streams in the
+  engine's own layouts, and calls each function three times from the same memory: the engine's own, the native one, and
+  both as `LP_NATIVE_DRAW=check` has them.
+  - What each asked of Direct3D (every call, with its data), what it wrote anywhere, its answer, the stack and the
+    registers have to be the same. The device is the test's own, so no picture is drawn and no graphics card is needed.
+  - No draw may read a vertex that the native one left out. The test works out itself what each draw reads.
+  - Some streams have no buffer yet. The engine makes it, with the test's allocator and device.
+  - The made-up values have NaNs, infinities and denormals. Streams and buffers are shared, meshes come twice in a
+    batch, stores are too small, and some shaders have methods of their own.
+  - `ONLY=NAME` has one of the functions compared alone, and `TIME=1` says how long each takes instead.
+  - It needs a translation that has these functions both ways
+    (`tools/targets/names/overrides/win32.list`), so one made by this version.
 - **Kernel32 and input.**
   - Waits (`test_ksync`, run again with `LP_WAKE_ALL=1`): events, mutexes, semaphores, wait-any and wait-all,
     timeouts, `PulseEvent`, an idle waiter that other objects don't wake, a wait that keeps objects whose handles are
@@ -66,6 +88,12 @@ The rows marked "below" check this:
     keeping one from the game.
   - `si_io` handed on to the audio layer.
   - The digits of `%f` made two ways (`test_digits`).
+  - The native strings, numbers and calendar on made-up calls whose answers are msvcr100's (`test_crt`, not released). It
+    needs no DLL.
+  - The heap (`test_heap`, not released): the edges of each call, every block's contents and bounds against a record, eight
+    threads that free each other's blocks, and that freed memory is used again. It runs once more with `LP_HEAP=old`.
+  - The host frames that `RC32_LOG_RAISE` and `LP_PROF_IMPORTS` print (`test_frames`).
+  - What only a C runtime asks of kernel32 and ntdll (`test_kernel32`): locales by name, the clock, scanf's bit sets.
 - **Audio layer.**
   - The faces: endpoints and names, formats, rings, exclusive event mode and trimming.
   - A shared stream filled from a thread that sleeps and looks for room, as PortAudio fills the game's, with
@@ -77,6 +105,19 @@ The rows marked "below" check this:
   - Then `test_audio --fake` with `RS_AUDIO_FAKE_INPUT=tone:57,silence`. The test input is an endpoint per channel,
     capture only, and is found again by its id. A guitar input's stream on each channel, in real time, gets the tone
     (its peak, its zero crossings) and the silence.
+- **Pictures** (not released). The program's own host part and the player's translated game, without the
+  game's start. It needs a translation made with the functions' `wrap` marks (`win32.list`).
+  - **`pictures_compare`**: the game's Scaleform loaders and its PNG writer on the same made-up files with the library's
+    switch on the one and on the other. 1,500 PNGs and 600 JPEGs a run, one in five damaged, and 200 pictures written.
+    The pixels lie against a page nothing may touch. `PICTURES_SEED=N` makes others, and `PICTURES_DAMAGED=N` gives the
+    native ones N damaged copies of each. On the Bazzite PC: 15 runs, no difference that the Linux page doesn't name
+    ([Linux design](../linux/DESIGN.md#libraries)); and 165,900 damaged copies with the address and undefined behaviour
+    sanitizers on, with no report. PNG and JPEG files named after `DLLS` are read in the place of the made-up ones:
+    25,271 PNGs and 2,035 JPEGs found on a PC, every pixel the same but in 430 JPEGs that store their colours at a lower
+    resolution.
+  - The runs above were made with one function of the game's JPEG decoder translated by hand. The translation has no code
+    for it where it has everything in it ([PLAN.md](details/PLAN.md#open-issues)): two of three JPEGs are then read by
+    the native one alone. Linux's build has the function. With that build both read all 600, and nothing differed.
 - **iOS build.**
   - `ios/build_lp.sh`'s `gl`, `shims` and `runtime` steps, the app's source, and a link of all of it in which only
     the game's own symbols are missing.
@@ -88,14 +129,110 @@ The rows marked "below" check this:
     x87 depth and return address.
   - `fmt_probe` (linked in) checks the native formatting overrides against the translated exports, byte for byte, with
     each count around the output's length.
+  - `api_probe` (linked in, not released) does the same for the native strings, numbers, calendar, sorting and paths:
+    100,000 made-up calls of each, the edges first, or N times as many with `-times N`. It compares the result, `errno`
+    and every byte of memory. `-v` shows how many calls each one left to the CRT. The present time is compared within a
+    second.
+  - `heap_probe` (linked in, not released) checks the native heap functions with the translated exports: the edges, and
+    blocks that one side makes and the other changes and frees, on seven threads at once.
   - `-bench` times them. The probe builds on the Mac, and on x86-64 Linux with clang.
+  - The Mac's and a developer's Linux build have a translated pair, and this probe is for those. What our own pair adds
+    is `pair.py`'s.
   - `-eh` checks C++ throw and catch, unwinding through inner frames, `__except`, and `setjmp` and `longjmp` on that
     CRT. It uses `test/x86/ehcases.py`, which needs clang's i386 PE target.
+- **CRT pair.** `pair_probe` runs `msvcr100` and `msvcp100` on the game's Win32 seam, without the game: our own pair
+  (`pair.py --own`), which needs nothing but a C compiler; Wine's (`pair.py lp-crt.tar.xz`); or Microsoft's, from a
+  folder put together by hand (`pair.py --pair ms`). With the native functions on top, `file_probe` compares the native
+  files with the translated ones over random calls (`FILE_ROUNDS`: how many files each of four threads opens;
+  `FILE_ONE`: one file's calls, each; `FILE_BENCH=1`: times).
+  - It asks for what the game imports: memory, files, texts and locales, start-up, threads, streams. `pair_cases.cpp` adds
+    C++ as the game has it: exceptions, `__try`, `setjmp`, run-time types and streams, also on eight threads at once.
+    `pair_cases_eh.h` has the harder part of the exceptions and casts, and 13 exceptions that end a program or nearly
+    do. What the native functions make of these is compared with Microsoft's lines over Wine's pair too (not released).
+  - Each line it prints is compared with `pair_answers.txt`, which was recorded once from a user's copy of Microsoft's pair.
+    A line that starts with `wine:` or `ms:` is a known difference.
+  - Its files have names outside ASCII too, UTF-8 and not, found with `FindFirstFileA` as the game finds its songs.
+  - It runs twice, the second time with the native functions on top. They mustn't change a line, but for those where they
+    answer as Microsoft's and Wine's doesn't: `ms, native:` and `wine alone:`.
+  - `start_probe` (linked in, not released) asks the native start-up functions and the translated ones the same: 241,000
+    answers beside Microsoft's pair, 179,000 beside Wine's. Locks and exit lists go back and forth between the two, and
+    1,600 threads may leave no more than 64 KB in the heap.
+  - The seam must have every import that the pair uses, and a runtime error must get its message box.
+  - The C++ cases need clang, `lld-link` and capstone. Without them that half is left out, and the test says so.
+  - `left_probe` (linked in, not released) is for what the native functions leave to the pair: `OUT/pair_probe CRT -left
+    [types.txt]`, over Microsoft's. Our own pair is put beside it, under other names, and each of 153,815 calls is made
+    both ways: the result, `errno`, the invalid parameter handler and every byte of the memory. `PAIR_ZONE` is the time
+    zone (UTC). It has passed in five: UTC, Berlin, New York, Kolkata and Lord Howe. `LEFT_SAY=1` prints each call
+    first.
+  - `make -C linux check` runs it on our own pair, and on `lp-crt.o`, Wine's, in a build with `LP_CRT=FILE`.
+- **Native libraries** (`natives_compare`, not released). It has the program's own host part and the player's translated
+  game, without the game's start. Each native function and the game's own get the same call on the same memory: the
+  answers, the memory, the stack and the registers a caller keeps have to be the same. What a call reads or fills lies
+  against a page nothing may touch. It needs a translation made with the functions' `wrap` marks (`win32.list`), and with
+  Crypto++ in it: a setup with `RS_BUILD_ONLINE=1`.
+  - **Encryption**: the Mac's cases (`shims/game/test/crypto_cases.h`), and with the game's folder its archives' tables
+    and its songs, one in four with a flipped bit. On the Bazzite PC 4,789 checks over the tables of 2,242 archives.
+  - **zlib**: made-up streams, whole and damaged, with every header, into room of every size, in pieces of every size, and
+    the blocks of the game folder's archives. The stream's fields after each call are compared too. On the same PC 50
+    million calls, in nine sequences (`NATIVES_SEED`), and the 48,000 blocks of 250 archives.
+  - **7-Zip**: the archives of the game's `cache.psarc` and of its overlay, as the Mac game's on Linux
+    ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). On the same PC 1,699 files of 10 archives, and 65
+    damaged ones.
+- **Native engine code** (`engine_compare.sh`, not released). Programs with the program's own host part and the player's
+  translated game, without the game's start. They need a translation made with the functions' `wrap` marks
+  (`win32.list`), and the mid points of `names/mids.list`. `COMPARE_SEED=N` gives other inputs. Each also runs the
+  game's own with its check on (`=check`), which has to find nothing.
+  - `scene_compare`: the sums, on numbers of every kind (NaN, infinities, denormals, sums that cancel, results that lie
+    over their inputs). Then walks through made-up scenes that change on the way: every call of a method in its order,
+    and all of the memory afterwards. The rest of the scene's functions (`win32_scene2.c`) run on the same scenes, on
+    made-up lists of entries and properties, and on a camera, a skin and shapes of any numbers.
+  - `loops_compare`: each function a loop is in, whole, and all of the memory afterwards.
+  - `spectra_compare`: the window, to the last bit. The spectra are held to the same sums in double precision. The
+    native ones may be no more than twice as far from those as the game's own, or a few millionths of the most there is.
+  - `json_compare`: a member of a JSON object put in its place, over deques of every size and shape, with the counts of
+    the keys and values.
+  - `archive_compare`: made-up archives asked for the same paths, in small letters or not, with slashes of either kind.
+    Then file systems the game's own code makes and fills, asked whether a file is there and to open it: the answers,
+    who else is asked in which order, and who opens the file.
+  - `effects_compare`: the sound effects, on noise, tones, silence and any numbers at all, with all of the memory
+    afterwards.
+  - `sound_compare`: the peak limiter, the swept delay, the equaliser's filter and the level shaper, the same way, over
+    several blocks, and with the numbers next to nothing made 0 or not, as the sound engine's thread has them. On arm64
+    the limiter gets none of those and no signalling NaN, which the translated game there keeps as they are.
+  - `reverb_compare`: the reverbs, the filter and the mixer's ramp, on objects made up as the game lays them out, with
+    delay lines of any length and places near their ends, denormals kept and dropped (the sound thread drops them), and
+    all of the memory afterwards. `COMPARE_ONLY` names one.
+  - `highway_compare`: what the game does around the note highway, on made-up meshes, scenes, lists, trees and cameras,
+    some of which change on the way, and on beams of light and lines: the answers, every call of a method in its order,
+    and all of the memory afterwards. Then the time of each. `HIGHWAY_NO_TIMES=1` leaves the times out.
+  - `things_compare`: searches in made-up trees of every size and shape, properties read and set on made-up entities,
+    events handed out to made-up handlers, and boxes with numbers of every kind: the answers, the registers, every call
+    of a method, and all of the memory afterwards.
+  - `string_compare`: strings of every length added to and let go, from the game's pools and past them, with texts that
+    lie in the string itself: the texts, the room each has, the thread's lists of free blocks, and what the pools have in
+    use at the end.
+  - `glue_compare`: the particles' sums, on made-up emitters, particles and sprites, some with numbers that are none, or
+    written one over another, the sprites' steps and the tracks of made-up effects. The memory afterwards, the generator
+    of chance and what the game's functions were given are compared. Then two small functions, the same way.
+  - `detect_compare`: the note detection's sums, on numbers of every kind, and on whole blocks with a made-up past, with
+    all of the memory afterwards.
+  - `detection_compare`: two of the game's own note detectors, one on the native spectra and sums, given the same
+    guitar: made-up ones, and the recordings in `RECORDINGS` (WAVs), as they are and with digital silences cut in. First
+    both are on the native spectra and one on the native sums: all they say has to be the same to the last bit. Then the
+    notes found and the answers of the game's judge of a song's notes are compared, and then those of the game's own on
+    samples a last digit apart, for scale.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
   - The audio check wants a peak over 64 in the frames it decodes. So a video that opens quietly fails it with
     `-n 60`: use another video, or more frames.
+  - On Linux `build.sh` takes no third argument, and the probe compares the native player with the DLL: every frame's
+    pixels, every sample, and the time a frame takes. A frame that differs fails it. The DLL's translation stops at the
+    two `KB2f` videos ([Windows design](DESIGN.md#video-bink)).
+  - `make -C linux check-lp-bink` plays videos made up on the spot (`shims/bink/test/make_bk2.py`) through the native
+    player alone, and needs no game file. It compares their pictures with the hashes the DLL gave
+    (`shims/bink/test/made_up.py`). `make -C linux check-bink`, and `bink.made_up` in the Mac's CTest, do the same with
+    the Mac game's side of the library. `make -C linux check` runs both.
 
 **On x86-64 Linux**, for Learn & Play on Linux (new in 1.24.0):
 
@@ -106,10 +243,51 @@ The rows marked "below" check this:
   context handed between threads; its start, the guard and its filter first; and the names a mod and the sound servers'
   modules look up.
 - The audio layer's test runs on the Linux edition's sound, `make -C linux check-lp-audio`
-  ([Linux testing](../linux/TESTING.md#tests-in-the-repository)).
+  ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The code that asks for each piece of the game's sound
+  and waits for it (`wa_ask.c`) is the Mac's too, and is tested there alone.
 - The installer's tests pass there too, with `cab.py` reading the cabinets (`test_cab.py`). The Linux setup and its
   build driver have their own ([Linux testing](../linux/TESTING.md#installer-tests)).
-- The iOS build and the CRT, D3DX and Bink probes have not been tried on Linux.
+- `make -C linux check-lp-d3dx` runs the native D3DX's test (new, not released). `make -C linux check` runs it too.
+- The Bink probe builds there, and compares the native videos with the DLL's (above).
+- The iOS build and `d3dx_probe` have not been tried on Linux.
+
+### D3DX
+
+`d3dx_compare` holds the native D3DX to the translated DLL (new, not released). It needs a build with Microsoft's D3DX
+and C runtime in it (`LP_BUILD_D3DX=1 LP_MSCRT=1`) and the player's own files. FILE is any file with shaders in it: the
+`.fxo`, `.vso`, `.pso` and `.cache` files of `static.psarc`, extracted with `tools/psarc_extract.py`, and the code image,
+which has Scaleform's.
+
+```sh
+make -C linux gl
+win-x86/d3dx/tests/compare.sh ~/build/lp/modules build/linux OUT static/shaders/dx9/*.?[sx]o \
+  static/shaders/generated/*.cache image/lp_game.exe
+```
+
+- **Matrices**: 800,000 calls with made-up numbers. `-m` adds a record of a game's.
+- **Shaders**: the version, the inputs, and each constant's description by name.
+- **Effects**: every description, annotation and value. Then `-r` rounds (400) of random values, set through the calls
+  the game makes. After each, the state manager's states, textures, shaders and constants are compared bit by bit. Last,
+  calls that don't fit a parameter: another count, another kind of value.
+- On 2026-12-24 it compared 23 effects, 1,555 shaders with 18,881 constants, and 23,000 matrices of a game. Nothing
+  differed but the last bits of the inverse matrices ([DESIGN.md](DESIGN.md#d3dx)).
+
+**In the game**, on x86-64 Linux the same day, the same scripted routes ran with each: a song, a lesson with its video,
+the Guitarcade's menus, the Tone Designer, and a Guitarcade game to its end.
+
+- Where the camera stands still, the two pictures are the same: on the main menu they differ by 0.01 of 255 levels on
+  average, and no pixel by more than 8.
+- **The 13 images** the game reads by itself now: a copy of `gears.psarc` whose every model asks for the direct read
+  (one byte of each `NiSourceTexture`) took 9 textures through the DLL in the Tone Designer. With the native D3DX the
+  game read them, and the pictures were the same but for a caption still fading (0.03 of 255 on average).
+- **The Guitarcade game** (String Skip Saloon) wants to hear a guitar first. A private PipeWire had a mono source named
+  "Rocksmith USB Guitar Adapter" that played a plucked note over and over. The keys:
+  `LP_INPUT_SCRIPT='@archives mounted in,8:7d,9:7d,10:7d,11:7d,12:7d,14:24,24:24,34:7d,36:24,60:75,66:24'`.
+  - The profile's input has to be the cable. From DIRECT CONNECT that is Ctrl on the main menu, Down, Left three times
+    and Esc: `7:3b,10:7d,11:7b,12.5:7b,14:7b,16.5:35`.
+  - On a profile that isn't calibrated, the tuner soon shows "Volume Too High. Please Calibrate." over a loud signal, and
+    `fwddelete` does nothing behind it. So press it as soon as the tuner is up, or have silences in the signal.
+- Not run: the bass amp with the direct textures itself.
 
 ### The recompiler
 
@@ -123,7 +301,12 @@ cd tools/ws7/recomp
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR                    # no DLL needed (release suite hand32)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR                   # edits and mid points, no DLL (inner32)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.spillcases [IMAGE.dll] --out DIR      # what rc_ctx holds at calls (spill32)
+UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.x87cases --out DIR [--seed N]         # x87 code in locals, made-up functions (x87)
+python3 -m test.x86.ssecases --out DIR                                        # the SSE helpers, any Python (sse)
 "$PY" -m test.x64.innercases --out DIR                                        # the same for the Mac's front end (ctest recomp.inner64)
+"$PY" -m test.x86.dropcases --out DIR                                         # what the translation leaves out (drop32)
+"$PY" -m test.x64.dropcases --out DIR                                         # the same for the Mac's front end (ctest recomp.drop64)
+"$PY" -m test.decodecases                                                     # the decoder against Capstone's own (decode)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 8
 ```
 
@@ -150,9 +333,10 @@ The app build's checks, the seam unit test and the translation's determinism are
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request, on
 GitHub's Mac. It runs `tools/release/check.py --all`, which has this page's suites (`lp.*`, `hand32`, `inner32`,
-`spill32`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so none of the suites skips
-for want of them. [Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its checks are made required.
-When GitHub had no Mac for the job, the **Restart Mac** workflow restarts it, as that page says too.
+`spill32`, `x87`, `sse`, `drop32`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so
+none of the suites skips for want of them. [Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its
+checks are made required. When GitHub had no Mac for the job, the **Restart Mac** workflow restarts it, as that page says
+too.
 
 It leaves out whatever needs the game or Microsoft's DLLs:
 
@@ -346,6 +530,8 @@ A Return has been lost as late as 35 s after the title came up. So longer script
 | Path/Input, INPUT to its last value | `@callback 1101,40:24,46:24,@DLC:,10:3b,15:7d,19:7c,23:7c,27:7c` |
 | Enumerate, then search `amor` and play | `@callback 1101,40:24,46:24,@DLC:,10:7d,14:24,22:24,27:7e,31:24,41:38,45:00,47:2e,49:1f,51:0f,55:24,67:24,85:75,91:24` |
 | A game folder with no `dlc` songs (a clean depot), the first song | `@callback 1101,40:24,46:24,75:24,90:24,102:24,122:75,128:24` |
+| Path/Input, INPUT from DISCONNECTED to REAL TONE CABLE, and Not now to its calibration | `@callback 1101,40:24,46:24,58:3b,64:7d,68:7b,72:7b,80:35,86:7d,90:24,98:35` |
+| That profile, two NEW MISSION! notices, then a clean depot's song on the cable | `@callback 1101,40:24,46:24,58:24,68:24,78:24,92:24,104:24,124:75,130:24` |
 | No profile: New profile, a letter, Return | `@callback 1101,25:24,32:24,38:00,41:24,@DLC:` |
 | The menus' pauses: into Learn a Song and back (a profile save) twice, then into Lessons' technique list and back | `@callback 1101,40:24,46:24,@archives mounted in,10:24,25:35,40:24,55:35,65:7d,66:7d,67:7d,68:7d,70:24,85:35` |
 | Leaving the stage over and over (rounds of 74 s) | `...,@DLC:,10:24,22:24,34:24,52:75,58:24,86:35,89:7d,90:7d,91:7d,92:7d,94:24,108:24,126:75,132:24,160:35,...` |
@@ -355,8 +541,9 @@ Beside it:
 - **`LP_WINDOW_SCRIPT=20:900x700,30:toggle`** resizes the window and toggles full screen at those seconds.
   - A resize is the end of a user's drag. The log has `asked for as the game's resolution`, `d3d9: Reset 900x700`
     and `the game draws 900x700 at its own shape`.
-  - `quit` is the same as Command-Q. `unfocus` and `focus` are the window losing and regaining the keyboard. `audio`
-    is the system's default output changing.
+  - `quit` is the same as Command-Q. `unfocus` and `focus` are the window losing and regaining the keyboard. The game
+    closes its sound output in between, so they are worth a try with each `RS_WWISE_BLOCK`. `audio` is the system's
+    default output changing.
 - **The test input** (`RS_AUDIO_FAKE_INPUT`) is the Mac edition's device, with its entries, log lines and findings
   ([Mac testing](../mac/TESTING.md#unattended-runs)).
   - Here the log also has a `WASAPI capture: "RS Re-ARMed Test Input channel 1" 48000 Hz x 1 float32, ...` line for
@@ -427,6 +614,8 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - Esc asks "Calibrate now?" for a new input. Down, then Return on "Not now", saves the profile. A second Esc
     cancels the question, and stays on Path/Input.
   - The choice reaches the profile only when the game saves it: a kill loses it.
+- **LEARN A SONG's list.** Shift is SEARCH, Tab SORT BY and Alt FILTER BY, whose last row is Edit Song Lists: Left and
+  Right go through the lists there, Return ticks the song, and Esc leaves the song list filtered by that list.
 - **In a song.** Esc opens the pause menu (LearnASong_Pause): RESUME, RESTART, TUNER, MIXER, CHORDS, EXIT.
   - TUNER and MIXER are greyed without an input, but the Downs still step on them: five reach EXIT. Look at a snapshot
     before Return.
@@ -438,6 +627,10 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
 - **The other modes.**
   - SESSION MODE: a first visit shows two notices. Space starts it, then the tuner. Esc, Down, Return ends it.
   - NONSTOP PLAY: Return on START, the tuner, then the song. Esc pauses, with SKIP on top.
+    - Three Downs reach SONG LIST, and Right steps through ALL SONGS, FAVORITES and the profile's first six lists.
+    - **A long run by itself**, on a profile whose input is DISCONNECTED: Down twice to PLAY TIME, Right to its end (60
+      minutes), Up twice, and Return. The list counts ten seconds down to each song, and TUNE UP! wants a Return before
+      each. A Return every 97 seconds does that, as a song in play takes no notice of it.
   - LESSONS: Down to a lesson, Return twice. Esc, Down, Return leaves. A lesson with practice (Bass 101, the third
     Down from the first video one): Return twice, Skip Tuner, Return. Esc there gives RESUME LESSON, EXIT LESSON,
     RESTART LESSON, TUNER, TECHNIQUE GUIDE and MIXER.
@@ -468,6 +661,9 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - A build started without the app writes `options.env` to `LP_HOME` only when `LP_HOME` is set.
   - With the mouse, as in the Mac edition ([its page](../mac/TESTING.md)): the scroll bar is at x 686, and a row at
     x 250 (a press opens it). Esc while the button is held leaves no drag behind.
+- **The videos**: the credits are on the main menu's Tools (Space), OPTIONS (Down 3), CREDITS (Down 6), Return. A
+  lesson's: LESSONS, Down to Attaching Your Strap, Return twice. With `RS_BINK_DEBUG=1` the log has a line for each video
+  opened and closed, and the frames played.
 - **Tools** (Space on the main menu): OPTIONS (Down 3), VISUAL SETTINGS (Down 2), VENUE MODE (Down 7), Return, then
   Return on On. From then on a song opens a portal to a venue about 30 s in, with or without a guitar. Esc four
   times goes back to the menu. The rooms of Session Mode are reverbs, not venues.
@@ -624,6 +820,56 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
     the return address, which is `[esp]` on entry.
 
   Each set of probes needs one re-translation.
+
+### A build without the dead code
+
+A build that leaves out what the game can't reach ([design](DESIGN.md#what-the-build-leaves-out)) is its own test. Every
+function left out is a trap: when the game gets to one, the log has the line, and the run ends as at an exit.
+
+- **The line to look for**, in `last-run.log` or the program's output:
+  `rc32: the game went to 0x… (its caller returns to 0x…), which this build leaves out: …`. An address on the list
+  (`tools/targets/win-x86/drops.map`) says `a function of a library that is replaced or never used`. Any other says that
+  nothing was found to refer to it. The first has to come off the list, with what it calls. The second is a gap in the
+  discovery (`xlat/x86_32.py`, `find_functions`).
+- **A start-up function too many.** An empty function stands in for each of the start-up functions on the list, and
+  nothing is said when one is called. If the rest of the game needs what one of them sets up, a line at the start can
+  tell: `w32: critical section 0x… used before InitializeCriticalSection`. The function that makes that lock then has to
+  come off the list, with the one it registers for the exit.
+- **To see it on purpose**, a mod that calls such an address from a hook on `game_frame` (`rc_call_guest`) ends the run
+  with the line and exit status 1. Done with 0x1b252f0.
+- **Before a run**, the generator's own line is worth reading (`logs/translate-game.log`): how many functions are left
+  out, and that none on the list was translated after all.
+
+**The screens to go through.** Each leads into another part of the game, and some ask the old servers for something.
+The run of 2026-12-24 on Linux took 33 minutes with keys from keyfifo, on a profile with some hours of play and 208
+archives. It had a made-up Real Tone Cable with notes played into it
+([how](../linux/TESTING.md#every-screen-of-learn--play-with-a-made-up-cable)). It reached none.
+
+1. The title, the profile, the main menu. Path/Input (Control): INPUT to REAL TONE CABLE.
+2. LEARN A SONG: SORT BY (Tab), a song, the tuner, Skip Tuner. In the song the pause menu's CHORDS and MIXER, Riff
+   Repeater (Space) and a practice round, EXIT.
+3. SESSION MODE: the band, an instrument, a session with notes played, EXIT SESSION.
+4. NONSTOP PLAY: a song, EXIT, the SONG LIST EDITOR.
+5. LESSONS: Attaching Your Strap, then Shifting 101, which has the tuner. The pause menu has EXIT LESSON.
+6. GUITARCADE: Gone Wailin' to its end, with its calibration, its challenges and the high score. SCORE ATTACK: a song
+   to three strikes. `l` there and on an arcade game's page opens the leaderboards, which answer "The Ubisoft servers
+   are not available". LEADERBOARD CHALLENGES.
+7. MULTIPLAYER: a new profile for Player 2, a song with two highways.
+8. TONE DESIGNER: EDIT TONE and a pedal, LOAD TONE from a song, TONE ASSIGNMENT.
+9. ENUMERATE with a new archive in the folder that `dlc_from` names.
+10. Tools (Space): SHOP, STATS with its seven pages, TECHNIQUE GUIDE, CHORD BOOK, OPTIONS and its pages. This was
+    another run's. The CREDITS among them ended it, as they do in 1.24.0 (`rc_fail: jump table at 0x12028b3e`). They
+    play now.
+11. The missions, which come up by themselves on the way: MISSION COMPLETE, what it unlocks, NEW MISSION.
+12. EXIT GAME, Return on "Yes, quit": `w32: ExitProcess(0)` and exit status 0.
+
+A second run, with `RS_MODS_OVERLAY=0`, has what the menu overlay takes away. SHOP says "You must enable Steam Community
+In-Game to access the Shop." UPLAY says "The Ubisoft servers are not available." Escape and "Yes, quit" go back to the
+title, where New profile asks its questions. The window's close button ends it, with the same two lines.
+
+A third, from empty saves, has the new player's way in: a name, the questions, the calibration with its videos and the
+tuning. Then ENUMERATE with a custom song put into `dlc` while the game ran, and that song from the list, played in
+Disconnected Mode. A fourth had rearmed-mods 0.23.0 loaded, with a song and EXIT GAME. None of these runs reached one.
 
 ### Measured runs
 
@@ -894,6 +1140,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_LOG=1` | Device buffers, stream setups, the real-time threads, dropped input, and each level set. Each input's channel, and its peak and clips every few seconds. |
 | `RS_STEAM_LOG=1` | The Steam face's calls (`[steam-shim]`). |
 | `RS_FILE_LOG=1` | Each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). |
+| `RS_FOLDER_CACHE=0` | On Linux: a folder read for each name that isn't there as the game writes it, as before the folders' names were kept ([Linux design](../linux/DESIGN.md#platform)). |
 | `RS_MODS_TIME=1` | How long each mod's hooks took, in lines that start `[rc] mod time:`. |
 | `RC_HOOK_TRACE=NAME,NAME` | The raw calls of those hook points, the first 8 of each, refused ones too: return address, `ecx edx esi edi`, four stack words, then `eax` and `st0`. It is the way to check a table's address and prototype in a run. |
 | `RS_NETGUARD_BT=1` | With mods: the backtrace of each call the network guard refuses, in `netguard.log`. |
@@ -904,15 +1151,16 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_METAL_MSAA=1\|2\|4\|8`, `RS_METAL_ANISO=1-16` | MSAA on the game's screen-sized targets with depth (1 is off). The least anisotropy of mipmapped textures (1 is the game's). |
 | `RS_METAL_UPSCALE=0`, `RS_METAL_COLORS=vivid` | No MetalFX upscaling on a Retina screen. When it runs, the log has `upscaling WxH to WxH with MetalFX`. `vivid` leaves the layer untagged (not sRGB). |
 | `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N` | One of the built-in fixes off, and the DLC mounting's time per frame (0: one archive a frame): [INSTALL.md](details/INSTALL.md#settings-and-switches). |
-| `LP_LOG=1\|2\|3` | Imports: 1 logs the first call of each, 2 every call, and 3 also every call into the seam's COM objects (D3D9, audio, Steam), with its result. Also every `LoadLibrary` and `GetProcAddress`. |
+| `LP_LOG=1\|2\|3` | Imports: 1 logs the first call of each, 2 every call, and 3 also every call into the seam's COM objects (D3D9, audio, Steam), with its result. What the native drawing asks of the D3D9 layer isn't such a call: `LP_NATIVE_DRAW=0` has it logged. Also every `LoadLibrary` and `GetProcAddress`. |
 | `LP_LOG_FILES=1\|2` | The files the game opens, including the missing ones it probes for. |
 | `LP_LOG_DLC_CLOSE=1` | For the first closes of a song archive the game read from, the code addresses on the caller's stack. |
 | `LP_LOG_TO=FILE` | Appends the log there. |
 | `LP_FRAME_LOG=MS` | Every frame longer than MS ms, with the time it ended, the game thread's CPU, its context switches, and what ran in it: links, file reads, first import calls and exceptions. The time is in seconds of the monotonic clock, as `perf record -k CLOCK_MONOTONIC` stamps its samples on Linux. Also the frame rate every 10 s. |
-| `LP_FRAME_CALLS=1` | With `LP_FRAME_LOG`, the slowest COM methods and imports of each frame too. Each call is timed, which slows the frames: a menu's busiest make millions of calls, and the pause into Learn a Song showed about 40% longer than it was. Where a clock read is slow, the calls are not timed, and the log says so. That is a PC whose clock source is HPET: about a microsecond a read, against tens of nanoseconds with the TSC. |
-| `LP_THREAD_CPU=S` | Each thread's CPU over the last S seconds, by name (`w32 game`, `w32 thread <start address>`). Also a line of what has gone of the guest's memory: the arena, `VirtualAlloc` and `VirtualFree`, threads made, handles open, and GL programs. |
+| `LP_FRAME_CALLS=1` | With `LP_FRAME_LOG`, the slowest COM methods and imports of each frame too (with `LP_NATIVE_DRAW=0`, those of the drawing as well). Each call is timed, which slows the frames: a menu's busiest make millions of calls, and the pause into Learn a Song showed about 40% longer than it was. Where a clock read is slow, the calls are not timed, and the log says so. That is a PC whose clock source is HPET: about a microsecond a read, against tens of nanoseconds with the TSC. |
+| `LP_THREAD_CPU=S` | Each thread's CPU over the last S seconds, by name (`w32 game`, `w32 thread <start address>`). Also a line of what has gone of the guest's memory: the arena, what the heap has of it, `VirtualAlloc` and `VirtualFree`, threads made, handles open, and GL programs. |
 | `LP_PROF_IMPORTS=S` | Import calls and indirect-call targets per interval. |
 | `LP_PROF_NEW=N` | Indirect-call targets seen for the first time, from profile round N on. |
+| `LP_PROF_CALLS=FILE` | What each call through a pointer reached, and how often: what `tools/targets/win-x86/likely.map` is made of ([how](../../tools/targets/README.md#likely-calls)). |
 | `LP_DUMP_WAITS=S` | Each guest thread's pending wait, its handles and their state, every S seconds. |
 | `RC32_LOG_RAISE=N` | The first N guest exceptions: code, C++ type, and guest and host stack. |
 | `LP_SHADER_LOG=DIR` | A line in `DIR/log.tsv` per shader created and program linked. The bytecode goes in `DIR/sm`, and the GLSL in `DIR/glsl` ([Shaders of a run](#shaders-of-a-run)). |
@@ -925,15 +1173,48 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_RS_NAMES=0` | Keeps CoreAudio's device names. |
 | `RS_AUDIO_FRAMES`, `RS_AUDIO_RT`, `RS_AUDIO_INPUT_TRIM`, `RS_AUDIO_SET_RATE` | The audio policy ([INSTALL.md](details/INSTALL.md#settings-and-switches)). |
 | `RS_REARMED=0` | The game's own title logo ([INSTALL.md](details/INSTALL.md#the-title-logo)). |
+| `LP_NATIVE_D3DX=0\|1` | In a program that has Microsoft's D3DX (the Mac's; Linux's, set up with `LP_BUILD_D3DX=1`), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
+| `LP_NATIVE_BINK=0` | In a program that has both (Linux's, set up with `LP_BUILD_BINK=1`): the videos by the translated `bink2w32.dll`, instead of `libRSBink` ([DESIGN.md](DESIGN.md#video-bink)). New, not released. |
+| `LP_MSCRT=1` | Linux's setup and start: Microsoft's C runtime (msvcr100, msvcp100), translated, in the place of this project's own ([DESIGN.md](DESIGN.md#libraries)). A setup with it downloads and translates the two. A start with it links them again, in seconds, where the build has them. Later starts keep them, until `LP_MSCRT=0` or a setup without it. The switches of the native functions below are for such a program: without a translated pair they have nothing to turn to, and nothing to compare with. The log's `lp: C runtime:` line says which runs. New, not released. |
+| `LP_OWN_CRT=1` | In a program with a translated pair: this project's own all the same. New, not released. |
 | `LP_NATIVE_MATH=0` | The CRT's math translated, instead of libm, and its `div` and `ldiv`. |
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
-| `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. |
-| `LP_NATIVE_ZLIB=0` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. |
+| `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |
+| `LP_NATIVE_CRT=0`, `=check`, `=1` | Not released. The CRT's strings, numbers from text, calendar, sorting and paths translated, instead of native. `check` runs both on each call and logs what differs, with counts (`lp: LP_NATIVE_CRT=check: N calls, D differ`, then each function's calls, and `[D differ]` after one that differed). `1` turns them on where they are off, on Apple's systems. |
+| `LP_NATIVE_HEAP=0` | The CRT's `malloc`, `new`, `_aligned_malloc` and their like translated (not released). `=1` turns the native ones on on the Mac, iPhone and iPad. |
+| `LP_NATIVE_EH=0`, `=check` | The CRT's exceptions, `setjmp`, `std::exception` and `dynamic_cast` translated, instead of native (not released). `check` runs its casts and comparisons of types beside the native ones and logs what differs (`lp: LP_NATIVE_EH=check`). `=1` turns the native ones on on the Mac, iPhone and iPad. |
+| `LP_NATIVE_START=0`, `=check`, `=1` | Not released. The CRT's start-up translated, instead of native: its initializers, the environment, the "C" locale, `errno`, `strerror`, locks, `_beginthreadex`, `clock`. `check` asks both where a call can be made twice, and logs what differs (`lp: LP_NATIVE_START=check: `). `1` turns them on where they are off, on Apple's systems. |
+| `LP_NATIVE_STREAMS=0`, `=check`, `=1` | msvcp100's streams translated, instead of native (not released). `check` runs both where a call can be made twice, and logs what differs. `=1` turns the native ones on on the Mac, iPhone and iPad. |
+| `LP_NATIVE_FILES=0`, `=check`, `=1` | Not released. The CRT's files (`fopen` to `printf`, `_stat64`, `rename`) translated, instead of native. `check` has the translated ones read every file that is only read as well, and logs what differs (`lp: LP_NATIVE_FILES=check:`). `1` turns them on where they are off, on Apple's systems. |
+| `LP_HEAP=old`, `=new` | 1.24.0's heap under all of the guest's allocations, or the new one (not released). On the Mac, iPhone and iPad `old` is the default. |
+| `LP_HEAP_FILL=N` | The heap's blocks that aren't promised to be zeros filled with bytes of N, to find code that counts on zeros (not released). |
+| `LP_NATIVE_CRYPTO=0`, `=1`, `=check` | The songs', the archives' and the profile's encryption (not released): the game's own code translated, the native one, or both compared, with counts in the log. Native by default on Linux alone, whose build has the game's own Crypto++ with `RS_BUILD_ONLINE=1` only: without it, the log says that the native one is alone. |
+| `LP_NATIVE_VORBIS=0`, `check` | The sound engine's Vorbis decoder, translated, instead of the one both games share (not released, Linux only). `check`: both, each call compared, and the game's own heard. |
+| `LP_NATIVE_KISSFFT=0`, `check` | The sound engine's Kiss FFT, translated, instead of the one both games share (not released, Linux only). `check`: the game's own, each transform compared. |
+| `LP_NATIVE_ZLIB=0`, `=1`, `=check` | The game's `compress2`, which the profile save calls, translated, instead of the host's zlib. Its inflate the same way (not released), which is native by default on Linux alone. `check` compares the inflate side. |
+| `RS_NATIVE_7Z=0`, `=check` | On Linux (not released), the 7-Zip archives of a start by the game's own decoder. `check`: by both, with counts in the log. |
+| `LP_NATIVE_PNG=0`, `LP_NATIVE_JPEG=0` | On Linux (not released), the pictures Scaleform reads and writes by the game's own libpng and libjpeg, translated. |
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
+| `LP_NATIVE_DRAW=0`, `=check` | The engine's drawing of its meshes translated, instead of native ([DESIGN.md](DESIGN.md#native-drawing)). `check` runs both and compares what each asks of Direct3D and writes, with counts in the log (`lp: native drawing: ... compared, ... different`). On the Mac, `=1` runs the native one. |
+| `LP_NATIVE_SCENE=0`, `=1`, `=check` | The walks through the scene, and the rest a frame does with it (not released): the game's own code translated, the native one, or both compared, with counts in the log (`lp: native scene: ... different`). Native by default on Linux alone ([DESIGN.md](DESIGN.md#libraries)). |
+| `LP_TRAIL=N` | How many places ahead the native walk through the scene fetches (not released; 16). 0: none. |
+| `LP_NATIVE_LOOPS=0`, `=1`, `=check` | The game's long loops, the same way (not released). |
+| `LP_NATIVE_SPECTRUM=0`, `=1`, `=check` | The note detection's spectra, the same way (not released). |
+| `LP_NATIVE_ARCHIVES=0`, `=1`, `=check` | The look-up of a file in a mounted archive, the same way (not released). |
+| `LP_NATIVE_EFFECTS=0`, `=1`, `=check` | Two of the sound engine's effects, the same way (not released). |
+| `LP_NATIVE_SOUND=0`, `=1`, `=check` | The sound engine's peak limiter, swept delay, equaliser and level shaper, the same way (not released). |
+| `LP_NATIVE_REVERB=0`, `=1`, `=check` | The sound engine's reverbs, its filter of two poles and its mixer's loudness ramp, the same way (not released). |
+| `LP_NATIVE_DETECT=0`, `=1`, `=check` | The note detection's own sums, the same way (not released). |
+| `LP_NATIVE_HIGHWAY=0`, `=1`, `=check` | What the game does around the note highway, the same way (not released). `check` compares the five whose changes can be taken back ([DESIGN.md](DESIGN.md#libraries)). |
+| `LP_NATIVE_THINGS=0`, `=1`, `=check` | The searches for the scene's things and its entities' properties, the same way (not released). With `check` a property set or read and an event handed out are the game's own, with the searches in them compared. |
+| `LP_NATIVE_GLUE=0`, `=1`, `=check` | The particles' sums, the sprites' steps, the effects' tracks and two small functions, the same way (not released). |
+| `LP_NATIVE_TEXT=0`, `=check` | On Linux: the length and the characters of the game's small string counted by the game's own code, translated. `check` runs both and compares them. On the Mac, `=1` runs the native ones. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
+| `LP_HOST_DIRECT=0` | Every call of a host method through its cell, instead of straight to the method. |
 | `LP_D3D9_EAGER=1` | Dynamic buffers uploaded at `Unlock`, instead of at the draw. |
+| `LP_D3D9_FILL=0`, `=all`, `=check` | On Linux, how the native drawing's vertices are copied ([DESIGN.md](DESIGN.md#native-drawing)). 0: through the buffer's copy in the game's memory, as a `Lock` and an `Unlock` have them. `all`: once, but all of them, not only those that a draw reads. `check`: as without it, and what every draw reads is held to what its buffers were sent, with counts in the log (`d3d9: fills checked: ...`). The device's release logs how many buffers were filled, and how much was left out. |
 | `LP_D3D9_UNSYNC=0\|1` | On Linux (new in 1.24.0), how those uploads at the draw are made. 0: always with `glBufferSubData`, which can wait for the GPU. 1: written without waiting where Mesa runs its own thread too ([DESIGN.md](DESIGN.md#direct3d-9)). The device's release logs how many went each way, and how many event queries waited for the GPU. |
 | `LP_INPUT_SCRIPT`, `LP_INPUT_WAIT`, `LP_WINDOW_SCRIPT`, `LP_OFFSCREEN=1` | [Unattended runs](#unattended-runs). |
 | `LP_GAME_DIR`, `LP_USER_DIR`, `LP_HOME`, `LP_IMAGE`, `LP_DLL_DIR`, `LP_ARGS`, `RS_STEAM_DATA_DIR` | Folders, images and the command line (`win-x86/app/lp_main.c`). |

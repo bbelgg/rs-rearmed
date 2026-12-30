@@ -218,6 +218,12 @@ renders 75 frames a second, where OpenGL stays at 60.
 - **Long session** (Metal, six full songs in a row, 37 minutes): 74.7 fps, memory footprint 943-983 MB from the first
   song to the last, no frame over 50 ms outside song loads.
 
+### The picture and the music
+
+Not measured on a Mac yet: how old a picture is when it comes on the screen, and how the notes on it lie against the
+music. The Linux edition's figures, for both games, are in
+[its measurements](../../linux/details/PERFORMANCE.md#the-picture-and-the-music).
+
 ### Shader preparation
 
 The Metal shader corpus (3880 distinct programs) compiles in about 270-390 s on a cold system cache (install-time
@@ -381,11 +387,15 @@ time. They fence at entry and exit instead. `RC_RELAXED=0` fences them too, for 
 memory-ordering problem. Learn & Play's are by address, in `tools/targets/win-x86/relaxed.map` ([its Build
 options](../../windows/details/PERFORMANCE.md#build-options)).
 
+**`RS_BUILD_ONLINE=0`** (at the build; not released): the code the game can't reach is left out, a tenth of the
+generated C ([design](../DESIGN.md#what-the-build-leaves-out)). Its gain on a Mac is not measured.
+
 ## Opportunities, by expected payoff
 
 1. **The note detection's FFT**: `dsp_fft` is 2.7 points of a core. A native FFT in its place, or the same loop with the
    twiddle factors in a table as Learn & Play's build has, would take about 2 points off. The work is making it give
-   the detector the same answers.
+   the detector the same answers. arm64 Linux has one that gives the game's bits (not released; the module `loops`,
+   [Linux design](../../linux/DESIGN.md#libraries)). It is not tried on a Mac.
 2. **Two Wwise functions beside the Vorbis decoder**, `F_100b2c560` and `F_100b2c240`: about 1.6 points of a core
    fenced, not relaxed yet. `F_100a6dc96` (0.4) makes indirect calls.
 3. **The frame's vertex data**: `glBufferSubData`'s copy, 1.0 point of a core.

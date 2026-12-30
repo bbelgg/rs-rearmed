@@ -92,13 +92,15 @@ step_shims() {
   o=$obj/shims
   mkdir -p "$o" && rm -f "$o"/*.o
   inc="-DRC_GUEST32 -I$root/ios/compat -I$runtime -I$shims -I$root/shims/opengl/src -I$obj/gl/inc -I$tgt -I$mods \
-       -I$root/shims/coreaudio -I$root/shims/platform/include"
+       -I$root/shims/coreaudio -I$root/shims/platform/include -I$root/shims/game/include"
+  # (shims/game's three: the game's encryption, win32_crypto.c)
   for f in "$shims"/win32_*.c "$shims"/d3d9/*.c "$shims"/audio/wa_*.c "$root"/shims/coreaudio/rs_audio_*.c \
-           "$root"/win-x86/online/online32.c; do
+           "$root"/win-x86/online/online32.c "$root"/shims/game/src/crypto_aes.c "$root"/shims/game/src/crypto_bn.c \
+           "$root"/shims/game/src/crypto_dsa.c; do
     echo "$o/$(basename "$f" .c).o $CC -O2 -g -Wall -Wno-unused-parameter $inc $f"
   done > "$o/jobs.txt"
   echo "$o/rs_hal_ios.o $CC -O2 -g -Wall -fobjc-arc $inc $root/ios/compat/rs_hal_ios.m" >> "$o/jobs.txt"
-  for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed; do
+  for f in mods_shared framerate note_timing guitar_delay players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_nonstop players_arrangement players_saved players_colours players_skyline players_pause players_names players_text players_signin menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed; do
     echo "$o/$f.o $CC -O2 -g -Wall -I$runtime -I$root/tools/ws7/recomp/overrides -I$root/shims/platform/include -I$root/shims/include $mods/$f.c"
   done >> "$o/jobs.txt"
   for f in rsp_overlay rsp_logic; do
@@ -122,7 +124,7 @@ step_runtime() {
     $RT -w -c "$runtime/$m.c" -o "$obj/rt/$m.o"
   done
   $RT -w -c "$tgt/rc_target.c" -o "$obj/rt/rc_target.o"
-  $RT -Wall -I"$root/win-x86/shims" -I"$root/shims/platform/include" -c "$root/win-x86/app/lp_main.c" -o "$obj/rt/lp_main.o"
+  $RT -Wall -I"$tgt" -I"$root/win-x86/shims" -I"$root/shims/platform/include" -c "$root/win-x86/app/lp_main.c" -o "$obj/rt/lp_main.o"
   $RT -Wall -c "$root/win-x86/app/lp_screen.c" -o "$obj/rt/lp_screen.o"
   $RT -Wall -c "$root/win-x86/app/lp_settings.c" -o "$obj/rt/lp_settings.o"
   rm -f "$obj/librt.a"

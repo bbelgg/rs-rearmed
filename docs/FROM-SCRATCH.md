@@ -131,10 +131,14 @@ native code that calls the game's bootstrap and per-frame entry points.
 **Learn & Play.** arm64 macOS leaves the low 4 GB unmapped. So reserve one 4 GB window, and address all guest memory
 as `base + (uint32_t)addr`. Everything the guest points at lives inside it. Then:
 
-- Translate the DLLs the game loads (msvcr100, msvcp100, d3dx9_42, D3DCompiler_42, bink2w32), rather than
-  reimplementing them: the game relies on their exact data layouts. Take Microsoft's from the user's own Steam
+- Translate the DLLs the game loads (msvcr100, msvcp100, d3dx9_42, D3DCompiler_42, bink2w32), rather than reimplementing
+  them: the game relies on their exact data layouts. (Once the game plays, the C runtime can be written, one function
+  after another, each held to the translated one's answers, until nothing of the two DLLs is left:
+  [how](windows/DESIGN.md#libraries).) Take Microsoft's from the user's own Steam
   redistributables or from Microsoft's installers, and `bink2w32.dll` from the game folder. Load each at a fixed base,
-  rebase any that collide, and run `DllMain` in dependency order.
+  rebase any that collide, and run `DllMain` in dependency order. The game uses so little of D3DX that its two DLLs can
+  be written instead ([what it uses](windows/DESIGN.md#d3dx)), and FFmpeg's decoder can take the place of `bink2w32.dll`
+  ([the videos](windows/DESIGN.md#video-bink)).
 - Implement the part of Win32 that the game and those DLLs call: kernel32, user32, gdi32, ole32, dinput8, avrt and a
   handful more, on POSIX and Cocoa. Route unknown imports to a by-name dispatcher that logs and fails. Report Windows
   6.x. COM objects are guest vtables of host function cells. The game quits without a DirectInput keyboard, so wire

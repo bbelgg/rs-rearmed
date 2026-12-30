@@ -6,6 +6,7 @@ usage: python3 tools/targets/test_targets.py   (also run by ctest: targets.check
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check  # noqa: E402
+import hot  # noqa: E402
 import mod_use  # noqa: E402
 import targets  # noqa: E402
 
@@ -34,6 +36,7 @@ class Repo(unittest.TestCase):
             self.assertIn("#define RC_WFN_game_frame W_10017a020", h)   # a hook point's translated function
             self.assertFalse(os.path.exists(os.path.join(d, "skip", "win32.skip")))   # Learn & Play's module
             self.assertNotIn(" wrap", open(os.path.join(d, "skip", "mods.skip")).read())
+            self.assertIn("1000fa950 own", open(os.path.join(d, "skip", "json.skip")).read().split("\n"))  # json_object_member
             self.assertNotIn("RC_NFN_", h)                              # gen_image_pe.py's alone
             hooks = open(os.path.join(d, "skip", "hooks.skip")).read().split("\n")
             self.assertIn("10017a020 wrap", hooks)
@@ -259,9 +262,9 @@ class Synthetic(Tree, unittest.TestCase):
         self.assertEqual((lists["overrides/m"], wraps), (["f_one", "f_two"], {"overrides/m": {"f_one"}}))
         skip = targets.gen_skip(targets.Target("win-x86", self.base), lists, wraps)
         self.assertEqual(skip["m"].split("\n")[1:], ["401000 wrap", "401010", ""])
-        # the 64-bit generator reads `ADDR wrap` as a hook point: no skip file of such a module there
+        # the 64-bit generator reads `ADDR wrap` as a hook point: `ADDR own` there
         mac = targets.gen_skip(targets.Target("mac-x64", self.base), lists, wraps)
-        self.assertNotIn("m", mac)
+        self.assertEqual(mac["m"].split("\n")[1:], ["1000 own", "1010", ""])
         self.assertIn("hooks", mac)
         # any other second word, and the mark outside an override list, are mistakes
         self.write("names/overrides/m.list", "f_one wrapped\nf_two\n")
@@ -356,9 +359,36 @@ class Inner(Tree, unittest.TestCase):
                            ("wide 0x1004 6:0123abcd\n", "expected GROUP ADDRESS LEN:CHECK EDIT"),
                            ("wide 0x1004 6:0123abcd +2=zz\n", "=HEX or +OFF=HEX"),
                            ("wide 0x1004 69c0cc010000 +2=64\n", "expected LEN:CHECK"),
-                           ("wide 0x1004 6:0123abcd +2=6402\nwide 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004")):
+                           ("wide 0x1004 6:0123abcd +2=6402\nwide 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004"),
+                           ("wide_64 0x1004 6:0123abcd +2=6402\nother_128 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004")):
             self.write("mac-x64/edits.map", text)
             self.assertIn(want, "\n".join(self.errs()))
+        # the same edit for other numbers, of which one is switched on, may be at one address
+        self.write("mac-x64/edits.map", "wide_128 0x1004 6:0123abcd +2=6402\nwide_64 0x1004 6:0123abcd +2=6403\n")
+        self.assertNotIn("overlaps", "\n".join(self.errs()))
+        # and the translated game has each of them, with a switch each
+        lists = {"edits": ["wide_128", "wide_64", "wide_32"], "mids": ["pick"]}
+
+        def edits():
+            return targets.inner_points(targets.Target("mac-x64", self.base), lists)[0]
+        (g, n, check, patches, _, others), = edits().values()
+        self.assertEqual((g, n, check, patches), (0, 6, "0123abcd", [(2, b"\x64\x02")]))
+        self.assertEqual([o[:2] for o in others], [(1, [(2, b"\x64\x03")])])
+        text = targets.gen_runtime_c(targets.Target("mac-x64", self.base), lists)
+        self.assertIn('{"wide_128", 1, 0},\n  {"wide_64", 1, 0},\n  {"wide_32", 0, "no edits on this target"},', text)
+        # an address that one number alone has an edit at, and a target that has the last number alone
+        self.write("mac-x64/edits.map", "wide_128 0x1004 6:0123abcd +2=6402\nwide_64 0x1004 6:0123abcd +2=6403\n"
+                                        "wide_64 0x1010 2:00000000 =9090\n")
+        self.assertEqual([(a, e[0], len(e)) for a, e in edits().items()], [(0x1004, 0, 6), (0x1010, 1, 5)])
+        self.write("mac-x64/edits.map", "wide_128 unsupported not here\nwide_64 0x1004 6:0123abcd +2=6403\n")
+        self.assertEqual([e[0] for e in edits().values()], [1])
+        # each number's edit is of the same instructions
+        for text, want in (("wide_64 0x1004 7:0123abcd +2=6403\n", "another range or check"),
+                           ("wide_64 0x1004 6:0123abce +2=6403\n", "another range or check"),
+                           ("wide_64 0x1006 2:00000000 =9090\n", "overlaps the edit at 0x1004")):
+            self.write("mac-x64/edits.map", "wide_128 0x1004 6:0123abcd +2=6402\n" + text)
+            with self.assertRaisesRegex(targets.TargetError, want):
+                edits()
         self.write("mac-x64/edits.map", "wide 0x1004 6:0123abcd +2=6402\n")
         for text, want in (("pick 0x1008 (int n@st0)\n", "x87 values are a 32-bit guest's"),
                            ("pick 0x1008 (float x@rax)\n", "a float in a float register"),
@@ -540,6 +570,41 @@ class InnerRules(unittest.TestCase):
                     self.fail("%s: %s" % (tid, ln.strip()))
 
 
+class Likely(unittest.TestCase):
+    """win-x86/likely.map (gen_image_pe.py: likely_calls), and what makes it of recordings (build/likely.py)."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(targets.ROOT, "tools", "ws7", "recomp", "build"))
+        import likely
+        self.tool = likely
+
+    def test_committed_map(self):
+        with open(os.path.join(HERE, "win-x86", "likely.map")) as f:
+            rows = [ln.split() for ln in f if not ln.startswith("#")]
+        self.assertGreater(len(rows), 100)
+        for w in rows:
+            self.assertGreater(len(w), 1, w)
+            for a in w[:-1] + [w[-1]] * (w[-1] != "..."):
+                self.assertRegex(a, r"^0x[0-9a-f]{6,7}$")
+            self.assertEqual(len(set(w[1:])), len(w) - 1, w)
+        at = [int(w[0], 16) for w in rows]
+        self.assertEqual(at, sorted(set(at)))
+
+    def test_recordings_weigh_the_same(self):
+        d = tempfile.mkdtemp()
+        try:
+            for name, text in (("a", "10 a0 900\n10 b0 90\n10 c0 9\n20 a0 1\n"), ("b", "10 b0 9\n30 c0 1\n")):
+                with open(os.path.join(d, name), "w") as f:
+                    f.write(text)
+            rows, covered = self.tool.likely([self.tool.read(os.path.join(d, n)) for n in "ab"], 0.01, 0.1, 3)
+            self.assertEqual(rows, [(0x10, [0xb0, 0xa0], False), (0x30, [0xc0], False)])
+            self.assertEqual([round(x, 2) for x in covered], [0.99, 1.0])
+            rows, covered = self.tool.likely([self.tool.read(os.path.join(d, "a"))], 0.01, 0.1, 3)
+            self.assertEqual(rows, [(0x10, [0xa0], True)])      # b0 and c0: a tenth of its calls, each less than that
+        finally:
+            shutil.rmtree(d)
+
+
 class Sources(unittest.TestCase):
     def test_scanner_finds_uses(self):
         syms, offs, hooks = check.source_uses()
@@ -636,6 +701,57 @@ class BadNumbers(Tree, unittest.TestCase):
         self.write("win-x86/offsets.map", "fld 0x10 0x14  a comment that lost its mark\n")
         self.assertIn("win-x86/offsets.map:1: fld: expected NAME OFFSET", "\n".join(self.errs()))
 
+    def test_what_is_left_out(self):
+        """drops.map: a module's dead code goes to its skip file, a group without a list has one of its own."""
+        self.write("win-x86/symbols.map", "f_one 0x401000 cdecl -\nf_two 0x401010 cdecl -\n"
+                                          "frame 0x401020 thiscall -\nglob 0x500000 data int\n")
+        self.write("win-x86/drops.map", "# dead code\nm 0x402000\nonline_code 0x403000 0x403010  # two\n"
+                                        "online_code empty 0x404000\nonline_code 0x403020 0x403030 0x403040 0x403050\n")
+        self.assertEqual(self.errs(), [])
+        t = targets.Target("win-x86", self.base)
+        self.assertEqual(t.drops[:4], [("m", 0x402000, "drop"), ("online_code", 0x403000, "drop"),
+                                       ("online_code", 0x403010, "drop"), ("online_code", 0x404000, "empty")])
+        skip = targets.gen_skip(t, targets.name_lists(self.base))
+        self.assertEqual(skip["m"].split("\n")[1:], ["401000", "401010", "402000 drop", ""])
+        self.assertEqual(skip["online_code"].split("\n")[1:],
+                         ["403000 drop", "403010 drop", "404000 empty", "403020 drop", "403030 drop", "403040 drop",
+                          "403050 drop", ""])
+        self.assertNotIn("online_code", targets.gen_skip(targets.Target("mac-x64", self.base), targets.name_lists(self.base)))
+        for text, want in (("online_code\n", "expected MODULE [empty] ADDRESS"), ("online_code empty\n", "expected MODULE"),
+                           ("online_code 0x40300g\n", "'0x40300g' is not an address"),
+                           ("online_code 0x403000\nm 0x403000\n", "0x403000 is in the table already (win-x86/drops.map:1)"),
+                           # what has a name: overridden or hooked in any group, or just named in one nothing replaces
+                           ("m 0x401020\n", "drops.map leaves out frame (m 0x401020)"),
+                           ("online_code 0x401010\n", "drops.map leaves out f_two (online_code 0x401010)"),
+                           ("online_code empty 0x500000\n", "drops.map leaves out glob")):
+            self.write("win-x86/drops.map", text)
+            self.assertIn(want, "\n".join(self.errs()))
+        # one its list marks `wrap` loses its original, under any name of its address; a hook point can't
+        listed = open(os.path.join(self.base, "names", "overrides", "m.list")).read()
+        self.write("win-x86/drops.map", "online_code 0x401010\n")
+        self.write("names/overrides/m.list", "f_one\nf_two wrap\n")
+        self.assertEqual(self.errs(), [])
+        wraps = {}
+        lists = targets.name_lists(self.base, wraps)
+        t = targets.Target("win-x86", self.base)
+        t.info["abi"] = "win32"     # (the one that has marked names in a skip file)
+        skip = targets.gen_skip(t, lists, wraps)
+        self.assertEqual((skip["m"].split("\n")[1:], skip["online_code"].split("\n")[1:]),
+                         (["401000", "401010 wrap", ""], ["401010 drop", ""]))
+        self.write("win-x86/drops.map", "online_code empty 0x401010\n")
+        self.assertIn("drops.map leaves out f_two", "\n".join(self.errs()))
+        self.write("names/overrides/m.list", listed)
+        self.write("win-x86/drops.map", "m 0x500000\n")   # a module's own dead code can have a name (the tests' use)
+        self.assertEqual(self.errs(), [])
+
+    def test_words_that_are_no_addresses(self):
+        """false_relocs.map: several a line, and nothing where a target has none."""
+        self.assertEqual(targets.Target("win-x86", self.base).false_relocs, [])
+        self.write("win-x86/false_relocs.map", "# words of its data\n0x500010 0x500014\n0x500020  # one more\n")
+        self.assertEqual(targets.Target("win-x86", self.base).false_relocs, [0x500010, 0x500014, 0x500020])
+        self.write("win-x86/false_relocs.map", "0x500010 five\n")
+        self.assertIn("win-x86/false_relocs.map:1: 'five' is not an address", "\n".join(self.errs()))
+
     def test_a_skip_file_no_longer_made_goes(self):
         self.write("win-x86/symbols.map", "f_one 0x401000 cdecl -\nf_two 0x401010 cdecl -\n"
                                           "frame 0x401020 thiscall -\nglob 0x500000 data int\n")
@@ -646,6 +762,59 @@ class BadNumbers(Tree, unittest.TestCase):
         targets.gen("win-x86", out, self.base)
         self.assertFalse(os.path.exists(os.path.join(out, "skip", "m.skip")))
         self.assertTrue(os.path.isfile(os.path.join(out, "skip", "hooks.skip")))
+
+
+class Hot(unittest.TestCase):
+    """hot.map, the functions that take the time while a game runs."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.path = os.path.join(self.d, "hot.map")
+
+    def read(self, text):
+        with open(self.path, "w") as f:
+            f.write(text)
+        return hot.read(self.path)
+
+    def test_written_and_read(self):
+        a, b = {0x1559d10, 0x1559e20, 0x155a000, 0xf81070} | set(range(0x1001000, 0x1001000 + 16 * 100, 16)), {0x10001234}
+        got = self.read(hot.text([("game", "a" * 64, a), ("msvcr100", "b" * 64, b), ("none", "c" * 64, set())]))
+        self.assertEqual(got, {"a" * 64: a, "b" * 64: b, "c" * 64: set()})
+        self.assertLess(max(len(line) for line in open(self.path)), 122)
+        self.assertEqual(hot.names(self.path), [("game", "a" * 64), ("msvcr100", "b" * 64), ("none", "c" * 64)])
+
+    def test_what_is_no_list(self):
+        for text in ("1559 d10\n", "image game abc\n", "image game %s\n1559 d1\n" % ("a" * 64),
+                     "image game %s\n1559\n" % ("a" * 64), "image a %s\nimage b %s\n" % ("a" * 64, "a" * 64)):
+            with self.assertRaises(ValueError):
+                self.read(text)
+
+    def test_perfs_samples(self):
+        log = os.path.join(self.d, "samples")
+        with open(log, "w") as f:
+            f.write("    55d1a0 F_f81070\n  ffffffffb2988cba [unknown]\n 55d1b0 W_f810d0 (/x/rs2014_lp)\n"
+                    " 7f00 mem_copy\n 55d1a4 F_f81070\n 55e000 F_10001000\n 55e004 msvcr100_I_78aa1000\n")
+        self.assertEqual(hot.sampled([log]), {0xf81070, 0xf810d0, 0x10001000})
+
+    def test_an_images_addresses(self):
+        pe = bytearray(0x200)
+        struct.pack_into("<I", pe, 0x3c, 0x80)
+        struct.pack_into("<I", pe, 0x80 + 24 + 28, 0x78aa0000)
+        struct.pack_into("<I", pe, 0x80 + 24 + 56, 0xbf000)
+        self.assertEqual(hot.span(pe), (0x78aa0000, 0x78b5f000))
+
+    def test_the_committed_list_is_of_the_target(self):
+        t = targets.Target("win-x86")
+        path = os.path.join(t.dir, "hot.map")
+        lists, of = hot.read(path), dict(hot.names(path))
+        self.assertEqual(of["game"], t.info["image_sha256"])
+        for n in ("msvcr100", "msvcp100", "d3dx9_42"):
+            self.assertEqual(of[n], t.info[n + "_sha256"])
+        self.assertEqual(of["d3dcompiler_42"], t.info["d3dcompiler_42_rebased_sha256"])
+        lo, hi = t.info["text"]
+        self.assertGreater(len(lists[of["game"]]), 3000)
+        self.assertFalse([hex(a) for a in lists[of["game"]] if not lo <= a < hi and a < 0x1c37000])
 
 
 class TargetSources(Tree, unittest.TestCase):

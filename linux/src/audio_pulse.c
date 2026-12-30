@@ -420,7 +420,8 @@ static int realtime(void) { return rsl_audio_realtime(); }
 static const dw_audio_backend k_backend = {"PulseAudio", start,     stop,    inputs,   capture_start, capture_stop,
                                            level_get,    level_set, changes, realtime, 1,  // render when asked
                                            1,  // the inputs handed over as the output asks
-                                           capture_ended};
+                                           capture_ended,
+                                           NULL};  // (its delay is the stream's steps, whatever the game's buffer: start)
 
 __attribute__((visibility("default"))) int rs_audio_module_running(void) { return connected(); }
 __attribute__((visibility("default"))) const dw_audio_backend *rs_audio_module_backend(void) { return &k_backend; }

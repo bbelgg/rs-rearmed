@@ -10,6 +10,15 @@ path_table_lock          # recursive mutex of the interned path table
 path_table               # the interned path table
 path_intern              # interned refcounted path object (+1 reference); len -1 = strlen
 path_release             # drops a path object reference
+path_fold                # (a path): in small letters, in place (Learn & Play's: its backslashes turned, and small letters if asked)
+path_table_make          # makes the interned path table and its lock, once, as the engine starts (linux/test/crypto_test.c)
+archive_vtable           # data: a mounted archive's vtable
+files_next_part          # (the rest of a path, a path object): the next folder's name out of the path
+files_child              # (a folder of the tree of file systems, a path object): the folder of that name in it, 0: none
+files_sort               # (first, last, depth, before): the first half of std::sort over a list of file systems
+files_before             # (one, another): has the first one the higher priority
+files_make               # the whole file system's constructor (linux/test/crypto_test.c)
+files_mount              # its vtable's: a file system mounted at a folder (linux/test/crypto_test.c)
 dlc_update_head          # first call of the DLC coordinator's update
 dlc_install_step         # mounts one pending archive, or clears the installing flag
 dlc_enum_check           # DLC coordinator check (clears the pending flags when true)
@@ -78,6 +87,9 @@ engine_file_access       # (path, mode): whether the engine finds a file to read
 ak_platform_settings   # Wwise's AkPlatformInitSettings copy
 ak_init                # AK::SoundEngine::Init
 ak_sink_ring_alloc     # CoreAudio sink: allocates the ring
+ak_conv_fft            # the convolution plugin's: real samples to a spectrum
+ak_conv_ifft           # and back
+ak_conv_multiply       # one spectrum by another, added to a sum
 si_open                # SoundInput slot open
 si_io                  # SoundInput I/O: one buffer of an input
 audio_mono_to_stereo   # [Audio] MonoToStereoChannel as the game read it: 1 = a two-channel input's second channel
@@ -607,6 +619,7 @@ guitar_camera             # (guitar, camera, &name): the guitar gets a camera fo
 guitar_camera_drop        # (guitar, &name): takes that camera from the guitar; the one below it, if it was the last, is given again
 scene_view_ctor           # a view's constructor
 scene_things_find         # (holder's scene_things, &entity id) -> the entry of an entity, or the things themselves
+scene_thing_held          # (where to put it, holder, &entity id): an entity's drawn thing, with one more that has it
 scene_view_base           # the constructor of what a view is made from
 scene_view_table          # a view's vtable
 scene_view_list_table     # that of its list
@@ -638,7 +651,7 @@ profile_set_float         # (int player, const char *key, float value): sets a n
 two_cables_dialog_ret    # return address of too_many_inputs's call before the dialog "TooManyGuitarInputs" of the two cables' screen
 two_cables_notice_ret    # return address of too_many_inputs's call before that screen's notice 34872 ("Two Rocksmith Real Tone Cables have been detected")
 # --- A third and a fourth player in a song: end
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): begin
 json_answer_none          # what a value's vtable has in the slot of a kind it is not: 0
 json_answer_self          # and in the slot of the kind it is: the value itself
 json_object_list          # (object, list): its values, what a reference is for in its place, each counted
@@ -648,19 +661,369 @@ json_array_vtable
 json_string_vtable
 json_bool_vtable
 json_null_vtable
+json_reference_vtable     # a reference's, which stands for another value
 manifest_songs            # (manifests, &out, bool headers): the songs of the manifests, their "Headers" (or "Entries"), counted
 manifest_document         # (&out, manifests): the manifests' document, counted
 text_custom_tuning        # "$[36576]CUSTOM TUNING"
 json_keys                 # data: the table of the interned keys and texts
 json_key_lock             # data: the place of its lock, a critical section with cs_lock_owner and cs_lock_depth
 json_keys_shared          # data: a byte, set once the counts and the table are more threads' than one
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+json_key_release          # (key): a reference less, its new count; the last takes the key out of the table
+json_parse                # (&out, 0, const char **text): a value of its text (linux/test/json_test.c)
+json_tables_make          # (): the tables of interned keys and numbers, at the start (the same)
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
+object_update             # (object, process): the same of an object that is no node and no mesh
+mesh_update               # (mesh, process): and of a mesh
+mesh_sphere               # (mesh): its sphere in the world
+mesh_modifiers_end        # (mesh): what its modifiers (skinning and the like) still have to finish
+mesh_modifiers_begin      # (process, mesh): what they begin
+near_zero                 # data: below it a distance is none
+sphere_outside            # (object, gatherer): its sphere is out of the picture
+class_drawn               # data: the engine's record of the class of all that is drawn
+class_on_screen           # data: of what lies flat on the screen
+class_node                # data: of the nodes
+class_faces_you           # data: of the nodes that turn to the camera
+mesh_tasks_go             # (tasks, step, which): what the modifiers have handed in for a step is begun
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+steam_connection          # data: the connection with Steam
+steam_request_known       # (connection, number): there is such a request
+steam_request_answer      # (connection, number, string): its answer
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
+dsp_third                 # data: the power a spectrum is raised to
+la_vpowf                  # __la_symbol_ptr slot of _vpowf
+dsp_forward               # (spectra, sound, its imaginary part or 0, re, im): a block's transform, by the host's library
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+mounts_list_grow          # (list, where, {mount, path}): the pair put in, in a larger block
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
+# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): begin
+sound_filter              # (samples, in, out, filter): a sound through a filter's sections
+sound_expander            # (this, buffer, {threshold, ratio, two times}): an expander over all channels
+sound_power_made          # whether the next is there
+sound_power_scale         # what the quick power of ten multiplies by
+la_expf                   # the Mac's import of expf (overrides/src/effects_glue.c)
+# --- The sound engine's effects, natively (win-x86/shims/win32_effects.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
 efd_pool_refill           # (pool, thread's list): eight blocks more in the list
 efd_heap                  # data: the allocator's place
 efd_heap_set              # data: a byte, set once that is the game's own (before, one made by the first call)
+efd_heap_vtable           # data: its class's functions
+efd_heap_make             # (): a new allocator (linux/test/alloc_test.c)
+efd_heap_gone             # data: a byte, set once the allocator is gone, as the program ends
 efd_pool_lists_on         # data: a byte, set once threads have lists of blocks of their own
 efd_pool_tls_index        # data: the TLS index of a thread's lists
+mutex_lock_at             # data: the word the game calls pthread_mutex_lock by
+mutex_unlock_at           # data: the same of pthread_mutex_unlock
+highway_mesh_ref          # (table, mesh, ...): a mesh's place in the highway's table, with keyed_ref's look-up in line
+keyed_owner               # data: whose tree of references by key highway_mesh_ref looks in
+named_let_go              # (names): an engine's map of names lets go of what nobody else holds, a walk of named_next's
+named_lock                # data: that map's lock
+beam_numbers              # data: the numbers beam_step goes by, floats
+thread_self_at            # data: the word the game calls pthread_self by
 string_assign             # (string, const char *begin, const char *end): the game's small string is that text
 string_append             # (string, const char *begin, const char *end): and has it added
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
+# the 7-Zip reader around sz_folder_decode (hooks.list): the tests' (linux/test/crypto_test.c, win-x86/test/natives_compare.c)
+sz_crc_table
+sz_open
+sz_extract
+sz_free
+# --- Wwise's Vorbis decoder, natively, one for both games (shims/game/include/rs_vorbis.h): begin
+ak_free                   # (int pool, void *): gives a block back to one of Wwise's pools
+ak_lengine_pool           # data: the number of the sound engine's own pool
+vorbis_sincos0            # data: the transform's table, the sine and cosine of i/1024 of a quarter turn
+vorbis_sincos1            # data: of the places halfway between those
+vorbis_windows            # data: the rising half of each block size's window, 128 to 2,048 numbers, one after another
+vorbis_floor_steps        # data: the floor curve's 256 steps
+# --- Wwise's Vorbis decoder, natively: end
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
+layout_stride_of          # (layout): the bytes from one element of a stream to the next
+shader_states_set         # (shader, call): a mesh's properties and the shader's render states set
+shader_pass_first         # (shader): at its first pass
+shader_pass_next          # (shader): at its next pass
+shader_textures_set       # (shader, call): the pass's textures set
+shader_programs_set       # (shader, call): the pass's programs and all their constants set
+mesh_streams_after        # (shader, call): no stream is an instance's any more
+shader_states_back        # (shader, call): the shader's render states as they were
+shader_does_nothing       # (shader, call): nothing
+pass_states_back          # (pass, number): the pass's render states as they were
+lights_set                # (how it is textured, keeper, effects, colours): the lights of a mesh set
+fog_states_set            # (states, fog): the fog's render states set
+mesh_modifiers_ready      # (mesh, which data and for what): whatever changes the mesh has done so
+mesh_shader_of            # (mesh, renderer, streams): the shader of a mesh that has none yet, and its streams for it
+engine_says               # (format, ...): an error for the engine's log
+said_no_streams           # data: what it says of a mesh without streams
+renderer                  # data: the engine's renderer
+texture_ready             # (keeper, texture, made now, sizes, odd): Direct3D's texture for the engine's
+stage_texture_odd         # (stage): the states for a texture whose size is no power of two
+stream_buffer_made        # (stream): Direct3D's buffer for a stream that has none, or a place in one it shares
+stage_transform_set       # (stage): how its coordinates are changed on the way
+fixed_stages              # data: how many fixed stages Direct3D has
+samplers                  # data: how many samplers
+sampler_states            # data: Direct3D's numbers of a sampler's states, in the order of the stages' maps
+constant_types            # data: the type of a constant by the number in its flags
+constant_row              # data: where a value is laid out as a row
+constant_ints             # data: where a bool, and after it an integer, is laid out
+constant_matrix           # data: where a matrix is laid out
+values_when               # data: when each of the three lists of constants is set
+shared_name               # data: the name of the further value a mesh keeps what its constants found in
+object_kinds              # data: the kind of light a constant is about
+object_of                 # (effects, kind, number): a light of a mesh
+extra_floats_table        # data: the table of a further value that is many floats
+extra_colour_table        # data: the table of a further value that is a colour
+vertex_constant_set       # (program, entry, value, rows): a vertex shader's constant into the store
+pixel_constant_set        # (program, entry, value, rows): a pixel shader's constant into the store
+vertex_shader_handle_of   # (shader): Direct3D's vertex shader
+pixel_shader_handle_of    # (shader): Direct3D's pixel shader
+d3dx_multiply             # data: the import of D3DXMatrixMultiply
+d3dx_inverse              # data: the import of D3DXMatrixInverse
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
+draw_stage_texture           # a stage's texture by its kind, and its sampler states
+draw_stage_texture_alone     # the same without the states
+draw_texture_ready           # its data in GL, made the first time
+draw_texture_name_make       # a texture's name in GL, made
+draw_sampler_state_put       # into a stage's list of sampler states
+draw_buffer_send             # a vertex buffer's changes to GL
+draw_constant_kind1          # a constant of kind 1 << 28; 0, or what went wrong, as from the next three
+draw_constant_kind3          # of kind 3, by its name from the mesh
+draw_constant_kind4          # of kind 4
+draw_constant_kind5          # of kind 5
+draw_effect_find             # a light or another effect on a mesh
+draw_effect_value            # a constant's value from it
+draw_constants_array_set     # an array of constants set
+draw_says_wrong              # to the engine's log
+draw_says                    # to the engine's log
+draw_constant_groups         # the bit of each group of constants (0x10111cba4)
+draw_values_defined          # what knows the constants of kind 2: an array of objects at +8 (0x10111ccbf)
+draw_effect_kinds            # a constant's kind of effect to the engine's (0x10111cd57)
+draw_effect_values           # of each value of an effect: -, its kind for draw_constant_set, there is one (0x10111cdb6)
+draw_effect_scratch          # where a value is made (0x10111cdde)
+draw_effect_missing_said     # an effect that isn't there is said (0x10111cf19)
+draw_said_kind               # 0x10111ceac
+draw_said_not_set            # 0x10111cecc
+draw_said_unknown            # 0x10111cef0
+draw_said_no_effect          # 0x10111cf3a
+draw_said_failed             # 0x10111cf60
+draw_mesh_wait               # until the work on a mesh for a moment of the frame is done; when: {-, u16 begun by, u16 done by}
+draw_mesh_streams_make       # a mesh's streams for its shader, counted
+draw_mesh_vertices           # its first stream of vertices, 0: none
+draw_mesh_copies_parts       # how many parts a mesh drawn many times at once has
+draw_mesh_copies             # how many times it is drawn
+draw_drawing                 # what the meshes are drawn by (0x10111a283)
+draw_index_buffer_bound      # GL's index buffer (0x10111a505)
+draw_primitives              # a mesh's kind of primitive to GL's (0x10111a49d)
+draw_renderer                # the engine's renderer (0x1010fe8a0)
+draw_samplers                # the sampler states on their way: each now, and before (0x1011106d0)
+draw_sizes_checked           # 0: a texture of any size may be repeated (0x10112db3b)
+draw_buffer_bound            # GL's vertex buffer (0x10111b4d7)
+draw_stencil_there           # the target has a depth and stencil buffer (0x10110eece, 0x10110edfe)
+draw_blend_forced            # on, from, to, equation: in the place of every mesh's (0x10110ec80)
+draw_blend_equation          # the equation otherwise (0x10110ec90)
+draw_kept_alpha_func         # function, reference; what it was 16 bytes on, as in each of these (0x10110ebc4)
+draw_kept_alpha_test         # 0x10110ec04
+draw_kept_blend              # 0x10110ec34
+draw_kept_blend_func         # 0x10110ec66
+draw_kept_cull               # 0x10110ed94
+draw_kept_depth_func         # 0x10110edc4
+draw_kept_depth_mask         # 0x10110ede4
+draw_kept_depth_test         # 0x10110ee14
+draw_kept_dither             # kept alone, GL isn't told (0x10110ee44)
+draw_kept_front_face         # 0x10110ee64
+draw_kept_polygon_mode       # 0x10110ee86
+draw_kept_stencil_func       # function, reference, mask (0x10110eefa)
+draw_kept_stencil_test       # 0x10110eeb4
+draw_kept_stencil_op         # 0x10110ef34
+draw_blend_factors           # a property's number to GL's (0x1010fdfcc)
+draw_alpha_functions         # 0x1010fe001
+draw_stencil_functions       # 0x10112991d
+draw_stencil_actions         # 0x10112993d
+draw_wraps_across            # a map's clamp mode to GL's (0x10112d9b1)
+draw_wraps_down              # 0x10112d9d9
+draw_filters_small           # a map's filter to GL's, without mipmaps and with (0x10112da41)
+draw_filters_large           # 0x10112da6c
+gl_active_texture_at                 # glActiveTexture, by the place its address is at
+gl_alpha_func_at                     # glAlphaFunc, by the place its address is at
+gl_bind_buffer_at                    # glBindBuffer, by the place its address is at
+gl_blend_equation_at                 # glBlendEquation, by the place its address is at
+gl_blend_func_at                     # glBlendFunc, by the place its address is at
+gl_draw_arrays_at                    # glDrawArrays, by the place its address is at
+gl_draw_arrays_instanced_arb_at      # glDrawArraysInstancedARB, by the place its address is at
+gl_draw_elements_at                  # glDrawElements, by the place its address is at
+gl_draw_elements_instanced_arb_at    # glDrawElementsInstancedARB, by the place its address is at
+gl_depth_func_at                     # glDepthFunc, by the place its address is at
+gl_depth_mask_at                     # glDepthMask, by the place its address is at
+gl_disable_at                        # glDisable, by the place its address is at
+gl_enable_at                         # glEnable, by the place its address is at
+gl_front_face_at                     # glFrontFace, by the place its address is at
+gl_polygon_mode_at                   # glPolygonMode, by the place its address is at
+gl_stencil_func_separate_at          # glStencilFuncSeparate, by the place its address is at
+gl_stencil_op_at                     # glStencilOp, by the place its address is at
+gl_tex_parameterf_at                 # glTexParameterf, by the place its address is at
+gl_tex_parameteri_at                 # glTexParameteri, by the place its address is at
+gl_vertex_attrib_divisor_arb_at      # glVertexAttribDivisorARB, by the place its address is at
+cg_gl_enable_client_state_at         # cgGLEnableClientState, by the place its address is at
+cg_gl_enable_texture_parameter_at    # cgGLEnableTextureParameter, by the place its address is at
+cg_gl_set_matrix_parameterfr_at      # cgGLSetMatrixParameterfr, by the place its address is at
+cg_gl_set_parameter4fv_at            # cgGLSetParameter4fv, by the place its address is at
+cg_gl_set_parameter_pointer_at       # cgGLSetParameterPointer, by the place its address is at
+cg_gl_set_texture_parameter_at       # cgGLSetTextureParameter, by the place its address is at
+cg_gl_setup_sampler_at               # cgGLSetupSampler, by the place its address is at
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): begin
+sound_limiter             # (this, buffer): the peak limiter, one gain for all channels
+sound_limiter_each        # (this, buffer): the peak limiter, a gain for each channel
+sound_delay_swept         # (this, sound, samples, sweep, line): a sound with itself of a moment before, read between two samples
+sound_shaper              # (state, in, out, samples): a gain by how loud the sound is, from a table, and a filter
+# --- The sound engine's sample-by-sample work, natively (win-x86/shims/win32_sound.c; Learn & Play's alone): end
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): begin
+roomverb_fdn              # (this, in, out, samples): RoomVerb's feedback network of four lines
+roomverb_early_reflections  # (this, in, left, right, samples): what RoomVerb throws back first
+roomverb_allpass          # (this, samples, how many): RoomVerb's all-pass
+delay_swap                # (this, samples, how many): what comes in changes places with what is in a delay line
+delay_network_wide        # (this, buffer): MatrixReverb's network of sixteen lines
+biquad_block              # (this, samples, how many, 0): a filter of two poles, four samples at a time
+biquad_scalar             # (this, samples, how many, 0): the same, one by one
+mix_ramp                  # (this, from, to, loudness, step): a channel mixed into another
+fft_complex_mac           # (this, sum, one, other, how many): a spectrum times another, onto a third
+# --- The sound engine's reverbs, natively (win-x86/shims/win32_reverb.c; Learn & Play's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+detection_angle           # (y, x): the angle of a point
+detection_between         # (four places, how far): the value of a curve through them between the first two
+detection_strength        # (this, half tone, row of the second spectrum): how strong it is
+detection_block           # (this, sound, answer): what a block's sound and spectra say, before the notes are looked for
+detection_sorted          # (first@edi, end): floats in order
+detection_larger          # (a, b): whether a is over b
+sound_ring_read           # (ring, samples, how many): out of the ring that carries the guitar's sound to the detection
+sound_ring_write          # (ring, samples, how many): into it
+detection_peak            # (this, lowest half tone, out, highest): the highest peak of a stretch of the second spectrum
+detection_pitch           # (this, nothing, half tone): its own pitch in hertz, how strong it is, and -1
+detection_marked          # (this, answer): how many of the last second's blocks have a mark, and since when
+detection_notes_left      # (this, answer): what is left of each of 128 notes
+shared_text_find          # (table, text, length): the engine's own of a text, or none
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+mesh_stream_find          # (mesh, where a name is, its number, stream, element): which of the mesh's streams has it
+highway_gather            # (highway): what of its scene is in the picture
+camera_planes             # (where a camera stands, planes, view): the planes that bound its picture
+highway_sort              # (highway, meshes, first, last): its meshes from far to near
+timed_run                 # (timed, time, what fades it, which list): what is on at this time runs
+timed_whole               # data: nothing fades, and the first list is taken
+timed_fade                # data: how long fading takes
+two_refs_set              # (to, from): two counted references copied
+keyed_ref                 # (key, owner): the first of the two references its tree has for the key, or 0
+line_drawn                # (a line through heights): its mesh's vertices
+mesh_stream_open          # (mesh, a name, what kind, how, what it is opened as): opens a mesh's stream
+name_position             # the engine's name of the stream with the vertices' places
+name_index                # the engine's name of the stream with a mesh's indices
+named_next                # (a map from names to counted references, where a walk over it is): one step, and what is there
+beam_step                 # (a beam of light on the stage, the time, the music): its light, its colour and the numbers of its shader
+beam_turn                 # a whole turn, and the quarter that a beam's curve begins at
+beam_turn_from
+beams_white               # a byte: all beams of light are white
+beams_mixed               # a byte: the beams have the three numbers of beams_mix in place of the music's
+beams_mix
+highway_sphere_out        # (highway, object): its sphere is out of the highway's picture
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_property_find      # (class, hash of a name): what the property of that name is, or 0
+entity_property_of_type   # the same in an entity's class, if it has that type: 0, or what is wrong
+entity_property_value     # (entity, what a property is): the entity's own value, made if there is none
+entity_property_current   # (entity, what a property is): the value to read
+entity_property_put       # a property set, and nobody told: 0, or what is wrong
+entity_property_set       # a property set, and the entity told
+entity_property_set_two   # the same with two words to set
+entity_property_get       # a property read: 0, or what is wrong
+numbered_place            # (map, &number): where the number's value is, made if there is none
+by_object_place           # (a tree by objects, where an object is): its entry, or the one after it
+named_find                # (map, name): the entry of a name, or the map itself
+numbered_kept             # (object, number): what it keeps under that number, or 0
+events_hand_out           # (events, event, &id, which of two trees): an event handed to all who asked
+box_with_point            # (particles, point): their box grown to hold the point
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+state_defaults            # (state): made, with the engine's default properties
+list_put                  # (list, &what): put at the list's end
+state_vtable              # data: the class of what holds an object's fifteen properties
+refobject_vtable          # data: the class of what is counted
+refobjects                # data: how many counted objects there are
+mesh_primitive_count      # (mesh, part): how many triangles, lines or points
+mesh_primitives_in        # (mesh, how many points): the same, once those are counted
+mesh_hand_over            # (mesh, renderer): the mesh to the renderer, with its material
+scene_list_grow           # (list, where, &what): put in, in a larger block
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+mesh_textures_find        # (shader, call): a mesh's textures into the stages of its shader
+mesh_textures_find_plain  # the same of the other kind of shader that does it: the textures alone
+mesh_drawn                # (renderer, mesh): one mesh, drawn now
+batch_of_one              # data: the batch a single mesh is put into
+mesh_place_set            # (shader, call): a mesh's place, at the first pass
+renderer_place_set        # (place, renderer, to_direct3d): the matrix a mesh is drawn with
+scale_least               # data: a scale below this one changes the normals
+scale_most                # data: and one above this
+fog_depth_given           # data: every mesh's fog is the one below
+fog_given_depth           # data: its depth
+fog_given_colour          # data: its colour
+fog_range_given           # data: the fog goes by the two below, not by the camera
+fog_given_near            # data: where it begins
+fog_given_far             # data: where it ends
+shadow_map_of             # (shadows, mesh, which): the use of the one map a light has
+texture_clamps            # data: Direct3D's two numbers for each way a texture goes on past its sides
+texture_filters           # data: Direct3D's three numbers for each way it is made larger and smaller
+texture_renderer          # data: the renderer, as the stages have it
+shadow_makers             # data: the makers of shadows
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
+sprite_corners            # (sprite, corners, strengths, ones, size, two tables, a turn): a sprite's four corners
+particles_step            # (list, first, how many): each particle's colour, size, turn, picture, age
+particle_moved            # (particle, time): it goes on, by what pulls at it
+particle_shaped           # (particle, emitter, time): it goes on as its kind's shape has it
+particle_chance           # data: the particles' generator of chance numbers
+particle_line             # data: what a particle's memory is aligned to
+whole_by_sse              # data: whether the compiler's help makes a number whole with SSE2
+emitter_step              # (emitter, time): how many particles it gives off now, and what its particles' step needs
+emitter_shaped            # (emitter, time): it goes along its path
+emitter_faded             # (emitter): how much of it is left at this distance
+emitter_fades_from        # data: how much of an emitter is faded at no distance
+emitter_fades_to          # data: how much at the most
+emitter_fades_with        # data: how much more for the distance's square
+emitter_fades_by          # data: how fast it goes there
+particles_weight          # data: three floats, what pulls all particles down
+emitters_fade             # data: whether emitters fade with the distance
+sprites_job               # (job): the corners of a list of sprites, into the vertex buffer's streams
+emitters_step             # (list, time): the step of each emitter of an effect
+emitter_begun             # (emitter): it begins, or begins again
+bytes_compared            # (bytes, others, how many): -1, 0 or 1
+steps_taken               # (group): each of its steps in turn; 1 while one goes on, else 2
+particles_drawn           # (emitter, drawer, three streams): the corners of an emitter's particles, into the vertex buffer
+sprites_step              # (0x800 sprites, how much time has gone by): each to the picture it is at now
+sprites_moved_step        # (0x800 records of what moves a sprite, how much time has gone by): the same for the animation it goes over to
+effect_tracks             # (effect, how much time has gone by): plays the tracks of its emitters, of the effects in it, and its own
+emitter_track             # (an emitter's track, how much time has gone by)
+effect_track              # (an effect's track, how much time has gone by)
+drawer_grows              # (drawer, a point): its box takes the point in
+drawer_turns              # (drawer, three axes): they are its own now
+root_table                # data: the square roots that a vector is made one long by
+half_turn                 # data: pi as a float
+import_rand               # data: the word the game calls rand by
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
+ak_sink_callback          # (in, out, frames, time, flags, sink) -> 0: PortAudio's callback for the output: the sink's next piece copied out, then the engine's thread woken
+ak_sink_needed            # (sink, uint32 *pieces) -> 1: how many pieces the engine is to mix now: as many as are short of LatencyBuffer's
+ak_render_piece           # (): one piece mixed and handed to the sink, or silence
+guitar_source_fill        # (guitar input, AkAudioBuffer *): the engine takes a piece of the guitar's sound from the input's buffer
+ak_audio_mgr              # data: the engine's audio manager, whose thread mixes
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
+ak_block_frames           # data: u32 the frames the engine renders at a time, written just before it starts
+ak_block_ms               # data: s32 the whole milliseconds of that, what its fades' lengths are divided by
+guitar_input_frames       # data: u32 the frames the guitar's input stream is opened with, written as the input is made
+ak_conv_init              # (convolution, memory, effect's context, format, the engine's) -> 1: the plug-in's response taken from the bank; refuses one made for another block
+ak_conv_room              # (convolution, memory, channels) -> 1: its rings of sums made, a spectrum for each piece
+ak_conv_clear             # (convolution): the rings cleared
+ak_effect_block           # (an effect's context) -> u16: the engine's block, as an effect asks for it
+ak_idle_needed            # (silent output, uint32 *pieces) -> 1: ak_sink_needed of the output that stands in while the game's window is in the background: as many as the clock says
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end

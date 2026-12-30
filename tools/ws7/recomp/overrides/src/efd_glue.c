@@ -14,7 +14,7 @@ void RC_FN(efd_snprintf)(rc_ctx *c) {
   uint64_t slots[rc_va_max(fmt)];
   void *vl = rc_va_from_regs(&a, fmt, RC_VA_PRINTF, slots);
   va_list ap;
-  memcpy(&ap, &vl, sizeof ap);
+  OV_VA_LIST(ap, vl);
   int r = rsg_efd_vsnprintf(buf, count, fmt, ap);
   OV_RET_I32(c, r);
 }

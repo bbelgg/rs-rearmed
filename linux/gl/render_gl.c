@@ -46,6 +46,7 @@
 
 #include "rs_hash.h"
 #include "rs_render.h"
+#include "tile_gl.h"
 
 #define EXPORT __attribute__((visibility("default")))
 
@@ -467,7 +468,8 @@ void rs_render_gl_deleted(GLsizei n, const GLuint *list) {
 EXPORT void glCompressedTexImage2D(GLenum target, GLint level, GLenum internal, GLsizei w, GLsizei h, GLint border,
                                    GLsizei size, const void *data) {
   MESA_FN(real, void (*)(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void *), "glCompressedTexImage2D");
-  real(target, level, internal, w, h, border, size, data);
+  if (!rs_halves_compressed(target, level, internal, w, h, border, size, data))
+    real(target, level, internal, w, h, border, size, data);
   if (target != GL_TEXTURE_2D || level) return;
   game_tex *t = tex_of(bound_2d(), 1);
   if (!t) return;
@@ -483,7 +485,8 @@ EXPORT void glCompressedTexImage2D(GLenum target, GLint level, GLenum internal, 
 EXPORT void glTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format,
                             GLenum type, const void *data) {
   MESA_FN(real, void (*)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *), "glTexSubImage2D");
-  real(target, level, x, y, w, h, format, type, data);
+  if (!rs_halves_sub_image(target, level, x, y, w, h, format, type, data))
+    real(target, level, x, y, w, h, format, type, data);
   if (target != GL_TEXTURE_2D || (!g_texlog && !atomic_load(&g_nrules))) return;
   game_tex *t = tex_of(bound_2d(), 0);
   if (!t) return;
@@ -530,7 +533,8 @@ static void upload(const struct rule *r) {
   store(GL_UNPACK_SKIP_ROWS, 0);
   store(GL_UNPACK_SKIP_PIXELS, 0);
   store(GL_UNPACK_ALIGNMENT, 4);
-  image(GL_TEXTURE_2D, 0, GL_RGBA8, r->rgba_w, r->rgba_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, r->rgba);
+  if (!rs_halves_image(GL_TEXTURE_2D, 0, GL_RGBA8, r->rgba_w, r->rgba_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, r->rgba))
+    image(GL_TEXTURE_2D, 0, GL_RGBA8, r->rgba_w, r->rgba_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, r->rgba);
   pop();
   if (pbo) bind_buffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
   param(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
@@ -603,39 +607,45 @@ static void draw_end(void) {
 }
 
 // A draw: as it is with no rule's texture bound (one test); else skipped when hidden, or drawn with ours in place.
-// One that samples the target it draws into has a texture barrier first (picture_gl.c).
-#define DRAW(call)                                \
-  do {                                            \
-    if (g_own_units) rs_picture_gl_own_target();  \
-    if (!g_rule_units) {                          \
-      call;                                       \
-      return;                                     \
-    }                                             \
-    if (!draw_begin()) call;                      \
-    draw_end();                                   \
+// One that samples the target it draws into has a texture barrier first (picture_gl.c), and the first drawn into a
+// target may have it cleared (tile_gl.c, which is told of it by what follows CALL).
+#define DRAW(call, ...)                                 \
+  do {                                                  \
+    if (rs_halves_on) rs_halves_draw();                 \
+    if (g_own_units) rs_picture_gl_own_target();        \
+    if (!g_rule_units) {                                \
+      if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);   \
+      call;                                             \
+      return;                                           \
+    }                                                   \
+    if (!draw_begin()) {                                \
+      if (rs_tiles_fresh) rs_tiles_draw(__VA_ARGS__);   \
+      call;                                             \
+    }                                                   \
+    draw_end();                                         \
   } while (0)
 
 EXPORT void glDrawArrays(GLenum mode, GLint first, GLsizei count) {
   MESA_FN(real, void (*)(GLenum, GLint, GLsizei), "glDrawArrays");
-  DRAW(real(mode, first, count));
+  DRAW(real(mode, first, count), 1, mode, first, count, 0, NULL);
 }
 
 EXPORT void glDrawArraysInstancedARB(GLenum mode, GLint first, GLsizei count, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLint, GLsizei, GLsizei), "glDrawArraysInstancedARB");
-  DRAW(real(mode, first, count, instances));
+  DRAW(real(mode, first, count, instances), 0, mode, first, instances > 0 ? count : 0, 0, NULL);
 }
 
 EXPORT void glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *), "glDrawElements");
-  DRAW(real(mode, count, type, indices));
+  DRAW(real(mode, count, type, indices), 1, mode, 0, count, type, indices);
 }
 
 EXPORT void glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *, GLsizei), "glDrawElementsInstanced");
-  DRAW(real(mode, count, type, indices, instances));
+  DRAW(real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
 }
 
 EXPORT void glDrawElementsInstancedARB(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instances) {
   MESA_FN(real, void (*)(GLenum, GLsizei, GLenum, const void *, GLsizei), "glDrawElementsInstancedARB");
-  DRAW(real(mode, count, type, indices, instances));
+  DRAW(real(mode, count, type, indices, instances), 0, mode, 0, instances > 0 ? count : 0, type, indices);
 }

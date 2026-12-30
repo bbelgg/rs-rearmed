@@ -15,7 +15,9 @@
 // the levels, large pieces of input, the output's buffer, starts and stops, the output's waits for the game's sound
 // when it asks for more than the ring holds, the hand-over, real time, and an input pulled out and put back while it
 // runs. With "hand" after --made-up, the backend hands its inputs over on the
-// output's thread (hand_input), as PulseAudio's, ALSA's and exclusive mode's do.
+// output's thread (hand_input), as PulseAudio's, ALSA's and exclusive mode's do. With "last" (after "hand" or not),
+// only lp_audio_last_moment: the output's side of RS_AUDIO_ONE_CALLBACK=1, a game that writes a piece only when it is
+// asked for one.
 #include <math.h>
 #include <pthread.h>
 #include <semaphore.h>
@@ -305,7 +307,8 @@ static void *writer(void *arg) {
 }
 
 // The output asked as BURST and FORCE say, for 1.5 s, with the waits for the game's sound or without: the underruns
-// after the first 0.5 s, and the loudest the output played
+// after the first 0.5 s, and the loudest the output played. (With the waits alone, as Automatic has them on some sound
+// systems: whether each piece is asked for has been read long before.)
 static uint32_t paced(int waits, int burst, uint32_t force, float *peak) {
   setenv("RS_AUDIO_ONE_CALLBACK", waits ? "1" : "0", 1);
   atomic_store(&g_burst, burst), atomic_store(&g_force, force), atomic_store(&g_out_peak, 0);
@@ -367,6 +370,196 @@ static void looks(void) {
   }
   wa_stream_close(s);
   printf("made-up: a polling guest's looks come as the device's playing makes room for its pieces\n");
+}
+
+// How far ahead of the device a stream says its writer is (wa_render_ahead), after an output that ran dry: such a one
+// takes pieces again without playing them, 20 ms of sound three times here. The stream is played by hand, a piece of
+// 128 frames as each is due, and one written after it: two pieces ahead, before and after. (The most of its last
+// pieces, as a busy machine has some late.)
+static void ran_dry(void) {
+  wa_endpoint ep;
+  wa_fmt f;
+  static float buf[128 * 2];
+  CHECK(wa_default_endpoint(WA_RENDER, &ep));
+  wa_fmt_mix(2, &f);
+  wa_stream *s = wa_stream_open(&ep, &f, 128, 128, 1);
+  CHECK(s);
+  wa_render_write(s, NULL, 128);
+  double most[2] = {-1e9, -1e9};
+  const int64_t begun = ns_now(), piece_ns = 128 * 1000000000ll / 48000;
+  for (int k = 0; k < 450; k++) {  // (1.2 s)
+    int64_t at = begun + k * piece_ns;
+    struct timespec t = {at / 1000000000, at % 1000000000};
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, NULL) == EINTR) {}
+    if (k == 100 || k == 120 || k == 140) {
+      atomic_fetch_add(&s->w, 960);
+      atomic_fetch_add(&s->r, 960);
+    }
+    CHECK(wa_stream_render_io(s, buf, 128) == 128);
+    wa_render_write(s, NULL, 128);
+    uint32_t piece;
+    double ahead = (double)wa_render_ahead(s, &piece) * 48000 / 1e9;
+    CHECK(piece == 128);
+    if (k >= 50 && k < 100) most[0] = fmax(most[0], ahead);
+    if (k >= 400) most[1] = fmax(most[1], ahead);
+  }
+  wa_stream_close(s);
+  printf("made-up: the writer %.0f frames ahead of the device, and %.0f after the output took sound without playing it\n",
+         most[0], most[1]);
+  CHECK(fabs(most[0] - 256) < 128 && fabs(most[1] - 256) < 128);
+}
+
+// How much sooner the sound leaves after its mixing than the Mac game's (lp_audio_notes_early, for note_timing.c): the
+// game's sink as it is on its default settings, exclusive with events in pieces of FRAMES, one written as each is
+// taken, its engine with REFILLS pieces kept ready. After a second and a half it has to be WANT frames. (A busy machine
+// that holds the writer or the output up has the stream's queue another length: tried up to four times.)
+static void notes_early(uint32_t frames, unsigned refills, int want) {
+  wa_endpoint ep;
+  wa_fmt f;
+  CHECK(wa_default_endpoint(WA_RENDER, &ep));
+  wa_fmt_mix(2, &f);
+  int wrong = 0;
+  for (int k = 0; k < 4; k++) {
+    wa_stream *out = wa_stream_open(&ep, &f, frames, frames, 1);
+    CHECK(out);
+    sem_init(&g_room, 0, 0);
+    wa_stream_set_notify(out, room, NULL);
+    wa_render_write(out, NULL, frames);
+    CHECK(!wa_stream_start(out));
+    double early = NAN;
+    for (int64_t until = ns_now() + 1500000000; ns_now() < until;) {
+      sem_wait(&g_room);
+      wa_render_write(out, NULL, frames);
+      early = lp_audio_notes_early(refills) * 48000;
+    }
+    uint32_t underruns = wa_render_underruns(out);
+    wa_stream_set_notify(out, NULL, NULL);
+    wa_stream_close(out);
+    sem_destroy(&g_room);
+    printf("made-up: pieces of %u frames, %u kept ready: the sound leaves %.1f ms sooner after its mixing than the Mac "
+           "game's (%.1f), %u underruns\n", frames, refills, early / 48, want / 48.0, underruns);
+    if (!underruns && fabs(early - want) < 48) return;
+    wrong += !underruns;
+  }
+  CHECK(wrong < 3);
+  printf("SKIP the sound against the Mac game's: a machine too busy for it\n");
+}
+
+// --- mixing at the last moment (RS_AUDIO_ONE_CALLBACK=1) ---
+// The game's two threads: one takes what the guitar's input gives when it is told of some, the other writes a piece
+// when it is told of room; told by their events, or looking for room as PortAudio does in a shared stream
+static wa_stream *g_guitar;
+static sem_t g_strum;
+static void strum(void *arg) { (void)arg, sem_post(&g_strum); }
+static _Atomic int g_asleep;                             // the writer takes no notice
+static _Atomic int g_tardy;                              // or needs 6 ms, for as many pieces as this
+static _Atomic uint32_t g_written, g_guitar_late;        // pieces, and those written before the guitar's was taken
+static void in_20ms(sem_t *s) {
+  struct timespec t;
+  clock_gettime(CLOCK_REALTIME, &t);
+  t.tv_nsec += 20000000;
+  if (t.tv_nsec >= 1000000000) t.tv_sec++, t.tv_nsec -= 1000000000;
+  sem_timedwait(s, &t);
+}
+static void *taker(void *arg) {
+  static float buf[256];
+  (void)arg;
+  while (atomic_load(&g_writing)) {
+    while (wa_capture_available(g_guitar, 1) >= 256)
+      wa_capture_peek(g_guitar, buf, 256), wa_capture_consume(g_guitar, 256);
+    in_20ms(&g_strum);
+  }
+  return NULL;
+}
+static void *asked_writer(void *arg) {
+  wa_stream *st = arg;
+  static float buf[256 * 2];
+  for (int i = 0; i < 512; i++) buf[i] = 0.125f;
+  while (atomic_load(&g_writing)) {
+    if (st->event_mode) in_20ms(&g_room);
+    else sleep_until((int64_t)wa_render_look(st, (uint64_t)ns_now(), (uint64_t)ns_now() + 1000000));
+    if (atomic_load(&g_asleep)) continue;
+    if (st->event_mode ? !atomic_load(&st->asked) : st->buffer_frames - wa_render_padding(st) < 256) continue;
+    if (wa_capture_waits(g_guitar)) atomic_fetch_add(&g_guitar_late, 1);
+    if (atomic_load(&g_tardy) > 0 && atomic_fetch_sub(&g_tardy, 1)) nap(0.006);
+    wa_render_write(st, buf, 256);
+    atomic_fetch_add(&g_written, 1);
+  }
+  return NULL;
+}
+
+// A second of it: 1 when the machine was too busy for it
+static int asked(int events, int hand) {
+  wa_endpoint ep;
+  wa_fmt fi, fo;
+  CHECK(wa_default_endpoint(WA_CAPTURE, &ep));
+  wa_fmt_mix(1, &fi), wa_fmt_mix(2, &fo);
+  g_guitar = wa_stream_open(&ep, &fi, 256, 256, 1);
+  CHECK(wa_default_endpoint(WA_RENDER, &ep));
+  wa_stream *out = wa_stream_open(&ep, &fo, events ? 256 : 512, 256, events);
+  CHECK(g_guitar && out && out->on_ask);
+  sem_init(&g_room, 0, 0), sem_init(&g_strum, 0, 0);
+  wa_stream_set_notify(g_guitar, strum, NULL);
+  wa_stream_set_notify(out, room, NULL);
+  wa_render_write(out, NULL, 256);  // (the game fills the buffer first, then starts)
+  atomic_store(&g_writing, 1), atomic_store(&g_asleep, 0);
+  pthread_t t[2];
+  pthread_create(&t[0], NULL, taker, NULL), pthread_create(&t[1], NULL, asked_writer, out);
+  CHECK(!wa_stream_start(out) && !wa_stream_start(g_guitar));
+  nap(0.5);
+  uint32_t dry = wa_render_underruns(out), piece;
+  int calls = atomic_load(&g_out_calls);
+  atomic_store(&g_written, 0), atomic_store(&g_guitar_late, 0);
+  nap(1.0);
+  calls = atomic_load(&g_out_calls) - calls, dry = wa_render_underruns(out) - dry;
+  uint32_t written = atomic_load(&g_written), late = atomic_load(&g_guitar_late);
+  int busy = dry > 0 || lp_audio_keeps_one();
+  double ahead = (double)wa_render_ahead(out, &piece) * 48 / 1e6, early = NAN;
+  for (int k = 0; k < 400; k++) early = lp_audio_notes_early(4) * 48000;
+  printf("made-up: asked for each piece%s: %u written for %d calls, %.0f frames ahead of the device, %u underruns, %u "
+         "before the guitar was taken; the notes %.0f frames sooner\n", events ? "" : ", the game looking for room",
+         written, calls, ahead, dry, late, early);
+  if (!busy) {
+    CHECK(abs((int)written - calls) <= 1 && piece == 256 && ahead > 128 && ahead < 384 && wa_render_queued(out) <= 256);
+    CHECK(fabs(early - 768) < 128 && (!hand || late <= 2));
+  }
+
+  // a game that writes nothing for a while: silence, and no more kept ready after it than before
+  uint32_t before = wa_render_underruns(out);
+  atomic_store(&g_asleep, 1);
+  nap(0.1);
+  uint32_t silent = wa_render_underruns(out) - before;
+  atomic_store(&g_asleep, 0);
+  nap(0.1);
+  uint32_t most = 0;
+  for (int k = 0; k < 200; k++, nap(0.001)) most = most > wa_render_queued(out) ? most : wa_render_queued(out);
+  printf("made-up: asleep for 0.1 s: %u underruns, then never more than %u frames ready\n", silent, most);
+  if (!busy) CHECK(silent >= 10 && most <= 256);
+
+  // one that is late again and again: from then on a piece is there when the output asks, and none is late
+  atomic_store(&g_tardy, 6);
+  nap(0.2);
+  int keeps = lp_audio_keeps_one(), there = 0;
+  before = wa_render_underruns(out);
+  for (int k = 0; k < 200; k++, nap(0.001)) there += wa_render_queued(out) >= 256;
+  printf("made-up: late six times: a piece ready at %d looks of 200, %u underruns more\n", there,
+         wa_render_underruns(out) - before);
+  CHECK(keeps && (busy || there > 120));
+  atomic_store(&g_writing, 0);
+  sem_post(&g_room), sem_post(&g_strum);
+  pthread_join(t[0], NULL), pthread_join(t[1], NULL);
+  wa_stream_close(out), wa_stream_close(g_guitar);
+  sem_destroy(&g_room), sem_destroy(&g_strum);
+  return busy;
+}
+void lp_audio_last_moment(void) {
+  for (int events = 1; events >= 0; events--) {
+    int k = 0;
+    while (k < 4 && asked(events, g_made_up.hand_input)) k++;
+    if (k == 4)
+      printf("SKIP a piece asked for each time%s: a machine too busy for it\n", events ? "" : ", looking for room");
+  }
+  printf("made-up: ok (mixing at the last moment)\n");
 }
 
 static _Atomic int g_hook_calls, g_hook_on_output;
@@ -507,8 +700,11 @@ void lp_audio_test_more(void) {
          "RS_AUDIO_ONE_CALLBACK=0, 3 x 256: %u\n", u3, peak3, u1024, peak1024, u_short);
   CHECK(!u3 && !u1024 && peak3 == 0.125f && peak1024 == 0.125f);
 
-  // a guest that polls a shared stream
-  looks();
+  // the notes: the Mac game's ring holds 1,024 frames at the usual setting of 4, and gives 256 at a time; here two pieces
+  // and the engine's three others. At 1 it holds 256, and gives half of it
+  looks(), ran_dry();
+  CHECK(isnan(lp_audio_notes_early(4)));
+  notes_early(128, 4, 384), notes_early(256, 4, -256), notes_early(128, 1, -128);
 
   // the hand-over: an input with no output running (the graph runs for it), and with one; the hooks on the
   // output's thread then, else on the input's own
@@ -542,6 +738,7 @@ void lp_audio_test_more(void) {
   pthread_mutex_unlock(&g_caps_mu);
   atomic_fetch_add(&g_changes, 1);
   nap(1.5);
+  read_stream(in, 0.1, 0, &peak, &frames, &crossings);  // what it brought before, which waits to be read
   read_stream(in, 0.3, 0, &peak, &frames, &crossings);
   printf("made-up: the cable pulled out: %u frames\n", frames);
   CHECK(frames < 0.1 * 0.3 * 48000);

@@ -21,6 +21,7 @@
 #   LP_JOBS      parallelism (default: the cores, hw.ncpu on the Mac)
 #   LP_MODULES   the modules to build (default: all five)
 #   LP_CFLAGS    extra compiler flags for the generated C (the iOS build's target and SDK: ios/build_lp.sh)
+#   RS_BUILD_ONLINE  0: leave out the pieces of code nothing refers to, 1: translate them (translate.sh has its default)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -31,6 +32,7 @@ jobs=${LP_JOBS:-$(if [ "$(uname -s)" = Darwin ]; then sysctl -n hw.ncpu; else ge
 ninja=${RS_NINJA:-$(dirname "$py")/ninja}
 [ -n "${RS_NINJA:-}" ] || [ -x "$ninja" ] || ninja=ninja
 mods=${LP_MODULES:-msvcr100 msvcp100 d3dx9_42 d3dcompiler_42 bink2w32}
+case ${RS_BUILD_ONLINE:-$([ "$(uname -s)" = Darwin ] && echo 1)} in 1) gaps= ;; *) gaps=--no-gaps ;; esac
 mkdir -p "$out/in"
 
 for m in $mods; do
@@ -51,7 +53,7 @@ for m in $mods; do
   fi
   echo "=== $m ==="
   mkdir -p "$out/$m"
-  "$py" -I "$recomp/build/gen_image_pe.py" "$out/in/$m.dll" "$out/$m" --module $m \
+  "$py" -I "$recomp/build/gen_image_pe.py" "$out/in/$m.dll" "$out/$m" --module $m $gaps \
     --jobs "$jobs" --cflags="-w ${LP_CFLAGS:-}" --opt=-O2
   "$ninja" -C "$out/$m" -j "$jobs"
 done

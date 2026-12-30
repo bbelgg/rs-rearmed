@@ -30,6 +30,7 @@
 #include "rc_rt.h"
 #ifdef __linux__
 #include "../library/rc_library.h"
+size_t rs_huge_page(void);  // linux/compat/compat.c (rs_linux.h)
 #endif
 
 uint64_t rc_slide;
@@ -65,6 +66,23 @@ _Noreturn void rc_fail(const char *what, uint64_t addr) {
   fprintf(stderr, "[rc] %s at 0x%llx\n", what, (unsigned long long)addr);
   if (rc_fail_hook) rc_fail_hook(what);
   abort();
+}
+
+// What the translation leaves out: table.c's answer (gen_image.py --skip's `drop`). Without one (a test's table), nothing.
+__attribute__((weak)) int rc_left_out(uint64_t a) {
+  (void)a;
+  return 0;
+}
+void (*rc_end_run)(int code);
+
+_Noreturn void rc_no_function(uint64_t a) {
+  if (rc_left_out(a)) {
+    // nothing was found to reach it, and something did: the log says what, for the list to be put right
+    fprintf(stderr, "[rc] the game called 0x%llx, which this build leaves out: a function of a library that is replaced or "
+            "never used (tools/targets: drops.map). The game ends here. Please report this line.\n", (unsigned long long)a);
+    if (rc_end_run) rc_end_run(1);
+  }
+  rc_fail("indirect call to untranslated code", a);
 }
 
 // Guest address -> translated function. Every indirect call and vtable dispatch goes through here.
@@ -161,7 +179,7 @@ void rc_icall_slow(rc_ctx *c, uint64_t host) {
     return;
   }
   rc_fn f = ht_lookup(host - rc_slide);
-  if (!f) rc_fail("indirect call to untranslated code", host - rc_slide);
+  if (!f) rc_no_function(host - rc_slide);
   f(c);
 }
 
@@ -588,6 +606,9 @@ int rc_image_load(const char *path) {
   rc_img_lo = (uint64_t)base;
   rc_img_hi = (uint64_t)base + (hi - lo);
 #ifdef __linux__
+  // on huge pages where the system has them (linux/compat): the copy below touches every byte of it anyway
+  size_t huge = rs_huge_page();
+  if (huge) madvise(base, hi - lo, MADV_HUGEPAGE);
   if (library) library_load();
 #endif
   uint64_t segs[16] = {0};

@@ -31,7 +31,7 @@ the Mac game's image, decrypted                          darwin-imports.tsv
    the initializers, then src/shell.c (SDL 3 over EGL)
         |                         |                              |
    libRSOpenGL.so            darwin/dw_audio.c             libsteam_api.so (offline), libCg.so,
-   on libRSSystemGL.so       over src/audio_select.c's     the game's own Bink library (RAD's);
+   on libRSSystemGL.so       over src/audio_select.c's     libRSBink.so (the videos);
    (gl/, OpenGL through EGL) PipeWire, JACK or PulseAudio  mods (.so), behind the network guard
                              module, or ALSA               linked into the program
 ```
@@ -55,9 +55,9 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `all`: `rs-rearmed`, `libsteam_api.so` and the audio modules
   - `gl`: `libRSSystemGL.so`, `libRSOpenGL.so` and `libCg.so`
   - `check`, `check-steam`, `check-gl`: the tests
+  - `bink`, a part of `all`: `libRSBink.so`, which plays both games' videos (`shims/bink`, over an FFmpeg it
+    downloads and builds once)
   - `appdir`, `appimage`, `clean`
-
-  Nothing is built for the videos: the game's own Bink library plays them.
 
   For arm64 it builds Learn & Play's part and the Mac game's program without the game (`mac`). `check` then runs what of
   the tests is arm64's. The compiler's architecture decides, a cross compiler's too.
@@ -66,6 +66,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `loader.c`: maps and binds the image, and runs its initializers
   - `imports.c`: who answers each import
   - `patch.c`: native code written at game functions
+  - `libraries.c`: the game's libpng, libjpeg and Lua, which become jumps to the native ones
   - `direct.c`: the recompiler runtime's functions, where nothing is translated, and calls into the game
   - `shell.c`: the window, its OpenGL context, the frame loop and input
   - `upscale.c`: the render scale, sharpening and low-latency presentation. `gl_pass.c` holds what those passes share.
@@ -94,15 +95,19 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `system_gl.c`: `libRSSystemGL.so`. It gives the renderer's OpenGL backend Mesa in the shape of Apple's OpenGL,
     with CGL over EGL.
   - `picture_gl.c`: MSAA, anisotropic filtering and the supersampled screen
+  - `tile_gl.c`: what a tile-based graphics chip, as a Raspberry Pi's, need not load or store
+  - `halves_gl.c`: uploads in two halves on a Raspberry Pi, around a fault of its driver
   - `gen_system_gl.py`, `khronos_headers.py`: the build runs them. The first makes libRSSystemGL's forwarders. The
     second makes OpenGL's headers from Khronos's, as Mesa installs them.
 - `compat/`: the few macOS functions and header names the shared code uses, so `shims/` builds from its own sources.
   CommonCrypto's SHA-1 is among them. Most of the shared code built for Linux includes `rs_linux.h` first
   (`-include`).
 - `third_party/pffft/`: PFFFT (`pffft.c`, `pffft.h`, unchanged; FFTPACK's licence). It is the FFT under
-  `darwin/dw_accelerate.c`'s vDSP.
+  `darwin/dw_accelerate.c`'s vDSP, and of Learn & Play's note detection (`win-x86/shims/win32_spectrum.c`).
 - `zlib/build-zlib-ng.sh`: builds the zlib-ng that takes the place of the game's zlib (the `zlib` override module).
   It holds the release's checksum.
+- `pictures/build-pictures.sh`: builds the libpng and the libjpeg-turbo that take the place of both games' (the `png`
+  and `jpeg` override modules, `win-x86/shims/win32_png.c` and `win32_jpeg.c`). It holds the releases' checksums.
 - `install/`:
   - `rs_install.py`: the setup and the start. It uses the Mac's tools, `tools/play-native/gamefiles.py` and
     `tools/steamless/decrypt.py`.
@@ -129,26 +134,38 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   `install/lp_driver.py` holds what the two agree on.
 - `mac/`: the Mac game's program on arm64 (new in 1.24.0). It is built without the game, as one object (`mac-host.o`).
   `install/mac_build_linux.py` links that with the game, translated on the PC that has it (`mac-link.sh`).
-  - `mac.mk`: `make mac`, `mac-check`, `mac-library-check`, `mac-init-check` and `mac-video-check`
+  - `mac.mk`: `make mac`, `mac-check`, `mac-library-check`, `mac-init-check`, `mac-video-check` and
+    `mac-libraries-check`
   - `test/`: the stand-in for the game, and the expected import reports
 - `test/`:
   - `layer_test.c`: the Darwin layer
   - `call_test.c`: calls into the game
   - `patch_test.c`: edits and mid points
   - `netguard_host.c`: the network guard, with the Mac's self-test loaded as a mod is
-  - `crypto_test.c`: the zlib and AES that take the game's place, checked against the game's own
+  - `folder_test.c`: names in any letter case, with the folders' names kept
+  - `text_test.c`: the games' strings counted
+  - `crypto_test.c`: the zlib, AES and 7-Zip decoder that take the game's place, checked against the game's own, with
+    the strings counted and the look-up in archives
+  - `libraries_test.c`: the libpng, libjpeg-turbo and Lua that do, the same way
+  - `json_test.c`: the game's JSON run natively, checked against the game's own functions
+  - `scene_test.c`, `drawing_test.c`, `effects_test.c`, `loops_test.c` (with `busy_test.h`): the Mac game's busiest
+    functions, native on arm64, checked against the game's own
+  - `vorbis_test.c`, `kissfft_test.c`: the Vorbis decoder and the Kiss FFT both games share, by themselves and against
+    the Mac game's own (`game_image.h`: its image in a test's memory)
   - `rt64_test.c`: the recompiler's 64-bit runtime on arm64, with no game
   - `mods/test_mod.c`: a small mod, with its build line
+  - `mods/trap_mod.c`: a mod that traps a list of the game's functions, to see which a run reaches (x86-64)
 - `first_run.py`: runs the game's initializers in a Python process, with nothing built. It is the first thing to run
   on a new x86-64 Linux machine. Under Rosetta it also runs on a Mac, for reference.
 - `import_census.py`, `darwin-imports.tsv`: every import of the image, with what the Linux build does about it.
-  `bink-imports.tsv` lists the imports of the game's Bink library that the image lacks. `gen_import_table.py` makes
-  the loader's table from them.
+  `bink-imports.tsv` lists the imports of the game's own Bink library that the image lacks: `RS_NATIVE_BINK=0` plays the
+  videos with it. `gen_import_table.py` makes the loader's table from them.
 - `check_patch_sites.py`, `patch-sites.tsv`, `patch-edits.tsv`: where a jump can be written for each hook point, mid
   point and long edit. `gen_mids.py` and `gen_edits.py` make the build's tables from them.
 - `latency_test.py`: the delay from the guitar input to the output, through a windowless copy of the game.
   [`tools/latency/loop_test.py`](../tools/latency/loop_test.py) measures a player's delay, through a cable loop.
-- `video_test.py`: the game's videos decoded by RAD's code on x86-64 and by its translation, frame by frame
+- `vorbis_test.py`: the game's own sounds, and songs, through `test/vorbis_test.c`
+- `video_test.py`: the game's videos decoded by `libRSBink.so` and by RAD's own code, frame by frame
 - `test_first_run.py`, `test_import_census.py`, `test_loader.py`: the Python tests
 
 The build compiles these from the shared tree, unchanged:
@@ -156,13 +173,14 @@ The build compiles these from the shared tree, unchanged:
 - the runtime's `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`, `rc_asset.c`, `rc_7z.c` and `rc_psarc.c`, and the
   Mac target's tables (`tools/targets/mac-x64`)
 - the built-in fixes (`tools/ws7/recomp/overrides/mods`)
-- the `online` override module, the `zlib` module, and the AES of `crypto` with `shims/game`'s crypto
+- the `online` override module, the `zlib`, `vorbis` and `kissfft` modules, and the AES of `crypto`, with `shims/game`'s
+  crypto, Vorbis decoder and Kiss FFT
+- the `text` and `archive` override modules, which are this edition's alone so far
+- the LZMA SDK's decoder (`shims/game/third_party/lzma-26.06`), for one of the built-in fixes' files, `sevenzip.c`
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)
 - `shims/steam`, `shims/opengl` and `shims/cg`
-
-It doesn't compile `shims/bink`, the Mac edition's FFmpeg in place of RAD's library. x86-64 Linux runs RAD's library
-as it runs the game's own code, and arm64 Linux translates it with the game.
+- `shims/bink`, over FFmpeg, for both games' videos (`libRSBink.so`)
 
 ## Build and run
 
@@ -185,8 +203,8 @@ python3 linux/install/rs_install.py        # the game (status, refresh, run, ins
 ```
 
 `check` runs the tests of the layer, the calls, the patches, the network guard and Steam. Where the image is there,
-it also runs `--init-only`, and checks the zlib and AES modules against the game's (with the game's folder in
-`RS_GAME_DIR`). `check-gl` runs the renderer's offscreen tests and Cg's.
+it also runs `--init-only`, and checks the zlib, the AES and the 7-Zip decoder against the game's (with the game's
+folder in `RS_GAME_DIR`). `check-gl` runs the renderer's offscreen tests and Cg's.
 
 `make -C linux` alone builds no program: name the targets.
 
@@ -218,6 +236,6 @@ The census reads the Mach-O itself, with no Apple tool, so it runs on Linux and 
 it counts the table alone.
 
 Of the 681 imports, from 19 libraries: 241 are the system's own (glibc, libm, libgcc, GNU libstdc++), 146 the
-project's libraries' (OpenGL, Cg, Steam), 16 RAD's Bink library's, 11 the runtime's, 46 adapted (Darwin's prototype
+project's libraries' (OpenGL, Cg, Steam), 16 the videos' library's, 11 the runtime's, 46 adapted (Darwin's prototype
 over the system's function), 77 emulated (a Darwin-only facility written anew), 31 part of a stand-in for a macOS
 service, 15 refused (the network) and 98 stubs, for what nothing the program runs calls.

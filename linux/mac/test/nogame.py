@@ -4,14 +4,15 @@
 
 Writes C for the translation's part of the link (linux/mac/mac-link.sh): an empty table of translated functions
 (rc_table, which the runtime's rc_image.c reads), and a stand-in for each of the game's functions mac-host.o calls by
-name, its F_<address> (a translated function) and I_<address> (an import's thunk), which says which and stops. None is
-reached: the check binds the image's imports and stops before the game runs (--bind-only). The hook points'
-table is the runtime's default, none (rc_hook.c), as is every other of the translation's tables.
+name, its F_<address> (a translated function), W_<address> (one that a native function stands in front of) and
+I_<address> (an import's thunk), which says which and stops. None is reached: the check binds the image's imports and
+stops before the game runs (--bind-only). The hook points' table is the runtime's default, none (rc_hook.c), as is every
+other of the translation's tables.
 """
 import re
 import sys
 
-GAME = re.compile(r"^(F|I)_[0-9a-f]+$")
+GAME = re.compile(r"^(F|W|I)_[0-9a-f]+$")
 
 
 def names(lines):

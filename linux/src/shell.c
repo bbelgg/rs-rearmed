@@ -185,7 +185,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   if (rsl_render_scale() != 1.0) rsp_set_render_scale(rsl_render_scale());
   rsp_set_display_mode(forced >= 0 ? forced : scripted ? 0 : rsp_is_fullscreen(), w, h);
 
-  int done = 0, in_fullscreen = 0, swap = -1, pointer = 1;
+  int done = 0, in_fullscreen = 0, swap = -1, pointer = 1, quick = 0;
   int fps = rsp_fps();  // RS_FPS: frames start on a clock of ours, and are not held for the display
   uint64_t fps_next = 0;
   double refresh = rsl_display_refresh(window), last_input = (double)SDL_GetTicksNS() / 1e9;
@@ -205,6 +205,9 @@ int rsl_shell_run(const rsl_shell_options *opt) {
       swap = want_swap;
       SDL_GL_SetSwapInterval(swap);
     }
+    // (before the keys are looked at, as the wait for the screen is at the end of this loop: what comes while it waits
+    // is this frame's)
+    if (fps) rsp_fps_wait(&fps_next, 1000000000ull / (uint64_t)fps);
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       switch (e.type) {
@@ -266,7 +269,6 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     int act = rsp_cursor_policy((double)SDL_GetTicksNS() / 1e9, last_input, &pointer);
     if (act < 0) SDL_HideCursor();
     else if (act > 0) SDL_ShowCursor();
-    if (fps) rsp_fps_wait(&fps_next, 1000000000ull / (uint64_t)fps);
     play_script(frame + 1);
     if (rsl_render_scale() > 1.0) {  // supersampling: the game's frame drawn at the render size, off the window
       int w = 0, h = 0;
@@ -308,14 +310,15 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     } else if (opt->picture && !opt->picture_every && frame == opt->picture_frame) {
       rsl_save_picture(window, opt->picture);
     }
-    rsl_before_swap(swap == 1);
-    SDL_GL_SwapWindow(window);
-    rsl_after_swap(swap == 1);  // low-latency presentation (upscale.c: RS_METAL_DRAWABLES=2)
+    rsl_show_frame(window, swap == 1, (uint64_t)(1e9 / refresh));  // the swap, and the wait for the screen after it
     // One frame a refresh. Where the swap does not wait for one (no display, a compositor that does not hold
     // it, vertical sync off in the game), the loop keeps to the display's rate itself: the game's clock is the
-    // real one. A fixed rate (RS_FPS) has waited for its frame's start already.
+    // real one. A fixed rate (RS_FPS) has waited for its frame's start already. A few quick frames alone are the
+    // driver's, which has pictures ready again after a late one: held here, they would go on beside the refresh
+    // and not with it.
     Uint64 now = SDL_GetTicksNS(), period = (Uint64)(1e9 / refresh);
-    if (!fps && now - last < period * 8 / 10) SDL_DelayPrecise(period - (now - last));
+    quick = now - last < period * 8 / 10 ? quick + 1 : 0;
+    if (!fps && quick > (swap ? 8 : 0)) SDL_DelayPrecise(period - (now - last));
     last = SDL_GetTicksNS();
     if (opt->frames > 0 && frame >= opt->frames) break;
   }

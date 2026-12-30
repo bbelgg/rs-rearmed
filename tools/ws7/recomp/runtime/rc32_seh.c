@@ -18,6 +18,7 @@
 // jumps to the label. The host frames in between (the CRT handlers, the dispatcher, the
 // function that raised) are dropped, as their guest frames are.
 #include <dlfcn.h>
+#include <pthread.h>
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,10 +64,43 @@ static uint32_t call_handler(rc_ctx *c, uint32_t handler, uint32_t rec, uint32_t
   st32(reg + 4, DISPATCH_FRAME);
   st32(c->fs + RC32_TEB_SEH, reg);
   c->r[4] = (cx - 64) & ~15u;
-  uint32_t a[4] = {rec, node, cx, 0};
+  st32(reg + 8, 0);
+  // reg + 8: the dispatcher's word, which msvcr100's _unwind_handler4 writes where one unwinding meets another
+  uint32_t a[4] = {rec, node, cx, reg + 8};
   uint32_t r = rc32_call(c, handler, a, 4, (uint32_t)c->r[1], (uint32_t)c->r[2], 0);
   st32(c->fs + RC32_TEB_SEH, ld32(reg));
   return r;
+}
+
+// The return addresses of the host's frames, from the one at fp on, by their frame pointers (at most max of them, into
+// out; how many). Only as far as the pointers stay in this thread's own stack: the translated game's code is compiled
+// without them on Linux and leaves anything in the register, the guest window's base too, whose first page is no memory.
+// Not declared in rc32.h, whose text the translated code is built from: a log's and a profile's (win32_dispatch.c).
+int rc32_host_frames(void **fp, void **out, int max);
+int rc32_host_frames(void **fp, void **out, int max) {
+  static __thread void **end;  // of the stack
+  if (!end) {
+#ifdef __APPLE__
+    end = pthread_get_stackaddr_np(pthread_self());
+#else
+    pthread_attr_t a;
+    void *lo = 0;
+    size_t size = 0;
+    if (!pthread_getattr_np(pthread_self(), &a)) {
+      pthread_attr_getstack(&a, &lo, &size);
+      pthread_attr_destroy(&a);
+    }
+    end = (void **)((char *)lo + size);
+#endif
+  }
+  int n = 0;
+  while (n < max) {
+    void **up = fp[0];
+    out[n++] = fp[1];
+    if (up <= fp || up >= end || end - up < 2 || ((uintptr_t)up & (sizeof up - 1))) break;
+    fp = up;
+  }
+  return n;
 }
 
 // RC32_LOG_RAISE=N: log the first N exceptions raised (code, a C++ exception's type, the raiser)
@@ -95,13 +129,8 @@ static void log_raise(rc_ctx *c, uint32_t code, uint32_t nargs, const uint32_t *
           (uint32_t)c->r[4]);
   for (int k = 0; k < 12; k++) fprintf(stderr, " %x", ld32((uint32_t)c->r[4] + 4 * k));
   fprintf(stderr, "\n  host:");
-  void **fp = __builtin_frame_address(0);
-  for (int k = 0; k < 14 && fp; k++) {
-    fprintf(stderr, " %p", fp[1]);
-    void **up = fp[0];
-    if (up <= fp) break;
-    fp = up;
-  }
+  void *at[14];
+  for (int k = 0, m = rc32_host_frames(__builtin_frame_address(0), at, 14); k < m; k++) fprintf(stderr, " %p", at[k]);
   Dl_info di;
   if (dladdr((void *)log_raise, &di)) fprintf(stderr, " (image at %p)", di.dli_fbase);
   fprintf(stderr, "\n");

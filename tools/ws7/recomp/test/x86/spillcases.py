@@ -86,6 +86,15 @@ SNIPPETS = [
     ("s_loop", "push esi\n push ebx\n mov esi, 5\n xor ebx, ebx\n s_loop_1: call leaf_get\n add ebx, eax\n test ebx, 1\n je s_loop_2\n call big\n xor ebx, eax\n"
      " s_loop_2: dec esi\n jnz s_loop_1\n mov eax, ebx\n pop ebx\n pop esi\n ret"),
     ("s_indirect", "mov ebx, offset big\n mov esi, offset leaf_changes\n call ebx\n call esi\n mov dword ptr [edx], ebp\n ret"),
+    # the pointer compared with what it mostly is (likely.map; LIKELY below): the function there, in place or called, one of
+    # two, none of them; one that returns two levels up; and a pointer that is another one each time round
+    ("s_likely", "mov eax, offset leaf_get\n s_likely_1: call eax\n mov edi, eax\n mov eax, offset leaf_pops\n push edi\n s_likely_2: call eax\n add edi, eax\n"
+     " mov eax, offset big\n s_likely_3: call eax\n xor edi, eax\n mov eax, offset leaf_changes\n s_likely_4: call eax\n mov eax, offset leaf_loop\n"
+     " s_likely_5: call eax\n add eax, edi\n ret"),
+    ("s_likely_up2", "mov edi, 1\n mov eax, offset leaf_up2\n s_likely_6: call eax\n mov edi, 2\n ret"),
+    ("s_likely_up2_big", "mov edi, 1\n call big\n mov ebx, eax\n mov eax, offset s_likely_up2\n s_likely_7: call eax\n mov edi, 3\n ret"),
+    ("s_likely_loop", "push esi\n mov esi, 4\n s_likely_loop_1: mov eax, offset leaf_get\n test esi, 1\n je s_likely_loop_2\n mov eax, offset leaf_jump\n"
+     " test esi, 2\n je s_likely_loop_2\n mov eax, offset leaf_x87\n s_likely_loop_2: call eax\n add ebx, eax\n dec esi\n jnz s_likely_loop_1\n mov eax, ebx\n pop esi\n ret"),
     ("s_over", "mov ebx, 5\n test eax, 1\n jne s_over_1\n call big\n s_over_1: call big\n ret"),
     ("check_cookie", "cmp ecx, dword ptr [cookie]\n jne check_cookie_1\n ret\n check_cookie_1: jmp big"),
     ("s_cookie", "push ecx\n mov ebx, 6\n mov ecx, dword ptr [cookie]\n test eax, 1\n je s_cookie_1\n mov ecx, dword ptr [esp]\n s_cookie_1: call check_cookie\n"
@@ -93,6 +102,10 @@ SNIPPETS = [
     ("s_import", "mov ebx, 9\n call leaf_get\n inc edi\n call leaf_import\n ret"),
     ("iat", "iat_GetVersion: .long 0\n cookie: .long 0x1234567"),
 ]
+
+LIKELY = {"s_likely_1": ["leaf_get"], "s_likely_2": ["leaf_get", "leaf_pops", "..."], "s_likely_3": ["leaf_get", "leaf_changes", "big"],
+          "s_likely_4": ["leaf_get", "big", "..."], "s_likely_5": ["big", "leaf_loop"], "s_likely_6": ["leaf_up2"],
+          "s_likely_7": ["s_likely_up2"], "s_likely_loop_2": ["leaf_get", "leaf_x87"]}
 
 # --- spillrun.c: (in, out) as arguments. Every register comes from in, and goes to out at the end.
 LOAD = "".join(" movups xmm%d, xmmword ptr [eax + %d]\n" % (k, 16 * k) for k in range(8)) + "".join(
@@ -201,14 +214,15 @@ def records(path):
         yield case
 
 
-def compare_image(dll, out, cases, jobs, sample=0, only=None):
-    """(cases, records compared, functions in place, differences) of the two translations of an image."""
+def compare_image(dll, out, cases, jobs, sample=0, only=None, extra=(), env=()):
+    """(cases, records compared, functions in place, differences) of the two translations of an image. extra: more
+    options of the generator's; env: of the runner's environment."""
     from test.x86 import difftest as D
     logs, runs, place = {}, {}, 0
     for side in ("whole", ""):
         d = os.path.join(out, side or "narrow")
         os.makedirs(d, exist_ok=True)
-        exe, man = D.build(dll, d, jobs, "", trace=True, spills=side)
+        exe, man = D.build(dll, d, jobs, "-DRC87_WATCH" if side else "", trace=True, spills=side, extra=extra)
         funcs = sorted(int(a, 16) for a, v in man["per_function"].items() if v[0] == "ok")
         if not side:
             gen = os.path.join(d, "gen-trace")
@@ -219,7 +233,7 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
             funcs = sorted(random.Random(1).sample(funcs, sample))
         tr = D.translator(dll, argparse.Namespace(wrappers=None))
         logs[side] = os.path.join(d, "ctx.bin")
-        runner = D.Runner(exe, dll, dict(os.environ, RC32_RUNNER_CTX=logs[side]))
+        runner = D.Runner(exe, dll, dict(os.environ, RC32_RUNNER_CTX=logs[side], **dict(env)))
         ld = D.Loaded(tr.img, runner.imp_area, tr.import_slots())
         res = []
         for f in funcs:
@@ -228,6 +242,8 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
                 r = runner.run(case)
                 if "dump" in r:
                     r["dump"] = hashlib.sha256(b"".join(r["dump"])).digest()   # (megabytes a function)
+                    f_ = r["fpu"]           # an empty register's value is nobody's (xlat/x87_locals.py)
+                    f_["st"] = [0.0 if f_["tag"] >> n & 1 else float("nan") if v != v else v for n, v in enumerate(f_["st"])]
                 res.append((f, k, r))
                 if r.get("info") == "runner crashed":      # (a new runner starts its file again)
                     raise SystemExit("spillcases: the runner crashed at %x/%d" % (f, k))
@@ -242,6 +258,8 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
         (f, k, ra), (_, _, rb) = ra, rb
         where = "%x/%d" % (f, k)
         ends = "timeout" in (ra["status"], rb["status"]) or "abnormal" in (ra["status"], rb["status"])
+        if ra.get("fpu", {}).get("top") == 0xff:      # an x87 stack that overflowed or ran empty (RC87_WATCH): not modelled
+            ra["fpu"] = rb.get("fpu")
         if ra["status"] != rb["status"] and not ends:
             diffs.append("%s: ends with %s, with whole spills %s" % (where, rb["status"], ra["status"]))
         elif not ends and repr(ra) != repr(rb):    # (repr: a NaN is itself)
@@ -250,6 +268,8 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
         if len(ea) != len(eb) and not ends:
             diffs.append("%s: %d entries and returns, with whole spills %d" % (where, len(eb), len(ea)))
         for x, y in zip(ea, eb):
+            if not x[-1]:
+                y = y[:-1] + (0,)
             here = y[0] in (ENTER_HERE, LEAVE_HERE)
             n += not here
             if y[1] != x[1] or (y[0] - 2 if here else y[0]) != x[0] or (not here and x != y):
@@ -346,10 +366,15 @@ def main():
         ok = check_calls(dll, labels) and ok
         ok = check_run(os.path.join(args.out, "run"), args.jobs) and ok
         todo.insert(0, (dll, "snippets", 4 * args.cases))
+        likely = os.path.join(args.out, "likely.map")
+        with open(likely, "w") as f:
+            f.write("# made up\n" + "".join("0x%x %s\n" % (labels[s] + 2, " ".join("0x%x" % labels[t] if t in labels else t for t in ts))  # behind `call eax`
+                                            for s, ts in LIKELY.items()))
     for path, name, cases in todo:
         D.POINTER_REGS = (1, 2) if name == "snippets" else ()
         n, recs, place, diffs = compare_image(path, os.path.join(args.out, name), cases, args.jobs, args.sample,
-                                              [int(a, 16) for a in args.only.split(",")] if args.only else None)
+                                              [int(a, 16) for a in args.only.split(",")] if args.only else None,
+                                              ("--likely", likely) if name == "snippets" else ())
         print("spillcases: %s: %d cases, rc_ctx the same at %d entries and returns, %d calls in place: %d differences%s" % (
             name, n, recs, place, len(diffs), "".join("\n   " + d for d in diffs[:20])))
         ok = ok and not diffs and recs > 0

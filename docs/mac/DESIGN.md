@@ -51,6 +51,22 @@ See [tools/steamless/README.md](../../tools/steamless/README.md).
 The 64-bit front end and its switches (memory-order fences, relaxed functions, the `-O1` list):
 [recompiler](../recompiler/README.md#the-64-bit-front-end-mac).
 
+### What the build leaves out
+
+What each override module replaces, and the code that is dead with it. Beyond that the Mac's app still translates
+everything. `RS_BUILD_ONLINE=0`, set for `build-m4.sh`, also leaves out what the game can't reach with the modules in
+(not released): 6,592 of its 63,110 functions, a tenth of the code.
+
+- **The old online services**, 5,227 functions: Quazal Rendez-Vous, UbiServices, and the OpenSSL, cURL, zlib and cJSON
+  they bring. The `online` module answers the game's calls before they get there.
+- **Crypto++**, 1,365 functions. The `crypto` module has the three calls the game makes of it.
+- 13 start-up functions of theirs are empty, as the game's list of initializers still calls them.
+
+The game built for arm64 Linux has been without them since the same change
+([Linux on arm64](../linux/ARM64.md#translation)). The Mac's app has yet to be built and played that way
+([PLAN.md](details/PLAN.md#open-issues)). How the lists are made, and what happens if the game gets to one all the same:
+[Windows design](../windows/DESIGN.md#what-the-build-leaves-out).
+
 ## Per-game tables
 
 `tools/targets/mac-x64` holds the image's identity (SHA-256). Its `symbols.map`, `offsets.map`, `drops.map`,
@@ -127,9 +143,9 @@ seen in runs.
 
 ## Libraries
 
-Native builds of the same code replace the game's statically linked libraries. They are the override modules
-`zlib`, `png`, `jpeg`, `lua`, `crypto`, `efd` and `dsp`, with sources in `shims/game` and
-`tools/ws7/recomp/overrides/src`.
+Native builds of the same code replace the game's statically linked libraries. They are the override modules `zlib`,
+`png`, `jpeg`, `lua`, `crypto`, `efd` and `dsp`, with sources in `shims/game` and `tools/ws7/recomp/overrides/src`.
+Linux has two more, `vorbis` and `kissfft` (not released, [Linux design](../linux/DESIGN.md#libraries)).
 
 - `shims/libstdcxx` provides the link stub for the system's `libstdc++.6.dylib`, which the game links.
 - `shims/libstdcxx/gnu` implements natively the 55 names of it that libc++ and libc++abi don't export. It is written
@@ -146,9 +162,9 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 (`tools/ws7/recomp/overrides/src/audio_*.c`) replaces their CoreAudio side:
 
 - **Output.**
-  - The device runs with a 256-frame buffer (`RS_AUDIO_FRAMES`). It is at most half the game's own buffer, so 128 at
-    `LatencyBuffer=1`. It is also 128 on an interface that has inputs too: the guitar input shares its buffer and
-    opens it at 128.
+  - The device runs with a 256-frame buffer (`RS_AUDIO_FRAMES`), or with a smaller block of the sound engine's
+    (`RS_WWISE_BLOCK`). It is at most half the game's own buffer, so 128 at `LatencyBuffer=1`. It is also 128 on an
+    interface that has inputs too: the guitar input shares its buffer and opens it at 128.
   - The game's ring is split, so `LatencyBuffer=1` doesn't crackle (`RS_AUDIO_RING_SPLIT`).
   - The Wwise thread is a real-time thread in the output device's audio workgroup (`RS_AUDIO_RT`).
   - The game opens its sink once and never moves it. So when the default output changes, the override stops the
@@ -156,7 +172,8 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **Input buffers.**
   - Stale guitar audio queued from the cable is dropped instead of played late (`RS_AUDIO_INPUT_TRIM`).
   - Another program, such as `rs-tonehost` at 64 frames, may set a smaller buffer on the guitar's device. That audio
-    is collected into whole 128-frame slots before the game's input takes it (`audio_chan.c`).
+    is collected into whole 128-frame slots before the game's input takes it (`audio_chan.c`). With a sound engine
+    block of 64 or 32 the slots are that size ([below](#the-sound-engines-block-and-its-render-when-it-is-needed)).
 - **The guitar input's channel and gain.** The game's I/O function handles one channel, or picks one of two. With a
   device of more channels, it queues the start of the buffer as it is, a mix-up of channels. A hook (`si_io`,
   `audio_chan.c`) gives it a mono buffer of the chosen channel, with the gain applied, and the game's mono path does
@@ -237,7 +254,10 @@ minimal static FFmpeg 7.1.2. The build downloads FFmpeg, checks its checksum, an
   makes, bit for bit. One sample of the sound in 2,700 is one off (of 32,768).
 
 Learn & Play's `bink2w32.dll` makes other pictures where a vector points outside the picture. The library makes those
-when it is told to (`RSBinkAsDll`), which only the test does: Learn & Play plays its videos with the translated DLL.
+when it is told to (`RSBinkAsDll`, [Windows design](../windows/DESIGN.md#video-bink)).
+
+On Linux it is `libRSBink.so`, and plays both games' videos (not released, [Linux
+design](../linux/DESIGN.md#video-bink)).
 
 ## Steam
 
@@ -1056,6 +1076,111 @@ The hooks put each right by the frame's own time (`framerate.h` has the arithmet
 - Above 100 frames a second, calibration's average covers the buffer's 100 samples. That is less than the second it
   covers at 60 Hz.
 
+### The notes against the music
+
+`RS_NOTE_TIMING=N` moves the notes N milliseconds against the music (-300 to 300; 0 unless set). Shared:
+`note_timing.c`. The setting is on the Linux edition's page alone so far ([PLAN.md](details/PLAN.md#open-issues)).
+
+Both games take a song's time from its sound. Each frame, the song's player asks the sound engine where its music is
+(Wwise's `GetSourcePlayPosition`, whole milliseconds; the Mac's 0x100246210, Learn & Play's 0xfcc550). That is the
+place the engine is mixing, not what is heard: a piece waits to be played once it is mixed. From there:
+
+- **The lyrics, the notes counted as missed and the note detection** take that time as it is.
+- **The highway** has two more things added, for what it draws and nothing else:
+  - the profile's own **Display Lag Correction** (OPTIONS, VISUAL SETTINGS): 0 to 300 ms, 50 in a new profile, read as
+    the song is loaded (`song_part_lag`);
+  - up to 80 ms less for a song slowed down (`song_part_ahead`).
+
+So the game has a setting for a slow screen, which moves the notes and not when they count as hit. It can only bring
+them sooner. `RS_NOTE_TIMING` adds to the same sum, and to the lyrics' time: above 0 the notes come sooner, below 0
+later, for speakers that play a little late. A player who follows a sound that is far later plays too late for the game.
+
+For a song slowed down it adds as much less, so that the milliseconds stay the clock's. The speed is what the sound was
+last told (`Time_Stretch`, read at the hook point `ak_set_rtpc_name`), not Riff Repeater's slider: at 88 on it a song
+plays at 0.74 of its speed, by the game's own curve. The Mac game has that curve written out where it tells the sound.
+So a mod's answer at `rr_speed_ratio` doesn't change the speed there, and isn't asked for.
+
+- A song's part makes its times anew each frame, in a method that all of its classes have (`song_part_tick_slot`). A
+  native one is put in front of it in the vtable of a song's class, as for
+  [Adv Display Settings](#rs-re-armeds-options-in-adv-display-settings). It runs the game's and adds the shift. The part
+  comes from the hook point of its camera, `song_camera_range`. So there is no new hook point, and no game has to be
+  translated again.
+- The lyrics' time is moved at the hook point `lyrics_update`, after the mods' own hooks there. A mod still has the
+  song's own time.
+- An edition can also draw the notes as much sooner as its sound leaves sooner after its mixing than the Mac game's
+  (`rs_notes_sound_early`; `RS_MODS_NOTE_SYNC=0` is the original). Learn & Play on Linux does
+  ([Linux design](../linux/DESIGN.md#audio)). A change of that goes in at 2 ms a second while a highway is there.
+
+### The guitar's delay in the sound engine
+
+A trial, off by default and shared (`guitar_delay.c`): four numbers of the game's own sound settings hold a player's
+guitar back, and each has a switch that changes it as the game loads it. The switches are on both installers' pages, for
+both games. They have not been tried on a Mac ([PLAN.md](details/PLAN.md#open-issues)).
+
+| Switch | What it changes | Less delay |
+|---|---|---|
+| `RS_AUDIO_GUITAR_START=1` | The event that starts a guitar waits 480 frames (10 ms), and the engine's blocks are 256. The guitar so starts inside a block, and 96 frames of it wait in the engine for as long as it plays. On: 512, two whole blocks. | 2 ms |
+| `RS_AUDIO_GUITAR_LIMITERS=1` | The two peak limiters on a guitar's way, before its tone (-8 dB, 50:1) and after it (-0.1 dB, 10:1), hold it back by 1 ms each to see a peak before it comes. On: by one frame. | 2 ms |
+| `RS_AUDIO_GUITAR_GATE=1` | The noise gate opens in 1 ms. On: in 0.1 ms. This is for a note after a silence; one after another note finds the gate open. | about 2 ms |
+| `RS_AUDIO_LAST_LIMITER=1` | The last limiter (-0.5 dB, 50:1), for the song's sound too, looks 1 ms ahead. On: one frame. | 1 ms |
+
+- **What it costs.** The first switch changes when the guitar starts and nothing of its sound. With the others a peak is
+  over before the limiter answers, or a click gets through the gate. In the measurements made-up strings kept their
+  loudest peaks to 0.1 dB, and sharp clicks came out up to 4% higher
+  ([figures](../linux/details/PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials)).
+- **How.** `ak_action_delay` is what an event's action waits: a play action's 480 becomes 512. `ak_limiter_settings`
+  and `ak_expander_settings` copy an effect's settings from a sound bank into the effect. The hook after them puts the
+  changed number over the copy. The bank stays as it is, and the parameters that the game sets in play (the gate's
+  threshold) come later and aren't touched.
+- **Whose effect it is** goes by its settings, which are those three limiters' alone among the 20 in the game's banks,
+  and the gates' alone among the expanders. A number that isn't the game's is left as it is.
+- **Not 0 for the look-ahead.** Under one frame (0.000021 s) the limiter's own loop never ends, in both games.
+
+### The sound engine's block, and its render when it is needed
+
+Two more trials for less guitar delay, off by default (not released). Both came from the Linux edition, where they are
+measured ([figures](../linux/details/PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials)). On a Mac they were
+played at 64 and 32 once, on an M1 ([what it showed](details/PLAN.md#open-issues)), and the delay wasn't measured.
+
+**`RS_WWISE_BLOCK=128`, 64 or 32.** The engine makes 256 frames of sound at a time, 5.3 ms, whatever the output's buffer
+is. The size is a constant all through its code.
+
+- The translation has all four sizes in it, and the switch chooses at the start. So nothing is translated or built
+  again for another one. The edit groups `wwise_block_128`, `_64` and `_32` (`tools/targets/mac-x64/edits.map`) each
+  have a switch in the translated code. Without the switch the code does what it did
+  ([the recompiler](../recompiler/README.md)).
+- `audio_ring.c` reads the switch and turns its group on. The cabinets' convolution for a smaller block is
+  `audio_conv.c`. Linux has more on both ([its design](../linux/DESIGN.md#audio)).
+- With 64 or 32 the game takes the guitar in blocks of that size too, where it asks for 128. `audio_chan.c` hands it
+  slots of what it takes (`rs_audio_input_slot`). With slots of 128 the game would read the first half or quarter of
+  each and drop the rest.
+- The output's buffer is the block's size too, unless `RS_AUDIO_FRAMES` says another (`rs_audio_default_frames`). A
+  larger one takes several blocks at a time. That gains nothing, and the guitar's queue holds five blocks at most. With
+  an input and an output on two clocks it then ran over again and again, and each time was a dropout. A buffer that is
+  set larger all the same keeps no spare slot in the queue (`trim_limit` in `audio_in.c`), so that the queue is trimmed
+  before it is full.
+- The output's buffer can be as large as the game's ring, not half of it (`rs_audio_output_cap`), as each block
+  comes when the output asks for it. On an interface that has inputs too it is at most the guitar's slot.
+
+**`RS_AUDIO_ONE_CALLBACK=1`.** As the game has it, the engine's thread renders what the output's ring has room for, a
+period ahead. On, the output's own callback asks that thread for the render just before the game's sink reads the ring,
+with the guitar's sound that has come by then. It is on by itself with a smaller block; `=0` turns it off there.
+
+- The rule is one code for every edition (`overrides/src/audio_ask.c`). The callback waits three quarters of its period
+  at most, and doesn't ask while a render is still going. So a slow render costs the output a dropout and not the
+  device's cycle.
+- The game's silent output has no callback to ask. The game goes over to it when the output device goes away, and it
+  frees a place in the ring by the clock and signals the engine's semaphore. So after 100 ms without a callback the
+  thread renders once for each of those signals, until a callback asks again. Without that the ring stayed empty and the
+  game could stop.
+- Here the callback is the one the game gives its audio graph (`AUGraphSetNodeInputCallback`). `audio_out.c` puts its
+  own in front (`ask_first`), which asks, waits and calls the game's.
+- The wait is a Mach semaphore each way with a counter beside it (`shims/coreaudio/rs_audio_bell.h`; a futex on Linux).
+- The engine's thread stays in the device's workgroup, and follows a change of device between two renders.
+- `RS_AUDIO_LOG=1` logs each five seconds' renders, their time, and how many the output went on without.
+
+In Learn & Play both are that game's own ([Windows design](../windows/DESIGN.md)).
+
 ### Skip Tuner in the Guitarcade
 
 `RS_MODS_GUITARCADE_SKIP=0` is the original. Shared: a hook at the mid point `tuner_skip_offer`, with each game's
@@ -1400,6 +1525,8 @@ What a mod has:
   - 168 are for three and four players, a beta, and free to change. This game has 154 of them. The other 14 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
     which the same `players*.c` hook there. Learn & Play has 130 of the 168.
+  - `sz_folder_decode` and `sz_crc_update` are for the Linux edition's native 7-Zip decoder (not released). Both games
+    have them, and nothing hooks them here ([PLAN.md](details/PLAN.md#next-work)).
   - Four, in both games, are for [the lock on the menus' sound parameters](#a-lock-on-the-menus-sound-parameters) (not
     released). A mod's hook there may look on, but has to leave the call to the game: the fix holds its lock from its
     hook before to its hook after, and a call the mod answers itself would leave it taken.

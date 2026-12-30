@@ -1,0 +1,15 @@
+# The system Wine's C runtime is made on (make.sh): the release's base, Ubuntu 22.04 (linux/install/Containerfile, by the
+# same digest), with a cross compiler for 32-bit Windows. apt's packages are not pinned: another version of the compiler
+# makes other bytes of the same code.
+FROM docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gcc libc6-dev gcc-mingw-w64-i686 make flex bison patch xz-utils python3 curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+# capstone, the translator's one package: the wheel the setup takes (linux/install/rs_lp.py, WHEELS_FOR)
+ARG CAPSTONE_URL=https://files.pythonhosted.org/packages/d1/39/17747862222bb062e86b501f1f148d5ff589b77908b080d30f7f085cbfb7/capstone-5.0.9-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+ARG CAPSTONE_SHA256=273fd8d747d2e35c88f91450be51a603ecfaafb00d96d9f315dcb8689c86193e
+RUN curl -fL --retry 3 -o /tmp/capstone.whl "$CAPSTONE_URL" \
+    && echo "$CAPSTONE_SHA256  /tmp/capstone.whl" | sha256sum -c - \
+    && python3 -m zipfile -e /tmp/capstone.whl "$(python3 -c 'import site; print(site.getsitepackages()[0])')" \
+    && rm /tmp/capstone.whl && python3 -c 'import capstone'

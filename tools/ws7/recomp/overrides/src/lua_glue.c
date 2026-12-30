@@ -41,16 +41,21 @@ void ov_lua_trace(lua_State *L, int status, const char *what, const char *chunk)
 /* (no name in the image; one caller, 0x1001767f0): true if the value converts to a
    number (tonumber) and the result is an integer-typed one (LUA_TINT). Unlike lua_isinteger, an
    integral float such as 2.0 does not count. */
-void RC_FN(lua_isintvalue)(rc_ctx *c) {
-  OV_ARGS_OF(lua_isintvalue, a, c);
-  lua_State *L = OV_PTR(a, lua_State);
-  int idx = (int)OV_U64(a);
+int ov_lua_isintvalue(lua_State *L, int idx) {
   TValue tmp;
   lua_pushvalue(L, idx);
   const TValue *n = luaV_tonumber(L->top - 1, &tmp);
   int r = n && ttisint(n);
   lua_settop(L, -2);
-  OV_RET_I32(c, r);
+  return r;
+}
+
+#ifndef __x86_64__  // (the adapters: on x86-64 the game calls the library itself, linux/src/libraries.c)
+void RC_FN(lua_isintvalue)(rc_ctx *c) {
+  OV_ARGS_OF(lua_isintvalue, a, c);
+  lua_State *L = OV_PTR(a, lua_State);
+  int idx = (int)OV_U64(a);
+  OV_RET_I32(c, ov_lua_isintvalue(L, idx));
 }
 
 void RC_FN(lua_pushfstring)(rc_ctx *c) {
@@ -60,7 +65,7 @@ void RC_FN(lua_pushfstring)(rc_ctx *c) {
   uint64_t slots[rc_va_max(fmt)];
   void *vl = rc_va_from_regs(&a, fmt, RC_VA_PRINTF, slots);
   va_list ap;
-  memcpy(&ap, &vl, sizeof ap);
+  OV_VA_LIST(ap, vl);
   OV_PROTECT_BEGIN(c);  // may collect garbage: finalizers can unwind through guest frames
   const char *r = lua_pushvfstring(L, fmt, ap);
   OV_PROTECT_END(c);
@@ -75,7 +80,7 @@ void RC_FN(luaL_error)(rc_ctx *c) {
   uint64_t slots[rc_va_max(fmt)];
   void *vl = rc_va_from_regs(&a, fmt, RC_VA_PRINTF, slots);
   va_list ap;
-  memcpy(&ap, &vl, sizeof ap);
+  OV_VA_LIST(ap, vl);
   luaL_where(L, 1);
   lua_pushvfstring(L, fmt, ap);
   lua_concat(L, 2);
@@ -105,3 +110,4 @@ void RC_FN(luaL_register)(rc_ctx *c) {
   OV_PROTECT_END(c);
   ov_ret_void(c);
 }
+#endif

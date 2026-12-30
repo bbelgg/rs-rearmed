@@ -67,8 +67,9 @@ void rsg_rijndael_decrypt(const uint32_t rk[], int nr, const uint8_t ct[16], uin
 
 // 0x101376328, SNG payload: AES-CTR. The counter block is data[0..16)
 // (big-endian 128-bit increment); data[16..len) is decrypted into out, of
-// which at most out_len bytes are written. len must be >= 16 (the original
-// computes len - 16 in 32 bits). Returns true unless the key is invalid.
+// which at most out_len bytes are written. Returns true unless the key is
+// invalid, or len is under 16: a file cut off there, which the original, that
+// computes len - 16 in 32 bits, reads on past the end of.
 bool rsg_cryptopp_aes_ctr_decrypt(const uint8_t *data, uint64_t len, const char *key_hex,
                                   uint32_t key_hex_len, uint8_t *out, uint32_t out_len);
 

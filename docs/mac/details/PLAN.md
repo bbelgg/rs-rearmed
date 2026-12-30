@@ -282,6 +282,15 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - Only the first GPU gets a disk cache.
   - A draw keeps its pipeline key while nothing it is made of has changed. But the game sets vertex state or the
     program before every draw, so no draw keeps one until the marks compare values.
+- **Two of Lua's functions had the wrong names** (right in the tables now, not released; a build and a run on the Mac,
+  the iPhone and the iPad are owed). The list of Lua's interface had 0x100e0fc90 as `lua_atpanic` and 0x100e142d0 as
+  `luaL_addstring`. They are `lua_setlevel` and `luaL_addlstring`, by what they do and who calls them.
+  - So in the released app, a text added by its length goes on to its end mark: the whole match, `%0`, in `gsub`, a
+    text with a zero byte in it, a compiled chunk of `string.dump`. And a coroutine's start sets the thread it came from
+    as the function for a fatal error, in the place of counting its depth.
+  - A player is unlikely to have met it. None of the game's 473 scripts uses any of these, and with the wrong names all of
+    them, driven by the test on Linux, do the same (`linux/test/libraries_test.c`). Found by calling each of the 106
+    functions there, where the game's own code can be asked (`shims/game/test/lua_api_cases.h`).
 - **Song archives per platform**: this game reads the Mac archives (`*_m.psarc`), Learn & Play the PC ones
   (`*_p.psarc`). Official DLC has both. A custom song, or a 7-string chart, often exists for one platform only. The
   song files are encrypted with a key per platform, which the other game doesn't have. Nothing from the game may be in
@@ -316,6 +325,47 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - the launcher forcing the game's offline settings when there is no `Rocksmith.ini` yet.
 - **Auto Save**: the skip with a Real Tone cable or a Microphone profile. Learn & Play's title screen calls the dialog
   itself ([Windows plan](../../windows/PLAN.md#open-issues)); this game has not been read for such a call.
+- **The app without its dead code** (not released): `RS_BUILD_ONLINE=0 tools/ws7/recomp/app/build-m4.sh` leaves out the
+  old online services and Crypto++, a tenth of the game's C ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). The
+  game built for arm64 Linux is without them. The Mac's app has everything in it, as before, until somebody has done
+  this on a Mac:
+  - built it that way (a function left out that something still names stops the link), and run the suites;
+  - played every screen of
+    [the run without the dead code](../../windows/TESTING.md#a-build-without-the-dead-code), and found no
+    `[rc] the game called 0x…, which this build leaves out` in the log;
+  - then made it the default in `build-m4.sh`, with **Build the old online code too** in the installer's Advanced
+    settings, as on Linux, and given `rc_end_run` the app's own exit;
+  - and the same for the iPhone and iPad app, which takes the Mac's build of the game.
+- **The notes against the music** (`RS_NOTE_TIMING`, not released;
+  [DESIGN.md](../DESIGN.md#the-notes-against-the-music)): built into the game, and never run on a Mac. With nothing set,
+  nothing of it runs. Left:
+  - a run at 100 and at -100, where the highway and the lyrics have to move by that much;
+  - then its row on the installer's page and its key in the launcher (`RSReARMedInstaller.swift`, `launch.sh`), and on
+    iPhone and iPad. The Linux edition's page has it as one of its own (`LINUX_ONLY` in `rs_settings.py`).
+- **The guitar's delay in the sound engine** (four switches, a trial, not released;
+  [DESIGN.md](../DESIGN.md#the-guitars-delay-in-the-sound-engine)): built into the game and on the installer's page, and
+  never run on a Mac. With nothing set, nothing of it runs. Left: to hear each with a guitar, and to choose which become
+  the default and which go. On iPhone and iPad the app reads them from `options.env`, untried.
+- **The sound engine's block, and its render when it is needed** (`RS_WWISE_BLOCK`, `RS_AUDIO_ONE_CALLBACK`; trials, off,
+  not released; [DESIGN.md](../DESIGN.md#the-sound-engines-block-and-its-render-when-it-is-needed)): written with the
+  Linux edition's code, and on the installer's page.
+  - Built for the Mac and played on an M1 (MacBook Air, macOS 26.7) on 2026-12-28, with a Real Tone Cable connected, the
+    Mac's own speakers, LatencyBuffer 1 and Lower guitar latency.
+  - At 64, 55 s of title and menus: the output went on without 9 blocks, all while the game loaded, and none in the last
+    30 s. A render took 0.1 ms there.
+  - At 32, 110 s with a short song: 19 blocks while it loaded, 2 in the menus and 20 from the tuner on, each 0.67 ms of
+    sound. A render took 0.06 ms, and now and then up to 1.1 ms.
+  - The guitar was whole and no crackle was heard at either, in a short test. The cable is read by the game's own code.
+    An interface or a microphone goes through `audio_chan.c`: a microphone was open beside the cable and its queue kept
+    up, but nobody has played through one.
+  - Left:
+    - the tests, `ctest -R '^audio\.'`;
+    - a run at the defaults, which has to sound as before, and one at 128;
+    - whole songs at 64 and 32, and a guitar on an interface;
+    - why a render at 32 is late now and then in a song. The wait is 0.5 ms there;
+    - the order in which Core Audio calls an interface's input and output in one cycle. With the output first, the newest
+      guitar sound misses the block, and the delay is a buffer longer than it could be;
+    - the guitar's delay measured, against the Linux edition's figures.
 - **The guitar input's queue** (new in 1.23.0): the trim's crossfade and Lower guitar latency.
   - Built for the Mac and played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal. Two
     sessions of songs with a guitar, on 2026-12-09, with a build of the Linux branch.
@@ -406,8 +456,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - the colours in other modes (they were checked in one song);
   - the stuck tone that the tone change hook is for, a rare bug that has not been met.
 - **The videos' new decoder** (not released): the second FFmpeg patch and the sound's whole first frame
-  ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux. There the Mac game itself played, paused and
-  left a lesson's video with the library in the place of its own (2026-12-24). On an M1 (macOS 26, 2026-12-28) it
+  ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux. There the Mac game now
+  plays its videos with this library. On an M1 (macOS 26, 2026-12-28) it
   built, `ctest -R '^bink\.'` passed, and a video in the game looked and sounded right. Still to do: iPhone and iPad.
 - **Screen shape**: full screen on a 16:10 or ultrawide screen.
 - **Hardware**: Macs and GPUs other than the M2 and M1 MacBook Air, 120 Hz ProMotion displays, sleep and wake,
@@ -425,6 +475,16 @@ Being looked into, with no promise of if or when:
   to run it: [TESTING.md](../TESTING.md#three-and-four-players-the-options). What is
   [built](#three-and-four-players-built) and what is [left](#three-and-four-players-left) is at the end of this
   section.
+- **The open libraries of today** (not released). On Linux the Mac game's libpng is 1.6.59 and its libjpeg is
+  libjpeg-turbo 3.2.2, on arm64 through this app's own adapters ([Linux design](../../linux/DESIGN.md#libraries)). Here
+  they are the versions the game has, 1.5.13 and 8d, with their known faults. Neither game has such a picture, so nothing
+  is urgent. To move: `linux/pictures/build-pictures.sh`'s two in the place of `shims/game/third_party`'s in
+  `shims/game/CMakeLists.txt` (the adapters take either libpng). Owed then: `game.difftest.x86_64` with the differences
+  the Linux page names, and a run.
+- **Strings counted and archives asked natively** (not released), as the Mac game's Linux builds have them, where a large
+  library is ready sooner ([Linux design](../../linux/DESIGN.md#libraries)). They are the `text` and `archive` override
+  modules. Here they would be two more modules of the app's build. They need a run, and the mounting's time before and
+  after.
 - **iPhone and iPad** (the work is in [ios/README.md](../../../ios/README.md), none of it released): the Mac game runs
   on an iPad Air. Whether the project takes iOS into `main` and its releases is the maintainer's call.
   - How it got there, for whoever changes it:
@@ -464,20 +524,25 @@ Being looked into, with no promise of if or when:
   profile. Whether the row is there for the game's two with the setting off is open.
 - **Performance**: what the profile found to work on, with `dsp_fft` and the two Vorbis functions still fenced first
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)).
+- **The Vorbis decoder and the Kiss FFT both games share on Linux** (`shims/game/src/ak_vorbis.c` and
+  `third_party/kissfft-131.2.0`, the override modules `vorbis` and `kissfft`, not released) would do here too. They are
+  portable C, and nothing of them is fenced. Learn & Play on the Mac has both files in its build, switched off
+  (`win32_vorbis.c` and `win32_kissfft.c` want `-DLP_VORBIS` and `-DLP_KISSFFT`). Owed, on a Mac: the modules in
+  `overrides/build.sh` and the app's builds, `linux/test/vorbis_test.c` and `kissfft_test.c` built and run (against the
+  game's own under Rosetta), and a song in each game.
 - **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference
   algorithm here. On x86-64 Linux the same file uses AES-NI. There it decrypts the songs' files 5 times, and the
   archives' tables 7 times, as fast as the game's own Crypto++
-  ([Linux](../../linux/details/PERFORMANCE.md#zlib-and-aes)). Apple silicon has AES instructions too (ARMv8's).
+  ([Linux](../../linux/details/PERFORMANCE.md#zlib-aes-and-7-zip)). On arm64 Linux it uses ARMv8's (not released), which
+  Apple silicon has too. For the Mac, iPhone and iPad that form is written and off: `-DRS_AES_ARMV8` in the build of
+  `shims/game` turns it on. The test `game.aes` runs it on a Mac. Owed: that test's run, and a song played with it on.
   Whether a song's start would notice is not measured.
-- **The engine's render in the output's callback**: on Linux, `RS_AUDIO_ONE_CALLBACK=1` has Wwise render in the
-  output's own callback, a block when the output needs it. Without it, Wwise's thread renders a period ahead.
-  - It took 2.7 ms off at 128 frames on made-up devices. Through an interface it took 2.6 ms off (22.7 ms to 20.1),
-    once PipeWire was kept from queueing a period more for the interface. A render takes about 0.1 ms of the 2.67 ms
-    period ([Linux](../../linux/PERFORMANCE.md#audio-latency); `linux/src/audio_glue.c`).
-  - The callback asks the engine's thread for the render, and waits three quarters of its period at most. A render
-    can take 31 ms at a song's start, which in the callback would hold the device's cycle.
-  - Here the same would be done in `audio_out.c`'s LEngine thread and the sink's HAL callback, with its workgroup.
-    Not tried.
+- **The 7-Zip archives by today's LZMA decoder** (not released). On Linux both games' are
+  ([Linux design](../../linux/DESIGN.md#libraries)). The hook points are in this game's translation too, and nothing
+  here uses them. To have it on the Mac, iPhone and iPad: `overrides/mods/sevenzip.c` and the SDK's `LzmaDec.c`,
+  `Lzma2Dec.c` and `Asm/arm64/LzmaDecOpt.S` in `overrides/mods/build.sh` (Learn & Play: `build_shims.sh`,
+  `ios/build_lp.sh`), over the system's zlib. Owed then: a start with `RS_NATIVE_7Z=check`, whose log says
+  `0 different`.
 - **The render API on the OpenGL renderer**: the note and highway colours are Metal's alone here. A Mac without
   Metal, or the fallback, has `rs_render_api_version` 0.
   - The Linux edition has the API on OpenGL, in its system OpenGL library (`linux/gl/render_gl.c`). It finds the rule
@@ -485,6 +550,13 @@ Being looked into, with no promise of if or when:
     ([Linux](../../linux/DESIGN.md#renderer)).
   - Here the same would go in front of Apple's OpenGL, in `rsgl.c`'s GL backend or a library like Linux's.
     `rs_gfx.c` already takes the API from the system library where it has one.
+- **What a tile-based graphics chip need not move**: Apple's chips draw a pass in memory of their own, as a Raspberry
+  Pi's does. The Metal core stores every picture of a pass, wanted or not, and loads each that isn't cleared
+  (`mtl_draw.m`). On Linux a depth that a clear is about to cover, and a target that a draw is about to cover, are given
+  up first (`linux/gl/tile_gl.c`, not released).
+  That took 3 to 6% off a frame on a Raspberry Pi 5
+  ([Linux](../../linux/details/PERFORMANCE.md#a-raspberry-pi-5)). Here it would be the load and store actions of the
+  core's passes, for Learn & Play too. Not measured.
 - **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports. So a report
   that waits on a lock another thread holds still ends the process ([Linux log](../../linux/LOG.md), 2026-12-11).
   - The app's `crash_handler` (`tools/ws7/recomp/app/rc_main.c`) writes its lines with `write` alone. Then it writes a
@@ -505,17 +577,25 @@ Being looked into, with no promise of if or when:
   - It has the built-in fixes and mods, and an AppImage whose setup takes the game from the player's Steam.
   - On arm64 the setup builds the game on the player's PC, as this edition's does, and Learn & Play too: a beta
     ([its plan](../../linux/PLAN.md)).
-- **The videos by the game's own library**: arm64 Linux translates RAD's `libBink2Macx64.dylib` from the player's game
-  ([Linux](../../linux/ARM64.md#video-bink)), as Learn & Play does `bink2w32.dll`.
-  - The same module could take the place of FFmpeg and its Bink 2 patch, here and on iPhone and iPad. There would be no
-    FFmpeg to build, and none of its source beside a release.
-  - Its loading is under `__linux__` in `rc_image.c` today. Not started. Its speed against FFmpeg's is not measured.
+- **The videos by the game's own library**: RAD's `libBink2Macx64.dylib` can be translated from the player's game, as
+  arm64 Linux did in 1.24.0 ([Linux](../../linux/ARM64.md#video-bink)). FFmpeg's decoder makes the same pictures by now,
+  and took half the time there, under emulation. So this stays undone.
 - **The menus' pauses with a large library**: Learn & Play's opened Learn a Song and Lessons in 0.5 s with about 2,000
   songs on a Linux PC. Most of that was the game's own JSON code, which it now reads natively
   ([Windows design](../../windows/DESIGN.md#libraries)).
-  - This game has the same JSON classes. Its menus' pauses are not measured, here or on Linux.
-  - If they are long too, the same fix would need its own offsets and names (`tools/targets/mac-x64`, `unsupported`
-    today).
+  - This game has the same JSON classes. On Linux it reads them natively too (not released): the override module `json`
+    (`tools/ws7/recomp/overrides/src/json_glue.c`), by the rules both games share (`mods/json_values.h`). A save of the
+    profile holds the menus up for 54 ms there, 182 before ([Linux](../../linux/details/PERFORMANCE.md#the-menus-pauses)).
+  - The Mac's, iPhone's and iPad's builds don't have the module yet, and nothing of theirs has changed. To take it in:
+    add it to the modules `tools/ws7/recomp/overrides/build.sh` and `app/build-m4.sh` build and skip, its two memory
+    barriers and `%f` (which it writes itself) included, translate the game again, and run it with `RS_NATIVE_JSON=check`
+    through the menus. Its pauses are not measured there, and are longer, as its game is translated.
+- **The game's busiest functions natively**: Linux has 112 of them as override modules
+  (`tools/ws7/recomp/overrides/src`, not released; [Linux design](../../linux/DESIGN.md#libraries)): the walks through
+  the scene, the drawing between the calls of OpenGL, the note highway, the particles, small blocks of memory, the
+  sound engine's effects and the note detection. This edition translates the same code with the same fences, and could
+  take the modules by `overrides/build.sh` and `app/build-m4.sh`. That waits for a first game run on arm64 Linux, and
+  for a Mac: to build them, compare them there (`RS_NATIVE_SCENE=check` and the others), and measure `0` against none.
 - **One code base for both games**:
   - Shared today:
     - the recompiler with its two front ends, the renderer, CoreAudio and the offline Steam behaviour;

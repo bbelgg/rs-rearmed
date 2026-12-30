@@ -74,7 +74,8 @@ class Scope(unittest.TestCase):
         # (the setup is Python the AppImage carries: a run, no build; the tests are make check's: a build, no run)
         s = scope.scope(["linux/install/rs_install.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
-        for path in ("linux/install/container-build.sh", "linux/Makefile", "linux/lp/lp_audio.c", "linux/lp/lp.mk"):
+        for path in ("linux/install/container-build.sh", "linux/Makefile", "linux/lp/lp_audio.c", "linux/lp/lp.mk",
+                     "tools/ws7/recomp/runtime/rc_folder.c"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]),
                              (["linux"], ["linux", "linux-arm64"], ["linux", "linux-arm64"]), path)
@@ -131,7 +132,8 @@ class Scope(unittest.TestCase):
                      "shims/include/rs_render.h", "tools/ws7/recomp/xlat/core.py",
                      "tools/ws7/recomp/build/gen_image.py", "tools/ws7/vtables/macho.py",
                      "tools/ws7/recomp/runtime/rc32_hook.c", "tools/ws7/recomp/runtime/rc32_mem.c",
-                     "tools/ws7/recomp/runtime/rc.h", "tools/ws7/recomp/runtime/rc_hook.c"):
+                     "tools/ws7/recomp/runtime/rc.h", "tools/ws7/recomp/runtime/rc_hook.c",
+                     "shims/game/src/crypto_aes.c"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], self.EVERY, self.EVERY),
                              path)
@@ -143,7 +145,7 @@ class Scope(unittest.TestCase):
         self.assertEqual((s["build"], s["run"]), (self.EVERY, self.EVERY))
         self.assertIn("mods", s["suites"])
         # (the Mac game's own: the Mac app and Linux, not Learn & Play)
-        for path in ("shims/game/src/crypto_aes.c", "shims/cg/src/cg_shim.cpp",
+        for path in ("shims/game/src/crypto_game.c", "shims/cg/src/cg_shim.cpp",
                      "tools/ws7/recomp/app/seam_platform.c", "tools/targets/mac-x64/mids.map"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "linux"], self.MAC_GAME, self.MAC_GAME),
@@ -168,7 +170,7 @@ class Scope(unittest.TestCase):
         # (and what it doesn't: Metal, the recompiler, the Mac app's own)
         for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc_objc.c",
                      "tools/ws7/recomp/app/rc_main.c", "shims/game/src/efd_util.c", "tools/ws8/netguard/netguard.c",
-                     "shims/bink/bink_shim.c", "shims/bink/test/bink_play.c", "win-x86/app/lp_window.m",
+                     "shims/bink/CMakeLists.txt", "win-x86/app/lp_window.m",
                      "win-x86/shims/audio/wa_coreaudio.c", "win-x86/build/build.sh", "win-x86/shaders/corpus.py"):
             self.assertNotIn("linux", scope.scope([path])["build"], path)
         self.assertEqual(scope.scope(["tools/play-native/gamefiles.py"])["editions"], ["mac", "lp", "linux"])

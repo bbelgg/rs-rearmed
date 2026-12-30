@@ -12,15 +12,19 @@ tools/targets/
                      (the depot, the program); flat `key = value` lines
     symbols.map      NAME  ADDRESS  CONVENTION  PROTOTYPE   functions and globals the build touches
     offsets.map      NAME  VALUE                            struct fields, sizes, vtable slots (NAME_slot)
-    drops.map        MODULE  ADDRESS                        dead code once MODULE replaces a library wholesale
+    drops.map        MODULE  [empty]  ADDRESS...            functions a build leaves out (below)
     edits.map        GROUP  ADDRESS  LEN:CHECK  EDIT        instructions a mod can switch to others (below)
     mids.map         NAME  ADDRESS  (VALUES) [-> CONTS]      mid points: a mod's hook before one instruction (below)
-  win-x86/           Learn & Play (Steam, 32-bit PE): the same files, without drops.map; target.toml also pins
-                     Microsoft's DLLs
+  win-x86/           Learn & Play (Steam, 32-bit PE): the same files; target.toml also pins Microsoft's DLLs
     relaxed.map      ADDRESS [+calls] WHY                   relaxed functions relaxed.list doesn't name (xlat/relaxed.py)
+    false_relocs.map ADDRESS...                             words its rebuilt relocation table has that are no
+                                                            addresses (docs/recompiler, PE images)
+    likely.map       RETURN-ADDRESS  FUNCTION... [...]      what calls through a pointer mostly reach (below)
+    hot.map          PAGE  DIGITS...                        the functions that take the time in the game (below)
   names/             shared by every target
-    overrides/*.list the functions each override module replaces: the Mac's modules, and win32.list, Learn &
-                     Play's built-in fixes (`NAME wrap`: kept translated beside the native one)
+    overrides/*.list the functions each override module replaces: the Mac game's modules (on Linux alone json.list's
+                     and those of its busiest functions, scene, drawing, effects and loops, each once it is there),
+                     and win32.list, Learn & Play's built-in fixes (`NAME wrap`: kept beside the native one)
     hooks.list       hook points (the names mods use with rc_hook_add_name)
     seam.list        what the platform seam (app/seam_platform.c) calls and reads
     refs.list        other functions and globals native code calls or reads (also the shims/game tests)
@@ -29,6 +33,7 @@ tools/targets/
     edits.list       edit groups (rc_edit_enable), mids.list mid points (rc_mid_add_name)
   targets.py         reads the tables; `gen` writes what one build needs, `addr NAME...` prints addresses
   check.py           the lists, the maps and the code agree (below)
+  hot.py             makes hot.map from recordings of the game, and reads it
   mod_use.py         what the released mods of other projects use is still there: mods/*.use, one file a mod,
                      made from its library with --read
   test_targets.py    check.py on the committed tables, and that it catches what it should (ctest: targets.check)
@@ -53,10 +58,11 @@ for that target; code can test `#ifndef RC_UNSUPPORTED_<name>`.
   - `offsets.map` and `symbols.map`, for a mod (`rc_off`, `rc_addr`).
   - The edit groups and mid points (`rc_edit_enable`, `rc_mid_add_name`).
 - `skip/<module>.skip`: the generators' skip lists, one per override module. Each has its names' addresses and its
-  `drops.map` lines as `ADDR drop`. `hooks.skip` has `ADDR wrap` for each hook point. A name marked `wrap` in its list
-  also gets an `ADDR wrap` line. Only the 32-bit generator reads that line as "keep it translated beside the
-  override". `gen_image.py` (64-bit) reads `ADDR wrap` as a hook point. So `win32.list`, the one list with the mark,
-  makes a skip file for a 32-bit target only.
+  `drops.map` lines as `ADDR drop` or `ADDR empty`. A group of `drops.map` that is no override module has a file of its
+  own. `hooks.skip` has `ADDR wrap` for each hook point. A name marked `wrap` in its list stays translated beside the
+  override: `ADDR wrap` for the 32-bit generator, `ADDR own` for `gen_image.py` (64-bit), which reads `ADDR wrap` as a
+  hook point. `win32.list`, `json.list` and the busiest functions' (`targets.py`'s MODULE_ABI) are
+  for one game each, and make a skip file for its target only.
 
 Who runs it:
 
@@ -68,6 +74,50 @@ Who runs it:
 - The CMake build, one per target it needs (`cmake/RSTargetNames.cmake`). The differential tests of `shims/game` and
   `shims/platform` map the Mac image, so they use mac-x64's. Their `RS_ORIG_*`, `RS_KEY_*` and `RS_RANGE_*` defines
   are `RC_ADDR(name)` (`shims/game/include/rs_names.h`).
+
+## Functions left out
+
+`drops.map` lists functions of one binary that a build doesn't translate, because nothing reaches them. They go by
+address, as they have no names, and one by one, never by range: other libraries' functions lie among them.
+
+```
+online       0x10096bcd0                                 # goes with the module `online`
+online_code  0x14667f0 0x14668c0 0x1b252f0               # a group of its own: the build decides
+online_code  empty 0x1c2dfc0                             # called all the same: an empty function in its place
+```
+
+- **An override module's name** is for what that module makes dead. It is in the module's skip file, so each build with
+  the module leaves it out.
+- **A name no list has** is a group of its own, with its own skip file. `online_code` is the old online services' code,
+  and `crypto_code` Crypto++. In the Mac game each is dead once the module it is named after is in, in Learn & Play once
+  the native code for it is. [Which builds leave them out](../../docs/recompiler/README.md#functions-left-out).
+- **A function its list marks `wrap`** may be in such a group (Crypto++'s three in `win32.list`): then it has no original
+  beside the native one.
+- **`empty`** is for a function that something still calls, and that has nothing left to do. These are the start-up
+  functions of the libraries left out, which the game calls from its list of initializers.
+
+An address belongs on the list when nothing the build keeps can reach it: no call, no jump, no pointer in the data,
+and no name of these tables. `check.py` fails on one with a name, but for the marked ones above. The proof is a run of the game without them
+([Windows testing](../../docs/windows/TESTING.md#a-build-without-the-dead-code)). If the game reaches one all the same,
+the run ends with its address in the log.
+
+## The functions that take the time
+
+`win-x86/hot.map` has the functions of the game and its DLLs that `perf` found running while the game was played: from
+the start through the sign-in and the song list into a song. Learn & Play's setup on Linux compiles the others at `-O1`,
+which saves it time ([design](../../docs/linux/DESIGN.md#installer-and-build)). Nothing else reads it.
+
+```
+image game 6483fc89...          the image the lines below are of, by its SHA-256
+1559 d10 e20 f00                its functions at 0x1559d10, 0x1559e20 and 0x1559f00
+```
+
+- **A function that isn't listed** is compiled at `-O1`: a new one the translator finds, or one that never took
+  time in our recordings. It runs the same, and hardly slower ([how much](../../docs/linux/details/PERFORMANCE.md#learn--plays-build)).
+- **An image with another SHA-256** has no list. All of it is compiled at `-O2`.
+- **To make it again**: [Linux testing](../../docs/linux/TESTING.md#where-the-time-goes). It isn't needed for a release. A
+  part of the game that turns out slow is a reason, or a translator that finds many functions at other addresses. A
+  new list is a new translation for every player, so change it with something else that needs one.
 
 ## Hook points on a target with another ABI
 
@@ -112,6 +162,8 @@ Play 130.
   name, edit or mid point does its work there. For example, the mid points `colours_player1` to `19` do
   `string_colour_at`'s.
 
+`sz_folder_decode` and `sz_crc_update`, in both games, are the native 7-Zip decoder's on Linux (not released).
+
 A call by name (`rc_call_name`, a mod's `OV_GUEST`) to a `custom` function passes the prototype's arguments where the
 prototype says. They are the Mac's arguments, in the Mac's order. So a prototype with every register named is all it
 takes, and one that names none is refused. Where the stack has them in another order, `@stack0` is its first word and
@@ -123,7 +175,7 @@ These prototypes are refused too:
 - a stdcall, thiscall or fastcall function whose stack arguments don't match its own `ret N`.
 
 A cdecl or `custom` function's `ret` says nothing about its arguments, so nothing checks those prototypes. In
-`win-x86`'s table, 10 of the 21 points for mods are like this, 3 of the 4 for the lock, and 62 of the 130 for a third
+`win-x86`'s table, 10 of the 20 points for mods are like this, 3 of the 4 for the lock, and 62 of the 130 for a third
 and a fourth player.
 
 ## Edits and mid points
@@ -153,6 +205,9 @@ An `edits.map` line has:
 - the edit. It is either patches inside the range (`+OFFSET=HEX`, the same length), or `=HEX`: instructions in place
   of the whole range. Those may be any length and are decoded from the range's address. Flow goes on at the range's
   end.
+
+Groups named by a number (`wwise_block_128`, `_64`, `_32`) are one edit in several sizes: their lines may stand at the
+same address, with the same `LEN:CHECK`, and a player's switch turns one of them on.
 
 A `mids.map` line has:
 
@@ -209,6 +264,23 @@ tuning's expected pitch, group `seven_string`) sent every bass string 0-3 into t
 
 Lay a replacement out with no such branch. `test_targets.py` checks for one, with capstone.
 
+## Likely calls
+
+`win-x86/likely.map` says what the busiest of the game's calls through a pointer mostly reach: a call's return address,
+then the functions, the most called first, and `...` where many of its calls go elsewhere. At such a call the translator
+compares the pointer with them before anything is looked up ([recompiler](../../docs/recompiler/README.md#decode-and-memory)).
+
+It is a hint. A wrong line or a missing one changes how long something takes, never what it does. So nothing has to be added
+here for a new fix or hook point.
+
+To make it again, on Linux:
+
+1. Translate the game with `RC_LIKELY=0` in the environment, so that every such call is looked up.
+2. Play what should count, each run with `LP_PROF_CALLS=FILE`.
+3. `python3 tools/ws7/recomp/build/likely.py --keep MAP FILE... > NEW`, then put the new file in the old one's place.
+
+A new map is a new translation for every player, half an hour on their PC: change it with something else that needs one.
+
 ## Adding a game function, global or field
 
 1. Add the name to the list in `names/` for the code that uses it.
@@ -233,5 +305,7 @@ Comments may cite addresses of a game binary as evidence; code may not use them.
   runs;
 - an address or an offset is not a number, or an `offsets.map` line has more than a name and an offset before its
   comment;
+- `drops.map` has an address twice, or one that has a name: any name in a group of its own, an overridden or hooked one
+  in a module's (one marked `wrap` may be there);
 - Learn & Play's own sources, built for that game alone, use a name that `win-x86` marks `unsupported`. It would not
   compile there.

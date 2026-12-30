@@ -21,6 +21,14 @@ mouse_state_size                  unsupported  Mac-only: a Mac mouse state's siz
 thread_priority_index             0x14    # engine thread: int32 priority index (read at the inlined sites, 0x106b4eb, 0x163cc0e)
 thread_pthread                    unsupported  Mac-only (pthread_t); the Windows thread handle is +0x20, read at the inlined sites of thread_set_priority
 path_obj_refs                     0x1c    # interned path object: int refcount
+path_obj_md5                      0xc     # 0x1423d86
+archive_contents                  0x58    # 0x1423d24
+archive_flags                     0x1c    # 0x1423d64
+archive_files                     0x74    # 0x1423da3: a stdext::hash_map
+archive_priority                  0x5c    # 0x19bf420
+files_root                        0x50    # 0x141ca01
+files_lock                        unsupported  not looked for: the game's own functions hold it (win32_archive.c)
+files_here                        0x30    # 0x141ca51: a stdext::hash_set
 rmutex_owner                      unsupported  Mac-only (pthread recursive mutex); the CRITICAL_SECTION-based lock keeps its owner at cs_lock_owner
 rmutex_depth                      unsupported  Mac-only (pthread recursive mutex); the CRITICAL_SECTION-based lock keeps its depth at cs_lock_depth
 dlc_installing                    0x6     # DLC coordinator: the batched mount runs on these (win32_overrides.c, 0x1449310)
@@ -36,6 +44,10 @@ dlc_map_end                       0x3c    # DLC coordinator: map end node
 dlc_map_size                      0x40    # DLC coordinator: map size
 asset_load_name                   0x10    # AssetLoadRequest (ctor 0x1488a30: name +0x10, category +0x28, path +0x30) and AssetLoadResponse (read at 0xfab0d0)
 fs_exists_slot                    0x6     # file system object vtable: thiscall bool(const char *path), the path from where the object is mounted (the whole one's is asked at 0x101bd1e; an archive's is 0x1423900, vtable 0x1d5b22c)
+fs_add_ref_slot                   unsupported  not looked for: the native look-up of a file is the Mac game's
+fs_release_slot                   unsupported  not looked for: the native look-up of a file is the Mac game's
+fs_priority_slot                  0x3     # 0x141c960
+fs_open_slot                      unsupported  not looked for: the native look-up of a file is the Mac game's
 asset_loader_manager              0x4     # asset loader thread's functor (0x14adf20)
 asset_loader_stop                 0x8     # asset loader thread's functor: u8
 asset_loader_pass_slot            0xb     # AssetFactoryManager vtable: 0x14adf36 calls [vtable + 0x2c]
@@ -143,6 +155,9 @@ ak_src_pbi                        0xc     # ak_src_submit 0x1a98f10; the stream 
 ak_pbi_src_info                   0x64    # 0x1a9946d; the file ID at +4 (-1 when none), its name at +0x14
 ak_src_info_file_id               0x4     # 0x1a994bf: the ID the stream is opened by
 ak_src_position                   0x18    # ak_src_submit: the block's position (to the buffer's +0x18), then += frames (0x1a98f33)
+ak_action_type                    0x20    # 0x1a6696e: compared with 0x503 as an action is queued
+ak_limiter_ahead                  0x18    # ak_limiter_settings: the block's third float
+ak_expander_attack                0xc     # ak_expander_settings: the block's third float
 ak_vorbis_codebook_count          599     # 0x1ddabc8 to 0x1ddb524, as the Mac's
 ui_note_stats_0                   0xb0    # RSMods' ptr_noteDataOffsets from *0x1ee062c (ui_manager), Learn a Song's; read in runs: the counts below, playing and paused
 ui_note_stats_1                   0x18    # RSMods' path, read in runs
@@ -549,7 +564,10 @@ colours_rgb                        0x350       # 0x109a195 in string_colour
 colours_packed                     0x890       # 0x100f56a, where the Mac's 0x1003c12e0 calls string_colour_at
 song_part_player                   0x8         # 0x1374cc6
 song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
+song_part_ahead                    0x3f4       # 0x135f2e5: (1 - speed / 100) * -0.08; added with +0x3f0 to the highway's time alone (0x1362d3b, 0x13652bd)
+song_part_lag                      0x3f0       # 0x135e9de (VisualLagCalibration / 1000)
 part_camera_id                     0x8         # 0x1371119 (its maker 0x13710d0)
+song_part_tick_slot                0x25        # 0x135f250 in the vtables 0x1d52a70 (GamePlaysong), 0x1d52c60 (GamePlaysongLAS), 0x1d21f18 (GamePlaysongSA), 0x1d22388 (GRGame_PlaySong_GE), as the Mac's; the song's player has the time from GetSourcePlayPosition (0xfcc550)
 guitar_entry_state                 0x10        # 0x1117281, 0x1118216
 guitar_state_stage                 0x28        # 0x1118219
 guitar_keeper_busy                 0x19        # 0x11173cd
@@ -672,20 +690,645 @@ signin_cloud_slot                  0x3c        # +0xf0 (0x134ec42, save_file_wri
 two_cables_notice_due              0x14a       # read at 0x1341aa3 and cleared at 0x1341b1a once shown (0x1341670, two_cables_notice_ret), the screen in ebx
 player_tuner_delete_slot           0x0         # the tuner's scalar deleting destructor, with 1: tuner_stage_leave, 0x1137020 (0x1137037), tuners_update (0x1136f90)
 # --- A third and a fourth player in a song: end
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): begin
 json_node_members_slot           0x1d    # +0x74: json_object_list in 0x1d5a1c0, json_array_list in 0x1d59b80 (0x1406723)
 json_object_members              0x10    # 0x1402676: a std::deque: its proxy, map, map size, first and count
 json_bool_value                  0x8     # 0x13fbac3
 profile_members                  0x38    # 0x1416bd7: std::vector of 0x18-byte strings
 json_list_array                  0xc     # 0xfb0f2a
-# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+# --- The game's JSON, natively (overrides/mods/json_values.h: win-x86/shims/win32_json.c, overrides/src/json_glue.c): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): begin
+object_flags                   0x20    # 0x155ee37: bit 9, nothing below it is updated
+object_parent                  0x24    # 0x1583c19
+object_local                   0x4c    # 0x1583c25
+object_properties              0xb8    # 0x1561fda
+object_collision               0xc4    # 0x1583c94
+list_item_value                0x8     # 0x1561fe4
+node_children                  0xd8    # 0x155ee80
+node_children_used             0xde    # 0x155eee4
+mesh_model_sphere              0xf0    # 0x1641c41
+mesh_sphere_fixed              0x144   # 0x1641c32
+update_time                    0xc     # 0x155ee51
+update_animate                 0x10    # 0x155ee4a
+object_update_slot             0x1a    # 0x155ee92
+object_place_slot              0x1f    # 0x155ee63
+object_sphere_slot             0x20    # 0x16419f5
+property_animate_slot          0x13    # 0x1561ffb
+controller_step_slot           0x14    # 0x1562015
+collision_follow_slot          0x13    # 0x1583ca0
+object_sphere_tested           0x28    # 0x10b5220
+class_parent                   0x4     # 0x10b530d
+gatherer_view                  0x28    # 0x10b5393
+gatherer_list                  0xa8    # 0x10b53ae: the places, how many are used, how many there are, how many more to make
+object_class_slot              0x2     # 0x10b52fa
+object_gathered_slot           0x23    # 0x10b538b
+crowd_sprites                  0x1e0cc # 0x138a96e
+sprite_size                    0x20    # 0x138a95e
+sprite_far                     0x0     # 0x138aa35
+sprite_material                0xc     # 0x138a9a1
+sprite_picture                 0x10    # 0x138a998
+sprite_flags                   0x1c    # 0x138a98e
+material_order                 0x854   # 0x138a9a8
+picture_order                  0x24    # 0x138a99b
+tree_parent                    0x4     # 0xfe2c5d
+tree_left                      0x8     # 0xfe2c4b
+tree_right                     0xc     # 0xfe2c40
+tree_key                       0x10    # 0xfe2be7
+string_spans                   0x14    # 0xfe2bec
+sound_samples_used             0x50    # 0x1096363
+channel_samples                0x0     # 0x1096368
+channel_peaks                  0x14    # 0x109638c
+shop_packs                     0x18    # 0x145b1db
+shop_waits                     0x24    # 0x145b1f6
+pack_size                      0x3c    # 0x145b2b2
+pack_request                   0x20    # 0x145b1de
+steam_connected                0xc8    # 0x1448363
+steam_requests                 0xa8    # 0x144836c
+requests                       0x18    # 0x1448376
+request_answered               0x4     # 0x145c65a
+steam_request_known_slot       0x1c    # 0x145b1fe
+steam_request_answer_slot      0x1a    # 0x145b227
+dsp_end                        0x4     # 0x13f3aba
+dsp_lags                       0x8     # 0x13f39c0
+dsp_sound_count                0x14    # 0x13f36cb
+dsp_re_count                   0x28    # 0x13f3725, 0x13f3adc
+dsp_re_now                     0xb0    # 0x13f36e7
+dsp_im_now                     0xb4    # 0x13f36f6
+dsp_sound                      unsupported  not looked for: the native loop is the Mac game's
+dsp_re                         unsupported  not looked for: the native loop is the Mac game's
+dsp_im                         unsupported  not looked for: the native loop is the Mac game's
+dsp_half                       unsupported  not looked for: the native loop is the Mac game's
+dsp_fft_work                   unsupported  not looked for: the native loop is the Mac game's
+detector_step                  unsupported  not looked for: the native loop is the Mac game's
+detector_blocks                unsupported  not looked for: the native loop is the Mac game's
+detector_newest                unsupported  not looked for: the native loop is the Mac game's
+detector_room                  unsupported  not looked for: the native loop is the Mac game's
+detector_count                 unsupported  not looked for: the native loop is the Mac game's
+detector_loudness              unsupported  not looked for: the native loop is the Mac game's
+detector_sure                  unsupported  not looked for: the native loop is the Mac game's
+detector_last                  unsupported  not looked for: the native loop is the Mac game's
+detector_peak                  unsupported  not looked for: the native loop is the Mac game's
+detector_slow                  unsupported  not looked for: the native loop is the Mac game's
+detector_highest               unsupported  not looked for: the native loop is the Mac game's
+block_size                     unsupported  not looked for: the native loop is the Mac game's
+block_notes                    unsupported  not looked for: the native loop is the Mac game's
+block_note_count               unsupported  not looked for: the native loop is the Mac game's
+block_time                     unsupported  not looked for: the native loop is the Mac game's
+block_repeats                  unsupported  not looked for: the native loop is the Mac game's
+block_soon                     unsupported  not looked for: the native loop is the Mac game's
+block_marked                   unsupported  not looked for: the native loop is the Mac game's
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+mounts_listed                  0x3c    # 0x141ca74, 0x141d175
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): begin
 efd_pools                        0xc     # 0x1309e8d
 efd_pool_size                    0x44    # 0x1309e83: 17 * 4
 efd_pool_used                    0x4     # 0x149e1c6
 efd_pool_block                   0xc     # 0x149e1c3
 efd_pool_lock                    0x2c    # 0x149e19f
-# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c and overrides/src/alloc_glue.c): end
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): begin
+draw_sphere                      0x4     # 0x176afdc
+draw_effects                     0x8     # 0x176afe7
+draw_properties                  0xc     # 0x176aff5
+draw_place                       0x10    # 0x176affe
+draw_streams                     0x14    # 0x176b55c
+draw_pass                        0x18    # 0x176b009
+draw_part                        0x1c    # 0x176b6d4
+draw_fresh                       0x20    # 0x176aeb2
+streams_decl                     0x8     # 0x176b0d4
+streams_which                    0x10    # 0x176b606
+streams_count                    0x16    # 0x176b5e6
+streams_indices                  0x1c    # 0x176b564
+object_users                     0x4     # 0x176af7f
+object_free_slot                 1       # +4 (0x176b0a9)
+object_name                      0x10    # 0x176b083
+object_controllers               0x14    # 0x176af09
+object_extras                    0x18    # 0x1559d36
+object_extras_used               0x1c    # 0x1559d22
+object_sphere                    0x2c    # 0x176af9d
+object_world                     0x80    # 0x176af89
+controller_next                  0x38    # 0x176af19
+controller_ready_slot            24      # +0x60 (0x176af12)
+extra_name                       0x10    # 0x1559d58
+extra_float                      0x14    # 0x177529e
+extra_floats                     0x18    # 0x17752cb
+shared_used                      0x2c    # 0x1776ec3
+shared_found                     0x44    # 0x1776ebf
+drawn_properties                 0xd4    # 0x176af20
+object_effects                   0xd8    # 0x176af29
+mesh_materials                   0xdc    # 0x176af47
+mesh_materials_used              0xe4    # 0x176af38
+mesh_material                    0xe8    # 0x176af32
+mesh_material_size               0x2c    # 0x176af44
+mesh_material_streams            0xc     # 0x176af74
+mesh_streams                     0x100   # 0x176b610
+mesh_streams_used                0x108   # 0x176b7d6
+mesh_instances                   0x13c   # 0x1649df7
+mesh_instanced                   0x144   # 0x176b703
+mesh_modifiers_used              0x146   # 0x164201b
+mesh_primitives                  0x148   # 0x176b036
+mesh_parts                       0x150   # 0x1649dfd
+stream_ref_parts                 0x4     # 0x176b6d7
+stream_ref_instances             0xc     # 0x176b70f
+stream_layout                    0x10    # 0x176b6e9
+stream_regions                   0x18    # 0x176b6e0
+stream_size                      0x34    # 0x176b64a
+stream_usage                     0x38    # 0x176b66a
+stream_access                    0x3c    # 0x176b625
+stream_one_for_all               0x40    # 0x176b6ee
+stream_buffer                    0x44    # 0x176b62b
+stream_data                      0x48    # 0x176b64d
+stream_d3d_usage                 0x4c    # 0x176423c
+stream_place                     0x50    # 0x176b761
+stream_changed                   0x54    # 0x176b61b
+stream_buffer_used               0x0     # 0x1764204
+stream_buffer_room               0x4     # 0x1764208
+stream_buffer_frame              0xc     # 0x17641de
+stream_buffer_at                 0x10    # 0x17642fe
+stream_buffer_d3d                0x14    # 0x1764281
+stream_buffer_shared             0x18    # 0x1764245
+stream_buffer_locks              0x20    # 0x17641e7
+layout_stride                    0x20    # 0x1402780
+layout_stride_slot               2       # +8 (0x176b6e3)
+renderer_properties              0x1c    # 0x176af26
+renderer_effects                 0x20    # 0x176af2f
+renderer_texture_lock            0x84    # 0x175a0e2
+renderer_frame                   0xb0    # 0x17641d5
+renderer_states                  0x75c   # 0x176ae7c
+renderer_textures                0x760   # 0x1770dc5
+renderer_lights                  0x764   # 0x176b423
+renderer_place                   0x7f0   # 0x1775d60
+renderer_draw_view               0x830   # 0x1775d35
+renderer_projection              0x870   # 0x1775cd2
+states_blends                    0x20    # 0x1761642
+states_alpha_tests               0x4c    # 0x1761703
+states_stencil_tests             0x9c    # 0x1761b30
+states_stencil_ops               0xbc    # 0x1761bac
+states_culls                     0xd4    # 0x1761c78
+states_mirrored                  0xf4    # 0x1761c69
+states_material                  0xf8    # 0x17615b8
+states_depth_tests               0x100   # 0x1761d2c
+states_render                    0x120   # 0x1769d95
+states_stage                     0x920   # 0x176a73c
+states_sampler                   0x19a0  # 0x176a813
+states_texture                   0x20a0  # 0x1770de9
+states_vertex_shader             0x20e0  # 0x17572d5
+states_pixel_shader              0x20e8  # 0x1757255
+states_store                     0x20f0  # 0x176b1c9
+states_decl_known                0x20f6  # 0x1757415
+states_decl                      0x2100  # 0x175741e
+states_device                    0x2238  # 0x1769da5
+store_floats                     0x8     # 0x1772908
+store_ints                       0x30    # 0x17729a4
+store_bools                      0x58    # 0x1772956
+store_from                       0x10    # 0x17728f0
+store_to                         0x14    # 0x17728f3
+store_most                       0x20    # 0x17729dd
+props_alpha                      0x8     # 0x1761542
+props_dither                     0xc     # 0x1761554
+props_fog                        0x10    # 0x17615ec
+props_material                   0x14    # 0x17615b5
+props_shade                      0x1c    # 0x176150e
+props_specular                   0x20    # 0x1761580
+props_stencil                    0x24    # 0x17615ac
+props_lit                        0x28    # 0x176b439
+props_colours                    0x2c    # 0x176b430
+props_wire                       0x30    # 0x17614da
+props_depth                      0x34    # 0x176154b
+property_flags                   0x20    # 0x17614dd
+alpha_ref                        0x22    # 0x1761729
+stencil_ref                      0x24    # 0x1761b59
+stencil_mask                     0x28    # 0x1761b7e
+material_colours                 0x24    # 0x1772a4d
+material_shine                   0x54    # 0x1772a8b
+material_alpha                   0x58    # 0x1772a2f
+material_age                     0x5c    # 0x1772a24
+material_d3d                     0x60    # 0x1772aa8
+material_d3d_age                 0x44    # 0x1772a27
+group_set                        0x8     # 0x1769d79
+group_kept                       0x10    # 0x1769dc9
+texture_data                     0x2c    # 0x175a0fb
+texture_data_size                0x14    # 0x175a128
+texture_data_d3d                 0x64    # 0x175a1c4
+texture_data_levels              0x68    # 0x175a1b7
+texture_data_flags               0x6a    # 0x175a16a
+texture_ready_slot               3       # +0xc (0x1770dda)
+pass_stages_room                 0x1c    # 0x1757359
+pass_stages                      0x28    # 0x1757483
+pass_stages_used                 0x2e    # 0x175746c
+pass_group                       0x34    # 0x1757459
+pass_pixel_values                0x38    # 0x175727b
+pass_pixel_shader                0x48    # 0x1757237
+pass_vertex_values               0x4c    # 0x17572fb
+pass_vertex_shader               0x5c    # 0x17572bd
+pass_programs_slot               2       # +8 (0x176b4ff)
+pass_textures_slot               3       # +0xc (0x176b468)
+pass_after_slot                  4       # +0x10 (0x176b38f)
+stage_number                     0x8     # 0x1757490
+stage_texture                    0xc     # 0x1770dae
+stage_map                        0x14    # 0x1757493
+stage_moves                      0x62    # 0x1770c22
+map_stage                        0xc     # 0x176a70f
+map_has_stage                    0x90    # 0x176a765
+map_stage_own                    0xbc    # 0x176a72d
+map_has_stage_own                0x140   # 0x176a723
+map_sampler                      0x16c   # 0x176a7df
+map_has_sampler                  0x1a4   # 0x176a83a
+map_sampler_own                  0x1bc   # 0x176a7fd
+map_has_sampler_own              0x1f4   # 0x176a7f3
+values_side                      0x8     # 0x1776ebc
+values_lists                     0x20    # 0x1774e09
+values_program                   0x50    # 0x1774df1
+values_renderer                  0x5c    # 0x1775ccf
+values_set_slot                  15      # +0x3c (0x1757287)
+values_named_slot                18      # +0x48 (0x1774ec1)
+values_fixed_slot                19      # +0x4c (0x1774ecb)
+values_meshs_own_slot            20      # +0x50 (0x1774eab)
+values_everywhere_slot           21      # +0x54 (0x1774ed2)
+values_worked_out_slot           22      # +0x58 (0x1774f45)
+values_object_slot               24      # +0x60 (0x1774f36)
+constant_name                    0x8     # 0x1776ee4
+constant_which                   0xc     # 0x1774e76
+constant_flags                   0x10    # 0x1774e80
+constant_object                  0x14    # 0x1774ef5
+constant_at                      0x18    # 0x1772d29
+constant_rows                    0x1c    # 0x1772d26
+constant_name_there              0x20    # 0x1774e63
+constant_floats                  0x24    # 0x17754b0
+constant_count                   0x28    # 0x17754b5
+constant_value                   0x2c    # 0x177551b
+constant_found                   0x31    # 0x1772c14
+constant_turned                  0x32    # 0x1772e15
+program_code                     0x20    # 0x1772bfd
+program_states                   0x28    # 0x1772e31
+pixel_shader_handle              0x2c    # 0x18ce480
+vertex_shader_handle             0x30    # 0x176e000
+pixel_shader_table               0x38    # 0x177342b
+vertex_shader_table              0x40    # 0x1772beb
+program_constant_set_slot        14      # +0x38 (0x1776c3a)
+pixel_shader_handle_slot         16      # +0x40 (0x175724a)
+vertex_shader_handle_slot        18      # +0x48 (0x17572ca)
+shader_ready                     0x38    # 0x176b3f6
+shader_renderer                  0x40    # 0x176b420
+shader_states                    0x44    # 0x176b412
+shader_takes_properties          0x48    # 0x176b404
+shader_lit                       0x49    # 0x176b41a
+shader_group                     0x4c    # 0x176b441
+shader_pixel_values              0x50    # 0x176b505
+shader_vertex_values             0x54    # 0x176b523
+shader_pass_number               0x58    # 0x176b337
+shader_passes_used               0x5c    # 0x176b374
+shader_pass                      0x60    # 0x176b33f
+shader_passes                    0x68    # 0x176b334
+shader_before_slot               6       # +0x18 (0x176affb)
+shader_update_slot               7       # +0x1c (0x176b02a)
+shader_first_pass_slot           8       # +0x20 (0x176b10e)
+shader_textures_slot             9       # +0x24 (0x176b123)
+shader_place_slot                10      # +0x28 (0x176b131)
+shader_programs_slot             11      # +0x2c (0x176b1bb)
+shader_streams_slot              12      # +0x30 (0x176b1da)
+shader_after_part_slot           13      # +0x34 (0x176b240)
+shader_after_pass_slot           14      # +0x38 (0x176b25d)
+shader_next_pass_slot            15      # +0x3c (0x176b26b)
+shader_after_mesh_slot           16      # +0x40 (0x176b284)
+# --- The drawing of a mesh, natively (win-x86/shims/win32_draw.c; Learn & Play's alone): end
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): begin
+draw_program_kind                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_program_handle                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_constant_program              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_constant_handles              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_constant_handle_count         unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_value_name                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_value_which                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_value_kind                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_value_effect                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_value_place                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_value_text                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_values_groups                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_values_program                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_value_set_slot                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_effects                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_later_part               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_groups                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_list_count                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_drawing_states                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_extra                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_extra_next                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_extra_before_slot             unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_sphere                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_place                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_states                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_effects                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_shaders                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_shader_count             unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_shader                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_shader_size              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_shader_streams           unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_stream_count             unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_primitive                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_part_count               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_format                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_format_number                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_use                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_place                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_before_slot            unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_states_slot            unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_first_pass_slot        unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_pass_slot              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_part_slot              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_after_part_slot        unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_after_pass_slot        unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_next_pass_slot         unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_after_mesh_slot        unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_renderer_constants_slot       unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_renderer_anisotropy           unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_renderer_stencil              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_states_alpha                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_states_dither                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_states_stencil                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_states_texturing              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_states_wireframe              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_states_depth                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_state_flags                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_alpha_reference               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stencil_reference             unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stencil_mask                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texturing_maps                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texturing_map_count           unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texturing_shader_maps         unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_maps                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_map_count              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_map_flags                     unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_map_anisotropy                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_map_texture                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texture_data                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texture_width                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texture_height                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texture_gl                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texture_kind                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texture_levels                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_texture_name                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_layout                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_passes                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shader_pass_count             unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_pass_stage_total              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_pass_stages                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_pass_stage_count              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_refs                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_free_slot               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_bound                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_map                     unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_parameter               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_unit                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_states                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stage_source                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_sampler_states                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_sampler_state_room            unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_sampler_state_count           unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_sampler_states_kept           unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_sampler_states_kept_count     unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_mesh                     unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_states                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_streams                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_call_part                     unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_streams_layouts               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_streams                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_mesh_instanced                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stream_buffer                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stream_parts                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_stream_per_instance           unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_ranges                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_access                 unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_one                    unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_name                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_changed                unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_buffer_stride_slot            unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shown_first                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shown_first_end               unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shown_second                  unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shown_second_end              unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_shown_there                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_thing_bound                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_thing_owner                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_thing_flags                   unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+draw_owner_id                      unsupported  the native drawing is the Mac game's: Learn & Play draws by Direct3D (win-x86/shims/win32_draw.c)
+# --- The drawing, natively (overrides/src/drawing_glue.c; the Mac game's alone): end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+shared_text_lock                 0x180c  # 0x149b5e6
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+stream_elements_used             0x2c    # 0x10c7336
+stream_ref_names                 0x8     # 0x10c7344
+gatherer_camera                  0x24    # 0x10b5269
+gatherer_roots                   0x30    # 0x10b5296
+gatherer_picture_planes          0x44    # 0x10b5281
+camera_view                      0x114   # 0x10b526e
+view_begin_slot                  6       # +0x18 (0x10b5291)
+view_end_slot                    7       # +0x1c (0x10b52be)
+highway_depths                   0xbc    # 0x10b4e78
+timed_wait                       0x84    # 0x10d050a
+timed_ready                      0x88    # 0x10d0555
+timed_rows                       0x18    # 0x10d063b
+timed_begin                      0x4     # 0x10d06a0
+timed_end                        0x8     # 0x10d06ac
+timed_fade_at                    0x28    # 0x10d05ec
+timed_run_slot                   4       # +0x10 (0x10d06e1)
+stream_close_slot                0x16    # +0x58 (0x1093fd3)
+stream_data_each_slot            2       # +8 (0x1093eb3)
+keyed_root                       0x14    # 0x10c1ed6
+keyed_less                       0x8     # 0x10c1efb
+keyed_more                       0xc     # 0x10c1f00
+keyed_key                        0x10    # 0x10c1ef4
+keyed_refs                       0x14    # 0x10c1f10
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+entity_class                     0x5c    # 0x14c139f
+entity_values_map                0x8     # 0x14c1c22
+entity_state                     0xa8    # 0x14c1c5e
+entity_properties_map            0x3c    # 0x14cc153
+entity_property_type             0x50    # 0x14c1441
+entity_property_name             0x58    # 0x14c1c18
+entity_property_flags            0x5c    # 0x14c1876
+entity_property_start            0x64    # 0x14c1bfd
+entity_value_set_slot            4       # +0x10 (0x14c18b1)
+entity_value_set_two_slot        3       # +0xc (0x14c19c2)
+entity_property_changed_slot     9       # +0x24 (0x14c18c5)
+entity_value_get_slot            7       # +0x1c (0x14c1219)
+numbered_kept_map                0x48    # 0x1479c46
+events_busy                      0xb4    # 0x147f5ee
+events_late                      0xba    # 0x147f601
+events_by_id                     0xbc    # 0x147f63f
+events_by_other_id               0xd4    # 0x147f637
+events_by_kind                   0xec    # 0x147f683
+events_catch_up_slot             32      # +0x80 (0x147f60c)
+event_kind_slot                  7       # +0x1c (0x147f66e)
+event_handle_slot                1       # +4 (0x147f711)
+box_least                        0x20    # 0x1478ed8
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+object_draw_slot               0x24    # 0x155fc75
+object_draw_sorted_slot        0x25    # 0x155fcc5
+mesh_modifiers                 0x11c   # 0x164202b
+mesh_modifiers_on              0x145   # 0x16422e8
+modifier_submits               unsupported  not looked for: the native scene calls what uses it
+modifier_completes             unsupported  not looked for: the native scene calls what uses it
+modifier_submit_slot           0x18    # 0x16421ad
+modifier_complete_slot         unsupported  not looked for: the native scene calls what uses it
+update_tasks                   0x8     # 0x1642116
+update_modifiers               0x11    # 0x164212b
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; overrides/src/scene_glue.c): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): begin
+mesh_modifiers_running         0x145   # 0x164203a
+modifier_begin_steps           0x10    # 0x1642074
+modifier_begin_count           0x18    # 0x164206b
+modifier_end_steps             0x1c    # 0x16420b4
+modifier_end_count             0x24    # 0x16420ab
+modifier_end_slot              0x19    # 0x16420d6
+scene_entries                  0xa0    # 0x153c48e
+scene_entries_end              0xa4    # 0x153c487
+scene_entries_used             0x124   # 0x153c4a6
+scene_entries_more             0xac    # 0x153c4ef
+scene_entries_more_end         0xb0    # 0x153c4f5
+scene_entry_key                0x8     # 0x153c4c7
+scene_entry_of                 0x1c    # 0x153c4c1
+scene_entry_on                 0x38    # 0x153c4bb
+scene_entry_number             0x50    # 0x153c4c4
+property_kind_slot             0x12    # 0x1560ee1
+object_drawn_slot              unsupported  not looked for: the native scene calls what uses it
+gatherer_planes                0x64    # 0x10b522d; the second at 0x74
+state_properties               0x8     # 0x1578f4f
+object_find_slot               0x18    # 0x15600b2
+object_properties_count        0xc0    # 0x15612c6
+skin_bones                     0x30    # 0x1664ec6
+skin_bones_used                0x38    # 0x1664e5b
+skin_bone_sizes                0x294   # 0x1664eef
+skin_moved                     0x311   # 0x1664e6a
+bone_sizes                     0xe4    # 0x1664ee3
+mesh_bones                     0x138   # 0x1664e7a
+mesh_primitives_known          0x14c   # 0x1664fd5
+stream_can_lock_slot           0x13    # 0x1664e84
+stream_lock_slot               0x15    # 0x1664e9d
+stream_unlock_slot             0x16    # 0x1664fa6
+stream_locked                  0x3e    # 0x1664f9e
+work_streams                   0x0     # 0x1670663
+work_written                   0x8     # 0x1670667
+work_count                     0xc     # 0x167066b
+work_stream_size               0x10    # 0x1670670
+entry_visitor_scene            0x4     # 0x154ddd7
+scene_numbers_known            0x24    # 0x154dddb
+scene_records                  0x3c    # 0x154dffe
+scene_changed_list             0xa8    # 0x154e0e6
+scene_has_changed              0xdc    # 0x154e0fb
+tree_root                      0x4     # 0x14c4420
+tree_less                      0x8     # 0x14c443e
+tree_more                      0xc     # 0x14c4443
+tree_number                    0x10    # 0x14c4437
+tree_value                     0x18    # 0x154e00d
+crowd_shown                    unsupported  not looked for: the native loop is the Mac game's
+streams_format                 unsupported  not looked for: the native loop is the Mac game's
+streams_meanings               unsupported  not looked for: the native loop is the Mac game's
+format_count                   unsupported  not looked for: the native loop is the Mac game's
+numbered_tree                  unsupported  not looked for: the native loop is the Mac game's
+made_tree                      unsupported  not looked for: the native loop is the Mac game's
+thing_number                   unsupported  not looked for: the native loop is the Mac game's
+followers_tree                 unsupported  not looked for: the native loop is the Mac game's
+followed_sphere                unsupported  not looked for: the native loop is the Mac game's
+follower_centre                unsupported  not looked for: the native loop is the Mac game's
+follower_radius                unsupported  not looked for: the native loop is the Mac game's
+# --- The game's loops, natively (win-x86/shims/win32_loops.c, overrides/src/loops_glue.c): end
+# --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c, overrides/src/loops_glue.c): begin
+record_radius                  0x10    # 0x154e07a
+record_node                    0x28    # 0x154e09b
+scene_node_new_slot            0x11    # 0x154de39
+list_item_new_slot               unsupported  list_put does it (0x16a02f0)
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+props_textures                   0x28    # 0x1768ed3
+textures_list                    0x28    # 0x1768f27
+textures_count                   0x2e    # 0x176901d
+textures_more                    0x34    # 0x1769042
+more_list                        0x4     # 0x15e335f
+more_count                       0xa     # 0x1769050
+use_flags                        0x4     # 0x1768f35
+use_sharp                        0x6     # 0x1768f39
+use_texture                      0x8     # 0x1768f3d
+stage_which                      0x10    # 0x1768ea0
+stage_light                      0x60    # 0x1768ea9
+map_stage_count                  0x4     # 0x176a511
+map_stage_own_count              0xb4    # 0x176a50b
+map_sampler_count                0x164   # 0x1770607
+map_sampler_own_count            0x1b4   # 0x1770634
+map_sampler_saved_count          0x204   # 0x17705f7
+map_has_sampler_saved            0x208   # 0x17705ef
+lights_list                      0x8     # 0x17690f5
+lights_cast                      0xc     # 0x1769289
+lights_shadows_cast              0x10    # 0x17691d8
+lights_around                    0x14    # 0x17691d0
+lights_fog                       0x18    # 0x17692bb
+light_on                         0xd4    # 0x1769111
+light_kind                       0xd5    # 0x1769105
+light_shadows                    0xe4    # 0x176912b
+shadows_map_of                   0x38    # 0x1769131
+shadows_map                      0x58    # 0x157ce38
+cast_texture                     0x168   # 0x1769213
+cast_filter                      0x16c   # 0x1769219
+cast_clamp                       0x170   # 0x176921f
+cast_sharp                       0x19c   # 0x176920c
+makers_list                      0x9c    # 0x1571323
+makers_now                       0xa8    # 0x1571316
+maker_noise                      0x2b0   # 0x17692d5
+pair_made                        0x20    # 0x1769083
+pair_first                       0x10    # 0x176908e
+pair_second                      0x14    # 0x17690c1
+renderer_sharpest                0x100   # 0x1770879
+renderer_device                  0x15c   # 0x174f8b2
+renderer_directions              0x500   # 0x174f936
+renderer_directions_here         0x518   # 0x174f9b4
+states_blend_none                0xc     # 0x176b481
+states_normals_long              0x20f4  # 0x1761dbd
+mesh_material_maker              0x4     # 0x17510df
+mesh_material_asked              0x28    # 0x16010d1
+mesh_materials_change            0xec    # 0x16010e3
+renderer_still                   0x5a8   # 0x1750dd4
+batch_room                       0x8     # 0x10b6223
+renderer_batch                   unsupported  batch_of_one is it
+mesh_material_shader             0x0     # 0x17510c0
+pass_programs                    unsupported  not looked for: the native drawing has its own
+pass_constants                   unsupported  not looked for: the native drawing has its own
+shader_batch_slot                27      # +0x6c (0x1750e23)
+renderer_draw_camera             0x8b0   # 0x1776472
+values_camera                    0x60    # 0x1776749
+camera_near                      0x78    # 0x1776757
+camera_far                       0x7c    # 0x1776754
+camera_most                      0x84    # 0x17767ea
+fog_depth                        0x24    # 0x17624d0
+fog_colour                       0x28    # 0x17624b8
+use_colour                       0x18    # 0x17768aa
+props_row                        0x40    # 0x1776af5
+row_there                        0x20    # 0x1776b1e
+texture_settled                  0x4c    # 0x175a1a8
+shader_passes_listed             0x6e    # 0x1768e1e
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
+ak_sink_places                   0x28    # 0x1a7685f, 0x1a76858
+ak_sink_play                     0xac    # 0x1a76852
+ak_sink_frame_bytes              0xc6    # 0x1a7686e
+ak_mgr_wake                      0x88    # 0x1a768c2, 0x1a823b0
+ak_buffer_most                   0xc     # 0x17c522a
+ak_buffer_valid                  0xe     # 0x17c5290
+guitar_heard                     0x4     # 0x17c52ec
+guitar_player                    0xc     # 0x17c52fa
+guitar_frame_bytes               0x24    # 0x17c5232
+guitar_data                      0x40    # 0x17c528a
+guitar_waiting                   0x4040  # 0x17c527c
+guitar_anew                      0x4044  # 0x17c5246
+guitar_lock                      0x404c  # 0x17c5239
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
+ak_idle_ms                       0x14    # 0x1a76bd7, 0x1a76c4f
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end
 # --- What a song does and how it is played (built in: overrides/mods/game_state.c): begin
 judged_note_chart                  0x2c        # 0x131e19e, 0x131f1d5
 judged_note_hit_time               0xc4        # 0x1363545

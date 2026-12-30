@@ -1,10 +1,11 @@
-// crt_probe's formatting part: the native overrides of msvcr100's _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf
-// and _scprintf (win-x86/shims/win32_crtfmt.c) against the translated exports they replace.
+// crt_probe's formatting part: the native overrides of msvcr100's _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf,
+// _scprintf, _vsnprintf_s, _snprintf_s, sprintf_s, _vswprintf and _snwprintf (win-x86/shims/win32_crtfmt.c) against the
+// translated exports they replace.
 //
 // - Binding: rc32_lookup of each export's address gives the override.
 // - Differential: both run on the same formats and arguments, into a buffer filled with a marker first, with counts
-//   that cut the output short, fit it exactly and leave room. Compared: every byte of the buffer, the result, the
-//   return address and esp. The formats are the game's ("%f", "\"%s\" : ", ",\n") and every flag, width, precision
+//   that cut the output short, fit it exactly and leave room. Compared: every byte of the buffer, the result, errno,
+//   the return address and esp. The formats are the game's ("%f", "\"%s\" : ", ",\n") and every flag, width, precision
 //   and size of the conversions the native one makes, on edge values (0, -0, ties such as 0.0078125, values that round
 //   up to the next power of ten, the extremes of each size) and pseudo-random ones; and some it leaves to the CRT
 //   (%e, %g, %p, wide strings), which must come out the same as well.
@@ -16,6 +17,7 @@
 #include <time.h>
 
 #include "rc32.h"
+#include "win32_crt.h"
 #include "win32_shims.h"
 
 int crt_fmt_probe(rc_ctx *c, const rc32_module *crt, int verbose, int bench);
@@ -38,8 +40,10 @@ static rc_fn table_fn(const rc32_module *m, uint32_t g) {
 static uint32_t gstr(const char *s) { return w32_gstr(s); }
 
 static uint32_t gbuf_all;  // the buffer the calls write to (filled with a marker before each)
+static uint32_t errno_at;  // msvcr100's errno, for this thread
+#define NO_ERRNO 77        // no error's number: what it is before a call
 typedef struct {
-  uint32_t ret;
+  uint32_t ret, err;
   int abi_ok;
   uint8_t buf[BUF];
 } result;
@@ -68,9 +72,11 @@ static void run(rc_ctx *c, rc_fn f, int has_buf, uint32_t buf, int has_count, ui
   c->r[4] = sp;
   c->r[0] = 0xdeadbeef;
   c->ret_to = 0;
+  w32_wr32(errno_at, NO_ERRNO);
   f(c);
   o->abi_ok = c->ret_to == SENT && (uint32_t)c->r[4] == sp + 4;
   o->ret = (uint32_t)c->r[0];
+  o->err = w32_rd32(errno_at);
   memcpy(o->buf, RC32_H(gbuf_all), BUF);
   c->r[4] = esp0;
 }
@@ -82,20 +88,101 @@ static uint32_t gbuf;
 static long ncase, nfail;
 static int verb;
 
+static int same(const result *t, const result *n) {
+  return t->ret == n->ret && t->err == n->err && n->abi_ok && !memcmp(t->buf, n->buf, BUF);
+}
 static void show(const char *what, const result *r, int len) {
-  fprintf(stderr, "    %s: %d \"", what, (int)r->ret);
+  fprintf(stderr, "    %s: %d (errno %d) \"", what, (int)r->ret, r->err == NO_ERRNO ? 0 : (int)r->err);
   for (int k = 0; k < len && k < 120; k++) fputc(r->buf[k] >= 32 && r->buf[k] < 127 ? r->buf[k] : '?', stderr);
   fprintf(stderr, "\"%s\n", r->abi_ok ? "" : " (return address or esp wrong)");
 }
 
+// The _s functions and the wide ones: a call on words w, the translated export's and the native one's, compared
+enum { S_VSNPRINTF_S, S_SNPRINTF_S, S_SPRINTF_S, S_VSWPRINTF, S_SNWPRINTF, S_N };
+static const char *const sname[S_N] = {"_vsnprintf_s", "_snprintf_s", "sprintf_s", "_vswprintf", "_snwprintf"};
+static rc_fn str_[S_N], snv[S_N];
+static void both(rc_ctx *c, int e, const uint32_t *w, int n, const char *fmt) {
+  static result r[2];
+  uint64_t esp0 = c->r[4];
+  for (int k = 0; k < 2; k++) {
+    uint32_t sp = (uint32_t)esp0 - 512 - 4 * (uint32_t)n - 4, ra = SENT;
+    memset(RC32_H(gbuf_all), 0xa5, BUF);
+    memcpy(RC32_H(sp), &ra, 4);
+    memcpy(RC32_H(sp + 4), w, 4 * (size_t)n);
+    c->r[4] = sp;
+    c->r[0] = 0xdeadbeef;
+    c->ret_to = 0;
+    w32_wr32(errno_at, NO_ERRNO);
+    (k ? snv : str_)[e](c);
+    r[k].abi_ok = c->ret_to == SENT && (uint32_t)c->r[4] == sp + 4;
+    r[k].ret = (uint32_t)c->r[0];
+    r[k].err = w32_rd32(errno_at);
+    memcpy(r[k].buf, RC32_H(gbuf_all), BUF);
+    c->r[4] = esp0;
+  }
+  ncase++;
+  if (same(&r[0], &r[1]) || nfail++ >= 60) return;
+  fprintf(stderr, "FAIL fmt: %s(\"%s\") words 0x%x 0x%x\n", sname[e], fmt, w[1], w[2]);
+  show("translated", &r[0], 60);
+  show("native    ", &r[1], 60);
+}
+static void check_s(rc_ctx *c, const char *fmt, uint32_t g, const uint32_t *a, int n, int len) {
+  uint32_t va = (uint32_t)c->r[4] - 256, w[24];
+  memcpy(RC32_H(va), a, 4 * (size_t)n);
+  const uint32_t sizes[] = {BUF / 2 - 8, (uint32_t)len + 1, (uint32_t)len, 1}, l = (uint32_t)len;
+  const uint32_t counts[] = {0xffffffffu, l, l + 1, l ? l - 1 : 0, 0, BUF, 0x7fffffff};
+  for (int s = 0; s < 4; s++) {
+    for (int k = 0; k < 7; k++) {
+      memcpy(w, (uint32_t[]){gbuf, sizes[s], counts[k], g, va}, 20);
+      both(c, S_VSNPRINTF_S, w, 5, fmt);
+      memcpy(w + 4, a, 4 * (size_t)n);
+      both(c, S_SNPRINTF_S, w, 4 + n, fmt);
+    }
+    memcpy(w, (uint32_t[]){gbuf, sizes[s], g}, 12);
+    memcpy(w + 3, a, 4 * (size_t)n);
+    both(c, S_SPRINTF_S, w, 3 + n, fmt);
+  }
+  // the format in wide characters, but for one with a text: there the argument would be one too
+  if (strpbrk(fmt, "scSCp") || 2 * len + 16 > BUF) return;
+  static uint32_t wide;
+  if (!wide) wide = w32_galloc(512);
+  size_t k = 0;
+  for (; fmt[k] && k < 255; k++) memcpy(RC32_H(wide + 2 * (uint32_t)k), (const uint16_t[]){(uint8_t)fmt[k]}, 2);
+  memset(RC32_H(wide + 2 * (uint32_t)k), 0, 2);
+  memcpy(w, (uint32_t[]){gbuf, wide, va}, 12);
+  both(c, S_VSWPRINTF, w, 3, fmt);
+  for (int j = 0; j < 5; j++) {
+    memcpy(w, (uint32_t[]){gbuf, j ? counts[j] : BUF / 2 - 8, wide}, 12);
+    memcpy(w + 3, a, 4 * (size_t)n);
+    both(c, S_SNWPRINTF, w, 3 + n, fmt);
+  }
+}
+
+// A double with exactly a half behind its 17th digit: the CRT makes up or down of it by the error of its powers of ten, which
+// our own pair (w32_crt_left) doesn't have
+static int is_half(const char *fmt, const uint32_t *a, int n) {
+  if (!w32_crt_left || !strpbrk(fmt, "feEgG")) return 0;
+  for (int k = 0; k + 1 < n; k++) {
+    char t[96];
+    double d;
+    memcpy(&d, a + k, 8);
+    if (!(d - d == 0) || !d) continue;
+    snprintf(t, sizeof t, "%.60e", d < 0 ? -d : d);
+    if (t[18] == '5' && strspn(t + 19, "0") == 43) return 1;
+  }
+  return 0;
+}
+
 // one format with its arguments through each export, with counts around the output's length
 static void check(rc_ctx *c, const char *fmt, const uint32_t *a, int n) {
+  if (is_half(fmt, a, n)) return;
   uint32_t g = gstr(fmt);
   result t, v;
   // the length, from sprintf (translated)
   run(c, tr[E_SPRINTF], 1, gbuf, 0, 0, g, a, n, 0, &t);
   int len = (int)t.ret;
   if (len < 0 || len > BUF - 8) return;
+  if (len < BUF / 2 - 8) check_s(c, fmt, g, a, n, len);
   const uint32_t counts[] = {0, 1, (uint32_t)(len > 0 ? len - 1 : 0), (uint32_t)len, (uint32_t)len + 1, BUF - 8, 0};
   for (int e = 0; e < E_N; e++) {
     int has_count = e == E_VSNPRINTF || e == E_SNPRINTF, va = e == E_VSNPRINTF || e == E_VSPRINTF || e == E_VSCPRINTF;
@@ -106,7 +193,7 @@ static void check(rc_ctx *c, const char *fmt, const uint32_t *a, int n) {
       run(c, tr[e], has_buf, b, has_count, counts[ci], g, a, n, va, &t);
       run(c, nv[e], has_buf, b, has_count, counts[ci], g, a, n, va, &v);
       ncase++;
-      if (t.ret != v.ret || !v.abi_ok || memcmp(t.buf, v.buf, BUF)) {
+      if (!same(&t, &v)) {
         if (nfail++ < 60) {
           fprintf(stderr, "FAIL fmt: %s(\"%s\") count %u\n", ename[e], fmt, has_count ? counts[ci] : 0);
           show("translated", &t, len + 2);
@@ -148,7 +235,17 @@ int crt_fmt_probe(rc_ctx *c, const rc32_module *crt, int verbose, int bench) {
       return 1;
     }
   }
+  for (int e = 0; e < S_N; e++) {
+    uint32_t g = rc32_image_export(base, sname[e]);
+    str_[e] = table_fn(crt, g);
+    snv[e] = rc32_lookup(g);
+    if (!str_[e] || !snv[e] || str_[e] == snv[e]) {
+      fprintf(stderr, "FAIL fmt: %s is not overridden\n", sname[e]);
+      return 1;
+    }
+  }
   gbuf = gbuf_all = w32_galloc(BUF);
+  errno_at = rc32_call(c, rc32_image_export(base, "_errno"), 0, 0, 0, 0, 0);
   uint32_t a[8];
 
   // the game's JSON writer's

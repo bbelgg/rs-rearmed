@@ -76,16 +76,6 @@ void RC_FN(png_get_IHDR)(rc_ctx *c) {
   OV_RET_I32(c, r);
 }
 
-void RC_FN(png_create_read_struct)(rc_ctx *c) {
-  OV_ARGS_OF(png_create_read_struct, a, c);
-  png_const_charp p0 = (png_const_charp)(uintptr_t)OV_U64(a);
-  png_voidp p1 = (png_voidp)(uintptr_t)OV_U64(a);
-  png_error_ptr p2 = OV_FN(png_error_ptr, OV_U64(a));
-  png_error_ptr p3 = OV_FN(png_error_ptr, OV_U64(a));
-  png_structp r = png_create_read_struct(p0, p1, p2, p3);
-  OV_RET_PTR(c, r);
-}
-
 void RC_FN(png_destroy_read_struct)(rc_ctx *c) {
   OV_ARGS_OF(png_destroy_read_struct, a, c);
   png_structpp p0 = (png_structpp)(uintptr_t)OV_U64(a);

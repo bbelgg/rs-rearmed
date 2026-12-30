@@ -4,7 +4,10 @@
     tools/targets/<id>/target.toml   image identity, front end, ABI, image layout
     tools/targets/<id>/symbols.map   NAME ADDRESS CONVENTION PROTOTYPE   (functions and data the build touches)
     tools/targets/<id>/offsets.map   NAME OFFSET                         (struct fields native code reads)
-    tools/targets/<id>/drops.map     MODULE ADDRESS                      (dead code once MODULE replaces a library)
+    tools/targets/<id>/drops.map     MODULE ADDRESS...                   (dead code once MODULE replaces a library; a
+                                                                          MODULE without a list is a group by itself)
+    tools/targets/<id>/false_relocs.map  ADDRESS...                      (words of the image's relocation table that
+                                                                          are no addresses: a rebuilt one's guesses)
     tools/targets/<id>/edits.map     GROUP ADDRESS LEN:CHECK EDIT        (instructions a mod can switch to others)
     tools/targets/<id>/mids.map      NAME ADDRESS (VALUES) [-> CONT=ADDRESS, ...]   (mid points: hooks before an
                                                                           instruction inside a function)
@@ -30,11 +33,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DEFAULT_TARGET = "mac-x64"
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
+SIZES = re.compile(r"(.+)_\d+$")   # GROUP_128, GROUP_64: the same edit for other numbers, of which one is switched on
 CONVENTIONS = ("sysv", "cdecl", "stdcall", "thiscall", "fastcall", "custom", "data", "code")
 
 
 class TargetError(Exception):
     pass
+
+
+def alternatives(g, g2):
+    """Whether two edit groups are one edit for two numbers (GROUP_128 and GROUP_64), which may be at one address."""
+    m, m2 = SIZES.match(g), SIZES.match(g2)
+    return bool(g != g2 and m and m2 and m[1] == m2[1])
 
 
 def _strip(ln):
@@ -76,7 +86,8 @@ class Target:
         self.symbols = {}      # name -> (addr, conv, proto)
         self.offsets = {}      # name -> int
         self.unsupported = {}  # name -> reason (symbols and offsets)
-        self.drops = []        # (module, addr)
+        self.drops = []        # (module, addr, "drop" or "empty": what gen_skip writes)
+        self.false_relocs = []  # words of the image's relocation table that are no addresses
         self.edits = []        # (group, addr, length, check, patches, where): parse_edit
         self.mids = {}         # name -> (addr, [(kind, name, loc, mem, off)], [(cont name, addr)])
         self.inner_unsupported = {}  # edit group or mid point -> reason
@@ -84,6 +95,7 @@ class Target:
         self._read_symbols()
         self._read_offsets()
         self._read_drops()
+        self._read_false_relocs()
         self._read_edits()
         self._read_mids()
 
@@ -138,11 +150,34 @@ class Target:
                 raise TargetError("%s: %s: %r is not an offset" % (where, p[0], p[1]))
 
     def _read_drops(self):
+        """`MODULE ADDRESS...`: functions left out. `MODULE empty ADDRESS...`: an empty function in each one's place."""
+        seen = {}
         for where, p in self._lines("drops.map"):
-            self.drops.append((p[0], int(p[1], 16)))
+            words = " ".join(p[1:]).split()
+            how = "empty" if words[:1] == ["empty"] else "drop"
+            words = words[how == "empty":]
+            if not IDENT.match(p[0]) or not words:
+                raise TargetError("%s: expected MODULE [empty] ADDRESS..." % where)
+            for w in words:
+                try:
+                    a = int(w, 16)
+                except ValueError:
+                    raise TargetError("%s: %r is not an address" % (where, w))
+                if a in seen:
+                    raise TargetError("%s: 0x%x is in the table already (%s)" % (where, a, seen[a]))
+                seen[a] = where
+                self.drops.append((p[0], a, how))
+
+    def _read_false_relocs(self):
+        for where, p in self._lines("false_relocs.map"):
+            for w in " ".join(p).split():
+                try:
+                    self.false_relocs.append(int(w, 16))
+                except ValueError:
+                    raise TargetError("%s: %r is not an address" % (where, w))
 
     def _read_edits(self):
-        seen = {}
+        seen = []
         for where, p in self._lines("edits.map"):
             if not IDENT.match(p[0]):
                 raise TargetError("%s: bad group name %r" % (where, p[0]))
@@ -156,10 +191,10 @@ class Target:
             if len(p) != 4:
                 raise TargetError("%s: expected GROUP ADDRESS LEN:CHECK EDIT" % where)
             a, n, check, patches = int(p[1], 16), *parse_edit(p[2], p[3], where)
-            for b, e in seen.items():   # one edit per range, in any group
-                if b < a + n and a < e[0]:
-                    raise TargetError("%s: overlaps the edit at 0x%x (%s)" % (where, b, e[1]))
-            seen[a] = (a + n, where)
+            for b, end, where2, g in seen:   # one edit per range, in any group but the same edit's for another number
+                if b < a + n and a < end and not alternatives(p[0], g):
+                    raise TargetError("%s: overlaps the edit at 0x%x (%s)" % (where, b, where2))
+            seen.append((a, a + n, where, p[0]))
             self.edits.append((p[0], a, n, check, patches, where))
 
     def _read_mids(self):
@@ -200,7 +235,7 @@ def target_ids(base=HERE):
 def read_list(path, wraps=None):
     """Names, one per line; what follows # is a comment. With `wraps` (a set: an override module's list), a line
     `NAME wrap` puts the name there too: the function stays translated, as W_<addr>, beside the module's native one
-    (the 32-bit generator's: gen_skip)."""
+    (gen_skip)."""
     out = []
     with open(path) as f:
         lines = f.readlines()
@@ -538,9 +573,10 @@ def edit_bytes(old, patches):
 
 
 def inner_points(t, lists):
-    """What the generators put inside functions: ({addr: (group index, length, check, patches, where)} of
+    """What the generators put inside functions: ({addr: (group index, length, check, patches, where, others)} of
     names/edits.list's groups, {addr: (point index, [continuation addrs], name)} of names/mids.list's points). The
-    index is the name's place in its list, the same on every target."""
+    index is the name's place in its list, the same on every target. OTHERS is there for a group that comes in several
+    numbers (GROUP_128, GROUP_64): the same range's edit for each further one, (group index, patches, where)."""
     groups, points = lists.get("edits", []), lists.get("mids", [])
     if len(groups) > MAX_EDIT_GROUPS or len(points) > MAX_MID_POINTS:
         raise TargetError("names/edits.list and mids.list: at most %d groups and %d points (rc_mid.h: RC_EDIT_GROUPS, "
@@ -549,7 +585,18 @@ def inner_points(t, lists):
     for g, a, n, check, patches, where in t.edits:
         if g not in groups:
             raise TargetError("%s: group %s is not in names/edits.list" % (where, g))
-        edits[a] = (groups.index(g), n, check, patches, where)
+        e = (groups.index(g), n, check, patches, where)
+        if a not in edits:
+            edits[a] = e
+            continue
+        first = edits[a]   # (another number of the same edit: _read_edits lets no other be at one address)
+        if first[1:3] != e[1:3]:
+            raise TargetError("%s: the edit's other number has another range or check (%s)" % (where, first[4]))
+        edits[a] = first[:5] + ((*(first[5] if len(first) > 5 else ()), (e[0], patches, where)),)
+    ends = sorted((a, a + e[1], e[4]) for a, e in edits.items())
+    for (a, end, where), (b, _, where2) in zip(ends, ends[1:]):
+        if b < end:   # (two numbers' ranges that overlap and don't begin together)
+            raise TargetError("%s: overlaps the edit at 0x%x (%s)" % (where2, a, where))
     mids = {}
     for name, (a, _, conts) in t.mids.items():
         if name not in points:
@@ -630,23 +677,34 @@ def gen_runtime_c(t, lists):
     return "\n".join(L)
 
 
+# The override modules of one game alone, by the target's ABI: Learn & Play's built-in fixes, and the Mac game's JSON
+# and busiest functions (overrides/src/busy.h), whose counterparts are in them
+MODULE_ABI = {"win32": "win32", "json": "sysv64", "scene": "sysv64", "drawing": "sysv64",
+              "effects": "sysv64", "loops": "sysv64"}
+
+
 def gen_skip(t, lists, wraps=None):
-    """{module: text} of gen_image.py and gen_image_pe.py --skip files: the override modules, `drop` lines, hooks
-    (`wrap`). A name its list marks `wrap` (name_lists' wraps) is an `ADDR wrap` line, which is gen_image_pe.py's:
-    gen_image.py reads `ADDR wrap` as a hook point and would make an F_ of its own beside the module's. So a module
-    with such marks has a skip file on a win32 target only."""
+    """{module: text} of gen_image.py and gen_image_pe.py --skip files: the override modules, with their `drop` and
+    `empty` lines, a file for each group of drops.map that has no list (dead code no module replaces: `online_code`),
+    hooks (`wrap`). A name its list marks `wrap` (name_lists' wraps) stays translated beside the module's native one: an
+    `ADDR wrap` line for gen_image_pe.py, `ADDR own` for gen_image.py, where `ADDR wrap` is a hook point."""
     out = {}
     pe = t.info.get("abi") == "win32"
     for key, names in sorted(lists.items()):
         if key.startswith("overrides/"):
             mod = key.split("/", 1)[1]
-            marked = (wraps or {}).get(key, ())
-            if marked and not pe:
+            if MODULE_ABI.get(mod, t.info.get("abi")) != t.info.get("abi"):
                 continue
-            lines = ["%x%s" % (a, " wrap" if n in marked else "") for n, a in ((n, t.addr(n)) for n in names)
+            marked = (wraps or {}).get(key, ())
+            mark = " wrap" if pe else " own"
+            lines = ["%x%s" % (a, mark if n in marked else "") for n, a in ((n, t.addr(n)) for n in names)
                      if a is not None]
-            lines += ["%x drop" % a for m, a in t.drops if m == mod]
             out[mod] = lines
+    for m, a, how in t.drops:
+        if "overrides/" + m not in lists:
+            out.setdefault(m, [])
+        if m in out:     # (not a module that has no skip file on this target)
+            out[m].append("%x %s" % (a, how))
     out["hooks"] = ["%x wrap" % a for a in (t.addr(n) for n in lists.get("hooks", [])) if a is not None]
     for mod, names in out.items():
         out[mod] = "# generated by tools/targets/targets.py (target %s): module %s\n" % (t.id, mod) + \

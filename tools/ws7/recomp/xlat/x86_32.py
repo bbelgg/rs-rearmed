@@ -7,7 +7,9 @@ emit_int / emit_sse / jumptab is shared, only what depends on the mode is overri
   * decoding: Capstone in CS_MODE_32, from a PE image (xlat/pe.py);
   * memory: a guest address is 32 bits and memory is the 4 GB window, so an operand's host
     address is RC_M(guest) = rc_mem + (uint32_t)guest (runtime/rc32_gen.h). `lea` and every
-    address computation wrap at 32 bits; FS:-relative operands add the thread's TEB (c->fs);
+    address computation wrap at 32 bits; FS:-relative operands add the thread's TEB (c->fs).
+    A register plus a small offset, which most operands are, is RC_MR(register, offset): what
+    would wrap there faults on either side of the window (ea);
   * the stack: 4-byte slots, return addresses are guest addresses, `ret N` removes the
     callee-cleaned arguments of stdcall/thiscall/fastcall functions (the convention needs no
     other handling inside translated code: the caller pushes, the callee pops, as on x86);
@@ -49,11 +51,15 @@ import capstone
 from capstone import x86
 
 from . import core, spills
+from .core import DCACHE, RUN, RUN_BYTES
 from .common import COND, CTYPE, MASK, NOPS, REGS, STYPE, Unsupported  # noqa: F401
-from .emit_x87 import X87Mixin, x87_runs
+from .decode import Decoder
+from .emit_x87 import X87Mixin
 from .pe import SCN_WRITE, Image
+from .x87_locals import x87_locals
 
 M32 = 0xffffffff
+FIELD_LO, FIELD_HI = -0x8000, 0x7fff   # the offsets RC_MR takes: with an operand's size well inside rc32_mem.c's 64 KB on either side
 JCC = {"j" + c for c in COND}
 INTERLOCKED = {"kernel32.dll!InterlockedIncrement": "1", "kernel32.dll!InterlockedDecrement": "-1"}
 FLAG_KEEPING = {"mov", "lea", "push", "wait", "fwait", "fnstcw", "fstcw", "nop"}   # between a call and the jump that reads its flags
@@ -72,8 +78,7 @@ PADDING = {0xcc, 0x90}
 # A call of a function this small is translated in place (inline_body): 2% of the call sites, and a fifth of the calls a
 # menu makes. In place, its registers are the caller's locals: no trip through rc_ctx and back.
 INLINE_INSNS = int(os.environ.get("RC_INLINE_INSNS", "16"))
-INLINE = re.compile(r"^  (.*)RC32_INLINE\(0x([0-9a-f]+), 0x([0-9a-f]+)\);")
-DCACHE = 50000   # decoded instructions a translator keeps: 2-3 KB each with Capstone's detail
+INLINE = re.compile(r"^  (.*?)RC32_INLINE\(0x([0-9a-f]+), 0x([0-9a-f]+)\);")
 # instructions compiled 32-bit code does not contain: a gap piece that decodes to one is data
 JUNK = {"daa", "das", "aaa", "aas", "aam", "aad", "lds", "les", "lfs", "lgs", "lss", "lgdt", "lidt",
         "sgdt", "sidt", "lldt", "sldt", "ltr", "str", "lmsw", "smsw", "arpl", "bound", "into", "in",
@@ -219,10 +224,10 @@ class Translator32(X87Mixin, core.Translator):
     code_in_data = True
     in_edit = inlining = False
 
-    def __init__(self, image_path, functions=None, wrappers=None):
+    def __init__(self, image_path, functions=None, wrappers=None, gaps=True, seeds=(), not_relocs=()):
         self.img = Image(image_path)
-        self.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        self.md.detail = True
+        self.img.relocs.difference_update(not_relocs)   # words its relocation table has that are no addresses
+        self.md = Decoder(capstone.CS_MODE_32)
         self.code = sorted(self.img.code_ranges())
         self.text_lo = self.code[0][0]
         self.text_hi = self.code[-1][1]
@@ -239,6 +244,7 @@ class Translator32(X87Mixin, core.Translator):
         self.has_resume = False
         self.resume_ips = []
         self._dcache = {}
+        self.dead_ends = {}      # address -> why no function goes through it (dead_end)
         self.data_code, self._dc_lo = [], []   # (lo, hi): code in non-executable sections (find_functions)
         self._dc_insns = set()
         self._trial = False
@@ -246,8 +252,11 @@ class Translator32(X87Mixin, core.Translator):
         self.flag_callees = set()  # functions whose callers read the flags they leave (find_functions)
         self.inline_interlocked = False  # the game's: the difftest stops at imports (gen_image_pe.py --target)
         self.keep_calls = set()          # functions always called, never inlined at a call site: the hook points
+        self.likely = {}                 # a call through a pointer, by its return address -> the functions it mostly
+                                         # reaches, and whether many go elsewhere (likely.map; {}: nothing is known)
         self._stack_checks = {}
         self._inline = {}                # function -> its body for a call site, or None (inline_body)
+        self.gaps, self.more_seeds = gaps, seeds   # find_functions: its last pass, and starts to look at besides
         self.set_wrappers(wrappers or ())
         if functions is None:
             functions = self.find_functions()
@@ -347,20 +356,23 @@ class Translator32(X87Mixin, core.Translator):
             return self.wrappers[a]
         if not self.decodable(a):
             raise Unsupported("not code at 0x%x" % a)
-        cache = not self._trial or self.img.is_code(a)   # a rejected trial leaves nothing behind
         o = self.img.foff(a)
         if o is None:
             raise Unsupported("no file data at 0x%x" % a)
-        for i in self.md.disasm(self.img.data[o:o + 16], a, 1):
-            m = i.mnemonic
-            if m.startswith(("bnd ", "repz ret", "rep ret", "notrack ")):
-                i = _Insn(i, m.split()[-1])
-            if len(self._dcache) > DCACHE:
-                self._dcache.clear()
-            if cache:
-                self._dcache[a] = i
-            return i
-        raise Unsupported("undecodable at 0x%x" % a)
+        # The ones after it are decoded with it, as they are mostly asked for next and a call into Capstone costs as
+        # much as an instruction does; not out of a code section, where whether there is code isn't settled yet
+        s = self.img.section_of(a) if self.img.is_code(a) else None
+        end = s[1] + min(s[2], s[4]) if s else a + 1
+        run = self.decode_at(bytes(self.img.data[o:o + (RUN_BYTES if s else 16)]), a, RUN if s else 1)
+        if not run:
+            raise Unsupported("undecodable at 0x%x" % a)
+        if len(self._dcache) > (DCACHE if self.md.plain else DCACHE // 4):
+            self._dcache.clear()
+        if s or not self._trial:     # a rejected trial leaves nothing behind
+            for i in run:
+                if i.address < end and i.address not in self.wrappers:
+                    self._dcache.setdefault(i.address, i)
+        return run[0]
 
     def stack_check(self, t):
         """The address of the cookie if the function at t is MSVC's __security_check_cookie as /GS code calls it
@@ -394,9 +406,9 @@ class Translator32(X87Mixin, core.Translator):
             raise core.TableError("0x%x: not code of the image" % a)
         return bytes(self.img.data[o:o + n])
 
-    def decode_at(self, code, a):
+    def decode_at(self, code, a, count=0):
         out = []
-        for i in self.md.disasm(code, a):
+        for i in self.md.insns(code, a, count):
             m = i.mnemonic
             out.append(_Insn(i, m.split()[-1]) if m.startswith(("bnd ", "repz ret", "rep ret", "notrack ")) else i)
         return out
@@ -422,7 +434,19 @@ class Translator32(X87Mixin, core.Translator):
             return "RC_M(c->fs + %s)" % self.gea(i, op)
         if seg not in (None, "ds", "es", "ss", "cs"):
             raise Unsupported("segment %s at 0x%x" % (seg, i.address))
+        if m.base and not m.index:
+            d = m.disp & M32
+            if FIELD_LO <= d - ((d >> 31) << 32) <= FIELD_HI:
+                return self.field(self.reg(i, m.base)[0], d)
         return "RC_M(%s)" % self.gea(i, op)
+
+    @staticmethod
+    def field(r, d=0):
+        """Host address of register r plus the small offset d (two's complement: a displacement as the edits compare it,
+        inner.py). Every general register's local is zero-extended (what writes one casts, and a fill loads 32 bits),
+        and esp stays so without a cast where a push or pop is: a push below address 0 faults, and what a pop reads
+        lies below 4 GB."""
+        return "RC_MR(%s, %s)" % (r, "0x%xu" % (d & M32) if d else "0")
 
     def read_only(self, op):
         """A fixed address in a section nothing writes (a constant of .rdata, a table of them with a
@@ -663,6 +687,18 @@ class Translator32(X87Mixin, core.Translator):
         return self.call_slot(i, SETJMP)
 
     # --- discovery: the base rules, plus no-return imports -------------------
+    def dead_end(self, a, path, why):
+        """What discover came along, PATH, ends at a, where there is no instruction: data that a pointer led to.
+        Whoever comes to one of the last instructions, up to a call (which may not return), ends there too, whatever
+        the functions known by then. A thousand pointers into one block of data were each followed to its end, three
+        quarters of the time for D3DCompiler_42."""
+        if self._trial or not self.img.is_code(a):   # (whether data is decoded changes with what is found)
+            return
+        for i in reversed(path):
+            if x86.X86_GRP_CALL in i.groups or i.address in self.mids or i.address in self.edits:
+                break
+            self.dead_ends[i.address] = why
+
     def discover(self, entry):
         # the __except blocks of the SEH frames the function sets up and its catch continuations:
         # part of its body (no flow reaches them, the CRT's handler jumps there)
@@ -700,7 +736,7 @@ class Translator32(X87Mixin, core.Translator):
         raise Unsupported("%s %s at 0x%x" % (m, i.op_str, i.address))
 
     def push4(self, v):
-        return "rsp = (uint32_t)(rsp - 4); RC_STS(uint32_t, RC_M(rsp), %s);" % v
+        return "rsp = rsp - 4; RC_STS(uint32_t, RC_MR(rsp, 0), %s);" % v
 
     def ret_other(self, ret):
         """After a call: the callee returned to another address than ret (rc32_gen.h)."""
@@ -731,13 +767,13 @@ class Translator32(X87Mixin, core.Translator):
             n = (ops[0].imm & 0xffff) if ops else 0
             if self.entry in self.flag_callees:
                 out.append("RC32_FLAGS_OUT();")
-            out.append("%sRC32_RET_SAVE(); rsp = (uint32_t)(rsp + %d); %sSPILL_RET(); return;" % (self.relax_exit(), 4 + n, self.leave_fn()))
+            out.append("%sRC32_RET_SAVE(); rsp = rsp + %d; %sSPILL_RET(); return;" % (self.relax_exit(), 4 + n, self.leave_fn()))
             return True
         if m == "jmp" and ops[0].type != x86.X86_OP_IMM:
             slot = self.iat_slot(i, ops[0])
             if slot is not None:
                 self.imports_used.add(slot)
-                out.append("/* %s (tail) */ RC32_RET_SAVE(); rsp = (uint32_t)(rsp + 4); %sSPILL(); %s%x(c); FILL(); SPILL_RET(); return;"
+                out.append("/* %s (tail) */ RC32_RET_SAVE(); rsp = rsp + 4; %sSPILL(); %s%x(c); FILL(); SPILL_RET(); return;"
                            % (self.imports[slot], self.leave_fn(), self.thunk_prefix, slot))
                 return True
             tgt = self.rd(i, ops[0], 4)
@@ -790,7 +826,7 @@ class Translator32(X87Mixin, core.Translator):
                     # the function's own compare; with the right cookie it only returns, leaving the return
                     # address it was called with below esp, and its flags are its own as after any call
                     out.append("if (__builtin_expect((uint32_t)rcx != %s(uint32_t, RC_M(0x%xu)), 0)) { %s %s %s } "
-                               "else { RC_STS(uint32_t, RC_M((uint32_t)(rsp - 4)), 0x%xu); }"
+                               "else { RC_STS(uint32_t, RC_MR(rsp, -4), 0x%xu); }"
                                % ("RC_LDR" if self.relaxed else "RC_LD", cookie, self.push4("0x%xu" % ret), self.call_internal(t), self.ret_other(ret), ret))
                     return True
                 if not flags and not self.in_edit and not self.relaxed and self.inline_body(t):
@@ -805,17 +841,39 @@ class Translator32(X87Mixin, core.Translator):
                 # stdcall, one argument; what the call leaves in ecx and edx is unspecified
                 add = INTERLOCKED.get(self.imports[slot]) if self.inline_interlocked else None
                 if add:
-                    out.append("/* %s */ { uint32_t p = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4); "
+                    out.append("/* %s */ { uint32_t p = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4; "
                                "rax = (uint32_t)__atomic_add_fetch((int32_t *)(uintptr_t)RC_M(p), %s, __ATOMIC_SEQ_CST); }"
                                % (self.imports[slot], add))
                     return True
                 self.imports_used.add(slot)
                 out.append("/* %s */ SPILL(); %s%x(c); FILL();" % (self.imports[slot], self.thunk_prefix, slot))
                 return True
-            out.append("{ uint32_t tgt = %s; %s SPILL_CALL(); RC32_ICALL(c, tgt); FILL_CALL(); %s }"
-                       % (self.rd(i, op, 4), self.push4("0x%xu" % ret), self.ret_other(ret)))
+            self.call_pointer(self.rd(i, op, 4), ret, out)
             return True
         return False
+
+    def call_pointer(self, value, ret, out):
+        """A call of the function value points to. Where likely.map has the functions it mostly is, the pointer is
+        compared with each, and the one it is has a call of its own (or is there in place, inline_body): no look-up, whose
+        table is out of the cache more often than not, and nothing for the processor to guess but the compare. Any other is
+        looked up: here (RC32_ICALL) if the map says that many go elsewhere, else in the runtime, as is every call of a
+        site the map hasn't, one that hardly ever runs. The look-up is a third of such a call's code."""
+        push = self.push4("0x%xu" % ret)
+        likely, others = self.likely.get(ret, ((), not self.likely)) if not self.in_edit and spills.MODE != "whole" else ((), True)
+        look = "RC32_ICALL" if others else "rc32_icall"
+        likely = [t for t in likely if t in self.fset and t not in self.flag_callees]
+        here = [] if self.relaxed else [t for t in likely if self.inline_body(t)]
+        calls = "".join("if (%s == 0x%xu) F_%x(c); else " % ("tgt_%x" % ret if here else "tgt", t, t) for t in likely if t not in here)
+        self.callees |= {t for t in likely if t not in here}
+        if not here:
+            out.append("{ uint32_t tgt = %s; %s SPILL_CALL(); %s%s(c, tgt); FILL_CALL(); %s }" % (value, push, calls, look, self.ret_other(ret)))
+            return
+        out.append("; uint32_t tgt_%x = %s; %s" % (ret, value, push))
+        out += ["if (tgt_%x == 0x%xu) goto L_%x_is_%x;" % (ret, t, ret, t) for t in here]
+        out.append("SPILL_CALL(); %s%s(c, tgt_%x); FILL_CALL(); %s" % (calls, look, ret, self.ret_other(ret)))
+        for t in here:
+            out += ["goto L_%x_done;" % ret, "L_%x_is_%x:" % (ret, t), "; RC32_INLINE(0x%x, 0x%x);  // it is" % (t, ret)]
+        out += ["L_%x_done:" % ret, ";"]
 
     def edit_block(self, a, labels):
         self.in_edit = True       # its two variants are compared as text, and one of them may be another call
@@ -877,17 +935,28 @@ class Translator32(X87Mixin, core.Translator):
             self.imports_used |= imports
             out.append("  %s%s, in place: 0x%x, %d instructions" % (m.group(1).rstrip(), s[m.end():], t, n))
             out.append("  { RC32_OWN_FLAGS();" + (" RC32_ENTERS_HERE(0x%xu);" % t if core.TRACE else ""))
+            called = False                # a path of it ends in a call, and that function's `ret`
             for b in body:
                 code, sep, note = b.partition("  // ")
                 code = re.sub(r"\bL_([0-9a-f]+)\b", r"L_\1" + tag, code)
+                was = code
                 code = code.replace("SPILL(); RC32_ICALL(c, tgt); return;", "SPILL_CALL(); RC32_ICALL(c, tgt); FILL_CALL(); goto L_ret%s;" % tag)
                 code = re.sub(r"\bSPILL_CALL\(\); (F_[0-9a-f]+\(c\);) return;", r"SPILL_CALL(); \1 FILL_CALL(); goto L_ret%s;" % tag, code)
-                code = code.replace("SPILL_RET(); return;", ("RC32_LEAVES_HERE(0x%xu); " % t if core.TRACE else "") + "goto L_ret%s;" % tag)
-                if re.search(r"\breturn;", code):
+                leaves = "RC32_LEAVES_HERE(0x%xu); " % t if core.TRACE else ""
+                if spills.NEW_FORMS and "SPILL" not in code.replace("SPILL_RET(); return;", ""):
+                    # its own `ret`: the address is compared here, and rc_ctx needs no copy of it when it is the caller's
+                    code = code.replace("RC32_RET_SAVE();", "{ uint32_t ret_ = RC_LDS(uint32_t, RC_MR(rsp, 0));").replace("SPILL_RET(); return;", (
+                        "%sif (__builtin_expect(ret_ != 0x%xu, 0)) { c->ret_to = ret_; SPILL(); %sreturn; } goto L_out%s; }" % (leaves, ret, self.leave_fn(), tag)))
+                else:
+                    called = called or code != was or "SPILL_RET(); return;" in code
+                    code = code.replace("SPILL_RET(); return;", "%sgoto L_ret%s;" % (leaves, tag))
+                if re.search(r"\breturn;", code.replace("SPILL(); %sreturn; } goto L_out" % self.leave_fn(), "")):
                     raise ValueError("0x%x in place: %s" % (t, code))
                 out.append(code + sep + note)
             # back in the caller. If the function returned somewhere else, so does the caller, with rc_ctx complete
-            out += ["L_ret%s:" % tag, "  ; }", "  if (RC32_RET_OTHER(0x%xu)) { SPILL(); %sreturn; }" % (ret, self.leave_fn())]
+            if called:
+                out += ["L_ret%s:" % tag, "  if (RC32_RET_OTHER(0x%xu)) { SPILL(); %sreturn; }" % (ret, self.leave_fn())]
+            out += ["L_out%s:" % tag, "  ; }"]
         return out
 
     def call_internal(self, t, tail=False):
@@ -913,7 +982,7 @@ class Translator32(X87Mixin, core.Translator):
             if ops[0].type == x86.X86_OP_REG and i.reg_name(ops[0].reg) in ("cs", "ds", "es", "ss", "fs", "gs"):
                 out.append(self.push4("0x%xu" % {"fs": 0x3b, "cs": 0x23}.get(i.reg_name(ops[0].reg), 0x2b)))
             elif n == 2:
-                out.append("{ uint16_t v = %s; rsp = (uint32_t)(rsp - 2); RC_STS(uint16_t, RC_M(rsp), v); }"
+                out.append("{ uint16_t v = %s; rsp = (uint32_t)(rsp - 2); RC_STS(uint16_t, RC_MR(rsp, 0), v); }"
                            % self.rd(i, ops[0], 2))
             else:
                 out.append("{ uint32_t v = %s; %s }" % (self.rd(i, ops[0], 4), self.push4("v")))
@@ -922,14 +991,14 @@ class Translator32(X87Mixin, core.Translator):
             if ops[0].type == x86.X86_OP_REG and i.reg_name(ops[0].reg) in ("ds", "es", "ss", "fs", "gs"):
                 out.append("rsp = (uint32_t)(rsp + 4);")
             elif ops[0].size == 2:
-                out.append("{ uint64_t v = RC_LDS(uint16_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 2); %s }"
+                out.append("{ uint64_t v = RC_LDS(uint16_t, RC_MR(rsp, 0)); rsp = rsp + 2; %s }"
                            % self.wr(i, ops[0], "v"))
             else:
-                out.append("{ uint64_t v = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4); %s }"
+                out.append("{ uint64_t v = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4; %s }"
                            % self.wr(i, ops[0], "v"))
             return True
         if m == "leave":
-            out.append("rsp = rbp; rbp = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4);")
+            out.append("rsp = rbp; rbp = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4;")
             return True
         if m == "enter":
             size, lvl = ops[0].imm & 0xffff, ops[1].imm & 31
@@ -947,8 +1016,8 @@ class Translator32(X87Mixin, core.Translator):
                                         "(uint32_t)rbp", "(uint32_t)rsi", "(uint32_t)rdi")))
             return True
         if m in ("popal", "popad"):
-            ld = lambda k: "RC_LDS(uint32_t, RC_M(rsp + %d))" % (4 * k)
-            out.append("rdi = %s; rsi = %s; rbp = %s; rbx = %s; rdx = %s; rcx = %s; rax = %s; rsp = (uint32_t)(rsp + 32);"
+            ld = lambda k: "RC_LDS(uint32_t, %s)" % self.field("rsp", 4 * k)
+            out.append("rdi = %s; rsi = %s; rbp = %s; rbx = %s; rdx = %s; rcx = %s; rax = %s; rsp = rsp + 32;"
                        % tuple(ld(k) for k in (0, 1, 2, 4, 5, 6, 7)))
             return True
         if m in ("pushfd", "pushf"):
@@ -958,7 +1027,7 @@ class Translator32(X87Mixin, core.Translator):
                        % self.push4("f"))
             return True
         if m in ("popfd", "popf"):
-            out.append("{ uint32_t f = RC_LDS(uint32_t, RC_M(rsp)); rsp = (uint32_t)(rsp + 4); "
+            out.append("{ uint32_t f = RC_LDS(uint32_t, RC_MR(rsp, 0)); rsp = rsp + 4; "
                        "cf = f & 1; pf = (f >> 2) & 1; zf = (f >> 6) & 1; sf = (f >> 7) & 1; df = (f >> 10) & 1; "
                        "of = (f >> 11) & 1; eflags_other = f & 0x3ff138u; }")   # 0x3ff138: EFLAGS less modelled/pack bits
             # the trap flag: a single-step exception (raised here, not after the next instruction;
@@ -1044,13 +1113,13 @@ class Translator32(X87Mixin, core.Translator):
         cond = ""
         if kind in ("scas", "cmps") and rep:
             cond = " if (!zf) break;" if pfx in ("rep", "repe", "repz") else " if (zf) break;"
-        S, D = "RC_M(rsi)", "RC_M(rdi)"
+        S, D = self.field("rsi"), self.field("rdi")
         if kind == "movs":
             one = "RC_ST(%s, %s, RC_LD(%s, %s)); %s %s" % (ct, D, ct, S, adv("rsi"), adv("rdi"))
             if rep:
-                out.append("{ uint32_t len = (uint32_t)rcx * %d; if (!df && (uint32_t)(rdi - rsi) >= len && "
-                           "(uint64_t)rsi + len <= 0x100000000ull && (uint64_t)rdi + len <= 0x100000000ull) { RC_FENCE_ST(); "
-                           "memmove((void *)(uintptr_t)%s, (const void *)(uintptr_t)%s, len); RC_FENCE_LD(); rsi = (uint32_t)(rsi + len); "
+                # (a copy that runs past 4 GB faults on its way there, wrapped or not: nothing maps the last 256 MB)
+                out.append("{ uint32_t len = (uint32_t)rcx * %d; if (!df && (uint32_t)(rdi - rsi) >= len) { RC_FENCE_ST(); "
+                           "rc32_copy(%s, %s, len); RC_FENCE_LD(); rsi = (uint32_t)(rsi + len); "
                            "rdi = (uint32_t)(rdi + len); rcx = 0; } else while ((uint32_t)rcx) { %s rcx = (uint32_t)(rcx - 1); } }"
                            % (n, D, S, one))
             else:
@@ -1059,8 +1128,8 @@ class Translator32(X87Mixin, core.Translator):
             one = "RC_ST(%s, %s, v); %s" % (ct, D, adv("rdi"))
             if rep:
                 fast = "1" if n == 1 else "v == 0"
-                out.append("{ %s v = (%s)rax; uint32_t len = (uint32_t)rcx * %d; if (!df && (%s) && "
-                           "(uint64_t)rdi + len <= 0x100000000ull) { RC_FENCE_ST(); memset((void *)(uintptr_t)%s, (int)(uint8_t)v, len); "
+                out.append("{ %s v = (%s)rax; uint32_t len = (uint32_t)rcx * %d; if (!df && (%s)) { "
+                           "RC_FENCE_ST(); memset((void *)(uintptr_t)%s, (int)(uint8_t)v, len); "
                            "rdi = (uint32_t)(rdi + len); rcx = 0; } else while ((uint32_t)rcx) { %s rcx = (uint32_t)(rcx - 1); } }"
                            % (ct, ct, n, fast, D, one))
             else:
@@ -1183,7 +1252,7 @@ class Translator32(X87Mixin, core.Translator):
         lines = self.inline_calls(self.enter_at(entry, lines))
         if core.TRACE:
             lines = [s.replace("SPILL_RET(); return;", "SPILL_RET(); RC32_LEAVES(0x%xu); return;" % entry) for s in lines]
-        return spills.narrow(x87_runs(lines))
+        return spills.narrow(x87_locals(lines))
 
     @staticmethod
     def enter_at(entry, lines):
@@ -1224,6 +1293,13 @@ class Translator32(X87Mixin, core.Translator):
         inside a known function's body from outside it, other than a jump table's, is a
         resume point of that function (scope-table handlers, catch continuations).
 
+        The last pass is a guess about code nothing refers to: no call, no jump and no pointer
+        leads there. In MSVC's code that is mostly the alignment before a loop (a `jmp` over
+        `lea ecx, [ecx]`), taken for a function that is the rest of the one around it, and
+        functions whose callers have them in place. gaps False (gen_image_pe.py --no-gaps)
+        leaves it out. It is for an image whose relocations are all known; more_seeds are then
+        the starts that something else than the image's own code calls (the target's names).
+
         A direct call target in a non-executable section (code_in_data) is decoded as a
         function too, and kept unless it decodes to an instruction compiled code never has (the
         gap rule); so is the target of a jump into such a section that made a function fail.
@@ -1236,6 +1312,7 @@ class Translator32(X87Mixin, core.Translator):
         if img.tls:
             seeds |= {a for a in img.tls["callbacks"] if img.is_code(a)}
         seeds |= {a for a in img.safeseh if img.is_code(a)}
+        seeds |= {a for a in self.more_seeds if img.is_code(a)}
         funcs = {}       # start -> Found or None (failed)
         owner = {}       # instruction address -> function
         cover = Cover(img.base, img.size_of_image + 0x1000)
@@ -1345,6 +1422,10 @@ class Translator32(X87Mixin, core.Translator):
                                 o.type == x86.X86_OP_IMM and (o.imm & M32) == v for o in i.operands) \
                                 and x86.X86_GRP_JUMP not in i.groups and i.mnemonic != "call":
                             self._ptr_cands.add(v)
+                        elif not self.gaps and v is not None and img.is_code(v) and not any(
+                                (o.type == x86.X86_OP_IMM and (o.imm & M32) == v) or
+                                (o.type == x86.X86_OP_MEM and (o.mem.disp & M32) == v) for o in i.operands):
+                            misread.add(v)   # the instruction hasn't that word: this is data that looked like code
                         k += 1
                     # an indexed table of words in code (`jmp [reg*4 + tab]`, `mov reg,
                     # [reg*4 + tab]`): a jump table, whose words are case labels
@@ -1359,6 +1440,7 @@ class Translator32(X87Mixin, core.Translator):
             return {w for t in tables for w in self.table_run(t)}
 
         self._ptr_cands = set()
+        misread = set()
         tables = set()
         self.seh_scopes()
         run(sorted(seeds))
@@ -1396,6 +1478,14 @@ class Translator32(X87Mixin, core.Translator):
                 # a jump target is code: not a strict start, which run skips once covered (a
                 # tail is: it was never entered, and the loop went on forever)
                 strict.difference_update(tails)
+            if not new and not self.gaps:
+                # what the last pass would find as it finds all that is left. A jump table's words are case labels of the
+                # function that jumps by it. But where the table ends isn't known, and a table of functions can follow
+                # it (a vtable in Microsoft's DLLs): the word that leads to code no function has is no label. And data
+                # can have been taken for code, a vtable in it (misread)
+                new = [v for v in sorted(({img.u32(r) for r in jt if r not in cover} | misread) - set(funcs)
+                                         - self.seh_targets) if v is not None and img.is_code(v) and v not in cover]
+                strict.update(new)
             if not new:
                 break
             run(new[::-1])
@@ -1416,7 +1506,7 @@ class Translator32(X87Mixin, core.Translator):
         for r in relocs:
             if r not in cover and img.is_code(r):
                 datain.update(range(r, r + 4))
-        for lo, hi in self.code:
+        for lo, hi in self.code if self.gaps else ():
             a = lo
             while a < hi:
                 if a in cover or a in datain or img.u8(a) in PADDING or img.u8(a) is None or img.u8(a) == 0:

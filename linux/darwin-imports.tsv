@@ -273,22 +273,22 @@ OpenGL	_glUseProgram	call	shim	libRSOpenGL
 OpenGL	_glVertexAttribDivisorARB	call	shim	libRSOpenGL
 OpenGL	_glVertexAttribPointer	call	shim	libRSOpenGL
 OpenGL	_glViewport	call	shim	libRSOpenGL
-libBink2Macx64	_BinkClose	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkCloseTrack	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkDoFrame	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkGetFrameBuffersInfo	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkGetSummary	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkGetTrackData	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkGetTrackID	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkNextFrame	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkOpen	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkOpenTrack	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkRegisterFrameBuffers	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkSetIO	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkSetIOSize	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkSetSoundTrack	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkShouldSkip	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
-libBink2Macx64	_BinkWait	call	game	RAD's own: the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkClose	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkCloseTrack	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkDoFrame	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkGetFrameBuffersInfo	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkGetSummary	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkGetTrackData	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkGetTrackID	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkNextFrame	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkOpen	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkOpenTrack	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkRegisterFrameBuffers	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkSetIO	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkSetIOSize	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkSetSoundTrack	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkShouldSkip	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
+libBink2Macx64	_BinkWait	call	game	libRSBink.so's (shims/bink); with RS_NATIVE_BINK=0 RAD's own, the game's libBink2Macx64.dylib, loaded beside the image
 libSystem	_OSAtomicAdd32	call	emulate	C atomics
 libSystem	_OSAtomicCompareAndSwap32	call	emulate	C atomics
 libSystem	_OSAtomicCompareAndSwap64	call	emulate	C atomics

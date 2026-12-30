@@ -93,7 +93,7 @@ int main(int argc, char **argv, char **envp) {
   }
 #endif
   const char *path = getenv("RC_IMAGE");
-  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL, *video = NULL;
+  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL, *video = NULL, *samples = NULL;
   int width = 0, height = 0;
   long picture_frame = 1, picture_every = 0;
   int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0, preload = 0;
@@ -106,6 +106,7 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--no-overrides")) no_overrides = 1;
     else if (!strcmp(argv[i], "--video") && i + 1 < argc) video = argv[++i];
     else if (!strcmp(argv[i], "--video-preload")) preload = 1;
+    else if (!strcmp(argv[i], "--video-sound") && i + 1 < argc) samples = argv[++i];
     else if (!strcmp(argv[i], "--boot") && i + 1 < argc) boot = argv[++i];
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--run") && i + 1 < argc) run = argv[++i];
@@ -164,6 +165,10 @@ int main(int argc, char **argv, char **envp) {
   // pairs out of the Mac's ~/Library.
   setenv("RS_GL_BACKEND", "gl", 1);
   setenv_default("RS_CG_PAIR_CACHE", "0");
+  // The time zone by its file's name, where the environment has none: glibc then keeps what it read, where it would look
+  // at the file again (a system call, through the filter) at each localtime and mktime. The song list makes several for
+  // each song.
+  setenv("TZ", ":/etc/localtime", 0);
   if (boot || run) {
     char exe[4096];
     if (snprintf(exe, sizeof exe, "%s/Rocksmith2014.app/Contents/MacOS/Rocksmith2014", boot ? boot : run) < (int)sizeof exe)
@@ -182,7 +187,9 @@ int main(int argc, char **argv, char **envp) {
   if (!no_overrides && info.hi - info.lo > 0x1000000) {
     int n = rsl_install_overrides();
     if (n < 0) return 1;
-    printf("replaced: %d game functions with native ones (the online services, offline; the audio's three; zlib's; AES; the built-in fixes)\n", n);
+    printf("replaced: %d game functions with native ones (the online services, offline; the audio's three; zlib's, libpng's, "
+           "libjpeg's and Lua's; AES; Vorbis; Kiss FFT; the JSON's; the strings; the archives; the busiest "
+           "functions; the built-in fixes)\n", n);
     int hooks = rsl_install_hooks();
     rsl_install_edits();  // (the built-in fixes' groups: their constructors ran before the image was there)
     // The mods: every .so of <home>/mods in name order, or RS_MODS_PATH (a folder or one library); RS_LOAD_MODS=0
@@ -212,7 +219,7 @@ int main(int argc, char **argv, char **envp) {
   rsl_report_binding(stdout);
   if (bind_only) return 0;
   if (video) {
-    int status = rsl_video(video, preload);
+    int status = rsl_video(video, preload, samples);
     fflush(NULL);
     _exit(status);  // (as below: not exit)
   }

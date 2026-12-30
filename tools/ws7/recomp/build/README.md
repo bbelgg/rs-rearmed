@@ -30,8 +30,8 @@ says what each does.
 - `pgo-merge.sh OUT.profdata DIR|FILES`: runs `llvm-profdata merge` on a gen build's `.profraw` files.
 - `gen_image.py`: the translation, in parallel. It chunks the TUs by instruction count (`--chunk-insns`), makes
   stubs for rejected functions, and writes `decls.h`, `table.c`, `manifest.json` and `build.ninja`.
-  - `--skip FILE` (repeatable): the functions not to translate, a line `ADDR`, `ADDR drop` or `ADDR wrap` each
-    ([what each means](../../../../docs/recompiler/README.md#the-64-bit-front-end-mac)).
+  - `--skip FILE` (repeatable): the functions not to translate, a line `ADDR`, `ADDR drop`, `ADDR empty` or `ADDR wrap`
+    each ([what each means](../../../../docs/recompiler/README.md#the-64-bit-front-end-mac)).
   - `--o1 FILE`: functions compiled alone at -O1.
   - `--only LO-HI`: that address range alone, for experiments.
   - `--target ID`: the game's tables (`tools/targets`), its edits and mid points, and a check of the image against
@@ -41,4 +41,5 @@ says what each does.
     `RC_RELAXED=0` turns the relaxed list off when the C is generated.
 - `gen_image_pe.py`: the same for a 32-bit PE image. `win-x86/install/lp_build.py` runs it, and so do
   `win-x86/build/translate.sh` and `build_modules.sh` by hand
-  ([docs/recompiler](../../../../docs/recompiler/README.md#the-32-bit-front-end-windows)).
+  ([docs/recompiler](../../../../docs/recompiler/README.md#the-32-bit-front-end-windows)). `--no-gaps` leaves out code
+  that nothing refers to ([PE images](../../../../docs/recompiler/README.md#pe-images-several-per-process)).

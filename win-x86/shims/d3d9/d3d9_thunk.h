@@ -5,8 +5,9 @@
 // W32_STDCALL: every COM method is stdcall), so a method is a w32_hostfn that finds `this` in a[0]
 // and the other stack arguments in a[1..].
 //
-// An object is a block in the window: [0] vtable, [4] 'D3D9', [8] index into the host object
-// table. The guest only ever reads the vtable word; everything else lives on the host.
+// An object is a block in the window: [0] vtable, [4] 'D3D9', [8] its index in the host object
+// table and in the array of these blocks. The guest only ever reads the vtable word; everything
+// else lives on the host.
 #ifndef D3D9_THUNK_H
 #define D3D9_THUNK_H
 
@@ -37,9 +38,20 @@ struct d3d9_obj {
 };
 // Give o a guest object with this vtable; o->ref = 1.
 uint32_t d3d9_obj_publish(d3d9_obj *o, uint32_t vtable);
-// The host object behind a guest pointer, or 0 (wrong magic, stale, or not of `kind` when
-// kind >= 0).
-d3d9_obj *d3d9_obj_get(uint32_t guest, int kind);
+// The guest objects lie in one array of guest memory, so a guest pointer says which entry of the host's table is its
+// object's: every D3D call starts with this look-up, one more for each object among its arguments, and none of them
+// reads the guest object itself. The table is read without a lock: an entry is one word.
+#define D3D9_OBJ_MAX (1u << 18)
+#define D3D9_OBJ_BYTES 16
+extern uint32_t d3d9_obj_area;  // guest address of the array, 0 before the first object
+extern d3d9_obj *d3d9_obj_table[D3D9_OBJ_MAX];
+// The host object behind a guest pointer, or 0 (no object there or none any more, or not of `kind` when kind >= 0).
+static inline d3d9_obj *d3d9_obj_get(uint32_t guest, int kind) {
+    uint32_t off = guest - d3d9_obj_area;
+    if (off >= D3D9_OBJ_MAX * D3D9_OBJ_BYTES || off % D3D9_OBJ_BYTES) return 0;
+    d3d9_obj *o = __atomic_load_n(&d3d9_obj_table[off / D3D9_OBJ_BYTES], __ATOMIC_ACQUIRE);
+    return o && (kind < 0 || o->kind == kind) ? o : 0;
+}
 uint32_t d3d9_obj_addref(d3d9_obj *o);
 uint32_t d3d9_obj_release(d3d9_obj *o);
 void d3d9_obj_ihold(d3d9_obj *o);   // o may be 0

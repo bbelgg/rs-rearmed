@@ -20,7 +20,8 @@
 // A buffer smaller than a slot: another program on the device can set a smaller one, as a device has one size and the
 // last to set it wins, and the game would then queue a slot of which only the start is sound. So what comes is
 // collected, and the game is called only with a whole slot. A call in between counts as done, and a buffer of a slot's
-// size runs as before. The game still opens the device at 128, which sizes the slots.
+// size runs as before. The game still opens the device at 128, which sizes the slots, or at a smaller block's frames
+// (RS_WWISE_BLOCK=64 or 32: rs_audio_input_slot).
 #include <CoreAudio/CoreAudio.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -33,7 +34,6 @@
 #define MAX_FRAMES 4096u   // of an I/O buffer; the game asks for 128
 #define REPORT_FRAMES (5u * 48000u)
 #define SI_LISTENING 1     // si_state
-#define SLOT_FRAMES RS_AUDIO_INPUT_FRAMES  // what the game queues per call
 
 typedef struct {
   _Atomic(uint8_t *) self;  // the SoundInput this slot belongs to
@@ -44,7 +44,7 @@ typedef struct {
   AudioBufferList list;
   char name[128];
   float mono[MAX_FRAMES];
-  float whole[SLOT_FRAMES];  // a slot put together from smaller buffers, what the game reads
+  float whole[RS_AUDIO_INPUT_FRAMES];  // a slot put together from smaller buffers, what the game reads
   uint32_t have;             // frames collected in mono so far
 } input;
 
@@ -122,18 +122,19 @@ static int before_io(rc_ctx *c, void *user) {
   if (!state) return 0;
   uint32_t frames = rs_audio_input_take(list, in->channel, in->gain * rs_audio_soft_gain(id), in->mono + in->have,
                                         MAX_FRAMES - in->have, &in->stats);
+  const uint32_t slot = rs_audio_input_slot();  // what the game queues per call
   if (!frames) return 0;
-  if (in->have || frames < SLOT_FRAMES) {
+  if (in->have || frames < slot) {
     in->have += frames;
-    if (in->have < SLOT_FRAMES) {
+    if (in->have < slot) {
       ov_ret_u32(c, 1);
       return 1;
     }
-    memcpy(in->whole, in->mono, sizeof in->whole);
-    in->have -= SLOT_FRAMES;
-    memmove(in->mono, in->mono + SLOT_FRAMES, in->have * sizeof(float));
+    memcpy(in->whole, in->mono, slot * sizeof(float));
+    in->have -= slot;
+    memmove(in->mono, in->mono + slot, in->have * sizeof(float));
     in->list.mBuffers[0].mData = in->whole;
-    frames = SLOT_FRAMES;
+    frames = slot;
   } else
     in->list.mBuffers[0].mData = in->mono;
   in->list.mBuffers[0].mDataByteSize = frames * (uint32_t)sizeof(float);

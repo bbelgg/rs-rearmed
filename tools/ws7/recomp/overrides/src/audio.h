@@ -1,5 +1,5 @@
 // Override module `audio`: lower guitar-to-sound latency and the guitar input (audio_out.c, audio_in.c,
-// audio_chan.c, audio_devs.c, audio_ring.c, audio_trace.c).
+// audio_chan.c, audio_devs.c, audio_ring.c, audio_conv.c, audio_ask.c, audio_trace.c).
 //
 // The guitar reaches the speakers through three buffers the game sets up (Wwise 2013-era integration):
 //   * the cable's I/O buffer (128 frames) and a 5-slot queue of such buffers that the Wwise thread drains
@@ -30,7 +30,15 @@
 // Wwise's AkPlatformInitSettings copy (0x101907da0): +0x54 uNumRefillsInVoice (u16), the ring is
 // refills x 256 frames per channel (sink Init 0x100aa7be0).
 #define AK_PD_REFILLS (RC_ADDR(ak_platform_settings) + RC_OFF(ak_ps_refills))
-#define AK_REFILL_FRAMES 256u
+// The frames of a block: 256, or what RS_WWISE_BLOCK says (a trial; the edit groups wwise_block_N)
+uint32_t rs_audio_block_frames(void);
+void rs_audio_conv_init(void);  // the cabinets with such a block (audio_conv.c)
+#define AK_REFILL_FRAMES rs_audio_block_frames()
+// The frames of an input's buffer, which are one place of the game's queue: 128, or a smaller block's (its edits)
+static inline uint32_t rs_audio_input_slot(void) {
+  uint32_t block = rs_audio_block_frames();
+  return block < RS_AUDIO_INPUT_FRAMES ? block : RS_AUDIO_INPUT_FRAMES;
+}
 
 // The output device's I/O buffer size in frames as last applied or read back (0: not known yet). Written by
 // audio_out.c when the Wwise sink picks its device, read by audio_in.c on the Wwise thread.
@@ -82,5 +90,20 @@ void rs_audio_chan_report(void);
 
 // The sink's ring in refills of 256 frames: LatencyBuffer, also when the engine runs with more (audio_ring.c).
 uint32_t rs_audio_ring_refills(void);
+
+// The render, and RS_AUDIO_ONE_CALLBACK (audio_ask.c): the most frames the output's buffer may have; one render on the
+// engine's thread, timed for the log; whether each is made when the output asks for it; that thread's loop then, until
+// STOP is set, with the game's semaphore and the wait for it while no output asks; and the output's callback's part,
+// before the sink's own.
+uint32_t rs_audio_output_cap(void);
+void rs_audio_render(const char *where, uint32_t frames);
+int rs_audio_renders_when_asked(int by_default, const char *why);
+void rs_audio_render_asked(const uint8_t *stop, uint32_t port, int (*signalled)(uint32_t port, int64_t ns),
+                           void (*before)(void *), void *user);
+void rs_audio_ask_render(uint32_t frames);
+extern _Atomic int64_t rs_audio_still_asking;
+// The AUGraphSetNodeInputCallback thunk, with the callback the game gives (an AURenderCallbackStruct, its function
+// wrapped for the host): on the Mac audio_out.c puts one of its own before it, which asks for the render.
+void rs_audio_output_callback(void *callback);
 
 #endif

@@ -10,8 +10,8 @@
 #          make check and the AppImage (linux/install/container-build.sh), its Python suite, and the check that the
 #          AppImage's programs ask for no newer C library than Ubuntu 22.04's. The AppImage is kept for a week, for
 #          trying the change. Where there is no Linux edition the job says so and passes, so that "Linux" can be a
-#          required check on every branch. "Linux (arm64)" is the same for the arm64 AppImage, a beta, on an arm64
-#          runner, without the Python suite.
+#          required check on every branch.
+#          "Linux (arm64)" is the same for the arm64 AppImage, a beta, on an arm64 runner, without the Python suite.
 #
 # The same file on main and on the Linux edition's branch. The checks to require on pull requests are the jobs'
 # names, "Mac" and "Linux": a setting of the repository (a branch ruleset or branch protection on main), which its
@@ -236,11 +236,14 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # (with the source of the FFmpeg in it, which the LGPL asks for wherever it is offered: THIRD_PARTY_NOTICES.md)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ steps.edition.outputs.here == 'true' }}
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.out }}/RS_Re-ARMed-${{ steps.edition.outputs.version }}-${{ matrix.arch }}.AppImage
+          path: |
+            ${{ matrix.out }}/RS_Re-ARMed-${{ steps.edition.outputs.version }}-${{ matrix.arch }}.AppImage
+            ${{ matrix.out }}/ffmpeg-*
           if-no-files-found: error
           retention-days: 7
           overwrite: true

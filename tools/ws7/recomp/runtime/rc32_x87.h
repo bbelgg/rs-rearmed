@@ -5,7 +5,8 @@
 // between double and extended range) and 64-bit integers above 2^53 differ. Rounding control
 // is honoured where the result is an integer (fist/fistp, frndint); arithmetic rounds to
 // nearest. Exceptions are not raised and their status bits are not set (fnstsw reads 0 for
-// them); stack overflow/underflow are not detected, as on the Unicorn/QEMU reference.
+// them); stack overflow/underflow are not detected, as on the Unicorn/QEMU reference, and which
+// registers the tags call empty after one is not modelled either (xlat/x87_locals.py).
 //
 // MMX registers are kept apart from the x87 ones (c->fpu.mm): an MMX instruction sets TOP to 0
 // and every tag to valid, emms every tag to empty, as on hardware, but the bits of the mm
@@ -23,33 +24,61 @@
 
 #define ST(k) (c->fpu.st[(c->fpu.top + (k)) & 7])
 
+// -DRC87_WATCH (test/x86/spillcases.py): a push onto a full register or a pop of an empty one is noted
+#ifdef RC87_WATCH
+extern int rc87_astray;
+#define RC87_EXPECT(c, k, empty) (rc87_astray |= ((c)->fpu.tag >> (((c)->fpu.top + (k)) & 7) & 1) != (empty))
+#else
+#define RC87_EXPECT(c, k, empty) ((void)0)
+#endif
 static inline void rc87_push(rc_ctx *c, double v) {
+  RC87_EXPECT(c, 7, 1);
   c->fpu.top = (c->fpu.top - 1) & 7;
   c->fpu.st[c->fpu.top] = v;
   c->fpu.tag &= ~(1u << c->fpu.top);
 }
 static inline void rc87_pop(rc_ctx *c) {
+  RC87_EXPECT(c, 0, 0);
   c->fpu.tag |= 1u << c->fpu.top;
   c->fpu.top = (c->fpu.top + 1) & 7;
 }
-// A run of x87 code in locals (xlat/emit_x87.py): its tag bits, by register relative to TOP, as physical ones.
-static inline uint32_t rc87_rol8(uint32_t m, uint32_t t) { return ((m << t) | (m >> (8 - t))) & 0xff; }
-static inline void rc87_setcc(rc_ctx *c, uint16_t cc) { c->fpu.sw = (c->fpu.sw & ~RC87_CC) | cc; }
-// fcom/fucom/ficom/ftst: C3 C2 C0 = 000 greater, 001 less, 100 equal, 111 unordered; C1 = 0.
-static inline void rc87_cmp(rc_ctx *c, double a, double b) {
-  rc87_setcc(c, a != a || b != b ? (RC87_C0 | RC87_C2 | RC87_C3)
-                : a < b ? RC87_C0 : a == b ? RC87_C3 : 0);
+// The status word: its condition bits are in a byte of their own, c->fpu.cc, C0 C2 C3 where an x86's LAHF has CF PF ZF,
+// and C1 in RC87_CC1; the others in sw.
+#define RC87_CC1 0x20
+static inline uint16_t rc87_word(uint32_t sw, uint32_t cc) {
+  return (uint16_t)((sw & ~(uint32_t)RC87_CC) | (cc & 0x45) << 8 | (cc & RC87_CC1) << 4);
 }
-static inline uint16_t rc87_fnstsw(const rc_ctx *c) {
-  return (uint16_t)((c->fpu.sw & ~0x3800) | ((c->fpu.top & 7) << 11));
+static inline void rc87_setcc(rc_ctx *c, uint32_t cc) { c->fpu.cc = (uint8_t)((cc >> 8 & 0x45) | (cc >> 4 & RC87_CC1)); }
+// The condition bits after a compare of a and b (fcom/fucom/ficom/ftst): C3 C2 C0 = 000 greater, 001 less, 100 equal,
+// 111 unordered; C1 = 0. No branch: the answer is as good as random, and mostly nobody asks for this form of it.
+static inline uint8_t rc87_answer(double a, double b) {
+#if defined(__x86_64__)
+  uint32_t ax;  // the instruction fcom's bits were made for; bit 1, which it sets, means nothing
+#ifdef __AVX__
+  __asm__("vucomisd %2, %1\n\tlahf" : "=a"(ax) : "x"(a), "xm"(b) : "cc");
+#else
+  __asm__("ucomisd %2, %1\n\tlahf" : "=a"(ax) : "x"(a), "xm"(b) : "cc");
+#endif
+  return (uint8_t)(ax >> 8);
+#else
+  return (uint8_t)((uint32_t)!__builtin_isgreaterequal(a, b) | (uint32_t)__builtin_isunordered(a, b) << 2 |
+                   (uint32_t)!__builtin_islessgreater(a, b) << 6);
+#endif
 }
+static inline void rc87_cmp(rc_ctx *c, double a, double b) { c->fpu.cc = rc87_answer(a, b); }
+static inline uint16_t rc87_status(uint32_t sw, uint32_t cc, uint32_t top) {
+  return (uint16_t)((rc87_word(sw, cc) & ~0x3800u) | (top & 7) << 11);
+}
+static inline uint16_t rc87_fnstsw(const rc_ctx *c) { return rc87_status(c->fpu.sw, c->fpu.cc, c->fpu.top); }
 static inline void rc87_fldsw(rc_ctx *c, uint16_t v) {
-  c->fpu.sw = v & ~0x3800;
+  c->fpu.sw = v & ~(0x3800 | RC87_CC);
+  rc87_setcc(c, v);
   c->fpu.top = (v >> 11) & 7;
 }
 static inline void rc87_init(rc_ctx *c) {
   c->fpu.cw = 0x37f;
   c->fpu.sw = 0;
+  c->fpu.cc = 0;
   c->fpu.top = 0;
   c->fpu.tag = 0xff;
 }
@@ -63,6 +92,16 @@ static inline void rc87_fxam(rc_ctx *c) {
   else if (isinf(v)) rc87_setcc(c, RC87_C2 | RC87_C0 | s);
   else if (v == 0) rc87_setcc(c, RC87_C3 | s);
   else rc87_setcc(c, RC87_C2 | s);
+}
+
+// A function's x87 code in locals (xlat/x87_locals.py): TOP as it was at the start, the last compare's operands
+#define RC87_LOCALS() uint32_t x87_t = 0; double x87_a = 0, x87_b = 0
+// Tag bits by register relative to TOP, as physical ones.
+static inline uint32_t rc87_rol8(uint32_t m, uint32_t t) { return m * 0x101u << t >> 8 & 0xff; }
+// TOP is `top` now; of the registers counted from t (a bit each) these are empty since, and these full
+static inline void rc87_top(rc_ctx *c, uint32_t top, uint32_t t, uint32_t empty, uint32_t full) {
+  c->fpu.top = (uint8_t)top;
+  c->fpu.tag = (uint8_t)((c->fpu.tag | rc87_rol8(empty, t)) & ~rc87_rol8(full, t));
 }
 
 // To the nearest integer, and to the even one of two: gcc and clang from 17 on have it built in.
@@ -195,10 +234,10 @@ static inline void rc87_fxtract(rc_ctx *c) {
 // fptan/fsin/fcos/fsincos leave operands outside +-2^63 unchanged with C2 = 1.
 static inline int rc87_trig_ok(rc_ctx *c) {
   if (fabs(ST(0)) >= 9223372036854775808.0) {
-    rc87_setcc(c, (c->fpu.sw & (RC87_C0 | RC87_C3)) | RC87_C2);
+    rc87_setcc(c, (rc87_word(0, c->fpu.cc) & (RC87_C0 | RC87_C3)) | RC87_C2);
     return 0;
   }
-  c->fpu.sw &= ~(RC87_C1 | RC87_C2);
+  c->fpu.cc &= ~(RC87_CC1 | 4);
   return 1;
 }
 

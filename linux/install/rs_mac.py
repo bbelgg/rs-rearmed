@@ -4,8 +4,8 @@ folders. rs_install.py's setup does steps 1 to 3 as on x86-64, and these after t
 
     rs_install.py setup     1-3. as on x86-64: the Mac game, its code decrypted into image/, the DLC, the copy, the
                                  title logo and the menus' overlay, and RAD's Bink library into image/
-                            4. the build (mac_driver.py: translated, compiled and linked on this PC, with RAD's
-                               library, for the videos), with a Python of its own for the translator (capstone)
+                            4. the build (mac_driver.py: translated, compiled and linked on this PC), with a Python
+                               of its own for the translator (capstone)
                             5. the install: the program and the libraries it loads into image/, beside the image
     rs_install.py run       the game (linked again first when the AppImage's mac-host.o is another, and the
                             libraries beside it replaced when the AppImage's are others)
@@ -13,10 +13,14 @@ folders. rs_install.py's setup does steps 1 to 3 as on x86-64, and these after t
 What it adds to the home, as Learn & Play's adds to learn-play/:
 
     image/       beside the decrypted image: rs-rearmed (the program built here), the AppImage's libraries it loads
-                 (libsteam_api.so, the renderer's, Cg, SDL 3, the sound servers' modules), and .linked
+                 (libsteam_api.so, the renderer's, Cg, the videos' libRSBink.so, SDL 3, the sound servers' modules),
+                 and .linked
     build/       the build's files: mac/ (the translated game kept for a relink and a rerun), venv/, wheels/
                  ($RS_BUILD_DIR/mac-arm64 when set, and from then on, as build-dir in the home records it)
     tools/       a compiler the build downloaded, if one is ever offered here
+
+RS_BUILD_BINK=1 (a developer's) has the game's own video library, RAD's, translated and built into the program too, as
+LP_BUILD_BINK does for Learn & Play: a start with RS_NATIVE_BINK=0 then plays the videos with it.
 """
 import os
 import platform
@@ -25,11 +29,13 @@ import sys
 
 import mac_driver
 import rs_lp
+import rs_settings
 
 PROGRAM = mac_driver.PROGRAM
 HOST_PART = "mac-host.o"
 LINKED = rs_lp.LINKED  # in image/: what the program was linked with (relink_needed)
-LIBRARIES = ("libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libSDL3.so.0")  # and libRSAudio*
+LIBRARIES = ("libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0")  # and
+#   libRSAudio*
 HOST = "mac-game"  # the AppImage's usr/lib/rs-rearmed/mac-game, the repository's build/linux/mac-game
 RELINK_LOG = "relink.log"  # in logs/: the last start's relink, which runs before last-run.log is opened
 
@@ -184,9 +190,10 @@ def build(home, image, args, progress, run_child=None):
     rs_lp.keep_build_dir(home, build)
     py = rs_lp.python_env(build, progress, wheels=wheels())
     os.makedirs(work, exist_ok=True)
-    bink = os.path.join(home, "image", rsi().BINK_LIBRARY)  # (the game's videos: built without it, there are none)
+    rs_settings.build_environment(home, os.environ)
+    bink = os.path.join(home, "image", rsi().BINK_LIBRARY) if os.environ.get("RS_BUILD_BINK") == "1" else None
     argv = mac_driver.build_argv(work, image, py, host, os.path.join(home, "tools"), getattr(args, "jobs", None),
-                                 args.progress_lines, bink if os.path.isfile(bink) else None)
+                                 args.progress_lines, bink)
     code = (run_child or rs_lp.lines_through)(argv, progress)
     if code:
         raise rs_lp.build_stopped(human, work, code)

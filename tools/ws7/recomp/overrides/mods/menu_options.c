@@ -158,6 +158,11 @@ extern int rsp_renderer_env_given(void) __attribute__((weak_import));
 // The Mac shell's (shims/platform/src/rsp_present.h): a switch changed as the game runs, taken from the next frame
 // on where it can be (Low Latency, Sharpening, Anti-Aliasing, Texture Filtering, Color, Performance Overlay).
 extern int rsp_live_switch(const char *name, const char *value) __attribute__((weak_import));
+#ifdef __linux__
+// The Linux program's (linux/src/native_common.c): a default that depends on the graphics. The Mac's program has none,
+// and its link stops at a name that nothing defines, a weak import's too.
+extern int rsp_switch_default(const char *name);
+#endif
 
 static option *opt_current(void) { return rs_menu_opt_named(RC_LD(const char *, RC_GA(menu_current_setting))); }
 
@@ -368,6 +373,9 @@ static int before_frame(rc_ctx *c, void *user) {
   if (atomic_exchange(&done, 1) || !rs_mods_cfg.overlay) return 0;
   rs_menu_renderer_env_given = rsp_renderer_env_given;
   rs_menu_live_switch = rsp_live_switch;
+#ifdef __linux__
+  rs_menu_switch_default = rsp_switch_default;
+#endif
   rs_menu_opts_init(0);
   for (size_t i = 0; i < NOPTS; i++)
     g_opts[i].name = (const char *)(uintptr_t)OV_GUEST(fixed_string_create, (uint64_t)(uintptr_t)g_opts[i].id);

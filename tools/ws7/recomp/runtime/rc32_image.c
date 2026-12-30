@@ -35,7 +35,7 @@ static int ntls;
 
 // Native overrides of exports (rc32_override_add): by DLL and export name; resolved to guest
 // addresses by rc32_images_bind, sorted by address there (ovr_at).
-#define MAX_OVERRIDES 128
+#define MAX_OVERRIDES 512
 static struct { char dll[64]; const char *name; rc_fn fn; uint32_t addr; } ovr[MAX_OVERRIDES];
 static int novr;
 
@@ -48,38 +48,34 @@ int rc32_tls_images(const rc32_tls_image **out) {
   return ntls;
 }
 
-rc32_image *rc32_image_add(rc32_module *m, const char *path) {
+// rc32_image_add of a PE file that is in memory, d[0..len); path is a name for it. For a program with a DLL of its own in
+// it (win-x86/app/lp_main.c). Not declared in rc32.h, as rc32_import_direct below.
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len) {
   if (rc32_mem_init()) return 0;
+  rc32_lookup_cache[0] = 1ull << 32 | RC32_LOOKUP_NONE;  // address 0's: 1, which has another one (RC32_ICALL)
   if (nimages == MAX_IMAGES) { fprintf(stderr, "rc32: too many images\n"); return 0; }
-  FILE *f = fopen(path, "rb");
-  if (!f) { perror(path); return 0; }
-  fseek(f, 0, SEEK_END);
-  long n = ftell(f);
-  fseek(f, 0, SEEK_SET);
-  uint8_t *d = malloc((size_t)n);
-  if (!d || fread(d, 1, (size_t)n, f) != (size_t)n) { fclose(f); free(d); return 0; }
-  fclose(f);
-  rc32_image *im = 0;
-  if (n < 0x40 || d[0] != 'M' || d[1] != 'Z') goto out;
+  long n = (long)len;
+  if (n < 0x40 || d[0] != 'M' || d[1] != 'Z') return 0;
   uint32_t o = rd32(d + 0x3c);
-  if ((long)o + 0xf8 > n || memcmp(d + o, "PE\0\0", 4) || rd16(d + o + 4) != 0x14c) goto out;
+  if ((long)o + 0xf8 > n || memcmp(d + o, "PE\0\0", 4) || rd16(d + o + 4) != 0x14c) return 0;
   uint16_t nsect = rd16(d + o + 6), optsz = rd16(d + o + 20), chars = rd16(d + o + 22);
   const uint8_t *opt = d + o + 24;
   uint32_t base = rd32(opt + 28), size = rd32(opt + 56), hdrs = rd32(opt + 60), ndirs = rd32(opt + 92);
   if (rc32_mem_reserve(base, size)) {
     fprintf(stderr, "rc32: %s at 0x%x..0x%x overlaps another image or guest memory in use\n", path, base, base + size);
-    goto out;
+    return 0;
   }
-  if (rc32_mem_commit(base, size)) { fprintf(stderr, "rc32: cannot map %s at 0x%x\n", path, base); goto out; }
+  if (rc32_mem_commit(base, size)) { fprintf(stderr, "rc32: cannot map %s at 0x%x\n", path, base); return 0; }
   memcpy(rc_mem + base, d, hdrs < (uint32_t)n ? hdrs : (uint32_t)n);
   const uint8_t *s = opt + optsz;
   for (int k = 0; k < nsect; k++, s += 40) {
     uint32_t vs = rd32(s + 8), va = rd32(s + 12), rs = rd32(s + 16), ro = rd32(s + 20);
     uint32_t cp = rs < vs || !vs ? rs : vs;
-    if ((uint64_t)ro + cp > (uint64_t)n) goto out;
+    if ((uint64_t)ro + cp > (uint64_t)n) return 0;
     memcpy(rc_mem + base + va, d + ro, cp);
   }
-  im = &images[nimages];
+  rc32_image *im = &images[nimages];
   memset(im, 0, sizeof *im);
   im->mod = m;
   im->base = base;
@@ -114,7 +110,18 @@ rc32_image *rc32_image_add(rc32_module *m, const char *path) {
   im->imp_count = (uint32_t)*m->imports_len;
   m->image = im;
   nimages++;
-out:
+  return im;
+}
+
+rc32_image *rc32_image_add(rc32_module *m, const char *path) {
+  FILE *f = fopen(path, "rb");
+  if (!f) { perror(path); return 0; }
+  fseek(f, 0, SEEK_END);
+  long n = ftell(f);
+  fseek(f, 0, SEEK_SET);
+  uint8_t *d = malloc((size_t)n);
+  rc32_image *im = d && fread(d, 1, (size_t)n, f) == (size_t)n ? rc32_image_add_data(m, path, d, (size_t)n) : 0;
+  fclose(f);
   free(d);
   return im;
 }
@@ -425,14 +432,27 @@ static rc_fn table_lookup(const rc32_module *m, uint32_t g) {
   return 0;
 }
 
+// The function translated from an export, past what overrides it (rc32_override_add): what an override that leaves a call
+// to the original runs. 0 when there is none. Not declared in rc32.h, as rc32_import_direct above.
+rc_fn rc32_image_translated(const char *dll, const char *name);
+rc_fn rc32_image_translated(const char *dll, const char *name) {
+  rc32_image *im = image_named(dll);
+  uint32_t g = im ? export_of(im, name, 0) : 0;
+  return g ? table_lookup(im->mod, g) : 0;
+}
+
 static rc_fn lookup_slow(uint32_t g);
+// The seam's answer for the address of a host function it can have called as a translated one is (win-x86/shims/
+// win32_guestobj.c sets it); 0: rc32_icall offers the address to the hooks. Not declared in rc32.h, as
+// rc32_import_direct isn't.
+rc_fn (*rc32_host_fn)(uint32_t g);
 void (*rc32_note)(int what, uint64_t ticks);
 void (*rc32_icall_trace)(rc_ctx *c, uint32_t g);
 
 // Indirect calls (vtables, callbacks) look the same few thousand addresses up all the time: a direct-mapped
 // cache in front of the binary search, shared by all threads, an entry one 64-bit word: the guest address, and
-// the function as an offset from this code (0x7fffffff: no translated function there, a host function's cell
-// or an import cell: the COM objects of the seams are called through such cells many times a frame).
+// the function as an offset from this code (0x7fffffff: no function there, a host function's cell or an import cell;
+// the COM methods called many times a frame are found here all the same, by rc32_host_fn).
 // Entries only ever hold what the search answered, and the answer for an address does not change once the
 // images are bound, so a race costs nothing: a thread reads one whole word or another.
 // The generated code reads it itself (RC32_ICALL, rc32.h). While rc32_icall_trace is set nothing is added, so every
@@ -466,7 +486,7 @@ static rc_fn lookup_slow(uint32_t g) {
     rc_fn f = table_lookup(images[k].mod, g);
     if (f) return f;
   }
-  return 0;
+  return rc32_host_fn ? rc32_host_fn(g) : 0;
 }
 
 static rc32_hostfn_hook hooks[8];
@@ -489,6 +509,28 @@ void rc32_hostfn_hook_add(rc32_hostfn_hook h) {
 // rc32_seh.c: a resume point of a live generated frame (does not return when it is one)
 void rc32_resume_try(rc_ctx *c, uint32_t g);
 
+__attribute__((weak)) int rc32_left_out(uint32_t g) {  // the game's table.c has its own (rc32.h)
+  (void)g;
+  return 0;
+}
+void (*rc32_end_run)(int code);
+
+_Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g) {
+  int left = rc32_left_out(g);
+  if (left == 1 || (left == 2 && image_at(g))) {
+    // nothing was found to reach it, and something did: the log says what, for the list to be put right, and the run
+    // ends as at an exit
+    uint32_t from;
+    memcpy(&from, rc_mem + (uint32_t)c->r[4], 4);
+    fprintf(stderr, "rc32: the game went to 0x%x (its caller returns to 0x%x), which this build leaves out: %s. The game "
+            "ends here. Please report this line. RS_BUILD_ONLINE=1 at the setup builds all of the game's code.\n", g, from,
+            left == 1 ? "a function of a library that is replaced or never used (tools/targets: drops.map)"
+                      : "nothing in the game was found to refer to it");
+    if (rc32_end_run) rc32_end_run(1);
+  }
+  rc_fail(what, g);
+}
+
 void rc32_icall(rc_ctx *c, uint32_t g) {
   if (__builtin_expect(rc32_icall_trace != 0, 0)) rc32_icall_trace(c, g);
   rc_fn f = rc32_lookup(g);
@@ -510,7 +552,7 @@ void rc32_icall(rc_ctx *c, uint32_t g) {
   for (int k = 0; k < n; k++)
     if (hooks[k](c, g)) return;
   rc32_resume_try(c, g);
-  rc_fail("call of an address that is no translated function", g);
+  rc32_no_function(c, "call of an address that is no translated function", g);
 }
 
 __attribute__((weak)) uint64_t rc32_rdtsc(void) { return mach_absolute_time(); }

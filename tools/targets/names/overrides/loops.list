@@ -1,0 +1,13 @@
+# Override module `loops`: the note detection's spectra and loops, and the long loops of the game's own thread
+# (overrides/src/loops_glue.c), the counterpart of the lines of win32.list for win32_spectrum.c and win32_loops.c. On
+# Linux so far. The game's own beside each, for RS_NATIVE_LOOPS=0 and =check, and for what the native one leaves.
+dsp_fft wrap
+dsp_spectrum wrap
+note_repeats wrap
+note_levels wrap
+crowd_sort wrap
+mesh_stream_of wrap
+numbered_find wrap
+numbered_or_made wrap
+sphere_followed wrap
+steam_request_of wrap

@@ -30,7 +30,9 @@ Each build does:
         1. the target's names and skip lists (tools/targets/targets.py gen) into WORK/target;
         2. the skip list of the override modules --host's modules.txt names, in its order (WORK/skip.txt): the game
            functions mac-host.o has in their place are left out of the translation, those only they called dropped,
-           the hook points wrapped;
+           the hook points wrapped; and the code nothing reaches with those modules (tools/targets/mac-x64/drops.map:
+           online_code, the old online services, and crypto_code, Crypto++) dropped too, a tenth of the game's.
+           RS_BUILD_ONLINE=1 builds that in all the same, for developers;
         3. IMAGE translated (gen_image.py, with the Mac's choices: the whole image in x86's memory order, -w
            -DRC_ABI_TRUST, -O2) into WORK/gen, and compiled (its build.ninja, run by lp_build.py's Ninja: no ninja
            needed) into WORK/obj/libgame_rc.a;
@@ -39,8 +41,9 @@ Each build does:
            (F_<address>; the Mac's are _F_<address>), read from the archive by this file (or $NM);
         5. with --bink, the game's own video library (its libBink2Macx64.dylib, RAD's) translated beside the image
            (tools/ws7/recomp/library/gen_library.py) into WORK/bink and compiled into WORK/obj/libbink_rc.a, with
-           its own key; without the file, or with one that can't be translated whole, the program is built without
-           videos, and says so;
+           its own key: for comparisons, as the project's libRSBink.so plays the videos (a start with
+           RS_NATIVE_BINK=0 has them played by this one). One that isn't there or can't be translated whole is left
+           out, which is said;
         6. the imports' thunks (gen_thunks.py --host linux: the Darwin layer's prototypes, from --host's protos.json
            where it has one, else from clang's AST) into WORK/obj/thunks.o, and the library's into thunks_bink.o;
         7. mac-link.sh: mac-host.o, the thunks and the archives into WORK/out/rs-rearmed, with the project's libraries
@@ -53,7 +56,7 @@ Each build does:
 
 --host: the folder with mac-host.o, mac-link.sh, libz.a, modules.txt and protos.json (make -C linux mac:
 build/linux/mac-game; the AppImage's usr/lib/rs-rearmed/mac-game), whose parent has the libraries the program links
-with and loads (SDL 3 where the system has none, the Steam library, the renderer's and Cg's). --py: a Python with
+with and loads (SDL 3 where the system has none, the Steam library, the renderer's, Cg's and the videos'). --py: a Python with
 capstone, for the translator and the thunks. --tools: where a downloaded compiler is kept (<home>/tools).
 
 The compiler of the setup's build, chosen once and kept while it works (WORK/compiler.json), as Learn & Play's: $RS_CC
@@ -62,8 +65,9 @@ gcc; else a clang that lp_build_linux.py downloaded, where the AppImage has the 
 a file with the translated C's headers compiled as build.ninja compiles it, put in an archive, linked as mac-link.sh
 links and run. A developer's build takes $CC (default cc), which has to make arm64 Linux code (a cross compiler too:
 clang --target=aarch64-linux-gnu --sysroot=DIR), and $AR (default ar). Either is told that plain char is signed where
-it isn't already, as the shared sources expect (-fsigned-char). The jobs are as many as fit in the free memory
-(default_jobs, with gcc's measured memory); $RS_JOBS or --jobs sets them.
+it isn't already, as the shared sources expect (-fsigned-char). A compile runs on each processor thread, or $RS_JOBS or
+--jobs of them, as far as they fit in the free memory (lp_build_linux.py's crew, as Learn & Play's do), and more once
+more is free. RS_BUILD_FAST=0, or a developer's build: as many jobs as default_jobs says at the start.
 
 Stopped (SIGTERM, SIGHUP), it stops what it started and exits with 130; the next run goes on from there. With
 --progress-lines (run by the setup) it is stopped too when the setup ends, however that ends.
@@ -106,11 +110,14 @@ TSO_ALL = "100000000-110000000"
 TRANSLATE_CFLAGS = "-w -DRC_ABI_TRUST"
 OPT = "-O2"
 PASSES = 8
+# The headers its C includes (the game's parts, their table, the thunks), and how it is compiled: the parts, the rest
+INCLUDES = ("rc_gen.h", "rc_hook.h")
+FLAGS = (("-DRC_ABI_TRUST", "-DRC_MO_TSO"), ("-DRC_ABI_TRUST",))
 # The thunks as the Mac's app compiles them (tools/ws7/recomp/app/build.sh), position independent as the program is
 THUNK_CFLAGS = ["-fPIE", "-O2", "-g", "-fno-strict-aliasing", "-ffp-contract=off", "-w", "-DRC_ABI_TRUST"]
-# What the program loads from its own folder: the Steam library, the renderer's and Cg (src/imports.c), the renderer's
-# OpenGL (libRSOpenGL's), SDL 3 where the system has none, and each sound server's module
-LIBRARIES = ["libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libSDL3.so.0"]
+# What the program loads from its own folder: the Steam library, the renderer's, Cg and the videos' (src/imports.c), the
+# renderer's OpenGL (libRSOpenGL's), SDL 3 where the system has none, and each sound server's module
+LIBRARIES = ["libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0"]
 HOST_FILES = ("mac-host.o", "mac-link.sh", "libz.a", "modules.txt")
 PROTOS = "protos.json"  # in --host: the thunks' prototypes (gen_thunks.py --write-protos, made by mac.mk)
 STEPS = ("translation", "thunks", "link")
@@ -167,8 +174,9 @@ def modules(host):
 
 
 def skip_lines(target_dir, names):
-    """The lines of the modules' skip files (tools/targets: ADDRESS, ADDRESS drop, ADDRESS wrap), in the modules'
-    order, comments left out. A module without one would be linked beside the translation of what it stands in for."""
+    """The lines of the modules' skip files (tools/targets: ADDRESS, ADDRESS own, ADDRESS drop, ADDRESS wrap), in the
+    modules' order, comments left out. A module without one would be linked beside the translation of what it stands in
+    for."""
     out = []
     for m in names:
         path = os.path.join(target_dir, "skip", m + ".skip")
@@ -179,6 +187,15 @@ def skip_lines(target_dir, names):
             raise BuildError("no skip file for the override module %s (%s)" % (m, path))
         out += [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
     return out
+
+
+def dead_code(target_dir, names, env):
+    """The lines of what nothing in the game reaches once the modules NAMES are in: each MODULE_code group of drops.map
+    (tools/targets: skip/MODULE_code.skip). None with RS_BUILD_ONLINE=1 (lp_build.leaves_out is Learn & Play's)."""
+    if env.get("RS_BUILD_ONLINE") == "1":
+        return []
+    return skip_lines(target_dir, [m + "_code" for m in names
+                                   if os.path.isfile(os.path.join(target_dir, "skip", m + "_code.skip"))])
 
 
 def dropped(lines):
@@ -215,13 +232,13 @@ def undrop(lines, addresses):
 
 
 def summary(lines):
-    """What a skip list leaves out: (functions the modules stand in for, dropped, hook points)."""
-    plain, drop, wrap = set(), set(), set()
+    """What a skip list leaves out: (functions the modules stand in for, dropped, hook points, empty ones)."""
+    plain, drop, wrap, empty = set(), set(), set(), set()
+    kinds = {"drop": drop, "wrap": wrap, "empty": empty}
     for ln in lines:
         p = ln.split()
-        a = int(p[0], 16)
-        (drop if len(p) > 1 and p[1] == "drop" else wrap if len(p) > 1 and p[1] == "wrap" else plain).add(a)
-    return len(plain - drop - wrap), len(drop), len(wrap - drop)
+        kinds.get(p[1] if len(p) > 1 else "", plain).add(int(p[0], 16))
+    return len(plain - drop - wrap - empty), len(drop), len(wrap - drop), len(empty)
 
 
 def compiler(env=None):
@@ -345,10 +362,11 @@ def sha256_file(path):
 def tables_hash(lpb):
     """The tables the translation is made from for this target: which of the game's functions are hook points and
     relaxed ones, the edits and mid points (by their places), and the override modules' lists and the drops their
-    skip lists are made of (targets.py gen). As lp_build.hook_tables_hash is Learn & Play's, with mac-x64's maps."""
+    skip lists are made of (targets.py gen). As lp_build.hook_tables_hash is Learn & Play's, with mac-x64's maps. Not
+    offsets.map: only this program's own code reads the game's fields by name, and it comes with the program."""
     tables = os.path.join(lpb.ROOT, "tools", "targets")
     files = [os.path.join(tables, "names", n + ".list") for n in ("hooks", "relaxed", "edits", "mids")]
-    files += sorted(glob.glob(os.path.join(tables, TARGET, "*.map")))
+    files += [os.path.join(tables, TARGET, n + ".map") for n in ("symbols", "relaxed", "edits", "mids", "drops")]
     files += sorted(glob.glob(os.path.join(tables, "names", "overrides", "*.list")))
     return lpb.tree_hash([f for f in files if os.path.isfile(f)] + [os.path.join(tables, "targets.py")])
 
@@ -425,7 +443,7 @@ class Build:
         self._ninja = ninja
         self._lpb = None
         self._cc_id = None
-        self.jobs = jobs
+        self.jobs, self.crew = jobs, None  # (the setup's: Run.build)
         self.logs = os.path.join(self.work, "logs")
         self.gen = os.path.join(self.work, "gen")
         self.obj = os.path.join(self.work, "obj")
@@ -556,15 +574,24 @@ class Build:
 
     def skip_list(self):
         names = modules(self.host)
-        lines = skip_lines(self.target_dir, names)
-        n, d, w = summary(lines)
+        lines, dead = skip_lines(self.target_dir, names), dead_code(self.target_dir, names, self.env)
+        n, d, w, _ = summary(lines)
         self.say("skip list: the modules %s: %d game functions in mac-host.o, %d dropped, %d hook points"
                  % (" ".join(names), n, d, w))
-        return lines
+        _, d, _, e = summary(dead)
+        self.say("the game's old online code and Crypto++, which nothing reaches: %s"
+                 % ("%d functions left out, %d start-up ones empty (RS_BUILD_ONLINE=1 builds them in)" % (d, e) if dead else
+                    "built in"))
+        return lines + dead
 
     def write_skip(self, lines):
         with open(os.path.join(self.work, "skip.txt"), "w") as f:
             f.write("".join(ln + "\n" for ln in lines))
+
+    def translators(self):
+        """The translation's processes: a job each, as many as the crew's memory has room for."""
+        room = self.crew.memory // self.lpb().Builder.WORKER_MEMORY if self.crew else self.jobs
+        return max(1, min(self.jobs, room))
 
     # 3
     def translate(self, n):
@@ -572,7 +599,7 @@ class Build:
         with open(tso, "w") as f:
             f.write(TSO_ALL + "\n")
         cmd = [self.py, "-I", os.path.join(self.recomp, "build", "gen_image.py"), self.image, self.gen,
-               "--jobs", str(self.jobs), "--tso-ranges", tso, "--obj-dir", self.obj, "--target", TARGET,
+               "--jobs", str(self.translators()), "--tso-ranges", tso, "--obj-dir", self.obj, "--target", TARGET,
                "--cflags=" + TRANSLATE_CFLAGS, "--opt=" + OPT, "--skip", os.path.join(self.work, "skip.txt")]
         log = "translate.%d.log" % n
         done = threading.Event()
@@ -624,7 +651,7 @@ class Build:
         with open(os.path.join(self.logs, "compile.%d.log" % n), "w") as log:
             try:
                 ran = self.ninja()(os.path.join(self.gen, "build.ninja")).run(self.jobs, progress, log,
-                                                                              retry=compile_retry)
+                                                                              retry=compile_retry, crew=self.crew)
             except Exception as e:  # lp_build.BuildError: the command and the compiler's words
                 raise BuildError(str(e))
         self.say("  %d compiled (the rest as they were)" % ran)
@@ -687,24 +714,25 @@ class Build:
         """The program has the video library's translation (an earlier step's, or an earlier run's)."""
         return all(os.path.isfile(f) for f in (self.bink_archive, self.bink_archive + ".key.json", self.bink_moved))
 
-    def no_library(self, why):
+    def no_library(self, why=None):
         for f in (self.bink_archive, self.bink_archive + ".key.json", self.bink_moved, self.bink_thunks_o,
                   self.bink_thunks_o + ".key.json"):
             self.lpb().remove(f)
-        self.say("the game's videos: not in this build: " + why)
-        self.say("  without them the game closes when it opens one, as a lesson does")
+        if why:
+            self.say("the game's own video library: not in this build: " + why)
 
     def library(self):
-        """The game's own video library translated and compiled, or the build without it: everything but what has a
-        video plays."""
-        if not (self.bink and os.path.isfile(self.bink)):
-            return self.no_library("there is no %s" % (self.bink or "video library given (--bink)"))
+        """The game's own video library translated and compiled, where the build was asked for it (--bink)."""
+        if not self.bink:
+            return self.no_library()
+        if not os.path.isfile(self.bink):
+            return self.no_library("there is no %s" % self.bink)
         key = self.library_key()
         if self.has_library() and lbl.read_json(self.bink_archive + ".key.json") == {"key": key}:
-            self.say("the game's videos: their library translated and compiled already")
+            self.say("the game's own video library: translated and compiled already")
             return None
         self.lpb().remove(self.bink_archive + ".key.json")
-        label = "Making the game's video library"
+        label = "Making the game's own video library"
         base = W_TRANSLATE + W_COMPILE
         self.progress(base, label + "…")
         obj, tkey = os.path.join(self.bink_gen, "obj"), self.library_translation_key()
@@ -718,8 +746,7 @@ class Build:
             if r.returncode == EXIT_REFUSED:
                 log = os.path.join(self.logs, "bink.log")
                 why = re.search(r": refused: (.*)", tail(log, 400))
-                return self.no_library("%s was refused: %s. Copy the Mac game's folder again (or delete Steam's "
-                                       "download of it) and install again; the log is %s"
+                return self.no_library("%s was refused: %s; the log is %s"
                                        % (self.bink, why.group(1).rstrip(":") if why else "see the log", log))
             self.lpb().write_key(mark, tkey)
         os.makedirs(obj, exist_ok=True)
@@ -728,14 +755,14 @@ class Build:
                 self.ninja()(os.path.join(self.bink_gen, "build.ninja")).run(
                     self.jobs, lambda done, total: self.progress(base + 0.005 * done / total, "%s… %d%%"
                                                                  % (label, 100 * done // total)), log,
-                    retry=compile_retry)
+                    retry=compile_retry, crew=self.crew)
             except Exception as e:  # lp_build.BuildError, as in compile()
                 raise BuildError(str(e))
         os.makedirs(self.obj, exist_ok=True)
         shutil.copyfile(os.path.join(obj, os.path.basename(self.bink_archive)), self.bink_archive)
         shutil.copyfile(os.path.join(self.bink_gen, "library.macho"), self.bink_moved)
         lbl.write_json(self.bink_archive + ".key.json", {"key": key})
-        self.say("the game's videos: their library (%s) translated and compiled" % os.path.basename(self.bink))
+        self.say("the game's own video library (%s): translated and compiled" % os.path.basename(self.bink))
 
     # 6
     def thunks(self):
@@ -928,9 +955,10 @@ class Run:
             raise BuildError("another build of the Mac game is running in %s" % self.work)
         try:
             self.kit = os.path.join(self.work, "kit")
-            lbl.copy_kit(self.kit, ROOT, kit=KIT)
+            lbl.copy_kit(self.kit, ROOT, kit=KIT, headers=False)
             self.compiler = choose_compiler(self.work, os.path.abspath(tools), self.host, self.kit, fetch,
                                             self.progress, say, runner, fetcher)
+            lbl.kit_headers(self.kit, lp_build_at(self.kit), ROOT, cc=self.compiler.cc, include=INCLUDES, flags=FLAGS)
         except BaseException:
             self.lock.close()
             raise
@@ -945,9 +973,12 @@ class Run:
 
     def build(self, image, py, jobs=None, bink=None):
         b = self.builder(image, py, jobs, bink)
-        jobs = jobs or default_jobs(b.lpb(), compiler_kind(self.compiler))
-        b.jobs = jobs
-        self.say("  %d jobs at a time" % jobs)
+        if lbl.fast():
+            b.crew = lbl.crew(b.lpb(), jobs, compiler=compiler_kind(self.compiler))
+            lbl.CREWS[:] = [b.crew]
+            os.nice(10)   # (it takes every processor: the desktop goes first)
+        b.jobs = b.crew.jobs if b.crew else jobs or default_jobs(b.lpb(), compiler_kind(self.compiler))
+        self.say("  %d jobs at a time%s" % (b.jobs, ", " + lbl.within(b.crew) if b.crew else ""))
         b.build()
         rec = dict(b.record, image=os.path.abspath(image), py=py, abi=abi_key(b.lpb(), self.host))
         lbl.write_json(os.path.join(self.work, "build.json"), rec)
@@ -1057,7 +1088,7 @@ def main(argv=None):
     b.add_argument("workdir", nargs="?", help="the build's folder (the setup's build)")
     b.add_argument("--image", help="the decrypted game (Rocksmith2014_x64_decrypted)")
     b.add_argument("--bink", metavar="FILE",
-                   help="the game's video library (libBink2Macx64.dylib), translated too; without it, no videos")
+                   help="the game's own video library (libBink2Macx64.dylib), translated too, for RS_NATIVE_BINK=0")
     b.add_argument("--host",
                    help="the folder with mac-host.o, mac-link.sh, libz.a, modules.txt and protos.json")
     b.add_argument("--work", help="the build's folder (a developer's build)")

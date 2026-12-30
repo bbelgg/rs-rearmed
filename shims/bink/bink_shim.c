@@ -1,8 +1,10 @@
 // libBink2Macx64.dylib replacement: the 16 Bink 2 entry points Rocksmith 2014
 // imports, decoding with FFmpeg's bink demuxer and the (out-of-tree) bink2
-// video / binkaudio decoders, statically linked. The Mac edition's alone: on Linux
-// the game's own library plays its videos, and Learn & Play's are its own DLL's.
-// The tests read the pictures with BinkCopyToBuffer.
+// video / binkaudio decoders, statically linked. On Linux it is libRSBink.so,
+// which plays both games' videos: the Mac game's imports are bound to it
+// (linux/src/imports.c), and Learn & Play's 32-bit bink2w32.dll face calls it
+// (win-x86/shims/win32_bink.c), with BinkCopyToBuffer, which that game uses in
+// the place of the frame buffers.
 //
 // The pictures are those of the library the game came with: the Mac's, or with
 // RSBinkAsDll the DLL's. The two differ where a vector points outside the picture.

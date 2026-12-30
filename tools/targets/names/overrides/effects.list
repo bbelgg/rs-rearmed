@@ -1,0 +1,20 @@
+# Override module `effects`: the busiest sums of the Mac game's sound engine (overrides/src/effects_glue.c),
+# on Linux so far. `wrap`: the game's own stays beside each, for RS_NATIVE_EFFECTS=0.
+expander_gain wrap
+parametric_eq_biquad wrap
+roomverb_fdn wrap
+roomverb_early_reflections wrap
+roomverb_allpass wrap
+biquad_block wrap
+biquad_scalar wrap
+delay_network_wide wrap
+mix_stereo_ramp wrap
+level_shaper wrap
+peak_limiter_follower wrap
+peak_limiter_linked wrap
+fft_complex_mac wrap
+biquad_cascade wrap
+dc_filter wrap
+dc_filter_gain wrap
+delay_swap wrap
+flanger_delay wrap

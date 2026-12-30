@@ -1,0 +1,12 @@
+# Override module `highway`: what the Mac game's thread does around the note highway (overrides/src/highway_glue.c), the
+# counterpart of the lines of win32.list for win32_highway.c, and frustum_planes, one of win32_scene2.c's. On Linux so
+# far. The game's own beside each, for RS_NATIVE_HIGHWAY=0 and =check, and for what the native one leaves to it.
+frustum_planes wrap
+highway_gather wrap
+highway_sphere_out wrap
+highway_sort wrap
+timed_run wrap
+highway_mesh_ref wrap
+named_let_go wrap
+beam_step wrap
+line_drawn wrap

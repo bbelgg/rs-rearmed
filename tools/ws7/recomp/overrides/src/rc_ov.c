@@ -26,17 +26,18 @@ void *ov_fn(uint64_t p) {
 
 void ov_longjmp(void *buf, int val) { rc_longjmp(rc_thread_ctx(), (uint64_t)(uintptr_t)buf, (uint64_t)val); }
 
-static const void *ljf[4];
+// (__longjmp_chk: longjmp's name in a program built with _FORTIFY_SOURCE, as Ubuntu's compiler builds the AppImage's)
+static const void *ljf[5];
 static void ljinit(void) {
-  static const char *const n[4] = {"longjmp", "_longjmp", "siglongjmp", "__longjmp"};
-  for (int i = 0; i < 4; i++) ljf[i] = dlsym(RTLD_DEFAULT, n[i]);
+  static const char *const n[5] = {"longjmp", "_longjmp", "siglongjmp", "__longjmp", "__longjmp_chk"};
+  for (int i = 0; i < 5; i++) ljf[i] = dlsym(RTLD_DEFAULT, n[i]);
 }
 
 int ov_is_libc_longjmp(const void *fn) {
   static pthread_once_t once = PTHREAD_ONCE_INIT;
   const void **f = ljf;
   pthread_once(&once, ljinit);
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < 5; i++)
     if (f[i] && f[i] == fn) return 1;
   return 0;
 }

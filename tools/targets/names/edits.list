@@ -15,3 +15,6 @@ four_players  # the counts of two players the game's setup has as numbers: its p
 # The numbers the game gives the archives it loads for a song, a guitar or a room end at 1000 in place of 200
 # (overrides/mods/mods_shared.c, RS_MODS_LONG_PLAY, in both editions)
 archive_numbers
+wwise_block_128 # the sound engine renders 128 frames at a time in place of 256 (RS_WWISE_BLOCK=128; a trial)
+wwise_block_64  # the sound engine renders 64 frames at a time in place of 256 (RS_WWISE_BLOCK=64; a trial)
+wwise_block_32  # the sound engine renders 32 frames at a time in place of 256 (RS_WWISE_BLOCK=32; a trial)

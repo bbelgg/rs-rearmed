@@ -29,13 +29,14 @@ static int test_nap(const struct timespec *t, struct timespec *left) {
 uint64_t rc_slide;
 _Atomic uint32_t rs_audio_out_frames = 256;
 int rs_audio_env_on(const char *name, int dflt) { return !strcmp(name, "RS_AUDIO_INPUT_LEAN") ? 1 : dflt; }
+static uint32_t block_frames = 256;
+uint32_t rs_audio_block_frames(void) { return block_frames; }
 int rs_audio_log_on(void) { return 0; }
 void rs_audio_log(const char *fmt, ...) { (void)fmt; }
 void rs_audio_chan_report(void) {}
 
-// a slot of 128 frames, so a block of the engine's reads two; or a whole block's
-enum { SLOT = 512, WHOLE = 1024, ROOM = 256 };
-typedef struct { _Alignas(16) uint8_t q[ROOM]; uint8_t buf[Q_SLOTS][WHOLE]; unsigned wr; float last; } queue;
+enum { SLOT = 512, ROOM = 256 };  // a slot of 128 frames, so a block of the engine's reads two
+typedef struct { _Alignas(16) uint8_t q[ROOM]; uint8_t buf[Q_SLOTS][SLOT]; unsigned wr; float last; } queue;
 
 static void queue_init(queue *k) {
   memset(k, 0, sizeof *k);
@@ -55,13 +56,13 @@ static unsigned filled(queue *k) {
   for (int i = 0; i < Q_SLOTS; i++) n += *Q_FLAG(k->q, i) == 1;
   return n;
 }
-static _Alignas(4) uint8_t out[WHOLE];
+static _Alignas(4) uint8_t out[SLOT];
 static unsigned read_slot(queue *k) {
   rc_ctx c;
   uint64_t stack[4] = {0};
   memset(&c, 0, sizeof c);
   c.r[4] = (uint64_t)(uintptr_t)stack;
-  c.r[7] = (uint64_t)(uintptr_t)k->q, c.r[6] = (uint64_t)(uintptr_t)out, c.r[2] = Q_SIZE(k->q);
+  c.r[7] = (uint64_t)(uintptr_t)k->q, c.r[6] = (uint64_t)(uintptr_t)out, c.r[2] = SLOT;
   RC_FN(input_queue_read)(&c);
   return (unsigned)c.r[0];
 }
@@ -116,19 +117,43 @@ int main(void) {
 
   // an input that ran before the engine read it (its writer has gone over the oldest slots): the newest are kept, in
   // their order, for every point the writer may have got to, and no block goes without its sound after
+  block_frames = 128, rs_audio_out_frames = 128;  // (a block reads one slot)
   for (int before = Q_SLOTS; before < 3 * Q_SLOTS; before++) {
     static queue late;
     queue_init(&late);
-    Q_SIZE(late.q) = WHOLE;  // (a block reads one slot)
     state_of(late.q)->spare = 1;
     for (int i = 0; i < before; i++) push(&late);
-    CHECK(read_slot(&late) == WHOLE && filled(&late) == 1);
+    CHECK(read_slot(&late) == SLOT && filled(&late) == 1);
     for (int i = 0; i < 20; i++) {
-      now_ns += 5333333;
+      now_ns += 2666667;
       push(&late);
-      CHECK(read_slot(&late) == WHOLE);
+      CHECK(read_slot(&late) == SLOT);
       if (i > 0) CHECK(*(float *)(void *)out == late.last - 1);  // (the first is faded into)
     }
+  }
+  // A smaller block, with an output that takes several at a time, and two devices whose clocks drift apart (50
+  // millionths, ten minutes): the queue has room for no more than one call's blocks, and stays right. An odd slot goes, crossfaded,
+  // as the sooner clock is ahead by one; none is written over, and no block goes without its sound
+  g_lean = 0, block_frames = 64;
+  for (uint32_t frames = 64; frames <= 256; frames *= 2) {
+    static queue drift;
+    double in = 0, step = 64 / 48000.0 * (1 - 50e-6);
+    unsigned over = 0, empty = 0;
+    unsigned long dropped = atomic_load(&g_dropped);
+    rs_audio_out_frames = frames;
+    queue_init(&drift);
+    Q_SIZE(drift.q) = 64 * 4;
+    *state_of(drift.q) = (queue_state){.q = drift.q, .spare = 1};
+    for (int call = 1; call <= (int)(600 * 48000 / frames); call++) {
+      double now = call * (double)frames / 48000;
+      for (; in < now; in += step) over += *Q_FLAG(drift.q, drift.wr) == 1, push(&drift);
+      now_ns = (int64_t)(now * 1e9) + 1000000000000;
+      for (uint32_t k = 0; k < frames / 64; k++) empty += read_slot(&drift) == 0;
+    }
+    dropped = atomic_load(&g_dropped) - dropped;
+    printf("audio_in: blocks of 64, %u frames a call: %u written over, %u empty, %lu dropped\n",
+           frames, over, empty, dropped);
+    CHECK(over <= 1 && empty <= 1 && dropped >= 20 && dropped <= 25);
   }
   puts("audio_in: ok");
   return 0;

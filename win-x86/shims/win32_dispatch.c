@@ -15,12 +15,12 @@
 extern const w32_dll w32_dll_kernel32, w32_dll_ntdll, w32_dll_user32, w32_dll_gdi32, w32_dll_advapi32,
     w32_dll_ole32, w32_dll_oleaut32, w32_dll_shell32, w32_dll_winmm, w32_dll_ws2_32, w32_dll_iphlpapi,
     w32_dll_wininet, w32_dll_setupapi, w32_dll_rpcrt4, w32_dll_dinput8, w32_dll_xinput1_3, w32_dll_d3d9,
-    w32_dll_bink2w32, w32_dll_avrt;
+    w32_dll_bink2w32, w32_dll_avrt, w32_dll_d3dx9_42;
 static const w32_dll *const dlls[] = {
     &w32_dll_kernel32, &w32_dll_ntdll, &w32_dll_user32, &w32_dll_gdi32, &w32_dll_advapi32, &w32_dll_ole32,
     &w32_dll_oleaut32, &w32_dll_shell32, &w32_dll_winmm, &w32_dll_ws2_32, &w32_dll_iphlpapi,
     &w32_dll_wininet, &w32_dll_setupapi, &w32_dll_rpcrt4, &w32_dll_dinput8, &w32_dll_xinput1_3,
-    &w32_dll_d3d9, &w32_dll_bink2w32, &w32_dll_avrt,
+    &w32_dll_d3d9, &w32_dll_bink2w32, &w32_dll_avrt, &w32_dll_d3dx9_42,
 };
 #define NDLLS (int)(sizeof dlls / sizeof dlls[0])
 
@@ -169,6 +169,48 @@ static void icall_dump(void) {
   for (int k = 0; k < m; k++) icalls[v[k]].last = icalls[v[k]].n;
 }
 
+// From now on every call through a pointer reaches rc32_icall, and f sees it.
+static void icall_trace(void (*f)(rc_ctx *c, uint32_t g)) {
+  rc32_icall_trace = f;
+  memset(rc32_lookup_cache, 0, sizeof rc32_lookup_cache);
+  rc32_lookup_cache[0] = 1ull << 32 | RC32_LOOKUP_NONE;  // (address 0's: rc32_image_add)
+}
+
+// --- LP_PROF_CALLS=FILE: what the game's calls through a pointer reach ---------------------------
+// Which function was called from where, how often: "RETURN-ADDRESS FUNCTION CALLS" a line, the whole run's, written every
+// 10 seconds. tools/ws7/recomp/build/likely.py makes tools/targets/win-x86/likely.map of such files. The program has to be
+// built with RC_LIKELY=0, or the calls that the map has already don't come here.
+#define PAIR_N (1u << 17)
+static struct { uint64_t pair, n; } *pairs;
+static uint32_t pair_lo, pair_hi;  // the game's image
+
+static void pair_note(rc_ctx *c, uint32_t g) {
+  uint32_t ret = w32_rd32((uint32_t)c->r[4]);
+  if (ret < pair_lo || ret >= pair_hi || g < pair_lo || g >= pair_hi) return;
+  uint64_t p = (uint64_t)ret << 32 | g;
+  for (uint32_t i = 0, s = (uint32_t)(p * 0x9e3779b97f4a7c15ull >> 47); i < 64; i++, s = (s + 1) % PAIR_N) {
+    uint64_t have = 0;
+    if (__atomic_load_n(&pairs[s].pair, __ATOMIC_RELAXED) == p ||
+        __atomic_compare_exchange_n(&pairs[s].pair, &have, p, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED) || have == p) {
+      __atomic_fetch_add(&pairs[s].n, 1, __ATOMIC_RELAXED);
+      return;
+    }
+  }
+}
+static void *pair_dump(void *file) {
+  while (!(pair_lo = rc32_image_base(0))) usleep(1000);
+  pair_hi = pair_lo + w32_rd32(pair_lo + w32_rd32(pair_lo + 0x3c) + 0x50);
+  icall_trace(pair_note);
+  for (;;) {
+    sleep(10);
+    FILE *f = fopen(file, "w");
+    for (uint32_t k = 0; f && k < PAIR_N; k++)
+      if (pairs[k].pair) fprintf(f, "%x %x %llu\n", (uint32_t)(pairs[k].pair >> 32), (uint32_t)pairs[k].pair, (unsigned long long)pairs[k].n);
+    if (f) fclose(f);
+  }
+  return 0;
+}
+
 static int prof_cmp(const void *a, const void *b) {
   const prof_ent *x = *(prof_ent *const *)a, *y = *(prof_ent *const *)b;
   uint64_t dx = x->n - x->last, dy = y->n - y->last;
@@ -194,25 +236,17 @@ static void *prof_dump(void *arg) {
     for (int k = 0; k < m; k++) v[k]->last = v[k]->n;
     pthread_mutex_unlock(&prof_mu);
     if (round == 1) fnames_scan();
-    if (round == 1) {
-      rc32_icall_trace = icall_note;
-      memset(rc32_lookup_cache, 0, sizeof rc32_lookup_cache);   // from now on every call reaches rc32_icall
-    }
+    if (round == 1) icall_trace(icall_note);
     else icall_dump();
     const char *nw = getenv("LP_PROF_NEW");
     if (nw && round >= atoi(nw)) icall_new_log = 1;
   }
   return 0;
 }
+int rc32_host_frames(void **fp, void **out, int max);  // rc32_seh.c
 static void prof_note(rc_ctx *c, const char *name) {
   void *fr[PROF_FR] = {0};
-  void **fp = __builtin_frame_address(0);
-  for (int k = 0; k < PROF_FR && fp; k++) {  // the frame-pointer chain
-    fr[k] = fp[1];
-    void **up = fp[0];
-    if (up <= fp) break;
-    fp = up;
-  }
+  rc32_host_frames(__builtin_frame_address(0), fr, PROF_FR);
   uint32_t tid = *w32_teb(c, RC32_TEB_TID), eax = (uint32_t)c->r[0];
   if (eax >= 0x200 && eax != 0xffffffffu) eax = 0x200;  // results that are not codes: one class
   uintptr_t hsh = (uintptr_t)name ^ tid * 31u ^ eax * 131u;
@@ -367,5 +401,10 @@ void w32_init(void) {
     prof = calloc(PROF_N, sizeof *prof);
     pthread_t th;
     if (prof && !pthread_create(&th, 0, prof_dump, 0)) pthread_detach(th);
+  }
+  const char *f = getenv("LP_PROF_CALLS");
+  if (f && *f && (pairs = calloc(PAIR_N, sizeof *pairs))) {
+    pthread_t th;
+    if (!pthread_create(&th, 0, pair_dump, (void *)(uintptr_t)f)) pthread_detach(th);
   }
 }

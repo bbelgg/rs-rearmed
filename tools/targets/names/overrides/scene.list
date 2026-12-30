@@ -1,0 +1,17 @@
+# Override module `scene`: the Mac game's walks through its scene (overrides/src/scene_glue.c), the counterpart of the
+# scene's lines of win32.list. On Linux. `wrap`: the game's own stays beside the native function (on arm64 its
+# translation), for RS_NATIVE_SCENE=0 and =check and for what the native one leaves to it.
+object_animate wrap
+object_property wrap
+object_place wrap
+object_update wrap
+node_update wrap
+node_gathered wrap
+node_drawn wrap
+sphere_with wrap
+scene_gather wrap
+mesh_update wrap
+mesh_sphere wrap
+mesh_modifiers_step wrap
+mesh_modifiers_end wrap
+mesh_modifiers_begin wrap

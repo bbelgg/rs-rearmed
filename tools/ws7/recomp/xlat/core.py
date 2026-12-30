@@ -26,6 +26,7 @@ mnemonics, so coverage is explicit.
 
 Modules:
   core.py      discovery, operands, function emission, CLI
+  decode.py    Capstone's instructions, read once each
   emit_int.py  integer instructions
   emit_sse.py  SSE instructions
   jumptab.py   jump-table resolution
@@ -54,6 +55,7 @@ TRACE = os.environ.get("RC_EMIT_TRACE") == "1"
 
 from .calls import CallsMixin  # noqa: E402
 from .common import COND, CTYPE, MASK, NOPS, NORETURN, REGS, TableError, Unsupported  # noqa: E402,F401
+from .decode import Decoder  # noqa: E402
 from .emit_int import IntMixin  # noqa: E402
 from .inner import InnerMixin  # noqa: E402
 from .emit_sse import SseMixin  # noqa: E402
@@ -68,6 +70,9 @@ RO_SECTS = {("__DATA", "__const"), ("__DATA", "__got"), ("__DATA", "__nl_symbol_
 
 # RC_RELAXED=0: translate the RELAXED functions with the fences like everything else.
 RELAXED_ON = os.environ.get("RC_RELAXED", "1") != "0"
+
+DCACHE = 200000   # decoded instructions a translator keeps: 0.6 KB each; with Capstone's own (decode.py) 2-3 KB
+RUN, RUN_BYTES = 8, 48   # decoded at once
 
 class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
     # mnemonics after which a path ends (x86_32.py adds int3 and the far returns)
@@ -89,8 +94,8 @@ class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
             slot = sa + 6 * k + 6 + disp
             self.stubs[sa + 6 * k] = (slot, self.img.binds.get(slot, "?"))
         self.la_lo = self.img.sects.get(("__DATA", "__la_symbol_ptr"), (0,))[0]
-        self.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
-        self.md.detail = True
+        self.md = Decoder(capstone.CS_MODE_64)
+        self._dcache = {}
         self.fset = set(self.img.fstarts)
         self.fsorted = sorted(self.fset)
         self.translated = set()
@@ -101,10 +106,19 @@ class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
                          if seg == "__TEXT" or (seg, sect) in RO_SECTS)
 
     def insn(self, a):
-        o = self.text_fo + (a - self.text_lo)
-        for i in self.md.disasm(self.img.data[o:o + 16], a, 1):
-            return i
-        raise Unsupported("undecodable at 0x%x" % a)
+        i = self._dcache.get(a)
+        if i is None:
+            o = self.text_fo + (a - self.text_lo)
+            # (RUN at once: the ones after it are mostly asked for next)
+            run = self.md.insns(bytes(self.img.data[o:o + RUN_BYTES]), a, RUN)
+            if not run:
+                raise Unsupported("undecodable at 0x%x" % a)
+            if len(self._dcache) > (DCACHE if self.md.plain else DCACHE // 4):
+                self._dcache.clear()
+            for i in run:
+                self._dcache.setdefault(i.address, i)
+            i = run[0]
+        return i
 
 
     # --- discovery ---------------------------------------------------------
@@ -117,7 +131,13 @@ class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
             a = work.pop()
             path = []
             while a not in seen:
-                i = self.insn(a)
+                if a in self.dead_ends:
+                    raise Unsupported(self.dead_ends[a])
+                try:
+                    i = self.insn(a)
+                except Unsupported as e:
+                    self.dead_end(a, path, str(e))
+                    raise
                 seen[a] = i
                 path.append(i)
                 if a in self.mids or a in self.edits:   # their targets are the function's (inner.py)
@@ -157,6 +177,11 @@ class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
                         break
                 a = nxt
         return seen, labels
+
+    dead_ends = {}   # (none here: this image's function starts are known, x86_32.py looks at data too)
+
+    def dead_end(self, a, path, why):
+        pass
 
     def is_noreturn(self, f):
         """True if no path through in-image function f returns: no `ret`, no
@@ -483,7 +508,7 @@ class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
                 continue
             for s in stmts:
                 body.append("  %s  // %x: %s %s" % (s, a, i.mnemonic, i.op_str) if s is stmts[0]
-                            else "  " + s)
+                            else s if s.startswith("L_") else "  " + s)
             # falls through to an address that is not emitted next: jump there
             nxt = a + i.size
             ends = i.mnemonic in ("jmp",) + self.STOP or (

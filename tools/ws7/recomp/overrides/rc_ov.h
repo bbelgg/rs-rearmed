@@ -83,6 +83,14 @@ static inline void ov_args_init_cc(rc_args *a, rc_ctx *c, int cc) {
 #define OV_U32(a) ((uint32_t)rc_arg_i(&(a)))
 #define OV_F32(a) rc_f32((uint32_t)rc_arg_f(&(a)))
 
+// The va_list over the arguments rc_va_from_regs laid out (rc_call.h): its result is one on Darwin, and points to one
+// on arm64 Linux.
+#if defined(__linux__) && defined(__aarch64__)
+#define OV_VA_LIST(ap, va) memcpy(&(ap), (va), sizeof(ap))
+#else
+#define OV_VA_LIST(ap, va) memcpy(&(ap), &(va), sizeof(ap))
+#endif
+
 // --- results -----------------------------------------------------------------------
 // Each pops the return address. A 32-bit result zero-extends into rax, as a write
 // to eax does; 8- and 16-bit ones zero-extend as well. On a 32-bit guest these are a hook's (its view is

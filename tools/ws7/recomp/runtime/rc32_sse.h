@@ -7,6 +7,11 @@
 // pmaddubsw (SSSE3): unsigned bytes of a times signed bytes of b, adjacent pairs added with
 // signed saturation to words.
 static inline rc_v128 rc32_pmaddubsw(rc_v128 a, rc_v128 b) {
+#if RC_X86
+  rc_v128 v;
+  RC_XASM2("pmaddubsw", v, a, b);
+  return v;
+#else
   uint8_t x[16], y[16];
   int16_t r[8];
   memcpy(x, &a, 16);
@@ -18,6 +23,7 @@ static inline rc_v128 rc32_pmaddubsw(rc_v128 a, rc_v128 b) {
   rc_v128 v;
   memcpy(&v, r, 16);
   return v;
+#endif
 }
 
 // AES-NI. The state is the 16 bytes of an xmm, byte 4 * c + r being row r of column c (FIPS-197).

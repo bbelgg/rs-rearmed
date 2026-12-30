@@ -25,6 +25,9 @@ How each port uses it: [Mac design](../mac/DESIGN.md), [Windows design](../windo
 - Calls between translated functions are C calls. Indirect calls and jumps look up the target address
   (`rc_lookup`, `rc32_icall`).
 - Jump tables are resolved at translation time (`xlat/jumptab.py`).
+- Capstone decodes. Its Python module makes an instruction a view of the library's structures and copies some of them at
+  each look, which was more than half of a translation. `xlat/decode.py` reads an instruction once, into a plain object
+  with the module's names and values, up to eight at a time. `RC_CAPSTONE_INSNS=1` takes the module's own again.
 - Calls to imports go to thunks generated from prototypes (`thunks/`).
 - A guest function handed to native code as a callback, such as a thread's start routine or a `qsort` comparator,
   becomes a trampoline from a fixed pool (`runtime/rc_tramp.c`).
@@ -60,7 +63,9 @@ are in [tools/targets/README.md](../../tools/targets/README.md).
   a `CRITICAL_SECTION`. The Mac's is `path_table_lock`, a pthread mutex.
 - **What each build leaves out of translation is a table too.** An override module's functions are a list of names
   (`names/overrides/<module>.list`). `gen` writes the generator's skip file from it, with the target's addresses.
-  There is one per module of the Mac build, and `win32.list` for Learn & Play's built-in fixes.
+  There is one per module of the Mac build, `win32.list` for Learn & Play's built-in fixes, and `text.list` and
+  `archive.list` for two modules of the Mac game's Linux builds alone. The code nothing
+  reaches is in each target's `drops.map` ([Functions left out](#functions-left-out)).
 - **`tools/targets/check.py`** (ctest `targets.check`) keeps the lists, the maps and the code in step, Learn & Play's
   own sources included ([what it fails on](../../tools/targets/README.md#adding-a-game-function-global-or-field)).
 
@@ -81,11 +86,12 @@ audio engine's CoreAudio side, the online layer, and the built-in fixes.
 `runtime/rc_hook.h` has the calls.
 
 - `rc_hook_add_name(name, pre, post, user)` runs code before and after a named game function. The names are in
-  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 23. There are 6 for what a
-  song does, in both games (new in 1.25.0). There are 168 more for
-  a third and a fourth player (new in 1.24.0), of which the Mac game has 154 and Learn & Play 130. Four more are
-  for the lock on the menus' sound parameters, and one for a tone's sound banks (`tone_bank_loaded`): not released,
-  in both games.
+  `tools/targets/names/hooks.list`. There are 28 points for mods, of which Learn & Play has 25. There are 168 more for
+  a third and a fourth player (new in 1.24.0), of which the Mac game has 154 and Learn & Play 130. Both games have
+  eleven more (not released): two for the native 7-Zip decoder of the Linux edition (`sz_folder_decode`,
+  `sz_crc_update`), four for the lock on the menus' sound parameters, and one for a tone's sound banks
+  (`tone_bank_loaded`), and four for the guitar's delay. And there are 6 for what a song does, in both games (new in
+  1.25.0).
 - Any number of hooks can share a point. They run as they were added, and mods load in the order of their file names.
   `rc_hook_add_order(name, pre, post, user, order)` puts one earlier (below 0) or later (new in 1.25.0).
 - `rc_hook_add(addr, ...)` takes a Mac address.
@@ -282,6 +288,9 @@ the edit makes them. The group's switch, `rc_edit_on[group]`, picks one.
 - A mod switches a group on with `rc_edit_enable` in its constructor. The switches are fixed once the mods folder has
   loaded (`rc_mods.c`), before the game runs. So no object the game makes is seen by both forms.
 - When the switch is off, an edited number costs a load and a select, and a branch form a load and a branch.
+- An edit that comes in several numbers has a group for each, `NAME_128`, `NAME_64`. These may be at one address, with
+  the same range and check, and one of them is switched on. The translated code has them all: a statement with a select
+  for each number that differs, or a branch for each form (the sound engine's block, `RS_WWISE_BLOCK`).
 - There is room for 64 groups and 1,024 mid points (`RC_EDIT_GROUPS`, `RC_MID_POINTS`). `targets.py` and `check.py`
   refuse more.
 
@@ -317,14 +326,44 @@ The 32-bit runtime overrides an export of a translated DLL by name (`rc32_overri
 used for msvcr100's math. It replaces virtual methods by writing host thunk cells into game vtables, which the
 online layer uses.
 
+### Functions left out
+
+A quarter of Learn & Play's code and a tenth of the Mac game's is code the game can't reach. Most of it is the old
+online services: Quazal Rendez-Vous, UbiServices, and the OpenSSL, cURL, zlib and cJSON they bring. The offline
+layer answers the game's calls before they get there. Both generators can leave such functions out, by a list of
+addresses (`tools/targets/<target>/drops.map`, [its form](../../tools/targets/README.md#functions-left-out)).
+
+- **`ADDR drop`** in a skip file: no C for the function, and no place in the table of addresses. For one that another line
+  marks `wrap`, only the original goes: the native function stands alone (32-bit).
+- **`ADDR empty`**: a function that only returns. It is for a start-up function, without arguments, of a library left
+  out: the game's list of initializers still calls it, and it has nothing left to do.
+- **A dropped function that is reached all the same** ends the run, not by jumping into nothing. The log has its address
+  (`… which this build leaves out`), and in the 32-bit runtime the caller's. The program then ends as at its own exit,
+  where it has set one (`rc_end_run`, `rc32_end_run`). The generator writes the list into `table.c` for that
+  (`rc_left_out`, `rc32_left_out`).
+- **The list can't break the C.** If translated code calls a listed function directly, the 32-bit generator translates
+  it after all and says so. The 64-bit one leaves an undefined name, which the build's link stops at. A function that
+  has a name in the tables is refused: an override module, a hook point or a mod may need it.
+
+| Build | Left out | `RS_BUILD_ONLINE` |
+|---|---|---|
+| Learn & Play on Linux | yes | `1` builds everything in, for developers |
+| The Mac game on arm64 Linux | yes | `1`, the same |
+| The Mac's apps, iPhone and iPad | no: not built and played there yet | `0` leaves it out (not on iPhone and iPad) |
+| The Mac game on x86-64 Linux | nothing is translated | |
+
+How the lists were made, and what proves them: [Windows design](../windows/DESIGN.md#what-the-build-leaves-out).
+
 ## The 64-bit front end (Mac)
 
 `gen_image.py IMAGE OUT [--skip FILE]... [--o1 FILE] [--tso-ranges FILE] [--only LO-HI] [--target T]` translates every
 function start in `__text`.
 
 - `--skip FILE` (repeatable) names the functions not to translate. A line `ADDR` means an override module provides
-  `F_ADDR`, which stays in `rc_table`. `ADDR drop` is dead code of a replaced library: not generated and not in the
-  table. `ADDR wrap` makes a hook point: `W_ADDR`, with a generated `F_ADDR` that runs the hooks.
+  `F_ADDR`, which stays in `rc_table`. `ADDR drop` and `ADDR empty` leave a function out
+  ([Functions left out](#functions-left-out)). `ADDR wrap` makes a hook point: `W_ADDR`, with a generated `F_ADDR` that
+  runs the hooks. `ADDR own` is an
+  override whose function stays translated too, as `W_ADDR`, for the override to call.
 - `--o1 FILE` compiles the listed functions alone at `-O1`.
 
 Memory ordering: x86 is TSO and arm64 is not. So translation units get `-DRC_MO_TSO`, and their memory accesses are
@@ -339,7 +378,8 @@ The build's scripts and switches: [tools/ws7/recomp/build/README.md](../../tools
 
 ### A library beside the image
 
-On arm64 Linux the game's own Bink library is translated too ([Linux](../linux/ARM64.md#video-bink)). This is the
+On arm64 Linux the game's own Bink library can be translated too (`RS_BUILD_BINK=1`,
+[Linux](../linux/ARM64.md#rads-library-translated)): 1.24.0 plays the videos with it. This is the
 counterpart of the 32-bit front end's [several images](#pe-images-several-per-process), for one library.
 
 - `library/gen_library.py LIBRARY OUT --image IMAGE` moves the library, linked at 0, to the first free megabyte after
@@ -358,13 +398,16 @@ counterpart of the 32-bit front end's [several images](#pe-images-several-per-pr
 
 ## The 32-bit front end (Windows)
 
-`gen_image_pe.py IMAGE OUT [--jobs N] [--wrappers TSV] [--module NAME] [--skip FILE] [--target ID] [--opt -O2]`.
+`gen_image_pe.py IMAGE OUT [--jobs N] [--wrappers TSV] [--module NAME] [--skip FILE]... [--no-gaps] [--target ID]
+[--opt -O2]`.
 
 A `--skip` line `ADDR` is an override, as on the Mac. A line `ADDR wrap` keeps the function translated, as
 `W_<addr>`. The override module's `F_<addr>`, which every call and `rc32_table` reach, runs native code and calls
 `W_<addr>` for the original. Wrapping works in the main image only. The game's skip file is generated, as the Mac's
 are: `skip/win32.skip`, from `names/overrides/win32.list` and its `wrap` marks
-([tools/targets](../../tools/targets/README.md#in-a-build)).
+([tools/targets](../../tools/targets/README.md#in-a-build)). `ADDR drop` and `ADDR empty` leave a function of the main
+image out ([Functions left out](#functions-left-out)), and `--no-gaps` what nothing refers to
+([below](#pe-images-several-per-process)).
 
 `--target ID` makes the target's hook points, edits and mid points, in the main image only. A hook point that is also
 an override is `N_<addr>` in the override module, and the hooks run around that.
@@ -373,11 +416,22 @@ an override is `N_<addr>` in the override module, and the hooks run around that.
 
 - Capstone `CS_MODE_32`. A memory operand is `RC_M(guest) = rc_mem + (uint32_t)guest`, so the cast does the address
   wrap. `lea` and address arithmetic wrap at 32 bits. `FS:` operands address the per-thread TEB (`c->fs`).
+- **A register plus an offset** of up to 32 KB, which most operands are, is `RC_MR(register, offset)`: the sum without
+  the cast, one addressing mode of the processor's instead of two or three instructions. Where the guest's sum would
+  wrap, both forms fault: the guest's in its first 64 KB or its last 256 MB, this one in the 64 KB that
+  `rc32_mem.c` keeps free on either side of the window.
 - Stack slots are 4 bytes. `call` pushes a 32-bit return address, and `ret N` adds `4 + N` to `esp`. Inside
   translated code, the split between caller and callee of `stdcall`, `thiscall` and `fastcall` needs nothing more.
 - `call/jmp [IAT slot]` goes to the import's thunk, `I_<slot>`. Any other indirect transfer goes through `RC32_ICALL`:
   a look at the shared lookup cache and a call at the site, then `rc32_icall` on a miss. That gives the predictor one
   branch per site, as `rc_icall` does on the Mac.
+- **What a call through a pointer mostly reaches** (`Translator32.call_pointer`). The target's
+  [`likely.map`](../../tools/targets/README.md#likely-calls) names the functions the busiest of these calls went to in
+  recordings of the game.
+  - At such a call the pointer is compared with them first. The one it is has a direct call, or is there in place when it
+    is small. Anything else is looked up as before. So a wrong guess costs a compare and changes nothing.
+  - Each function is still entered by its own address, a hook point through its hooks.
+  - A call the map hasn't is a rare one: it is looked up in `rc32_icall`, not at the site.
 - With `--target`, `InterlockedIncrement` and `InterlockedDecrement` become one atomic in place (the game's reference
   counts). Without `--target` they don't, because the difftest stops at imports.
 - **The stack check in place.** MSVC's `__security_check_cookie` is a function that is
@@ -397,8 +451,8 @@ an override is `N_<addr>` in the override module, and the hooks run around that.
 - **Small functions in place** (`Translator32.inline_calls`). A direct call of a function of at most 16 instructions,
   with no call in it, is translated as the function's own statements, on the caller's locals. Such a function is a
   getter, or a jump to an import.
-  - The return address still goes on the guest's stack and is compared. The flags are the function's own. A jump out of
-    it stores and loads as a call does.
+  - The return address still goes on the guest's stack, and what the function's own `ret` finds there is compared, without
+    the way through `rc_ctx`. The flags are the function's own. A jump out of it stores and loads as a call does.
   - That is 18,000 of the game's 380,000 calls, and about a fifth of the ones a menu makes.
   - These are always called: a hook point, an override, an edited function, one with a mid point or a resume point, and
     a relaxed one.
@@ -417,7 +471,8 @@ an override is `N_<addr>` in the override module, and the hooks run around that.
   `rc32_wrapper_unresolved`, which logs the site and fails.
 - `runtime/rc32_mem.c` reserves the 4 GB window at start, as `PROT_NONE`, and commits it in pieces. The first 64 KB
   stay unmapped, so a null pointer faults. It hands out guest stacks, TEBs and heap from an arena that steps over the
-  images.
+  images. On Linux the window is on huge pages where the system has them, all but the stacks
+  ([Linux design](../linux/DESIGN.md#huge-pages)).
 - A thread's stack is what `CreateThread` asked for, but at least the main image's `SizeOfStackReserve` and at least
   1 MB, with a guard below it. A thread that ends gives its stack and TEB to the next one (`rc32_thread_end`).
 
@@ -449,6 +504,35 @@ A listed function stays fenced if the check refuses it or it has a mid point. It
 code. Indirect calls and calls of imports stay refused. Either front end reads the `+calls` mark, but only
 this target has one.
 
+### SSE
+
+`xlat/emit_sse.py` turns an SSE instruction into a call of its helper, `rc_<mnemonic>` in `runtime/rc_sse.h`, for both
+front ends. `rc32_sse.h` has what the 32-bit one needs beyond it. A helper has three forms:
+
+- **On x86-64, the instruction itself.** What computes with floats is `asm`. In C the compiler may turn the operands
+  round, and of two NaNs the first one's is the answer; or fold them, rounded to nearest. What only moves, compares or
+  counts bits is an intrinsic. A build with AVX flags gets the `asm` in its VEX form, with the operands held in their
+  places: clang's assembler turns those of four instructions round where that saves a byte.
+- **On arm64, NEON**, with x86's answers put in for a NaN, for min and max, and for a conversion out of range.
+  One differs on purpose. Where `hsubps`, `addsubps` and their doubles subtract a NaN, the processor gives it as it is,
+  and Rosetta 2 with its sign turned. Learn & Play's do as the processor does, and the Mac game's as Rosetta 2.
+- **Per lane, in C** (`-DRC_SSE_GENERIC`), which a test holds the other two to.
+
+Rounding, flush to zero and denormals as zero are the host's own, set as the guest sets its MXCSR (`rc_ldmxcsr`).
+Learn & Play's sound thread sets flush to zero. Nothing in that game sets denormals as zero. The compiler isn't told
+that an instruction reads MXCSR, so it may move one past a guest's `ldmxcsr`. The game's one function with an `ldmxcsr`,
+the sound thread's, computes nothing itself. Of the DLLs only the C library has any, for the exception flags.
+
+Left in C on x86-64:
+
+- `rcpps`, `rsqrtps` and their scalars are the exact 1/x and 1/sqrt(x). The processor's are estimates, and Intel's and
+  AMD's differ.
+- AES, byte by byte: the CPUID the runtime reports has none, so nothing runs it.
+- `comiss`, `ucomiss` and their doubles are compares in the generated C. clang makes one compare of them, gcc two or
+  three.
+- `cvttsd2si` is two compares and a conversion. The C runtime's `_ftol2_sse` has it in some 90 files with no other SSE,
+  which a player's update would have to compile again for little.
+
 ### x87 and MMX
 
 `xlat/emit_x87.py` decodes x87 from the escape opcode and ModRM. The register stack is doubles in `rc_ctx.fpu`
@@ -463,11 +547,31 @@ this target has one.
 
 Values are computed as `double`, which is what MSVC's default precision control gives. MMX maps onto the SSE helpers.
 
-`x87_runs` rewrites a function's generated C afterwards. In a run of x87 code with no label, jump or call, TOP moves
-by a known amount, so `ST(k)` becomes a C local, named after its register relative to TOP at the
-start of the run. `c->fpu` is read at the start of the run and written at the end. Between runs the state is as it
-always was. Only a register the run leaves empty isn't written. Without this, every `ST(k)` is reloaded after each
-guest access, because that access's fence has a memory clobber.
+`xlat/x87_locals.py` rewrites a function's generated C afterwards, so that its x87 state is in C locals. Without this,
+every `ST(k)` is reloaded after each guest access, because that access's fence has a memory clobber.
+
+- Compiled code has the same number of values on the x87 stack each time it comes to an instruction. So a forward
+  analysis over the function, branches and loops with it, knows TOP and the tags, and which local each `ST(k)` is.
+- A compare keeps its two operands. A `test ah, MASK` or `sahf` behind the `fnstsw ax` then asks for them directly.
+- `rc_ctx` has all of it wherever something looks: at every call, return, hook point, mid point, import and exception,
+  and at the instructions that work on `c->fpu` themselves. After a call everything is read again.
+- Two things aren't kept: the value of an empty register, and which registers the tags call empty once the x87 stack has
+  overflowed or run empty.
+- `RC_X87` at the translation: `memory` leaves every instruction on `rc_ctx`, `runs` is the form before (`x87_runs`,
+  straight-line code alone), `locals` is this one.
+
+### The Mac's forms
+
+A translation made on a Mac, for the iPhone and the iPad too, still has these:
+
+- the wrapped address (`RC32_WRAP` in `rc32_gen.h`);
+- the x87 `runs`;
+- no `likely.map`;
+- every return address compared by way of `rc_ctx`.
+
+That is until a game has been built and run there with the new forms
+([Windows plan](../windows/details/PLAN.md#next-work)). `RC_FORMS=new` at the translation makes the new ones there, and
+`RC_FORMS=old` the Mac's anywhere (`xlat/spills.py`, `NEW_FORMS`).
 
 ### Conventions
 
@@ -503,6 +607,23 @@ Nothing the game was seen to do needs it.
 the entry, the exports, the TLS callbacks and the SafeSEH handlers. It then follows direct calls, relocated code
 pointers, and the gaps between functions. Relocated code pointers are relocated words in code sections, except the
 entries of indexed tables. Pieces that decode to instructions MSVC never emits are rejected.
+
+A pointer can lead to data that decodes for a while. Where it ends in bytes that are no instruction, what led there
+isn't followed again (`dead_end`): `D3DCompiler_42.dll` has 5,200 such pointers into a few blocks.
+
+The gaps are a guess about code that nothing refers to. `--no-gaps` leaves them out, for an image whose relocation table
+has every address. What the target's tables name is then translated too, as native code or a mod may call it.
+
+- In Learn & Play, almost every gap was the padding before a loop, and the "function" there the rest of the one around
+  it.
+- Microsoft's DLLs keep their vtables among the code. A vtable can lie right behind a jump table, or in data that
+  decoded as code, and the gaps were how its functions were found. Without them, each relocated word that leads to code
+  no function has is followed. In the five DLLs that leaves no pointer into a gap (compared with the discovery that has
+  the gaps).
+- With `--target`, `--no-gaps` also takes the words of `tools/targets/<target>/false_relocs.map` out of the relocation
+  table. Learn & Play's table is rebuilt, and 2,038 of its words only look like addresses. No byte of the image changes.
+- A call of an address without a function then says so in the log and ends the run, as with
+  [functions left out](#functions-left-out).
 
 Several images share one process (`runtime/rc32_image.c`):
 
@@ -546,10 +667,18 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   - a NaN's sign and payload;
   - values beyond `double`'s exponent range;
   - last-bit rounding in a case that ran a transcendental;
+  - a case whose x87 stack overflows or runs empty, as made-up registers make some do;
   - Unicorn's own results for partial `fprem`, out-of-domain `fsqrt`/`fyl2x`, `f2xm1` of a small number, and
     `ret imm16` from `0x8000` up.
 
-  Unicorn is also told that `in` and `out` fault at user level, and that a compare clears C1.
+  Unicorn is also told that `in` and `out` fault at user level, and that a compare clears C1. Its processor starts each
+  case afresh, segment registers too, as data that reads as code can load them (an `iretd` in `d3dx9_42.dll` does).
+- **The SSE helpers** (`test/x86/ssecases.py`, release suite `sse`, and `make -C linux check`). It compiles this
+  machine's forms and the per-lane ones, and on x86-64 the forms with AVX flags and the instructions themselves. All
+  have to give the same bits: for every pair of a list of special values in every lane, for random operands, and in
+  every state of MXCSR a guest can set. The estimates (`rcpps` and the rest) are held to their error. The sign of a NaN
+  that `hsubps` and `addsubps` subtract is held to its bits, on arm64 for Learn & Play and for the Mac game. A helper
+  added without its instruction here fails. It needs a C compiler and no Python package.
 - **What `rc_ctx` holds** (`test/x86/spillcases.py`). It checks the analysis on small functions with the answers beside
   them. Then it translates snippets, and the DLLs given, twice: as usual, and with every register stored and loaded at
   every call and no function in place (`RC_SPILLS=whole`). The two run the same cases, and every register in `rc_ctx` is
@@ -564,6 +693,9 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
 
   The other tests run with `RC_SPILLS=check`. A register that a store leaves out is compared with `rc_ctx` there, and a
   difference ends the case as a mismatch.
+- **x87 code in locals** (`test/x86/x87cases.py`, release suite `x87`). It makes up functions of x87 code with branches,
+  loops, calls and compares. Each has to end as under Unicorn. `rc_ctx` has to be the same at every entry and return
+  as in a translation with every x87 instruction on it (`RC_X87=memory`). The flags after a compare are held to a list.
 - **Exceptions** need the CRT, so the difftest doesn't reach them. `test/x86/ehcases.py` builds a small PE of
   hand-written exception code, with the frames and tables MSVC writes. It has:
   - a catch that only its continuation leaves;
@@ -589,9 +721,12 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   archives the test makes. They cover two mods' edits of one file, edits that fail, a movie, which archive the file
   comes from, threads, and archives cut short or with any byte changed. `test_7z` checks the 7z reader and writer.
   `test_framerate` checks the arithmetic of the built-in frame rate fixes
-  (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_shared64` and `test_shared32`
-  link the built-in fixes both editions share (`overrides/mods/mods_shared.c`, one object built as a mod is) with each
-  runtime, and with tables of that game's kind.
+  (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_note_timing64` and
+  `test_note_timing32` check where a song's notes are drawn against its music (`overrides/mods/note_timing.c`), for
+  each game's pointers, and `test_guitar_delay64` and `test_guitar_delay32` the numbers of the guitar's delay
+  (`overrides/mods/guitar_delay.c`). `test_shared64` and `test_shared32` link the built-in fixes both editions share
+  (`overrides/mods/mods_shared.c`, one object built as a mod is) with each runtime, and with tables of that game's
+  kind.
 - **Edits and mid points in translated code, 32-bit.** `test/x86/innercases.py` builds a small PE and translates it
   with edits and mid points of its own (`gen_image_pe.py --inner`). It runs the edited snippets against Unicorn twice:
   switches off against the image, and on against a copy with the new bytes. `test/x86/midrun.c` runs the mid points
@@ -602,6 +737,17 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   on a copy with the new bytes, or, where the length changes, against a twin function written with the edited
   instructions. Its runner is built as the Mac build compiles: with every register through `rc_ctx` at calls, and
   with `RC_ABI_TRUST`.
+- **What is left out.** `test/x86/dropcases.py` and `test/x64/dropcases.py` (release suites `drop32` and `drop64`, ctest
+  `recomp.drop64`) build a small PE and a small Mach-O, and translate each whole and without some functions.
+  - What is left is the same C and gives the same results. An empty start-up function returns.
+  - A call of a dropped function through a pointer writes the line that names it, and ends the run by the program's own
+    exit. Without one it fails, as a call of no function does.
+  - 32-bit only: a listed function that translated code calls directly is translated after all. `--no-gaps` drops what
+    nothing refers to and keeps what a table names, and a listed address that is no function, or is overridden, is
+    refused or left alone.
+- **The decoder**: `test/decodecases.py` (release suite `decode`) holds `xlat/decode.py`'s instructions to Capstone's
+  own, in both modes: random bytes, and every opcode with ModRM bytes of every kind. All that the translator can ask of
+  one has to be the same. It needs Capstone.
 - **A library beside the image, 64-bit**: `library/test_library.py` (ctest `recomp.library`, release suite `library`).
   It builds a small Mach-O library, translates it, and checks what is written and what is refused. On Linux, on either
   CPU, it also compiles the result with `rc_image.c` and `$CC`, and runs it (`library/library_run.c`). The run covers

@@ -310,7 +310,8 @@ static int capture_ended(void *handle) {
 static const dw_audio_backend k_backend = {"JACK",    start,     stop,    inputs,   capture_start, capture_stop,
                                            level_get, level_set, changes, realtime, 0,
                                            0,  // handed as captured: its ports come in its cycle (and a cable read beside it, for now)
-                                           capture_ended};
+                                           capture_ended,
+                                           NULL};  // (its delay is the server's own periods)
 
 // A server answers, at the game's rate
 __attribute__((visibility("default"))) int rs_audio_module_running(void) {

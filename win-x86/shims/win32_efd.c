@@ -179,8 +179,8 @@ void RC_FN(efd_alloc)(rc_ctx *c) {
 }
 
 // --- the small string -------------------------------------------------------------------------------
-// Where the text fits the room there is, it is put there; to make room is the game's own (string_assign,
-// string_append).
+// Where the text fits the room there is, it is put there; to make more room is string_append's, and for a new text the
+// game's own (string_assign).
 static inline void str_set(uint32_t s, uint32_t at, const char *t, uint32_t n) {
   memmove(RC32_H(at), t, n);
   *(char *)RC32_H(at + n) = 0;
@@ -235,4 +235,97 @@ void RC_FN(string_make)(rc_ctx *c) {
   }
   str_set(s, at, RC32_H(b), n);
   w32_guest_ret(c, at + n, 8);
+}
+// The string's end (this): its block goes back, unless the text is in the string. The game sets a mark around that, and
+// leaves it out once the allocator is gone.
+static int free_bare(rc_ctx *c, uint32_t p, uint32_t size) {
+  uint32_t heap, pool, list;
+  if (mode() != 1 || !pooled(size) || !(heap = heap_now()) || !(pool = pool_of(c, heap, size, &list))) return 0;
+  const uint32_t lock = pool + RC_OFF(efd_pool_lock);
+  w32_cs_enter(c, lock);
+  const uint32_t n = rd(list + 4);
+  if (n < 32) {  // (else the game's own hands 32 back to the pool first)
+    w32_wr32(p, rd(list));
+    w32_wr32(list + 4, n + 1);
+    w32_wr32(list, p);
+    used(pool, 0xffffffffu);
+  }
+  w32_cs_leave(lock);
+  return n < 32;
+}
+// The mode of the string's end and of adding to it: on the Mac, iPhone and iPad they are off until somebody has run them
+// there, unless LP_NATIVE_ALLOC asks for them
+static inline int later_mode(void) {
+#ifndef __linux__
+  static int asked = -1;
+  if (asked < 0) {
+    const char *e = getenv("LP_NATIVE_ALLOC");
+    asked = e && *e;
+  }
+  if (!asked) return 0;
+#endif
+  return mode();
+}
+static inline void mark_free(uint8_t on) { *(volatile uint8_t *)RC32_H(RC_ADDR(efd_free_flag)) = on; }
+void RC_WFN(efd_str_destroy)(rc_ctx *c);
+void RC_FN(efd_str_destroy)(rc_ctx *c) {
+  const uint32_t s = (uint32_t)c->r[1], end = rd(s + 0x14), p = rd(s);
+  const int md = later_mode();
+  if (md == 1 && (end == s + 0x10 || !p)) {
+    c->r[2] = s + 0x10;
+    w32_guest_ret(c, end, 0);
+    return;
+  }
+  if (md == 1 && !rd8(RC_ADDR(efd_no_free))) {
+    mark_free(1);
+    const int freed = free_bare(c, p, end - p);
+    if (freed) {
+      mark_free(0);
+      w32_guest_ret(c, 0, 0);
+      return;
+    }
+  }
+  RC_WFN(efd_str_destroy)(c);
+}
+// string_append: esi = the string (and the result), stdcall (const char *begin, const char *end). For more room: what
+// it has, twice that or the text, and one
+void RC_WFN(string_append)(rc_ctx *c);
+void RC_FN(string_append)(rc_ctx *c) {
+  const int md = later_mode();
+  const uint32_t sp = (uint32_t)c->r[4], s = (uint32_t)c->r[6], b = rd(sp + 4), n = rd(sp + 8) - b;
+  const uint32_t from = efd_str_begin(s), len = efd_str_len(s);
+  if (md == 2 && n < 0x10000 && len < 0x10000) {
+    char *text = malloc(len + n + 1);
+    if (text) memcpy(text, RC32_H(from), len), memcpy(text + len, RC32_H(b), n), text[len + n] = 0;
+    RC_WFN(string_append)(c);
+    if (text)
+      checked(1, (uint32_t)c->r[0] == s && efd_str_len(s) == len + n &&
+                     !memcmp(text, RC32_H(efd_str_begin(s)), len + n + (n != 0)));
+    free(text);
+    return;
+  }
+  // (a text that reaches into the room behind the string's own: whatever the game makes of it)
+  if (md != 1 || n > 0xffffff || len > 0xffffff || (b < from + efd_str_room(s) && from + len < b + n)) {
+    RC_WFN(string_append)(c);
+    return;
+  }
+  if (n && len + n < efd_str_room(s)) {
+    w32_fence_write();
+    str_set(s, from + len, RC32_H(b), n);
+  } else if (n) {
+    const uint32_t room = len + (len > n ? len : n) + 1, at = alloc_bare(c, room);
+    if (!at) {
+      RC_WFN(string_append)(c);
+      return;
+    }
+    w32_fence_write();
+    memcpy(RC32_H(at), RC32_H(from), len);
+    memcpy(RC32_H(at + len), RC32_H(b), n);
+    *(char *)RC32_H(at + len + n) = 0;
+    rc32_call(c, RC_ADDR(efd_str_destroy), 0, 0, s, 0, 0);
+    w32_wr32(s, at);
+    w32_wr32(s + 0x10, at + len + n);
+    w32_wr32(s + 0x14, at + room);
+  }
+  w32_guest_ret(c, s, 8);
 }

@@ -167,6 +167,10 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   player's PC, with this installer's steps and tools. It has the same Win32 layer. The D3D9 layer draws through the
   renderer's OpenGL path, and this audio layer runs on the Linux edition's sound. Where it stands:
   [the Linux plan](../../linux/details/PLAN.md#status).
+- **The videos on Linux** (not released) are native: FFmpeg's decoder, in a library of its own, in the place of the
+  translated `bink2w32.dll`. Its pictures are the DLL's, bit for bit, in every video of the game
+  ([design](../DESIGN.md#video-bink)). Played on the Bazzite PC (2026-12-24): the credits, and two lessons' videos, one
+  to its end, paused, resumed and left. The Mac, iPhone and iPad still translate the DLL.
 - **arm64 Linux**, a beta (new in 1.24.0): the Linux edition's arm64 AppImage sets up this game or the Mac one. This one
   is tested on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix
   ([the Linux plan](../../linux/details/PLAN.md#status)).
@@ -175,11 +179,21 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 
 **Faults and limits**
 
+- **Two videos ended the game** where the DLL is translated, as on the Mac: lesson 8's `ge_video_8i.bk2` and the credits
+  (`rc_fail: jump table at 0x12028b3e`). The translator found eight of the eleven cases of a switch whose index is
+  masked and then added to. It finds all of them now (`xlat/jumptab.py`, not released). With the DLL translated so both
+  videos decode to their ends on Linux, and the credits played in the game there. On a Mac neither has been played since.
+- **The white loading screen can still stay**, when the game's loading threads are much slower than the rest. With 10
+  microseconds added to each `tolower`, 2 of 2 test starts on Linux never reached the title. The log had no
+  `menu load:` line, so the built-in fix for that screen did not come into it. Starts pinned to one core were fine, and
+  no normal start has shown it. Seen without the native CRT functions, and not looked into further.
+- **The native Vorbis decoder and Kiss FFT on the Mac** (not released): `win32_vorbis.c` and `win32_kissfft.c` are in
+  the Mac's build too, and run the game's own there. What is owed is in [the Mac plan](../../mac/details/PLAN.md).
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
 - **A JPEG picture ended the program**, on every edition of 1.24.0. The translator read one word too many of a jump table
   in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and left the function out. The table
-  now ends where its compare says (`xlat/x86_32.py`: `_jt_resolve`, not released), so the function is there.
-  Neither the game nor any of 2,242 custom songs has a JPEG, so nobody has met it. On a Mac it
+  now ends where its compare says (`xlat/x86_32.py`: `_jt_resolve`, not released), so the function is there with and
+  without the dead code. Neither the game nor any of 2,242 custom songs has a JPEG, so nobody has met it. On a Mac it
   has not been tried.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each. The Mac edition takes 2.3 to
   3.3 ms an archive. Three things differ, none of them measured apart:
@@ -187,6 +201,8 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   - This loop waits for each archive's file to be closed, by a thread of the game's. The Mac's waits on the game's own
     queue of packages (`dlc_package` and `dlc_package_queue`, not matched here).
   - A frame of the mounting took 87 ms, 50 of them the loop's budget.
+  - On Linux, with the look-ups in archives native and more (not released), 1,949 of this game's own take 1.7 s
+    ([Linux performance](../../linux/details/PERFORMANCE.md#learn--plays-route)).
 - **What started the purple tuner** was not found. The loop it grew in is gone: the glow's blur no longer reads its own
   last frame. But what first put purple into the glow's texture, at its right edge, is not known. It happened at a
   1102x717 and a 1104x718 back buffer, not at 1280x720 or 1470x956, and nothing the game drew there explains it. The
@@ -233,16 +249,44 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   - This game's four frame edits (NGP `0x01365243`, PUBNL `0x01067b03`, RQ1 `0x01339533`, WC1 `0x013f60b3`) haven't
     been read against their functions' epilogues.
   - One that ends with `mov esp, ebp` needs nothing more. One that ends with `add esp` needs its partner.
-- **The sound thread's wake-ups in step with the output**, on the Mac, iPhone and iPad (not released). Linux has them on.
-  Here they stay off until someone has tried `RS_AUDIO_WAKE=1`, with `ExclusiveMode=0`. The highway should then move as
-  evenly as with `ExclusiveMode=1`, with no dropouts ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the
-  default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
+- **The wait for the screen**, on the Mac, iPhone and iPad. Present asks for its drawable once the game has drawn the
+  frame, and waits there until one is free (`nextDrawable` in `rsmtl_gfx_present`). The finished frame lies while it
+  waits, and the game has read its keys and its song's clock before. The Linux edition waits at the end of Present
+  ([Linux design](../../linux/DESIGN.md#screen-and-window); not released). To be measured on a Mac first.
+- **The notes against the music**, on the Mac, iPhone and iPad (not released). The Linux edition has it. What
+  changes here stays off until someone has tried it:
+  - `RS_AUDIO_WAKE=1`, with `ExclusiveMode=0`. The highway should then move as evenly as with `ExclusiveMode=1`, and
+    `RS_AUDIO_LOG=1` says every five seconds how far ahead of the device the game writes, with no underruns
+    ([DESIGN.md](../DESIGN.md#audio)). If it does, it becomes the default (`wa_host_wakes_polls` in `wa_coreaudio.c`).
+  - `RS_NOTE_TIMING`: [the Mac plan](../../mac/details/PLAN.md#open-issues).
+  - The four switches of [the guitar's delay in the sound engine](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine),
+    a trial: [the Mac plan](../../mac/details/PLAN.md#open-issues).
+  - The smaller blocks of the sound engine and its render when it is needed (`RS_WWISE_BLOCK`, `RS_AUDIO_ONE_CALLBACK`)
+    and Lower guitar latency here (`RS_AUDIO_INPUT_LEAN`): written for the Mac and on the installer's page, never built
+    or run on one ([the Mac plan](../../mac/details/PLAN.md#open-issues) says what is left).
+  - The notes drawn as the Mac game's lie against the music. The stream's part of the figure is shared
+    (`wa_render_ahead`). Core Audio's part has to be written, as `lp_audio_notes_early` is for Linux. With
+    `RS_AUDIO_ONE_CALLBACK=1` the sound leaves about 8 ms sooner after its mixing, so the notes come that much later
+    against the music until then; `RS_NOTE_TIMING=8` makes up for it.
 - **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
   install scripts and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition
   ([Mac plan](../../mac/details/PLAN.md#open-issues)).
 - **Game files**: the Game files choice and the move of the copy, by hand on this edition. A download from the real
   Steam since the download code moved into `gamefiles.py`.
+- **The Mac's build without the dead code** (not released): Linux's leaves out what the game can't reach, a quarter of
+  the C ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). The Mac's has everything in it, as before. On a Mac,
+  `RS_BUILD_ONLINE=0` does the same for `learn-play.sh`. Somebody has to build it there, run the suites and play every
+  screen of [the run without the dead code](../TESTING.md#a-build-without-the-dead-code). Then `leaves_out` in
+  `win-x86/install/lp_build.py`, and the two build scripts, can do it by default, with **Build the old online code too**
+  in the installer's Advanced settings. The iPhone and iPad app's build takes the same switch
+  (`RS_BUILD_ONLINE=0 ios/build_lp.sh`), and hasn't been tried with it.
+- **The Mac's build side by side** (not released): Linux's builds the game and the DLLs at once, the largest file first
+  and by the free memory ([DESIGN.md](../../linux/DESIGN.md#installer-and-build)). The Mac's goes one image after
+  another, as before. `lp_build.Crew` is the Mac's to take too: `Builder.crew`, with what clang takes there, tried on a
+  Mac of 8 GB and one of more. What the Mac's setup has of the same work, and nobody has run there yet, is a
+  translator and a maker of the code image that take a fraction of the time. The translator writes the same C, and the
+  image is checked by its SHA-256.
 - **Batched DLC mounting**, not run with the new code:
   - a library of thousands of this game's own archives (the large one here is mostly the Mac edition's, through a
     mod);
@@ -318,21 +362,90 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **The DLC of an account with only Learn & Play** (new in 1.24.0): with no ownership ticket, the list comes from
   Steam's caches ([Mac design](../../mac/DESIGN.md#installer-and-build)). Checked against the caches of a Steam whose
   ticket names the same 73. The fetch itself has not yet run with an account that has no ticket.
+- **The new heap on Apple's systems** (not released). The guest's heap and the native `malloc` and `new` are on by default
+  on Linux, and off on the Mac, iPhone and iPad, where nobody has run them yet
+  ([DESIGN.md](../DESIGN.md#libraries)). What is owed there: the seam's tests (`test_heap`), `crt_probe`, and a run through
+  the menus and a song with `LP_HEAP=new LP_NATIVE_HEAP=1`. Then the defaults in `win32_heap.c` and `win32_crtheap.c` can
+  change. 1.24.0's heap (`win32_heap_old.c`) goes a release after that.
 - **Game Mode**: that macOS leaves it off for this app.
 - **Present but not tested**: the Workshop's other screens, the DLC preview, and the prebuilt harvester
   (`win-x86/harvest/rsharvest2.exe`).
-- D3DX paths not exercised yet: `D3DXCreateEffectCompiler`, `D3DXCreateTextureFromFileExA`, the cube and volume
-  loaders, `D3DXSaveSurfaceToFileInMemory`, effects with textures.
 
 ## Next work
 
 Being looked into, with no promise of if or when:
 
+- **The native D3DX on the Mac and iOS** (new, not released). It is in the program there, and the translated DLLs still
+  run, as nobody has run it on a Mac yet. To do:
+  1. Play with `LP_NATIVE_D3DX=1`, a song and a Guitarcade game, and compare the picture with `LP_NATIVE_D3DX=0`.
+  2. Make it the default (`native_d3dx` in `win-x86/app/lp_main.c`).
+  3. Leave the two DLLs out of the build and the download (`NATIVE` in `win-x86/install/lp_build.py`, `build.sh`,
+     `build_modules.sh`, `ios/build_lp.sh`).
+- **The native videos on the Mac and iOS** (new, not released). `win32_bink.c` is in the program there too, and finds no
+  library: nobody has built one yet. To do:
+  1. Build the Mac edition's `bink2` target as `libRSBink.dylib`, and put it beside the program.
+  2. Compare it with the DLL (`bink_probe`, [testing](../TESTING.md)), and play the credits and a lesson's video.
+  3. Have the build make the library, and leave the DLL out, as for D3DX.
+- **The faster C on a Mac, an iPhone and an iPad.** On Linux the translation has forms that take a tenth off the game's own
+  thread ([Linux](../../linux/details/PERFORMANCE.md#learn--plays-route), not released). A translation made on a Mac keeps
+  the ones it had ([the Mac's forms](../../recompiler/README.md#the-macs-forms)). What is owed there:
+  - A build with `RC_FORMS=new` in the environment of the setup, on a Mac and with `ios/build_lp.sh`, and a song and the
+    menus played with it. The recompiler's suites pass with both forms, and for arm64 Linux.
+  - Then the default for every system (`NEW_FORMS` in `tools/ws7/recomp/xlat/spills.py`), and the CPU of a song measured
+    before and after.
+  - What a Mac's translation has of it already, as it isn't behind the switch: the condition bits of the x87 status word
+    are in a byte of their own (`cc` in `rc_fpu`), and a copy of a small known size is done in place.
+- **The native drawing on the Mac, the iPhone and the iPad** (`win-x86/shims/win32_draw.c`, `win32_render.c`,
+  [DESIGN.md](../DESIGN.md#native-drawing)). It is compiled there and off, as nobody has run it there. What is owed:
+  - a song and the menus with `LP_NATIVE_DRAW=check`, which has to log `0 different`;
+  - the same with `LP_NATIVE_DRAW=1`, and its pictures;
+  - the game thread's time with each;
+  - the large static buffers, which are uploaded whole there, 2.4 MB a frame in a song, of which the draws read a tenth.
+    On Linux `d3d9_buffer_from` leaves the rest out.
+- **More of the engine's drawing, native** (not released: a mesh's place, a single mesh, and the textures of the shaders
+  that sample a mesh's own are). Left: the lights of a mesh (0x1759150), and the steps that two classes of shader have of
+  their own (0x17bb150, 0x17be840). A light, a bone and a value worked out from two others still go through the engine's
+  own functions, one by one. A whole song with `LP_NATIVE_DRAW=check` logged no difference on Linux; the game thread's
+  time with `=1` and with `=0` is owed.
 - **No Real Tone Cable in the device list of Microphone and Direct Connect** (not released), as in the Mac game since
   1.24.0. This game's list is 0x1344300, found by the ten inputs it goes through (0x1f0c2d8) and the two questions it
   asks each. The built-in fix is the Mac's, now for either width of a pointer. Seen on Linux on 2026-12-28 with two
   made-up cables and two microphones: the lists of both modes had the microphones alone, and the one chosen was the one
   used, with `[rs-mods] input list: 2 Real Tone Cables left out` in the log.
+- **The CRT's native strings, numbers and calendar on Apple's systems** (not released). They are on by default on Linux,
+  and off on the Mac, iPhone and iPad, where nobody has run them yet ([DESIGN.md](../DESIGN.md#libraries)). What is
+  owed there: `crt_probe` (it must say `0 functions with differences`), a run through the menus and a song with
+  `LP_NATIVE_CRT=check` (it must say `0 differ`), and one with `LP_NATIVE_CRT=1`. Then `w32_crt_register` in
+  `win-x86/shims/win32_crt.c` can turn them on there too.
+- **The CRT's native start-up on Apple's systems** (not released): the same is owed for `LP_NATIVE_START`
+  ([DESIGN.md](../DESIGN.md#libraries)), with `pair_probe` in the place of `crt_probe`. On Linux the
+  menus, a whole song, three lessons and the end by EXIT GAME ran with `LP_NATIVE_START=check`.
+- **An end without the game's own** (Linux, not released). One run of 27 that left by EXIT GAME stopped after the
+  drawing device's release, with status 0 and no `w32: ExitProcess(0)`; the profile had been saved. It looks like an
+  `exit()` by one of the libraries. The log names the thread now, should it come again.
+- **The game's open libraries, native** (not released). On Linux its PNG and its JPEG are the Mac game's there
+  ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the two files too, which hand every call to the
+  game's own.
+  - To have them on the Mac, iPhone and iPad: libpng 1.6 and libjpeg-turbo built for them
+    (`linux/pictures/build-pictures.sh` has no Linux in it but its name) with `-DLP_PICTURES`. Owed then: `pictures_compare`
+    and a start on each.
+  - **Lua** is left as it is. In the Mac game the whole library is behind 106 functions with C's own calling convention.
+    Here the compiler has worked across the library's edge. 72 functions of it are called from outside: 33 of the
+    interface, 32 of them with their arguments in registers of the compiler's choice, and 39 that are internal. 915 of the
+    1,030 functions that call it hold a piece of the interface themselves, and read and write Lua's 32-bit structs in
+    place.
+    - So a native Lua would have to work on those very structs: its whole source built with 32-bit guest addresses for
+      its pointers, an adapter for each of the 72 with its own registers, its memory from the game's allocator, and its
+      errors going back through the game's frames.
+    - All of that would be new code in every script's way, for a version that stays 5.1.4. The Mac game's Lua
+      is the same source as the library here, so nothing newer is missed. In a song Lua isn't in the profile. Not
+      measured: Guitarcade and the lessons, whose games are Lua scripts (473, all but 7 the Mac game's to the byte).
+- **Two things that make a large library ready sooner on Linux** (not released), for the Mac and iOS. Each needs a
+  run there first, and its time before and after:
+  - The game's strings counted natively. The code is in the Mac's build, turned off: `LP_NATIVE_TEXT=1` runs it, and
+    `=check` compares it ([DESIGN.md](../DESIGN.md#libraries)).
+  - A folder's names kept (`rc_folder.c`). The Mac's file system finds a name in any letter case. But for a file that
+    isn't there, `ci_find` still reads the whole folder.
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how
@@ -464,15 +577,41 @@ Being looked into, with no promise of if or when:
   The changes are the JSON, the allocator and zlib made native ([DESIGN.md](../DESIGN.md#libraries)), and fewer
   registers stored at calls ([recompiler](../../recompiler/README.md#decode-and-memory)). What is left is spread thinly
   over the game's own list code. The Mac's and iOS's builds have the same changes; neither has been run with them yet.
+- **The game's libraries, native** (not released). The game's encryption and its zlib's inflate are native on Linux
+  ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the same code in them, with the game's own running.
+  Owed there: a build, a start and a song with `LP_NATIVE_CRYPTO=check` and `LP_NATIVE_ZLIB=check` (the log says
+  `0 different`), then the default set to native in `win32_native.h`. Their zlib is the system's, which nothing here has
+  been compared with. The 7-Zip archives' native decoder isn't in those builds: the
+  [Mac plan](../../mac/details/PLAN.md#next-work) says what adding it takes.
+- **The engine's walks through its scene and the rest of its scene's functions, four long loops and the note
+  detection's spectra, native** (not released), on Linux ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds
+  have the scene's and the loops in them, with the
+  game's own running. Owed there: a build, a start and a song with `LP_NATIVE_SCENE=check` and `LP_NATIVE_LOOPS=check`
+  (the log says `0 different`), and the processor's time with `=1` and with `=0`. Then the default set to native in
+  `win32_native.h`. For the spectra they have no native form. Apple's vDSP could do there what PFFFT does on Linux.
+  - Owed for a JSON object's new member put in its place: a sign-in with `LP_NATIVE_JSON=1` against one without, and
+    `=check`. That one alone of the native JSON is off there.
+  - Owed for the look-ups in archives: the mounting of a large library with `LP_NATIVE_ARCHIVES=1` and with `=0`, and
+    with `=check`.
+  - Owed for the two sound effects: a song with `LP_NATIVE_EFFECTS=check`, and the sound thread's time with `=1` and
+    with `=0`. They may save more on arm64, where the expander's translation has a fence at each access (`relaxed.map`).
+  - The sound engine's limiter, delay, equaliser, shaper and reverbs, the note detection's sums, the functions around
+    the note highway, the searches for the scene's things and the particles (`LP_NATIVE_SOUND`, `_REVERB`, `_DETECT`,
+    `_HIGHWAY`, `_THINGS`, `_GLUE`): on x86-64 Linux the menus, the tuner, a whole song and a lesson's exercises with a
+    recorded guitar, and a video lesson, all of them on `=check`, logged no difference. Of the functions that `check`
+    compares, two were never called there: the filter's form that takes one sample at a time, and an emitter's step.
+    With all of them, on a PC from 2014 and in the same venue, a song takes 8 to 9% less of the processor: 8 to 10% less
+    on the game thread, 12 to 15% on the sound's, 16 to 18% on the note detection's. Owed: the installed mods, and a run
+    with `LP_TRAIL=0`, as what is fetched ahead pays only where the scene isn't in the caches. On arm64 Linux their
+    comparison tests have run by emulation. The only differences are denormals: with those off, the translated game
+    drops them there in the x87's loads and stores too, which a PC doesn't, and so where a sample is only moved. The
+    native limiter and the reverb's plain delay keep them, as a PC does, so `=check` may name these two there. A song
+    and the times are owed on arm64. The limiter may save more there, as its translation has a fence at each access. The
+    note detection's sums use the cosine and the power of the machine's own C runtime, as the game's own there do.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
-  `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no
-  switch to keep less. The installer offers Lower guitar latency to the Mac edition only. `lp_settings.c` already reads
-  its switch, `RS_AUDIO_INPUT_LEAN`.
-- **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it. There it saved
-  2.7 ms on made-up devices and 2.6 through an interface, with the render asked of the engine's thread with a deadline
-  of three quarters of a period. The [Mac plan](../../mac/details/PLAN.md#next-work) has it too. Here the Windows
-  game's Wwise renders on its own thread into WASAPI's buffer (`win-x86/shims/audio`). Not looked into.
+  `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. The switch,
+  `RS_AUDIO_INPUT_LEAN`, is for the game's own buffer of the guitar here (`win32_lastmoment.c`; a trial).
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them. Their rows
   take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game starts.
   It would need what the Mac's presenter does (`rsp_live_switch`): the layer set again by the next present after a
@@ -494,6 +633,12 @@ Being looked into, with no promise of if or when:
   [docs/linux](../../linux/README.md)). This game plays there too (new in 1.24.0), and on arm64 Linux as a beta
   ([Status](#status)). Left on arm64 ([its plan](../../linux/details/PLAN.md#6-learn--play)): speed on a Raspberry Pi 5
   (about 19 frames a second at 1920x1080), Steam on Fedora Asahi Remix, and mods, which need an arm64 build.
+- **Our own C runtime in place of Microsoft's** (not released). On Linux `msvcr100` and `msvcp100` are native, all 268
+  names that the game takes from them, for x86-64 and arm64 ([DESIGN.md](../DESIGN.md#libraries)). Left:
+  - the Mac, iPhone and iPad keep Microsoft's pair, translated, until somebody has played with ours there. What that
+    takes: a run with `LP_OWN_CRT=1` and `LP_NATIVE_D3DX=1`, which the Mac's program has too; then `lp_build.py` leaves
+    the two modules out, as `NATIVE` has it for Linux;
+  - a run on an arm64 Linux PC ([Linux plan](../../linux/details/PLAN.md#status)).
 - **One code base for both games**: what is shared, and what is still written twice, is in the
   [Mac plan](../../mac/details/PLAN.md#next-work).
 
@@ -518,8 +663,12 @@ Being looked into, with no promise of if or when:
   linked in. The Win32 seam refuses the game's own network calls (`win-x86/shims/win32_net.c`), and mods load only with
   the network guard in the process.
 - **A 32-bit guest in a reserved 4 GB window.**
-- **Microsoft's DLLs translated, not rewritten.** Native overrides only for functions with plain contracts: the
-  CRT's math, its memory functions and `strchr`, and its string formatting ([DESIGN.md](../DESIGN.md#libraries)).
+- **Microsoft's DLLs translated, or replaced by the little the game uses of them.** The C and C++ libraries are
+  translated on the Mac, as the game relies on their data's layout. There, native overrides are only for functions with
+  plain contracts: the CRT's math, its memory functions and `strchr`, and its string formatting. On Linux native code
+  has the place of both libraries, with the same layouts (not released; [DESIGN.md](../DESIGN.md#libraries)). D3DX has a
+  plain contract throughout, and the game uses 12 of its functions. So it is native on Linux (new, not released)
+  ([DESIGN.md](../DESIGN.md#d3dx)).
 - **Direct3D 9 implemented on `libRSOpenGL`**, so the Metal core and its caches are shared.
 - **Metal only**: every Mac this edition runs on has Metal, so no OpenGL renderer or fallback is planned here.
 - **One pinned Windows build** (depot 221683, manifest 8918188356915973501), downloaded by the Mac Steam client. No

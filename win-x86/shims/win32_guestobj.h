@@ -35,6 +35,10 @@ typedef uint64_t (*w32_hostfn)(rc_ctx *c, uint32_t self, const uint32_t *a);
 // Guest address of a new thunk cell (never freed); 0 when the cells run out. fn 0: logs the name
 // once and returns dflt (the words are still removed as the convention says).
 uint32_t w32_hostfn_new(const char *name, int conv, int words, w32_hostfn fn, uint64_t dflt);
+// The same of a function entered as translated code is (the return address at the guest's esp, which it takes): always
+// found by rc32_lookup, so rc32_call has it too, as the start of a thread and as an exception's handler. w32_guest_call
+// runs it as well.
+uint32_t w32_hostfn_direct(const char *name, rc_fn fn);
 
 // rc32_icall's hook (rc32_hostfn_hook): 1 when g is a thunk cell (the call has then run), else 0.
 int w32_hostfn_call(rc_ctx *c, uint32_t g);
@@ -43,13 +47,34 @@ int w32_hostfn_call(rc_ctx *c, uint32_t g);
 extern void (*w32_call_timed)(const char *name, uint64_t ns);
 
 // One vtable slot. sret: the method returns a class through a hidden pointer (a[0]); a slot with
-// no fn then zero-fills the 8-byte result and returns the pointer.
+// no fn then zero-fills the 8-byte result and returns the pointer. direct: the method as translated
+// code calls a translated function (W32_IN), or 0.
 typedef struct {
   const char *name;
   uint8_t words;  // stack words, not counting a thiscall `this`
   uint8_t sret;
   w32_hostfn fn;
+  rc_fn direct;
 } w32_slot;
+
+// The way in for methods called often. rc32_lookup answers a cell's address with the slot's direct
+// function, so the look-up at the call's place (RC32_ICALL) finds it as it finds a translated function
+// and the call goes there at once, past rc32_icall, the cell and w32_hostfn_call. Every other cell is
+// reached that way still, and all of them with LP_FRAME_CALLS=1 and LP_LOG=3, which time and log each
+// call, and with LP_HOST_DIRECT=0.
+//   W32_IN(fn, n)            defines it for fn, a method of n words in a W32_STDCALL vtable
+//   W32_SLOT(name, n, fn)    its slot; without a W32_IN of the same n it doesn't compile
+#define W32_IN(fn, n)                                       \
+  static void fn##_in##n(rc_ctx *c) {                       \
+    uint32_t w[1 + (n)], esp = (uint32_t)c->r[4];           \
+    memcpy(w, RC32_H(esp), sizeof w);                       \
+    uint64_t r = fn(c, 0, w + 1);                           \
+    c->r[0] = (uint32_t)r;                                  \
+    c->r[2] = r >> 32;                                      \
+    c->r[4] = (uint32_t)(esp + sizeof w);                   \
+    c->ret_to = w[0];                                       \
+  }
+#define W32_SLOT(name, n, fn) {name, n, 0, fn, fn##_in##n}
 
 // Guest address of a vtable of these slots (cells made once per table: cached by its address).
 uint32_t w32_vtable(const w32_slot *slots, int n, int conv, uint64_t dflt);

@@ -75,6 +75,8 @@ here = os.path.dirname(os.path.abspath(__file__))
 imports_dir = os.path.join(here, "..", "imports")
 sys.path.insert(0, imports_dir)
 from lp_harvest import Game, PREFERRED as LINK  # noqa: E402
+sys.path.insert(0, os.path.join(here, "..", "..", "tools", "ws7", "recomp"))
+from xlat.decode import Decoder  # noqa: E402
 
 import capstone  # noqa: E402
 from capstone import x86  # noqa: E402
@@ -267,12 +269,17 @@ def bss_boundary(img, L, say):
 def sweep(img, L, calls):
     """Relocation sites in .text: absolute operands of a linear sweep, and jump tables (`jmp
     [r*4 + table]`: the table's words; the byte index table next to it is skipped)."""
-    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-    md.detail = True
-    md.skipdata = True
+    md = Decoder(capstone.CS_MODE_32)
     t0, t1 = L.text
     code = bytes(img[t0 - L.base:t1 - L.base])
     tl, th = L.text
+    # where a word lies that points into the game: only the instructions that have one are looked at
+    pointers = bytearray(len(code))
+    for k in range(4):
+        for n, v in enumerate(struct.unpack_from("<%dI" % ((len(code) - k) // 4), code, k)):
+            if L.lo <= v < L.hi:
+                pointers[4 * n + k] = 1
+    pointers = bytes(pointers)
 
     def word(a):
         return u32(code, a - t0)
@@ -289,11 +296,8 @@ def sweep(img, L, calls):
                 continue
             nk = bisect.bisect_right(starts, a)
             stop = min(t1, starts[nk] if nk < len(starts) else t1, a + 0x10000)
-            nxt = a + 1
-            for i in md.disasm(code[a - t0:stop - t0], a):
-                nxt = i.address + i.size
-                if i.id == 0:
-                    continue
+            found, nxt = md.sweep(code[a - t0:stop - t0], a, pointers[a - t0:stop - t0])
+            for i in found:
                 for op in i.operands:
                     if op.type == x86.X86_OP_MEM and op.mem.base == 0 and op.mem.segment == 0 and i.disp_size == 4:
                         v = op.mem.disp & M32
@@ -335,7 +339,10 @@ def sweep(img, L, calls):
         if a > t:
             spans[t] = max(spans.get(t, t), a)
     sites, _ = pass_(spans)
-    sites = {s for s in sites if not any(lo <= s < hi for lo, hi in spans.items())}
+    table = bytearray(len(code))
+    for lo, hi in spans.items():
+        table[lo - t0:hi - t0] = b"\1" * (hi - lo)
+    sites = {s for s in sites if not (t0 <= s < t1 and table[s - t0])}
     return sites | jt, len([1 for k in tables.values() if k == "jump"]), len(jt)
 
 

@@ -119,9 +119,15 @@ The Linux edition is an AppImage with none of the game in it. It is built in a c
 (`linux/install/container-build.sh`), with that system's C library, glibc 2.35. So it runs there and on every newer
 system.
 
-- `tools/release/linux.sh` builds it, puts it in `build/release` and writes `linux.txt`: its size and SHA-256.
-- It carries no FFmpeg, so no source goes beside it. It plays the videos with the game's own Bink library, from the
-  player's copy of the game.
+- `tools/release/linux.sh` builds it, puts it in `build/release` and writes `linux.txt`: each file's size and SHA-256.
+- **FFmpeg's source goes with it.** Both AppImages carry FFmpeg, in `libRSBink.so` (the games' videos), and the LGPL
+  asks for its source where they are offered. So `linux.sh` puts FFmpeg's release (`ffmpeg-7.1.2.tar.xz`) and the two
+  patches (`ffmpeg-bink2.patch`, `ffmpeg-bink2-exact.patch`) in `build/release` and in `linux.txt`, and `publish.sh`
+  uploads them with the AppImage. They are the same for arm64. The rest of what the library is built from is the
+  repository at the release's tag.
+- **Nothing of Wine's goes in.** A developer's AppImage can carry Wine's C runtime for Learn & Play, to compare with
+  this project's own ([its page](../../win-x86/crt/wine/README.md)). `linux.sh` refuses such a one, as the LGPL would
+  ask for Wine's source beside it.
 - It needs x86-64 Linux with podman or docker. A release made on the Mac gets these files from the Release workflow's
   Linux job ([On GitHub](#on-github)), or from a Linux PC at the release commit, copied into `build/release`.
 - `publish.sh` refuses a release without them, or with files other than the ones `linux.txt` lists.

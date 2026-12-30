@@ -10,6 +10,8 @@
 #include "crypto_internal.h"
 #include "rs_crypto.h"
 
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"  // Apple's word on SHA-1, which is what the game's keys sign
+
 // --- BER, the subset Crypto++'s decoders accept here ---------------------------
 typedef struct {
   const uint8_t *p;

@@ -25,14 +25,12 @@ void RC_FN(lua_xmove)(rc_ctx *c) {
   ov_ret_void(c);
 }
 
-void RC_FN(lua_atpanic)(rc_ctx *c) {
-  OV_ARGS_OF(lua_atpanic, a, c);
+void RC_FN(lua_setlevel)(rc_ctx *c) {
+  OV_ARGS_OF(lua_setlevel, a, c);
   lua_State * p0 = (lua_State *)(uintptr_t)OV_U64(a);
-  lua_CFunction p1 = OV_FN(lua_CFunction, OV_U64(a));
-  OV_PROTECT_BEGIN(c);
-  lua_CFunction r = lua_atpanic(p0, p1);
-  OV_PROTECT_END(c);
-  OV_RET_PTR(c, r);
+  lua_State * p1 = (lua_State *)(uintptr_t)OV_U64(a);
+  lua_setlevel(p0, p1);
+  ov_ret_void(c);
 }
 
 void RC_FN(lua_newthread)(rc_ctx *c) {
@@ -798,12 +796,13 @@ void RC_FN(luaL_buffinit)(rc_ctx *c) {
   ov_ret_void(c);
 }
 
-void RC_FN(luaL_addstring)(rc_ctx *c) {
-  OV_ARGS_OF(luaL_addstring, a, c);
+void RC_FN(luaL_addlstring)(rc_ctx *c) {
+  OV_ARGS_OF(luaL_addlstring, a, c);
   luaL_Buffer * p0 = (luaL_Buffer *)(uintptr_t)OV_U64(a);
   const char * p1 = (const char *)(uintptr_t)OV_U64(a);
+  size_t p2 = (size_t)OV_U64(a);
   OV_PROTECT_BEGIN(c);
-  luaL_addstring(p0, p1);
+  luaL_addlstring(p0, p1, p2);
   OV_PROTECT_END(c);
   ov_ret_void(c);
 }

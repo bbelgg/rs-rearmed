@@ -38,6 +38,7 @@ sys.path.insert(0, RECOMP)
 from capstone import x86  # noqa: E402
 
 POINTER_REGS = ()      # register indices a caller wants pointed at scratch (test.x86.handcases)
+X87_VALUES = {}        # function -> the fewest and the most values its x87 stack may start with (test.x86.x87cases)
 STACK_LO, STACK_HI = 0x00100000, 0x00120000
 SCRATCH_LO, SCRATCH_HI = 0x00200000, 0x00210000
 TEB = 0x00300000
@@ -52,6 +53,39 @@ F2XM1_MIN = 2.0 ** -13     # below this, pow(2.0, x) - 1.0 has lost more than th
 TRANSCENDENTAL = {(0xd9, 0xf0), (0xd9, 0xf1), (0xd9, 0xf2), (0xd9, 0xf3), (0xd9, 0xf9), (0xd9, 0xfb),
                   (0xd9, 0xfe), (0xd9, 0xff), (0xd9, 0xfd), (0xd9, 0xf5), (0xd9, 0xf8),
                   (0xd9, 0xf4), (0xd8, 0xf8), (0xdc, 0xf8), (0xde, 0xf8)}  # fxtract, fprem(1)/fdiv NaN payloads
+
+
+def x87_stack(op, modrm):
+    """(registers read, values popped, values pushed) of the x87 instruction op modrm; None for one that sets the stack
+    as a whole (fninit, fldenv, frstor, fnsave) or asks for no value (fxam, ffree, the control words)."""
+    reg, rm = (modrm >> 3) & 7, modrm & 7
+    if modrm < 0xc0:
+        if op in (0xd8, 0xdc, 0xda, 0xde):
+            return (0,), int(reg == 3), 0
+        store = {0xd9: {2: 0, 3: 1}, 0xdb: {1: 1, 2: 0, 3: 1, 7: 1}, 0xdd: {1: 1, 2: 0, 3: 1}, 0xdf: {1: 1, 2: 0, 3: 1, 6: 1, 7: 1}}[op]
+        if reg in store:
+            return (0,), store[reg], 0
+        return ((), 0, 1) if reg in {0xd9: (0,), 0xdb: (0, 5), 0xdd: (0,), 0xdf: (0, 4, 5)}[op] else None
+    if op == 0xd9:
+        if reg == 0:
+            return (rm,), 0, 1
+        if reg == 1:
+            return (0, rm), 0, 0
+        if 0xe8 <= modrm <= 0xee:
+            return (), 0, 1
+        return {0xe0: ((0,), 0, 0), 0xe1: ((0,), 0, 0), 0xe4: ((0,), 0, 0), 0xf0: ((0,), 0, 0), 0xf1: ((0, 1), 1, 0), 0xf2: ((0,), 0, 1),
+                0xf3: ((0, 1), 1, 0), 0xf4: ((0,), 0, 1), 0xf5: ((0, 1), 0, 0), 0xf8: ((0, 1), 0, 0), 0xf9: ((0, 1), 1, 0),
+                0xfa: ((0,), 0, 0), 0xfb: ((0,), 0, 1), 0xfc: ((0,), 0, 0), 0xfd: ((0, 1), 0, 0), 0xfe: ((0,), 0, 0),
+                0xff: ((0,), 0, 0)}.get(modrm)
+    if modrm == 0xe9 and op == 0xda or modrm == 0xd9 and op == 0xde:
+        return (0, 1), 2, 0
+    if op == 0xdd:
+        return None if reg == 0 else ((0,), int(reg == 3), 0) if reg in (2, 3) else ((0, rm), int(reg == 5), 0)
+    if op == 0xdf:
+        return ((0, rm), 1, 0) if reg in (5, 6) else None
+    if op == 0xdb and reg == 4:
+        return None
+    return (0, rm), int(op == 0xde or op in (0xd8, 0xdc) and reg == 3), 0
 
 
 # --- x87 values: double <-> 80-bit (mantissa, exponent) as Unicorn wants them ----------------
@@ -96,6 +130,9 @@ def rc_cpuid(leaf):
 
 
 # --- the image, as both sides load it -------------------------------------------------------
+os.environ["RS_HUGE_PAGES"] = "0"      # the runner's arena in steps of 1 MB, as Unicorn has it below (rc32_mem.c)
+
+
 class Loaded:
     def __init__(self, img, imp_area, slots=None):
         self.img = img
@@ -114,7 +151,7 @@ class Loaded:
 
 
 class Unicorn:
-    def __init__(self, ld, imp_area, nimp, hooks, insn=None):
+    def __init__(self, ld, imp_area, nimp, hooks, insn=None, x87_stack=False):
         self.insn = insn
         from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_INTR
         from unicorn import x86_const as X
@@ -186,6 +223,9 @@ class Unicorn:
                 u.hook_add(UC_HOOK_CODE, self._fcom, begin=a, end=a)
             elif kind == "trans":      # QEMU 5 computes these in the host's double, as the translation does
                 u.hook_add(UC_HOOK_CODE, self._trans, begin=a, end=a)
+            elif kind == "fstack":     # an x87 stack that overflows or runs empty isn't modelled (runtime/rc32_x87.h)
+                if x87_stack:
+                    u.hook_add(UC_HOOK_CODE, self._fstack, begin=a, end=a, user_data=nxt)
             elif kind == "port":       # in, out: a fault at user level, which QEMU runs as a read of 0
                 u.hook_add(UC_HOOK_CODE, self._port, begin=a, end=a)
             elif kind == "ret_far":    # ret imm16 of 0x8000 up: QEMU 5 takes the immediate as signed
@@ -195,6 +235,7 @@ class Unicorn:
             elif kind == "rdtsc":
                 u.hook_add(UC_HOOK_CODE, self._rdtsc_post, begin=nxt, end=nxt)
         self._leaf = {}
+        self.start = u.context_save()
 
     def _fsw(self, uc, addr, size, ud):
         X = self.X
@@ -267,6 +308,15 @@ class Unicorn:
     def _trans(self, uc, addr, size, ud):
         self.trans = True
 
+    def _fstack(self, uc, addr, size, ud):
+        X = self.X
+        if self.fstack:
+            return
+        reads, _, pushes = ud
+        top, tags = (uc.reg_read(X.UC_X86_REG_FPSW) >> 11) & 7, uc.reg_read(X.UC_X86_REG_FPTAG)
+        empty = lambda k: (tags >> (2 * ((top + k) & 7))) & 3 == 3
+        self.fstack = any(empty(k) for k in reads) or bool(pushes) and not empty(-1)
+
     def _port(self, uc, addr, size, ud):
         self.stop = ("abnormal", "port")
         uc.emu_stop()
@@ -297,6 +347,8 @@ class Unicorn:
     def run(self, case, limit):
         from unicorn import UcError
         X, u = self.X, self.u
+        # the segments too, which data taken for code sets: an iretd in d3dx9_42.dll left every later case in others
+        u.context_restore(self.start)
         u.mem_write(self.ld.base, self.ld.bytes)
         for a, data in case["write"]:
             u.mem_write(a, bytes(data))
@@ -324,6 +376,7 @@ class Unicorn:
         self.stop = None
         self.ref_limit = False
         self.trans = False
+        self.fstack = False
         try:
             u.emu_start(case["func"], SENTINEL, count=limit)
             pc = u.reg_read(X.UC_X86_REG_EIP)
@@ -334,6 +387,7 @@ class Unicorn:
             if self.stop is None:
                 self.stop = ("abnormal", str(e))
         st = {"status": self.stop[0], "info": self.stop[1], "ref_limit": self.ref_limit, "trans": self.trans,
+              "fstack": self.fstack,
               "regs": [u.reg_read(r) for r in regs], "mxcsr": u.reg_read(X.UC_X86_REG_MXCSR),
               "xmm": [u.reg_read(X.UC_X86_REG_XMM0 + k) for k in range(8)]}
         sw = u.reg_read(X.UC_X86_REG_FPSW)
@@ -436,7 +490,7 @@ def make_case(func, seed, ld, mmx):
     for ix in POINTER_REGS:        # hand snippets take scratch pointers here (ecx/edx = 1/2)
         regs[ix] = SCRATCH_LO + 0x40 + (R.randrange(0, 0x400) & ~7)
     top = R.randrange(8)
-    nvalid = R.randrange(0, 5)
+    nvalid = R.randint(*X87_VALUES.get(func, (0, 4)))
     tag = 0xff
     st = [0.0] * 8
     for k in range(nvalid):
@@ -528,6 +582,9 @@ def compare(case, c, u, tol):
             # tol, a near-equal pair is a rounding difference. 32-bit code keeps doubles on
             # 4-byte boundaries, so a byte has two slots it can be in
             def fuzzy(off):
+                x, y = (struct.unpack_from("<f", b, off & ~3)[0] for b in (cb, ub))
+                if x != x and y != y:
+                    return True
                 for o in (off & ~3, (off & ~3) - 4):
                     if o < 0 or o + 8 > n:
                         continue
@@ -619,6 +676,8 @@ def hook_points(tr, funcs):
             if oc:
                 op, modrm = oc
                 reg = (modrm >> 3) & 7
+                if x87_stack(op, modrm):
+                    pts.add((a, "fstack", x87_stack(op, modrm)))
                 if (op == 0xdf and modrm == 0xe0) or (modrm < 0xc0 and op == 0xdd and reg == 7):
                     pts.add((a, "fsw", nxt))
                 elif modrm < 0xc0 and ((op == 0xdd and reg == 6) or (op == 0xd9 and reg == 6)):
@@ -653,7 +712,7 @@ def hook_points(tr, funcs):
                     pts.add((a, "fcom", nxt))
             if oc:
                 x87set.add(f)
-    return sorted(pts), mmx, trans, ccset, x87set
+    return sorted(pts, key=lambda p: p[:2]), mmx, trans, ccset, x87set
 
 
 def translator(image, args):
@@ -729,6 +788,14 @@ def run_image(image, args):
     runner = Runner(exe, image)
     ld = Loaded(tr.img, runner.imp_area, tr.import_slots())
     uc = Unicorn(ld, runner.imp_area, len(ld.slots), pts, tr.insn)
+    watch = None
+
+    def x87_astray(case):
+        """Does the case's x87 stack overflow or run empty? Asked where the two sides differ alone, of a reference with a
+        call of Python's at every x87 instruction."""
+        nonlocal watch
+        watch = watch or Unicorn(ld, runner.imp_area, len(ld.slots), pts, tr.insn, x87_stack=True)
+        return watch.run(case, args.limit)["fstack"]
     res = collections.Counter()
     per = {}
     fails = []
@@ -749,6 +816,8 @@ def run_image(image, args):
                 kind = "untranslated_reached"
             elif d and u.get("ref_limit"):
                 kind = "reference_limit"
+            elif d and x87_astray(case):
+                kind = "x87_stack_limit"
             elif d:
                 kind = "mismatch"
                 if len(fails) < args.max_report:

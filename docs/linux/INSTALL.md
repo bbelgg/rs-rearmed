@@ -181,7 +181,7 @@ Remastered. Instead:
   less memory.
 - Free space: 5.5 GB for Steam's download plus your DLC, as much again for the copy ([as above](#requirements)), and
   2 GB for the build.
-- Time: the first build takes about 40 minutes on a 6-core PC with gcc.
+- Time: the first build takes about 8 minutes on a 4-core PC (not released; with 1.24.0 about 40 on a 6-core PC).
 
 To install it:
 
@@ -204,7 +204,8 @@ Every detail: [Learn & Play](details/INSTALL.md#learn--play).
 
 ## arm64 (beta)
 
-On an arm64 PC, RS Re-ARMed can set up either game. It builds the game on your PC. This is a beta:
+On an arm64 PC, RS Re-ARMed can set up either game. It builds the game on your PC. This is a beta (the
+times are 1.24.0's):
 
 | | M1 MacBook Air, Fedora Asahi Remix | Raspberry Pi 5 |
 |---|---|---|
@@ -244,8 +245,8 @@ or **Windows game folder**. Your DLC isn't downloaded then.
    stop the build, click **Close**, then **Stop and Close**. The next install goes on from there.
 3. Start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from your applications menu.
 
-On a Raspberry Pi 5, choose a lower resolution in the game's Visual Settings. At 1920x1080 a song in Learn & Play plays
-at about 19 frames a second.
+On a Raspberry Pi 5, choose 1280x720 in the game's Visual Settings. Its graphics draw a song in Learn & Play at about 40
+frames a second then, and at about 20 at 1920x1080 ([more](PERFORMANCE.md#a-raspberry-pi-5)).
 
 If something goes wrong, see [Troubleshooting](#troubleshooting), and say in your issue which arm64 PC you have. Every
 detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).

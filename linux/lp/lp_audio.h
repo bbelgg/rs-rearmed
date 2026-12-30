@@ -13,5 +13,12 @@ void lp_audio_init(const char *user_dir, const char *game_dir);
 // inputs (a capture whose device went and came back started again). A test that sets a backend of its own
 // (dw_audio_set_backend) calls it after.
 void lp_audio_use(void);
+// For the notes (rs_notes_sound_early, overrides/mods/note_timing.h): the seconds a piece of the game's sound leaves
+// sooner after its mixing than the Mac game's would on this sound system, with the same settings and REFILLS pieces kept
+// ready; NAN while no sound plays.
+double lp_audio_notes_early(unsigned refills);
+
+// Whether a piece of the game's sound is kept ready for now though RS_AUDIO_LAST_MOMENT=1 (a computer too busy for it).
+int lp_audio_keeps_one(void);
 
 #endif

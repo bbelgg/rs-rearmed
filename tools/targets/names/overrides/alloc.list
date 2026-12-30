@@ -1,0 +1,12 @@
+# Override module `alloc`: the Mac game's allocator, its blocks of 8 to 512 bytes, and its small string added to and
+# let go (overrides/src/alloc_glue.c), the counterpart of the lines of win32.list for win32_efd.c. On Linux so far.
+# `wrap`: the game's own stays beside each, for RS_NATIVE_ALLOC=0 and =check, and for the blocks that are not in a
+# thread's list.
+efd_heap_alloc wrap
+efd_heap_free wrap
+efd_malloc wrap
+efd_alloc wrap
+efd_free wrap
+efd_delete wrap
+efd_str_destroy wrap
+string_append wrap

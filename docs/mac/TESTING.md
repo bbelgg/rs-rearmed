@@ -114,6 +114,12 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_7z`: the reader and writer of those archives (`rc_7z.c`), on data made by liblzma.
   - `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's
     whole-millisecond frame times from 30 to 360 Hz.
+  - `test_note_timing64`, `test_note_timing32`: the notes against the music (`overrides/mods/note_timing.c`), for each
+    game's pointers. The setting's values, the slow change while a song runs, the method put in the vtable of a song's
+    class, and what it adds to the highway's time and to the lyrics'.
+  - `test_guitar_delay64`, `test_guitar_delay32`: the numbers of the guitar's delay
+    (`overrides/mods/guitar_delay.c`), for each game's pointers. Which switch asks for which hook point, whose limiter or gate it is, and that nothing else of
+    the settings changes.
   - `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`). One of each size is made and handed out
     again, also to eight threads at once. A kept one is known as such. The game's own call runs with the fixes off.
   - `test_quit_tables`: the quit's teardown of the game's JSON tables (`overrides/mods/quit_tables.c`), on tables of
@@ -159,11 +165,15 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_players_view`: Player 4's guitar gets the camera of their part of the song, and nobody else's does. The glow
     of the strings of players 3 and 4 is made again after a tuner, and at theirs it is in the tuner's half.
   - `test_audio_in`: two players' input queues with the lean queue on (`overrides/src/audio_in.c`). One that stops or
-    needs its spare slot leaves the other's alone.
+    needs its spare slot leaves the other's alone. With blocks of 64 and an input 50 parts in a million fast, ten
+    minutes at 64, 128 and 256 frames a call lose no sound but the trim's.
+  - `test_audio_ask`: the render the output asks for (`overrides/src/audio_ask.c`), and what the engine's thread does
+    with no output: once for each of the engine's own signals, until a callback asks again.
   - It also builds `probe_mod.dylib`, `files_mod.dylib` and `sound_list_mod.dylib` for the game runs, and the sample
     mods.
 - **Edits and mid points**: `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`).
   See [The recompiler](#the-recompiler).
+- **What the translation leaves out**: `recomp.drop64` (`tools/ws7/recomp/test/x64/dropcases.py`), the same way.
 - **A library beside the image**: `recomp.library` (`tools/ws7/recomp/library/test_library.py`). It is arm64 Linux's
   alone ([the recompiler's tests](../recompiler/README.md#tests)). Here it tests the translation, and what it refuses.
 - **Guitar input**: `audio.input` (`shims/coreaudio/test`). Shared. On made-up buffers: `guitar-input.ini` and the
@@ -191,6 +201,12 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `audio.level`: the levels the Mac game sets its inputs to (`audio_devs.c`). Another input in the same device's
     place keeps none of them.
   - `audio.ios.pick`: when the iOS app asks for a USB input (`ios/compat/rs_usb_pick.h`).
+- **The sound engine's render when it is needed**: `audio.ask` (`shims/coreaudio/test`). Shared.
+  - A made-up engine thread and output callback, with the edition's own code between them: each call gets a render of its
+    own, a slow render is left after three quarters of the period and not asked for twice, and the thread stops when told.
+  - The counters' wait and wake (`rs_audio_bell.h`), between two threads. On a Mac it is the Mach semaphore's test.
+- **The guitar's sound in smaller blocks**: `audio.slot` (`shims/coreaudio/test`). `audio_chan.c` on made-up buffers of 32
+  to 512 frames, with the game taking 128, 64 and 32 at a time: every frame gets there once, in order.
 - **Platform shell**: `platform.core.*`, `platform.shell.*`, `platform.overlay.*`, `platform.present.*`,
   `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`).
   - The shell's logic, paths and `Rocksmith.ini`.
@@ -213,8 +229,11 @@ The tests by area. "Shared" means Learn & Play uses the same test.
 - **Bink**: `bink.exports`, `bink.made_up`, `bink.decode.*`, `bink.realtime` (`shims/bink/test`). The exports against
   the game's imports; the pictures of 14 videos made up on the spot, one of them cut short, against RAD's decoders'
   (not released); decoding and real-time playback of game videos, which need extracted videos.
-- **Game libraries**: `game.offline.no_network`, `game.difftest.x86_64`, `game.native.arm64` (`shims/game/test`).
+- **Game libraries**: `game.offline.no_network`, `game.aes`, `game.difftest.x86_64`, `game.native.arm64`
+  (`shims/game/test`).
   - The online stub and crypto import nothing that talks to a network.
+  - The AES against its published answers, with no game file, and its form on Apple silicon's own instructions, which
+    the app doesn't use yet, against the reference code (`game.aes`, not released).
   - The rewritten crypto, efd, hash and Lua functions, against the original x86-64 code. This runs under Rosetta,
     which writes a golden file. Then the arm64 build is checked against that file.
 - **libstdc++**: `libstdcxx.*`. The system library provides the GNU ABI the game needs.
@@ -266,6 +285,9 @@ test is in [Windows testing](../windows/TESTING.md#the-recompiler). For this edi
   They test the 64-bit front end's edits and mid points (`xlat/inner.py`, `rc_mid.h`) on a made-up x86-64 Mach-O.
   Edited code runs against Unicorn with the switches off and on. Mid point hooks are checked against answers. Bad
   tables are refused. It skips without Capstone and Unicorn. Learn & Play's counterpart is `test/x86/innercases.py`.
+- **What the translation leaves out** (`recomp.drop64`, or `python -m test.x64.dropcases --out DIR`): a function that is
+  dropped, one that is empty, and what a call of the dropped one says, on a made-up Mach-O
+  ([the recompiler's tests](../recompiler/README.md#tests)). Learn & Play's counterpart is `test/x86/dropcases.py`.
 - **The Mach-O's tables**: `python3 tools/ws7/vtables/test_macho.py`, with `RC_IMAGE` set to the decrypted image for its
   part on the game. It holds the reader the translator uses off the Mac line for line to Xcode's `objdump --macho` and
   `nm -U` ([the recompiler's tests](../recompiler/README.md#tests)). Until it has passed here with the image, the Mac's
@@ -555,7 +577,8 @@ recording or a tone. What a run has:
   - They are listed after the test input and before the real devices, and can be used with or without it.
   - The log has `[audio] fake input: 2 cables, "Rocksmith USB Guitar Adapter": 1: tone:40 (...), 2: tone:52 (...)`. With
     `RS_AUDIO_LOG=1`, `[rs-audio] test cable N:` lines say what the game does with each.
-- **`tools/ws8/keyfifo`** sends keys to a running game from a FIFO, in either edition.
+- **`tools/ws8/keyfifo`** sends keys to a running game from a FIFO, in either edition. On Linux it is a mod
+  ([Linux testing](../linux/TESTING.md#unattended-runs)).
   1. Build it with `tools/ws8/keyfifo/build.sh OUTDIR`.
   2. Start the game's executable with `RS_KEY_FIFO=FILE` and
      `DYLD_INSERT_LIBRARIES=<home>/libnetguard.dylib:OUTDIR/libkeyfifo.dylib`.

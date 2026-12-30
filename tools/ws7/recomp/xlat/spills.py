@@ -9,8 +9,8 @@ SPILL...() and FILL...() of every register; narrow() replaces each with the regi
   * a fill loads the registers the function names (the compiler drops the loads nothing reads). A register it never
     names has no local: rc_ctx's own is the one its callees see and leave.
 
-It works on the C of a function, after everything that writes a part of it (the emitters, edits, mid points, the x87
-runs), so there is one place to get right: a register is written by `reg = ...` or `reg op= ...` alone (`reg++` and
+It works on the C of a function, after everything that writes a part of it (the emitters, edits, mid points, x87_locals.py),
+so there is one place to get right: a register is written by `reg = ...` or `reg op= ...` alone (`reg++` and
 `&reg` are refused), and control flow is `if`, `else`, `while`, `switch`, `goto L_...` and `return`. A forward
 may-be-written analysis over the lines, to a fixpoint over the labels; whatever it does not know (a label no `goto`
 names, a statement that is not one of these) counts as written.
@@ -21,13 +21,22 @@ rc_ctx there, and the program stops when one differs.
 """
 import os
 import re
+import sys
 
 GPR = ("rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi")
 XMM = tuple("x%d" % k for k in range(8))
 REGS = GPR + XMM
 BIT = {r: 1 << k for k, r in enumerate(REGS)}
 FIELD = {r: ("c->r[%d]" if k < 8 else "c->x[%d]") % (k & 7) for k, r in enumerate(REGS)}
+# a general register's value is its low 32 bits: the local is zero-extended whatever host code left above them (RC_MR counts
+# on it), and the compiler sees that it is
+LOADED = {r: "(uint32_t)" * (k < 8) + FIELD[r] for k, r in enumerate(REGS)}
 MODE = os.environ.get("RC_SPILLS", "")
+# The forms of the 32-bit front end's C that aren't on a Mac, an iPhone or an iPad until a game has been built and run there with
+# them (docs/windows/details/PLAN.md): an address without the wrap (rc32_gen.h: RC_MR), x87 code in locals over a whole function
+# (x87_locals.py), what calls through a pointer mostly reach (likely.map), and a return address compared in place (x86_32.py:
+# inline_calls). RC_FORMS=old or new in the environment of a translation decides.
+NEW_FORMS = (os.environ.get("RC_FORMS") or ("old" if sys.platform == "darwin" else "new")) != "old"
 
 NAMES = re.compile(r"\b(%s)\b" % "|".join(REGS))
 WRITE = re.compile(r"\b(%s)\b(?:\[[^]]*\])?\s*(?:[-+*/%%&|^]|<<|>>)?=(?!=)" % "|".join(REGS))
@@ -270,11 +279,11 @@ def narrow(lines):
                 for t, v in goes.items():
                     reach(t, v)
                 state = after
-    fill = "; ".join("%s = %s" % (r, FIELD[r]) for r in regs_of(named))
+    fill = "; ".join("%s = %s" % (r, LOADED[r]) for r in regs_of(named))
     out = list(lines)
     out[decl] = "  const uint64_t M_ = (uint64_t)(uintptr_t)rc_mem;%s%s" % (
-        " uint64_t %s;" % ", ".join("%s = %s" % (r, FIELD[r]) for r in GPR if named & BIT[r]) if named & 0xff else "",
-        " rc_v128 %s;" % ", ".join("%s = %s" % (r, FIELD[r]) for r in XMM if named & BIT[r]) if named >> 8 else "")
+        " uint64_t %s;" % ", ".join("%s = %s" % (r, LOADED[r]) for r in GPR if named & BIT[r]) if named & 0xff else "",
+        " rc_v128 %s;" % ", ".join("%s = %s" % (r, LOADED[r]) for r in XMM if named & BIT[r]) if named >> 8 else "")
     for k in range(start, len(code)):
         s = code[k]
         if not WHOLE.search(s):

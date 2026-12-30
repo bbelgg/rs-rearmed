@@ -73,7 +73,7 @@ rc_ctx *rc32_thread_ctx(void) {
     // (the guard a page at least: with pages larger than it, 64 KB on some arm64 systems, mprotect would take the
     // stack's first page with it)
     uint32_t page = (uint32_t)getpagesize(), gsize = page > STACK_GUARD ? page : STACK_GUARD;
-    uint32_t blk = rc32_alloc(size + gsize + page);
+    uint32_t blk = rc32_alloc_stack(size + gsize + page);
     teb = rc32_alloc(RC32_TEB_SIZE);
     if (!blk || !teb) rc_fail("rc32: no room for a thread in the guest window", 0);
     uint32_t guard = (blk + page - 1) & ~(page - 1);
@@ -141,6 +141,16 @@ void rc32_thread_end(void) {
   free(t);
 }
 
+// rc32_image.c's, which knows the images; without it (a test with a table of its own) there is nothing to say
+__attribute__((weak)) _Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g) {
+  (void)c;
+  rc_fail(what, g);
+}
+// (the same: such a test has no host function's cells)
+__attribute__((weak)) void rc32_icall(rc_ctx *c, uint32_t g) {
+  rc32_no_function(c, "rc32_call: no translated function", g);
+}
+
 uint32_t rc32_call(rc_ctx *c, uint32_t g, const uint32_t *args, int nargs, uint32_t ecx,
                    uint32_t edx, uint32_t *hi) {
   uint64_t esp = c->r[4];
@@ -153,10 +163,10 @@ uint32_t rc32_call(rc_ctx *c, uint32_t g, const uint32_t *args, int nargs, uint3
   c->r[1] = ecx;
   c->r[2] = edx;
   rc_fn f = rc32_lookup(g);
-  if (!f) rc_fail("rc32_call: no translated function", g);
   uint32_t ret_to = c->ret_to;  // guest code above is waiting for its own (an import called it, RtlUnwind)
   c->ret_to = 0;
-  f(c);
+  if (f) f(c);
+  else rc32_icall(c, g);  // a host function's cell (win32_crteh.c has one as a handler), or it says that there is none
   if (c->ret_to != RET_SENTINEL) rc_fail("rc32_call: the guest returned to another address", c->ret_to);
   c->ret_to = ret_to;
   c->r[4] = esp;

@@ -4,12 +4,15 @@ How soon you hear the guitar, what the picture costs the graphics card, and how 
 figure, with how it was measured, is in [the measurements in full](details/PERFORMANCE.md). The other editions:
 [Mac](../mac/PERFORMANCE.md), [Windows](../windows/PERFORMANCE.md).
 
-The figures come from three machines:
+The figures come from these machines:
 
 - **The Bazzite PC**, for most of them: an AMD Ryzen 5 PRO 4650GE with its Radeon graphics, 16 GB of RAM and Bazzite
   45, on PipeWire, with a 12-channel USB mixer as its audio interface.
 - **A Steam Deck**, through the same mixer.
 - **The Linux Mint PC**, for PulseAudio: an Intel Core i7-4790S with its HD Graphics 4600, with the Real Tone cable.
+- **An Intel Core i7-4790S** of 2014 with its HD Graphics 4600 and Ubuntu 24.04, for what both games take of the
+  processor and of memory, and for their frames.
+- **A Raspberry Pi 5**, for its graphics alone: 64-bit Raspberry Pi OS 12, Mesa 24.2.8.
 
 Another PC, interface or sound system will give other figures.
 
@@ -23,7 +26,9 @@ Another PC, interface or sound system will give other figures.
 | A Steam Deck | **21.1 ms** | Through the same mixer, with the settings under [A Steam Deck](#a-steam-deck). From the mixer's input to its output, by test clicks, which read about 2 ms more than a guitar does. |
 | Start | 5 s to the title | The Bazzite PC, with the intro screens skipped. 17 s without. |
 | Picture | 36% of the graphics card | The Bazzite PC's Radeon graphics at 1080p and 60 fps, in the Tone Designer. |
-| CPU, frame times, memory | not measured yet | [CPU and memory](#cpu-and-memory) |
+| CPU | Learn & Play **75% of a core**, 165% in 1.24.0. The Mac game **79%**, 83% in 1.24.0 (not released) | In a song at 60 fps, on the Core i7-4790S, a PC of 2014 ([CPU and memory](#cpu-and-memory)). |
+| Frame times | 99% of the frames within 18 ms | Both games, in the same runs. |
+| Memory | Learn & Play 661 MB, the Mac game 767 MB | In the same runs. |
 
 ## Audio latency
 
@@ -77,18 +82,53 @@ graphics card has room. In Learn & Play, 4x took a four-player song on the Linux
 frames a second to 36, at 1280x720.
 [More](details/PERFORMANCE.md#renderer).
 
+A picture is on the screen about 32 ms after the game has read your keys and its song's clock, in both games (not
+released; at 60 Hz through X11, on an Intel Core i7-4790S with its own graphics and Mesa 25.2). In 1.24.0 it was 49 ms
+in the Mac game and 65 ms in Learn & Play. With Mesa 26 the driver does as much itself (seen with a test window, not
+with the games). Learn & Play's notes now lie against the music as the Mac game's do. If they don't match on your
+screen or with your speakers: [The notes and the music](details/INSTALL.md#the-notes-and-the-music).
+[More](details/PERFORMANCE.md#the-picture-and-the-music).
+
+### A Raspberry Pi 5
+
+The graphics chip is the limit, so the resolution decides. Choose 1280x720. What its graphics alone make of one recorded
+moment of a song in Learn & Play, without the game's own work:
+
+| Resolution | 1.24.0 | Now (not released) |
+|---|---|---|
+| 1920x1080 | 17 frames a second | 21 |
+| 1280x720 | 30 | 42 |
+| 960x540 | 44 | 65 |
+
+A busier moment is slower: 38 at 1280x720. The Mac game's are about the same: 39 at 1280x720.
+
+The gain needs no setting. Most of it is the texture filtering, which is the game's own there by default. **Texture
+filtering** in Settings and switches brings the sharper 16x back, for about a fifth of the frame rate. Leave
+**Anti-aliasing** off. [More](details/PERFORMANCE.md#a-raspberry-pi-5).
+
 ## CPU and memory
 
-Not measured yet on Linux: CPU use by thread, frame times, memory use and a long run. The tool the other editions
-measure them with doesn't run on Linux yet. What is known of where the CPU goes:
-[Where the CPU goes](details/PERFORMANCE.md#where-the-cpu-goes).
+In a song at 60 frames a second, on the Core i7-4790S at 3.2 GHz (not released):
+
+| | 1.24.0 | Now |
+|---|---|---|
+| Learn & Play | 165% of a core, 677 MB | **75%**, 661 MB |
+| The Mac game | 83%, 668 MB | **79%**, 767 MB |
+
+Learn & Play takes less than half of what it did, and a little less than the Mac game. Its sound engine and its note
+detection use the processor's vector instructions, the game is translated into faster code, and the busiest of its
+engine is native. [How it was measured](details/PERFORMANCE.md#measured-runs).
+
+Not measured yet on Linux: a long run of either game, and their use of the processor on arm64. What is known of where
+the CPU goes: [Where the CPU goes](details/PERFORMANCE.md#where-the-cpu-goes).
 
 ## Start-up and first play
 
 | Step | Time |
 |---|---|
 | The title screen | 5 s with the intro screens skipped, 17 s without (the Bazzite PC) |
-| Loading 1,987 song archives | 9 s on a Steam Deck, the main menu at 33 fps meanwhile |
+| Loading 1,987 song archives, 1.24.0 | 9 s on a Steam Deck, the main menu at 33 fps meanwhile |
+| Loading 1,949 song archives, on the Core i7-4790S | 1.7 s in Learn & Play, 11.1 in 1.24.0; 1.2 s in the Mac game, 6.3 to 7.5 in 1.24.0 (not released) |
 | The game's code loaded and started | under 20 ms (the Bazzite PC) |
 
 There are no shaders to prepare before the first play. [More](details/PERFORMANCE.md#start-up-and-first-play).

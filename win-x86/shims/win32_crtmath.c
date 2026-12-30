@@ -336,6 +336,10 @@ int w32_crtmem_register(void) {
   return n;
 }
 
+double w32_crt_sqrt(rc_ctx *c, double x) { return crt1(c, F_SQRT, x); }
+double w32_crt_cos(rc_ctx *c, double x) { return crt1(c, F_COS, x); }
+double w32_crt_floor(rc_ctx *c, double x) { return floor(nan_arg(c, x)); }
+
 rc_fn w32_crtmath_fn(const char *name) {
   for (size_t k = 0; k < sizeof overrides / sizeof overrides[0]; k++)
     if (!strcmp(overrides[k].name, name)) return overrides[k].fn;

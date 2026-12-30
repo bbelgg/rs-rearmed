@@ -169,7 +169,8 @@ void lp_host_fault(int sig, siginfo_t *si, void *uc, const uint8_t *mem) {
   const uint8_t *a = si->si_addr;
   char m[200];
   int n;
-  if (mem && a >= mem && a < mem + (1ull << 32))
+  // (the 64 KB on either side are the window's: an address that would wrap faults there, rc32_mem.c)
+  if (mem && a >= mem - 0x10000 && a < mem + (1ull << 32) + 0x10000)
     n = snprintf(m, sizeof m, "\nlp: signal %d: guest address 0x%x\n", sig, (uint32_t)(a - mem));
   else
     n = snprintf(m, sizeof m, "\nlp: signal %d: host address %p\n", sig, (const void *)a);

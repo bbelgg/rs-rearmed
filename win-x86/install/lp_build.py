@@ -23,6 +23,7 @@ python3): no CMake, no Ninja, no Homebrew, no Rosetta. The translator needs a Py
 Build output is derived from the user's own game and DLLs: it stays on this Mac."""
 import contextlib
 import hashlib
+import heapq
 import json
 import os
 import plistlib
@@ -32,6 +33,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -39,6 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 RECOMP = os.path.join(ROOT, "tools", "ws7", "recomp")
+RUNTIME = os.path.join(RECOMP, "runtime")
 WINBUILD = os.path.join(ROOT, "win-x86", "build")
 APP_NAME = "RS Re-ARMed Learn & Play"
 ORIGINAL_NAME = "Rocksmith 2014 Learn & Play"  # RS_REARMED=0: the game's own Dock and menu name
@@ -47,6 +50,8 @@ ORIGINAL_SHORT_NAME = "Rocksmith 2014 LP"  # RS_REARMED=0: the game's own short 
 BUNDLE_ID = "io.github.bbelgg.rs-rearmed.learn-play"
 EXE = "rs2014_lp"
 TARGET = "win-x86"  # tools/targets
+HOT = os.path.join(ROOT, "tools", "targets", TARGET, "hot.map")  # the functions that take the time while the game runs
+FALSE_RELOCS = os.path.join(ROOT, "tools", "targets", TARGET, "false_relocs.map")  # (gen_image_pe.py --no-gaps reads it)
 
 
 class BuildError(Exception):
@@ -82,7 +87,7 @@ def hook_tables_hash():
     leave a new point without its call, or an old one calling another's hooks."""
     tables = os.path.join(ROOT, "tools", "targets")
     return tree_hash([os.path.join(tables, "names", n + ".list") for n in ("hooks", "relaxed", "edits", "mids")] +
-                     [os.path.join(tables, TARGET, n + ".map") for n in ("symbols", "relaxed", "edits", "mids")] +
+                     [os.path.join(tables, TARGET, n + ".map") for n in ("symbols", "relaxed", "edits", "mids", "likely")] +
                      [os.path.join(tables, "targets.py")])
 
 
@@ -108,10 +113,145 @@ def compiler_version():
     return _cc_version[0]
 
 
-def compiler_hash():
-    """What compiling the generated C depends on besides the C: the runtime headers and the compiler."""
-    return tree_hash(files_in(os.path.join(RECOMP, "runtime"), (".h",))) + hashlib.sha256(
+def compiler_hash(headers=None):
+    """What compiling the generated C depends on besides the C: the runtime headers (or HEADERS) and the compiler."""
+    return headers_hash(runtime_headers() if headers is None else headers) + hashlib.sha256(
         compiler_version().encode()).hexdigest()
+
+
+# --- what a change of the runtime's headers reaches --------------------------------------------------------
+#
+# Every generated file includes all of the runtime's headers and uses few of their helpers. So after a change of a
+# helper most objects are what compiling them again would make them. headers_changed says which:
+#
+#   * It compares the headers as this PC's compiler has them. A change for another processor, or of a comment, is none.
+#   * Their macros and inline functions are compared by name. What uses one that changed counts as changed, and so does
+#     a macro that puts names together (##), as what it names can't be told.
+#   * All else they declare (rc_ctx, the runtime's functions) has to be the same, or everything is compiled again.
+#
+# A file with none of the changed names in it is then the same file to the compiler as before (Builder.reuse).
+
+
+def runtime_headers(folder=None):
+    """{name: text} of the runtime's headers, or of those in FOLDER."""
+    out = {}
+    for p in files_in(folder or RUNTIME, (".h",)):
+        with open(p, encoding="utf-8") as f:
+            out[os.path.basename(p)] = f.read()
+    return out
+
+
+def headers_hash(headers):
+    """tree_hash of the runtime's headers, had they been these."""
+    h = hashlib.sha256()
+    for n in sorted(headers):
+        h.update(b"tools/ws7/recomp/runtime/" + n.encode() + b"\0" + hashlib.sha256(headers[n].encode()).digest())
+    return h.hexdigest()
+
+
+C_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[A-Za-z_]\w*|\.?\d[\w.]*|\S')
+C_NAME = re.compile(r"[A-Za-z_]\w*")
+
+
+def function_name(head):
+    """The name a function's tokens before its body define, or None: the word before its parameters."""
+    k = len(head) - 1
+    while k > 0 and head[k] == ")":
+        depth = 0
+        while k >= 0:
+            depth += {")": 1, "(": -1}.get(head[k], 0)
+            k -= 1
+            if depth == 0:
+                break
+        if k >= 0 and C_NAME.fullmatch(head[k]):
+            if head[k] not in ("__attribute__", "__asm__", "asm"):
+                return head[k]
+            k -= 1      # an attribute after the parameters
+    return None
+
+
+def header_items(text, folder):
+    """TEXT (cc -E -dD) as {name: (macro, function)}, each as it stands at the end, the list of all else in it, and the
+    macros of FOLDER's headers that put names together (##)."""
+    named, rest, pasting = {}, [], set()
+    item, depth, fn, ours = [], 0, None, False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            m = re.match(r"#\s*(?:define|undef)\s+(\w+)", line)
+            at = re.match(r'#\s*(?:line\s+)?\d+\s*(?:"([^"]*)")?', line)   # where the lines after it are from
+            if m:
+                named[m.group(1)] = (" ".join(line.split()), named.get(m.group(1), ("", ""))[1])
+                if ours and "##" in line:
+                    pasting.add(m.group(1))
+            elif at:
+                ours = (at.group(1) or "").startswith(folder + os.sep)
+            else:   # a pragma
+                rest.append(line)
+            continue
+        for t in C_TOKEN.findall(line):
+            if t == "{" and depth == 0:
+                fn = function_name(item)
+            item.append(t)
+            depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(t, 0)
+            if depth == 0 and (t == ";" or (t == "}" and fn)):
+                if t == "}":
+                    named[fn] = (named.get(fn, ("", ""))[0], " ".join(item))
+                else:
+                    rest.append(" ".join(item))
+                item, fn = [], None
+    return named, rest + ([" ".join(item)] if item else []), pasting
+
+
+# What the generated C includes (the parts, their table.c), and how it is compiled: the parts, and the rest
+INCLUDES = ("rc32_gen.h", "rc_hook.h")
+FLAGS = (("-DRC_GUEST32", "-DRC_MO_TSO"), ("-DRC_GUEST32",))
+
+
+def headers_seen(headers, cc, include, flags):
+    """header_items of HEADERS as a file that includes INCLUDE has them, compiled by CC with FLAGS; None when it doesn't
+    take them."""
+    arch = ["-arch", "arm64"] if sys.platform == "darwin" else ["-fPIE"]
+    opt = shlex.split(TRANSLATE_OPTS[-1].partition("=")[2])
+    with tempfile.TemporaryDirectory(prefix="lp-headers-") as d:
+        for n, t in headers.items():
+            with open(os.path.join(d, n), "w", encoding="utf-8") as f:
+                f.write(t)
+        src = os.path.join(d, "all.c")
+        with open(src, "w") as f:
+            f.write("".join('#include "%s"\n' % n for n in include))
+        r = subprocess.run(shlex.split(cc) + arch + list(flags) + opt + ["-w", "-I", d, "-E", "-dD", src],
+                           capture_output=True, text=True, errors="replace")
+    return header_items(r.stdout, d) if r.returncode == 0 else None
+
+
+def headers_changed(old, new, cc=None, include=INCLUDES, flags=FLAGS):
+    """The names of what differs between two sets of headers, and of what uses it, compiled in any of the ways of FLAGS.
+    None of them: the compiler has the same of both. None: everything made with the one is to be compiled again with the
+    other."""
+    out = set()
+    for way in flags if old != new else ():
+        a, b = (headers_seen(h, cc or host_cc(), include, way) for h in (old, new))
+        if a is None or b is None or a[1] != b[1]:
+            return None
+        names = set(a[0]) | set(b[0])
+        changed = {n for n in names if a[0].get(n) != b[0].get(n)}
+        if changed:
+            changed |= a[2] | b[2]
+        uses = {n: set(C_NAME.findall(" ".join(a[0].get(n, ()) + b[0].get(n, ())))) for n in names}
+        more = changed
+        while more:
+            more = {n for n in names - changed if uses[n] & changed}
+            changed |= more
+        out |= changed
+    return out
+
+
+_not_in_names = bytes(c if c < 128 and (chr(c).isalnum() or c == 0x5f) else 0x20 for c in range(256))
+
+
+def names_in(text):
+    """The words of a C file (bytes): every name in it, among others."""
+    return {w.decode() for w in set(text.translate(_not_in_names).split())}
 
 
 def read_key(path):
@@ -228,9 +368,15 @@ class Ninja:
                 return True
         return False
 
-    def run(self, jobs, progress=None, log=None, retry=None):
+    @staticmethod
+    def size(e):
+        """The bytes of what a command reads."""
+        return sum(os.path.getsize(p) for p in e["in"])
+
+    def run(self, jobs, progress=None, log=None, retry=None, crew=None):
         """Build every edge (the compiles in parallel, then what depends on them). Returns how many ran. retry: for a
-        command that failed, retry(cmd, output) is another to try once instead, or None (on the Mac, none)."""
+        command that failed, retry(cmd, output) is another to try once instead, or None (on the Mac, none). crew: the
+        Crew whose places the commands take, the largest file's first; None: JOBS at a time, as they come."""
         produced = {e["out"] for e in self.edges}
         first = [e for e in self.edges if not any(i in produced for i in e["in"])]
         later = [e for e in self.edges if e not in first]
@@ -248,24 +394,35 @@ class Ninja:
             done = [0]
             lock = threading.Lock()
             failed = []
+            if crew:
+                todo.sort(key=lambda item: -self.size(item[0]))
 
             def one(item):
+                if crew is None:
+                    return command(item)
+                size = self.size(item[0])
+                archive = group is later   # (takes nothing worth counting)
+                with crew.place(0 if archive else crew.memory_of(size), crew.SOON if archive else size):
+                    t0 = time.time()
+                    command(item, lambda: "%.1f s, %.1f MB: " % (time.time() - t0, size / 1e6))
+
+            def command(item, took=lambda: ""):
                 e, cmd = item
                 if failed:
                     return
                 os.makedirs(os.path.dirname(e["out"]) or ".", exist_ok=True)
                 r = subprocess.run(["/bin/sh", "-c", cmd], cwd=self.dir, capture_output=True, text=True,
                                    errors="replace")
-                again = retry(cmd, r.stdout + r.stderr) if r.returncode and retry else None
+                first = r.stdout + r.stderr + ("\nKilled" if r.returncode in (-9, 128 + 9) else "")
+                again = retry(cmd, first) if r.returncode and retry else None
                 if again:
-                    first = r.stdout + r.stderr
                     r = subprocess.run(["/bin/sh", "-c", again], cwd=self.dir, capture_output=True, text=True,
                                        errors="replace")
                     r.stdout = "%s\n(failed; tried again as: %s)\n%s" % (first, again, r.stdout)
                 with lock:
                     done[0] += 1
                     if log:
-                        log.write("[%d/%d] %s\n%s%s" % (done[0], len(todo), cmd, r.stdout, r.stderr))
+                        log.write("[%d/%d] %s%s\n%s%s" % (done[0], len(todo), took(), cmd, r.stdout, r.stderr))
                         log.flush()
                     if r.returncode:
                         failed.append((e["out"], cmd, (r.stdout + r.stderr)[-4000:]))
@@ -283,6 +440,86 @@ class Ninja:
         return ran
 
 
+# --- a whole build's commands, side by side ---------------------------------------------------------------
+
+class Stopped(Exception):
+    """The build has failed elsewhere: nothing new is to start."""
+
+
+class Crew:
+    """The places at which a build's commands run: JOBS of them, taken only while what all are expected to need fits in
+    MEMORY (bytes) and FREE(), what the PC has free at that moment, has room for the next; one always runs. The largest
+    command waiting is the next, so that no long one is left for the end, and a translation goes before any compile.
+    A_JOB: (bytes, bytes for each byte of C) a compile takes at its peak. MORE(): what MEMORY would be if the build
+    started now; it grows to that when a program that was open at the start (Steam, after its downloads) has ended."""
+
+    FIRST, SOON = 1 << 62, 1 << 61   # the ranks of the translations; a compile's is the size of its file
+    LOOK_AGAIN = 1.0                 # seconds, when FREE() is what there is to wait for
+
+    def __init__(self, jobs, memory, a_job, free=None, more=None):
+        self.jobs, self.memory, self.a_job = max(1, jobs), memory, a_job
+        self.free, self.more = free or (lambda: memory), more or (lambda: memory)
+        self.turn = threading.Condition()
+        self.waiting, self.number, self.used, self.running, self.held, self.stopped = [], 0, 0, 0, 0, False
+
+    def memory_of(self, size):
+        return int(self.a_job[0] + self.a_job[1] * size)
+
+    def fits(self, need):
+        """NEED bytes fit beside what runs, by what the build may take and by what is free."""
+        if self.used + need > self.memory:
+            self.memory = max(self.memory, self.more())
+        return self.used + need <= self.memory and self.free() >= need
+
+    @contextlib.contextmanager
+    def place(self, need, rank):
+        """A place for one command that needs NEED bytes, by its RANK: the highest goes first."""
+        with self.turn:
+            self.number += 1
+            me = (-rank, self.number)
+            heapq.heappush(self.waiting, me)
+            while not self.stopped and not (
+                    self.waiting[0] == me and self.running < self.jobs and not self.held and
+                    (not self.running or self.fits(need))):
+                self.turn.wait(self.LOOK_AGAIN)
+            self.waiting.remove(me)
+            heapq.heapify(self.waiting)
+            self.turn.notify_all()
+            if self.stopped:
+                raise Stopped()
+            self.running += 1
+            self.used += need
+        try:
+            yield
+        finally:
+            with self.turn:
+                self.running -= 1
+                self.used -= need
+                self.turn.notify_all()
+
+    @contextlib.contextmanager
+    def alone(self, need):
+        """For a command that has a place and goes on to every processor, NEED bytes more: nothing starts beside it, and
+        it waits for what runs until it fits."""
+        with self.turn:
+            self.held += 1
+            while not self.stopped and self.running > 1 and self.used + need > self.memory:
+                self.turn.wait()
+            self.used += need
+        try:
+            yield
+        finally:
+            with self.turn:
+                self.held -= 1
+                self.used -= need
+                self.turn.notify_all()
+
+    def stop(self):
+        with self.turn:
+            self.stopped = True
+            self.turn.notify_all()
+
+
 # --- the build -------------------------------------------------------------------------------------------
 
 # name, the file in --dlls (None: from the game folder), the base to rebase it to (None: as it is)
@@ -294,6 +531,26 @@ MODULES = [
     ("bink2w32", None, 0x12000000),
 ]
 
+# The DLLs that this build does without, each with the switch that has it translated and linked in all the same, to
+# compare the two: native code of the program stands in for all five (win-x86/shims). On Linux alone so far: the Mac's
+# build has every DLL until the native ones have been run there (docs/windows/details/PLAN.md).
+CRT = ("msvcr100", "msvcp100")
+NATIVE = {"msvcr100": "LP_MSCRT", "msvcp100": "LP_MSCRT", "d3dx9_42": "LP_BUILD_D3DX", "d3dcompiler_42": "LP_BUILD_D3DX",
+          "bink2w32": "LP_BUILD_BINK"}
+
+
+def translated(name):
+    """Whether this build translates the DLL, not leaving it to what stands in for it."""
+    return sys.platform != "linux" or name not in NATIVE or os.environ.get(NATIVE[name]) == "1"
+
+
+def modules():
+    return [m for m in MODULES if translated(m[0])]
+
+
+def left_out():
+    return [m[0] for m in MODULES if not translated(m[0])]
+
 
 def find_case(folder, name):
     try:
@@ -303,6 +560,16 @@ def find_case(folder, name):
     except OSError:
         pass
     return None
+
+
+def leaves_out(env=None):
+    """Whether the translation leaves out what nothing in the game reaches: the old online services' code
+    (tools/targets/win-x86/drops.map, `online_code`) and the pieces of code nothing refers to (gen_image_pe.py --no-gaps),
+    a quarter of the C together (docs/windows/DESIGN.md, "What the build leaves out"). RS_BUILD_ONLINE=1 builds all of it
+    in all the same, for developers, and 0 leaves it out. Unset, Linux leaves it out; the Mac's build has all of it until
+    it has been built and played without there (docs/windows/details/PLAN.md)."""
+    said = (os.environ if env is None else env).get("RS_BUILD_ONLINE")
+    return said == "0" if said in ("0", "1") else sys.platform != "darwin"
 
 
 # what translate() passes gen_image_pe.py besides the paths (part of each translation's key). -mno-outline is for
@@ -366,12 +633,14 @@ def default_jobs(cores=None, memory=None, compiler=None):
 
 
 class Unit:
-    """One image to translate: the game (module None) or a DLL."""
+    """One image to translate: the game (module None) or a DLL. lean: without what nothing reaches (leaves_out), drop
+    the game's lists of it. cold_opt: the compiler's flags for the functions HOT hasn't, None: every one at -O2."""
 
-    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None):
+    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None, lean=False, drop=(), cold_opt=None):
         self.name, self.src, self.module, self.gen, self.obj = name, src, module, gen, obj
-        self.wrappers, self.skip = wrappers, skip
+        self.wrappers, self.skip, self.lean, self.drop, self.cold_opt = wrappers, skip, lean, drop, cold_opt
         self.lib = os.path.join(obj, "libgame_rc.a")
+        self.record = self.lib + ".made"  # what the library was made from (Builder.made)
 
     def translate_key(self, py_id=""):
         k = {"src": sha256_file(self.src), "module": self.module, "translator": translator_hash(), "py": py_id,
@@ -379,12 +648,17 @@ class Unit:
              "wrappers": sha256_file(self.wrappers) if self.wrappers else None,
              "skip": sha256_file(self.skip) if self.skip else None, "obj": self.obj,
              "hooks": hook_tables_hash() if self.module is None else None}
+        if self.lean:
+            k["lean"] = [sha256_file(f) for f in (*self.drop, FALSE_RELOCS)] if self.drop else True
+        if self.cold_opt:
+            k["cold"] = [sha256_file(HOT), self.cold_opt]
         if sys.platform != "darwin":
             k["cc"] = host_cc()  # build.ninja names it: another $CC is another translation (on the Mac, always clang)
+        k.update({v: os.environ[v] for v in ("RC_FORMS", "RC_LIKELY") if os.environ.get(v)})  # (docs/recompiler/README.md)
         return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
 
-    def lib_key(self, tkey):
-        return hashlib.sha256((tkey + compiler_hash()).encode()).hexdigest()
+    def lib_key(self, tkey, headers=None):
+        return hashlib.sha256((tkey + compiler_hash(headers)).encode()).hexdigest()
 
 
 class Builder:
@@ -394,8 +668,12 @@ class Builder:
     # are almost all of it)
     WEIGHTS = {"translate:game": 0.50, "compile:game": 0.36, "modules": 0.08, "app": 0.06}
     DISCOVERY, DISCOVERY_SECS = 0.8, 640.0  # the game's translation: share and time of finding its functions
+    # What a translator takes while it finds the functions, the game's and a DLL's, and each of its workers after that
+    TRANSLATOR_MEMORY, WORKER_MEMORY = (800 << 20, 250 << 20), 300 << 20
     ALIVE_SECS = 60.0
     compile_retry = None  # Ninja.run's retry (Linux's build has one: lp_build_linux.py)
+    cold_opt = None  # Unit's (Linux's: lp_build_linux.py)
+    crew = None  # the Crew that builds the images side by side (Linux's: lp_build_linux.py), or None: one after another
 
     def __init__(self, work, image, dlls, game, py, jobs=None, progress=None, say=None, run=subprocess.run,
                  translator=None):
@@ -408,41 +686,60 @@ class Builder:
         self.translator = translator or os.path.join(RECOMP, "build", "gen_image_pe.py")
         self.logs = os.path.join(work, "logs")
         self.base = 0.0
+        self.done = {}      # with a crew: part -> how much of it is done
+        self.translators = []   # those started
+        self.lock = threading.Lock()
 
     def frac(self, part, f):
         f = min(max(f, 0.0), 1.0)
-        self.progress(self.base + self.WEIGHTS[part] * f, "%s… %d%%" % (self.label, int(f * 100)))
+        if not self.crew:
+            return self.progress(self.base + self.WEIGHTS[part] * f, "%s… %d%%" % (self.label, int(f * 100)))
+        with self.lock:   # the parts go on beside each other; the label is the game's, which takes longest
+            self.done[part] = f
+            label = self.label if part == "modules" else "%s… %d%%" % (self.label, int(f * 100))
+            self.progress(sum(self.WEIGHTS[p] * v for p, v in self.done.items()), label)
+
+    def step(self, u, label):
+        """What the progress says from here on; of images built side by side, what the game's build does."""
+        if not self.crew or u.module is None:
+            self.label = label
 
     def units(self):
-        mods = os.path.join(self.work, "modules")
+        mods, lean = os.path.join(self.work, "modules"), leaves_out()
         out = []
-        for name, file, base in MODULES:
+        for name, file, base in modules():
             src = os.path.join(mods, "in", name + ".dll")
-            out.append(Unit(name, src, name, os.path.join(mods, name, "gen"), os.path.join(mods, name, "obj")))
+            out.append(Unit(name, src, name, os.path.join(mods, name, "gen"), os.path.join(mods, name, "obj"), lean=lean,
+                            cold_opt=self.cold_opt))
         wrappers = os.path.splitext(self.image)[0] + ".wrappers.tsv"
+        skip, drop = self.skip_lists()
         out.append(Unit("game", self.image, None, os.path.join(self.work, "game", "gen"),
                         os.path.join(self.work, "game", "obj"),
-                        wrappers if os.path.isfile(wrappers) else None, self.skip_list()))
+                        wrappers if os.path.isfile(wrappers) else None, skip, lean, drop if lean else (),
+                        self.cold_opt))
         return out
 
-    def skip_list(self):
+    def skip_lists(self):
         """The functions the built-in fixes replace (win-x86/shims/win32_overrides.c), which the translation leaves
         out or keeps as W_<addr>: tools/targets/names/overrides/win32.list with this game's addresses, written to
-        WORK/game/target/skip/win32.skip, as win-x86/build/translate.sh does."""
+        WORK/game/target/skip/win32.skip, as win-x86/build/translate.sh does; and beside it the lists a lean translation
+        leaves out: online_code.skip, and on Linux crypto_code.skip. (Crypto++'s calls are native there, and the program
+        links without the originals, W32_OWN in win32_native.h. On the Mac they still run.)"""
         sys.path.insert(0, os.path.join(ROOT, "tools", "targets"))
         import targets
         tgt = os.path.join(self.work, "game", "target")
         targets.gen(TARGET, tgt)
-        return os.path.join(tgt, "skip", "win32.skip")
+        drop = ["online_code"] + (["crypto_code"] if sys.platform == "linux" else [])
+        return os.path.join(tgt, "skip", "win32.skip"), [os.path.join(tgt, "skip", n + ".skip") for n in drop]
 
     def check_inputs(self):
         if not os.path.isfile(self.image):
             raise BuildError("no game image at %s (the code image step makes it)" % self.image)
-        for name, file, base in MODULES:
+        for name, file, base in modules():
             if file and not find_case(self.dlls, file):
                 raise BuildError("no %s in %s (lp_install.py redist)" % (file, self.dlls))
-        if not find_case(self.game, "bink2w32.dll"):
-            raise BuildError("no bink2w32.dll in the game folder %s" % self.game)
+            if not file and not find_case(self.game, "bink2w32.dll"):
+                raise BuildError("no bink2w32.dll in the game folder %s" % self.game)
 
     def stage_dlls(self):
         """WORK/modules/in/<name>.dll: the DLL images the translation reads and the game maps at run time."""
@@ -450,7 +747,7 @@ class Builder:
         from rebase_pe import rebase
         d = os.path.join(self.work, "modules", "in")
         os.makedirs(d, exist_ok=True)
-        for name, file, base in MODULES:
+        for name, file, base in modules():
             src = find_case(self.dlls, file) if file else find_case(self.game, "bink2w32.dll")
             with open(src, "rb") as f:
                 data = f.read()
@@ -469,15 +766,30 @@ class Builder:
 
     def translate(self, u, part):
         """gen_image_pe.py into u.gen, with its "  N/M functions" lines as progress."""
+        if not self.crew:
+            return self.translate_image(u, part, self.jobs)
+        # the game's before any other: it takes the longest, on one processor for most of it
+        game = u.module is None
+        with self.crew.place(self.TRANSLATOR_MEMORY[not game], Crew.FIRST if game else Crew.SOON):
+            self.translate_image(u, part, max(1, min(self.jobs if game else min(self.jobs, 2),
+                                                     self.crew.memory // self.WORKER_MEMORY - 2)))
+
+    def translate_image(self, u, part, jobs):
         os.makedirs(self.logs, exist_ok=True)
         cmd = [self.py, "-I", self.translator, u.src, u.gen,
-               "--jobs", str(self.jobs), "--obj-dir", u.obj] + TRANSLATE_OPTS
+               "--jobs", str(jobs), "--obj-dir", u.obj] + TRANSLATE_OPTS
         if u.module:
             cmd += ["--module", u.module]
         if u.wrappers:
             cmd += ["--wrappers", u.wrappers]
         if u.skip:
             cmd += ["--skip", u.skip]
+        for f in u.drop:
+            cmd += ["--skip", f]
+        if u.lean:
+            cmd += ["--no-gaps"]
+        if u.cold_opt:
+            cmd += ["--hot", HOT, "--cold-opt=" + u.cold_opt]
         if not u.module:
             cmd += ["--target", TARGET]
         logp = os.path.join(self.logs, "translate-%s.log" % u.name)
@@ -497,13 +809,20 @@ class Builder:
             ticker = threading.Thread(target=tick, daemon=True) if part else None
             if ticker:
                 ticker.start()
+            alone = contextlib.ExitStack()
+            if self.crew and not u.module:
+                cmd += ["--ask"]
             try:
-                with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                      errors="replace") as p:
+                with alone, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                             stdin=subprocess.PIPE if "--ask" in cmd else None, errors="replace") as p:
+                    self.translators.append(p)
                     for line in p.stdout:
                         log.write(line)
                         log.flush()
                         m = re.match(r"^\s+(\d+)/(\d+) functions", line)
+                        if m and p.stdin and not p.stdin.closed:   # now it goes on to every processor
+                            alone.enter_context(self.crew.alone(jobs * self.WORKER_MEMORY))
+                            p.stdin.close()
                         if m and part:
                             counting.set()
                             self.frac(part, self.DISCOVERY + (1 - self.DISCOVERY) * int(m.group(1)) /
@@ -512,6 +831,8 @@ class Builder:
                 stop.set()
                 if ticker:
                     ticker.join()
+        if self.crew and self.crew.stopped:
+            raise Stopped()
         if p.returncode:
             raise BuildError("translating %s failed (exit %d); the log is %s:\n%s"
                              % (u.name, p.returncode, logp, tail(logp)))
@@ -520,7 +841,77 @@ class Builder:
         os.makedirs(self.logs, exist_ok=True)
         with open(os.path.join(self.logs, "compile-%s.log" % u.name), "w") as log:
             Ninja(os.path.join(u.gen, "build.ninja")).run(
-                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log, self.compile_retry)
+                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log, self.compile_retry,
+                self.crew)
+
+    # What each kept library was made from (u.record), so that after a change only the files it reaches are compiled
+    # again: the translation's key, the headers, the compiler, and each file's text and command by their SHA-256.
+
+    def made(self, u, tkey):
+        """The record of the library that is there, or None: no record, another compiler, or not that library. A record
+        with the headers alone (lp_build_linux.py: kit_headers) is of a library made before there were records: its
+        key says whether this translation made it, with those headers and this compiler."""
+        try:
+            with open(u.record) as f:
+                rec = json.load(f)
+            if "lib" not in rec:
+                if read_key(u.lib + ".key") != u.lib_key(tkey, rec["headers"]):
+                    return None
+                rec = {"translation": tkey, "headers": rec["headers"], "parts": None}
+                self.note(u, rec)  # (the key goes before anything is made again)
+                return rec
+            if rec["compiler"] == compiler_version() and rec["lib"] == sha256_file(u.lib):
+                return rec
+        except (OSError, ValueError, KeyError):
+            pass
+        return None
+
+    @staticmethod
+    def note(u, rec):
+        with open(u.record + ".tmp", "w") as f:
+            json.dump(dict(rec, compiler=compiler_version(), lib=sha256_file(u.lib)), f)
+        os.replace(u.record + ".tmp", u.record)
+
+    @staticmethod
+    def parts(u):
+        """{object: [SHA-256 of its C file, of its command]} of a translation."""
+        n = Ninja(os.path.join(u.gen, "build.ninja"))
+        return {os.path.basename(e["out"]): [sha256_file(e["in"][0]),
+                                             hashlib.sha256(n.command(e)[0].encode()).hexdigest()]
+                for e in n.edges if e["rule"] == "cc"}
+
+    def reuse(self, u, made, changed):
+        """The objects compiling would make the same again, taken out of the library that is there: each whose C file is
+        the text it was made from, names nothing that CHANGED in the headers and includes nothing else of the
+        translation's (decls.h). Returns how many, and of how many."""
+        n = Ninja(os.path.join(u.gen, "build.ninja"))
+        edges = [e for e in n.edges if e["rule"] == "cc"]
+        was = made["parts"]
+        if was is None:     # (the same translation: the same files)
+            was = self.parts(u) if made["translation"] == read_key(os.path.join(u.gen, ".lp-key")) else {}
+        same, out = 0, []
+        for e in edges:
+            with open(e["in"][0], "rb") as f:
+                text = f.read()
+            cmd, dep = n.command(e)
+            now = [hashlib.sha256(x).hexdigest() for x in (text, cmd.encode())]
+            if was.get(os.path.basename(e["out"])) == now and not names_in(text) & changed and \
+                    {m.decode() for m in re.findall(rb'^#include "([^"]*)"', text, re.M)} <= set(INCLUDES):
+                same += 1
+                if n.dirty(e, cmd, dep):    # (else a build that was stopped has it)
+                    out.append((e, now[1], dep))
+        ar = shlex.split(os.environ.get("AR") or "ar") if sys.platform != "darwin" else ["ar"]
+        names = [os.path.basename(e["out"]) for e, _, _ in out]
+        if names and subprocess.run(ar + ["x", u.lib] + names, cwd=u.obj, capture_output=True).returncode:
+            return 0, len(edges)
+        headers = sorted(files_in(RUNTIME, (".h",)))
+        for e, cmd, dep in out:     # as Ninja leaves an object it compiled
+            t = max([time.time_ns()] + [os.stat(p).st_mtime_ns for p in e["in"] + e["implicit"] + headers])
+            os.utime(e["out"], ns=(t, t))
+            with open(dep, "w") as f:
+                f.write("%s: %s\n" % (e["out"], " ".join(e["in"] + headers)))
+            write_key(e["out"] + ".cmd", cmd)
+        return same, len(edges)
 
     @contextlib.contextmanager
     def alive(self, what):
@@ -548,6 +939,13 @@ class Builder:
         if read_key(u.lib + ".key") == lkey and os.path.isfile(u.lib):
             self.say("  %s: up to date" % what)
             return False
+        made = self.made(u, tkey)
+        changed = headers_changed(made["headers"], runtime_headers()) if made else None
+        if changed is not None and not changed and made["translation"] == tkey:
+            self.note(u, dict(made, headers=runtime_headers()))
+            write_key(u.lib + ".key", lkey)
+            self.say("  %s: up to date (nothing its compiler sees of the runtime's headers changed)" % what)
+            return False
         t0 = time.time()
         # A key is removed before what it vouches for is redone, so a run stopped halfway never leaves an
         # old key next to half-new files (a later run with the old inputs would take them as done).
@@ -555,16 +953,19 @@ class Builder:
         if read_key(os.path.join(u.gen, ".lp-key")) != tkey or not os.path.isfile(os.path.join(u.gen, "build.ninja")):
             remove(os.path.join(u.gen, ".lp-key"))
             self.say("  %s: translating%s" % (what, " (the long part)" if u.module is None else ""))
-            self.label = "Translating %s to C" % what
+            self.step(u, "Translating %s to C" % what)
             self.translate(u, part_t)
             write_key(os.path.join(u.gen, ".lp-key"), tkey)
         else:
             self.say("  %s: translated already" % what)
         if part_t:
             self.base += self.WEIGHTS[part_t]
-        self.say("  %s: compiling" % what)
-        self.label = "Compiling %s" % what
+        kept, files = self.reuse(u, made, changed) if changed is not None else (0, 0)
+        self.say("  %s: compiling%s" % (what, " %d of its %d files (the rest is as it was)" % (files - kept, files)
+                                        if kept else ""))
+        self.step(u, "Compiling %s" % what)
         self.compile(u, part_c)
+        self.note(u, {"translation": tkey, "headers": runtime_headers(), "parts": self.parts(u)})
         write_key(u.lib + ".key", lkey)
         self.say("  %s: done (%d min)" % (what, round((time.time() - t0) / 60)))
         return True
@@ -579,18 +980,18 @@ class Builder:
         os.makedirs(self.work, exist_ok=True)
         self.stage_dlls()
         units = self.units()
+        self.say("  the game's old online code, which nothing reaches: %s" % (
+            "left out (RS_BUILD_ONLINE=1 builds it in)" if units[-1].lean else "built in"))
+        if len(units) == 1:   # (no DLL to build, as on Linux: the game's parts have the DLLs' share of the progress)
+            rest = 1 - self.WEIGHTS["modules"]
+            self.WEIGHTS = {p: 0.0 if p == "modules" else w / rest for p, w in self.WEIGHTS.items()}
         t0 = time.time()
-        # the DLLs first: a minute or two, and a broken setup shows before the long part
         self.base = 0.0
-        mods = [u for u in units if u.module]
-        for k, u in enumerate(mods):
-            with self.alive(u.name):
-                self.unit(u)
-            self.label = "Translating the Microsoft libraries"
-            self.frac("modules", (k + 1) / len(mods))
-        self.base = self.WEIGHTS["modules"]
-        self.unit(units[-1], "translate:game", "compile:game", "the game")
-        self.base = 1.0 - self.WEIGHTS["app"]
+        if self.crew:
+            self.side_by_side(units)
+        else:
+            self.one_by_one(units)
+        self.crew, self.base = None, 1.0 - self.WEIGHTS["app"]
         self.label = "Building the app"
         self.frac("app", 0.0)
         self.say("  libRSOpenGL, the Win32 seam, the runtime, the link")
@@ -600,6 +1001,56 @@ class Builder:
         self.corpus()
         self.progress(1.0, "Built")
         return time.time() - t0
+
+    def one_by_one(self, units):
+        # the DLLs first: a minute or two, and a broken setup shows before the long part
+        mods = [u for u in units if u.module]
+        for k, u in enumerate(mods):
+            with self.alive(u.name):
+                self.unit(u)
+            self.label = "Translating the Microsoft libraries"
+            self.frac("modules", (k + 1) / len(mods))
+        self.base = self.WEIGHTS["modules"]
+        self.unit(units[-1], "translate:game", "compile:game", "the game")
+
+    def side_by_side(self, units):
+        """All images at once, at the crew's places: the DLLs are translated and compiled while the translator finds
+        the game's functions on one processor. The first failure stops the rest."""
+        self.label = "Translating the game to C"
+        mods, failed, finished = [u for u in units if u.module], [], []
+
+        def one(u):
+            try:
+                if u.module is None:
+                    self.unit(u, "translate:game", "compile:game", "the game")
+                else:
+                    self.unit(u)
+                    with self.lock:
+                        finished.append(u)
+                    self.frac("modules", len(finished) / len(mods))
+            except Stopped:
+                pass
+            except BaseException as e:
+                failed.append(e)
+                self.stop()
+        threads = [threading.Thread(target=one, args=(u,)) for u in units]
+        for t in threads:
+            t.start()
+        try:
+            for t in threads:
+                t.join()
+        except BaseException:   # (Ctrl-C)
+            self.stop()
+            raise
+        if failed:
+            raise failed[0]
+
+    def stop(self):
+        """No new command, and the translators ended; a compile at work ends by itself."""
+        self.crew.stop()
+        for p in self.translators:
+            if p.poll() is None:
+                p.terminate()
 
     def app(self):
         env = dict(os.environ, LP_BUILD=self.work, LP_OUT=os.path.join(self.work, "out"), LP_IMAGE=self.image,

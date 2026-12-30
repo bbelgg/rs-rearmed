@@ -7,9 +7,9 @@ links. Neither reaches into the other: this is all they share.
                                       [--bink FILE] [--progress-lines]
         the decrypted image IMAGE (the setup's image/Rocksmith2014_x64_decrypted) translated, compiled with the
         player's clang, else gcc, and linked with --host's mac-host.o by its mac-link.sh. --py: a Python with capstone
-        (the setup's). --bink: the game's own video library (the setup's image/libBink2Macx64.dylib), translated too;
-        without it, or with one that can't be, the program has no videos. Resumable; the translated game is kept by
-        its key, and so is the library. Makes WORK/out/rs-rearmed (the program) with the libraries it loads beside
+        (the setup's). --bink: the game's own video library (the setup's image/libBink2Macx64.dylib), translated too,
+        which the setup asks for with RS_BUILD_BINK=1 alone. Resumable; the translated game is kept by its key, and
+        so is the library. Makes WORK/out/rs-rearmed (the program) with the libraries it loads beside
         it, and keeps in WORK what a relink needs.
     python3 -I mac_build_linux.py relink WORK --host DIR --tools DIR [--progress-lines]
         WORK/out/rs-rearmed linked again from what the build kept, with --host's mac-host.o: an AppImage of another

@@ -6,12 +6,13 @@
 // runs at the system default (512 frames, 10.7 ms). The AudioUnitSetProperty import thunk
 // (thunks/gen_thunks.py) calls this first; it sets kAudioDevicePropertyBufferFrameSize (a per-process
 // setting: other apps keep theirs) to RS_AUDIO_FRAMES (default 256; 0 leaves the device alone). The size
-// is kept within the device's range and at most half the sink's ring (LatencyBuffer x 256 frames): the
+// is kept within the device's range and at most half the sink's ring (LatencyBuffer x 256 frames; the whole of a
+// smaller block's, whose renders come as the output asks: rs_audio_output_cap): the
 // HAL callback can take no more than the ring holds, and with no block to spare (a 256-frame ring and a
 // 256-frame buffer) the game lists no audio interface under Direct Connect. So LatencyBuffer=1 gets a
 // 128-frame buffer (the ring's count, audio_ring.c: at 1 the engine itself runs with 2). So does an
-// interface that also has inputs: the guitar input needs 128 there (rs_audio_set_device_buffer). The sink is
-// rebuilt on a device change, which calls this again.
+// interface that also has inputs: the guitar input needs 128 there (rs_audio_set_device_buffer), or a smaller block's
+// frames. The sink is rebuilt on a device change, which calls this again.
 //
 // Following the default output: the sink opens the default device once and the game never moves it, so a
 // change in Sound settings used to leave the sound where it was. Learn & Play follows the change, because
@@ -27,12 +28,19 @@
 // the scheduler treats a render as part of the device's I/O cycle. With a small ring there is little slack:
 // a block must be ready within one HAL period of the wake-up.
 // RS_AUDIO_RT=0 runs the thread as the original does.
+//
+// RS_AUDIO_ONE_CALLBACK=1 (off by default, on with a smaller block, RS_WWISE_BLOCK): each render is made as the HAL
+// callback asks for it, just before the sink's own function reads the ring (audio_ask.c, the same as on Linux). The
+// AUGraphSetNodeInputCallback import thunk hands the sink's callback to rs_audio_output_callback, which puts one of
+// ours before it. The callback then waits for this thread, in the same workgroup and as real-time as it.
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #include <dispatch/dispatch.h>
+#include <mach/mach_init.h>
 #include <mach/semaphore.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 
 #include "audio.h"
@@ -51,8 +59,10 @@ static _Atomic uint32_t g_out_gen;
 void rs_audio_output_device(uint32_t dev) {
   if (dev == kAudioObjectUnknown) return;
   uint32_t refills = rs_audio_ring_refills();
-  uint32_t ring = refills * AK_REFILL_FRAMES;
-  uint32_t applied = rs_audio_set_device_buffer(dev, ring / 2, "output device");
+  uint32_t ring = refills * AK_REFILL_FRAMES, cap = rs_audio_output_cap();
+  // (an interface has one size for both ways, and the guitar input's is a smaller block's)
+  if (cap > rs_audio_input_slot() && rs_audio_has_input(dev)) cap = rs_audio_input_slot();
+  uint32_t applied = rs_audio_set_device_buffer(dev, cap, "output device");
   atomic_store(&rs_audio_out_frames, applied);
   rs_audio_log("output device %u: LatencyBuffer %u = ring %u frames", dev, refills, ring);
   if (applied > ring)
@@ -142,6 +152,26 @@ void rs_audio_output_restart(int reset) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// The render, when it is asked for
+// ------------------------------------------------------------------------------------------------
+static OSStatus ask_first(void *game, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *time, UInt32 bus,
+                          UInt32 frames, AudioBufferList *data) {
+  const AURenderCallbackStruct *sink = game;
+  rs_audio_ask_render(frames);
+  return sink->inputProc(sink->inputProcRefCon, flags, time, bus, frames, data);
+}
+
+void rs_audio_output_callback(void *callback) {
+  AURenderCallbackStruct *cb = callback;
+  if (!cb->inputProc || !rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", AK_REFILL_FRAMES < 256)) return;
+  AURenderCallbackStruct *sink = malloc(sizeof *sink);  // (kept: the graph may be in it as the game makes a new one)
+  if (!sink) return;
+  *sink = *cb;
+  cb->inputProc = ask_first;
+  cb->inputProcRefCon = sink;
+}
+
+// ------------------------------------------------------------------------------------------------
 // LEngine thread
 // ------------------------------------------------------------------------------------------------
 // Time-constraint policy: one block period (256 frames, or the device buffer if larger: a callback then
@@ -152,27 +182,45 @@ static void make_realtime(void) {
   rs_audio_make_realtime(frames, SAMPLE_RATE, "Wwise thread");
 }
 
+// The thread's scheduling follows the output device: the period and the budget its buffer, the workgroup its own
+typedef struct { int rt; rs_audio_workgroup wg; uint32_t gen; } engine;
+static void follow_device(void *of) {
+  engine *e = of;
+  if (!e->rt) return;
+  uint32_t g = atomic_load_explicit(&g_out_gen, memory_order_acquire);
+  if (g == e->gen) return;
+  e->gen = g;
+  make_realtime();
+  rs_audio_wg_join(&e->wg, atomic_load(&g_out_dev), "Wwise thread");
+}
+
+// The game's semaphore, waited for NS at most: 1 when it was signalled
+static int signalled(uint32_t port, int64_t ns) {
+  mach_timespec_t t = {(unsigned)(ns / 1000000000), (clock_res_t)(ns % 1000000000)};
+  kern_return_t r = semaphore_timedwait(port, t);
+  if (r != KERN_SUCCESS && r != KERN_OPERATION_TIMED_OUT && ns) {  // (no semaphore: no wait either)
+    const struct timespec nap = {0, (long)(ns % 1000000000)};
+    nanosleep(&nap, NULL);
+  }
+  return r == KERN_SUCCESS;
+}
+
 void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   OV_ARGS_OF(ak_lengine_thread, a, c);
   uint8_t *self = OV_PTR(a, uint8_t);  // +0 mach semaphore, +4 stop flag
   RC_ST(uint64_t, RC_GA(ak_lengine_thread_id), (uint64_t)(uintptr_t)pthread_self());
   RC_ST(uint32_t, RC_GA(ak_lengine_start_time), (uint32_t)time(NULL));
-  int rt = rs_audio_env_on("RS_AUDIO_RT", 1);
-  if (rt) make_realtime();
-  rs_audio_workgroup wg = {0};
-  uint32_t gen = 0;
-  do {
-    if (rt) {
-      uint32_t g = atomic_load_explicit(&g_out_gen, memory_order_acquire);
-      if (g != gen) {
-        gen = g;
-        make_realtime();  // the period and budget follow the new device's buffer
-        rs_audio_wg_join(&wg, atomic_load(&g_out_dev), "Wwise thread");
-      }
-    }
-    OV_GUEST(ak_render_loop, RC_LD(uint64_t, RC_GA(ak_render_engine)));
-    semaphore_wait(RC_LD(uint32_t, self));
-  } while (!RC_LD(uint8_t, self + RC_OFF(ak_lengine_stop)));
-  rs_audio_wg_leave(&wg);
+  engine e = {.rt = rs_audio_env_on("RS_AUDIO_RT", 1)};
+  if (e.rt) make_realtime();
+  if (rs_audio_renders_when_asked(0, "")) {
+    rs_audio_render_asked(self + RC_OFF(ak_lengine_stop), RC_LD(uint32_t, self), signalled, follow_device, &e);
+  } else {
+    do {
+      follow_device(&e);
+      rs_audio_render("on the engine's thread", atomic_load(&rs_audio_out_frames));
+      semaphore_wait(RC_LD(uint32_t, self));
+    } while (!RC_LD(uint8_t, self + RC_OFF(ak_lengine_stop)));
+  }
+  rs_audio_wg_leave(&e.wg);
   ov_ret_u32(c, 0);
 }

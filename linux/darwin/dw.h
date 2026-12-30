@@ -94,6 +94,9 @@ typedef struct {
   // 1 when an input's capture has ended on its own (its device gone, or failed), and capture_stop is then still owed
   // (NULL: never told). Called under the layer's lock, a few times a second: an answer at hand, no wait.
   int (*capture_ended)(void *handle);
+  // The frames between a call for the game's sound and its playing, as far as they go with the size of the game's
+  // buffer, were that FRAMES: as the output runs now (NULL: none does)
+  uint32_t (*buffer_delay)(uint32_t frames);
 } dw_audio_backend;
 void dw_audio_set_backend(const dw_audio_backend *backend);
 // The game's side of the output, where there is one (linux/src/audio_glue.c; none in a test of the layer alone):
@@ -101,6 +104,7 @@ void dw_audio_set_backend(const dw_audio_backend *backend);
 // The calling thread real-time through the backend (dw_audio_backend.realtime): 0 when it is.
 int dw_audio_thread_realtime(void);
 int dw_audio_render_when_asked(void);  // the chosen backend's render_when_asked
+uint32_t dw_audio_buffer_delay(uint32_t frames);  // its buffer_delay, 0 without
 // 1 when the inputs are handed to their procedures on the output's thread, as the output asks (the backend's
 // hand_input, unless RS_AUDIO_INPUT_HAND_OVER=0): then nothing comes of an input while the output does not run
 int dw_audio_hands_input(void);

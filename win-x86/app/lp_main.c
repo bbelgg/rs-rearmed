@@ -2,27 +2,34 @@
 // their imports, start the DLLs, and run the game's entry point.
 //
 // The images (gen_image_pe.py trees linked into this binary):
-//   msvcr100        also answers the msvcrt.dll imports of d3dx9_42 and D3DCompiler_42
-//   msvcp100
-//   d3dx9_42
-//   d3dcompiler_42  rebased to 0x11000000; deferred: d3dx loads it with LoadLibraryA
-//   bink2w32        rebased to 0x12000000; the game imports it (else the stubs in win32_misc.c)
+//   msvcr100        the C runtime; also answers the msvcrt.dll imports of d3dx9_42 and D3DCompiler_42
+//   msvcp100        and the C++ one: on Linux these are ours (win-x86/shims/win32_crtown.c) and no images at all, or
+//                   Wine's two, whose files are in the program (win-x86/crt/wine/lp_crt.c); Microsoft's, from LP_DLL_DIR,
+//                   on Apple's systems and in a build set up with LP_MSCRT=1
+//   d3dx9_42        in a build that has it (the Mac's; Linux's set up with LP_BUILD_D3DX=1), and not mapped where the
+//                   seam's native one serves instead (native_d3dx below)
+//   d3dcompiler_42  with it; rebased to 0x11000000; deferred: d3dx loads it with LoadLibraryA
+//   bink2w32        rebased to 0x12000000; in a build that has it (the Mac's; Linux's set up with LP_BUILD_BINK=1), and
+//                   not mapped where the videos are native (native_bink below)
 //   the game        no --module: the plain rc32_mod
 // Everything else the images import is the host's (win-x86/shims: w32_import by name).
 //
 // env (defaults beside the executable; in an app bundle, see "installed app" below):
 //   LP_IMAGE     the game image (lp_image.py)            default <exe dir>/lp_game.exe
-//   LP_DLL_DIR   the DLL images, msvcr100.dll, ...        default <exe dir>/dlls
+//   LP_DLL_DIR   the DLL images that aren't in the program default <exe dir>/dlls
 //   LP_GAME_DIR  the Windows game folder ("C:\Rocksmith2014" to the game; read-only: its writes
 //                go to LP_USER_DIR/game)                  default <exe dir>/game
 //   LP_USER_DIR  every other Windows path                 default <exe dir>/userdata
 //   LP_HOME      the installed app's folder (below)
 //   LP_ARGS      appended to the game's command line
 //   RS_REARMED   0: the game's own title logo (see title_logo)
+//   LP_NATIVE_D3DX 0 or 1: D3DX by the translated DLLs or by the seam, in a build that has both (native_d3dx below)
 //   LP_LOG       1: first call of each import, 2: every import call
 //   LP_LOG_FILES 1: every file the game opens
 //   LP_LOG_TO    append the log (stderr) to this file (an app started with `open` has no terminal)
 //   LP_FRAME_LOG frames longer than this many ms are logged with what happened in them
+//   LP_OWN_CRT   0 or 1: the C runtime by the translated pair or by ours, in a program that has both (own_crt below)
+//   LP_NATIVE_BINK 0: the videos by the translated bink2w32.dll, in a build that has it, not by libRSBink
 //   LP_QOS       0: the default QoS for the game's threads (not user-interactive / -initiated)
 //   RS_LOAD_MODS 0: no mods
 //   RS_MODS_PATH the mods: a folder or one library     default LP_HOME/mods (an installed app)
@@ -94,10 +101,14 @@
 #include "../../tools/ws7/recomp/app/rc_mods_tell.h"
 #endif
 #include "rsp_layer.h"
+#include "win32_crtown.h"
+#include "win32_native.h"
 #include "win32_shims.h"
+#include "win32_trail.h"
 #ifdef __linux__
 #include "lp_audio.h"
 #include "lp_host.h"
+#include "note_timing.h"
 #define TARGET_OS_IPHONE 0
 #endif
 
@@ -105,12 +116,17 @@
 // address; for this process that is the 32-bit table.
 rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 
-extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod, d3dx9_42_rc32_mod;
-// optional: without it LoadLibrary("d3dcompiler_42.dll") fails and D3DX cannot compile HLSL
+// (a program without them runs on our own C runtime)
+extern rc32_module msvcr100_rc32_mod __attribute__((weak)), msvcp100_rc32_mod __attribute__((weak));
+// The file of a DLL that the program has in it, and what the log calls the pair: win-x86/crt/wine/lp_crt.c's, linked in
+// with Wine's C runtime, to compare with. These answer in a program without it, whose translated pair is Microsoft's
+__attribute__((weak)) const unsigned char *lp_crt_file(const char *dll, size_t *n) { return 0; }
+__attribute__((weak)) const char *lp_crt_name(void) { return "Microsoft's, translated"; }
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
+// optional: without them the game's D3DX and Bink imports go to the seam's native ones (win32_d3dx.c, win32_bink.c)
+extern rc32_module d3dx9_42_rc32_mod __attribute__((weak)), d3dcompiler_42_rc32_mod __attribute__((weak));
 void rs_feed_start(const char *home);  // overrides/mods/feed.c
 void rs_mods_rest(void);  // overrides/mods/mods_shared.c
-extern rc32_module d3dcompiler_42_rc32_mod __attribute__((weak));
-// optional: without it the game's Bink imports go to the seam's stubs (no videos)
 extern rc32_module bink2w32_rc32_mod __attribute__((weak));
 
 static char exe_dir[PATH_MAX];
@@ -547,6 +563,7 @@ static int installed_defaults(void) {
 static void on_fault(int sig, siginfo_t *si, void *uc) {
 #ifdef __linux__
   lp_host_fault(sig, si, uc, rc_mem);  // (the pc, the word at the stack pointer, the frame-pointer chain: addr2line)
+  w32_input_script_end();
   signal(sig, SIG_DFL);
 #else
   uint8_t *a = si->si_addr;
@@ -580,9 +597,71 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
     write(2, "\n", 1);
     rc_mods_in_stack(pcs, npcs);
   }
+  w32_input_script_end();
   signal(sig, SIG_DFL);
 #endif
 }
+
+// LP_NATIVE_...=0 asks for a translated DLL in the place of the seam's own code: 1 when it does and the program has the DLL
+static int translated_asked(const char *native, const rc32_module *dll, const char *file, const char *build) {
+  const char *e = getenv(native);
+  if (!e || *e != '0') return 0;
+  if (!dll) fprintf(stderr, "lp: %s=0: there is no translated %s in this program (a setup with %s=1 puts it in)\n", native, file, build);
+  return dll != 0;
+}
+
+// D3DX: the seam's native one (win-x86/shims/win32_d3dx.c), or Microsoft's translated where the build has it.
+// LP_NATIVE_D3DX=1 or 0 picks in such a build. Without it, Linux takes the native one; Apple's systems keep the
+// translated one until the native one has been run there (docs/windows/details/PLAN.md).
+static int native_d3dx(void) {
+  const rc32_module *dll = &d3dx9_42_rc32_mod;
+  const char *e = getenv("LP_NATIVE_D3DX");
+  if (translated_asked("LP_NATIVE_D3DX", dll, "d3dx9_42.dll", "LP_BUILD_D3DX")) return 0;
+  if (!dll || (e && *e)) return 1;
+#ifdef __linux__
+  return 1;
+#else
+  return 0;
+#endif
+}
+
+// The C runtime: ours (win-x86/shims/win32_crtown.c) where no translated pair is linked in. With one, that is what runs,
+// unless LP_OWN_CRT=1; and always under a translated D3DX, which takes names that the game doesn't and ours hasn't.
+static int own_crt(int d3dx) {
+  const rc32_module *dll = &msvcr100_rc32_mod;
+  const char *e = getenv("LP_OWN_CRT");
+  int asked = e && *e ? *e != '0' : -1;
+  if (!dll && !asked) fprintf(stderr, "lp: LP_OWN_CRT=0: this program has no other C runtime\n");
+  if (dll && asked == 1 && !d3dx) fprintf(stderr, "lp: LP_OWN_CRT=1: not under the translated D3DX\n");
+  return !dll || (asked == 1 && d3dx);
+}
+
+// The videos: the seam's player over libRSBink (win-x86/shims/win32_bink.c), where that library is beside the program, as
+// on Linux; else the game's bink2w32.dll, translated, where the build has it, as on Apple's systems. LP_NATIVE_BINK=0
+// takes the DLL where there are both.
+static int native_bink(void) {
+  const rc32_module *dll = &bink2w32_rc32_mod;
+  int native = !translated_asked("LP_NATIVE_BINK", dll, "bink2w32.dll", "LP_BUILD_BINK") && w32_bink_native();
+  fprintf(stderr, "lp: videos: %s\n", native ? "native" : dll ? "bink2w32.dll, translated" : "none: no libRSBink and no bink2w32.dll");
+  return native || !dll;
+}
+
+#ifdef __linux__
+// The open libraries inside the game whose work the seam does natively (win32_native.h: each with its switch), in one line,
+// as the Mac game's program on Linux says which of that game's functions it replaces. (On Apple's systems the game's own
+// run without a switch.)
+static void log_libraries(void) {
+  static w32_native *const part[] = {&w32_native_inflate, &w32_native_crypto, &w32_native_png, &w32_native_jpeg,
+                                     &w32_native_vorbis, &w32_native_kissfft};
+  char native[256] = "", own[256] = "";
+  for (size_t k = 0; k < sizeof part / sizeof *part; k++) {
+    char *to = w32_native_mode(part[k], part[k]->original != NULL) == W32_NATIVE ? native : own;
+    size_t n = strlen(to);
+    snprintf(to + n, sizeof native - n, "%s%s", n ? ", " : "", part[k]->what);
+  }
+  fprintf(stderr, "lp: the game's libraries: native: %s%s%s\n", *native ? native : "none", *own ? "; its own: " : "", own);
+}
+#endif
 
 typedef struct { uint32_t entry; int rc; } run_arg;
 static void *run_game(void *p) {
@@ -593,6 +672,7 @@ static void *run_game(void *p) {
   pthread_setname_np("w32 game");  // for sample, Instruments and LP_THREAD_CPU
 #endif
   rc_ctx *c = rc32_thread_ctx();
+  w32_trail_start();  // what this thread comes to in the scene is fetched ahead, once it has been through a frame
   fprintf(stderr, "lp: starting the DLLs (DllMain PROCESS_ATTACH)\n");
   if (rc32_images_init(c)) {
     fprintf(stderr, "lp: a DLL failed to start\n");
@@ -609,6 +689,9 @@ static void *run_game(void *p) {
 void lp_window_loop(void);  // lp_window.m
 void lp_mods_init(void);     // win32_overrides.c
 void lp_display_init(void);  // win32_overrides.c
+void w32_loops_init(void);   // win32_loops.c
+void w32_block_init(void);   // win32_block.c
+void w32_archives_init(void);  // win32_archive.c
 
 #ifndef __linux__  // (Linux: lp_host_warm_shaders)
 int rs_gfx_warm_only(double max_seconds, double interval, FILE *out);  // libRSOpenGL
@@ -679,8 +762,14 @@ int main(int argc, char **argv) {
   if (installed) lp_steam_env_log(stderr);
   title_logo(getenv("LP_GAME_DIR"));
   if (installed) players_overlay(getenv("LP_GAME_DIR"));
+#ifdef __linux__
+  rs_notes_sound_early = lp_audio_notes_early;  // (overrides/mods/note_timing.h)
+#endif
   lp_mods_init();
   lp_display_init();  // a saved Exclusive Fullscreen resolution that isn't a display mode here
+  w32_loops_init();   // the game's long loops with nothing to do in them
+  w32_block_init();   // the sound engine's block (RS_WWISE_BLOCK), whose edits come before the mods
+  w32_archives_init();  // of the mounted archives, those that have a file are asked for it
 #ifdef __linux__
   // the sound (linux/lp/lp_audio.c): its system chosen with the guard's filter in force and before the image, as
   // the Mac game's program on Linux does it
@@ -696,6 +785,7 @@ int main(int argc, char **argv) {
 
   if (rc32_mem_init()) return 1;
   w32_init();
+  rc32_end_run = w32_host_exit;  // code the build left out, reached after all (rc32.h): the run ends as at an exit
 
   static const struct { rc32_module *m; const char *file; int defer; } dll[] = {
       {&msvcr100_rc32_mod, "msvcr100.dll", 0},
@@ -704,14 +794,23 @@ int main(int argc, char **argv) {
       {&d3dcompiler_42_rc32_mod, "d3dcompiler_42.dll", 1},
       {&bink2w32_rc32_mod, "bink2w32.dll", 0},
   };
-  for (size_t k = 0; k < sizeof dll / sizeof dll[0]; k++) {
+  int d3dx = native_d3dx(), bink = native_bink(), ours = own_crt(d3dx);
+  const rc32_module *msvcr100 = ours ? &w32_own_msvcr100 : &msvcr100_rc32_mod;
+  fprintf(stderr, "lp: C runtime: %s\n", ours ? "our own" : lp_crt_name());
+  fprintf(stderr, "lp: D3DX: %s\n", d3dx ? "native" : "Microsoft's, translated");
+  if (ours && !w32_crtown_add(0)) return 1;
+  for (size_t k = ours ? 2 : 0; k < sizeof dll / sizeof dll[0]; k++) {
+    if (d3dx && !strncmp(dll[k].file, "d3d", 3)) continue;
+    if (bink && !strcmp(dll[k].file, "bink2w32.dll")) continue;
     if (!dll[k].m) {
       fprintf(stderr, "lp: %s not built in: LoadLibrary of it fails\n", dll[k].file);
       continue;
     }
     char p[PATH_MAX];
-    snprintf(p, sizeof p, "%s/%s", dlls, dll[k].file);
-    rc32_image *im = rc32_image_add(dll[k].m, p);
+    size_t n;
+    const unsigned char *own = lp_crt_file(dll[k].file, &n);
+    snprintf(p, sizeof p, "%s/%s", own ? "the program's own" : dlls, dll[k].file);
+    rc32_image *im = own ? rc32_image_add_data(dll[k].m, p, own, n) : rc32_image_add(dll[k].m, p);
     if (!im) {
       fprintf(stderr, "lp: cannot map %s\n", p);
       return 1;
@@ -727,7 +826,16 @@ int main(int argc, char **argv) {
   // native libm for msvcr100's _CIpow & co. (docs/windows/DESIGN.md "Libraries"), before the binding
   fprintf(stderr, "lp: %d native msvcr100 math overrides\n", w32_crtmath_register());
   fprintf(stderr, "lp: %d native msvcr100 memory overrides\n", w32_crtmem_register());
-  fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
+  fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(msvcr100));
+  fprintf(stderr, "lp: %d native msvcr100 string, number and calendar overrides\n", w32_crt_register(msvcr100));
+  fprintf(stderr, "lp: %d native msvcr100 heap overrides\n", w32_crtheap_register());
+  fprintf(stderr, "lp: %d native msvcr100 exception overrides\n", w32_crteh_register());
+  fprintf(stderr, "lp: %d native msvcr100 start-up overrides\n", w32_crtstart_register(msvcr100));
+  fprintf(stderr, "lp: %d native msvcp100 overrides\n", w32_crtstream_register());
+  fprintf(stderr, "lp: %d native msvcr100 file overrides\n", w32_crtfile_register(msvcr100));
+#ifdef __linux__
+  log_libraries();
+#endif
   if (rc32_images_bind()) {
     fprintf(stderr, "lp: cannot bind the imports\n");
     return 1;

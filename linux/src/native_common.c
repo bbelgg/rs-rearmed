@@ -20,3 +20,12 @@ int rsp_renderer_env_given(void) { return 1; }
 __attribute__((weak)) int rsl_live_switch(const char *name, const char *value);
 
 int rsp_live_switch(const char *name, const char *value) { return rsl_live_switch ? rsl_live_switch(name, value) : 0; }
+
+// The default of a switch that depends on the graphics, for the same menu: libRSOpenGL's (rs_gfx_switch_default), 0 for
+// none and in a test of this file.
+__attribute__((weak)) void *rsl_shim_function(const char *library, const char *name);
+
+int rsp_switch_default(const char *name) {
+  int (*ask)(const char *) = rsl_shim_function ? (int (*)(const char *))rsl_shim_function("OpenGL", "rs_gfx_switch_default") : NULL;
+  return ask ? ask(name) : 0;
+}

@@ -58,7 +58,8 @@ menu_edit_build wrap
 menu_edit_input wrap
 # The game's JSON (win32_json.c), read in place: a member by name (an object's two slots for it), a printf into a game
 # string, a lesson's song by its key, a tuning's name, the profile as the text its save writes, the interned keys, a
-# text by name, a text among an array's, and a player's record of a song.
+# text by name, a text among an array's, and a player's record of a song. And a new member brought to its place in an
+# object, which reading the profile after the sign-in spent a second on.
 # Most of the pause when a menu opens or the profile is saved was in these. The original for what the native one
 # doesn't know, and for LP_NATIVE_JSON=0.
 json_object_find wrap
@@ -72,16 +73,273 @@ json_key_of wrap
 json_key_free wrap
 json_get_text wrap
 json_list_has wrap
+json_members_turn wrap
 song_stats_of wrap
 # The game's allocator (win32_efd.c), its blocks of up to 512 bytes, on the game's own lists and under its own locks, and
-# its small string made and assigned: hundreds of thousands of them a menu. The original for the rest, and for
-# LP_NATIVE_ALLOC=0.
+# its small string made, assigned, added to and ended: hundreds of thousands of them a menu. The original for the rest,
+# and for LP_NATIVE_ALLOC=0.
 efd_heap_alloc wrap
 efd_heap_free wrap
 efd_malloc wrap
 efd_alloc wrap
 string_assign wrap
 string_make wrap
+efd_str_destroy wrap
+string_append wrap
+# The walks through the scene (win32_scene.c), every frame over every object of it: where each stands, the sphere that
+# holds it, and what of it a picture shows. Native, with the memory the walk comes to next fetched ahead. The original
+# for LP_NATIVE_SCENE=0, and on the Mac and iOS.
+node_update wrap
+object_animate wrap
+object_place wrap
+transform_times wrap
+matrix3_times wrap
+sphere_moved wrap
+sphere_with wrap
+scene_gather wrap
+mesh_modifiers_end wrap
+mesh_modifiers_begin wrap
+# The note detection's spectra (win32_spectrum.c), by PFFFT, and the window before them. The original for
+# LP_NATIVE_SPECTRUM=0, and on the Mac and iOS.
+dsp_spectrum wrap
+dsp_end_spectrum wrap
+dsp_analysis_window wrap
+# A file looked up in a mounted archive (win32_archive.c): each is asked for the same path, whose MD5 is taken once. The
+# original for LP_NATIVE_ARCHIVES=0, and on the Mac and iOS.
+archive_find wrap
+# Two of the sound engine's effects (win32_effects.c), sample by sample on the x87. The original for LP_NATIVE_EFFECTS=0,
+# and on the Mac and iOS.
+sound_filter wrap
+sound_expander wrap
+# The same string's characters counted (win32_text.c), which the hash of a name asks for at every character: most of
+# what mounting a song's archive took. Native on Linux; the original for LP_NATIVE_TEXT=0, and on the Mac and iOS.
+efd_str_length wrap
+efd_str_char_at wrap
 # The profile save's compression (win32_zlib.c): the game's own zlib at level 9, translated, was two fifths of its pause.
 # The original for LP_NATIVE_ZLIB=0.
 compress2 wrap
+# And the inflate side of that zlib, every way into it: the archives' blocks, the songs' files, the profile (uncompress),
+# the menus' films and pictures (Scaleform and libpng: the rest). The original for LP_NATIVE_ZLIB=0, and on the Mac and
+# iOS without the switch.
+uncompress wrap
+inflateInit_ wrap
+inflate wrap
+inflateReset wrap
+inflateEnd wrap
+crc32 wrap
+# The game's encryption (win32_crypto.c), by the Mac app's source (shims/game/src/crypto_*.c): the three calls the game
+# makes of Crypto++ (a song's file, an archive's table, a signature), which are all that reaches that library, and the
+# Rijndael reference code of the profile. The original for LP_NATIVE_CRYPTO=0, and on the Mac and iOS.
+rsg_cryptopp_aes_ctr_decrypt wrap
+rsg_cryptopp_aes_cfb_decrypt wrap
+rsg_cryptopp_dsa_sha1_verify wrap
+rsg_rijndael_key_setup_enc wrap
+rsg_rijndael_key_setup_dec wrap
+rsg_rijndael_encrypt wrap
+rsg_rijndael_decrypt wrap
+# The game's libpng and libjpeg (win32_png.c, win32_jpeg.c), every function of them its other code calls, by the
+# libraries the Mac game's Linux program has too. The original for LP_NATIVE_PNG=0, LP_NATIVE_JPEG=0, and on the Mac
+# and iOS.
+png_set_sig_bytes wrap
+png_get_io_ptr wrap
+png_sig_cmp wrap
+png_create_info_struct wrap
+png_get_valid wrap
+png_get_rowbytes wrap
+png_get_gAMA wrap
+png_get_IHDR wrap
+png_create_read_struct wrap
+png_destroy_read_struct wrap
+png_read_end wrap
+png_read_row wrap
+png_read_image wrap
+png_read_update_info wrap
+png_read_info wrap
+png_set_read_fn wrap
+png_set_strip_16 wrap
+png_set_palette_to_rgb wrap
+png_set_expand_gray_1_2_4_to_8 wrap
+png_set_tRNS_to_alpha wrap
+png_set_gray_to_rgb wrap
+png_set_gamma wrap
+png_error wrap
+png_set_longjmp_fn wrap
+png_get_error_ptr wrap
+png_longjmp wrap
+png_create_write_struct wrap
+png_set_write_fn wrap
+png_set_IHDR wrap
+png_write_info wrap
+png_write_image wrap
+png_write_end wrap
+jpeg_CreateDecompress wrap
+jpeg_finish_decompress wrap
+jpeg_read_header wrap
+jpeg_abort_decompress wrap
+jpeg_destroy_decompress wrap
+jpeg_start_decompress wrap
+jpeg_read_scanlines wrap
+jpeg_read_coefficients wrap
+jpeg_resync_to_restart wrap
+jpeg_std_error wrap
+# Wwise's Vorbis decoder (win32_vorbis.c), by the one the Mac game has on Linux too (vorbis.list there): a sound's setup
+# packet, its end, and packets decoded. Translated it takes 2.8 times as long. The original for LP_NATIVE_VORBIS=0, and on
+# the Mac and iOS.
+vorbis_setup wrap
+vorbis_release wrap
+vorbis_decode wrap
+# Wwise's Kiss FFT (win32_kissfft.c), its convolution reverb's and its phase vocoder's, by the release the Mac game has on
+# Linux too (kissfft.list there). The original for LP_NATIVE_KISSFFT=0, and on the Mac and iOS.
+ak_fftr_alloc wrap
+ak_fftr wrap
+ak_fftri wrap
+# The drawing of a mesh (win32_draw.c): what the engine's Direct3D renderer does for each, with the D3D9 layer's own
+# objects. The original for LP_NATIVE_DRAW=0 and for what the native one doesn't know.
+mesh_streams_set wrap
+properties_set wrap
+state_group_set wrap
+pass_textures_set wrap
+pass_programs_set wrap
+constants_set wrap
+constants_send wrap
+batch_draw wrap
+# The sound engine's peak limiter, its swept delay, its equaliser's filter and its level shaper (win32_sound.c), sample
+# by sample. The original for LP_NATIVE_SOUND=0, and on the Mac and iOS.
+sound_limiter wrap
+sound_limiter_each wrap
+sound_delay_swept wrap
+parametric_eq_biquad wrap
+sound_shaper wrap
+biquad_cascade wrap
+# --- The sound engine's reverbs (win32_reverb.c), by the C beside them. The originals for LP_NATIVE_REVERB=0, and on
+# the Mac and iOS: begin
+roomverb_fdn wrap
+roomverb_early_reflections wrap
+roomverb_allpass wrap
+delay_swap wrap
+delay_network_wide wrap
+biquad_block wrap
+biquad_scalar wrap
+dc_filter wrap
+dc_filter_gain wrap
+mix_ramp wrap
+fft_complex_mac wrap
+# --- The sound engine's reverbs: end
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): begin
+# What the note detection makes of a block's sound and spectra (win32_detect.c), on the x87. The original for
+# LP_NATIVE_DETECT=0, and on the Mac and iOS.
+detection_angle wrap
+detection_between wrap
+detection_strength wrap
+detection_block wrap
+sound_ring_read wrap
+sound_ring_write wrap
+detection_peak wrap
+detection_marked wrap
+detection_notes_left wrap
+# The engine's shared strings, looked up (in the same file, under the same switch).
+shared_text_find wrap
+# --- The note detection's sums, natively (win-x86/shims/win32_detect.c and overrides/src/detect_glue.c): end
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): begin
+# What the game thread does around the note highway (win32_highway.c). The original for LP_NATIVE_HIGHWAY=0, and on the
+# Mac and iOS.
+mesh_stream_find wrap
+highway_gather wrap
+highway_sort wrap
+timed_run wrap
+two_refs_set wrap
+keyed_ref wrap
+line_drawn wrap
+named_next wrap
+named_let_go wrap
+beam_step wrap
+highway_sphere_out wrap
+# --- The note highway, natively (win-x86/shims/win32_highway.c and overrides/src/highway_glue.c): end
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): begin
+# What looks up and sets the entities' properties, and other searches in the game's sorted trees (win32_things.c). The
+# original for LP_NATIVE_THINGS=0, for what the native one doesn't do, and on the Mac and iOS.
+entity_property_find wrap
+entity_property_of_type wrap
+entity_property_value wrap
+entity_property_current wrap
+entity_property_put wrap
+entity_property_set wrap
+entity_property_set_two wrap
+entity_property_get wrap
+numbered_place wrap
+by_object_place wrap
+named_find wrap
+scene_things_find wrap
+scene_thing_held wrap
+numbered_kept wrap
+events_hand_out wrap
+box_with_point wrap
+# --- The searches for the scene's things, natively (win-x86/shims/win32_things.c and overrides/src/things_glue.c): end
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): begin
+# (win32_scene2.c; the original for LP_NATIVE_SCENE=0, and on the Mac and iOS)
+node_gathered wrap
+node_draw wrap
+node_draw_sorted wrap
+mesh_modifiers_ready wrap
+scene_entries_visit wrap
+object_property wrap
+object_named_as wrap
+state_copy wrap
+state_end wrap
+object_state wrap
+node_find wrap
+object_find wrap
+frustum_planes wrap
+bone_matrix wrap
+skin_bones_set wrap
+shapes_mix wrap
+mesh_draw_now wrap
+scene_entry_new wrap
+scene_node_new wrap
+# --- The rest of the engine's scene, natively (win-x86/shims/win32_scene2.c and overrides/src/nodes_glue.c): end
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): begin
+# What win32_render.c does of the engine's Direct3D renderer. The original for LP_NATIVE_DRAW=0 and for what it
+# doesn't know.
+mesh_textures_find wrap
+mesh_textures_find_plain wrap
+mesh_drawn wrap
+mesh_place_set wrap
+renderer_place_set wrap
+vertex_constant_set wrap
+pixel_constant_set wrap
+# --- The renderer's further parts, natively (win-x86/shims/win32_render.c and overrides/src/passes_glue.c): end
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): begin
+# The particles' sums (win32_glue.c), on the x87. The original for LP_NATIVE_GLUE=0, and on the Mac and iOS.
+sprite_corners wrap
+particles_step wrap
+emitter_step wrap
+sprites_job wrap
+emitters_step wrap
+bytes_compared wrap
+steps_taken wrap
+particles_drawn wrap
+sprites_step wrap
+sprites_moved_step wrap
+effect_tracks wrap
+# --- The particles, natively (win-x86/shims/win32_glue.c and overrides/src/particles_glue.c): end
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): begin
+# RS_AUDIO_ONE_CALLBACK=1 on Linux: each piece mixed as the output asks for it, with the guitar's newest sound. The
+# originals run in each of the four, and alone without the switch and on the Mac and iOS.
+ak_sink_callback wrap
+ak_sink_needed wrap
+ak_render_piece wrap
+guitar_source_fill wrap
+# --- A piece of sound when the output asks for it (win-x86/shims/win32_lastmoment.c; Learn & Play's alone): end
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): begin
+# RS_WWISE_BLOCK: 64 or 32 frames at a time, as the engine starts, the guitar's input opened with as many, the
+# cabinets with such a block, and the silent output's time. The originals run in each, and alone without the switch.
+# (ak_init, si_open and ak_conv_block are hook points too, hooks.list.)
+ak_init wrap
+si_open wrap
+ak_conv_init wrap
+ak_conv_room wrap
+ak_conv_clear wrap
+ak_conv_block wrap
+ak_effect_block wrap
+ak_idle_needed wrap
+# --- The sound engine's block (win-x86/shims/win32_block.c, RS_WWISE_BLOCK; Learn & Play's alone): end

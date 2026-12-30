@@ -32,6 +32,8 @@
 #include "rc_nofile.h"
 
 #include "framerate.h"
+#include "guitar_delay.h"
+#include "note_timing.h"
 #include "mods_shared.h"
 #include "players.h"
 #include "players_game.h"
@@ -1759,6 +1761,8 @@ void rs_mods_start(void) {
   int fr = rs_framerate_init();  // framerate.c: its own switch, RS_MODS_FRAME_RATE
   if (fr < 0) rs_mods_logf("frame rate: off");
   else rs_mods_logf("frame rate: on, %d of %d points", fr, RS_FR_POINTS);
+  rs_note_timing_start();  // note_timing.c: RS_NOTE_TIMING, RS_MODS_NOTE_SYNC
+  rs_guitar_delay_start();  // guitar_delay.c: RS_AUDIO_GUITAR_START, _LIMITERS, _GATE, RS_AUDIO_LAST_LIMITER
   int p = rc_mid_add_name("tuner_skip_offer", on_skip_offer, NULL);  // a game without the point: a log line of its own
   if (p >= 0 && !rc_mid_is_none(p)) g_skip_offer = rc_mid_value(p, "offer");
   rs_mods_logf("Guitarcade Skip Tuner: %s",

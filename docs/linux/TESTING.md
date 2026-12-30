@@ -19,7 +19,7 @@ The usual commands, from the repository's root:
 | build an AppImage that sets Learn & Play up (new in 1.24.0; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
 | build the arm64 AppImage, a beta with both games (new in 1.24.0) | `linux/install/container-build.sh aarch64` (`MAC_GAME=0` leaves the Mac game out) | arm64 Linux, or x86-64 Linux with qemu-user in binfmt_misc ([ARM64.md](ARM64.md#the-setup-on-arm64)) |
 | build the Mac game's program for arm64, and run its initializers (new in 1.24.0) | `linux/install/mac_build_linux.py build`, then `make -C linux mac-init-check MAC_BUILD=WORK` | arm64 Linux, or x86-64 Linux with a cross compiler and qemu-user ([The recompiler](#the-recompiler)) |
-| compare the game's videos on arm64 with x86-64's (new in 1.24.0) | `make -C linux mac-video-check`, or `python3 linux/video_test.py` | the same, with the game ([The game's videos on arm64](#the-games-videos-on-arm64)) |
+| compare the game's videos with RAD's own (on arm64 new in 1.24.0) | `python3 linux/video_test.py`, or `make -C linux mac-video-check` | x86-64 or arm64 Linux, with the game ([The game's videos](#the-games-videos)) |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
@@ -44,9 +44,12 @@ make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's h
 make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (new in 1.24.0)
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
+make -C linux check-lp-d3dx    # Learn & Play's native D3DX on a made-up effect (not released; also in check)
+make -C linux check-bink check-lp-bink   # the videos' library, as each game uses it (not released; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 make -C linux check-lp-resize  # Learn & Play's window size as its resolution, at the start (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
+make -C linux check-lp-crt     # Learn & Play's C runtime, its answers beside Microsoft's (also in check; not released)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
 
@@ -100,10 +103,16 @@ What each test checks:
     mod looks up. Given the image, `--bind-only`'s import report must be exactly x86-64's (`mac/test/imports.expected`).
   - `mac-init-check MAC_BUILD=WORK` checks the program `mac_build_linux.py` made in WORK: its names, and `--init-only`
     on the image, with the same report and every initializer run.
-- **The videos' library** (arm64, new in 1.24.0): `make -C linux check` on arm64.
+  - `mac-libraries-check MAC_BUILD=WORK ANSWERS=FILE` (not released): its libpng, libjpeg-turbo and Lua against the
+    game's own, below.
+- **The videos on arm64** (new in 1.24.0): `make -C linux check` there.
   - `mac-library-check` (`tools/ws7/recomp/library/test_library.py`, also on x86-64 by itself): a made-up library
     translated beside a made-up image and run ([the recompiler's tests](../recompiler/README.md#tests)).
-  - `mac-video-check` (`linux/video_test.py`): [the game's videos](#the-games-videos-on-arm64).
+  - `mac-video-check` (`linux/video_test.py`): [the game's videos](#the-games-videos).
+- **The translated games' SSE**: `make -C linux check` (`make -C linux check-sse` alone;
+  `tools/ws7/recomp/test/x86/ssecases.py`). Each SSE helper of the recompiler's runtime has to give what the per-lane C
+  gives, and on x86-64 what the processor's instruction gives
+  ([the recompiler's tests](../recompiler/README.md#tests)).
 - **Calls into the game**: `make -C linux check` (`linux/test/call_test.c`). It checks the calls native code makes
   into the game's code (`linux/src/direct.c`), on functions of the test's own: integer arguments in the six registers
   and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, and a virtual call.
@@ -138,6 +147,15 @@ What each test checks:
   library's behaviour in stub mode with a home and a data folder of their own. Then, on Linux alone, that behaviour
   again with `RS_STEAM_DIR` naming a Steam folder of the test's own. The account's name is read from that folder's
   `config/loginusers.vdf` (`RS_TEST_PERSONA`).
+- **Names in any letter case**: `make -C linux check` (`linux/test/folder_test.c`), for both games. The names of a
+  folder are kept from one question to the next (`rc_folder.c`), and every answer has to be the one that reading the
+  folder again gives:
+  - after a file is added, renamed or deleted, on file systems whose times are 1 ms, 10 ms, 1 s and 2 s apart, and on
+    one that sets none
+  - at once when the game itself changed the folder or listed it, whatever its file system says
+  - on four threads at once, and while another folder takes its time to be read
+
+  It counts the folders read, and runs once more with `RS_FOLDER_CACHE=0`. The clocks are the test's own.
 - **Real-time threads**: `make -C linux check` (`linux/test/rt_test.c`). A thread is made real-time as the game's
   audio threads are (`linux/src/audio_common.c`). It runs 400 ms without a pause, twice the limit, twice. Each time,
   the warning makes it ordinary, and five seconds later it is real-time again, with the warning back before the limit.
@@ -147,20 +165,92 @@ What each test checks:
 - **Exclusive mode's device list** (not released): `make -C linux check` (`linux/test/listing_test.c`). Four threads
   ask for the inputs at once, over a sound server made up in the test, which must never be asked by two of them at the
   same time. It needs no sound server and no sound card.
+- **The wait for the display** (not released): `make -C linux check` (`linux/test/wait_test.c`), against a desktop and a
+  graphics card made up in the test, with no window.
+  - The rule that lets one more picture wait where frames come late (`rsl_more_waits`). The games are light ones, a busy
+    processor, a busy graphics card, heavy and light parts in turn, hitches and loads, with low latency and without, at
+    60 to 240 Hz.
+  - The wait itself (`rsl_show_frame`), in real time, with SDL's calls and the driver's made up. The next frame begins
+    soon after the driver knows of the picture it waits for, also where that is 4 ms after the refresh.
 - **The game's initializers**: `make -C linux check`, with the image. It runs `rs-rearmed --init-only` in a home of its
   own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`). The image is mapped and bound, the game's functions
   replaced, and every initializer run. Without the image, its line says they weren't run.
-- **zlib and AES**: `make -C linux check`, with the image. `RS_GAME_DIR=` the game's folder adds its archives and
+- **AES with no game**: `make -C linux check`, on either CPU (`shims/game/test/aes_test.c`; not released). The published
+  answers of FIPS-197 and NIST SP 800-38A, and the processor's instructions held to the reference code: 20,000 keys of
+  the three sizes, with odd lengths, counters that carry, and CFB in place.
+- **LZMA with no game**: `make -C linux check`, on either CPU (`shims/game/test/lzma_test.c` and `.py`; not released).
+  400 streams that Python packs, LZMA and LZMA2 with every setting, go through the LZMA SDK's loop in assembly and its
+  loop in C: whole, in pieces, and 2,394 damaged copies. Each buffer lies against a page nothing may touch. A Python
+  with no `lzma` skips it.
+- **The games' strings counted**: `make -C linux check` (`linux/test/text_test.c`), on x86-64 and arm64. The native
+  counting of both games (`utf8_text.h`) against the game's way, a character at a time by its table, on 60,000 made-up
+  texts: in ASCII, with longer characters, and of any bytes. With the image, `crypto_test` holds it to the Mac game's own
+  two functions as well. In a run of Learn & Play, `LP_NATIVE_TEXT=check` compares every call.
+- **A file looked for in all archives** (the Mac game): `make -C linux check`, with the image. `crypto_test` asks made-up
+  archives for 600 paths, by the game's own functions and by the native ones. It asks 60 archives one by one, and 24
+  trees of up to 300 archives and other file systems, of one priority or several. The answer, and the archive a file
+  comes from, have to be the same. It runs once more as with `RS_NATIVE_ARCHIVES=0`.
+- **zlib, AES and 7-Zip**: `make -C linux check`, with the image. `RS_GAME_DIR=` the game's folder adds its archives and
   songs. `linux/test/crypto_test.c` loads the image as the program does, with nothing replaced. It runs what the
-  program puts in place of the game's zlib (zlib-ng) and AES (AES-NI) against the game's own, on the same inputs:
+  program puts in place of the game's zlib (zlib-ng), AES (AES-NI) and LZMA decoder (the LZMA SDK's) against the
+  game's own, on the same inputs:
   - The shared crypto cases that reach the AES (`shims/game/test/crypto_cases.h`) run on the game's functions and on
     the Linux build's mix, and the transcripts are compared: rijndael, ctr, cfb and preview. With the game's folder,
     every archive's table and the songs' files are added.
   - Both inflate every compressed block of the game's own archives and of one DLC archive in fifty, and made-up
     streams. An error must be the same error. `crc32` is checked too.
+  - With the game's folder, the game's own 7-Zip reader opens the archives a start unpacks (not released). Every file is
+    unpacked with the game's decoder, with the Linux build's, and with both compared at each call: as the game reads
+    them, 7 bytes at a time, and from damaged copies.
   - The time each side took.
 
-  On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files.
+  On the Bazzite PC: 148,989 checks, 1,980 archives, 349 songs' files, 1,396 files in 7-Zip archives and 65 damaged
+  archives.
+- **libpng, libjpeg and Lua** (not released): `make -C linux check`, with the image. `linux/test/libraries_test.c` asks
+  the game's own code first, then puts the libraries in its place as the program does, and asks the same at the same
+  addresses. It ends with what differed and by how much.
+  - 1,500 made-up PNGs and 600 JPEGs, one in five damaged, through the library's functions and through the game's own
+    Scaleform loaders. [The design](DESIGN.md#libraries) says where the two may differ.
+  - Any `.png` or `.jpg` file named after the image, in the game's own loaders. 25,271 PNGs and 2,036 JPEGs found on a PC
+    were tried so.
+  - 3,321 Lua scripts: what they return, their error or their compiled form has to be the same.
+  - Any `.lua` file named after the image, as it is and driven (`shims/game/test/lua_drive.h`): each function it leaves
+    behind is called, with stand-ins that answer for the engine, and what it did has to be the same to the last letter.
+    All 473 scripts of the game were tried so, 4,131 functions, on x86-64 and on arm64 under qemu-user. They are the
+    `.lua` files among the entries of the game's archives, most of them in entries that are `.7z` archives themselves.
+  - Each of Lua's 106 interface functions, called from C, with everything it answers.
+
+  On the Bazzite PC: 14,675 checks. arm64's program has no copy of the game's own to ask. So x86-64's test keeps the
+  answers in a file (`--write FILE`), and arm64's is held to them (`make -C linux mac-libraries-check
+  MAC_BUILD=WORK ANSWERS=FILE`, with the build of the game): 14,674 checks, under qemu-user.
+- **The game's JSON**: `make -C linux check`, with the image. `linux/test/json_test.c` has the game's own parser make
+  values of made-up texts: every kind, numbers of every size, names twice. The game's functions answer first, then the
+  native ones: a save's text, members by name, printed texts, and keys taken and let go by four threads. The answers
+  and the counts have to be the same. It runs again with `RS_NATIVE_JSON=check`. `JSON_PROFILE=` a profile's file (a copy
+  of a save, `<id>_PRFLDB`) adds that. It prints the time of each side.
+- **The Mac game's busiest functions, native**: `make -C linux busy-check IMAGE=… BUSY_ANSWERS=FOLDER`, part of
+  `make -C linux check`. On x86-64 the game's own machine code and the native functions get the same made-up cases, NaNs
+  and infinities among them, and have to give the same bits. The folder keeps the game's answers. On arm64, with that
+  folder, the native functions are held to them, so far under qemu-user. What the native ones leave to the game's own
+  function wants the translation, and is left out there. Neither says anything of the order of memory between threads.
+  `BUSY_TIME=1` prints each function's time on x86-64, native and the game's own, with no odd numbers among its cases.
+
+  | Test (`linux/test`) | What it makes up | Checks on x86-64 | for arm64 |
+  |---|---|---|---|
+  | `scene_test.c` | scenes with methods of their own, and sums | 153,900 | 137,389 |
+  | `drawing_test.c` | meshes, shaders and stages; GL, Cg and the methods are the test's, and each call counts | 66,009 | 55,073 |
+  | `effects_test.c` | the state and the sound of 18 effects' functions | 52,000 | 52,000 |
+  | `loops_test.c` | sounds, detected notes, crowds and trees | 43,648 | 41,750 |
+  | `alloc_test.c` | blocks of every size taken and let go, by four threads too, and strings added to | 1,392,640 | 661,632 |
+  | `highway_test.c` | pictures, meshes, beams, lines and the maps they are looked up in | 400,007 | 292,002 |
+  | `particles_test.c` | emitters, particles of every age and what is written of them for the picture | 2,929,704 | 2,403,898 |
+  | `things_test.c` | an entity, its properties and values, and who listens to an event | 443,455 | 243,714 |
+  | `detect_test.c` | spectra, whole blocks of sound, half tones and shared texts | 972,000 | 940,000 |
+  | `nodes_test.c` | nodes with what is below them, states, skins and shapes | 540,008 | 357,062 |
+  | `passes_test.c` | passes with their states, textures and programs, and meshes drawn one by one | 540,000 | 336,128 |
+
+  Each passes on x86-64 with its switch at `0` and `check` too (`RS_NATIVE_SCENE=check build/linux/scene_test IMAGE`).
+  The last seven were spoilt line by line as well, to see that the test notices.
 - **Renderer**: `make -C linux check-gl`. It runs `shims/opengl`'s offscreen test with every call checked for an
   OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends. Both are built for
   Linux over `libRSSystemGL.so`. They draw, on a GPU or Mesa's software renderer, with no display. The offscreen
@@ -171,6 +261,15 @@ What each test checks:
   Off the Mac, a draw that samples the texture it draws into must have its texture barrier, which is counted. The case
   is the tuner's pattern, in a core profile and the legacy one. Draws that leave that texture bound to a unit they don't
   sample must have none (a GLSL program's, an ARB fragment program's, fixed function's).
+
+  `linux/test/tile_gl_test.c` checks what is left out for a tile-based chip (not released), three times:
+  `RS_GL_TILES=1`, `poison` and `0`. It draws quads that cover their target, and ones that don't by one thing each: a
+  number, a vertex, a viewport, a test, a discard. It counts what was given up and compares every pixel. The count alone
+  shows a depth given up in the middle of a pass, which only a Raspberry Pi's V3D draws wrong.
+
+  `linux/test/halves_gl_test.c` checks the uploads given in halves around a fault of V3D's driver (not released), with
+  `RS_GL_HALVES=1` and as it is by default. After a draw that samples units 0 and 2 it gives textures of every shape,
+  reads them back and compares every pixel. On a Raspberry Pi, `RS_GL_HALVES=0` shows the fault: it ends in the driver.
 - **Learn & Play's window** (new in 1.24.0): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
   `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, and the context handed
   between threads. It also has an X server of its own (`Xvfb`), which the test ends while the window is drawn. The game
@@ -180,19 +279,47 @@ What each test checks:
   (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac
   ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the
   runtime it links. It runs on the renderer's OpenGL backend with every call checked for an OpenGL error, and again with
-  anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It draws as
-  `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display.
+  anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It runs twice more
+  with the rules for a tile-based chip (`RS_GL_TILES=1` and `poison`, not released), and once with the vertices copied
+  as on a Raspberry Pi 5, without waiting for the GPU (`LP_D3D9_UNSYNC=1`, not released). In each run anti-aliasing is
+  also changed in play, before and after a Reset to another size, while the back buffer is never cleared whole (not
+  released). It draws as `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no
+  display.
+- **Vorbis** (not released): `make -C linux check-vorbis`, also in `check`. It decodes sounds made up on the spot, whose
+  sum is the same on both processors. With the image and `RS_GAME_DIR=` the game's folder, it also compares some of the
+  game's own sounds with its own decoder ([Vorbis](#vorbis)).
+- **Kiss FFT** (not released): `make -C linux check-kissfft`, also in `check`: there and back, and with the image
+  against the Mac game's own copy, at each size from 64 to 16,384.
+- **The videos' library** (not released): `make -C linux check-bink check-lp-bink`, also in `check`. They decode videos
+  made up on the spot, one of them cut short, and compare every picture's hash with the one RAD's library gave: 14 by
+  the Mac game's functions, with vectors that point outside the picture, alpha and the newer form KB2j among them, and
+  nine by Learn & Play's ([Windows testing](../windows/TESTING.md#tests-in-the-repository)).
+- **Learn & Play's C runtime** (not released): `make -C linux check-lp-crt`, also in `check`. It asks it for what the
+  game asks, and compares each answer with the one Microsoft's gave ([Windows
+  testing](../windows/TESTING.md#tests-in-the-repository)). With `LP_CRT=FILE` it asks Wine's too, which
+  `win-x86/crt/wine/make.sh` makes. The AppImage's own container has no clang on x86-64, so the C++ half of the test is
+  left out there. Run it where there is one.
+- **Learn & Play's native drawing**: `win-x86/test/draw_compare.sh BUILD LINUX OUT`, by hand, as it takes an install's
+  build of the game ([Windows testing](../windows/TESTING.md#tests-in-the-repository)). It draws nothing and needs no
+  graphics card, so the arm64 one runs under qemu-user too.
 - **Learn & Play's audio layer** (new in 1.24.0): `make -C linux check-lp-audio`, also in `check`. It is the layer's test
   (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`).
   - It runs first with no sound system: the output on the layer's clock, and a 44.1 kHz render refused.
-  - Then it runs twice on a made-up one (`linux/lp/test/made_up_backend.c`: the cable, a four-channel interface, a
-    microphone and a virtual input), with the inputs as they come, and handed over on the output's thread.
+  - Then it runs four times on a made-up one (`linux/lp/test/made_up_backend.c`: the cable, a four-channel interface, a
+    microphone and a virtual input): with the inputs as they come, and handed over on the output's thread, each without
+    and with `RS_AUDIO_ONE_CALLBACK=1` (not released).
   - The shared test covers the endpoints, render, capture, waveIn and `si_io`.
   - Then come the list's order and game names, the tone through each input, the settings' gain once, the cable's control
     and another input's level with calibration's mark, 1024-frame input pieces with none dropped, the output's frames a
     call, and starts and stops.
   - A shared stream is filled as PortAudio fills the game's, from a thread that sleeps and looks for room. With
     `RS_AUDIO_WAKE` its pieces come evenly, one look a piece (not released).
+  - How much sooner the sound leaves after its mixing than the Mac game's (`lp_audio_notes_early`; not released): for
+    pieces of 128 and 256 frames, and with the audio engine setting at 1. And how far ahead of the output a stream says
+    it is, once the output has taken sound without playing it, as one does that ran dry.
+  - With `RS_AUDIO_ONE_CALLBACK=1` a stream gets its event once a request, has the room of one piece then and none
+    otherwise, and what it writes goes out with that request. A game that is late again and again has a piece ready from
+    then on.
   - 3 x 256 and 1024 frames are asked at once with no underrun (and many with `RS_AUDIO_ONE_CALLBACK=0`). The graph runs
     for an input alone. The cable is pulled out and put back while its stream runs.
 
@@ -235,8 +362,9 @@ What each test checks:
     - every edit and mid point of the tables put in
     - Enter on the title screen leading to the profiles, past the sign-in, with the intro skip
 - **Downloads**: `python3 linux/test_downloads.py` (ctest `linux.downloads`). What the build scripts fetch: the sources
-  of zlib-ng, libpng, libjpeg-turbo, FFmpeg and Wine. A file that isn't the one expected is refused with its address and
-  asked for again at the next run, and a right one isn't fetched twice. A stand-in for curl answers, with no network.
+  of zlib-ng, libpng, libjpeg-turbo and FFmpeg, and of Wine for the one to compare with. A file that isn't the one
+  expected is refused with its address and asked for again at the next run, and a right one isn't fetched twice. A
+  stand-in for curl answers, with no network.
 - **Setup**: `python3 linux/install/test_rs_install.py` (ctest `linux.install`). See
   [Installer tests](#installer-tests).
 - **Installer's settings**: `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`). See
@@ -304,8 +432,8 @@ make -C linux all gl mac check IMAGE=IMG   # the runtime (rt64_test), the progra
 make -C linux mac-init-check MAC_BUILD=WORK IMAGE=IMG   # the game's program: its imports and initializers
 ```
 
-- **LIB** is the game's `libBink2Macx64.dylib`. A home's `image/` has it, beside IMG. Without `--bink` the program has
-  no videos.
+- **LIB** is the game's `libBink2Macx64.dylib`. A home's `image/` has it, beside IMG. `--bink` is for comparing with it
+  ([The game's videos](#the-games-videos)), and can be left out.
 - **IMG and WORK** are absolute paths. `make -C linux` reads a relative one from `linux/`, the driver from where it
   runs.
 - **`$CC`** is the compiler for arm64 (`-fsigned-char` is added), **`$NM`** an `nm` for its objects, and **`$PY`** a
@@ -336,27 +464,50 @@ Each runs as the Makefile runs it, the programs in a home of their own (`RS_NATI
 report's lines are compared with `linux/mac/test/imports.expected`. So they ran on an Apple M1 with Fedora Asahi Remix,
 with the filter set ([ARM64.md](ARM64.md#where-the-mac-game-stands)).
 
-#### The game's videos on arm64
+#### Vorbis
 
-`rs-rearmed --video FILE` decodes one of the game's Bink videos and prints a hash of each frame and of its sound. On
-x86-64 that is RAD's own code, on arm64 its translation. `linux/video_test.py` runs both and compares every line:
+`linux/vorbis_test.py` takes sounds out of the game's archives, its sound banks and, with `--songs FOLDER`, custom
+songs. `linux/test/vorbis_test.c` decodes each with the decoder both games share. On x86-64 it also calls the game's own
+code where it is in the image, with places in the sound moved to at random. Every sample and every answer has to be the
+same:
 
 ```sh
-python3 linux/video_test.py --image IMG --game GAME --native build/linux/rs-rearmed --translated WORK/out/rs-rearmed
+python3 linux/vorbis_test.py --image IMAGE --game GAME --test build/linux/vorbis_test [--songs FOLDER] [--every N]
+```
+
+- On arm64, `--other` names x86-64's `vorbis_test`, and the two programs' sums are compared.
+- `vorbis_test damage N` decodes N damaged sounds, for a build with the sanitizers: `gcc -fsanitize=address,undefined
+  -ffp-contract=off -Ishims/game/include -Ibuild/linux/target linux/test/vorbis_test.c shims/game/src/ak_vorbis.c -lm`.
+
+What it gave on x86-64 (2026-12-24): not a sample differs, in 31,300 of the game's own sounds (3.7 billion frames), and in
+the 4,490 sounds of 2,242 songs' archives (31 billion). On arm64, under qemu-user, 128 of the game's sounds have x86-64's
+sums. Learn & Play's own decoder, translated, was called the same way for 117 sounds of 60 songs: the same samples too.
+28,000 damaged sounds gave the sanitizers nothing.
+
+#### The game's videos
+
+`rs-rearmed --video FILE` decodes one of the game's Bink videos and prints a hash of each frame and of its sound. It
+uses the library that plays them, `libRSBink.so`; with `RS_NATIVE_BINK=0`, the game's own, RAD's. `linux/video_test.py`
+runs both and compares every frame's picture and every sample of the sound:
+
+```sh
+python3 linux/video_test.py --image IMG --game GAME --program build/linux/rs-rearmed --rad build/linux/rs-rearmed
 ```
 
 - GAME is the player's game folder or its copy: `video.psarc` and `etudes.psarc` have 394 videos. Each is extracted to a
-  temporary folder and deleted after. Without the game, the image, the library or a program, it says which is missing
-  and skips.
+  temporary folder and deleted after. RAD's library (`libBink2Macx64.dylib`, from the Mac game's
+  `Rocksmith2014.app/Contents/MacOS/`) has to be beside IMG. Without one of these, it says which is missing and skips.
 - It decodes all of them, each read whole first. `--every N` takes each Nth, `--match TEXT` those with TEXT in their
-  names, `--jobs N` runs N at a time.
-- `--stream` plays them as the game plays most: a thread of the library's reads ahead, and the frames come at the
-  video's pace. RAD's own code then loses a frame's data now and then on a loaded PC. So a video that differs is run
-  once more on both sides, and the output says so.
-- An arm64 PC can't run RAD's code. Run it once on the x86-64 PC with `--lines DIR` and no `--translated`. Copy DIR,
-  and give `--lines DIR` in the place of `--native` there. DIR has numbers only.
-- `make -C linux mac-video-check MAC_BUILD=WORK IMAGE=IMG RS_GAME_DIR=GAME NATIVE=PROGRAM` runs it on every 80th
-  (`VIDEO_EVERY`, `VIDEO_MATCH`; `VIDEO_LINES=DIR` in the place of `NATIVE`).
+  names, `--jobs N` runs N at a time. `--stream` plays them as the game plays most, at the video's pace.
+- The pictures have to be the same. A sample of the sound may be 1 off, and how many are is said.
+- **arm64**: `--program` is the arm64 one, on such a PC or through qemu-user. An arm64 PC can't run RAD's code. So run
+  `--rad` once on the x86-64 PC with `--lines DIR` and no `--program`, copy DIR (it has numbers only), and give
+  `--lines DIR` in its place there. `--native-too` compares with `libRSBink.so` on x86-64 instead, the sound to the bit.
+- `--translated` tests RAD's library translated for arm64, in a program built with it (`RS_BUILD_BINK=1`).
+- `make -C linux mac-video-check MAC_BUILD=WORK IMAGE=IMG RS_GAME_DIR=GAME RAD=PROGRAM` runs it on every 80th
+  (`VIDEO_EVERY`, `VIDEO_MATCH`; `VIDEO_LINES=DIR` in the place of `RAD`).
+
+What it gave: [ARM64.md](ARM64.md#video-bink), and on x86-64 394 of 394 (2026-12-24).
 
 **A lesson's video in the game itself, under qemu-user** (2026-12-21). It checks the game's own reader and its upload of
 the frames. The two programs' texture logs are compared, not pictures:
@@ -389,6 +540,11 @@ with the same saves.
 With those saves the tuner says the cable is unplugged, there and on x86-64. It does so with the made-up cable below and
 a tone played into it too. So `4500:delete,4800:delete` don't pass it. The profile's input is DIRECT CONNECT, with no
 input (Path/Input's "CURRENT INPUT: None"). [Into a song](#into-a-song-on-the-m1) sets it to the cable.
+
+**A song without any input** (2026-12-24, x86-64, the same saves): at the main menu Ctrl, Up four times, Down (INPUT),
+Left to DISCONNECTED, Esc. Return on the notice "Disconnected Mode". Then Learn a Song, its first song and Play Song,
+Return each, and Return at "Tune up!". The song plays, with no notes judged. The pause menu's Exit is five Downs away,
+the greyed rows included. Lessons and Guitarcade aren't offered in that mode.
 
 **With rearmed-mods** in the home's `mods/` (`RS_LOAD_MODS=1`, `RS_MODS_LOG=1` for its lines) and the saves'
 `RSMods.ini`. Its Autoload Last Used Profile presses Enter through the profiles itself. The keys
@@ -477,6 +633,9 @@ cd tools/ws7/recomp
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.spillcases --out DIR
+CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.x87cases --out DIR
+CC=gcc python3 -m test.x86.ssecases --out DIR              # the SSE helpers against the processor's instructions
+CC=gcc "$PY" -m test.x86.dropcases --out DIR     # what the translation leaves out, and test.x64.dropcases the Mac game's
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 4
 ```
 
@@ -595,12 +754,12 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   when it is started without a terminal (by `systemd-run`, or from an editor), it opens no zenity dialog and no
   installer window. The tests that want a window have a stand-in for zenity.
 - **`test_rs_lp.py`** (ctest `linux.lp-setup`) runs Learn & Play's setup and start (new in 1.24.0) on a made-up Windows
-  game and made-up Microsoft packages. The seed's unpacking and the build driver are stood in for (`lp_driver.py`). It
-  checks:
+  game, and made-up Microsoft packages for the setups that want any. The seed's unpacking and the build driver are stood
+  in for (`lp_driver.py`). It checks:
   - the install in `learn-play/`, and the menu entry
   - the console command when nothing may be downloaded
   - another build of the game, no seed, no room, and a failed build
-  - a refresh, the start's environment and saves, and a relink
+  - a refresh, the start's environment and saves, and a relink, also for another C runtime
   - the build's Python, from pinned wheels
 
   `win-x86/install/test_cab.py` (ctest `win-x86.cab`) checks the cabinet reader on LZX streams of its own making.
@@ -612,12 +771,12 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - `settings.env` and `options.env`, read and written as the launchers have them
 - **`test_lp_build_linux.py`** (ctest `linux.lp_build`; new in 1.24.0) checks Learn & Play's build driver, with no game
   and no compile:
-  - the copy of the build's tools
+  - the copy of the build's tools, and which runtime headers it has after an update
   - the compiler's choice: `$LP_CC`, clang, gcc, the recorded one, and the pinned clang with the sysroot. Without a
     sysroot there is no download.
   - the pinned clang's download, from a small archive the test makes: a partial one finished, another file refused
   - the link's command, and a part gcc fails on compiled again at -O1
-  - the jobs by the free memory
+  - the places for the build's commands by the free memory, more of them once more is free, and `RS_BUILD_FAST=0`
   - the cleaning that keeps what a relink takes, and the relink as the link alone, with its exits 3 and 4
   - a stopped build stopping what it started
 
@@ -632,8 +791,8 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - an x86-64 `mac-host.o` and a build folder with a space, both refused
   - the build's options in the relink's key
   - no compiler, said with what to install, and the command line
-  - the videos' library: its stages and keys, a home without videos that gets them with the game's archive kept, a
-    missing or refused library, and the relink with it
+  - the game's own video library, when it is asked for: its stages and keys, a home without it that gets it with the
+    game's archive kept, one that loses it again, a missing or refused library, and the relink with it
 - **`test_rs_mac.py`** (new in 1.24.0) runs the Mac game's setup and start on arm64, on a made-up game with the build
   driver stood in for (`mac_driver.py`). It checks:
   - the program and its libraries installed beside the image, and what the setup says
@@ -769,9 +928,7 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   `build/linux/rs-rearmed`, and a packaged one takes its own. So the switch is for a build in another folder
   (`OUT=DIR`, `build/linux-release`), or for the AppImage's setup starting a build of the tree.
 
-  The program finds its libraries beside it: `make -C linux all gl` builds what a run needs. The videos' library is
-  the game's own, beside the image. The setup or a start copies it there. For the program alone, copy
-  `libBink2Macx64.dylib` from the Mac game's `Rocksmith2014.app/Contents/MacOS/` into the image's folder.
+  The program finds its libraries beside it: `make -C linux all gl` builds what a run needs.
 - **One game at a time.** `run` holds `logs/running.lock` of its home (Learn & Play's: of `learn-play/`) from its first
   step until the game ends. A second start in that home is refused ("… is already running, or still starting.").
   A setup and a refresh hold `logs/setup.lock` there, so a second one is refused too, and leaves the first one's
@@ -779,7 +936,7 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
 
 ### Unattended runs
 
-The program plays its own script, with no keyfifo and no input device. What a run has:
+The program plays its own script, with no input device, or takes its keys one at a time. What a run has:
 
 - **No display**: `SDL_VIDEODRIVER=offscreen`, SDL's driver without a screen. The OpenGL context still comes through
   EGL. Nothing is shown, so pictures are the way to see the run.
@@ -805,10 +962,24 @@ The program plays its own script, with no keyfifo and no input device. What a ru
     the list. The list holds 256 at most.
   - The other keys carry no modifier. There is no `/` or `0`, so the song search (`/`) can't be reached from a script
     yet.
+- **Keys one at a time** (not released), in either game, with a display or without: `tools/ws8/keyfifo` is the way to
+  find a route, looking at the pictures in between. `tools/ws8/keyfifo/build.sh OUTDIR` builds `keyfifo.so` here, a mod.
+  - Start the game with `RS_KEY_FIFO=FILE` and `RS_MODS_PATH=OUTDIR/keyfifo.so`. Then `echo "key return" > FILE`. The
+    commands and the keys' names are [the Mac's](../mac/TESTING.md#unattended-runs): `fwddelete` is Skip Tuner, `esc`
+    Escape, and `text` types a search. Shift and Control are `shift` and `ctrl` in both games, and `down` and `up`
+    hold a key over others.
+  - Keys sent while a screen moves in are lost, as with a keyboard. Send them a second apart.
 - **`--picture FILE`**: with `--picture-every N`, every Nth frame is saved as `FILE.NNNNNN.ppm`, with the frame number
   in six digits. With `--picture-frame N`, frame N is saved as `FILE`; without either, frame 1. A picture is the window
   as shown, as a PPM: after the render scale's scaling, the sharpening, and the mods' overlay and colour grade. Each
   comes with a line `[rs-rearmed] frame saved: PATH (W x H)`.
+- **Into a song of the Mac game** without a guitar, at 60 frames a second, with one profile saved: `--keys
+  1300:return,1800:return,2300:ctrl,2600:down,2700:left,3100:escape,3400:return,4000:return,4600:return,5000:return,5400:return,5800:return,6200:return,6600:return,7000:return`.
+  It chooses Disconnected Mode under Path/Input, then the first song of Learn a Song, which plays from about frame
+  5700.
+- **Into a lesson of the Mac game**, the same way: `--keys
+  1300:return,1800:return,2300:down,2360:down,2420:down,2480:down,2600:return,3000:down,3200:return,3600:return`. The
+  video of Attaching Your Strap plays from about frame 3750.
 - **No sound**: `RS_AUDIO=silent` asks no sound system. The game's sound is asked for and dropped, on the layer's own
   clock.
 - **Real sound, not on the speakers**: a null sink, as `latency_test.py` makes its output, through PipeWire's
@@ -958,11 +1129,34 @@ copies the game's Bink library beside the image.
 | `1900:return` | its page |
 | `2300:return` | plays its video, from about 2500 to 3600, with its subtitles |
 
+Without mods, from saves whose input is DISCONNECTED (2026-12-24, an Ubuntu 26.04 PC, offscreen and silent). That mode
+greys LESSONS out, so the keys choose MICROPHONE first:
+
+`--keys 1300:return,1800:return,2200:ctrl,2400:down,2500:left,2700:escape,3000:return,3300:down,3360:down,3420:down,3480:down,3700:return,4200:down,4400:return,4800:return`
+
+- Escape at 2700 brings a notice that there is no microphone, and Return at 3000 takes it away. The first `down` at 3300
+  has to come after that.
+- The video plays from about 4900. With `5300:escape,5700:return,6100:escape,6400:down,6500:return` more, it is paused,
+  goes on where it was, is paused again and left by EXIT LESSON.
+- `RS_BINK_DEBUG=1` logs its frames, and how many were played as it closes.
+
 With `--count`, the report has `_BinkOpen` once, and `_BinkDoFrame`, `_BinkNextFrame` and `_BinkGetTrackData` once a
 frame of it (960 to frame 4800). The intro's logos aren't Bink: a start without the library has the same pictures, and
 no Bink call. Return on Welcome To Rocksmith! starts the new player's questions instead (Have you played Rocksmith
 before?). Its sound went to a null sink, recorded with `parec -d NAME.monitor --file-format=wav`: about -70 dB in the
 menu, and -35 while the video talks.
+
+**Without a cable, or any input** (2026-12-24, the Bazzite PC, `RS_AUDIO=silent`, a profile on DIRECT CONNECT). The
+tuner, a song, Session Mode and the Guitarcade's games come up all the same. The notice "It sounds like your cable is
+unplugged" covers each after a few seconds.
+
+- **At the tuner**: Escape closes the notice, and forward delete within a second is Skip Tuner. The song starts at once.
+- **In a song**, the notice pauses it. Escape closes it and leaves the pause menu: EXIT is Down five times, and the menu
+  keeps its cursor for the next time. In Nonstop Play it is Down six times, as SKIP is on top. In Session Mode the second
+  entry is EXIT SESSION, and in Score Attack EXIT SONG.
+- **For a song that plays on**, set DISCONNECTED first: Control, Down, Left from DIRECT CONNECT, Escape, then Return on
+  each of the notice's two pages. "TUNE UP!" takes a Return. It greys out Session Mode, Lessons, the Guitarcade and the
+  Tone Designer, so visit those before.
 
 **The lock on the menus' sound parameters** (`RS_MODS_SOUND_LOCK`, not released; 2026-12-24, the Bazzite PC, offscreen,
 `RS_AUDIO=silent`). The check is [the Mac's](../mac/TESTING.md#unattended-runs): `sound_list_mod.so` alone in
@@ -1047,6 +1241,63 @@ archives.
 - rearmed-mods 0.22.0 loaded beside both fixes in both games, and named no missing hook point.
 - **Not run**: 110 songs in one sitting, nor any of this on arm64.
 
+#### Every screen, with traps in the dead code
+
+A list of functions the game can't reach (`tools/targets/mac-x64/drops.map`,
+[what it is for](../mac/DESIGN.md#what-the-build-leaves-out)) can be tried on x86-64 with no build without them.
+`linux/test/mods/trap_mod.c` puts a trap at each, in the game's own code. One that is reached is written down with what
+called it, and the game goes on:
+
+```sh
+make -C linux ../build/linux/test/mods/trap_mod.so
+echo "$ADDRESS true" > dsa.skip      # ADDRESS: targets.py addr rsg_cryptopp_dsa_sha1_verify
+RS_TRAPS=build/linux/target/skip/online_code.skip,build/linux/target/skip/crypto_code.skip,dsa.skip \
+  RS_TRAPS_LOG=traps.log RS_MODS_PATH=DIR ...     # DIR has links to trap_mod.so and keyfifo.so
+```
+
+- `dsa.skip` stands in for the one call of Crypto++ that x86-64 leaves to the game: arm64 has it native.
+- An empty `traps.log` is the result to look for. The log of the run says `[trap-mod] N functions trapped`.
+
+The run of 2026-12-24 took 38 minutes and 112,455 frames, with its keys sent one at a time, and reached none of the
+6,592. Its screens, in an order that works without an input:
+
+1. The title, the profile, the main menu with 1,987 archives mounted.
+2. LEARN A SONG: a song's page, the tuner, the note highway, the pause menu's CHORDS, EXIT.
+3. SESSION MODE: the band's page, an instrument's list, a session (Space).
+4. NONSTOP PLAY: a song, EXIT, the SONG LIST EDITOR.
+5. LESSONS: Attaching Your Strap, its video.
+6. GUITARCADE: TECHNIQUE GAMES (String Skip Saloon), LEADERBOARD CHALLENGES, SCORE ATTACK (a song, the mixer, EXIT SONG).
+   `l` on Score Attack's Song Options opens the leaderboards, which answer "The Ubisoft servers are not available":
+   Return.
+7. MULTIPLAYER's page. TONE DESIGNER: EDIT TONE, the gear on a slot, LOAD TONE.
+8. ENUMERATE. Tools (Space): SHOP (the same as Enumerate), STATS with each of its seven pages, TECHNIQUE GUIDE, CHORD
+   BOOK, and OPTIONS with every page and the CREDITS.
+9. Path/Input (Control): INPUT to DISCONNECTED, MY REWARDS. Then a song in Disconnected Mode, with Riff Repeater (Space).
+10. EXIT GAME (Down to the last entry), and Return on "Yes, quit": exit status 0.
+
+A second run, of nine minutes, with keys from [keyfifo](#unattended-runs), had `RS_MODS_OVERLAY=0` and
+[a made-up cable](#every-screen-of-learn--play-with-a-made-up-cable) with notes in it. It reached none either. It has the
+game's own SHOP ("You must enable Steam Community In-Game to access the Shop.") and UPLAY ("The Ubisoft servers are not
+available."). Then Gone Wailin' to its end, its leaderboards ("Sign in to access online features of this title."), a
+mission completed, and out by Escape, "Yes, quit", the title, Escape and EXIT GAME.
+
+#### Where the time goes
+
+`tools/targets/win-x86/hot.map` lists the functions of Learn & Play that take the time while it runs. The setup
+compiles by it ([the tables](../../tools/targets/README.md#the-functions-that-take-the-time)). To make it, record a run
+with `perf` and give `hot.py` the samples:
+
+```sh
+perf record -e cycles -F 1999 -m 512 -o whole.perf -- ~/.local/share/rs-rearmed/learn-play/image/rs2014_lp
+perf script -i whole.perf -F ip,sym -G > whole.txt
+B=~/.local/share/rs-rearmed/learn-play/build
+python3 tools/targets/hot.py make --target win-x86 --image game=$B/image/Rocksmith2014.exe \
+  $(for m in msvcr100 msvcp100 d3dx9_42 d3dcompiler_42 bink2w32; do echo --image $m=$B/lp/modules/in/$m.dll; done) *.txt
+```
+
+Several recordings go together. The committed list (2026-12-24) is of one run from the start into a song, with 1,949
+songs to sign in with, and of two in the song alone.
+
 **The song list against the Mac's.** With the same game files, the Mac and Linux list the same songs. The exception is
 custom songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)).
 
@@ -1077,8 +1328,9 @@ the game's rows to RS Re-ARMed's. The menu's first opening logs how many those a
 `SDL_VIDEODRIVER=offscreen`, `RS_FULLSCREEN=0`, `RS_AUDIO=silent`, `RS_MODS_LOG=1`, `LP_INPUT_WAIT=300` and no mods.
 
 1. **The program** links as the setup links it, into an `image/` of a home of its own: `lp-link.sh` with this tree's
-   `lp-host.o` and the home's `build/lp` archives. Those are `game/obj/libgame_rc.a` and each DLL's in `modules/`, with
-   `-Wl,-u,d3dcompiler_42_rc32_mod -Wl,-u,bink2w32_rc32_mod`. `LP_LIBS` is the folder with this tree's libraries.
+   `lp-host.o` and the home's `build/lp/game/obj/libgame_rc.a`. A home whose build has DLLs in `modules/` can take their
+   archives too, with `-Wl,-u,NAME_rc32_mod` for each of them, Microsoft's msvcr100 and msvcp100 together. `LP_LIBS` is
+   the folder with this tree's libraries.
 2. **The input.** The saves were a copy of a Mac game profile, whose input is the cable. The run then stayed at the
    tuner, as Skip Tuner and Return didn't pass it. On the main menu, Control is Path/Input. Down goes to the Input row,
    and Left from DIRECT CONNECT to DISCONNECTED. Esc leaves it, and the saves keep it:
@@ -1091,6 +1343,36 @@ the game's rows to RS Re-ARMed's. The menu's first opening logs how many those a
 The profile's first load, with its unlocks, took about 95 s, and the DLC's mounting up to 135 s. Offscreen, the pictures
 are not of the whole window: the lower left 640x360 of a 1024x768 picture shows the upper left of the game's frame. That
 is enough to tell the screens apart.
+
+#### Every screen of Learn & Play, with a made-up cable
+
+[Its list of screens](../windows/TESTING.md#a-build-without-the-dead-code) can be gone through on Linux with no guitar, no
+screen and no sound (2026-12-24, the Bazzite PC and an i7-7700 with Ubuntu 26.04).
+
+1. **A sound server of the run's own**, as for the M1 ([above](#the-game-itself)): a PipeWire with no devices, a null
+   sink, and a `pw-loopback` source described as "Rocksmith USB Guitar Adapter". Keep the path of its `XDG_RUNTIME_DIR`
+   short: a socket's can't be longer than 107 characters.
+2. **The game** with that `XDG_RUNTIME_DIR`, `RS_AUDIO_BACKEND=pipewire`, `RS_AUDIO_OUTPUT_NODE` and
+   `RS_AUDIO_ONLY_INPUT`. `SDL_VIDEODRIVER=offscreen`, `RS_FULLSCREEN=0`, `LP_WINDOW_SCRIPT=3:640x360` and
+   `RS_GL_SNAPSHOT_SECS=2` give whole pictures of 640x360. The keys come from [keyfifo](#unattended-runs).
+3. **Notes**: a WAV of decaying notes, 0.75 s each, from E2 up over the strings, at about -10 dB, played over and over
+   with `pw-play --target` the loopback's sink. Songs, Session Mode and the arcade games hear them.
+
+What was learned on the way:
+
+- **Calibration** (the first arcade game asks for it) wants silence at MUTE THE STRINGS, then the notes at MAKE SOME
+  NOISE, twice over. Stop `pw-play` for ten seconds each time. Gone Wailin' then starts by itself.
+- **The pause menus keep their cursor.** The second time, EXIT or EXIT LESSON is where the cursor already is. Look at a
+  picture before Return.
+- **EXIT LESSON leads to the lesson's page**, not the list, and a Return there plays it again: Escape first.
+- **A letter in the song list** jumps to the artists with that letter, once SORT BY (Tab) is ARTIST. A new profile's is
+  RECOMMENDED, where it does nothing. The search needs Shift first.
+- **A new profile needs a name** (`text NAME`). With none the game says "Unable to create profile." and goes to the
+  title. Its tuning has no Skip Tuner. Escape goes back to the calibration, a second one to the question of the input,
+  and DISCONNECTED there leads to the main menu.
+- **An archive's AppID decides whether Enumerate's song is listed.** A custom song (248750) is. One with an AppID the
+  copy hasn't, or the game's own (221680), is mounted and not listed.
+- **OPTIONS' CREDITS end the game** in 1.24.0 (`rc_fail: jump table at 0x12028b3e`). They play now.
 
 **Learn & Play's menus' pauses.** `LP_FRAME_LOG=100` logs each frame over 100 ms with the game thread's CPU.
 `perf record -k CLOCK_MONOTONIC` says what ran in it, by the log's `ends at` times. The route through Learn a Song, the
@@ -1380,21 +1662,42 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_AUDIO_LOG=1` | the audio layer's answers to the game (the devices' properties it asks for, the graph, each input's level, start and stop: `[audio] `); the guitar input's policy (`[rs-audio] `); why each sound system before the one used was passed over; the real-time thread's request |
 | `RS_STEAM_LOG=1` | the offline Steam library's calls (`[steam-shim]`) |
 | `RS_FILE_LOG=1` | each open a mod's file provider served, and each folder listing it added names to (`[rc] file:`). Here also each path found under another letter case, and each `fopen`, `mkdir`, `rename`, `unlink`, `remove` or `chdir` that failed (`[file]`) |
+| `RS_FOLDER_CACHE=0` | a folder read for each name that isn't there as the game writes it, as before the folders' names were kept ([Design](DESIGN.md#platform)). Learn & Play's too |
+| `RS_NATIVE_ARCHIVES=0` | the Mac game's own look-up of a file in all archives ([Design](DESIGN.md#libraries)). On arm64 the same steps, natively |
+| `RS_NATIVE_TEXT=0` | the Mac game's strings counted by its own functions ([Design](DESIGN.md#libraries)), or on arm64 a character at a time as they do. Learn & Play's switch is `LP_NATIVE_TEXT` |
 | `RC_HOOK_TRACE=NAME,NAME` | the raw calls of those hook points, the first 8 of each, refused ones too |
 | `RS_MODS_TIME=1` | how long each mod's hooks took, in lines that start `[rc] mod time:` |
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or didn't know (on unless `0`) |
+| `RS_NATIVE_JSON=0`, `=check` | the game's JSON read by its own code, or by both and compared: what differs is logged and counted (`native JSON: ... different`), with counts after each save of the profile. In `check` the pauses are longer than either way's. Learn & Play's is `LP_NATIVE_JSON` |
+| `RS_NATIVE_CRYPTO=0`, `=check` | on x86-64, the Mac game's AES and its check of a song's signature by its own code; `check` makes the signature's check twice and logs whether the answers agree |
+| `RS_NATIVE_SCENE=0`, `=check` | the Mac game's walks through its scene, its nodes and skins by its own code (on arm64 its translation), or by both and compared: what differs is logged and counted (`... calls compared, ... different`; [Design](DESIGN.md#libraries)) |
+| `RS_NATIVE_DRAWING=0`, `=check` | the same for its drawing; `check` compares the stages' textures and states alone |
+| `RS_NATIVE_EFFECTS=0`, `=check` | the same for the sound engine's effects |
+| `RS_NATIVE_LOOPS=0`, `=check` | the same for the note detection's spectra and the longest loops |
+| `RS_NATIVE_ALLOC=0`, `=check` | the same for its blocks of memory of 8 to 512 bytes and its small string |
+| `RS_NATIVE_HIGHWAY=0`, `=check` | the same for what it does around the note highway |
+| `RS_NATIVE_GLUE=0`, `=check` | the same for its particles. Learn & Play's is `LP_NATIVE_GLUE` |
+| `RS_NATIVE_THINGS=0`, `=check` | the same for its searches for the scene's things. Learn & Play's is `LP_NATIVE_THINGS` |
+| `RS_NATIVE_DETECT=0`, `=check` | the same for the note detection's own sums. Learn & Play's is `LP_NATIVE_DETECT` |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes, and what is attached to them (`linux/gl/picture_gl.c`) |
+| `RS_GL_TILES=1`, `0` or `poison` | what a tile-based graphics chip need not load or store, given up on any chip, or on none (`linux/gl/tile_gl.c`, not released; by default on a Raspberry Pi's alone). `poison` fills it with magenta, and a depth with 0.5, first: magenta in the picture, or anything drawn otherwise than with `0`, is a mistake |
+| `RS_GL_HALVES=1` or `0` | a texture's first level uploaded in two halves: every one on any chip, or none (`linux/gl/halves_gl.c`, not released; by default on a Raspberry Pi's alone, after a draw that would end in its driver) |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format. The lines have the seconds since the start where the Mac's have the frame, and there is no `FILE.draws`. Each content is saved to DIR. Textures of those hashes are drawn solid magenta. |
 | `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit; an OpenGL error check after every call (`check-gl` runs with it); counts; the load and every first error; the sources handed to `glShaderSource` |
 | `RS_GL_TRACE_DIR=DIR` and the rest of the Mac's frame tracer | compiled into libRSOpenGL, but nothing ends its frames here. An experiment that called its `rs_tr_frame_end` before each swap (`linux/src/shell.c`) traced the blank second ([LOG.md](LOG.md), 2026-12-10). |
 | `RS_CG_LOG=1` | the Cg library's own log |
 | `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |
 | `RS_AUDIO=silent` | no sound system: the game's sound is asked for and dropped |
+| `RS_NATIVE_7Z=0`, `=check` | either game's 7-Zip archives by its own decoder; `check`: by both, with the count of calls and differences in the log (`[rs-mods] 7-Zip: ... compared`; not released) |
 | `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](details/INSTALL.md#settings-and-switches) |
 | `--count` | each import's calls counted, and listed at the end |
 | `--survey` | with `--boot` or `--run`: a function with no answer is noted and returns 0, and the run goes on, to list what a stage asks for. What follows such a call proves nothing. |
-| `--video FILE` | one of the game's videos (a `.bk2` file) decoded through its Bink library, with a hash of each frame and its sound; `--video-preload` reads it whole first ([The game's videos on arm64](#the-games-videos-on-arm64)) |
+| `RS_NATIVE_BINK=0` | the videos by the game's own Bink library, RAD's, not `libRSBink.so` (not released; [The game's videos](#the-games-videos)) |
+| `RS_BINK_DEBUG=1` | `libRSBink.so`'s own log |
+| `RS_NATIVE_VORBIS=0` | the songs' and sounds' Vorbis by the game's own decoder, not the one both games share (x86-64, not released; [Vorbis](#vorbis)) |
+| `RS_NATIVE_KISSFFT=0` | the sound engine's Kiss FFT by the game's own copy (x86-64, not released) |
+| `--video FILE` | one of the game's videos (a `.bk2` file) decoded, with a hash of each frame and its sound; `--video-preload` reads it whole first, `--video-sound FILE` writes the sound's samples ([The game's videos](#the-games-videos)) |
 | `--bind-only`, `--init-only`, `--boot DIR` | who answers each of the image's imports, then stop; that and the initializers run; that and the game's `GameBootstrap`, with `--frames N` calls of its frame |
 | `--no-overrides` | every game function left as it is, the online services too, and no hook point, mid point or mod. Enter on the title then opens the Uplay sign-in dialog. The network imports are refused all the same. |
 | `--picture`, `--picture-every`, `--picture-frame`, `--keys`, `--frames`, `--size` | [Unattended runs](#unattended-runs) |
@@ -1408,6 +1711,7 @@ The program's exit status:
 | 2 | something not written yet, or arguments it doesn't take |
 | 3 | the game reached an import with no answer. The report names it, with its class, where it was called from, and in which initializer. |
 | 4 | a fault |
+| 5 | on arm64: the game reached a function that its build left out. The line before says which ([DESIGN.md](DESIGN.md#what-the-build-leaves-out)). |
 | the signal SIGALRM | the report of a 3 or a 4 waited five seconds |
 
 For a report from a new machine, run `python3 linux/first_run.py --machine`. The AppImage carries it as its `machine`
@@ -1467,7 +1771,8 @@ The setup (`linux/install/`) and the machine report (`linux/first_run.py`) are P
 for a run alone. The C tests (`linux/test/`) call for the build alone. A run is of each game the change reaches.
 
 The `linux` suite is the Python tests: `test_import_census.py`, `test_first_run.py`, `test_loader.py`,
-`test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`, `test_lp_build_linux.py`,
+`test_downloads.py`, and in `linux/install` `test_rs_install.py`, `test_rs_settings.py`, `test_rs_mods.py`,
+`test_lp_build_linux.py`,
 `test_rs_lp.py`, `test_rs_gui.py`, `test_mac_build_linux.py` and `test_rs_mac.py`. `tools/release/check.py` runs them on
 the machine at hand. On a Mac, their x86-64 builds and game runs skip. So `check.py` lists Linux's build and run as owed, not passed,
 and `checks.json` keeps them for the release commit.
@@ -1506,8 +1811,9 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
   - `BUILD`: the commit, from `git describe --always --dirty`. One that ends in `-dirty` was built from uncommitted
     changes.
   - `LICENSE`, `THIRD_PARTY_NOTICES.md` and `VERSION`
+  - `COPYING.LGPLv2.1`: FFmpeg's licence, for the FFmpeg in `usr/lib/rs-rearmed/libRSBink.so`
 
-  It carries nothing of the game, and no FFmpeg: the videos are the game's own library's.
+  It carries nothing of the game. FFmpeg's source and its two patches are beside the AppImage, not in it.
 - **It starts**: on a host with FUSE, run `./RS_Re-ARMed-<version>-x86_64.AppImage status`. Without FUSE, as in a
   container, `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract` unpacks it into `squashfs-root/`. Then
   `squashfs-root/AppRun status` must run, and `ls squashfs-root/usr/share/rs-rearmed` shows the files above.

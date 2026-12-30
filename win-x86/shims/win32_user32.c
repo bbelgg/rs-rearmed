@@ -533,11 +533,16 @@ static void u_MessageBoxA(rc_ctx *c) {
   uint32_t t = w32_arg(c, 3) & 0xf;
   w32_ret(c, t == 4 || t == 3 ? 6 : 1, 4);  // IDYES for yes/no boxes, else IDOK
 }
-static void u_MessageBoxW(rc_ctx *c) {
+static uint32_t message_box(uint32_t text, uint32_t caption, uint32_t style) {
   char a[512], b[2048];
-  fprintf(stderr, "w32: MessageBox \"%s\": %s\n", w32_wstr(w32_arg(c, 2), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b));
-  uint32_t t = w32_arg(c, 3) & 0xf;
-  w32_ret(c, t == 4 || t == 3 ? 6 : 1, 4);
+  fprintf(stderr, "w32: MessageBox \"%s\": %s\n", w32_wstr(caption, a, sizeof a), w32_wstr(text, b, sizeof b));
+  style &= 0xf;
+  return style == 4 || style == 3 ? 6 : 1;
+}
+static void u_MessageBoxW(rc_ctx *c) { w32_ret(c, message_box(w32_arg(c, 1), w32_arg(c, 2), w32_arg(c, 3)), 4); }
+static void u_MessageBoxIndirectW(rc_ctx *c) {  // (MSGBOXPARAMSW), a runtime error's in Wine's msvcr100
+  uint32_t p = w32_arg(c, 0);
+  w32_ret(c, message_box(w32_rd32(p + 12), w32_rd32(p + 16), w32_rd32(p + 20)), 1);
 }
 static void u_RegisterDeviceNotificationW(rc_ctx *c) { w32_ret(c, 0x00de0001u, 3); }
 static void u_RegisterDeviceNotificationA(rc_ctx *c) { w32_ret(c, 0x00de0001u, 3); }
@@ -591,7 +596,7 @@ static const w32_export fns[] = {
     E(LoadIconW), E(GetCursorInfo), E(GetCursorPos), E(SetCursorPos), E(ClipCursor), E(GetKeyboardState),
     E(GetKeyState), E(GetAsyncKeyState), E(MapVirtualKeyA), E(ToAscii), E(ToUnicode), E(OpenClipboard),
     E(CloseClipboard), E(GetClipboardData), E(EmptyClipboard), E(SetClipboardData), E(CreateDialogParamA),
-    E(GetDlgItem), E(SendDlgItemMessageA), E(MessageBoxA), E(MessageBoxW), E(RegisterDeviceNotificationW),
+    E(GetDlgItem), E(SendDlgItemMessageA), E(MessageBoxA), E(MessageBoxW), E(MessageBoxIndirectW), E(RegisterDeviceNotificationW),
     E(RegisterDeviceNotificationA), E(UnregisterDeviceNotification), E(GetProcessWindowStation),
     E(GetUserObjectInformationW), E(wsprintfA),
 };

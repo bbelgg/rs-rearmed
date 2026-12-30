@@ -1,0 +1,8 @@
+# Override module `vorbis`: the game functions liboverrides_vorbis.a replaces (paths under tools/ws7/recomp/overrides).
+# tools/targets/targets.py makes gen_image.py's skip file of it for the target being built; the target's
+# drops.map adds the dead code of a library the module replaces wholesale.
+# Wwise's Vorbis decoder, by the one both games share (src/vorbis_glue.c), bit-identical to the game's own. Linux has it;
+# the Mac, iPhone and iPad builds don't name the module yet.
+vorbis_setup    # a sound's setup packet
+vorbis_release  # a sound's end: its codebook has one user less
+vorbis_decode   # packets to 16-bit samples

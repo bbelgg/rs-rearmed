@@ -188,6 +188,24 @@ int sysctlbyname(const char *name, void *old, size_t *oldlen, void *new_value, s
   return -1;
 }
 
+// --- huge pages (rs_linux.h) ---
+// What a file of /sys says, "" for one that can't be read
+static const char *sys_file(const char *path, char *buf, size_t n) {
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  ssize_t r = fd < 0 ? -1 : read(fd, buf, n - 1);
+  if (fd >= 0) close(fd);
+  buf[r > 0 ? r : 0] = 0;
+  return buf;
+}
+
+size_t rs_huge_page(void) {
+  const char *e = getenv("RS_HUGE_PAGES");
+  char buf[128];
+  if ((e && *e == '0') || sysconf(_SC_PAGESIZE) != 4096) return 0;
+  if (strstr(sys_file("/sys/kernel/mm/transparent_hugepage/enabled", buf, sizeof buf), "[never]")) return 0;
+  return atol(sys_file("/sys/kernel/mm/transparent_hugepage/hpage_pmd_size", buf, sizeof buf)) == 2 << 20 ? 2 << 20 : 0;
+}
+
 // --- libraries by their Mac names (rs_linux.h) ---
 // This file's own library's folder, where the project's other libraries are.
 static int beside(const char *file, char *out, size_t n) {

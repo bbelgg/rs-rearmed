@@ -3,8 +3,9 @@
 // in), each run from a state made from a seed. Prints the end state per function, which innercases.py compares with
 // Unicorn's run of the original bytes (or of the edited ones), or with the answers it has for the mid points.
 //
-// usage: run64 IMAGE off|on|hooks NAME=ADDR:SEED...
-//   off    the edit switches off, no hooks;  on  every edit switch on;  hooks  the mid points' hooks below
+// usage: run64 IMAGE off|on|onN|hooks NAME=ADDR:SEED...
+//   off    the edit switches off, no hooks;  on  every edit switch on;  onN  group N alone
+//   hooks  the mid points' hooks below
 // Output per function: NAME r0..r15 x0lo x1lo HASH (the scratch buffer's FNV-1a), all hex.
 #include <fcntl.h>
 #include <mach-o/loader.h>
@@ -111,6 +112,7 @@ int main(int argc, char **argv) {
   map_at(STACK, STACK_LEN);
   const char *mode = argv[2];
   if (!strcmp(mode, "on")) memset(rc_edit_on, 1, sizeof rc_edit_on);
+  else if (!strncmp(mode, "on", 2)) rc_edit_on[atoi(mode + 2)] = 1;  // one number of an edit that comes in several
   if (!strcmp(mode, "hooks")) {
     static const struct { const char *name; rc_mid_fn fn; } hooks[] = {
         {"m_reg", h_reg}, {"m_xmm", h_xmm}, {"m_mem", h_mem}, {"m_ptr", h_ptr}, {"m_flags", h_flags},

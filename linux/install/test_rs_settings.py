@@ -76,6 +76,23 @@ class Lists(unittest.TestCase):
         for key, offered in rs_settings.LINUX_CHOICES.items():  # Linux's own default, and otherwise the Mac's values
             self.assertEqual({v for _, v in offered} - {""}, {v for _, v in rs_settings.OPTION[key].kind[1]} - {"", "1"}, key)
 
+    def test_a_raspberry_pis_own_default(self):
+        """Texture filtering, whose default the renderer takes by its graphics (picture_gl.c, aniso_default)."""
+        with tempfile.TemporaryDirectory() as drm:
+            self.assertFalse(rs_settings.raspberry_pi_graphics(os.path.join(drm, "none")))
+            self.assertFalse(rs_settings.raspberry_pi_graphics(drm))
+            for node, driver in (("card0", "vc4"), ("renderD128", "v3d"), ("renderD129", "amdgpu")):
+                os.makedirs(os.path.join(drm, "drivers", driver))
+                os.makedirs(os.path.join(drm, node, "device"))
+                os.symlink(os.path.join(drm, "drivers", driver), os.path.join(drm, node, "device", "driver"))
+                self.assertEqual(rs_settings.raspberry_pi_graphics(drm), node == "renderD128", node)
+        o = rs_settings.OPTION["RS_METAL_ANISO"]
+        for pi, default in ((False, "Default (16x)"), (True, "Default (the game's)")):
+            with mock.patch.object(rs_settings, "raspberry_pi_graphics", return_value=pi):
+                self.assertEqual(rs_settings.choices(o)[0], (default, ""))
+                self.assertEqual([v for _, v in rs_settings.choices(o)], [v for _, v in o.kind[1]])
+        self.assertIn("Raspberry Pi", rs_settings.detail(o))
+
     def test_no_detail_shown_names_the_macs_things(self):
         for o in rs_settings.shown():
             for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple"):
@@ -95,7 +112,7 @@ class Page(unittest.TestCase):
     def test_every_line_under_an_option_is_short(self):
         for o in rs_settings.shown() + list(rs_settings.MODS):
             self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX, o.key)
-        shown = {o.key for o in rs_settings.shown()}
+        shown = {o.key for o in rs_settings.shown(builds=True)}
         for key, line in rs_settings.LINUX_BRIEF.items():
             self.assertIn(key, shown)
             self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
@@ -127,6 +144,8 @@ class Page(unittest.TestCase):
         self.assertFalse(v(o["RS_AUDIO_FRAMES"], "9000") or v(o["RS_AUDIO_FRAMES"], "-1") or v(o["RS_AUDIO_FRAMES"], "x"))
         self.assertTrue(v(o["RS_AUDIO_INPUT_GAIN_DB"], "-12.5") and v(o["RS_AUDIO_INPUT_GAIN_DB"], "36"))
         self.assertFalse(v(o["RS_AUDIO_INPUT_GAIN_DB"], "40") or v(o["RS_AUDIO_INPUT_GAIN_DB"], "loud"))
+        self.assertTrue(v(o["RS_NOTE_TIMING"], "-300") and v(o["RS_NOTE_TIMING"], "25") and v(o["RS_NOTE_TIMING"], ""))
+        self.assertFalse(v(o["RS_NOTE_TIMING"], "301") or v(o["RS_NOTE_TIMING"], "2.5") or v(o["RS_NOTE_TIMING"], "+5"))
         self.assertTrue(v(o["RS_FULLSCREEN"], "1") and not v(o["RS_FULLSCREEN"], "2"))
         self.assertTrue(v(o["RS_MODS_LOG"], "1") and not v(o["RS_MODS_LOG"], "yes"))
         self.assertTrue(v(o["RS_STEAM_ID"], "76561197960265729") and not v(o["RS_STEAM_ID"], "me"))
@@ -171,13 +190,45 @@ class Files(unittest.TestCase):
         mac = {o.key for o in rs_settings.OPTIONS}
         for o in rs_settings.LINUX_ONLY:
             self.assertNotIn(o.key, mac)
-            self.assertIn(o, rs_settings.shown())
+            self.assertIn(o, rs_settings.shown(builds=True))
             self.assertIn(o.group, rs_settings.GROUPS)
         rs_settings.save_options(self.home, {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
         self.assertEqual(rs_settings.read_options(self.home),
                          {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
         env, _ = rs_settings.start_environment(self.home, {})
         self.assertEqual(env.get("RS_AUDIO_EXCLUSIVE"), "1")
+
+    def test_the_builds_options(self):
+        """What the setup reads, under Advanced and off: where this PC builds a game, Learn & Play's page and the Mac
+        game's on arm64. They go into the build driver's environment, where a value that is there already stays."""
+        o = rs_settings.OPTION["RS_BUILD_ONLINE"]
+        self.assertEqual((o.kind, rs_settings.advanced(o), rs_settings.BUILD_OPTIONS), (("toggle", False), True, (o.key,)))
+        self.assertIn(o, rs_settings.shown(True))
+        self.assertIn(o, rs_settings.shown(builds=True))
+        self.assertNotIn(o, rs_settings.shown(builds=False))   # (x86-64's Mac game: its own code runs, nothing is built)
+        self.assertIn("Install Again", rs_settings.brief(o))    # (the page says a change needs no reinstall)
+        env = {}
+        rs_settings.build_environment(self.home, env)
+        self.assertEqual(env, {})
+        rs_settings.save_options(self.home, {"RS_BUILD_ONLINE": "1", "RS_FPS": "60"})
+        rs_settings.build_environment(self.home, env)
+        self.assertEqual(env, {"RS_BUILD_ONLINE": "1"})
+        for there, after in (("0", "0"), ("", "1")):
+            env = {"RS_BUILD_ONLINE": there}
+            rs_settings.build_environment(self.home, env)
+            self.assertEqual(env, {"RS_BUILD_ONLINE": after})
+
+    def test_the_sound_engines_block(self):
+        """Both games', each with its own size as the default, for which nothing is written."""
+        o = rs_settings.OPTION["RS_WWISE_BLOCK"]
+        self.assertEqual([v for _, v in rs_settings.choices(o)], ["", "128", "64", "32"])
+        self.assertEqual([v for _, v in rs_settings.choices(o, lp=True)], ["", "64", "32"])
+        for lp, size in ((False, "256"), (True, "128")):
+            self.assertTrue(rs_settings.choices(o, lp=lp)[0][0].startswith(size + ","))
+            self.assertIn(size, rs_settings.detail(o, lp))
+            self.assertIn(size, rs_settings.brief(o, lp))
+        rs_settings.save_options(self.home, {"RS_WWISE_BLOCK": "64"})
+        self.assertEqual(rs_settings.start_environment(self.home, {})[0].get("RS_WWISE_BLOCK"), "64")
 
     def test_the_render_when_it_is_needed_can_be_set_off(self):
         """Its default is the program's (on with PulseAudio, and with the USB rule): Off is a value of its own."""
@@ -188,6 +239,30 @@ class Files(unittest.TestCase):
         self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_ONE_CALLBACK": "0"})
         env, _ = rs_settings.start_environment(self.home, {})
         self.assertEqual(env.get("RS_AUDIO_ONE_CALLBACK"), "0")
+
+    def test_the_trials_for_less_guitar_delay(self):
+        """Each off until it is chosen, one switch for one number; the same ones for both games."""
+        four = ["RS_AUDIO_GUITAR_START", "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER"]
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual(set(env) & set(four + ["RS_WWISE_BLOCK"]), set())
+        rs_settings.save_options(self.home, {"RS_AUDIO_GUITAR_GATE": "1", "RS_WWISE_BLOCK": "128"})
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual({k: env.get(k) for k in four + ["RS_WWISE_BLOCK"]},
+                         {"RS_AUDIO_GUITAR_START": None, "RS_AUDIO_GUITAR_LIMITERS": None, "RS_AUDIO_GUITAR_GATE": "1",
+                          "RS_AUDIO_LAST_LIMITER": None, "RS_WWISE_BLOCK": "128"})
+        lp = [o.key for o in rs_settings.lp_options()]
+        self.assertLessEqual(set(four + ["RS_WWISE_BLOCK", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_INPUT_LEAN"]), set(lp))
+
+    def test_the_trials_one_switch_is_read_as_the_two_it_is(self):
+        """RS_AUDIO_LAST_MOMENT, of Learn & Play's trial builds: on neither page, but a file that has it still counts."""
+        self.assertNotIn("RS_AUDIO_LAST_MOMENT", rs_settings.OPTION)
+        self.write("options.env", "RS_AUDIO_LAST_MOMENT=1\nRS_AUDIO_INPUT_LEAN=0\n")
+        both = {"RS_AUDIO_ONE_CALLBACK": "1", "RS_AUDIO_INPUT_LEAN": "0"}  # (one of the two set on its own: as set)
+        self.assertEqual(rs_settings.read_options(self.home), both)
+        rs_settings.save_options(self.home, both)
+        self.assertNotIn("LAST_MOMENT", read(rs_settings.options_file(self.home)))
+        self.write("options.env", "RS_AUDIO_LAST_MOMENT=0\n")
+        self.assertEqual(rs_settings.read_options(self.home), {})
 
     def test_the_options_file_as_the_launchers_read_it(self):
         self.write("options.env", "# a note\n  RS_STEAM_PERSONA = A Name With Spaces  \nRS_MODS_LOG=yes\nRS_AUDIO_LOG=1\n"
@@ -218,8 +293,8 @@ class LearnAndPlay(unittest.TestCase):
     ROOT = os.path.join(HERE, "..", "..")
     # Left out, each for a reason rs_settings.py's LP_OFFERED says: the Mac game's audio, Apple's, and the one rule of
     # WirePlumber's, which the Mac game's page has
-    LEFT_OUT = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE", "RS_AUDIO_INPUTS_FIRST",
-                "RS_METAL_COLORS", "RS_AUDIO_USB_STEADY")
+    LEFT_OUT = ("RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE", "RS_AUDIO_INPUTS_FIRST", "RS_METAL_COLORS",
+                "RS_AUDIO_USB_STEADY")
 
     def lp_settings_c(self):
         path = os.path.join(self.ROOT, "win-x86", "app", "lp_settings.c")
@@ -242,7 +317,7 @@ class LearnAndPlay(unittest.TestCase):
         linux = {o.key for o in rs_settings.LINUX_ONLY}
         for o in rs_settings.lp_options():
             self.assertIn(o.key, own if o.key in linux else shared, o.key)
-        self.assertEqual(set(own), {o.key for o in rs_settings.lp_options()} & linux)
+        self.assertEqual(set(own) - set(rs_settings.RENAMED), {o.key for o in rs_settings.lp_options()} & linux)
         mods = re.findall(r'"([A-Z0-9_]+)"', re.search(r"lp_settings_keys\[\] = \{(.*?)\};", src, re.S).group(1))
         self.assertEqual(list(rs_settings.MOD_KEYS), mods)  # (the page's mods: the same list)
 
@@ -275,6 +350,11 @@ class LearnAndPlay(unittest.TestCase):
                 self.assertEqual(key in offered, key in ("RS_GL_MTENGINE", "RS_LATENCY_BUFFER"), key)
             else:
                 self.assertEqual(key in offered, key not in self.LEFT_OUT, key)
+        # the choices Learn & Play has of its own, there and here
+        own = re.findall(r'OptionSpec\(key: "(\w+)"(?:(?!OptionSpec\().)*?lpKind: \.choice\(\[(.*?)\]\)', swift, re.S)
+        self.assertEqual([k for k, _ in own], ["RS_WWISE_BLOCK"])
+        for key, body in own:
+            self.assertEqual(list(rs_settings.LP_CHOICES[key]), re.findall(r'\("([^"]*)", "([^"]*)"\)', body), key)
         lp_details = dict(re.findall(r'BuiltInMod\(key: "(\w+)"(?:(?!BuiltInMod\().)*?lpDetail: "([^"]+)"', swift, re.S))
         self.assertEqual(rs_settings.detail(rs_settings.MODS[1], True), lp_details["RS_MODS_FIXES"])
 

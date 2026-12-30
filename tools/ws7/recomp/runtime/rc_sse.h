@@ -14,10 +14,14 @@
 // MXCSR's rounding control, FTZ and DAZ are the host's, which a guest ldmxcsr
 // sets (rc_int.h, rc_ldmxcsr: FPCR on arm64, the host's MXCSR on x86-64);
 // its exceptions are not modelled.
+// There are three forms: x86-64's, the instruction itself; arm64's, in NEON; and
+// the per-lane ones, which say in C what the instruction does. test/x86/ssecases.py
+// holds the first two to the third, and on x86-64 all of them to the processor.
 // The NEON forms (arm64) use the same FPCR-dependent ops as the scalar ones,
 // so they match them in every rounding mode and with FZ set too.
-// rcpps/rsqrtps are exact 1/x and 1/sqrt(x); Intel's are 12-bit estimates, so
-// the low mantissa bits differ (the result is more accurate).
+// rcpps/rsqrtps are exact 1/x and 1/sqrt(x) in every form; the real ones are 12-bit
+// estimates (Intel's and AMD's differ), so the low mantissa bits differ (the result
+// is more accurate).
 #ifndef RC_SSE_H
 #define RC_SSE_H
 #include "rc.h"
@@ -67,6 +71,148 @@ RC_AI rc_v128 rc_set32(rc_v128 x, uint32_t v) { rc_vd4 t = (rc_vd4)x; t[0] = v; 
 // movss xmm, xmm: lane 0 of s into d
 RC_AI rc_v128 rc_movss(rc_v128 d, rc_v128 s) { return rc_set32(d, ((rc_vd4)s)[0]); }
 
+#if defined(__x86_64__)
+// x86-64: the host's own cvtsd2si and cvtss2si, which round as its MXCSR says (rc_ldmxcsr) and give the integer
+// indefinite out of range and for NaN, as the guest's do. rint would not do: gcc's inline one rounds |d| and puts the
+// sign back, which is right in round to nearest alone.
+static inline int32_t rc_cvt_f64_i32(double d) { int32_t r; RC_XCVT("cvtsd2si", r, d); return r; }
+static inline int64_t rc_cvt_f64_i64(double d) { int64_t r; RC_XCVT("cvtsd2si", r, d); return r; }
+static inline int32_t rc_cvt_f32_i32(float f) { int32_t r; RC_XCVT("cvtss2si", r, f); return r; }
+static inline int64_t rc_cvt_f32_i64(float f) { int64_t r; RC_XCVT("cvtss2si", r, f); return r; }
+#endif
+
+#if defined(__x86_64__) && !defined(RC_SSE_GENERIC)
+// --- x86-64: the instruction the helper is named for -----------------------
+// The processor's own answer is what the game's code got on Windows: its NaNs, its
+// masks, its integer indefinite, and MXCSR's rounding and flushing.
+// What computes with floats is asm. A C a + b, or an intrinsic, which is the same to
+// the compiler, is the compiler's to turn round, and of two NaNs the first operand's
+// is the answer; and to fold, with a NaN of its own and rounded to nearest. What
+// only moves, compares or counts bits is an intrinsic, which it may join with its
+// neighbours. asm is in the VEX form where the compiler writes AVX: the two
+// encodings side by side cost transitions. Its {vex3} keeps the operands as they are
+// written: clang's assembler turns those of vaddps, vmulps, vaddpd and vmulpd round
+// where that makes the instruction a byte shorter. The names of SSE3 and SSSE3 need no
+// switch of the compiler's in asm; the setup asks for both (rs_lp.py,
+// processor_check).
+#define RC_X86 1
+#include <emmintrin.h>
+#define RC_VR(e) ((rc_v128)(e))
+#ifdef __AVX__
+#define RC_XASM1(OP, r, b) __asm__("v" OP " %1, %0" : "=x"(r) : "x"(b))
+#define RC_XASM2(OP, r, a, b) __asm__("%{vex3%} v" OP " %2, %1, %0" : "=x"(r) : "x"(a), "x"(b))
+#define RC_XASM3(OP, r, a, b, n) __asm__("v" OP " %3, %2, %1, %0" : "=x"(r) : "x"(a), "x"(b), "i"(n))
+#else
+#define RC_XASM1(OP, r, b) __asm__(OP " %1, %0" : "=x"(r) : "x"(b))
+#define RC_XASM2(OP, r, a, b) __asm__(OP " %2, %0" : "=x"(r) : "0"(a), "x"(b))
+#define RC_XASM3(OP, r, a, b, n) __asm__(OP " %3, %2, %0" : "=x"(r) : "0"(a), "x"(b), "i"(n))
+#endif
+// a helper by its instruction in asm: all of the destination from b (X1), or from a and b (X2)
+#define RC_X1(OP) RC_AI rc_v128 rc_##OP(rc_v128 a, rc_v128 b) { rc_v128 r; (void)a; RC_XASM1(#OP, r, b); return r; }
+#define RC_X2(OP) RC_AI rc_v128 rc_##OP(rc_v128 a, rc_v128 b) { rc_v128 r; RC_XASM2(#OP, r, a, b); return r; }
+// ... and by its intrinsic, over floats, doubles and integers
+#define RC_XF(OP, F) RC_AI rc_v128 rc_##OP(rc_v128 a, rc_v128 b) { return RC_VR(F((__m128)a, (__m128)b)); }
+#define RC_XD(OP, F) RC_AI rc_v128 rc_##OP(rc_v128 a, rc_v128 b) { return RC_VR(F((__m128d)a, (__m128d)b)); }
+#define RC_XI(OP, F) RC_AI rc_v128 rc_##OP(rc_v128 a, rc_v128 b) { return RC_VR(F((__m128i)a, (__m128i)b)); }
+
+RC_X2(addps) RC_X2(subps) RC_X2(mulps) RC_X2(divps) RC_X2(minps) RC_X2(maxps)
+RC_X2(addpd) RC_X2(subpd) RC_X2(mulpd) RC_X2(divpd) RC_X2(minpd) RC_X2(maxpd)
+RC_X2(addss) RC_X2(subss) RC_X2(mulss) RC_X2(divss) RC_X2(minss) RC_X2(maxss)
+RC_X2(addsd) RC_X2(subsd) RC_X2(mulsd) RC_X2(divsd) RC_X2(minsd) RC_X2(maxsd)
+RC_X1(sqrtps) RC_X1(sqrtpd) RC_X2(sqrtss) RC_X2(sqrtsd)
+RC_X2(haddps) RC_X2(hsubps) RC_X2(haddpd) RC_X2(hsubpd) RC_X2(addsubps) RC_X2(addsubpd)
+RC_X1(cvtdq2ps) RC_X1(cvttps2dq) RC_X1(cvtps2dq) RC_X1(cvtps2pd)
+RC_X1(cvtdq2pd) RC_X1(cvtpd2ps) RC_X1(cvttpd2dq) RC_X1(cvtpd2dq)
+
+// 1/x and 1/sqrt(x), exact as in the other forms: a denormal operand, or result, is a zero of its sign
+RC_AI rc_v128 rc_xdz(rc_v128 x) {
+  rc_v128 sign = (rc_v128)_mm_set1_epi32(INT32_MIN);
+  rc_v128 small = (rc_v128)_mm_cmplt_ps((__m128)(x & ~sign), _mm_set1_ps(1.17549435e-38f));
+  return x & (~small | sign);
+}
+RC_AI rc_v128 rc_rcpps(rc_v128 a, rc_v128 b) { return rc_xdz(rc_divps((rc_v128)_mm_set1_ps(1.0f), rc_xdz(b))); }
+RC_AI rc_v128 rc_rsqrtps(rc_v128 a, rc_v128 b) { return rc_divps((rc_v128)_mm_set1_ps(1.0f), rc_sqrtps(b, rc_xdz(b))); }
+// (the scalar in all four lanes: nothing is computed with what the others hold)
+RC_AI rc_v128 rc_xall(rc_v128 b) { return RC_VR(_mm_shuffle_ps((__m128)b, (__m128)b, 0)); }
+RC_AI rc_v128 rc_rcpss(rc_v128 a, rc_v128 b) { return rc_movss(a, rc_rcpps(a, rc_xall(b))); }
+RC_AI rc_v128 rc_rsqrtss(rc_v128 a, rc_v128 b) { return rc_movss(a, rc_rsqrtps(a, rc_xall(b))); }
+
+// compares: the predicate is a literal, so one case is left of the switch
+#define RC_XCMP(S, T) RC_AI rc_v128 rc_cmp##S(rc_v128 a, rc_v128 b, int p) { \
+  switch (p & 7) { \
+    case 0: return RC_VR(_mm_cmpeq_##S((T)a, (T)b)); \
+    case 1: return RC_VR(_mm_cmplt_##S((T)a, (T)b)); \
+    case 2: return RC_VR(_mm_cmple_##S((T)a, (T)b)); \
+    case 3: return RC_VR(_mm_cmpunord_##S((T)a, (T)b)); \
+    case 4: return RC_VR(_mm_cmpneq_##S((T)a, (T)b)); \
+    case 5: return RC_VR(_mm_cmpnlt_##S((T)a, (T)b)); \
+    case 6: return RC_VR(_mm_cmpnle_##S((T)a, (T)b)); \
+    default: return RC_VR(_mm_cmpord_##S((T)a, (T)b)); \
+  } }
+RC_XCMP(ps, __m128) RC_XCMP(pd, __m128d) RC_XCMP(ss, __m128) RC_XCMP(sd, __m128d)
+
+// moves of lanes (macros where the instruction takes an immediate: it is a literal in the generated code)
+#define rc_shufps(a, b, imm) RC_VR(_mm_shuffle_ps((__m128)(a), (__m128)(b), (imm)))
+#define rc_shufpd(a, b, imm) RC_VR(_mm_shuffle_pd((__m128d)(a), (__m128d)(b), (imm) & 3))
+#define rc_pshufd(a, b, imm) RC_VR(_mm_shuffle_epi32((__m128i)(b), (imm)))
+#define rc_pshufhw(a, b, imm) RC_VR(_mm_shufflehi_epi16((__m128i)(b), (imm)))
+#define rc_pshuflw(a, b, imm) RC_VR(_mm_shufflelo_epi16((__m128i)(b), (imm)))
+#define rc_palignr(a, b, imm) ({ rc_v128 r_; RC_XASM3("palignr", r_, a, b, imm); r_; })
+RC_X2(pshufb) RC_X1(movshdup) RC_X1(movsldup) RC_X1(movddup)
+RC_XF(unpcklps, _mm_unpacklo_ps) RC_XF(unpckhps, _mm_unpackhi_ps)
+RC_XD(unpcklpd, _mm_unpacklo_pd) RC_XD(unpckhpd, _mm_unpackhi_pd)
+RC_XI(punpcklbw, _mm_unpacklo_epi8) RC_XI(punpckhbw, _mm_unpackhi_epi8)
+RC_XI(punpcklwd, _mm_unpacklo_epi16) RC_XI(punpckhwd, _mm_unpackhi_epi16)
+RC_XI(punpckldq, _mm_unpacklo_epi32) RC_XI(punpckhdq, _mm_unpackhi_epi32)
+RC_XI(punpcklqdq, _mm_unpacklo_epi64) RC_XI(punpckhqdq, _mm_unpackhi_epi64)
+
+// integers
+RC_XI(paddb, _mm_add_epi8) RC_XI(paddw, _mm_add_epi16) RC_XI(paddd, _mm_add_epi32) RC_XI(paddq, _mm_add_epi64)
+RC_XI(psubb, _mm_sub_epi8) RC_XI(psubw, _mm_sub_epi16) RC_XI(psubd, _mm_sub_epi32) RC_XI(psubq, _mm_sub_epi64)
+RC_XI(paddsb, _mm_adds_epi8) RC_XI(paddsw, _mm_adds_epi16) RC_XI(paddusb, _mm_adds_epu8) RC_XI(paddusw, _mm_adds_epu16)
+RC_XI(psubsb, _mm_subs_epi8) RC_XI(psubsw, _mm_subs_epi16) RC_XI(psubusb, _mm_subs_epu8) RC_XI(psubusw, _mm_subs_epu16)
+RC_XI(pcmpeqb, _mm_cmpeq_epi8) RC_XI(pcmpeqw, _mm_cmpeq_epi16) RC_XI(pcmpeqd, _mm_cmpeq_epi32)
+RC_XI(pcmpgtb, _mm_cmpgt_epi8) RC_XI(pcmpgtw, _mm_cmpgt_epi16) RC_XI(pcmpgtd, _mm_cmpgt_epi32)
+RC_XI(pminub, _mm_min_epu8) RC_XI(pmaxub, _mm_max_epu8) RC_XI(pminsw, _mm_min_epi16) RC_XI(pmaxsw, _mm_max_epi16)
+RC_XI(pavgb, _mm_avg_epu8) RC_XI(pavgw, _mm_avg_epu16) RC_XI(psadbw, _mm_sad_epu8) RC_XI(pmaddwd, _mm_madd_epi16)
+RC_XI(pmullw, _mm_mullo_epi16) RC_XI(pmulhw, _mm_mulhi_epi16) RC_XI(pmulhuw, _mm_mulhi_epu16)
+RC_XI(pmuludq, _mm_mul_epu32)
+RC_XI(packsswb, _mm_packs_epi16) RC_XI(packuswb, _mm_packus_epi16) RC_XI(packssdw, _mm_packs_epi32)
+RC_X2(phaddd) RC_X2(phsubd) RC_X2(phaddw) RC_X2(phsubw)
+
+// shifts by the count in b[0] (an immediate is passed as {imm, 0})
+RC_XI(psllw, _mm_sll_epi16) RC_XI(pslld, _mm_sll_epi32) RC_XI(psllq, _mm_sll_epi64)
+RC_XI(psrlw, _mm_srl_epi16) RC_XI(psrld, _mm_srl_epi32) RC_XI(psrlq, _mm_srl_epi64)
+RC_XI(psraw, _mm_sra_epi16) RC_XI(psrad, _mm_sra_epi32)
+// ... and by bytes, whose count is always an immediate: one case is left of the switch
+#define RC_XBYTES(OP, F) RC_AI rc_v128 rc_##OP(rc_v128 a, rc_v128 b) { \
+  __m128i v = (__m128i)a; \
+  switch (b[0]) { \
+    case 0: return a; \
+    case 1: return RC_VR(F(v, 1)); \
+    case 2: return RC_VR(F(v, 2)); \
+    case 3: return RC_VR(F(v, 3)); \
+    case 4: return RC_VR(F(v, 4)); \
+    case 5: return RC_VR(F(v, 5)); \
+    case 6: return RC_VR(F(v, 6)); \
+    case 7: return RC_VR(F(v, 7)); \
+    case 8: return RC_VR(F(v, 8)); \
+    case 9: return RC_VR(F(v, 9)); \
+    case 10: return RC_VR(F(v, 10)); \
+    case 11: return RC_VR(F(v, 11)); \
+    case 12: return RC_VR(F(v, 12)); \
+    case 13: return RC_VR(F(v, 13)); \
+    case 14: return RC_VR(F(v, 14)); \
+    case 15: return RC_VR(F(v, 15)); \
+    default: return (rc_v128){0, 0}; \
+  } }
+RC_XBYTES(pslldq, _mm_slli_si128) RC_XBYTES(psrldq, _mm_srli_si128)
+
+RC_AI uint32_t rc_movmskps(rc_v128 a) { return (uint32_t)_mm_movemask_ps((__m128)a); }
+RC_AI uint32_t rc_movmskpd(rc_v128 a) { return (uint32_t)_mm_movemask_pd((__m128d)a); }
+RC_AI uint32_t rc_pmovmskb(rc_v128 a) { return (uint32_t)_mm_movemask_epi8((__m128i)a); }
+
+#else  // arm64's forms and the per-lane ones, to the end of the moves to general registers
 // arm64: packed float ops, compares, conversions and lane moves are NEON ops (the
 // generic per-lane forms below are the reference; -DRC_SSE_GENERIC selects them).
 #if defined(__aarch64__) && !defined(RC_SSE_GENERIC)
@@ -174,33 +320,61 @@ RC_PS(rc_rcpps, rc_rcpf(B))
 RC_PS(rc_rsqrtps, rc_rsqrtf(B))
 
 // horizontal / addsub
+// A NaN in b, in the lanes that hsub and addsub subtract. The processor's are a - b, which gives it as it is: so here
+// on x86-64, and for Learn & Play (RC_GUEST32), whose original runs on Windows. Rosetta 2, the reference for the Mac
+// game, adds -b, and the NaN comes out with its sign turned: so here for that game on arm64, on purpose.
+// test/x86/ssecases.py sets RC_SUB_NEGATED, to try that one there too.
+#if defined(__x86_64__) || (defined(RC_GUEST32) && !defined(RC_SUB_NEGATED))
+#define RC_SUB_AS_IS 1
+#endif
 #if RC_NEON
-// a op b over the even/odd lanes of (a:b); the "subtract" lanes add -b.
+// a op b over the even/odd lanes of (a:b).
 RC_AI rc_v128 rc_haddps(rc_v128 a_, rc_v128 b_) {
   float32x4_t a = rc_vf(a_), b = rc_vf(b_), l = vuzp1q_f32(a, b), h = vuzp2q_f32(a, b);
   return RC_VR(rc_vxnanf(vaddq_f32(l, h), l, h));
 }
 RC_AI rc_v128 rc_hsubps(rc_v128 a_, rc_v128 b_) {
+#ifdef RC_SUB_AS_IS
+  float32x4_t a = rc_vf(a_), b = rc_vf(b_), l = vuzp1q_f32(a, b), h = vuzp2q_f32(a, b);
+  return RC_VR(rc_vxnanf(vsubq_f32(l, h), l, h));
+#else
   float32x4_t a = rc_vf(a_), b = rc_vf(b_), l = vuzp1q_f32(a, b), h = vnegq_f32(vuzp2q_f32(a, b));
   return RC_VR(rc_vxnanf(vaddq_f32(l, h), l, h));
+#endif
 }
 RC_AI rc_v128 rc_haddpd(rc_v128 a_, rc_v128 b_) {
   float64x2_t a = rc_vd(a_), b = rc_vd(b_), l = vzip1q_f64(a, b), h = vzip2q_f64(a, b);
   return RC_VR(rc_vxnand(vaddq_f64(l, h), l, h));
 }
 RC_AI rc_v128 rc_hsubpd(rc_v128 a_, rc_v128 b_) {
+#ifdef RC_SUB_AS_IS
+  float64x2_t a = rc_vd(a_), b = rc_vd(b_), l = vzip1q_f64(a, b), h = vzip2q_f64(a, b);
+  return RC_VR(rc_vxnand(vsubq_f64(l, h), l, h));
+#else
   float64x2_t a = rc_vd(a_), b = rc_vd(b_), l = vzip1q_f64(a, b), h = vnegq_f64(vzip2q_f64(a, b));
   return RC_VR(rc_vxnand(vaddq_f64(l, h), l, h));
+#endif
 }
 RC_AI rc_v128 rc_addsubps(rc_v128 a_, rc_v128 b_) {
   float32x4_t a = rc_vf(a_), b = rc_vf(b_);
+#ifdef RC_SUB_AS_IS
+  float32x4_t n = vreinterpretq_f32_u64(veorq_u64(vreinterpretq_u64_f32(b), vdupq_n_u64(0x80000000ull)));
+  return RC_VR(rc_vxnanf(vaddq_f32(a, n), a, b));
+#else
   b = vreinterpretq_f32_u64(veorq_u64(vreinterpretq_u64_f32(b), vdupq_n_u64(0x80000000ull)));
   return RC_VR(rc_vxnanf(vaddq_f32(a, b), a, b));
+#endif
 }
 RC_AI rc_v128 rc_addsubpd(rc_v128 a_, rc_v128 b_) {
   float64x2_t a = rc_vd(a_), b = rc_vd(b_);
+#ifdef RC_SUB_AS_IS
+  uint64x2_t sign = vcombine_u64(vcreate_u64(1ull << 63), vcreate_u64(0));
+  float64x2_t n = vreinterpretq_f64_u64(veorq_u64(vreinterpretq_u64_f64(b), sign));
+  return RC_VR(rc_vxnand(vaddq_f64(a, n), a, b));
+#else
   b = vreinterpretq_f64_u64(veorq_u64(vreinterpretq_u64_f64(b), vcombine_u64(vcreate_u64(1ull << 63), vcreate_u64(0))));
   return RC_VR(rc_vxnand(vaddq_f64(a, b), a, b));
+#endif
 }
 #else
 RC_AI rc_v128 rc_haddps(rc_v128 a, rc_v128 b) {
@@ -209,10 +383,13 @@ RC_AI rc_v128 rc_haddps(rc_v128 a, rc_v128 b) {
   r.f[2] = rc_xnanf(y.f[0] + y.f[1], y.f[0], y.f[1]); r.f[3] = rc_xnanf(y.f[2] + y.f[3], y.f[2], y.f[3]);
   return r.v;
 }
-// The "subtract" lanes of hsub/addsub are a + (-b): a NaN b comes out with its
-// sign flipped. That is what Rosetta 2 (the reference for this project) does.
+#ifdef RC_SUB_AS_IS
+RC_AI float rc_xsubf(float a, float b) { return rc_xnanf(a - b, a, b); }
+RC_AI double rc_xsubd(double a, double b) { return rc_xnand(a - b, a, b); }
+#else
 RC_AI float rc_xsubf(float a, float b) { return rc_xnanf(a + -b, a, -b); }
 RC_AI double rc_xsubd(double a, double b) { return rc_xnand(a + -b, a, -b); }
+#endif
 RC_AI rc_v128 rc_hsubps(rc_v128 a, rc_v128 b) {
   rc_vu x = RC_U(a), y = RC_U(b), r;
   r.f[0] = rc_xsubf(x.f[0], x.f[1]); r.f[1] = rc_xsubf(x.f[2], x.f[3]);
@@ -292,14 +469,7 @@ RC_AI rc_v128 rc_cmpsd(rc_v128 a, rc_v128 b, int p) {
 }
 
 // --- conversions ------------------------------------------------------------
-#if defined(__x86_64__)
-// x86-64: the host's own cvtsd2si, which rounds as its MXCSR says (rc_ldmxcsr) and gives the integer indefinite out
-// of range and for NaN, as the guest's does. rint would not do: gcc's inline one rounds |d| and puts the sign back,
-// which is right in round to nearest alone.
-#include <emmintrin.h>
-static inline int32_t rc_cvt_f64_i32(double d) { return _mm_cvtsd_si32(_mm_set_sd(d)); }
-static inline int64_t rc_cvt_f64_i64(double d) { return _mm_cvtsd_si64(_mm_set_sd(d)); }
-#else
+#if !defined(__x86_64__)  // (x86-64's: above)
 static inline int32_t rc_cvt_f64_i32(double d) {  // round to nearest even
   double r = __builtin_rint(d);
   return (r >= -2147483648.0 && r < 2147483648.0) ? (int32_t)r : INT32_MIN;
@@ -308,9 +478,9 @@ static inline int64_t rc_cvt_f64_i64(double d) {
   double r = __builtin_rint(d);
   return (r >= -9223372036854775808.0 && r < 9223372036854775808.0) ? (int64_t)r : INT64_MIN;
 }
-#endif
 static inline int32_t rc_cvt_f32_i32(float f) { return rc_cvt_f64_i32((double)f); }
 static inline int64_t rc_cvt_f32_i64(float f) { return rc_cvt_f64_i64((double)f); }
+#endif
 
 #if RC_NEON
 // fcvtzs saturates (NaN -> 0): lanes not below 2^31 (or NaN) get INT_MIN.
@@ -642,6 +812,7 @@ RC_AI uint32_t rc_pmovmskb(rc_v128 a) {
   return m;
 }
 #endif
+#endif  // x86-64, or arm64 and per lane
 RC_AI uint32_t rc_pextrw(rc_v128 a, int imm) { return ((rc_vw8)a)[imm & 7]; }
 RC_AI rc_v128 rc_pinsrw(rc_v128 a, uint64_t v, int imm) { rc_vw8 x = (rc_vw8)a; x[imm & 7] = (uint16_t)v; return (rc_v128)x; }
 

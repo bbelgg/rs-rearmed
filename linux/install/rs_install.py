@@ -40,8 +40,8 @@ laid out as the Mac app's home is:
                  on the Mac): clones where the file system has them (btrfs, XFS), which take no room. A Steam
                  update, an uninstall or a cleared download cannot break it. Custom songs go in game/dlc.
     image/       the game's decrypted code (tools/steamless/decrypt.py), which rs-rearmed loads, and beside it the
-                 game's own Bink library (libBink2Macx64.dylib, RAD's), which it loads to play the videos; on arm64
-                 the program built on the PC and its libraries too (rs_mac.py)
+                 game's own Bink library (libBink2Macx64.dylib, RAD's), which plays the videos with RS_NATIVE_BINK=0;
+                 on arm64 the program built on the PC and its libraries too (rs_mac.py)
     steam/       the saves (the offline Steam library's), started from Steam's own copy of them
     logs/        last-run.log, the game's output (on a terminal as well), and previous-run.log, the run before's;
                  installer.log and previous-installer.log, the setup's and refresh's; netguard.log, seed.log
@@ -841,9 +841,7 @@ def setup(args, run_child=None):
     code = decrypt.main(["--game", game, "--output", image])
     if code:
         raise Failure("the game's program in %s could not be used (see above)" % game, code)
-    if not copy_bink(game, home):  # (arm64: the build translates it with the game's code)
-        say("The game's video library (%s) is not in %s: that folder isn't whole. The game will close when it opens a "
-            "video, as a lesson does. Copy the folder again and install again." % (BINK_LIBRARY, game))
+    copy_bink(game, home)
     # 3. the DLC, then the copy, which takes the Mac archives from Steam's downloads
     dlc = []
     if origin == "folder" and not args.no_dlc and not gamefiles.depot_source(game):
@@ -1010,9 +1008,10 @@ def write_ini(game, env):
 
 def game_frames(game, env):
     """The buffer the game asks of the sound system, in frames, as linux/darwin/dw_audio.c works it out: RS_AUDIO_FRAMES
-    (kept within 32 and 4096), else 256, and at most half the game's ring, 128 frames for each step of LatencyBuffer in
-    the copy's Rocksmith.ini (as write_ini left it). None for RS_AUDIO_FRAMES=0, or another value that is not a number:
-    the game's own, as it sets it."""
+    (kept within 32 and 4096), else 256, or the sound engine's smaller block (RS_WWISE_BLOCK); and at most half the
+    game's ring, a block for each step of LatencyBuffer in the copy's Rocksmith.ini (as write_ini left it), or all of it
+    where a smaller block is rendered as the output asks (RS_AUDIO_ONE_CALLBACK, on by itself then). None for
+    RS_AUDIO_FRAMES=0, or another value that is not a number: the game's own, as it sets it."""
     value = env.get("RS_AUDIO_FRAMES", "")
     try:
         n = int(value) if value else -1
@@ -1020,7 +1019,10 @@ def game_frames(game, env):
         return None
     if n == 0:
         return None
-    frames = 256 if n < 0 else min(max(n, 32), 4096)
+    block = {"1": 128, "128": 128, "64": 64, "32": 32}.get(env.get("RS_WWISE_BLOCK", ""), 256)
+    asked = block < 256 and (env.get("RS_AUDIO_ONE_CALLBACK") or "1")[0] not in "0nNfF"
+    step = block if asked else block // 2
+    frames = block if n < 0 else min(max(n, 32), 4096)
     section = None
     try:
         with open(os.path.join(game, "Rocksmith.ini"), encoding="utf-8", errors="replace") as f:
@@ -1031,7 +1033,7 @@ def game_frames(game, env):
                 elif section == "[Audio]" and line.startswith("LatencyBuffer="):
                     steps = line.partition("=")[2].strip()
                     if re.match(r"([1-9]|1[0-6])$", steps):
-                        frames = min(frames, 128 * int(steps))
+                        frames = min(frames, max(32, step * int(steps)))
                     break
     except OSError:
         pass
@@ -1544,23 +1546,13 @@ def goes_nowhere(fd):
 
 def copy_bink(game, home):
     """RAD's Bink library, the game's libBink2Macx64.dylib, from the Mac game's folder into image/, where rs-rearmed
-    loads it beside the image to play the videos. Whether it is there."""
+    finds it with RS_NATIVE_BINK=0. Nothing else needs it: the videos are played by libRSBink.so."""
     src = os.path.join(game, os.path.dirname(GAME_BINARY), BINK_LIBRARY)
     dest = os.path.join(home, "image", BINK_LIBRARY)
     if os.path.isfile(src):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copyfile(src, dest + ".part")
         os.replace(dest + ".part", dest)
-    return os.path.isfile(dest)
-
-
-def bink_source(home):
-    """The Mac game's folder the copy was made from (its source.json), or None."""
-    try:
-        with open(os.path.join(home, "game", ".rearmed", "source.json"), encoding="utf-8") as f:
-            return json.load(f).get("source") or None
-    except (OSError, ValueError, AttributeError):
-        return None
 
 
 def must_be_set_up(home):
@@ -1575,6 +1567,16 @@ def must_be_set_up(home):
                           "again (Install in the installer's window, or setup): what is copied is kept.", 3)
         raise Failure("RS Re-ARMed has no copy of the game's files in %s yet: install it first (Install in the "
                       "installer's window, or setup)." % home, 3)
+
+
+def huge_heap(env):
+    """The Mac game's memory is glibc's heap. It is asked for on huge pages, where the system has them for a program that
+    asks, as the program asks for its image's (rs_huge_page, linux/compat/compat.c). glibc reads this before the program
+    runs. With pages of more than 4 KB a huge one is 32 MB or more, so not there. RS_HUGE_PAGES=0 turns both off, and a
+    GLIBC_TUNABLES with an answer of its own stays."""
+    now = env.get("GLIBC_TUNABLES", "")
+    if not env.get("RS_HUGE_PAGES", "").startswith("0") and "glibc.malloc.hugetlb=" not in now and os.sysconf("SC_PAGE_SIZE") == 4096:
+        env["GLIBC_TUNABLES"] = ":".join(filter(None, (now, "glibc.malloc.hugetlb=1")))
 
 
 def prepare(home, steam, base=None):
@@ -1614,18 +1616,6 @@ def prepare(home, steam, base=None):
         except OSError as e:
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     no_credentials(home)
-    # A home set up before the videos were RAD's library's has none beside the image yet: it comes from the Mac game
-    # the copy was made from. (On arm64 the program is built with it, and says when it wasn't: rs_mac.py.)
-    if not os.path.isfile(os.path.join(home, "image", BINK_LIBRARY)):
-        source = bink_source(home)
-        try:
-            there = bool(source) and copy_bink(source, home)
-        except OSError:
-            there = False
-        if not there:
-            notes.append("[videos] the game's Bink library (%s) is not in %s, nor in the Mac game's folder: the game "
-                         "closes when it opens a video, as a lesson does. Run the setup again."
-                         % (BINK_LIBRARY, os.path.join(home, "image")))
     players = env.get("RS_MODS_PLAYERS", "") in ("", "3", "4")  # (4 when not set, as mods_shared.h has it)
     older = False
     if not runs_as_is() and not os.environ.get("RS_REARMED_BIN"):
@@ -1639,6 +1629,7 @@ def prepare(home, steam, base=None):
         notes.append("[menus] no files of players 3 and 4 in the copy: the game is for two players")
     title_logo(game, env)
     write_ini(game, env)
+    huge_heap(env)
     return env, notes
 
 

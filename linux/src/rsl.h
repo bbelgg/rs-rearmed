@@ -8,9 +8,10 @@
 //   - the Darwin layer's (linux/darwin), where it has one;
 //   - one of the project's replacement libraries built for Linux (the Steam library, the renderer, Cg), where the
 //     table says `shim` and the library is beside this program;
-//   - the game's own Bink library, RAD's libBink2Macx64.dylib, where the table says `game`: a second Mach-O, which
-//     the setup copies beside the image and rsl_load() loads as it loads the image (its imports answered from the
-//     same table, linux/bink-imports.tsv having the ones the image lacks), where there is room, rebased;
+//   - where the table says `game`, the videos' (the game's 16 imports of its Bink library): the project's libRSBink.so,
+//     or, with RS_NATIVE_BINK=0 or without that one, the game's own, RAD's libBink2Macx64.dylib. That is a second
+//     Mach-O, which the setup copies beside the image and rsl_load() loads as it loads the image (its imports answered
+//     from the same table, linux/bink-imports.tsv having the ones the image lacks), where there is room, rebased;
 //   - else an address in a region with no access, one per import, so that the first call or read of it stops the
 //     run and names it.
 //
@@ -19,8 +20,8 @@
 // That is x86-64's program (loader.c, patch.c, direct.c). On arm64 the game's code can't run as it is, and the same
 // functions below have its translation run in its place (translated.c, docs/linux/ARM64.md): the recompiler's runtime
 // maps the image and asks rsl_answer for each import, from the same table; the override modules, the hook points and
-// the built-in fixes are in the translation; RAD's library is translated and loaded as the image is, where the build had
-// it. The rest of the program is the same.
+// the built-in fixes are in the translation; RAD's library is translated and loaded as the image is, where the build was
+// asked for it (RS_BUILD_BINK=1). The rest of the program is the same.
 #ifndef RSL_H
 #define RSL_H
 
@@ -46,11 +47,12 @@ typedef struct {
   uint64_t text_lo, text_hi;  // its __TEXT
   int ninits;                 // static initializers (__mod_init_func)
   int unwind;                 // 1: its unwind tables are registered with the host's unwinder
-  uint64_t bink_lo, bink_hi;  // RAD's Bink library, where it was loaded; 0 when it was not beside the image
+  uint64_t bink_lo, bink_hi;  // RAD's Bink library, where it was loaded; 0 when it was not
   int bink_exports;           // the functions it exports
 } rsl_info;
 
-// The end of the line at a start without RAD's library (imports.c's no_video): what a player will see, and the way out
+// The end of the line at a start with neither video library (imports.c's no_video): what a player will see, and the way
+// out
 #define NO_VIDEOS ": the game closes when it opens one, as a lesson does. Install the game again\n"
 
 // 0, or -1 with the reason on stderr. With COUNT_CALLS every call of an import is counted (rsl_import_calls).
@@ -68,8 +70,9 @@ void rsl_survey(int on);
 void rsl_report_survey(FILE *out);
 int rsl_survey_note(const rsl_import *im);  // 1 the first time
 
-// One of the game's videos decoded through RAD's library, a line for each frame (video.c); an exit status.
-int rsl_video(const char *file, int preload);
+// One of the game's videos decoded through the library that plays them, a line for each frame, and its sound's samples
+// into the file SAMPLES where one is given (video.c); an exit status.
+int rsl_video(const char *file, int preload, const char *samples);
 
 // --- the shell (shell.c, where SDL 3 is there to build with) ---
 typedef struct {
@@ -108,6 +111,7 @@ int rsl_live_switch(const char *name, const char *value);
 void rsl_set_sharpen(const char *value);            // Adv Display Settings' SHARPENING, as the game runs
 void rsl_before_swap(int vsync);
 void rsl_after_swap(int vsync);
+int rsl_low_latency(void);         // RS_METAL_DRAWABLES=2, or as Adv Display Settings has set it since
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
 // Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)
 int rsl_audio_exclusive_wanted(void);
@@ -125,9 +129,18 @@ void *rsl_shim_function(const char *library, const char *name);
 struct rc_ctx;
 // The game function at ADDRESS becomes a jump to NATIVE, an override as rc_ov.h has them. 0, or -1.
 int rsl_override(uint64_t address, void (*native)(struct rc_ctx *), const char *name);
+// The game function at ADDRESS becomes a jump to NATIVE, a function of the same C type (x86-64's alone). 0, or -1.
+int rsl_replace(uint64_t address, const void *native, const char *name);
+// The game's libpng, libjpeg and Lua (libraries.c; x86-64's alone), each but the ones a switch leaves the game's own:
+// a part of rsl_install_overrides. How many functions, or -1.
+int rsl_install_libraries(void);
 // The override modules this build has (`online`: the game stays offline; the built-in fixes' replaced
-// functions). How many functions, or -1.
+// functions; the libraries). How many functions, or -1.
 int rsl_install_overrides(void);
+// Of those the game's JSON (overrides/src/json_glue.c), which x86-64's tests put in alone. How many functions, or -1.
+int rsl_install_json(void);
+// And the game's busiest functions (overrides/src/busy.h), x86-64's alone. How many, or -1.
+int rsl_install_busy(void);
 // A hook point (rc_hook.h) at the function at ADDRESS, with the index rc_hook.c knows it by. 0, or -1.
 int rsl_hook_point(uint64_t address, int index, const char *name);
 // Every hook point of the tables. How many were put in.
@@ -165,6 +178,10 @@ rsl_import *rsl_answer(int who, const char *library, const char *symbol, int laz
 // `libSystem` of /usr/lib/libSystem.B.dylib. Allocated, kept for the run.
 const char *rsl_library_name(const char *path);
 void *rsl_bink_symbol(const char *name);         // a function RAD's library exports (loader.c), or NULL
+// The name RAD's library has in the table, and the project's in its place (rsl_shim_function); whether that one plays
+// the videos: it is beside the program, and RS_NATIVE_BINK isn't 0. RAD's is not loaded then.
+#define RSL_BINK "libBink2Macx64"
+int rsl_bink_native(void);
 void rsl_imports_end(void);                      // the counting stubs become executable
 const rsl_import *rsl_import_at(uint64_t addr);  // the unanswered import whose no-access address this is, or NULL
 const rsl_import *rsl_imports(int *n);

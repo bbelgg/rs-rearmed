@@ -115,18 +115,21 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ | ✅ the Mac's: a chart needs a Mac archive (`_m.psarc`) |
 | Built-in fixes, Re-ARMed title logo, no intro screens or Auto Save warning | ✅ | ✅ | ✅ |
 | Calibration and the tuner the same at any frame rate | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ not yet played with a guitar above 60 Hz |
+| **Note timing**: the notes moved against the music, for a slow screen (not released) | ⚠️ a switch, `RS_NOTE_TIMING`, not tried | ⚠️ the same switch, not tried | ✅ in Settings and switches |
+| **Less guitar delay** in the game's sound engine: smaller blocks of sound, each made when it is needed, and four more switches (trials, off; not released) | ⚠️ in Settings and switches; the blocks of 64 and 32 tried on one Mac | ⚠️ the same, not tried on a Mac | ⚠️ in Settings and switches, in both games; with a guitar only the Mac game's block of 128 has been played |
 | Skip Tuner in a Guitarcade game's tuner | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ⚠️ not tried on Linux |
 | A fix for the white loading screen; no crash in Learn a Song's long songs (four alternate arrangements) | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet | ⚠️ tested without the game, not played yet |
 | A fix for the original game's rare crash as a menu opens or closes | ✅ | ⚠️ run on Linux, not on a Mac yet | ✅ x86-64; ⚠️ on arm64 the Mac game played with it, the crash itself not tried |
 | ENUMERATE: new songs without a restart | ✅ | ✅ | ⚠️ not tried on Linux |
-| EXIT GAME in the main menu | ✅ | ✅ | ✅ Learn & Play; ⚠️ not tried in the Mac game on Linux |
+| EXIT GAME in the main menu | ✅ | ✅ | ✅ |
 | Scroll bars you can drag from anywhere on the bar, in Learn a Song, the Tone Designer and the game's other lists, and a bar for lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ | ⚠️ not tried on Linux |
 | Scrolling lists with the trackpad and the mouse wheel | ✅ | ✅ the same rows for the same swipe | ⚠️ the mouse wheel reaches the game; a touchpad not checked |
 | **Install and offline** | | | |
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; it tells you about a new release but doesn't install it |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ either game, by Steam for Linux |
 | Learn & Play on Linux, built on your PC by the Linux installer | not applicable | not applicable | ✅ on x86-64; ✅ on arm64 as a beta, tested on a Raspberry Pi 5 and an M1 MacBook Air: [how](docs/linux/INSTALL.md#learn--play) |
-| The Mac game on arm64 Linux | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ not tried on a Raspberry Pi: [how](docs/linux/INSTALL.md#arm64-beta) |
+| The Mac game on arm64 Linux | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ on a Raspberry Pi 5 only in unattended runs: [how](docs/linux/INSTALL.md#arm64-beta) |
+| Learn & Play needs no Microsoft library to set up (not released) | not applicable | ❌ four, from Steam or from Microsoft | ✅ |
 | Switches set in the installer (Settings and switches…) | ✅ | ✅ | ✅ |
 | Offline, no Ubisoft sign-in, your Steam profiles copied in once | ✅ | ✅ | ✅ the network guard built into the program |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the two editions shared one app; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
@@ -144,11 +147,12 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |
 | Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off | ⚠️ on OpenGL; not compared with them off |
 | Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried | ✅ on OpenGL |
+
 | A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried | ✅ MangoHud's, where it is installed; ⚠️ low-latency presentation |
-| Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ⚠️ one frame a refresh of the display; not measured |
+| Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ one frame a refresh of the display at 60 Hz ([measured](docs/linux/details/PERFORMANCE.md#measured-runs)); ⚠️ other rates |
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
-| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/details/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/details/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every x86-64 PC it's been tested on, from a gaming PC to an Intel desktop of 2014, and on a Steam Deck; on arm64 (beta) the Mac game is smooth on an M1, and Learn & Play is slow on a Raspberry Pi 5 at 1920x1080; not measured in detail yet ([details](docs/linux/PERFORMANCE.md)) |
+| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/details/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/details/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every x86-64 PC it's been tested on, from a gaming PC to an Intel desktop of 2014, and on a Steam Deck; on arm64 (beta) the Mac game is smooth on an M1, and Learn & Play is slow on a Raspberry Pi 5 at 1920x1080; in a song on a PC of 2014, 75% of a core in Learn & Play and 79% in the Mac game (not released) ([details](docs/linux/PERFORMANCE.md)) |
 | **Mods** | | | |
 | Mods (`mods/` folder) | ✅ | ✅ the same dylib | ✅ a mod built for Linux (`.so`) |
 | Optional mods from other projects, installed and updated by the installer (Third-party mods…): [Re-ARMed Mods](https://github.com/glebb/rearmed-mods) and [Re-ARMed Song Bridge](https://github.com/innuendo486/rearmed-songbridge) (not released) | ✅ | ✅ | ✅ |
@@ -203,8 +207,8 @@ On Linux:
 - If the sound server restarts while the game runs, start the game again to get its sound back.
 - Mods need a Linux build (`.so`). rearmed-mods has one for the Mac game on x86-64 from 0.22.0, and for Learn & Play and
   arm64 (beta) from 0.23.0. ToneHost and Song Stems are Mac-only. RS Companion has no Linux build.
-- arm64 (beta): the Mac game has been tried on an M1 MacBook Air only. On a Raspberry Pi 5, choose a lower resolution:
-  at 1920x1080 Learn & Play runs at about 19 frames a second.
+- arm64 (beta): the Mac game has been tried on an M1 MacBook Air only. On a Raspberry Pi 5, choose 1280x720: at
+  1920x1080 Learn & Play runs at about 20 frames a second.
 
 Every edition's full list: [Mac](docs/mac/INSTALL.md#known-issues),
 [Learn & Play](docs/windows/INSTALL.md#known-issues), [Linux](docs/linux/INSTALL.md#known-issues). Plans, with no
@@ -297,8 +301,12 @@ More:
 - CaludeZ33, contributor to the multiplayer for up to four players.
 - The Rocksmith modding community.
 - [FFmpeg](https://ffmpeg.org/), for Bink 2 decoding.
+- [Wine](https://www.winehq.org/), whose C runtime Learn & Play's own on Linux is compared with (not released).
 - [Lua](https://www.lua.org/), [libpng](http://www.libpng.org/pub/png/libpng.html) and
-  [libjpeg](https://www.ijg.org/).
+  [libjpeg](https://www.ijg.org/). On Linux also [libjpeg-turbo](https://libjpeg-turbo.org/),
+  [zlib-ng](https://github.com/zlib-ng/zlib-ng), the [LZMA SDK](https://www.7-zip.org/sdk.html),
+  [Tremor](https://xiph.org/vorbis/), [Kiss FFT](https://github.com/mborgerding/kissfft) and
+  [PFFFT](https://bitbucket.org/jpommier/pffft).
 - [Capstone](https://www.capstone-engine.org/), the disassembler used by the recompiler.
 
 RS Re-ARMed's own code is MIT-licensed: see [LICENSE](LICENSE). Third-party components keep their own licences: see

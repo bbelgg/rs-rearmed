@@ -79,7 +79,8 @@ With no promise of when:
 - Linux: more speed on a Raspberry Pi 5, Steam on Fedora Asahi Remix, and mods for arm64.
 - Less guitar delay: the Mac edition's Lower guitar latency switch, and a change Linux already has.
 - LOW LATENCY and PERFORMANCE OVERLAY taking effect at once in the game's menu.
-- Less CPU use.
+- Less CPU use. On Linux the game's own thread takes about a tenth less (not released). The same C has to be built and
+  played on a Mac, an iPhone and an iPad before they get it.
 
 Every item in full: [Next work](details/PLAN.md#next-work).
 

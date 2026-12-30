@@ -46,7 +46,7 @@ done
 # D3DCompiler_42 is optional: without it D3DX cannot compile HLSL (LoadLibrary of it fails)
 dcomp=$b/modules/d3dcompiler_42/obj/libgame_rc.a
 [ -f "$dcomp" ] || { echo "note: no $dcomp: linking without D3DCompiler_42"; dcomp=-Wl,-U,_d3dcompiler_42_rc32_mod; }
-# so is Bink 2: without it the game's Bink imports are the seam's stubs (no videos)
+# so is Bink 2: without it the videos are libRSBink's, if the program finds one beside it (shims/win32_bink.c)
 bink=$b/modules/bink2w32/obj/libgame_rc.a
 [ -f "$bink" ] || { echo "note: no $bink: linking without Bink 2"; bink=-Wl,-U,_bink2w32_rc32_mod; }
 
@@ -67,7 +67,7 @@ done
 $CC -w -c "$tgt/rc_target.c" -o "$obj/rt/rc_target.o"
 
 echo "===== App ====="
-$CC -Wall -I"$root/win-x86/shims" -I"$root/shims/platform/include" -c "$root/win-x86/app/lp_main.c" -o "$obj/lp_main.o"
+$CC -Wall -I"$tgt" -I"$root/win-x86/shims" -I"$root/shims/platform/include" -c "$root/win-x86/app/lp_main.c" -o "$obj/lp_main.o"
 # The network guard: Learn & Play has no socket of its own to guard, but a mod is native code. The app loads
 # it before any mod (lp_main.c), and without it loads no mods; the same library as the Mac edition's.
 clang -arch arm64 -dynamiclib -O1 -mmacosx-version-min=11.0 -o "$out/libnetguard.dylib" "$root/tools/ws8/netguard/netguard.c"

@@ -135,8 +135,7 @@ as root, it says so and stops.
    | **One step in Steam, please** | Rare: Steam didn't start the download by itself. Steam's console is open. The command is on the clipboard where `wl-copy`, `xclip` or `xsel` is installed. Click in the box at the bottom of the console window, paste or type the command the box names, and press Enter. |
 
 2. **The game's code** is read from Steam's copy on disk and decrypted into the home folder's `image/`. The game isn't
-   started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops. A copy of the game's own video
-   library (`libBink2Macx64.dylib`) goes beside it. It plays the videos of the lessons and the calibration.
+   started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops.
 3. **Downloading your DLC.** Steam for Linux doesn't install the Mac game, so nothing installs its DLC. The setup has
    Steam fetch each DLC your account owns, each a download of its own, 20 at a time ("12 of 187"). Steam brings its
    window to the front for each 20.
@@ -190,19 +189,22 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
 
 1. **The Windows game.** Steam downloads it (depot 221683) and your DLC, as for the Mac game, unless **Windows game
    folder** names a copy. RS Re-ARMed's copy goes in `learn-play/game`.
-2. **Microsoft's libraries**, from Steam's Common Redistributables. Else from Microsoft.
-3. **The game's code**: your exe, unpacked with the seed the AppImage carries.
-4. **The build.** The code is translated to C, compiled with the PC's clang, else its gcc, and linked with the
+2. **The game's code**: your exe, unpacked with the seed the AppImage carries. Three small Python packages for this and
+   the next step come from PyPI.
+3. **The build.** The code is translated to C, compiled with the PC's clang, else its gcc, and linked with the
    AppImage's part of the program.
-   - The first build takes the longest: about 40 minutes with gcc on a 6-core PC.
-   - It needs about 2 GB. About 900 MB of that stays: the program, and what later builds and relinks use.
+   - The first build takes the longest: about 8 minutes on a 4-core PC ([figures](PERFORMANCE.md#learn--plays-build);
+     not released, with 1.24.0 about 40 on a 6-core PC).
+   - It needs about 2 GB. About 500 MB of that stays: the program, and what later builds and relinks use.
    - **Close**, then **Stop and Close**, ends it. The next Install goes on from there.
-5. **The install.** The program goes in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu,
+4. **The install.** The program goes in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu,
    when **Add the game to the applications menu** is on.
 
 From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`--game DIR` for a folder), then
 `run --learn-play`.
 
+- **Nothing of Microsoft's** is downloaded (not released; 1.24.0 gets four libraries of its). The AppImage's own code
+  does what the game asks of them.
 - **No compiler**: the setup says to install clang or gcc, before it asks Steam for the game. An AppImage built with
   `LP_SYSROOT=1` instead downloads a pinned clang 23 once (1.9 GB, of which 0.6 GB stays in `learn-play/tools`).
 - **The profile**: the copy records the account whose license has Learn & Play. Every account's saves are copied at
@@ -242,12 +244,14 @@ no **Game** row.)
   - On a Raspberry Pi 5 Learn & Play's whole setup took about 4 hours, the download included (2026-12-19).
   - Raspberry Pi OS's default kernel for the Pi 5 has 16 KB pages, and the Steam snap's emulator needs 4 KB. So the Pi
     ran `kernel=kernel8.img` (in `/boot/firmware/config.txt`).
-- **Speed**: on the Pi 5 a song in Learn & Play plays at about 19 frames a second at 1920x1080, and the menus
-  at about 31. The GPU is the limit ([the plan](PLAN.md#status)). A lower resolution is faster.
+- **Speed**: on the Pi 5 a song in Learn & Play played at about 19 frames a second at 1920x1080 with 1.24.0, and the
+  menus at about 31. The GPU is the limit. 1280x720 is about twice as fast.
+  - Two things are lighter there since (not released): textures have the game's own filtering by default
+    (`RS_METAL_ANISO`), and the graphics chip no longer loads and stores pictures nobody reads. That is worth a quarter
+    of a song's frame ([Performance](PERFORMANCE.md#a-raspberry-pi-5)). Not timed in play yet.
 - **Sound**: on the Pi 5, **Exclusive mode** couldn't open the output (card 0), and the game played through PipeWire.
-- **The Mac game's videos** (the lessons' and the calibration's) are played by the game's own library, built with it.
-  On the M1, 34 of 34 videos decode as on x86-64, and a lesson's was seen. Its sound hasn't been listened to yet
-  ([Video](../ARM64.md#video-bink)).
+- **The Mac game's videos** (the lessons' and the calibration's): a lesson's was seen on the M1. Its sound hasn't been
+  listened to yet ([Video](../ARM64.md#video-bink)).
 - **Mods**: an arm64 `.so` in `mods/`, or in `learn-play/mods/` for Learn & Play. rearmed-mods has one
   from its 0.23.0.
 
@@ -294,9 +298,11 @@ out is built on an old system: a container of Ubuntu 22.04 (podman, else docker)
 - The container is `linux/install/Containerfile`: glibc 2.35, with SDL 3.4.20 built from its source.
 - The script runs the build and its tests there (`make … all gl check appimage`). It says which C library the result
   asks for.
-- The first run needs the network. It downloads the base image, its packages, SDL 3's source, zlib-ng's source, and
-  appimagetool with its runtime. The last four are fixed releases, each checked against its SHA-256.
-- The AppImage is about 3 MB.
+- The first run needs the network. It downloads the base images, their packages, the sources of SDL 3, zlib-ng, FFmpeg,
+  libpng and libjpeg-turbo, and appimagetool with its runtime. The sources and appimagetool are fixed releases,
+  each checked against its SHA-256.
+- The AppImage is about 7 MB. Who hands it out has to offer FFmpeg's source with it, and our patches for it
+  ([why](../../../THIRD_PARTY_NOTICES.md)). They are left beside it.
 
 ### 3. The build on the system at hand
 
@@ -311,7 +317,7 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 
 | Target | Needs |
 |---|---|
-| `all` | A C and C++ compiler, `make`, Python 3 and `curl`. zlib-ng's source is downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
+| `all` | A C and C++ compiler, `make`, Python 3, `curl`, `patch` and `xz`. The sources of zlib-ng, FFmpeg, libpng and libjpeg-turbo are downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
 | `gl` | OpenGL's and EGL's headers |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
 
@@ -461,7 +467,7 @@ In the table, `…` is `~/.local/share/rs-rearmed`. Where `$XDG_DATA_HOME` is se
 | `…/game/.rearmed/` | the copy's manifest (written last); where the copy comes from (`source.json`); the Steam facts (`steam.env`: the DLC, the first Rocksmith's DLC found as owned, the language, the account); the first Rocksmith's DLC with their songs (`rs1-dlc.txt`); the setup's `Rocksmith.ini`; and the mark of the version that made the menu overlay (`overlay-tool`) |
 | `…/game/static.psarc` | a link each start sets: to `static.psarc.original`, the game's own, or to `static.psarc.rearmed`, the [title logo](#the-title-logo) |
 | `…/image/Rocksmith2014_x64_decrypted` | the game's code, decrypted, which `rs-rearmed` loads |
-| `…/image/libBink2Macx64.dylib` | a copy of the game's video library (RAD's Bink 2), which `rs-rearmed` loads beside it |
+| `…/image/libBink2Macx64.dylib` | a copy of the game's own video library (RAD's Bink 2). 1.24.0 plays the videos with it; a later version has its own ([Video](../DESIGN.md#video-bink)) |
 | `…/steam/<account>/221680/remote/` | your profiles and progress |
 | `…/logs/` | `last-run.log` and `previous-run.log` (the game's); `installer.log` and `previous-installer.log` (the setup's and the refresh's); `netguard.log` (the network guard's refusals); `seed.log` (the saves copied from Steam's) |
 | `…/mods/` | mods loaded at startup |
@@ -577,9 +583,10 @@ paths it takes on a Mac.
    - It applies to every program playing meanwhile.
    - By hand it is `pw-metadata -n settings 0 clock.min-quantum 128`, which lasts until PipeWire restarts.
 
-The setting in step 1 is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer, in steps of 256
-frames (5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound
-system is `RS_AUDIO_FRAMES`: 256 by default, 128 at `LatencyBuffer=1`. The sound system may use a larger one.
+The setting in step 1 is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer, in steps of 256 frames
+(5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound system
+is `RS_AUDIO_FRAMES`: 256 by default, 128 at `LatencyBuffer=1`, and no more than the sound engine's block when that is a
+smaller one. The sound system may use a larger one.
 
 **Sound** goes through the first of PipeWire, JACK and PulseAudio that is running. With none, it goes straight to the
 sound cards through ALSA. **Sound system** in Settings and switches (`RS_AUDIO_BACKEND=pipewire`, `jack`, `pulse` or
@@ -616,6 +623,56 @@ server for as long as it runs. PipeWire, PulseAudio and JACK all let them go.
 Systems differ. On a Steam Deck as SteamOS ships, the delay was 34.1 to 38.5 ms (2026-12-08). With steps 4 and 5 it was
 21.1 ms through a USB mixer, and 22.2 ms through the Real Tone cable. Every Deck figure:
 [PERFORMANCE.md](PERFORMANCE.md#audio-latency). The settings for a Deck: [On a Steam Deck](#on-a-steam-deck).
+
+#### Less guitar delay: trials
+
+Switches on the pages of Settings and switches, the same ones for both games and on the Mac's, all off and not
+released, change the game's sound engine for less delay between the guitar and its sound. They are there to be compared
+by ear: switch on one at a time, start the game again and play. The first adds nothing to hear but the delay. The others
+could change the sound a little, and what to listen for is in the last column.
+
+| Switch | Less delay | Listen for |
+|---|---|---|
+| Guitar delay: start on a whole block | 2 ms | nothing |
+| Guitar delay: limiters without look-ahead | 2 ms | the very start of a hard pick stroke, with a loud guitar |
+| Guitar delay: a quicker noise gate | about 2 ms for a note after a silence | clicks or crackling as a quiet note starts or a string is touched |
+| Guitar delay: last limiter without look-ahead | 1 ms, for the song too | the loudest moments of a song |
+| Render sound when it is needed | the Mac game 3 ms, Learn & Play 8 to 11 | crackles, gaps |
+| Sound engine block, at 64 with the output device buffer at 64 | the Mac game about 5 ms, Learn & Play 1 to 3 on top of the one above, which goes on with it | crackles, gaps |
+
+The last two change nothing in the sound itself, but leave the PC less time to make it. **Lower guitar latency** goes
+with them.
+
+- **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`): the game then has no finished sound in hand, so a PC that
+  is too slow or too busy for it has crackles or gaps. If you hear any, switch it off, or set a larger **Output device
+  buffer**. In Learn & Play the game's own latency buffer (`LatencyBuffer`) makes no difference with it.
+- **Sound engine block** (`RS_WWISE_BLOCK`): the Mac game makes 256 frames of sound at a time as it comes, Learn & Play
+  128. Both can make 64 or 32, on a PC and on arm64. The **Output device buffer** follows it when that is left empty. A
+  larger one takes the gain away.
+
+`RS_MODS_LOG=1` (**Log the built-in fixes**) has a line in `last-run.log` for each number that was changed. How they
+work: [Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine) and [Linux design](../DESIGN.md#audio).
+Measured: [PERFORMANCE.md](PERFORMANCE.md#less-guitar-delay-inside-the-engine-the-trials).
+
+### The notes and the music
+
+If the notes reach the strike line before or after you hear them:
+
+1. Set the game's own **Display Lag Correction** (TOOLS, OPTIONS, VISUAL SETTINGS). It is for a screen that shows the
+   picture late, such as a TV without its game mode. It draws the notes sooner, by 0 to 300 ms. A new profile has 50,
+   which is more than most computer monitors need: the notes then come before the music. Begin there with 10, and go on
+   by eye and ear.
+2. If that isn't enough, or the notes should come later, set **Note timing** in Settings and switches
+   (`RS_NOTE_TIMING`, not released). It adds to the game's own, in milliseconds. Above 0 the notes come sooner. Below 0
+   they come later, for speakers that play the sound a few milliseconds late. The next start of the game takes it.
+
+Both move the notes on the screen, and Note timing moves the lyrics with them. Neither changes when a note counts as
+hit. So Note timing doesn't help with speakers that are far too late, such as most Bluetooth ones. You would play as
+late as you hear, and the game would count your notes as late. Use a cable.
+
+Learn & Play's notes lie against its music as the Mac game's do (not released). In the original they come later, by up
+to 16 ms at the settings the game comes with, depending on the sound system. `RS_MODS_NOTE_SYNC=0` brings that back.
+How it is done: [DESIGN.md](../DESIGN.md#audio).
 
 ### Guitar input
 
@@ -722,11 +779,13 @@ source).
 - **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice, CoreAudio's device scan and
   Learn & Play's desktop size.
 - **Linux's own seven**:
+  - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
-  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`).
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
+- **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
+  Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
 - **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files.
 
@@ -737,7 +796,7 @@ The groups are the Mac's. The switches tried for less delay or a lighter picture
 Advanced, where the Mac keeps them:
 
 - in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
-  input** and **Real-time audio thread**;
+  input**, **Real-time audio thread** and [the trials for less guitar delay](#less-guitar-delay-trials);
 - in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**.
 
 Advanced has the rest: the guitar input's file and list, the Steam account's settings and the logs.
@@ -804,6 +863,8 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller. [The optimized one](../../mac/details/INSTALL.md#three-and-four-players) is closer, fills the player's part of the screen and moves as little as it can. |
 | `RS_REARMED=0` | on | The game's own title logo ([The title logo](#the-title-logo)). Set during a setup or refresh, no logo is made. |
 | `RS_MODS_FRAME_RATE=0` | on | Calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz. |
+| `RS_NOTE_TIMING=N` | 0 | Note timing (not released): the notes and the lyrics come N ms sooner against the music, -300 to 300, or later below 0 ([The notes and the music](#the-notes-and-the-music)). |
+| `RS_MODS_NOTE_SYNC=0` | on | Learn & Play's notes lie against its music as in the original, later than the Mac game's (not released; [The notes and the music](#the-notes-and-the-music)). |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | A Guitarcade game's tuner has no Skip Tuner, as in the original. |
 | `RS_MODS_MENU_RETRY=0` | on | If the game asks for a menu before its file index has that menu's file, it doesn't ask again, as in the original. The screen can stay white for good. |
 | `RS_MODS_ARRANGEMENTS=0` | on | Learn a Song's page fills a slot for every arrangement of a song, as in the original. A song with more than five crashes it. |
@@ -819,32 +880,40 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_METAL_RETINA=1` | off | Full resolution. On a desktop scaled above 100%, the game draws every pixel of the screen, which can take up to four times the graphics work. Off, the desktop enlarges the picture. At 100% it makes no difference. |
 | `RS_METAL_SCALE=N` | 100 | The game renders at N% of the window's size, 50-200. Below 100, each frame is scaled up to the window: less graphics work for a softer picture, menus and text too. Above 100 it is drawn larger and scaled down (supersampling): a cleaner picture for more graphics work. What each costs: [PERFORMANCE.md](PERFORMANCE.md#renderer). |
 | `RS_METAL_UPSCALE=0` | on | Sharper upscaling off: below a render scale of 100%, a plain bilinear scale instead of a bicubic one. |
-| `RS_METAL_ANISO=N` | 16 | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |
+| `RS_METAL_ANISO=N` | 16 (1 on a Raspberry Pi, not released) | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |
 | `RS_METAL_MSAA=N` | 1 (off) | MSAA on the game's 3D picture: 2, 4 or 8. Off by default on Linux, unlike the Mac's 4, as graphics built into the processor pay for it. |
 | `RS_METAL_SHARPEN=N` | 0 | Sharpen the picture on the screen by N%, 0-100, after any scaling ([its cost](PERFORMANCE.md#renderer)). |
-| `RS_METAL_DRAWABLES=2` | the driver's own queue | Low-latency presentation: with vsync, each frame is finished before the next one starts, so none waits in a queue. |
+| `RS_METAL_DRAWABLES=2` | off: one finished picture waits | Low-latency presentation: with vsync, each frame is finished before the next one starts, and none waits for the screen. Each is there up to a refresh sooner (not released). Where frames then come late, one waits again for a while. |
 | `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load. With NVIDIA's driver it leaves out the graphics' readings, which make the picture hitch once a second there (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`: MangoHud's own settings file, without them), unless `MANGOHUD_CONFIG` is set. |
 | `RS_WINDOW_ANY_SHAPE=0` | on | A window keeps 16:9, as in the original ([Window modes](#window-modes)). |
 | `RS_FULLSCREEN=1`, or `0` | the game's setting | Full screen, or a window, at every start. |
 | `RS_FPS=N` | the display's rate | A fixed frame rate, a whole number from 1 to 1000, with vsync off. |
+| `RS_WAIT_FIRST=0` | on | For a comparison (not released): the wait for the screen, and how many finished pictures wait there, as the graphics driver and SDL have them. The keys and the notes on the screen are then older on X11, with Mesa 25 and earlier ([DESIGN.md](../DESIGN.md#screen-and-window)). |
 | `RS_GL_MTENGINE=1` | off | Mesa's multithreaded OpenGL: the game's drawing calls carried out on a thread of the driver's. |
 | `RS_AUDIO_BACKEND=NAME` | the first that is running | The sound system: `pipewire`, `jack`, `pulse` or `alsa` ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_EXCLUSIVE=1` | off, or `ExclusiveMode` in `Rocksmith.ini` | Exclusive mode: the game takes its sound cards through ALSA ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_EXCLUSIVE_OUTPUT=CARD[,DEVICE]` | the interface the guitar is on, else the computer's own card | Where the game plays with ALSA. A card is named by its number, its id (the word in brackets in `/proc/asound/cards`) or a part of its name. DEVICE is one of its outputs (`/proc/asound/pcm`). Without one: device 0, or on a graphics card the HDMI or DisplayPort output a monitor is connected to. The installer's list writes `ID,DEVICE` (`NVidia,3`). `hw:1,3` is taken too. |
-| `RS_AUDIO_FRAMES=N` | 256; 128 at `LatencyBuffer=1` | The buffer asked of the sound system, in frames (32-4096). 0: the game's own ([Audio latency](#audio-latency)). |
+| `RS_AUDIO_FRAMES=N` | 256; 128 at `LatencyBuffer=1`; `RS_WWISE_BLOCK` when smaller | The buffer asked of the sound system, in frames (32-4096). 0: the game's own ([Audio latency](#audio-latency)). |
 | `RS_LATENCY_BUFFER=N` | the game's setting | The game's `LatencyBuffer`, 1-16, which each start then writes ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_RT=0` | on | The game's audio thread is not a real-time thread. |
 | `RS_AUDIO_INPUT_TRIM=0` | on | Stale guitar audio is not dropped. |
-| `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK. Best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway: it is handed to the game as the output asks. |
+| `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK. Best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway: it is handed to the game as the output asks. In Learn & Play it keeps the game's own buffer of the guitar at one block, with every sound system (not released). |
 | `RS_AUDIO_INPUT_HAND_OVER=0` | on | With PulseAudio, exclusive mode and ALSA: the guitar input is handed to the game as it comes, as with PipeWire and JACK. It is not kept and handed over as the output asks ([DESIGN.md](../DESIGN.md#audio)). |
-| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play the output waits for sound the game hasn't written yet; on with PulseAudio, ALSA and exclusive mode (the last two not released). |
+| `RS_WWISE_BLOCK=64` | 256; Learn & Play 128 | Sound engine block (trial): 128, 64 or 32 frames made at a time in place of the game's own number, for less guitar delay ([DESIGN.md](../DESIGN.md#audio)). `RS_AUDIO_FRAMES` follows it unless that is set, and it switches `RS_AUDIO_ONE_CALLBACK` on unless that is set. Not released. |
+| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play each piece of the game's sound is mixed as the sound system asks for it, and none is kept ready ([DESIGN.md](../DESIGN.md#audio), [PERFORMANCE.md](PERFORMANCE.md#learn--play-the-same-switches); not released). Not set, its output waits for sound the game hasn't written yet with PulseAudio, ALSA and exclusive mode (the last two not released). `=0` turns both off. |
+| `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | A trial, not released: 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)). In the window, both games: four switches named Guitar delay ([Less guitar delay: trials](#less-guitar-delay-trials)). |
+| `RS_AUDIO_LAST_MOMENT=1` | off | Learn & Play: `RS_AUDIO_ONE_CALLBACK=1` and `RS_AUDIO_INPUT_LEAN=1` together, as the trial's first builds called them. The window writes those two in its place. |
 | `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
 | `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio. Saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber. Off removes it. A lower delay, the same at every start, with an interface or the Real Tone cable ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | The guitar input's channel, gain, level and list: [Guitar input](#guitar-input). |
 | `RS_AUDIO_WAKE=0` | on | Learn & Play with `ExclusiveMode=0` (not released): the game's sound thread looks for room every millisecond, as in the original, and not as the output takes its sound. The notes then move less evenly ([DESIGN.md](../DESIGN.md#audio)). |
 | `RS_AUDIO_STABLE_UIDS=0` | on | The game's own device scan, which opens each input again whenever a device comes or goes. |
+| `RS_HUGE_PAGES=0` | on | The game's memory stays on ordinary pages ([DESIGN.md](../DESIGN.md#huge-pages)). In the environment only, for both games. |
 | `RS_AUDIO_LOG=1` | off | Log the audio setup to `logs/last-run.log`. |
+| `RS_BUILD_ONLINE=1` | off | For developers, on arm64 and for Learn & Play: the setup also builds the code the game can't reach, the old online services above all ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). It takes effect at the next Install Again. The build then takes longer, and the game plays the same, offline (not released). |
+| `RS_BUILD_FAST=0` | on | Learn & Play's build takes none of its short ways: one part after another, all of the game at `-O2` ([DESIGN.md](../DESIGN.md#installer-and-build)). Its build, and the Mac game's on arm64, then choose their number of jobs once, at the start. For whoever wants to rule them out (in the environment only; not released). |
+| `RS_JOBS=N`, `LP_JOBS=N` | one for each processor thread, as far as they fit in the free memory | How many files the build compiles at once: the Mac game's on arm64, and Learn & Play's (in the environment only). |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | Log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log`. |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.so` in `mods/` | No mods; or another folder of mods, or one library (in the environment only). |
 | `RS_MODS_OFF=NAME,NAME` | none | These mods in `mods/` aren't loaded. |
@@ -904,15 +973,20 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **Latency buffer** (`RS_LATENCY_BUFFER`), as on the Mac game's page. Each start writes it into
   `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty is the game's own setting, which you can
   also change in its Audio settings.
+- **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN`), as on the Mac game's page (a trial here, not released).
+- **The trials for less guitar delay**, not released ([above](#less-guitar-delay-trials)): **Sound engine block**
+  (`RS_WWISE_BLOCK`; 128, 64 and 32 here), **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`) and the four
+  named **Guitar delay**, as on the Mac game's page.
 - **Six of Linux's own**:
+  - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
   - **Sound system**, **Exclusive mode** and **ALSA output**.
-  - **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio, and
-    with ALSA and its exclusive mode, not released).
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive
     mode.
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`).
 
   The last two are put back when the game ends, as for the Mac game.
+- **Build the old online code too** (`RS_BUILD_ONLINE`, under Advanced; not released). It is for developers and takes
+  effect at the next **Install Again** ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)).
 
 **Exclusive mode** is a choice of three. By default it follows `ExclusiveMode` in Learn & Play's `Rocksmith.ini`, which
 is on as the Windows game comes. So the game takes its sound cards through ALSA unless you choose **Off**
@@ -920,8 +994,8 @@ is on as the Windows game comes. So the game takes its sound cards through ALSA 
 
 Not on the page:
 
-- **Lower guitar latency**, **Stable device identities** and **Set devices to 48 kHz**. They belong to the Mac game's
-  sound. Learn & Play's input is its own stream's ring, it copies a device's identity, and its sound is always 48 kHz.
+- **Stable device identities** and **Set devices to 48 kHz**. They belong to the Mac game's sound. Learn & Play copies a
+  device's identity, and its sound is always 48 kHz.
 - **Steady latency for USB audio.** This is a WirePlumber rule for every program, which the Mac game's page writes or
   removes. Where it is on, Learn & Play has it too.
 
@@ -955,7 +1029,9 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
   the last build kept.
 - The link is refused when the new version changed the translator, the hook tables, the runtime's headers or the list
   of built-in fixes. A window says so. The program linked before starts instead, with the menus it had. **Install
-  Again** with **Game: Learn & Play** builds it anew, with the game files kept.
+  Again** with **Game: Learn & Play** builds it again, with the game files kept.
+- When only the headers changed, that build compiles only the files the change reaches
+  ([how](../DESIGN.md#installer-and-build)).
 - A build folder on another disk, given to `setup --learn-play` with `RS_BUILD_DIR`, is kept for later starts and
   installs (`learn-play/build-dir`). With its disk not connected, both ask for it. If you no longer have the disk,
   delete `learn-play/build-dir`. The next install then builds in RS Re-ARMed's own folder.
@@ -1044,7 +1120,7 @@ audio setup do.
 | `not enough free space for the game files` | The copy can't be clones here, so it is a real copy. (The file system isn't btrfs or XFS, or Steam's folder is on another one.) Free the space it names and run it again; what is copied is kept. Or set another home folder on a drive with room (`--home`, `RS_NATIVE_HOME`). |
 | `note: Steam isn't signed in, so no DLC was downloaded`, `Steam's files don't list this account's DLC yet` | Quit Steam, open it again, and sign in with the account that owns the game. Then click **Refresh Game Files**. |
 | `rs-rearmed is not built (make -C linux all gl)` | From a clone: build first ([3. The build on the system at hand](#3-the-build-on-the-system-at-hand)). |
-| `[videos] the game's Bink library (libBink2Macx64.dylib) is not in …` | The home folder has no copy of the game's video library, and the Mac game's folder it was set up from has gone. The game runs, and closes when it opens a video, as a lesson does. Run the setup again. |
+| `[videos] the game's Bink library (libBink2Macx64.dylib) is not in …` | 1.24.0 and before: the home folder has no copy of the game's video library, and the Mac game's folder it was set up from has gone. The game runs, and closes when it opens a video, as a lesson does. Run the setup again, or a newer version. |
 | `[rs-rearmed] no display` | The game was started outside a desktop session. Start it from the desktop, or from a terminal in it. |
 | `[rs-rearmed] no window with an OpenGL compatibility context` | The OpenGL driver gives no compatibility context through EGL. Open an issue with `last-run.log`, naming the graphics card and driver. |
 | `[audio] no sound server answered (PipeWire, JACK, PulseAudio)` | The game has the sound cards through ALSA, and other programs have no sound on them while it runs. Start the sound server, or choose one under **Sound system**. |

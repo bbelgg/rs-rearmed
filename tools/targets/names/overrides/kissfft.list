@@ -1,0 +1,7 @@
+# Override module `kissfft`: the game functions liboverrides_kissfft.a replaces (paths under tools/ws7/recomp/overrides).
+# tools/targets/targets.py makes gen_image.py's skip file of it for the target being built.
+# The real FFT of Wwise's convolution reverb and phase vocoder, Kiss FFT, by its project's own release
+# (src/kissfft_glue.c). Linux has it; the Mac, iPhone and iPad builds don't name the module yet.
+ak_fftr_alloc  # a plan
+ak_fftr        # numbers to a spectrum
+ak_fftri       # and back

@@ -122,7 +122,7 @@ class Table(unittest.TestCase):
         """edits.map's lines as the build takes them: from the highest address down, a change inside a range as its
         offset, length and bytes, and a longer edit with its row of patch-edits.tsv."""
         rows = gen_edits.longer_rows("# head\n0x100000020\t3\t5\t8\t2\tyes\t\n0x100000040\t2\t6\t2\t0\tno\tsomething goes inside\n")
-        self.assertEqual(rows, {0x100000020: (3, 5, 8, 2, True), 0x100000040: (2, 6, 2, 0, False)})
+        self.assertEqual(rows, {(0x100000020, 5): (3, 8, 2, True), (0x100000040, 6): (2, 2, 0, False)})
         edits = [("one", 0x100000010, 5, "0a0b0c0d", [(1, b"\x07"), (3, b"\x08\x09")], "a"),
                  ("one", 0x100000020, 3, "11111111", [(None, b"\x01\x02\x03\x04\x05")], "b"),
                  ("two", 0x100000030, 4, "22222222", [(None, b"\x90\x90")], "c"),
@@ -136,9 +136,9 @@ class Table(unittest.TestCase):
         self.assertIn("BYTES(3, 0x01, 0x01, 0x07, 0x03, 0x02, 0x08, 0x09)", out)
         self.assertIn("BYTES(2, 0x01, 0x02, 0x03, 0x04, 0x05)", out)
         with self.assertRaises(ValueError):   # a longer edit the image was never asked about
-            gen_edits.table(edits, {0x100000040: rows[0x100000040]})
+            gen_edits.table(edits, {(0x100000040, 6): rows[0x100000040, 6]})
         with self.assertRaises(ValueError):   # a row made for another edit
-            gen_edits.table(edits, {**rows, 0x100000020: (3, 9, 8, 2, True)})
+            gen_edits.table(edits, {**rows, (0x100000020, 5): (4, 8, 2, True)})
         with self.assertRaises(ValueError):   # a row with no edit
             gen_edits.table(edits[:1], rows)
         # the repository's own: every edit is in, the longer ones with a row each
@@ -247,7 +247,7 @@ class Loader(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         self.assertIn("imports: 2 (1 called): 1 the host's own, 1 the Darwin layer's, 0 the project's libraries', 0 the "
                       "game's Bink library's, 0 with no answer yet", out)
-        self.assertIn("the game's Bink library: not beside the image", out)
+        self.assertIn("the game's Bink library: not beside the image", out)  # (nor the project's beside the program)
         self.assertNotIn("the Bink library's imports", out)
         self.assertIn("1 of 1 initializers ran", out)
         self.assertRegex(out, r"imports called: 1\n +1  libSystem +_getpid +same +the host's own")
@@ -270,7 +270,8 @@ class Loader(unittest.TestCase):
             self.assertIn("steam: " + says, err)
 
     def bink_run(self, code, *args, library=True):
-        """The made-up image, calling _BinkOpen from its initializer, with a made-up Bink library beside it."""
+        """The made-up image, calling _BinkOpen from its initializer, with a made-up Bink library beside it, which is
+        asked for in the place of the project's."""
         folder = tempfile.mkdtemp(dir=self.tmp.name)
         path = os.path.join(folder, "image")
         with open(path, "wb") as f:
@@ -278,7 +279,35 @@ class Loader(unittest.TestCase):
         if library:
             with open(os.path.join(folder, "libBink2Macx64.dylib"), "wb") as f:
                 f.write(bink_library(code))
-        return self.run_loader(path, "--init-only", "--count", *args)
+        with unittest.mock.patch.dict(os.environ, RS_NATIVE_BINK="0"):
+            return self.run_loader(path, "--init-only", "--count", *args)
+
+    def test_the_projects_library_answers_the_games_calls_of_bink(self):
+        """libRSBink.so, where the program finds it beside itself (a stand-in here); the game's own library is not even
+        looked at then, but with RS_NATIVE_BINK=0."""
+        folder = tempfile.mkdtemp(dir=self.tmp.name)
+        source, library = os.path.join(folder, "stand-in.c"), os.path.join(self.out, "libRSBink.so")
+        with open(source, "w") as f:
+            f.write("void *BinkOpen(const char *name, unsigned flags) { return (void)name, (void)flags, (void *)0; }\n")
+        subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-o", library, source], check=True)
+        self.addCleanup(os.remove, library)
+        path = os.path.join(folder, "image")
+        with open(path, "wb") as f:
+            f.write(made_up.image(2, "_BinkOpen", "@loader_path/libBink2Macx64.dylib"))
+        with open(os.path.join(folder, "libBink2Macx64.dylib"), "wb") as f:
+            f.write(b"not a library")
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("RS_NATIVE_BINK", None)
+            code, out, err = self.run_loader(path, "--init-only", "--count")
+            os.environ["RS_NATIVE_BINK"] = "0"
+            other, _, why = self.run_loader(path, "--bind-only")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("1 the project's libraries', 0 the game's Bink library's, 0 with no answer yet", out)
+        self.assertRegex(out, r"\n +1  libBink2Macx64 +_BinkOpen +game +the project's library\n")
+        self.assertNotIn("Bink library:", out)
+        self.assertNotIn("the Bink library's imports", out)
+        self.assertEqual(other, 1, why)
+        self.assertIn("libBink2Macx64.dylib: not an x86-64 Mach-O", why)
 
     def test_the_games_bink_library_answers_the_games_calls_of_it(self):
         """Loaded where there is room, rebased (its function is called through a pointer in its data), bound as the
@@ -317,7 +346,7 @@ class Loader(unittest.TestCase):
         home = os.path.join(self.tmp.name, "home0")
         os.makedirs(home, exist_ok=True)
         argv = [os.path.join(self.out, "rs-rearmed"), "--image", path, "--init-only", "--count"]
-        env = dict(os.environ, RS_NATIVE_HOME=home, RS_STEAM_DATA_DIR=os.path.join(home, "steam"))
+        env = dict(os.environ, RS_NATIVE_HOME=home, RS_STEAM_DATA_DIR=os.path.join(home, "steam"), RS_NATIVE_BINK="0")
         said = subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env).stderr
         before = said.index(b"[rs-rearmed] Illegal instruction")  # what comes before the report, which fits
         r, w = os.pipe()
@@ -421,8 +450,6 @@ class Loader(unittest.TestCase):
         out, err = r.stdout.decode(), r.stderr.decode()
         self.assertIn("GameBootstrap returned: the Lua owner made, the main service made", out, out + err)
         self.assertIn("12 the project's libraries'", out)  # the Steam library answers its twelve
-        if os.path.exists(os.path.join(os.path.dirname(REAL), "libBink2Macx64.dylib")):  # (as the setup leaves it)
-            self.assertIn("16 the game's Bink library's", out)
         # The first frame ends at the first import with no answer yet. Every import of the C library, pthreads,
         # Mach, the files and Steam has one: what stops it is the audio or display layer's, or a library's.
         self.assertEqual(r.returncode, 3, out + err)
@@ -613,11 +640,13 @@ class Picture(unittest.TestCase):
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         out, err = r.stdout.decode(), r.stderr.decode()
         self.assertEqual(r.returncode, 0, out + err)
-        # nine functions of the online services, three of the audio module, zlib's eight, AES's four and the
-        # thirteen of the built-in fixes are replaced; every hook point is in, and the thirty-eight mid points the fixes
-        # have hooks on, with four players on, as they are by default
-        self.assertIn("replaced: 37 game functions with native ones", out)
-        self.assertIn("hook points: 218; mid points with a hook: 42", out)
+        # nine functions of the online services, three of the audio module, zlib's eight, AES's four, libpng's 26,
+        # libjpeg's ten, Lua's 106, the Vorbis decoder's three, Kiss FFT's three, the JSON's fourteen, two that count
+        # strings, three that look for a file, the 112 busiest and the thirteen of the built-in fixes are replaced;
+        # every hook point is in, and the forty-two mid points the fixes have hooks on, with four players on, as they
+        # are by default
+        self.assertIn("replaced: 316 game functions with native ones", out)
+        self.assertIn("hook points: 224; mid points with a hook: 42", out)
         self.assertNotIn("left as it is", err)
 
         def light(frame):

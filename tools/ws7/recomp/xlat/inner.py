@@ -9,7 +9,8 @@
     (a mod's rc_edit_enable, fixed before the game runs). When the range is one instruction both ways and the two
     translate to the same C but for numbers (a displacement, an immediate: most edits), it is that one statement
     with each number that differs chosen by the switch; else the two are branches of their own, both going on at
-    the end of the range.
+    the end of the range. A group that comes in several numbers (GROUP_128, GROUP_64: the sound engine's block) has
+    the range once more for each, with a switch each, of which one is on at most.
   * A mid point (mids.map: NAME ADDRESS (VALUES) [-> CONT=ADDRESS, ...]) is a call before the instruction at its
     address, when a mod has hooked it (rc_mid_on[point]): the registers go to rc_ctx, the flags are packed, and
     rc_mid_call's answer picks a continuation (a label of this function) or none.
@@ -29,29 +30,26 @@ from .common import TableError, Unsupported
 LIT = re.compile(r"(?<![\w.])(0x[0-9a-f]+(?:ull|ll|u)?|\d+(?:ull|ll|u)?)(?![\w.])")
 
 
-def merge_literals(old, new, group):
-    """One statement list for both variants when they differ in number literals only, else None."""
-    if len(old) != len(new):
+def merge_literals(old, news, groups):
+    """One statement list for the game's statements and each edit's (NEWS, switched on by GROUPS) when they differ in
+    number literals only, else None."""
+    if any(len(new) != len(old) for new in news):
         return None
     out = []
-    for so, sn in zip(old, new):
-        po, pn = LIT.split(so), LIT.split(sn)
-        if len(po) != len(pn):
+    for so, *sn in zip(old, *news):
+        po, pn = LIT.split(so), [LIT.split(x) for x in sn]
+        if any(len(p) != len(po) or p[::2] != po[::2] for p in pn):
             return None
         s = []
-        for k, (a, b) in enumerate(zip(po, pn)):
-            if k % 2 == 0:
-                if a != b:
-                    return None
-                s.append(a)
-            else:
-                s.append(a if a == b else "(rc_edit_on[%d] ? %s : %s)" % (group, b, a))
+        for k, a in enumerate(po):
+            picks = [(g, p[k]) for g, p in zip(groups, pn) if p[k] != a]
+            s.append("(%s%s)" % ("".join("rc_edit_on[%d] ? %s : " % x for x in picks), a) if picks else a)
         out.append("".join(s))
     return out
 
 
 class InnerMixin:
-    edits = {}   # addr -> (group index, length, check, patches, where): tools/targets/targets.py parse_edit
+    edits = {}   # addr -> (group index, length, check, patches, where, others): tools/targets/targets.py inner_points
     mids = {}    # addr -> (point index, [continuation addrs], name)
     edit_parent = {}   # a split edit's parts -> the table's address (set_inner)
 
@@ -62,20 +60,30 @@ class InnerMixin:
         self.edits, self.mids, self.edit_parent = {}, dict(mids or {}), {}
         for a, e in sorted((edits or {}).items()):
             self.edits[a] = e
-            if e[3] and e[3][0][0] is None:
+            every = self.edit_numbers(a)
+            if any(patches and patches[0][0] is None for _, patches, _ in every):
                 continue
             try:
-                orig, eds, _ = self.edit_insns(a)
+                orig, news, _ = self.edit_insns(a)
             except (TableError, Unsupported):
                 continue      # reported where a function reaches it
-            if len(orig) < 2 or [(i.address, i.size) for i in orig] != [(i.address, i.size) for i in eds]:
+            at = [(i.address, i.size) for i in orig]
+            if len(orig) < 2 or any([(i.address, i.size) for i in eds] != at for eds in news):
                 continue
             del self.edits[a]
-            for i, j in zip(orig, eds):
-                if bytes(i.bytes) != bytes(j.bytes):
-                    self.edits[i.address] = (e[0], i.size, hashlib.sha256(bytes(i.bytes)).hexdigest()[:8],
-                                             [(None, bytes(j.bytes))], "%s (+%d)" % (e[4], i.address - a))
+            for k, i in enumerate(orig):
+                changed = [(g, [(None, bytes(eds[k].bytes))], "%s (+%d)" % (where, i.address - a))
+                           for (g, _, where), eds in zip(every, news) if bytes(eds[k].bytes) != bytes(i.bytes)]
+                if changed:
+                    (g, patches, where), *others = changed
+                    self.edits[i.address] = (g, i.size, hashlib.sha256(bytes(i.bytes)).hexdigest()[:8], patches, where,
+                                             tuple(others))
                     self.edit_parent[i.address] = a
+
+    def edit_numbers(self, a):
+        """[(group index, patches, where)] of the edit at a: one, or one for each number its group comes in."""
+        g, _, _, patches, where, *others = self.edits[a]
+        return [(g, patches, where), *(others[0] if others else ())]
 
     # --- what a front end provides -------------------------------------------------------------
     def image_bytes(self, a, n):
@@ -89,8 +97,8 @@ class InnerMixin:
 
     # --- edits --------------------------------------------------------------------------------
     def edit_insns(self, a):
-        """(original instructions, edited instructions, end) of the edit at a, checked."""
-        g, n, check, patches, where = self.edits[a]
+        """(original instructions, [edited instructions, for each of edit_numbers], end) of the edit at a, checked."""
+        _, n, check, _, where = self.edits[a][:5]
         old = self.image_bytes(a, n)
         if hashlib.sha256(old).hexdigest()[:8] != check:
             raise TableError("%s: the %d bytes at 0x%x are not the ones the table was made for (check %s, these %s)"
@@ -105,17 +113,20 @@ class InnerMixin:
             p += i.size
         if p != a + n:
             raise TableError("%s: 0x%x..0x%x doesn't end on an instruction" % (where, a, a + n))
-        if patches and patches[0][0] is None:
-            new = patches[0][1]
-        else:
-            new = bytearray(old)
-            for off, b in patches:
-                new[off:off + len(b)] = b
-            new = bytes(new)
-        eds = self.decode_at(new, a)
-        if sum(i.size for i in eds) != len(new):
-            raise TableError("%s: the new bytes don't decode to whole instructions" % where)
-        return orig, eds, a + n
+        news = []
+        for _, patches, where in self.edit_numbers(a):
+            if patches and patches[0][0] is None:
+                new = patches[0][1]
+            else:
+                new = bytearray(old)
+                for off, b in patches:
+                    new[off:off + len(b)] = b
+                new = bytes(new)
+            eds = self.decode_at(new, a)
+            if sum(i.size for i in eds) != len(new):
+                raise TableError("%s: the new bytes don't decode to whole instructions" % where)
+            news.append(eds)
+        return orig, news, a + n
 
     def ends_flow(self, i):
         from .common import NORETURN
@@ -132,18 +143,19 @@ class InnerMixin:
                 labels.add(t)
                 work.append(t)
         if a in self.edits:
-            _, eds, end = self.edit_insns(a)
-            for i in eds:
-                if (x86.X86_GRP_JUMP in i.groups or i.mnemonic in self.LOOPS) and i.operands \
-                        and i.operands[0].type == x86.X86_OP_IMM:
-                    t = i.operands[0].imm & ((1 << 64) - 1)
+            _, news, end = self.edit_insns(a)
+            for (_, _, where), eds in zip(self.edit_numbers(a), news):
+                for i in eds:
+                    t = self.branch_target(i)
+                    if t is None:
+                        continue
                     if a < t < end:
-                        raise TableError("%s: a branch to 0x%x, inside the range" % (self.edits[a][4], t))
+                        raise TableError("%s: a branch to 0x%x, inside the range" % (where, t))
                     if t == entry or t not in self.fset:
                         labels.add(t)
                         work.append(t)
             labels.add(end)
-            if not self.ends_flow(eds[-1]):
+            if any(not self.ends_flow(eds[-1]) for eds in news):
                 work.append(end)
 
     def emit_all(self, insns, what, labels=()):
@@ -187,8 +199,8 @@ class InnerMixin:
 
     def edit_block(self, a, labels):
         """The C of the edit at a, and the address after its range."""
-        g, where = self.edits[a][0], self.edits[a][4]
-        orig, eds, end = self.edit_insns(a)
+        numbers, where = self.edit_numbers(a), self.edits[a][4]
+        orig, news, end = self.edit_insns(a)
         # a label inside the range is refused unless it is the original code's own: a jump of its instructions to
         # one of them, which the edit's switch off takes and the edit replaces with the rest of the range
         own = self.own_targets(orig, a, end)
@@ -198,29 +210,33 @@ class InnerMixin:
         own = {t for t in own if t in labels}
         if any(a < t < end for t in self.mids):
             raise TableError("%s: a mid point is inside the range" % where)
-        if len(orig) == 1 and len(eds) == 1:
-            so, sn = [], []
-            for i, out in ((orig[0], so), (eds[0], sn)):
+        if len(orig) == 1 and all(len(eds) == 1 for eds in news):
+            said = []
+            for i in (orig[0], *(eds[0] for eds in news)):
+                said.append([])
                 try:
-                    self.emit(i, out)
+                    self.emit(i, said[-1])
                 except Unsupported as e:
                     raise TableError("%s: %s" % (where, e))
-            merged = merge_literals(so, sn, g)
+            merged = merge_literals(said[0], said[1:], [g for g, _, _ in numbers])
             if merged is not None:
-                note = "  // %x: %s %s, edit %d: %s %s" % (a, orig[0].mnemonic, orig[0].op_str, g, eds[0].mnemonic,
-                                                           eds[0].op_str)
+                note = "  // %x: %s %s" % (a, orig[0].mnemonic, orig[0].op_str) + "".join(
+                    ", edit %d: %s %s" % (g, eds[0].mnemonic, eds[0].op_str) for (g, _, _), eds in zip(numbers, news))
                 lines = ["  %s%s" % (s, note if k == 0 else "") for k, s in enumerate(merged)] or ["  ;" + note]
-                if not self.ends_flow(orig[0]) and not self.ends_flow(eds[0]):
+                if not self.ends_flow(orig[0]) and not any(self.ends_flow(eds[0]) for eds in news):
                     lines.append("  goto L_%x;" % end)
                 return lines, end
-        lines = ["  if (__builtin_expect(rc_edit_on[%d], 0)) goto L_e%x;  // %x: edit %d (%s)" % (g, a, a, g, where)]
+        label = ["L_e%x" % a] + ["L_e%x_%d" % (a, g) for g, _, _ in numbers[1:]]
+        lines = ["  if (__builtin_expect(rc_edit_on[%d], 0)) goto %s;  // %x: edit %d (%s)" % (g, to, a, g, w)
+                 for (g, _, w), to in zip(numbers, label)]
         lines += self.emit_all(orig, where, own)
         if not self.ends_flow(orig[-1]):
             lines.append("  goto L_%x;" % end)
-        lines.append("L_e%x:" % a)
-        lines += self.emit_all(eds, where)
-        if not self.ends_flow(eds[-1]):
-            lines.append("  goto L_%x;" % end)
+        for (_, _, w), to, eds in zip(numbers, label, news):
+            lines.append("%s:" % to)
+            lines += self.emit_all(eds, w)
+            if not self.ends_flow(eds[-1]):
+                lines.append("  goto L_%x;" % end)
         return lines, end
 
     # --- mid points ---------------------------------------------------------------------------

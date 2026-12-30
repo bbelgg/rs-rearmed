@@ -33,6 +33,7 @@
 #define GL_UNSIGNED_BYTE 0x1401
 #define GL_PACK_ALIGNMENT 0x0D05
 #define GL_FRAMEBUFFER 0x8D40
+#define GL_CURRENT_PROGRAM 0x8B8D
 #define GL_FRAMEBUFFER_BINDING 0x8CA6
 #define GL_FRAMEBUFFER_COMPLETE 0x8CD5
 #define GL_VIEWPORT 0x0BA2
@@ -862,6 +863,16 @@ int main(void) {
     render_api();
     own_target_core(ctx);
     own_target();
+
+    // Untracked: bound all the same, and nobody is told which.
+    rs_gl_untrack_programs();
+    rs_gfx_make_current(ctx);
+    glUseProgram(prog);
+    GLint now = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &now);
+    check((GLuint)now == prog, "untracked program: bound");
+    check(rs_gl_current_program() == -1, "untracked program: unknown");
+    glUseProgram(0);
 
     glDeleteBuffers(1, &vbo);
     glDeleteProgram(prog);

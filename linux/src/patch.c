@@ -6,6 +6,9 @@
 // registers and writing the result to them. Its stub puts the CPU's registers into an rc_ctx, calls it, takes rax,
 // rdx, xmm0 and xmm1 back out, and returns to the game's caller. None of the function's own instructions run.
 //
+// A native function of the game function's own C type takes its place with no more than the jump (rsl_replace: the
+// libraries of libraries.c), as both sides have one calling convention.
+//
 // A hook point (rc_hook.h) runs hooks before and after the function. Its stub makes the same context and calls
 // rc_hook_call, whose `orig` runs the function from the context: the instructions the jump covered, moved, then
 // the rest where it is.
@@ -19,6 +22,7 @@
 #include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <ucontext.h>
@@ -80,6 +84,40 @@ __asm__(".text\n"
         "  retq\n"
         "  .cfi_endproc\n"
         ".size rsl_override_entry, .-rsl_override_entry\n");
+
+// The same for one of the game's busiest functions (rsl_install_busy), called a quarter of a million times a second:
+// only what those are given and look at, up to six whole numbers and four floats.
+void rsl_busy_entry(void);
+__asm__(".text\n"
+        ".globl rsl_busy_entry\n"
+        ".type rsl_busy_entry,@function\n"
+        "rsl_busy_entry:\n"
+        "  .cfi_startproc\n"
+        "  subq $408, %rsp\n"
+        "  .cfi_adjust_cfa_offset 408\n"
+        "  leaq 408(%rsp), %r11\n"
+        "  movq %rcx, 8(%rsp)\n"
+        "  movq %rdx, 16(%rsp)\n"
+        "  movq %r11, 32(%rsp)\n"
+        "  movq %rsi, 48(%rsp)\n"
+        "  movq %rdi, 56(%rsp)\n"
+        "  movq %r8, 64(%rsp)\n"
+        "  movq %r9, 72(%rsp)\n"
+        "  movaps %xmm0, 128(%rsp)\n"
+        "  movaps %xmm1, 144(%rsp)\n"
+        "  movaps %xmm2, 160(%rsp)\n"
+        "  movaps %xmm3, 176(%rsp)\n"
+        "  movq %rsp, %rdi\n"
+        "  callq *%r10\n"
+        "  movq 0(%rsp), %rax\n"
+        "  movq 16(%rsp), %rdx\n"
+        "  movaps 128(%rsp), %xmm0\n"
+        "  movaps 144(%rsp), %xmm1\n"
+        "  addq $408, %rsp\n"
+        "  .cfi_adjust_cfa_offset -408\n"
+        "  retq\n"
+        "  .cfi_endproc\n"
+        ".size rsl_busy_entry, .-rsl_busy_entry\n");
 
 // r10d: the hook point's index. The same context; then rsl_hook_dispatch(context, index), which runs the hooks
 // around the function (rc_hook.h).
@@ -360,9 +398,22 @@ static int write_trap(uint64_t address, const uint8_t *stub, const char *name) {
   return 0;
 }
 
-int rsl_override(uint64_t address, void (*native)(rc_ctx *), const char *name) {
-  uint8_t *stub = far_jump_with(0x49ba, (uint64_t)(uintptr_t)native, rsl_override_entry);
+static int override_by(void (*entry)(void), uint64_t address, void (*native)(rc_ctx *), const char *name) {
+  uint8_t *stub = far_jump_with(0x49ba, (uint64_t)(uintptr_t)native, entry);
   return stub ? write_jump(address, stub, name) : -1;
+}
+int rsl_override(uint64_t address, void (*native)(rc_ctx *), const char *name) {
+  return override_by(rsl_override_entry, address, native, name);
+}
+
+// The function at ADDRESS becomes NATIVE, a function of the same C type: jmp [rip], the address after it.
+int rsl_replace(uint64_t address, const void *native, const char *name) {
+  uint8_t *stub = near_take(14);
+  if (!stub) return -1;
+  stub[0] = 0xff, stub[1] = 0x25;
+  put32(stub + 2, 0);
+  put64(stub + 6, (uint64_t)(uintptr_t)native);
+  return write_jump(address, stub, name);
 }
 
 // --- moving instructions ---
@@ -567,6 +618,13 @@ static uint8_t *moved_start(uint64_t address, const char *name) {
   return to && move_code(address, to, 96, name, 5) > 0 ? to : NULL;
 }
 
+// The function at ADDRESS as one that runs from a context, for a native function in its place or in front of it: its
+// first instructions, moved, then the rest where it is. NULL with a line where they can't be moved.
+static void (*own_function(uint64_t address, const char *name))(rc_ctx *) {
+  uint8_t *go_on = moved_start(address, name);
+  return (void (*)(rc_ctx *))(uintptr_t)(go_on ? far_jump_with(0x48be, (uint64_t)(uintptr_t)go_on, rsl_call_original) : NULL);
+}
+
 // A hook point: the function at ADDRESS enters rc_hook_call(INDEX), with the function itself as its `orig`.
 static void (*g_original[256])(rc_ctx *);
 
@@ -574,12 +632,10 @@ void (*rsl_hook_original(int index))(rc_ctx *) { return index >= 0 && index < 25
 
 int rsl_hook_point(uint64_t address, int index, const char *name) {
   if (index < 0 || index >= 256) return -1;
-  uint8_t *go_on = moved_start(address, name);
-  if (!go_on) return -1;
-  uint8_t *original = far_jump_with(0x48be, (uint64_t)(uintptr_t)go_on, rsl_call_original);  // orig(c): rsi = where it goes on
-  uint8_t *stub = far_jump_with(0x49ba, (uint64_t)index, rsl_hook_entry);                      // r10d = the index
-  if (!original || !stub) return -1;
-  g_original[index] = (void (*)(rc_ctx *))(uintptr_t)original;
+  void (*original)(rc_ctx *) = own_function(address, name);
+  uint8_t *stub = original ? far_jump_with(0x49ba, (uint64_t)index, rsl_hook_entry) : NULL;  // r10d = the index
+  if (!stub) return -1;
+  g_original[index] = original;
   return write_jump(address, stub, name);
 }
 
@@ -889,8 +945,9 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 #ifndef RSL_PATCH_TEST  // (test/patch_test.c: the above on code of the test's own)
 // --- what this build puts in ---
 // The override modules, compiled as they are (tools/ws7/recomp/overrides): `online`, the game never calls home;
-// `zlib` (over zlib-ng) and the AES of `crypto` (AES-NI), for speed; and of `mods`, the built-in fixes, the functions
-// it replaces whole. And every hook point of the tables.
+// `zlib` (over zlib-ng), the AES of `crypto` (AES-NI), `text`, the game's strings counted, and `archive`, a file looked
+// for in all archives, for speed; `vorbis` and `kissfft`, the sound engine's two that both games have alike; and of
+// `mods`, the built-in fixes, the functions it replaces whole. And every hook point of the tables.
 #include "rc_target_names.h"
 #include "rc_ov.h"
 #define OV(name) void RC_FN_##name(rc_ctx *);
@@ -898,11 +955,36 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 #include "overrides_audio.inc"  // the audio module's three (src/audio_glue.c)
 #include "overrides_zlib.inc"
 #include "overrides_crypto.inc"  // the AES ones (Makefile)
+#include "overrides_vorbis.inc"
+#include "overrides_kissfft.inc"
+#include "overrides_text.inc"
+#include "overrides_archive.inc"
 #undef OV
 // The fixes module's own table of the functions it replaces (overrides/mods/mods.c).
 extern const ov_entry ov_mods_entries[];
 extern const int OV_MODS_COUNT;
-extern void (*rsl_sng_verify_original)(rc_ctx *);  // direct.c
+
+// The .sng signature check for the fixes' override of it (overrides/mods/mods.c: sng_verify), which lets an unsigned
+// custom song through for the song loader alone and runs the check itself for every other caller. As on the Mac that is
+// the crypto module's native verifier (shims/game/src/crypto_dsa.c). RS_NATIVE_CRYPTO=0 is the game's own function, run
+// from the context through its moved first instructions; check runs both, and answers with the game's.
+static void (*sng_verify_original)(rc_ctx *);
+void rsl_crypto_dsa_rewrite(rc_ctx *c);
+void rs_crypto_dsa_verify(rc_ctx *c) {
+  static const char *said;
+  if (!said) said = getenv("RS_NATIVE_CRYPTO") ? getenv("RS_NATIVE_CRYPTO") : "";
+  if (!strcmp(said, "0")) {
+    sng_verify_original(c);
+    return;
+  }
+  rc_ctx both = *c;
+  rsl_crypto_dsa_rewrite(c);
+  if (strcmp(said, "check")) return;
+  sng_verify_original(&both);
+  fprintf(stderr, "[rs-rearmed] a signature checked by the game's own code too: %s\n",
+          (uint8_t)both.r[0] == (uint8_t)c->r[0] ? "the same" : "a difference");
+  *c = both;
+}
 
 // rc_hook.c's table of the hook points, by index: every name of tools/targets/names/hooks.list.
 const uint64_t rc_hook_points[] = {
@@ -919,34 +1001,176 @@ static const char *const k_hook_names[] = {
 
 void rsl_hook_dispatch(rc_ctx *c, int index) { rc_hook_call(index, c, g_original[index]); }
 
+// The game's JSON (overrides/src/json_glue.c): each native function is in front of the game's own, which it calls for
+// what it doesn't know. With RS_NATIVE_JSON=0 none is put in.
+extern const ov_entry rs_json_entries[];
+extern const int rs_json_count;
+extern rc_fn rs_json_own[];
+int rs_json_mode(void);
+int rsl_install_json(void) {
+  if (!rs_json_mode()) return 0;
+  int n = 0;
+  for (int i = 0; i < rs_json_count; i++) {
+    const ov_entry *e = &rs_json_entries[i];
+    if (!(rs_json_own[i] = own_function(e->vmaddr, e->name))) continue;  // left as it is, with a line
+    if (rsl_override(e->vmaddr, e->fn, e->name)) return -1;
+    n++;
+  }
+  return n;
+}
+
+// The game's busiest functions (overrides/src/busy.h, the modules below), each native one in front of the game's own as
+// the JSON's are. One with plain arguments (BUSY_PLAIN) is a C function of the same type, and takes the place by a jump
+// alone. With a module's switch at 0 none of it is put in.
+typedef uint64_t (*plain_fn)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+#define OV(name)               \
+  void RC_FN(name)(rc_ctx *);  \
+  uint64_t rs_plain_##name(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) __attribute__((weak));
+#include "overrides_alloc.inc"
+#include "overrides_scene.inc"
+#include "overrides_drawing.inc"
+#include "overrides_effects.inc"
+#include "overrides_loops.inc"
+#include "overrides_highway.inc"
+#include "overrides_particles.inc"
+#include "overrides_things.inc"
+#include "overrides_detect.inc"
+#include "overrides_nodes.inc"
+#include "overrides_passes.inc"
+#undef OV
+static struct {
+  uint64_t address;
+  rc_fn native;
+  plain_fn plain;
+  const char *name;
+  rc_fn own;
+  plain_fn own_plain;
+} g_busy[] = {
+#define OV(name) {RC_ADDR_##name, RC_FN_##name, rs_plain_##name, #name, NULL, NULL},
+#define SWITCH(name) {0, NULL, NULL, name, NULL, NULL},
+#include "overrides_alloc.inc"
+    SWITCH("RS_NATIVE_ALLOC")
+#include "overrides_scene.inc"
+#include "overrides_nodes.inc"
+    SWITCH("RS_NATIVE_SCENE")
+#include "overrides_drawing.inc"
+#include "overrides_passes.inc"
+    SWITCH("RS_NATIVE_DRAWING")
+#include "overrides_effects.inc"
+    SWITCH("RS_NATIVE_EFFECTS")
+#include "overrides_loops.inc"
+    SWITCH("RS_NATIVE_LOOPS")
+#include "overrides_highway.inc"
+    SWITCH("RS_NATIVE_HIGHWAY")
+#include "overrides_particles.inc"
+    SWITCH("RS_NATIVE_GLUE")
+#include "overrides_things.inc"
+    SWITCH("RS_NATIVE_THINGS")
+#include "overrides_detect.inc"
+    SWITCH("RS_NATIVE_DETECT")
+#undef SWITCH
+#undef OV
+};
+#define BUSY_COUNT ((int)(sizeof g_busy / sizeof *g_busy))
+
+rc_fn rs_busy_own(uint64_t address) {
+  for (int i = 0; i < BUSY_COUNT; i++)
+    if (g_busy[i].address == address) return g_busy[i].own;
+  return NULL;
+}
+plain_fn rs_busy_own_plain(uint64_t address) {
+  for (int i = 0; i < BUSY_COUNT; i++)
+    if (g_busy[i].address == address) return g_busy[i].own_plain;
+  return NULL;
+}
+
+int rsl_install_busy(void) {
+  int n = 0;
+  for (int from = 0, to = 0; from < BUSY_COUNT; from = ++to) {
+    while (g_busy[to].address) to++;  // (the module's switch comes after its functions)
+    const char *off = getenv(g_busy[to].name);
+    if (off && !strcmp(off, "0")) {
+      printf("the game's own run: the functions of %s=0\n", g_busy[to].name);
+      continue;
+    }
+    for (int i = from; i < to; i++) {
+      if (g_busy[i].plain) {
+        uint8_t *go_on = moved_start(g_busy[i].address, g_busy[i].name);
+        if (!go_on) continue;
+        g_busy[i].own_plain = (plain_fn)(uintptr_t)go_on;
+        if (rsl_replace(g_busy[i].address, (const void *)(uintptr_t)g_busy[i].plain, g_busy[i].name)) return -1;
+        n++;
+        continue;
+      }
+      if (!(g_busy[i].own = own_function(g_busy[i].address, g_busy[i].name))) continue;  // left as it is, with a line
+      if (override_by(rsl_busy_entry, g_busy[i].address, g_busy[i].native, g_busy[i].name)) return -1;
+      n++;
+    }
+  }
+  return n;
+}
+
 int rsl_install_overrides(void) {
+#define OV(name) {RC_ADDR_##name, RC_FN_##name, #name},
   static const struct {
     uint64_t address;
     void (*native)(rc_ctx *);
     const char *name;
   } list[] = {
-#define OV(name) {RC_ADDR_##name, RC_FN_##name, #name},
 #include "overrides_online.inc"
 #include "overrides_audio.inc"
 #include "overrides_zlib.inc"
-#include "overrides_crypto.inc"
-#undef OV
   };
+  static const struct {
+    const char *off, *what;
+    struct {
+      uint64_t address;
+      void (*native)(rc_ctx *);
+      const char *name;
+    } f[5];
+  } switched[] = {  // each with a switch whose 0 leaves the game's own
+      {"RS_NATIVE_CRYPTO", "the AES", {
+#include "overrides_crypto.inc"
+      }},
+      {"RS_NATIVE_VORBIS", "the sound engine's Vorbis decoder", {
+#include "overrides_vorbis.inc"
+      }},
+      {"RS_NATIVE_KISSFFT", "the sound engine's Kiss FFT", {
+#include "overrides_kissfft.inc"
+      }},
+      {"RS_NATIVE_TEXT", "the counting of the game's strings", {
+#include "overrides_text.inc"
+      }},
+      {"RS_NATIVE_ARCHIVES", "the look-up of a file in the archives", {
+#include "overrides_archive.inc"
+      }},
+  };
+#undef OV
   int n = 0;
   for (size_t i = 0; i < sizeof list / sizeof *list; i++, n++)
     if (rsl_override(list[i].address, list[i].native, list[i].name)) return -1;
+  for (size_t i = 0; i < sizeof switched / sizeof *switched; i++) {
+    const char *off = getenv(switched[i].off);
+    if (off && !strcmp(off, "0")) {
+      fprintf(stderr, "[rs-rearmed] %s is the game's own (%s=0)\n", switched[i].what, switched[i].off);
+      continue;
+    }
+    for (int k = 0; switched[i].f[k].address; k++, n++)
+      if (rsl_override(switched[i].f[k].address, switched[i].f[k].native, switched[i].f[k].name)) return -1;
+  }
   for (int i = 0; i < OV_MODS_COUNT; i++) {
     const ov_entry *e = &ov_mods_entries[i];
-    if (!strcmp(e->name, "sng_verify")) {  // its override runs the function itself for most callers (direct.c)
-      uint8_t *go_on = moved_start(e->vmaddr, e->name);
-      uint8_t *original = go_on ? far_jump_with(0x48be, (uint64_t)(uintptr_t)go_on, rsl_call_original) : NULL;
+    if (!strcmp(e->name, "sng_verify")) {  // its override makes the check for most callers (above)
+      void (*original)(rc_ctx *) = own_function(e->vmaddr, e->name);
       if (!original) continue;  // not replaced: the game checks every signature, as without the fixes
-      rsl_sng_verify_original = (void (*)(rc_ctx *))(uintptr_t)original;
+      sng_verify_original = original;
     }
     if (rsl_override(e->vmaddr, e->fn, e->name)) return -1;
     n++;
   }
-  return n;
+  int libraries = rsl_install_libraries(), json = libraries < 0 ? -1 : rsl_install_json();
+  int busy = json < 0 ? -1 : rsl_install_busy();
+  return busy < 0 ? -1 : n + libraries + json + busy;
 }
 
 // How many hook points were put in; one whose first instructions this build does not move is left out, with a line.

@@ -31,6 +31,10 @@ autosave_warning    # UI event handler (menu, category, event): shows the Auto S
 tone_change         # (tone system, int player, int tone): asks for a player's tone; waits while a change is under way (tone_change_busy); rearmed-mods' Prevent Buggy Tones
 song_list_name      # (song lists, efd string *out, int id) -> bool: names a song list for the menus ("SONG LIST 1"; 0 All Songs, 1 Favorites, 2 the first of the profile's lists); rearmed-mods' Custom Song List Titles
 ak_src_submit       # (source, int16 *samples, uint16 frames, uint32 rate, uint32 channel mask, AkPipelineBuffer *state): a Wwise source hands a decoded block (16-bit interleaved for Vorbis) to the mixer, on the audio thread; its file (ak_src_pbi, ak_pbi_src_info, ak_src_info_file_id) and position (ak_src_position); rearmed-mods' Song Stems
+ak_conv_block       # (convolution, float *io, uint32_t frames, float *time, float *freq, 0, uint32_t channel, uint32_t response): a block through a cabinet or a room, by its response's spectra; audio_conv.c (RS_WWISE_BLOCK)
+ak_action_delay     # (an event's action) -> samples it waits before it is done, its variation in; guitar_delay.c
+ak_limiter_settings # (a peak limiter's settings, const void *block, uint32_t size): a sound bank's into the effect's (threshold, ratio, look-ahead, release, gain: floats); guitar_delay.c
+ak_expander_settings # (an expander's settings, const void *block, uint32_t size): the same of an expander, a noise gate among them (threshold, ratio, attack, release, gain); guitar_delay.c
 
 # --- The sound parameters (RTPCs) the menus follow: a list of the game's own, which the menus change on the game thread and the sound thread
 # reads (overrides/mods/mods_shared.c, RS_MODS_SOUND_LOCK, in both editions). The fix holds a lock from its hook before each of these to its hook
@@ -39,7 +43,6 @@ rtpc_cache_add            # (audio service, &name): a menu follows a sound param
 rtpc_cache_drop           # (audio service, &name): and no more: its entry goes
 rtpc_cache_update         # (bool last): Wwise's callback, once a block of sound on the sound thread: writes the value of every parameter in the list
 audio_service_end         # (audio service) -> int: the end of the game's AudioService: empties the list, then has Wwise forget the callback
-
 # --- The sound banks of a tone: the engine tells that one is there on a thread of its own (overrides/mods/mods_shared.c, RS_MODS_TONE_BANKS, in both
 # editions). The fix answers that call from its hook and makes it again on the game thread, at the next tone_update, which is the one a mod's hook sees
 tone_bank_loaded          # (&name): a bank is there: the tones that waited for it, and for no other, are put on
@@ -214,6 +217,10 @@ song_page_open            # (song's page, &ID of the pressed button): opens what
 nonstop_hub_fill          # (page): Nonstop Play's page between songs (NonStopPlay_Hub) writes the played song, the next and the one after it into its data; players_nonstop.c
 nonstop_hub_update        # (page): a frame of it
 # --- A third and a fourth player in a song: end
+# --- The 7-Zip archives of a start (overrides/mods/sevenzip.c, RS_NATIVE_7Z; Linux; not released): begin
+sz_folder_decode          # SzFolder_Decode(folder, sizes of its packed streams, ILookInStream *, uint64_t start, out, out's size, ISzAlloc *) -> SRes: one folder of an archive unpacked; sevenzip.c does it with today's LZMA SDK
+sz_crc_update             # CrcUpdateT4(uint32_t crc, data, size, table) -> crc: the CRC-32 of what was unpacked
+# --- The 7-Zip archives of a start: end
 # --- What a song does and how it is played, for every mode (built in: overrides/mods/game_state.c, rc_game.h): begin
 note_judged               # (game, bool hit, note): one note or chord judged, once each: a hit at the note's time or when a late pick is found, a miss as its window closes; note is the game's live note (judged_note_*)
 song_play_begin           # (game): the song itself starts, in each player's game; not again after the pause menu's Restart

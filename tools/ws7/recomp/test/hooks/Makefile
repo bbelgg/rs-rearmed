@@ -8,7 +8,9 @@
 #                        test) and test_7z (those archives' reader and writer, runtime/rc_7z.c, on vectors_7z.h, which
 #                        make_7z_vectors.py made); sound_list_mod.dylib, the mod of the game runs for the lock on the
 #                        menus' sound parameters (RS_MODS_SOUND_LOCK); test_framerate (the arithmetic of the frame rate
-#                        fixes, overrides/mods/framerate.h); test_fftsetup (the Mac game's FFT setups, kept and
+#                        fixes, overrides/mods/framerate.h); test_note_timing64, test_note_timing32 (where a song's
+#                        highway is drawn against its sound, overrides/mods/note_timing.c); test_guitar_delay64, test_guitar_delay32 (the
+#                        numbers of the guitar's delay, overrides/mods/guitar_delay.c); test_fftsetup (the Mac game's FFT setups, kept and
 #                        handed out again, overrides/mods/fftsetup.c); test_quit_tables (the quit's teardown of the
 #                        JSON tables: freed when empty, kept when a load left entries, overrides/mods/quit_tables.c);
 #                        test_players_saved (what players 3 and 4 chose and played, kept in a file, overrides/mods/players_saved.c); test_players_mixer (their
@@ -18,7 +20,8 @@
 #                        order of what is see-through in the optimized view, overrides/mods/players_camera.c);
 #                        test_players_view (the camera for the glow of Player 4's strings, overrides/mods/players_view.c);
 #                        test_audio_in (the guitar's queues with the lean queue on: what one
-#                        player's input does leaves the other's alone, overrides/src/audio_in.c); test_mod_api (what mods are given of the game,
+#                        player's input does leaves the other's alone, overrides/src/audio_in.c); test_audio_ask (a render for each ask of the output, and
+#                        for each signal of the game's semaphore while none asks, overrides/src/audio_ask.c); test_mod_api (what mods are given of the game,
 #                        and the companion feed: overrides/mods/game_state.c, song_chart.c, highway.c, highway_view.c, player_info.c, mod_keys.c, mod_buttons.c, mod_settings.c, feed.c); test_shared64, test_shared32 (the built-in fixes both
 #                        editions share, overrides/mods/mods_shared.c: one object, built as a mod is, on both runtimes)
 OUT      ?= build
@@ -35,7 +38,7 @@ ASSETS   := $(runtime)/rc_asset.c $(runtime)/rc_7z.c $(runtime)/rc_psarc.c $(run
 ASSETS_H := $(wildcard $(runtime)/rc*.h) $(game)/include/rs_crypto.h archives.h
 # what mods are given of the game, and the companion feed (mods_shared.c links them in)
 API      := $(OUT)/game_state.o $(OUT)/song_chart.o $(OUT)/chart_sng.o $(OUT)/chart_edit.o $(OUT)/highway.o $(OUT)/highway_view.o $(OUT)/highway_parts.o $(OUT)/highway_colours.o $(OUT)/play_speed.o $(OUT)/player_info.o $(OUT)/mod_keys.o $(OUT)/mod_buttons.o $(OUT)/mod_settings.o $(OUT)/feed.o
-SHARED   := $(API) $(OUT)/player_choice.o $(OUT)/mods_shared.o $(OUT)/mods_common.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o $(OUT)/players_signin.o \
+SHARED   := $(API) $(OUT)/player_choice.o $(OUT)/mods_shared.o $(OUT)/mods_common.o $(OUT)/framerate.o $(OUT)/note_timing.o $(OUT)/guitar_delay.o $(OUT)/players.o $(OUT)/players_menu.o $(OUT)/players_signin.o \
             $(OUT)/players_song.o $(OUT)/players_view.o $(OUT)/players_tones.o $(OUT)/players_guitars.o $(OUT)/players_scene.o \
             $(OUT)/players_camera.o $(OUT)/players_mixer.o $(OUT)/players_tuner.o $(OUT)/players_results.o $(OUT)/players_nonstop.o $(OUT)/players_arrangement.o $(OUT)/players_saved.o $(OUT)/players_colours.o $(OUT)/players_skyline.o $(OUT)/players_pause.o $(OUT)/players_names.o $(OUT)/players_text.o
 .DEFAULT_GOAL := all
@@ -76,7 +79,7 @@ $(OUT)/rt32/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc*.h) | $(OUT)
 	mkdir -p $(OUT)/rt32 && $(CC) $(CFLAGS) -O0 -DRC_GUEST32 -c $< -o $@
 endif
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_players_camera $(OUT)/test_players_view $(OUT)/test_audio_in $(OUT)/test_mod_api $(OUT)/test_highway $(OUT)/test_chart $(OUT)/test_scene64 $(OUT)/test_scene32 $(OUT)/test_choice64 $(OUT)/test_choice32 $(OUT)/template/my-mod.$(SO) samples $(OUT)/players/players.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/sound_list_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_7z $(OUT)/test_assets64 $(OUT)/test_assets32 $(OUT)/test_framerate $(OUT)/test_note_timing64 $(OUT)/test_note_timing32 $(OUT)/test_guitar_delay64 $(OUT)/test_guitar_delay32 $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_players_camera $(OUT)/test_players_view $(OUT)/test_audio_in $(OUT)/test_audio_ask $(OUT)/test_mod_api $(OUT)/test_highway $(OUT)/test_chart $(OUT)/test_scene64 $(OUT)/test_scene32 $(OUT)/test_choice64 $(OUT)/test_choice32 $(OUT)/template/my-mod.$(SO) samples $(OUT)/players/players.$(SO) $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/sound_list_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -116,6 +119,10 @@ $(OUT)/test_assets32: test_assets.c $(ASSETS) $(ASSETS_H) $(COMPAT) $(OUT)/asset
 	$(CC) $(CFLAGS) -DRC_GUEST32 -DRC_PSARC_RS_AES -I$(game)/include test_assets.c $(ASSETS) -o $@ -lz $(LDLIBS)
 $(OUT)/test_framerate: test_framerate.c $(recomp)/overrides/mods/framerate.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) test_framerate.c -o $@ $(LDLIBS)
+$(OUT)/test_note_timing64 $(OUT)/test_note_timing32: test_note_timing.c $(OUT)/note_timing.o $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -DGUEST=$(if $(findstring 64,$(notdir $@)),8,4) test_note_timing.c $(OUT)/note_timing.o -o $@ $(LDLIBS)
+$(OUT)/test_guitar_delay64 $(OUT)/test_guitar_delay32: test_guitar_delay.c $(OUT)/guitar_delay.o $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -DGUEST=$(if $(findstring 64,$(notdir $@)),8,4) test_guitar_delay.c $(OUT)/guitar_delay.o -o $@ $(LDLIBS)
 $(OUT)/test_fftsetup: test_fftsetup.c $(builtin)/fftsetup.c $(builtin)/mods_shared.h | $(OUT)
 	$(CC) $(CFLAGS) -I$(builtin) test_fftsetup.c $(builtin)/fftsetup.c -o $@
 $(OUT)/test_quit_tables: test_quit_tables.c $(builtin)/quit_tables.c $(COMPAT) | $(OUT)
@@ -134,6 +141,8 @@ $(OUT)/test_players_view: test_players_view.c $(builtin)/players_view.c $(wildca
 	$(CC) $(CFLAGS) -I$(builtin) test_players_view.c -o $@ $(LDLIBS)
 $(OUT)/test_audio_in: test_audio_in.c $(recomp)/overrides/src/audio_in.c $(recomp)/overrides/src/audio.h $(OUT)/target64/rc_target_names.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) -I$(OUT)/target64 -I$(recomp)/overrides/src -I$(root)/shims/coreaudio test_audio_in.c -o $@ $(LDLIBS)
+$(OUT)/test_audio_ask: test_audio_ask.c $(recomp)/overrides/src/audio_ask.c $(recomp)/overrides/src/audio.h $(root)/shims/coreaudio/rs_audio_bell.h $(OUT)/target64/rc_target_names.h $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -I$(OUT)/target64 -I$(recomp)/overrides/src -I$(root)/shims/coreaudio test_audio_ask.c -o $@ $(LDLIBS)
 # the template authors start from (docs/MODS.md), built by its own script with this tree's headers
 $(OUT)/template/my-mod.$(SO): $(root)/tools/mod-template/mod.c $(root)/tools/mod-template/build.sh $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	CC="$(CC) -Wextra -Wno-unused-parameter -Werror" OUT=$(OUT)/template sh $(root)/tools/mod-template/build.sh
@@ -182,6 +191,10 @@ test: all
 	$(OUT)/test_assets64 $(OUT)
 	$(OUT)/test_assets32 $(OUT)
 	$(OUT)/test_framerate
+	$(OUT)/test_note_timing64
+	$(OUT)/test_note_timing32
+	$(OUT)/test_guitar_delay64
+	$(OUT)/test_guitar_delay32
 	$(FFT)
 	$(OUT)/test_quit_tables
 	$(OUT)/test_players_saved $(OUT)
@@ -191,6 +204,7 @@ test: all
 	$(OUT)/test_players_camera
 	$(OUT)/test_players_view
 	$(OUT)/test_audio_in
+	$(OUT)/test_audio_ask
 	$(OUT)/test_mod_api $(OUT)
 	$(OUT)/test_highway
 	$(OUT)/test_chart

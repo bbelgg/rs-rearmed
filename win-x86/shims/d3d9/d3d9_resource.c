@@ -630,6 +630,27 @@ static d3d9_buffer *buf_of(uint32_t g) {
     return o && (o->kind == D3D9K_VB || o->kind == D3D9K_IB) ? (d3d9_buffer *)o : 0;
 }
 
+#ifdef __linux__
+static void aside_back(d3d9_buffer *b, uint32_t flags);
+#endif
+// Lock and Unlock with the device held, for the methods below and for d3d9_buffer_fill: SIZE bytes from OFF
+static void buffer_lock(d3d9_buffer *b, uint32_t off, uint32_t size, uint32_t flags) {
+    D3D9_WATCH(D3D9W_LOCK, b->o.guest, flags, off, size == b->size ? 0 : size, 0, 0);
+#ifdef __linux__
+    if (b->aside_hi > b->aside_lo) aside_back(b, flags);
+#endif
+    if (!b->locks || off < b->dirty_lo) b->dirty_lo = off;
+    if (!b->locks || off + size > b->dirty_hi) b->dirty_hi = off + size;
+    if (flags & LOCK_READONLY) {
+        if (!b->locks) b->dirty_lo = b->dirty_hi = 0;
+    }
+    if ((flags & LOCK_DISCARD) && (b->usage & USAGE_DYNAMIC)) b->discard = 1;
+#ifdef __linux__
+    if (!(flags & (LOCK_READONLY | LOCK_NOOVERWRITE | LOCK_DISCARD))) b->plain = 1;
+#endif
+    b->locks++;
+}
+
 static uint64_t b_lock(rc_ctx *c, uint32_t self, const uint32_t *a) {
     (void)c;
     // OffsetToLock, SizeToLock, ppbData, Flags
@@ -638,16 +659,7 @@ static uint64_t b_lock(rc_ctx *c, uint32_t self, const uint32_t *a) {
     uint32_t off = a[1], size = a[2] ? a[2] : b->size - off;
     if (size > b->size - off) size = b->size - off;
     d3d9_dev_lock(b->dev);
-    if (!b->locks || off < b->dirty_lo) b->dirty_lo = off;
-    if (!b->locks || off + size > b->dirty_hi) b->dirty_hi = off + size;
-    if (a[4] & LOCK_READONLY) {
-        if (!b->locks) b->dirty_lo = b->dirty_hi = 0;
-    }
-    if ((a[4] & LOCK_DISCARD) && (b->usage & USAGE_DYNAMIC)) b->discard = 1;
-#ifdef __linux__
-    if (!(a[4] & (LOCK_READONLY | LOCK_NOOVERWRITE | LOCK_DISCARD))) b->plain = 1;
-#endif
-    b->locks++;
+    buffer_lock(b, off, size, a[4]);
     d3d9_dev_unlock(b->dev);
     d3d9_wr32(a[3], b->mem + off);
     return D3D_OK;
@@ -699,6 +711,7 @@ static int lazy_on(void) {
 // frame, each after 300 other calls, took 3.2 ms a frame mapped and 0.4 ms with glBufferSubData. So there the uploads
 // stay glBufferSubData. LP_D3D9_UNSYNC=0: glBufferSubData always, as before; =1: unsynchronized, glthread or not. The
 // device's release logs how many uploads went each way (d3d9_buffer_uploads) and how many events waited for the GPU.
+#define GL_MAP_READ_BIT 0x0001
 #define GL_MAP_WRITE_BIT 0x0002
 #define GL_MAP_INVALIDATE_RANGE_BIT 0x0004
 #define GL_MAP_UNSYNCHRONIZED_BIT 0x0020
@@ -738,10 +751,16 @@ static int mesa_glthread(void) {
     return found;
 }
 
-// glMapBufferRange and the sync calls, which libRSOpenGL's table (the game's OpenGL, which the layer's other calls go
-// through) hasn't: Mesa's, found where libRSSystemGL finds the table's (linux/gl/system_gl.c: libglvnd's libOpenGL,
-// else libGL). NULL when the uploads are glBufferSubData, so also without the sync calls. Decided at the first upload
-// or event, with the context made.
+// Mesa's functions that libRSOpenGL's table (the game's OpenGL, which the layer's other calls go through) hasn't, found
+// where libRSSystemGL finds the table's (linux/gl/system_gl.c: libglvnd's libOpenGL, else libGL).
+static void *mesas(const char *name) {
+    void *lib = dlopen("libOpenGL.so.0", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) lib = dlopen("libGL.so.1", RTLD_NOW | RTLD_LOCAL);
+    return lib ? dlsym(lib, name) : 0;
+}
+
+// glMapBufferRange, with the sync calls. NULL when the uploads are glBufferSubData, so also without the sync calls.
+// Decided at the first upload or event, with the context made.
 static map_range_fn map_range(void) {
     static map_range_fn fn;
     static int looked;  // (under the device lock)
@@ -751,13 +770,11 @@ static map_range_fn map_range(void) {
     if (e && *e == '0') why = "LP_D3D9_UNSYNC=0";
     else if (!(e && *e == '1') && mesa_glthread()) why = "Mesa runs its own thread; LP_D3D9_UNSYNC=1: unsynchronized";
     if (!why) {
-        void *lib = dlopen("libOpenGL.so.0", RTLD_NOW | RTLD_LOCAL);
-        if (!lib) lib = dlopen("libGL.so.1", RTLD_NOW | RTLD_LOCAL);
-        fn = lib ? (map_range_fn)dlsym(lib, "glMapBufferRange") : 0;
+        fn = (map_range_fn)mesas("glMapBufferRange");
         if (fn) {
-            sync_gl.fence = (void *(*)(GLenum, GLbitfield))dlsym(lib, "glFenceSync");
-            sync_gl.wait = (GLenum(*)(void *, GLbitfield, uint64_t))dlsym(lib, "glClientWaitSync");
-            sync_gl.del = (void (*)(void *))dlsym(lib, "glDeleteSync");
+            sync_gl.fence = (void *(*)(GLenum, GLbitfield))mesas("glFenceSync");
+            sync_gl.wait = (GLenum(*)(void *, GLbitfield, uint64_t))mesas("glClientWaitSync");
+            sync_gl.del = (void (*)(void *))mesas("glDeleteSync");
             if (!sync_gl.fence || !sync_gl.wait || !sync_gl.del) fn = 0;
         }
         why = fn ? 0 : "no glMapBufferRange or glFenceSync";
@@ -787,6 +804,63 @@ static int write_unsync(GLenum tg, uint32_t lo, uint32_t n, const void *src) {
     return glUnmapBuffer(tg);  // GL_FALSE: the store was lost while mapped (which Mesa never says)
 }
 
+// A fill's bytes go to the GPU's copy alone, straight from where the game has them (d3d9_buffer_fill), and only those
+// that a draw reads: from the start through 45 s of a song the game sent 23.9 GB of vertices, and its draws read 1.5 of
+// them. It has room for 65,536 vertices, say, in a stream that holds two or three thousand, and copies the room.
+// LP_D3D9_FILL=0: all of them, through the guest's copy too, as a Lock and an Unlock have them. =all: all of them, once.
+// =check: as without it, and every draw's reads are held to what the buffer was sent (d3d9_buffer_read).
+uint64_t d3d9_buffer_fills[2][2], d3d9_buffer_left[2][2], d3d9_buffer_checks[3];
+enum { FILL_TWICE, FILL_ALL, FILL_READ, FILL_CHECKED };
+static int fill_once(void) {
+    static int how = -1;
+    if (how < 0) {
+        const char *e = getenv("LP_D3D9_FILL");
+        how = !e || !*e ? FILL_READ : *e == '0' ? FILL_TWICE : *e == 'a' ? FILL_ALL : *e == 'c' ? FILL_CHECKED : FILL_READ;
+    }
+    return how;
+}
+static void sent(d3d9_buffer *b, uint32_t lo, uint32_t hi, int is) {
+    if (!b->sent && !(b->sent = calloc(1, b->size))) return;
+    memset(b->sent + lo, is ? 1 : 2, hi - lo);
+}
+static void checks_said(void) {
+    fprintf(stderr, "d3d9: fills checked: %llu reads of draws, %llu of bytes that were not sent; %llu pieces copied late "
+                    "had changed\n",
+            (unsigned long long)d3d9_buffer_checks[0], (unsigned long long)d3d9_buffer_checks[1],
+            (unsigned long long)d3d9_buffer_checks[2]);
+}
+void d3d9_buffer_read(d3d9_buffer *b, uint64_t lo, uint64_t hi) {
+    if (!b->sent || lo >= hi || hi > b->size) return;
+    if (memchr(b->sent + lo, 2, hi - lo)) {
+        d3d9_buffer_checks[1]++;
+        d3d9_log_once("d3d9: a draw reads bytes that no fill sent (a buffer of %u, from %u)\n", b->size, (uint32_t)lo);
+    }
+    uint64_t n = ++d3d9_buffer_checks[0];
+    if (n >= 1024 && !(n & (n - 1))) checks_said();
+}
+
+// A Lock of a buffer that fills went into past the guest's copy: the copy gets them back first, for the guest to read,
+// and for the uploads after its Unlock, which are of the copy. The game fills some buffers and locks others, so this is
+// for what might come. A DISCARD's contents are undefined.
+static void aside_back(d3d9_buffer *b, uint32_t flags) {
+    uint32_t lo = b->aside_lo, hi = b->aside_hi;
+    b->aside_lo = b->aside_hi = 0;
+    if (b->src) {  // the game has all of it still; what is pending goes on from the guest's copy
+        memcpy(RC32_H(b->mem), b->src, b->size);
+        b->src = 0;
+        return;
+    }
+    if ((flags & LOCK_DISCARD) && (b->usage & USAGE_DYNAMIC)) return;
+    static map_range_fn map;
+    if (!map) map = (map_range_fn)mesas("glMapBufferRange");
+    glBindBuffer(GL_ARRAY_BUFFER, b->buf);
+    const void *p = map ? map(GL_ARRAY_BUFFER, (GLintptr)lo, (GLsizeiptr)(hi - lo), GL_MAP_READ_BIT) : 0;
+    d3d9_log_once("d3d9: a filled buffer locked: its bytes read back%s\n", p ? "" : ": glMapBufferRange failed");
+    if (!p) return;
+    memcpy(RC32_H(b->mem + lo), p, hi - lo);
+    glUnmapBuffer(GL_ARRAY_BUFFER);
+}
+
 void d3d9_buffer_log_uploads(void) {
     uint64_t(*u)[2] = d3d9_buffer_uploads;
     if (u[0][0] || u[1][0])
@@ -794,6 +868,19 @@ void d3d9_buffer_log_uploads(void) {
                         "glBufferSubData (%.1f MB)\n",
                 (unsigned long long)u[0][0], (double)u[0][1] / 1048576, (unsigned long long)u[1][0],
                 (double)u[1][1] / 1048576);
+    u = d3d9_buffer_fills;
+    if (u[0][0] || u[1][0])
+        fprintf(stderr, "d3d9: buffers filled at once: %llu unsynchronized (%.1f MB), %llu with glBufferSubData (%.1f "
+                        "MB)\n",
+                (unsigned long long)u[0][0], (double)u[0][1] / 1048576, (unsigned long long)u[1][0],
+                (double)u[1][1] / 1048576);
+    u = d3d9_buffer_left;
+    if (u[0][0] || u[1][0])
+        fprintf(stderr, "d3d9: and of what no draw reads left out: %.1f MB in %llu of them; %llu static ones (%.1f MB) "
+                        "copied as the draws read them\n",
+                (double)u[0][1] / 1048576, (unsigned long long)u[0][0], (unsigned long long)u[1][0],
+                (double)u[1][1] / 1048576);
+    if (d3d9_buffer_checks[0]) checks_said();
     if (d3d9_events[0])
         fprintf(stderr, "d3d9: event queries: %llu waited for the GPU, %llu answers of not yet\n",
                 (unsigned long long)d3d9_events[0], (unsigned long long)d3d9_events[1]);
@@ -801,6 +888,14 @@ void d3d9_buffer_log_uploads(void) {
 #endif
 
 void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi) {
+#ifdef __linux__
+    if (b->src) {  // (what draws read of it, for the next time)
+        uint32_t end = hi < b->size ? (uint32_t)hi : b->size;
+        if (b->took_hi <= b->took_lo) b->took_lo = (uint32_t)lo, b->took_hi = end;
+        if (lo < b->took_lo) b->took_lo = (uint32_t)lo;
+        if (end > b->took_hi) b->took_hi = end;
+    }
+#endif
     if (hi > b->pend_hi) hi = b->pend_hi;
     if (lo < b->pend_lo) lo = b->pend_lo;
     if (lo >= hi) return;
@@ -809,7 +904,8 @@ void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi) {
     GLenum tg = b->is_index ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
     glBindBuffer(tg, b->buf);
 #ifdef __linux__
-    const void *src = RC32_H(b->mem + (uint32_t)lo);
+    const void *src = b->src ? b->src + lo : (const uint8_t *)RC32_H(b->mem + (uint32_t)lo);
+    if (b->src && b->sent) d3d9_buffer_checks[2] += memcmp(src, RC32_H(b->mem + (uint32_t)lo), hi - lo) != 0;
     int sub = b->waits || !write_unsync(tg, (uint32_t)lo, (uint32_t)(hi - lo), src);
     if (sub) glBufferSubData(tg, (GLintptr)lo, (GLsizeiptr)(hi - lo), src);
     d3d9_buffer_uploads[sub][0]++;
@@ -827,11 +923,15 @@ void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi) {
     }
 }
 
-static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
-    (void)c;
-    d3d9_buffer *b = buf_of(a[0]);
-    if (!b) return D3DERR_INVALIDCALL;
-    d3d9_dev_lock(b->dev);
+static void buffer_unlock(d3d9_buffer *b) {
+    D3D9_WATCH(D3D9W_UNLOCK, b->o.guest, 0, 0, 0, 0, 0);
+    if (b->seen && b->dirty_hi > b->dirty_lo) {  // written: the vertex ranges of its draws are no longer known
+        free(b->seen);
+        b->seen = 0;
+    }
+#ifdef __linux__
+    if (b->sent && b->dirty_hi > b->dirty_lo) sent(b, b->dirty_lo, b->dirty_hi, 1);
+#endif
     if (b->locks > 0 && --b->locks == 0 && b->dirty_hi > b->dirty_lo && (b->usage & USAGE_DYNAMIC) && lazy_on()) {
         if (b->discard) {  // new storage; the old contents are undefined
             GLenum tg = b->is_index ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
@@ -860,14 +960,102 @@ static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
         // whole buffer first)
         if (b->discard) glBufferData(tg, (GLsizeiptr)b->size, 0, GL_DYNAMIC_DRAW);
         glBufferSubData(tg, (GLintptr)b->dirty_lo, (GLsizeiptr)(b->dirty_hi - b->dirty_lo), RC32_H(b->mem + b->dirty_lo));
+#ifdef __linux__
+        // (what d3d9_buffer_from still owes lies over these bytes too, and a draw before may read them: in its turn)
+        if (b->pend_hi > b->pend_lo) b->waits = 1;
+#endif
         b->dirty_lo = b->dirty_hi = 0;
         b->discard = 0;
     }
 #ifdef __linux__
     if (!b->locks) b->plain = 0;
 #endif
+}
+
+static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
+    (void)c;
+    d3d9_buffer *b = buf_of(a[0]);
+    if (!b) return D3DERR_INVALIDCALL;
+    d3d9_dev_lock(b->dev);
+    buffer_unlock(b);
     d3d9_dev_unlock(b->dev);
     return D3D_OK;
+}
+
+int d3d9_buffer_from(d3d9_buffer *b, const void *src, uint32_t n) {
+#ifdef __linux__
+    enum { SMALL = 16384 };  // (not worth new storage each time)
+    if (b->locks || b->is_index || (b->usage & USAGE_DYNAMIC) || n != b->size || n < SMALL || fill_once() < FILL_READ ||
+        !lazy_on())
+        return 0;
+    if (!b->from_before) return b->from_before = 1, 0;  // (most are written once: all of it then, and nothing pending)
+    // New storage, as what was there is written over: no draw has read it, so nothing waits for the GPU. What draws read
+    // of the last goes at once, and a little more, as it may have grown.
+    uint32_t lo = b->took_lo, hi = b->took_hi, more = (hi - lo) / 4;
+    glBindBuffer(GL_ARRAY_BUFFER, b->buf);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)b->size, 0, GL_DYNAMIC_DRAW);
+    b->src = src;
+    b->pend_lo = b->aside_lo = 0;
+    b->pend_hi = b->aside_hi = b->size;
+    b->nclean = b->waits = 0;
+    if (fill_once() == FILL_CHECKED) {
+        memcpy(RC32_H(b->mem), src, n);
+        sent(b, 0, n, 1);
+    }
+    if (hi > lo) d3d9_buffer_sync(b, lo, more < b->size - hi ? hi + more : b->size);
+    b->took_lo = b->took_hi = 0;
+    d3d9_buffer_left[1][0]++;
+    d3d9_buffer_left[1][1] += n;
+    return 1;
+#else
+    (void)b, (void)src, (void)n;
+    return 0;
+#endif
+}
+
+int d3d9_buffer_fill(d3d9_buffer *b, uint32_t off, const void *src, uint32_t n, uint32_t flags, uint32_t lo,
+                     uint32_t hi) {
+    if (b->locks || off > b->size || n > b->size - off || (flags & LOCK_READONLY)) return 0;
+    if (hi > n) hi = n;
+    if (lo > hi) lo = hi;
+#ifdef __linux__
+    if (fill_once() < FILL_READ) lo = 0, hi = n;
+    int dynamic = (b->usage & USAGE_DYNAMIC) != 0;
+    if (!b->is_index && fill_once() && (!dynamic || lazy_on())) {
+        glBindBuffer(GL_ARRAY_BUFFER, b->buf);
+        if (dynamic && (flags & LOCK_DISCARD)) {  // new storage; what was there is undefined, in the guest's copy too
+            glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)b->size, 0, GL_DYNAMIC_DRAW);
+            b->aside_lo = b->aside_hi = 0;
+            b->waits = 0;
+        } else {
+            // what locks wrote before, or d3d9_buffer_from owes, unless all of it is written now
+            if (b->pend_hi > b->pend_lo && (off || n < b->size)) d3d9_buffer_sync(b, 0, b->size);
+            b->src = 0;  // (the guest's copy stays aside, all of it)
+            if (dynamic && !(flags & LOCK_NOOVERWRITE)) b->waits = 1;
+        }
+        b->pend_lo = b->pend_hi = 0;
+        b->nclean = 0;
+        if (fill_once() == FILL_CHECKED) sent(b, off, off + n, 0), sent(b, off + lo, off + hi, 1);
+        if (n > hi - lo) {
+            d3d9_buffer_left[0][0]++;
+            d3d9_buffer_left[0][1] += n - (hi - lo);
+            off += lo, src = (const uint8_t *)src + lo, n = hi - lo;
+            if (!n) return 1;
+        }
+        int sub = !dynamic || b->waits || !write_unsync(GL_ARRAY_BUFFER, off, n, src);
+        if (sub) glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)off, (GLsizeiptr)n, src);
+        d3d9_buffer_fills[sub][0]++;
+        d3d9_buffer_fills[sub][1] += n;
+        if (b->aside_hi <= b->aside_lo) b->aside_lo = off, b->aside_hi = off + n;
+        if (off < b->aside_lo) b->aside_lo = off;
+        if (off + n > b->aside_hi) b->aside_hi = off + n;
+        return 1;
+    }
+#endif
+    buffer_lock(b, 0, b->size, flags);
+    memcpy(RC32_H(b->mem + off + lo), (const uint8_t *)src + lo, hi - lo);
+    buffer_unlock(b);
+    return 1;
 }
 
 static uint64_t b_desc(rc_ctx *c, uint32_t self, const uint32_t *a) {
@@ -884,16 +1072,18 @@ static uint64_t b_desc(rc_ctx *c, uint32_t self, const uint32_t *a) {
     return D3D_OK;
 }
 
+W32_IN(b_lock, 5) W32_IN(b_unlock, 1)  // (in every frame, as the device's: d3d9_device.c)
+
 static const d3d9_slot vb_slots[] = {
     RESOURCE_SLOTS("IDirect3DVertexBuffer9"),
-    {"IDirect3DVertexBuffer9::Lock", 5, 0, b_lock},
-    {"IDirect3DVertexBuffer9::Unlock", 1, 0, b_unlock},
+    W32_SLOT("IDirect3DVertexBuffer9::Lock", 5, b_lock),
+    W32_SLOT("IDirect3DVertexBuffer9::Unlock", 1, b_unlock),
     {"IDirect3DVertexBuffer9::GetDesc", 2, 0, b_desc},
 };
 static const d3d9_slot ib_slots[] = {
     RESOURCE_SLOTS("IDirect3DIndexBuffer9"),
-    {"IDirect3DIndexBuffer9::Lock", 5, 0, b_lock},
-    {"IDirect3DIndexBuffer9::Unlock", 1, 0, b_unlock},
+    W32_SLOT("IDirect3DIndexBuffer9::Lock", 5, b_lock),
+    W32_SLOT("IDirect3DIndexBuffer9::Unlock", 1, b_unlock),
     {"IDirect3DIndexBuffer9::GetDesc", 2, 0, b_desc},
 };
 
@@ -901,6 +1091,10 @@ static void buffer_destroy(d3d9_obj *o) {
     d3d9_buffer *b = (d3d9_buffer *)o;
     if (b->buf) glDeleteBuffers(1, &b->buf);
     w32_gfree(b->mem, b->size);
+    free(b->seen);
+#ifdef __linux__
+    free(b->sent);
+#endif
     free(b);
 }
 
@@ -926,7 +1120,12 @@ uint32_t d3d9_create_buffer(d3d9_device *d, int is_index, uint32_t len, uint32_t
     GLenum tg = is_index ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
     glGenBuffers(1, &b->buf);
     glBindBuffer(tg, b->buf);
-    glBufferData(tg, (GLsizeiptr)len, 0, (usage & USAGE_DYNAMIC) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+    const void *first = 0;
+#ifdef __linux__
+    first = RC32_H(b->mem);  // (zeros: a fill writes its own bytes alone, and what nobody has written stays the same
+                             // in both copies)
+#endif
+    glBufferData(tg, (GLsizeiptr)len, first, (usage & USAGE_DYNAMIC) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
     const d3d9_slot *slots = is_index ? ib_slots : vb_slots;
     if (!d3d9_obj_publish(&b->o, d3d9_vtable(slots, (int)(sizeof vb_slots / sizeof vb_slots[0])))) {
         buffer_destroy(&b->o);

@@ -115,6 +115,12 @@ not measured.
 Metal only. The D3D9 layer draws through libRSOpenGL's Metal backend, and there is no OpenGL build of this edition to
 compare. The [Mac page](../../mac/details/PERFORMANCE.md#renderer) has the two renderers side by side.
 
+### The picture and the music
+
+Not measured on a Mac yet. The Linux edition's figures, for both games, are in
+[its measurements](../../linux/details/PERFORMANCE.md#the-picture-and-the-music). What this edition has still to take
+over from it: [PLAN.md](PLAN.md#open-issues).
+
 ### Shader preparation
 
 The install compiles the game's Metal shaders, as the Mac's does ([DESIGN.md](../DESIGN.md#shader-corpus) has how).
@@ -326,15 +332,40 @@ worked out from the numbers above, not run on one.
   `RC_INLINE_INSNS=0` the second. Alone, they made the menus' pauses 13 to 21% shorter, and the game's compiled code
   89 MB instead of 157. Not measured on a Mac yet. A build doesn't notice that these two or `RC_RELAXED` have changed:
   they count only for a game that is translated again.
+- **`RS_BUILD_ONLINE=0`** (at the build; not released): the code the game can't reach is left out
+  ([design](../DESIGN.md#what-the-build-leaves-out)). On Linux, where that is the default, the build takes a fifth less
+  time and the program is a fifth smaller ([figures](../../linux/details/PERFORMANCE.md#learn--plays-build)). Not
+  measured on a Mac.
 - **`LP_NATIVE_MATH=0`** (at run time): the CRT's math runs translated, `div` and `ldiv` too. Native math saves 30% of
   the note detection thread.
 - **`LP_NATIVE_MEM=0`** (at run time): the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` run translated.
 - **`LP_NATIVE_FMT=0`** (at run time): the CRT's string formatting (`_vsnprintf`, `sprintf` and the like) runs
   translated. Native formatting takes about a third off the pause of a profile save.
-- **`LP_NATIVE_ZLIB=0`** (at run time): the game's `compress2` runs translated.
+- **`LP_NATIVE_BINK=0`** (at run time, on Linux, in a program that has the DLL): the videos by the translated
+  `bink2w32.dll` ([DESIGN.md](../DESIGN.md#video-bink)).
+- **`LP_NATIVE_CRT=0`** (at run time, not released): the CRT's strings, numbers from text, calendar, sorting and paths
+  run translated. Native, they make no difference a player could see. In a run of four minutes on x86-64 Linux, through
+  Learn a Song twice and into a song, their 6 million calls took 0.17 s of a 3.3 GHz core instead of 0.72. Three
+  quarters of what is saved is `_splitpath_s`, called 100,000 times, mostly at the start: 14,000 cycles a call before
+  and 480 now.
+- **`LP_NATIVE_ZLIB=0`** (at run time): the game's `compress2` runs translated, and on Linux its inflate (not released).
+  Native, the blocks of 25 archives (1,495 MB) take 1.1 s in the place of 2.9 (`natives_compare`, on the Bazzite PC).
+- **`LP_NATIVE_CRYPTO=0`** (at run time, not released): the game's Crypto++ and Rijndael code runs translated. Native, on
+  Linux, 2,242 archives' tables take 12 ms in the place of 148, and a song's file is decrypted ten times as fast.
+- **`RS_NATIVE_7Z=0`** (at run time, on Linux, not released): the game's own decoder unpacks the 7-Zip archives. Native, a
+  start's 1,428 files take 0.80 s of CPU time in the place of 1.43
+  ([Linux](../../linux/details/PERFORMANCE.md#zlib-aes-and-7-zip)).
+- **`LP_NATIVE_VORBIS=0`** (at run time, on Linux, not released): the game's own decoder of songs and sounds. A second of
+  a song then takes 3.9 ms of CPU time in the place of 1.4 ([Linux](../../linux/details/PERFORMANCE.md#vorbis)).
+- **`LP_NATIVE_PNG=0`**, **`LP_NATIVE_JPEG=0`**, **`LP_NATIVE_KISSFFT=0`** (at run time, on Linux, not released): no
+  difference. The game reads no such picture, and its own FFT is as fast.
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the first runs the game's JSON translated, the second
   its allocator and small string. The menus' pauses are then three to five times as long
   ([DESIGN.md](../DESIGN.md#libraries)).
+- **`LP_NATIVE_SCENE=0`**, **`LP_NATIVE_LOOPS=0`**, **`LP_NATIVE_SPECTRUM=0`** (at run time, not released): the engine's
+  walks through its scene, four long loops and the note detection's spectra run translated
+  ([DESIGN.md](../DESIGN.md#libraries)). They aren't timed on a Mac, where the game's own is the default. On Linux: [its
+  measurements](../../linux/details/PERFORMANCE.md#learn--plays-route).
 - **`LP_QOS=0`** (at run time): the default QoS for the game's threads. User-interactive QoS on the game thread keeps
   the frames on a loaded machine. With eight busy loops it took 45% of a core with no frame over 33 ms, against 72% and
   5 such frames without it.

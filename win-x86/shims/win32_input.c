@@ -400,12 +400,14 @@ void w32_input_cursor(int32_t *x, int32_t *y) {
 //                opens may be there before the key is up), or from the end of the last wait, at most LP_INPUT_WAIT
 //                seconds (default 120); the clock of the next steps starts there
 // The log is read through a pipe the script puts in front of stderr; what it reads goes on to
-// the original stderr unchanged.
+// the original stderr unchanged, and at the end of the process all of it does (w32_input_script_end).
 static pthread_mutex_t log_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t log_cv = PTHREAD_COND_INITIALIZER;
 static char log_tail[8192];  // the last bytes of the log, NUL-terminated
 static uint64_t log_gen;     // bumped with every read
 static uint64_t log_total;   // bytes read so far (the tail ends there)
+static atomic_int log_out;   // the original stderr + 1, while the pipe is in front of it
+static atomic_int log_done;  // the pipe is read to its end
 
 static void *log_pump(void *arg) {
   int in = ((int *)arg)[0], out = ((int *)arg)[1];
@@ -433,7 +435,17 @@ static void *log_pump(void *arg) {
     pthread_cond_broadcast(&log_cv);
     pthread_mutex_unlock(&log_mu);
   }
+  atomic_store(&log_done, 1);
   return 0;
+}
+
+// The process ends now: what the pipe still holds of the log goes on first, for at most a second, and what is logged
+// from here on goes straight to the original stderr. From any thread, and from a signal's handler.
+void w32_input_script_end(void) {
+  int out = atomic_load(&log_out) - 1;
+  if (out < 0) return;
+  dup2(out, 2);  // stderr was the pipe's only writing end: the pump comes to the pipe's end
+  for (int k = 0; k < 1000 && !atomic_load(&log_done); k++) nanosleep(&(struct timespec){0, 1000000}, 0);
 }
 
 static uint64_t log_now(void) {
@@ -517,7 +529,10 @@ void w32_input_script(void) {
     fds[1] = dup(2);
     dup2(p[1], 2);
     close(p[1]);
-    if (!pthread_create(&th, 0, log_pump, fds)) pthread_detach(th);
+    if (!pthread_create(&th, 0, log_pump, fds)) {
+      pthread_detach(th);
+      atomic_store(&log_out, fds[1] + 1);
+    } else dup2(fds[1], 2);
   }
   if (!pthread_create(&th, 0, script, strdup(e))) pthread_detach(th);
 }

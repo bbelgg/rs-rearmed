@@ -9,6 +9,7 @@ link's, run by a stand-in. Runs anywhere.
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -116,13 +117,14 @@ class FakeTools:
 
 class FakeNinja:
     """lp_build.Ninja's stand-in: the archive made, each compile counted."""
-    runs = []
+    runs, crew = [], None
 
     def __init__(self, path):
         self.path = path
 
-    def run(self, jobs, progress=None, log=None, retry=None):
+    def run(self, jobs, progress=None, log=None, retry=None, crew=None):
         FakeNinja.runs.append((self.path, jobs))
+        FakeNinja.crew = crew
         gen = os.path.dirname(self.path)
         if os.path.basename(gen) == "bink":
             write(os.path.join(gen, "obj", "libbink_rc.a"), "!<arch>\nbink")
@@ -163,7 +165,7 @@ class Pieces(Tmp):
         lines = mbl.skip_lines(os.path.join(self.top, "t"), ["hooks", "zlib"])
         self.assertEqual(lines, ["10017a020 wrap", "100e07620", "100e076d0 drop", "100e0b070 drop"])
         self.assertEqual(mbl.dropped(lines), {0x100e076d0, 0x100e0b070})
-        self.assertEqual(mbl.summary(lines + ["100e07620"]), (1, 2, 1))  # (each address once)
+        self.assertEqual(mbl.summary(lines + ["100e07620", "100363e00 empty"]), (1, 2, 1, 1))  # (each address once)
         with self.assertRaisesRegex(mbl.BuildError, "no skip file for the override module online"):
             mbl.skip_lines(os.path.join(self.top, "t"), ["zlib", "online"])
         write(os.path.join(self.host, "modules.txt"), "\n")
@@ -171,6 +173,17 @@ class Pieces(Tmp):
             mbl.modules(self.host)
         with self.assertRaisesRegex(mbl.BuildError, "has no modules.txt"):
             mbl.modules(self.top)
+
+    def test_the_dead_code_of_the_modules_there(self):
+        """drops.map's groups named after a module (online_code), once it is one of mac-host.o's; none of them when the
+        developer's option builds it in."""
+        t = os.path.join(self.top, "t")
+        for m, text in dict(SKIP, zlib_code="# zlib's\n100e08000 drop\n100363e00 empty\n", crypto_code="101352230 drop\n").items():
+            write(os.path.join(t, "skip", m + ".skip"), text)
+        self.assertEqual(mbl.dead_code(t, ["zlib", "mods", "hooks"], {}), ["100e08000 drop", "100363e00 empty"])
+        self.assertEqual(mbl.dead_code(t, ["zlib", "hooks"], {"RS_BUILD_ONLINE": "0"}), ["100e08000 drop", "100363e00 empty"])
+        self.assertEqual(mbl.dead_code(t, ["mods"], {}), [])
+        self.assertEqual(mbl.dead_code(t, ["zlib"], {"RS_BUILD_ONLINE": "1"}), [])
 
     def test_the_drops_still_called_are_read_by_their_elf_names(self):
         # (F_ and only F_: an import's thunk, the runtime and a Mach-O name are not the translation's functions)
@@ -251,6 +264,25 @@ class TheBuild(Tmp):
         self.assertEqual([p["undropped"] for p in rec["passes"]], [1, 0])
         self.assertEqual([s["step"] for s in rec["steps"]], ["target", "image", "library", "thunks", "link"])
         self.assertEqual(rec["sizes"]["rs-rearmed"], len("rs-rearmed"))
+
+    def test_a_build_leaves_the_dead_code_out_or_builds_it_in(self):
+        SKIP_ = dict(SKIP)
+        try:
+            SKIP["zlib_code"] = "# generated\n100e08000 drop\n100e08010 drop\n100363e00 empty\n"
+            for env, words in (({}, "2 functions left out, 1 start-up ones empty (RS_BUILD_ONLINE=1 builds them in)"),
+                               ({"RS_BUILD_ONLINE": "1"}, "built in")):
+                shutil.rmtree(self.work, ignore_errors=True)
+                tools = FakeTools(self.work, nm=[""])
+                del self.said[:]
+                with redirect_stdout(io.StringIO()):
+                    self.build(tools, env=dict({"CC": CC, "NM": "nm"}, **env)).build()
+                self.assertEqual("100e08000 drop\n100e08010 drop\n100363e00 empty\n" in tools.skips[0], not env)
+                self.assertIn("the game's old online code and Crypto++, which nothing reaches: " + words, self.said)
+                self.assertIn("skip list: the modules zlib mods hooks: 3 game functions in mac-host.o, 2 dropped, "
+                              "1 hook points", self.said)
+        finally:
+            SKIP.clear()
+            SKIP.update(SKIP_)
 
     def test_a_list_that_does_not_converge_stops_the_build(self):
         drops = ["%x" % (0x100e10000 + 0x10 * i) for i in range(mbl.PASSES + 1)]
@@ -458,8 +490,8 @@ class Resume(Tmp):
 
 
 class Videos(Tmp):
-    """--bink: the game's own video library translated beside it, with a key, thunks and a place in the link of its
-    own; and the build without it."""
+    """--bink (RS_BUILD_BINK=1): the game's own video library translated beside it, with a key, thunks and a place in the
+    link of its own; and the build without it, which is the player's."""
 
     def setUp(self):
         super().setUp()
@@ -494,7 +526,6 @@ class Videos(Tmp):
                                     os.path.join(obj, "libgame_rc.a")])
         self.assertTrue(json.loads(read(os.path.join(self.work, "build.json")))["videos"])
         self.assertNotIn("--any-file", gen)  # (the game's own alone)
-        self.assertFalse([s for s in self.said if "without them the game closes" in s])
 
     def test_a_rerun_makes_nothing_again_and_another_library_itself_alone(self):
         self.run_build()
@@ -507,14 +538,19 @@ class Videos(Tmp):
         self.assertEqual(self.made(self.run_build()), [])
         self.assertEqual(len(FakeNinja.runs), 1)
 
-    def test_a_home_built_without_videos_gets_them_and_keeps_the_game(self):
+    def test_a_home_built_without_it_gets_it_and_keeps_the_game(self):
         tools = self.run_build(bink=False)
         self.assertFalse(json.loads(read(os.path.join(self.work, "build.json")))["videos"])
         self.assertEqual(tools.calls[-1][4:], [os.path.join(self.work, "obj", f) for f in ("thunks.o", "libgame_rc.a")])
-        self.assertIn("the game's videos: not in this build: there is no video library given (--bink)", self.said)
+        self.assertFalse([s for s in self.said if "video" in s], self.said)
         self.assertEqual(self.made(self.run_build()), ["gen_library.py", "gen_thunks.py"])
+        # and one that had it (1.24.0's homes do) is built without it again, with nothing left of it
+        tools = self.run_build(bink=False)
+        self.assertEqual(self.made(tools), [])
+        self.assertNotIn("libbink_rc.a", " ".join(tools.calls[-1]))
+        self.assertFalse([f for f in os.listdir(os.path.join(self.work, "obj")) if "bink" in f])
 
-    def test_without_the_library_the_program_is_built_without_videos(self):
+    def test_without_the_file_the_program_is_built_without_it(self):
         self.run_build()
         os.remove(self.bink)
         tools = self.run_build()
@@ -525,9 +561,8 @@ class Videos(Tmp):
         write(self.bink, "another's")
         tools = self.run_build(refuse=True)
         self.assertNotIn("libbink_rc.a", " ".join(tools.calls[-1]))
-        self.assertTrue(any("%s was refused: 1 of its 9 functions can't be translated. Copy the Mac game's folder "
-                            "again" % self.bink in s for s in self.said), self.said)
-        self.assertIn("  without them the game closes when it opens one, as a lesson does", self.said)
+        self.assertTrue(any("%s was refused: 1 of its 9 functions can't be translated; the log is " % self.bink in s
+                            for s in self.said), self.said)
 
     def test_a_failure_of_its_own_stops_the_build(self):
         with self.assertRaisesRegex(mbl.BuildError, "the video library's translation \\(gen_library.py\\) failed"):
@@ -611,6 +646,35 @@ class SetupRun(Tmp):
             self.setup_build()
         self.assertTrue(os.path.isdir(os.path.join(self.work, "gen")) or FakeNinja.runs)
 
+    def test_the_compiles_run_as_far_as_they_fit_in_the_free_memory(self):
+        """As Learn & Play's: a small PC with Steam still open at the start isn't held to one compile to the end."""
+        # (Linux's rule on a Mac too, where Learn & Play's counts all the memory, not what is free)
+        def built(**env):
+            shutil.rmtree(self.work, True)
+            FakeNinja.runs, FakeNinja.crew, self.said = [], None, []
+            with mock.patch.dict(os.environ, env), mock.patch.object(os, "nice", nice), \
+                    mock.patch.object(sys, "platform", "linux"), \
+                    mock.patch.object(lpb, "available_memory", lambda: 3 << 30), \
+                    mock.patch.object(mbl, "lp_build_at", lambda root: lpb), \
+                    mock.patch.object(os, "sched_getaffinity", lambda pid: range(4), create=True), \
+                    mock.patch.object(os, "cpu_count", lambda: 4), redirect_stdout(io.StringIO()):
+                tools = FakeTools(self.work)
+                mbl.build(self.work, self.image, sys.executable, self.host, self.tools_dir, say=self.said.append,
+                          runner=tools)
+            gen = next(c for c in tools.calls if "gen_image.py" in " ".join(c))
+            return FakeNinja.runs[0][1], FakeNinja.crew, gen[gen.index("--jobs") + 1]
+        lpb, nice = mbl.lp_build_at(mbl.ROOT), mock.Mock()
+        jobs, crew, translators = built()
+        self.assertEqual((jobs, crew.jobs, crew.memory, translators), (4, 4, (3 << 30) // 4 * 3, "4"))
+        self.assertEqual(mbl.lbl.CREWS, [crew])  # (a stop keeps its waiting compiles from starting)
+        nice.assert_called_once_with(10)
+        self.assertGreaterEqual(crew.memory, 4 * crew.memory_of(3500000))  # (four of the game's largest files)
+        self.assertIn("  4 jobs at a time, as far as they fit in 2.4 GB of memory, and in more once more is free",
+                      self.said)
+        jobs, crew, translators = built(RS_BUILD_FAST="0")
+        self.assertEqual((jobs, crew, translators), (mbl.default_jobs(lpb, "clang", 4, 3 << 30), None, str(jobs)))
+        self.assertIn("  %d jobs at a time" % jobs, self.said)
+
     def test_one_build_at_a_time(self):
         run = mbl.Run(self.work, self.host, self.tools_dir)
         try:
@@ -653,7 +717,7 @@ class SetupRun(Tmp):
         self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=FakeTools(self.work)),
                          mbl.EXIT_REBUILD)
 
-    def test_relink_keeps_the_videos_or_says_build_again(self):
+    def test_relink_keeps_the_games_own_video_library_or_says_build_again(self):
         self.setup_build(bink=write(os.path.join(self.top, "libBink2Macx64.dylib"), "RAD's"))
         os.remove(os.path.join(self.top, "libBink2Macx64.dylib"))  # (what a relink needs of it is in WORK)
         write(os.path.join(self.host, mbl.PROTOS), "{}")
@@ -748,6 +812,24 @@ class Compilers(Tmp):
 
 
 class Kit(Tmp):
+    def test_every_header_the_generated_c_includes_is_compared(self):
+        # INCLUDES (lp_build.headers_changed) has to reach each of the runtime's that a generator writes
+        recomp = os.path.join(mbl.ROOT, "tools", "ws7", "recomp")
+
+        def included(*files):
+            out = set()
+            for f in files:
+                with open(os.path.join(recomp, f), "rb") as h:
+                    out |= {os.path.basename(m.decode()) for m in re.findall(rb'#include "([^"]+)"', h.read())}
+            return {n for n in out if os.path.isfile(os.path.join(recomp, "runtime", n))}
+        there, new = set(), set(mbl.INCLUDES)
+        while new:
+            there |= new
+            new = included(*("runtime/" + n for n in new)) - there
+        self.assertLessEqual(included("build/gen_image.py", "xlat/core.py", "library/gen_library.py",
+                                      "library/rc_library.h", "library/rc_library_gen.h", "thunks/gen_thunks.py"),
+                             there)
+
     def test_the_kit_has_what_the_build_runs(self):
         kit = os.path.join(self.top, "kit")
         mbl.lbl.copy_kit(kit, mbl.ROOT, kit=mbl.KIT)
@@ -770,6 +852,14 @@ class Kit(Tmp):
         # the keys' pieces from the kit are the repository's
         self.assertEqual(mbl.abi_key(mbl.lp_build_at(kit), self.host), mbl.abi_key(mbl.lp_build_at(mbl.ROOT),
                                                                                     self.host))
+        # the game's fields are read by the program's own code alone: a new name for one is a relink, not a build; a new
+        # line in any other of the tables is a build
+        for name in ("offsets", "symbols", "edits", "mids", "drops"):
+            before = mbl.abi_key(mbl.lp_build_at(kit), self.host)
+            with open(os.path.join(kit, "tools", "targets", "mac-x64", name + ".map"), "a") as f:
+                f.write("# one line more\n")
+            check = self.assertEqual if name == "offsets" else self.assertNotEqual
+            check(mbl.abi_key(mbl.lp_build_at(kit), self.host), before, name)
         # and the build's options are in it: an AppImage that changes them builds again, not a relink
         before = mbl.abi_key(mbl.lp_build_at(kit), self.host)
         for name, value in (("TSO_ALL", "100000000-120000000"), ("TRANSLATE_CFLAGS", "-w"), ("OPT", "-O1")):

@@ -1753,6 +1753,120 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   The layer's names are now the process's (`g_shims` in `imports.c`). The run after has the line
   `written (the game saved its players)`, and the copy kept beside the file. Learn & Play had its own way and wrote
   them.
+- **2026-12-24, Learn & Play's SSE on x86-64 is the processor's own** (not released). The recompiler's vector code was
+  for arm64 alone. On x86-64 each SSE instruction of the game's ran as four operations in C, with a NaN check each. Its
+  helpers are now the instructions they are named for ([the recompiler's SSE](../recompiler/README.md#sse)).
+  - **Each helper against the instruction**: every pair of special values in every lane, 100 million random operands and
+    every state of MXCSR, with gcc and clang, on an AMD processor and an Intel one. gcc 11 to 16, and clang 14 to 21 and
+    23, passed a shorter run, with and without AVX. arm64's forms give what the C gives, under qemu-user, and its
+    compilers see no change in the headers.
+  - **Where the C had not been the processor's**, and now is. None of it showed in the song:
+    - the sign of a NaN from `hsubps`, `addsubps` and their doubles;
+    - min and max of a denormal with denormals as zero, which nothing in the game sets;
+    - with clang and flush to zero on, `a - 0` and `a * 1` kept a denormal, as clang dropped the operation.
+  - **The recompiler's differential test.** The change gives 700 of the 19,418 functions of the game's seven DLLs other
+    machine code. The test judges each of them as it did before, in 24 cases, with gcc and with clang.
+  - **On made-up data**, 855 of the 875 functions of the game and its DLLs that have such an instruction, with
+    stand-ins for what they call: the same as before in all but 2 of 36,783 cases, which have the NaN of an `addsubps`.
+  - **In the game**, on an i7-7700 with Ubuntu 26.04: one of its own songs with a made-up guitar, its frames in step
+    with its sound, by test code that isn't in this repository.
+    - Each function with SSE in it ran twice on the same data, with the helpers as they were and as they are: 28.6
+      million calls of 117 functions in the song. Every register and all they wrote were the same. 94 functions can't
+      run twice, as they call the system or through a pointer. Those have about a tenth of the song's SSE.
+    - The game's sound is never the same twice. Where the guitar came in at the same sample, two runs of the old build
+      differed by -31 to -118 dB in pieces of five seconds, beside a sound of -18 dB. An old run and a new one differed
+      by the same in the same pieces, within 3 dB. Elsewhere any two runs differ by as much as the sound, of one build
+      too.
+    - Of the song's 27 notes, 19 had the same answer in nine runs: four of each build, and the one that ran each
+      function twice. The other 8 were close calls, which two runs of one build answer differently as well. With the
+      guitar a tenth of a second earlier, all but the first note had the same answer in four runs, two of each build.
+  - **What it saves**: the whole game took 65% of a core in the song, and 100% before
+    ([Performance](details/PERFORMANCE.md#learn--plays-route)).
+  - **An update** from 1.24.0, by the setup's own steps on that PC: 56 of the 345 files compiled, and the objects those
+    of a build from nothing. It took 22 minutes at three jobs, most of it the translation, and less than a quarter of a
+    whole build's processor time.
+- **2026-12-24, Learn & Play's D3DX is native** (new, not released). Of the five DLLs that the build translated, two are
+  gone: Microsoft's d3dx9_42 and D3DCompiler_42, the largest.
+  - **What the game does with D3DX** was logged first, call by call, in runs through the menus, a song, a lesson with its
+    video, the tuner, the Guitarcade's menus and the Tone Designer: matrices, constant tables and 23 compiled effects.
+    What else could reach it was read from the game's code and from its 2,964 models.
+  - **The HLSL compiler is never called.** With the game's shader caches left out, so that every material was missing, it
+    still wasn't: the shipped game has no way left from a material to the compiler. So there is no compiler here either.
+    vkd3d-shader (LGPL) could stand in if one were needed: built to try, it compiled six of the seven HLSL files left in
+    the game's archive as they are, and the seventh wants a define.
+  - **The code** is 1,400 lines of this project's own (`win32_d3dx.c`, `win32_d3dx_effect.c`), over a library for its
+    size: MojoShader and Wine have the effect framework, each with much more around it, and the game's memory layout
+    would have been ours to write all the same.
+  - **Checked** against the DLL with the player's own files, bit by bit
+    ([Windows design](../windows/DESIGN.md#d3dx)), and by the pictures of the same routes with each, a Guitarcade game
+    among them ([Windows testing](../windows/TESTING.md#d3dx)).
+  - A multiplication of two matrices takes 24 ns instead of 200. A song makes about 20,000 a second.
+- **2026-12-24, Learn & Play's videos are native** (new, not released). The build no longer translates `bink2w32.dll`:
+  the Mac edition's library plays the videos, over FFmpeg's decoder ([design](../windows/DESIGN.md#video-bink)).
+  - **FFmpeg's Bink 2 patch was not close enough.** Its pictures were about 41 dB from the DLL's, and drifted as a video
+    went on. A second patch, ours, has what was missing, found by comparing what the two decoders make. Now each of the
+    301,688 frames of the game's 394 videos is the DLL's, bit for bit.
+  - **Found on the way**: two videos, the credits among them, end the game where the DLL is translated, in 1.24.0 too.
+    The translation of a jump table lacks three of its cases
+    ([the Windows plan](../windows/details/PLAN.md#open-issues)).
+  - **Played**: the credits, and two lessons' videos: one to its end, one paused, resumed and left.
+  - **With all three DLLs out**, D3DX's two and this one, the whole setup ran from the AppImage in a copy of a home
+    ([how long](details/PERFORMANCE.md#learn--plays-route)). On an install of 1.24.0 the new AppImage started, then with
+    the DLLs switched on again, then 1.24.0 once more: each linked its own program in 2 seconds.
+- **2026-12-24, more of Learn & Play's C runtime is native** (not released). 84 more of msvcr100's functions are this
+  project's code: strings, numbers from text, the calendar, sorting, paths, and `sprintf`'s `_s` forms. With those of
+  1.24.0 that is 117 of the 220 the game imports ([design](../windows/DESIGN.md#libraries)).
+  - msvcr100 is still translated, for the heap, files, exceptions and the start. The setup is not shorter.
+  - Each was compared with the translated one: 3 million made-up calls of each on x86-64, and 100,000 on arm64 under
+    qemu-user. (The `sprintf` forms had a million together, and those that answer with the present time one.) None
+    differs. In 22 game runs with `LP_NATIVE_CRT=check`, 55 of them were called, 109 million times. None differed.
+    Those runs were the menus, a song with its venue, one with a guitar's signal, a video lesson, the tuner, the Tone
+    Designer, a Guitarcade game, Session Mode's band, the shop's place, two players' options and a new profile.
+  - Not played: a two-player song, and anything on an arm64 PC or a Mac.
+- **2026-12-24, both games on the same open libraries** (not released). Learn & Play's inflate and encryption are native
+  now, and so are both games' 7-Zip archives: zlib-ng 2.3.3, the crypto of `shims/game` on the processor's AES
+  instructions (arm64's are new), and the decoder of the LZMA SDK 26.06, on x86-64 and arm64.
+  - Each was held to the game's own code on the same calls (`linux/test/crypto_test.c`,
+    `win-x86/test/natives_compare.c`): made-up inputs, damaged ones, the games' archives and 2,242 custom songs. No
+    difference on x86-64, nor on arm64 under qemu-user, where the Mac game's 7-Zip and all of Learn & Play's were run.
+  - Both games ran from the start into a song on x86-64 with every call made both ways (`LP_NATIVE_CRYPTO=check`,
+    `LP_NATIVE_ZLIB=check`, `RS_NATIVE_7Z=check`): no difference.
+  - A start's 7-Zip archives take 0.75 s of CPU time in the place of 1.28 in the Mac game, and 0.80 in the place of 1.43
+    in Learn & Play. On an i7-7700 with Ubuntu 26.04, Learn & Play's title takes keys after 2.27 s instead of 2.49
+    ([PERFORMANCE.md](details/PERFORMANCE.md#zlib-aes-and-7-zip)).
+  - Not measured on a real arm64 PC. The Mac, iPhone and iPad keep the game's own until somebody has run the native ones
+    there ([Mac plan](../mac/details/PLAN.md#next-work), [Windows plan](../windows/details/PLAN.md#next-work)).
+- **2026-12-24, the code the games can't reach is left out** (not released). Learn & Play and, on arm64, the Mac game are
+  translated on the player's PC, and with them went whole libraries that nothing calls any more: the old online
+  services. Learn & Play's translation also had the rest of thousands of functions twice
+  ([Windows design](../windows/DESIGN.md#what-the-build-leaves-out),
+  [Mac design](../mac/DESIGN.md#what-the-build-leaves-out)).
+  - Learn & Play: 49,642 functions in place of 61,770, and its build a fifth shorter
+    ([figures](details/PERFORMANCE.md#learn--plays-build)). The Mac game on arm64: 56,518 in place of 63,110.
+  - Both were played through, screen by screen, with a trap in each function left out: the Mac game on x86-64 for 38
+    minutes ([the route](TESTING.md#every-screen-with-traps-in-the-dead-code)), and Learn & Play for 33 on the build
+    itself ([its route](TESTING.md#every-screen-of-learn--play-with-a-made-up-cable)). Neither reached one.
+  - The first run of Learn & Play's did, in the DLLs: Direct3D's helper library keeps tables of functions right behind
+    its jump tables, and leaving out what nothing refers to lost 77 of its functions. The run ended with the line that
+    names the address, as it should. The translator now follows those tables.
+  - The arm64 build of the Mac game has run under emulation alone, to a lesson's video. Neither game's has run on an
+    arm64 PC or a Mac.
+- **2026-12-24, both games on the same libpng and libjpeg-turbo, and the Mac game's own native Lua** (not released),
+  on x86-64 and arm64. The aim is one current version of each open library in both games.
+  - Each was held to the game's own code on the same inputs: the Mac game's on x86-64 (`linux/test/libraries_test.c`),
+    arm64's to those answers under qemu-user, Learn & Play's, translated, on both
+    (`win-x86/test/pictures_compare.c`). [Where the pictures may differ](DESIGN.md#libraries).
+  - The test of Lua's interface from C found two of its 106 functions under the wrong names in the Mac app's list.
+    0x100e0fc90 is `lua_setlevel`, not `lua_atpanic`, and 0x100e142d0 is `luaL_addlstring`, not `luaL_addstring`. So the
+    Mac app's Lua adds a text to its end mark, not to its length. The table is right now; a build and a run on the Mac
+    are owed ([Mac plan](../mac/details/PLAN.md#open-issues)).
+  - In the game, on x86-64, offscreen: the menus, over a minute of a song and back, Guitarcade's list, and a clean
+    end, with 14 of its Lua scripts loaded. A Guitarcade game itself was not reached, as it wants a cable. All 473
+    scripts are the same in the test ([TESTING.md](TESTING.md#tests-in-the-repository)).
+  - On arm64 the Mac game has all the native modules the Mac app has. That was not run on an arm64 PC yet.
+  - Learn & Play's translation had no code for the start of its own JPEG decoder, on every edition. No JPEG ever came by
+    to show it. Linux's has it since the build leaves out the dead code
+    ([Windows plan](../windows/details/PLAN.md#open-issues)).
 - **2026-12-24, a crash as a menu opens or closes** (not released). A test build crashed on the sound thread under load,
   16 seconds after a song's end. The fault is the original game's, in both games: the menus change a list of sound
   parameters on the game thread while the sound thread reads it, and nothing keeps the two apart.
@@ -1763,6 +1877,345 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     game crashed ([TESTING.md](TESTING.md#unattended-runs)).
   - Four new hook points, so Learn & Play, and the Mac game on arm64, have to be built again. Not run on a Mac or on arm64
     hardware.
+- **2026-12-24, a Raspberry Pi 5's graphics** (not released). Recorded frames of both games were drawn there without a
+  window. Shading is the limit, not memory. The largest single thing was a setting of ours, 16x texture filtering.
+  - The default filtering is now the game's own on that chip, which the driver calls V3D. Adv Display Settings and the
+    installer's page show it.
+  - `linux/gl/tile_gl.c` leaves out loading and storing that nobody needs: a depth about to be cleared, and a target
+    about to be covered whole. That a draw covers its target is measured on the chip, not guessed.
+  - Mesa's v3d has a trap: a depth given up in the middle of a pass and then cleared there is cleared ahead of the pass's
+    earlier draws. So a depth is given up only as another picture's pass begins. A draw or a clear that comes to
+    nothing (one that a mod hides, one with its writes off) begins none. A PC doesn't show that mistake: the recordings,
+    and 800 made-up scenes, went through a model of the driver's passes, which found none.
+  - The depth of the stage and of the highway can't be left out: in a few frames at the start both games read what the
+    pass before left in it.
+  - The figures: [Performance](details/PERFORMANCE.md#a-raspberry-pi-5). Not timed in play yet.
+- **2026-12-24, all of it together** (not released). The day's changes above were made and checked each on its own. They
+  are in one tree now, with the frame's hand-over on GNOME 48.
+  - **What the entries above say of an update holds for each change alone.** Together they have six new hook points and
+    leave out code by a list, so Learn & Play is built again, whole, and the Mac game on arm64 too: linking what 1.24.0
+    built is refused, with the window that says so.
+  - **Crypto++ is left out as well.** Its three calls are native, and its other 2,033 functions were dead. The first list
+    of them was made from the old translation. Today's finds nine small functions more that led back to 23 of them. The
+    game has 47,609 functions now, and 61,770 in 1.24.0 ([Windows
+    design](../windows/DESIGN.md#what-the-build-leaves-out)).
+  - **The setup's build** of Learn & Play took 21 minutes on the i7-7700, twice, where 1.24.0's took 32 and 33
+    ([figures](details/PERFORMANCE.md#learn--plays-build)).
+  - **In a song** on an i7-4790S, four runs each: Learn & Play takes 117% of a core, 159 in 1.24.0. The Mac game takes 79,
+    and 78 in 1.24.0, which is the same within the runs' spread ([figures](details/PERFORMANCE.md#learn--plays-route)).
+  - **The rules for a tile-based chip** work around the game's drawing calls. Seven recordings of both games' OpenGL
+    calls, 6,500 pictures, are the same byte for byte as before any of it.
+  - The Mac game's program for arm64 was translated too, not compiled: 55,309 functions with code of their own, and none
+    of them calls one that was left out.
+  - A test nobody had run found that the Mac game's video library no longer compiled for x86-64 after the change of the
+    SSE. It does again.
+  - **Played** on the Bazzite PC, offscreen and silent, with the pictures looked at: the title, the main menu, a minute of
+    a song, a lesson's video and the credits in each game, in two runs. The second had rearmed-mods 0.23.0 loaded. One
+    run ended by EXIT GAME and one by the window's button, all with exit status 0. Each game's song was played once
+    more with the rules for a tile-based chip, Learn & Play's with the mods' displays over it.
+  - **Compared as they played**: a song in each game, with every part that has a `check` switched to it. In Learn & Play
+    that was 65,536 calls of the encryption, 8,192 of the inflate, 8 million of the C runtime, 15.7 million of the
+    allocator, 31,821 of the song records and 4,096 of the 7-Zip archives; in the Mac game 8,192 of the archives. None
+    differed. Then a song in each with the parts switched off, and the settings from their files.
+  - The five tests against the games' own code passed on this tree too: `crypto_test` and `libraries_test`,
+    `natives_compare` (5.8 million checks), `pictures_compare` (838,458) and `d3dx_compare` (267 million).
+  - Not run: either game on an arm64 PC, and anything on a Mac.
+- **2026-12-24, both games' videos by one decoder** (not released). The Mac game's 16 imports of its Bink library are
+  bound to `libRSBink.so`, which plays Learn & Play's videos too: FFmpeg's decoder, as on the Mac. Two weeks before,
+  they had gone to RAD's library, the game's own, as FFmpeg's pictures were not quite RAD's then. They are now.
+  - What still differed, found by decoding made-up videos with both: in KB2g, RAD's 64-bit library moves a vector that
+    points outside the picture inside, where `bink2w32.dll` repeats the edge. KB2j, which two of the Mac game's videos
+    are in, has a rule of its own, and a flag that leaves the residue's edges unsmoothed.
+  - 394 of 394 videos, 301,688 frames, are RAD's to the bit. The library decodes twice as fast as before.
+  - On arm64 the setup no longer translates RAD's library. `RS_NATIVE_BINK=0` plays with it, on arm64 in a home set up
+    with `RS_BUILD_BINK=1`.
+- **2026-12-24, both games' songs by one Vorbis decoder** (not released). Wwise's decoder is Xiph's Tremor, its
+  low-memory branch, changed by Audiokinetic to floating point and to a packing of its own. `shims/game/src/ak_vorbis.c`
+  is that source changed the same way, behind the three functions the engine calls
+  (`tools/targets/names/overrides/vorbis.list`, `win32.list`).
+  - It was held to the Mac game's own code, called where it is in the image, and to Learn & Play's, translated: no
+    sample differs ([TESTING.md](TESTING.md#vorbis)).
+  - Learn & Play's translated decoder takes 2.8 times as long, and took six times as long before the recompiler's new SSE.
+    The Mac game's own is x86-64 code, and took a third more.
+  - Wwise's Kiss FFT went the same way, by its project's release 131.2.0 (`kissfft.list`). PortAudio, TLSF and TinyXML
+    were looked at and left: PortAudio is Learn & Play's alone; TLSF shares out memory in place, with 32-bit words
+    there; the engine uses TinyXML's objects directly, by 64 and 109 functions.
+- **2026-12-24, Learn & Play's memory, and a C runtime from Wine** (not released). Learn & Play's setup downloads
+  Microsoft's C runtime, and translates it with the game. Two steps toward doing without it:
+  - **The heap.** Every thread of the game's waited for one lock to get memory, the sound's too. Now each keeps the blocks
+    it frees, and `malloc` and `new` no longer go through the translated runtime
+    ([Windows design](../windows/DESIGN.md#libraries)). `LP_NATIVE_HEAP=0` and `LP_HEAP=old` bring back what was.
+  - **Wine's runtime.** `win-x86/crt/wine` makes `msvcr100` and `msvcp100` from Wine's source, translated. No build uses
+    them yet ([its page](../../win-x86/crt/wine/README.md)). A test compares their answers with Microsoft's. It says the
+    same on x86-64 and, under qemu-user, on arm64.
+  - Played on two x86-64 PCs, unseen and silent. With Microsoft's runtime: the menus and a song. With Wine's: the menus,
+    the same song and a video lesson. Not played on arm64, with real sound, or for long.
+- **2026-12-24, Learn & Play sets up with nothing of Microsoft's** (not released). The AppImage carries Wine's C runtime,
+  translated and compiled (`lp-crt.o`), and the setup links it in the place of Microsoft's two DLLs
+  ([Windows design](../windows/DESIGN.md#libraries)). `LP_MSCRT=1` brings Microsoft's back, to compare.
+  - **The setup from nothing**, with the game's folder given and the network cut but for PyPI: 33 minutes on the Bazzite
+    PC, with three jobs and other work beside it. It asked PyPI for its three packages, and nobody for anything else.
+    Microsoft's two DLLs, built after it to compare, took another 3.6 minutes.
+  - **An install of 1.24.0** was started with the new AppImage, with `LP_MSCRT=1`, with `LP_MSCRT=0`, with 1.24.0 again
+    and with the new one again. Each linked its own program, in one or two seconds. 1.24.0 can't link an install that the
+    new AppImage set up. It says so, and starts the program that is there.
+  - **Played**, unseen and silent: a song into its second minute, a video lesson, the Tone Designer, a Guitarcade
+    game to its tuner, Session Mode's band, two players as far as a song's tuner, a new profile and the credits. The song
+    also with rearmed-mods 0.23.0 loaded. All ended with exit 0, and no log has a fault.
+  - **Half an hour in one go**, on a second PC: Nonstop Play, the same short song nine times to its end. The game's heap
+    had 180 MB after five minutes and 182 at the end. With Microsoft's it had 194 after five of those songs, where Wine's
+    had 181. The count of open handles rises by two a song with either.
+  - **The saves** go both ways. A profile made or saved with one C runtime was read, and saved again, with the other.
+  - **Songs with names outside ASCII** were missing with Wine's runtime at first. It read their names in Windows' code
+    page 1252, and the disk has UTF-8. Now three of them, one with a name that isn't UTF-8, were in the list beside a
+    plain one. The one with a Japanese name was played.
+  - **Its speed** is the same with either runtime ([Performance](details/PERFORMANCE.md#learn--plays-route)).
+  - **What is left of Microsoft's** in the program was looked for, function by function. All are the game's, this
+    project's or Wine's. The game's own exe has about 4 KB that Visual C++ put into every program: the start-up code and
+    the compiler's helpers. Its copy protection has a whole C runtime of Microsoft's, in the exe's section `.UBX0`. None
+    of that is translated, so it isn't in the program.
+  - **arm64**: the AppImage builds, and `lp-crt.o` answers as on x86-64, under qemu-user. No game was run with it there.
+- **2026-12-25, both games on the same libraries, all of it together** (not released). The videos, the Vorbis decoder, Kiss
+  FFT and Wine's C runtime went on top of the changes above.
+  - **Held to the games' own code again**, in the day's translation: Learn & Play's encryption, zlib and 7-Zip (5,771,603
+    checks), and its PNG and JPEG (838,458). None differs. zlib, PNG and JPEG were done with either C runtime, as a
+    damaged picture leaves libpng by the runtime's `longjmp`.
+  - **The same route played twice in each game**, with everything native and with every switch back to the game's own: the
+    title, a large profile, a minute of a song, out of it, the menus. In the Mac game a lesson's video too. All on the
+    Bazzite PC, offscreen and silent. The screens are the same. So are the saves, but for the times in them and the
+    venue, which the game draws by lot.
+  - **Every check on**, in Learn & Play and the same song: Vorbis 131,072 calls, encryption 65,536, inflate 8,192, 7-Zip
+    4,096, the allocator 12.6 million, and none differs. `LP_NATIVE_CRT=check` counts `_strnicmp`, for which Wine's runtime
+    has another number of the same sign.
+  - **A recorded guitar** through a made-up cable reached Kiss FFT, which no run had before: 32,768 transforms, none
+    different.
+  - **Some gains are smaller together.** The Vorbis decoder and Kiss FFT were measured before the recompiler's new SSE.
+    With it Learn & Play's own Vorbis takes 2.8 times as long as the shared one, not five times, and its own Kiss FFT is
+    as fast ([figures](details/PERFORMANCE.md#vorbis)).
+  - **Both games start sooner**: Learn & Play's title takes keys after 2.25 s on an i7-7700 and the Mac game's after 2.11,
+    where 1.24.0 needs 2.52 and 2.46 ([figures](details/PERFORMANCE.md#zlib-aes-and-7-zip)).
+  - **The setup's build** of Learn & Play took 16 min 42 s and 16 min 40 s on that PC, where 1.24.0's took 32 and 33
+    minutes ([figures](details/PERFORMANCE.md#learn--plays-build)). The Mac game was set up by the AppImage from its files
+    alone, with no network, and started into a new profile.
+  - **Two old faults of the translator** went with it, as Learn & Play is translated again anyway: a switch in its video
+    DLL, which ended the game at the credits, and one in its JPEG reader. The C of the Mac game, and of Learn & Play as
+    Linux builds it, is the same as without.
+  - **arm64**, under qemu-user alone: every check in the release's container, and the Mac game, translated and linked with
+    all its native modules, through the menus to the end of a lesson.
+  - Not run: a real arm64 PC, a Mac, and a guitar's tone heard by anybody.
+- **2026-12-24, Learn & Play's own thread takes a tenth less, and both games' memory is on huge pages** (not released).
+  - **The recompiler's C for the 32-bit game** has four new forms ([the recompiler](../recompiler/README.md)): a register
+    plus an offset as one addressing mode, x87 values in locals over a whole function, the busiest calls through a
+    pointer compared with what they mostly reach (`tools/targets/win-x86/likely.map`), and two switches of the
+    compiler's.
+  - **Its results are the same**:
+    - the recompiler's suites, with gcc and clang, and for arm64 under qemu-user. A new one, `x87cases`, makes up x87
+      functions and holds them to Unicorn and to the form with every instruction on `rc_ctx`;
+    - the differential test of the game's seven DLLs: 9 mismatched cases in 19,418 functions, each of which the
+      translator before gave too;
+    - in the game, on an i7-7700: each function that doesn't call the system ran twice from the same state, as it was
+      translated before and as it is now. That was 10 million calls of 3,219 functions, in the menus and a song, and
+      1.07 billion writes. 93 calls differed, by one or two in a count that other threads change too;
+    - a whole build by the setup's own steps, with clang 21, played a song with rearmed-mods 0.23.0 loaded, and went
+      through the menus.
+  - **What it saves** is in [Performance](details/PERFORMANCE.md#learn--plays-route), and huge pages
+    [beside it](details/PERFORMANCE.md#huge-pages).
+  - **For the player** all of it is one translation, the same one that the SSE form above needs.
+- **2026-12-24, Learn & Play's drawing** (not released). In a song the game's thread spent two fifths of its time in the
+  engine's drawing of its meshes and the Direct3D layer below it. The functions that take most of it are native now, and
+  the way into the layer is shorter ([Windows design](../windows/DESIGN.md#native-drawing)). Measured on an Intel Core
+  i7-4790S held at 3.2 GHz, with its HD Graphics 4600 and Ubuntu 24.04, at 800x600 and 60 frames a second, in the venue
+  of one song:
+
+  | | The game's thread, % of a core | Its instructions a frame | All threads |
+  |---|---|---|---|
+  | Before (with the SSE change above) | 73.4 (71.9 to 75.6) | 36.2 million | 117.2 |
+  | After | 61.7 (59.4 to 62.8) | 28.4 million | 104.0 |
+  | And only the vertices that the draws read copied | **55.6** (54.3 to 58.1) | 27.1 million | 97.4 |
+
+  Four runs of 45 s each, in turn. The last row was measured later, in turn with the program of the row above it, which
+  came out at 60.9 then (58.8 to 63.2). The parts, switched on one after another within three runs of 140 s, every half
+  second another one, so that all see the same song:
+
+  | | Points of a core |
+  |---|---|
+  | a call straight to the layer's method | -1.7 |
+  | no mutex beside the context | -1.2 |
+  | the shader program in use no longer tracked | -1.1 |
+  | the engine's drawing native | -3.9 |
+  | the vertices copied once | -2.6 |
+  | only those that the draws read | -3.7 |
+
+  - Each figure is good to about half a point. The same code measured against itself in those runs came out 0.6 higher,
+    0.7 lower and 0.7 higher, 0.2 in the mean.
+  - Two parts have no switch. One is how the layer finds its objects. The other is that it looks for the vertices a draw
+    reads only when there is something to upload: for 27 of 293 indexed draws a frame, not for all of them. To keep what
+    it found, and to look with vectors, saved too little to see here.
+  - Most vertices that the game sends are of no use: 23.9 GB from the start through those 45 s of the song, of which the
+    draws read 1.5. Of the 3.7 points, 2.6 are for the streams that are written for every draw, and 1.1 for six large
+    static buffers.
+  - The longest frame of the 45 s: 20.1 to 22.9 ms before (six runs), 25.0 to 30.3 with the drawing native (ten), and
+    19.9 to 20.3 as in the last row (four). In between, a mesh with a stream that had no buffer yet had what its other
+    streams were filled with read back from the GPU.
+  - The layer alone, with the recorded calls of that song, four runs each, in turn: 3.30 ms a frame of the thread before
+    and 2.24 ms after. The search for the vertices is 0.6 ms of that, the largest step.
+  - The pictures of the recorded start, menus and song are the same to the byte before and after, on that PC and on the
+    Bazzite PC. In the game, 8.4 million calls of the drawing were compared (`LP_NATIVE_DRAW=check`), with no
+    difference, and as many again with rearmed-mods 0.23.0 loaded. Half a million times what a draw reads was held to
+    what its buffers had been sent (`LP_D3D9_FILL=check`): nothing was missing.
+  - Not run on arm64 hardware. Its tests pass under qemu.
+- **2026-12-24, Learn & Play's busiest functions are native** (not released): the engine's walks through its scene, four
+  long loops, the note detection's spectra, two of the sound engine's effects, and at the start a JSON object's new
+  member put in its place and how a file is looked for in the mounted archives ([Learn & Play
+  design](../windows/DESIGN.md#libraries)).
+  - **Against the game's own code, translated, in one process** (`win-x86/test/engine_compare.sh`), on made-up inputs:
+    16 million checks of the walks and their sums, 376,000 of the loops, 150,000 of the spectra, 52,000 of the effects,
+    240,000 of the JSON objects, 1.4 million of the look-ups and 88,000 questions to file systems on x86-64, and 4
+    million, 95,000, 32,000, 10,000, 20,000, 260,000 and 22,000 on arm64 under qemu-user. No difference, and for the
+    spectra none beyond their margins. 59 wrong forms of the native code were made on purpose, and the comparisons
+    noticed each.
+  - **In the game**, on an Intel Core i7-7700, one of its own songs from the title to the list after it, with every call
+    made both ways: 67 million of the walks' and 16 million of the loops', no difference. On an Intel Core i7-4790S the
+    same of another song with sound: 65,000 of the spectra's, no difference. And a sign-in with 1,949 songs mounted:
+    243,000 of the JSON objects' and 2 million of the look-ups, no difference. In the tuner and a song with a recorded
+    guitar, on the Bazzite PC: 262,000 of the spectra's and 1.3 million of the effects', none. That run was with every
+    other part compared too, in a program made of the whole translation.
+  - **The spectra** aren't the same to the last bit. On 40 blocks recorded in a song, a spectrum is apart by less than
+    3e-7 of its highest place, and the pitches by 1e-6 of theirs. Each block's highest pitch is at the same place.
+    - Two of the game's own detectors, one on each, gave the same note in 73,000 blocks and the same 773,000 answers of
+      the game's judge of a song's notes (`detection_compare`; made-up guitars and four recordings). In the lists of
+      weaker notes 39 places had another one. Samples a float's last digit apart change as many.
+    - With digital silences cut into the recordings, 82 notes of 259,000 blocks and 21 of 2.1 million answers were
+      others. Samples a last digit apart change 48 and 24.
+  - **What it saves**: 6 points of a core on the game's thread, and 3.6 on the note detection's. Two of the sound
+    engine's effects save 0.7 points on its thread. The second the game stood still after the sign-in is gone, and a
+    large library is ready in half of the time ([Performance](details/PERFORMANCE.md#learn--plays-route)).
+- **2026-12-24, the Mac game reads its JSON natively** (not released). Learn a Song stood still for 262 ms as it opened
+  with 1,949 songs, and for 182 ms as it closed; Lessons for 253 ms as it opened. Now it is 127, 54 and 28
+  ([the figures](details/PERFORMANCE.md#the-menus-pauses)).
+  - It is what Learn & Play has since 1.24.0, by the same rules, in one source for both games (`json_values.h`).
+  - A new member of an object goes to its place in one move, where the game moved the others one by one with their
+    counts. Mounting 1,949 archives takes 5.9 s, 6.5 before.
+  - Lessons looks through the songs once, not once for each of its 51 lessons. Learn & Play does so too.
+  - The profile's save is compressed at zlib's level 5, as Learn & Play's is.
+  - The song list asked for the local time several times for each song, and glibc looked at `/etc/localtime` each time.
+    The program names that file in `TZ`, and it is read once.
+  - A letter past ASCII in a profile was left out of the save, and of what was read: glibc's C locale has none. The
+    Darwin layer's `mbtowc` and `wctomb` now answer as the Mac's do.
+  - Checked: `json_test` on x86-64 and, under emulation, arm64. In the game on x86-64 with `RS_NATIVE_JSON=check`, with
+    185 and with 1,988 archives, through Learn a Song, a save, Lessons and a song's page, and with Seven-String Guitar:
+    29 million answers compared, none different.
+  - Not run in the game on arm64 hardware, nor by a player.
+- **2026-12-24, Learn & Play's build in 10 to 12 minutes** (not released), from 25 with gcc and 18 with clang on a
+  4-core PC, with all five DLLs still in it ([figures](details/PERFORMANCE.md#learn--plays-build),
+  [design](DESIGN.md#installer-and-build)).
+  - The translator spent more than half its time in Capstone's Python module, which copies an instruction's parts again
+    at every look. It now reads each instruction once. The C is the same, file by file.
+  - The game's files, and those of the DLLs where some are built too, are compiled side by side, by the memory that is
+    free.
+  - The functions that take no time in the game are compiled at `-O1`. The first list was of all the functions that ran,
+    22,000 of 50,000. Then the whole game was measured at `-O1`, and it was as fast. So the list is now of the 4,200
+    that take the time, and it is there to be safe.
+  - Played after it, unseen: the start, a song, its pause menu and the way out, with gcc's build and clang's. On an
+    arm64 PC nobody has built with it yet.
+- **2026-12-25, the three together: Learn & Play takes half of the processor it did, about as much as the Mac game**
+  (not released). The recompiler's faster C, the native drawing and the native functions of the engine, each measured by
+  itself above, in one program.
+  - **What it takes** in a song on an Intel Core i7-4790S: 81% of a core, 166 in 1.24.0; its own thread 46, 83 before,
+    and the Mac game's 47. Four runs each of five programs, in turns
+    ([Performance](details/PERFORMANCE.md#measured-runs)).
+  - **Native against translated**, on the joined translation: 12 million checks of the walks through the scene, 282,000
+    of the loops, 66,776 of the spectra, 30,000 of the JSON objects, 226,697 of the look-ups in archives, 6,000 calls of
+    the sound effects and 60,000 made-up draws on x86-64. The same on arm64 under qemu-user, with 20,000 draws. No
+    difference, once two things on arm64 were put right:
+    - the program's own files had let the compiler make one instruction of a product and a sum, which rounds once. The
+      native expander of the sound engine differed from the game's in most calls for that. They are built as the game's
+      code is now;
+    - the check of the spectra's window had taken one NaN in place of another for a difference.
+  - **In the game**, with a recorded guitar in a made-up cable, on the Bazzite PC: the menus, a song in its venue with
+    the pause menu and the Riff Repeater, a lesson and its video, a Guitarcade game played by that guitar, and the Tone
+    Designer. Once as the setup built it, with rearmed-mods 0.23.0 loaded; once with every native part compared with the
+    game's own: 67 million calls of the scene's, 17 million of the drawing's, 8 million of the loops', 131,000 spectra,
+    524,000 of the sound effects' and 65,000 look-ups, none different. And a song for four players.
+  - **The pictures and the saves** are as 1.24.0's on the same routes. The save after a whole song with nothing plugged
+    in differs in its times and in the venue, which the game draws by lot. With the recorded guitar the two differ in
+    single notes too, hit or missed, as two runs of one program do.
+  - **The setup's build** with this alone took 27 min 12 s and 27 min 56 s on an i7-7700 with gcc 15, and 31 min 43 s
+    and 33 min 21 s with 1.24.0 ([Performance](details/PERFORMANCE.md#learn--plays-build)).
+- **2026-12-25, all of these days' work in one build** (not released). The open libraries of both games, the core's
+  changes, the folders' names kept, the Mac game's JSON, the picture's age and the shorter build were each made on a tree
+  of their own. They are one tree now.
+  - **What it gives**, both games in one song on an i7-4790S: Learn & Play 75% of a core, 165 in 1.24.0; the Mac game 79,
+    83 in 1.24.0 ([Performance](details/PERFORMANCE.md#measured-runs)). 1,949 songs are mounted in 1.7 s in Learn &
+    Play, 11.1 in 1.24.0, and in 1.2 s in the Mac game, 6.3 to 7.5 in 1.24.0
+    ([Performance](details/PERFORMANCE.md#start-up-and-first-play)). The setup builds Learn & Play in 7 min 15 s
+    on an i7-7700 with gcc, where 1.24.0's took 32 and 33 minutes
+    ([Performance](details/PERFORMANCE.md#learn--plays-build)).
+  - **What didn't fit together**, and is settled:
+    - The Mac game's program for arm64 no longer linked: how long a string is was native twice, once in `efd` and once in
+      the new `text`. The second stays, the faster one.
+    - Wine's C runtime was translated before the translator changed. It is translated again, and its sum is another.
+    - There is no DLL to build any more. So the progress of the setup counts the game's part alone.
+    - The time a frame may take for the songs' mounting is 16 ms in both games, as in 1.24.0. It had gone to 8 in the Mac
+      game for a while, before its JSON was native.
+  - **Held to the games' own code** on x86-64, on the translation made here: 12 million checks of the walks through the
+    scene, 282,000 of the loops, 66,776 of the spectra, 226,697 of the look-ups in archives, 30,040 of the JSON's
+    members, 6,000 calls of the sound effects, 20,000 made-up draws, 5.7 million of zlib and the encryption, and 838,458
+    of the pictures. None different. The Linux edition's suites pass on x86-64, and under emulation on arm64.
+  - **Played**, unseen and with the pictures looked at, on the Bazzite PC:
+    - each game's title, menus, a song and out again, a lesson's video and the Tone Designer; Learn & Play's credits;
+    - Learn & Play with every native part compared with the game's own, and a recorded guitar in a made-up cable: a song
+      in its venue, the pause menu, the Riff Repeater, a lesson and a Guitarcade game played by that guitar. 67 million
+      calls of the scene's, 17 million of the drawing's, 524,000 of the sound effects', 262,000 of the Vorbis decoder's,
+      none different. And once with every native part off;
+    - the Mac game with its JSON compared, 12 million answers, and its 7-Zip archives; none different;
+    - each game with rearmed-mods 0.23.0;
+    - the Mac game's arm64 program through a song, under emulation.
+
+    The saves are the same but for their times and the venue, which the games draw by lot.
+  - Nobody has played it on a screen yet, nor on arm64.
+- **2026-12-26, Learn & Play's C runtime is this project's own, and nine more of the engine's functions are native**
+  (not released).
+  - **The C runtime.** The native functions had all but 22 of the 268 names that the game takes from `msvcr100` and
+    `msvcp100`; Wine's code, translated, had those, and the state that the others share. Now native code has all of
+    them ([DESIGN.md](../windows/DESIGN.md#libraries)). It was written from Microsoft's documentation and from what
+    the functions answer. So the AppImage carries no code under the LGPL for this, and the question of whether it may is
+    gone. Wine's can still be built in, for comparing (`LP_CRT=FILE`), and Microsoft's asked for (`LP_MSCRT=1`).
+  - **Held to Microsoft's**: 927 lines of answers, and 153,815 calls of the names that were left,
+    each made both ways, in five time zones: the results, `errno` and all of the memory. None different, but for what
+    [the design](../windows/DESIGN.md#libraries) names.
+  - **The engine's functions**: an emitter's particles as pictures, the sprites' steps, an effect's tracks, the textures
+    of the second kind of shader, a step over a map of names, the beams of light, a line through heights and the search
+    by an object. They take from under a third to four fifths of the time that the game's own took, and answer the same
+    to the last bit on made-up data: 57,000 checks of the particles and sprites, 279,000 around the highway, 252,000 of
+    the searches and 60,000 draws. The tests noticed each of 41 mistakes put in on purpose.
+  - **What that gives** is small, as it had to be. Learn & Play in one song on an i7-4790S takes 67.4% of a core,
+    68.8 before, and its own thread 37.6, 38.5 before: six runs each of the two programs, in turns, in two venues. By
+    the profiles, the thread spends 2.8% of its time on these functions in a song, 4.1 before; 2.4% in the menu, 3.6
+    before; and 2.2% in the song list, 3.1 before.
+  - **What is left translated and why.** Scaleform's drawing takes 2% of the game's thread in a song, 7 in the menu and
+    11 in the song list, spread over about 200 functions, none of which has more than 0.6%. So no single one is worth
+    it, and all of them would be the library over again. Of the engine, no function that is left has more than about
+    0.7% in a song; the first few mostly call others.
+  - **Two builds are the same again.** Whether a function returns was decided by each of the translator's workers for
+    itself, and on a cycle of calls the answer depended on which one was asked about first. So the program could differ
+    from build to build. It is decided once now, for all of them, as the Mac's front end does. The game's
+    C is the same from three workers and from seven.
+  - **Held to the game's own code**, on a fresh translation: 24 million checks of the walks through the scene, 564,000
+    of the loops, 450,000 of the note detection, 451,000 of the look-ups in archives, 5.8 million of zlib, the
+    encryption and 7-Zip, 838,000 of the pictures, and what the engine's functions above have. No difference but one, in
+    133,006 checks of the spectra: a value 1 part in 100,000 of the loudest off, at the edge of what that test lets
+    pass, and the tree before these changes has the same one. The Linux edition's suites pass on x86-64.
+  - **Played**, unseen, on the Bazzite PC: the menus, a song and out again, by default, with every native part compared
+    with the game's own (67 million calls of the scene's, 17 million of the drawing's, 8 million of the particles', 4
+    million around the highway, none different), with rearmed-mods 0.23.0, and with the engine's native functions off.
+    And the Mac game, once. Nobody has played it on a screen yet.
+  - **On arm64**, in emulation alone (qemu-user), as no PC of that kind was at hand: the C runtime's 927 lines and
+    153,815 calls, 28,500 checks of the particles and sprites, 70,000 around the highway, 126,000 of the searches and
+    10,000 draws, none different. And the game, translated for arm64, with pages of 16 KB: the menus, a song and out
+    again, unseen, and with nothing drawn.
+  - **The translator's own tests**: its cases of dropped code, exceptions and x87, and three other Windows DLLs
+    against Unicorn, 4,141 functions, none different.
 - **2026-12-27, the mod interface of 1.25.0 in the Mac game** (not released). Run on x86-64 (Fedora-based, Mesa, OpenGL),
   offscreen, silent and without a guitar, into Learn a Song.
   - With a build of rearmed-mods that uses the shared file edits, the `note_names` and `trail` samples and a small mod
@@ -1781,6 +2234,38 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **So the DLC go 20 to a line** (`gamefiles.DlcFetch`, `rs_install.steam_commands`). The installer's own code asked
     that Steam for eight depots: two lines, six downloaded and two without a depot, in four seconds. The account had no
     DLC of the game there, so those were free ones (Steam's own runtimes). A whole setup with an account's DLC is owed.
+- **2026-12-29, the Mac game on a Raspberry Pi 5** (not released). Cross-built, with Mesa 24.2.8, offscreen and silent.
+  - It ended in the driver as Walk This Way started, every time: `rebind_sampler_views` of Mesa's v3d, called from a
+    whole upload of a one-level texture, goes through a gap in the last draw's textures. An older build of ours did it
+    too, and `RS_GL_TILES=0` made no difference.
+  - With uploads in halves after such a draw (`linux/gl/halves_gl.c`) the song played, at 45 to 50 frames a second at
+    800x600. `halves_gl_test` ends in the driver there with `RS_GL_HALVES=0`, and passes without.
+  - Learn & Play played a song on the same Raspberry Pi at 58 frames a second at 640x360.
+  - Not tried: a screen, a guitar, a Raspberry Pi 4.
+- **2026-12-29, Learn & Play has the nine functions that only the Mac game had as native code** (not released): a string
+  added to and let go, a map of names looked over for what nothing holds, the thing of an entity's id, the modifiers of
+  a mesh begun and ended, two filters that take a constant level out of the sound, and four filters in a row.
+  - **Held to the game's own code** on a fresh translation, x86-64, three seeds: 450,192 checks of the strings, 49,500
+    of the reverbs, 58,697 of the other effects, 207,000 of the searches, 110,013 around the highway and 3.7 million of
+    the scene, none different. The tests noticed each of 17 mistakes put in on purpose.
+  - **The string test had a hole, now closed.** The thread it ran on had no lists of free blocks, as the game's threads
+    have, so every block went the game's own way and three of the mistakes passed. It makes the lists now and fails if
+    no block comes from them.
+  - **What that gives**, game's own to native: a string in a block 244 to 149 ns, in the string itself 62 to 43; a map
+    of names 25 to 33 to 16 ns a name; an id's thing 61 to 49 ns. The filters and the modifiers gain nothing that can be
+    measured. They are here so that both games run the same way. No whole song was timed.
+  - **Played**, unseen and silent, on x86-64: the menus, a song and out again, by default and with the native parts
+    compared with the game's own (33 million calls of the scene's, 12 million of the allocator's, 8 million of the
+    searches', 4 million around the highway, 2 million of the reverbs', none different).
+  - **On arm64**, cross-built and in emulation alone (qemu-user): 40,064 checks of the strings, 4,400 of the reverbs,
+    18,400 of the searches, 9,994 around the highway and 122,294 of the scene, none different, and none of the four
+    filters. No game run was made on arm64.
+  - **The limiter on arm64.** Its test found a difference in about 1 round of 100 there, before these changes too. It was
+    the test's: the compiler for arm64 leaves out the translated game's way of a float through the x87 and back, which on
+    x86-64 makes a signalling NaN a quiet one and a number next to nothing 0. The native limiter does both on either
+    processor. Without such numbers 195,000 comparisons of the sound's test, 10 seeds, had none different. Nobody can
+    hear the difference: it is below 10^-37.
+  - Not tried: a screen, a guitar, the mods of other projects.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next
@@ -1790,3 +2275,15 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     for the event; the sample has not been run in a game since.
   - Not tried: a real controller, Learn & Play, the settings page by a button, the window losing the focus, Multiplayer,
     Session Mode, the Tone Designer, the Guitarcade.
+- **2026-12-30, what a review found in the low-delay trials, and Learn & Play on a Mac again** (not released).
+  - **The game could stop with nothing playing.** With **Render sound when it is needed** on, the Mac game's engine
+    rendered only for a callback of the output. The game's silent output has none, so its ring stayed empty. After 100 ms
+    without a callback the thread now goes by the engine's own signals (`audio_ask.c`; `test_audio_ask`).
+  - **The guitar dropped out with a smaller block and the output's buffer as it was.** Five blocks of 64 don't hold an
+    output of 256 frames and what two clocks drift apart. A made-up run of ten minutes at 50 parts in a million lost 55
+    blocks. The buffer now follows the block, in both games and every edition, and the queue is trimmed before it is full
+    when it is set larger: none lost at 64, 128 and 256 frames a call (`test_audio_in`).
+  - At 64 and 32 the guitar's input compared the device's smallest buffer with 128. It compares it with the block now
+    (`edits.map`).
+  - Learn & Play's sources for a Mac, an iPhone and an iPad missed two headers and a folder of them, and seven of the
+    Mac's test suites failed on things that only Linux has. Corrected without a Mac here: GitHub's compiles and runs them.

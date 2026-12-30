@@ -20,13 +20,6 @@ uint64_t rc_img_lo, rc_img_hi;  // the mapped image (rc_rt.h: rc_in_image)
 
 void rsl_direct_image(uint64_t lo, uint64_t hi) { rc_img_lo = lo, rc_img_hi = hi; }
 
-// The .sng signature check as the game has it, for the fixes' override of it (overrides/mods/mods.c: sng_verify),
-// which lets an unsigned custom song through for the song loader alone and runs the check itself for every other
-// caller. On the Mac that is the crypto module's native verifier; here it is the game's own function, run from
-// the context through its moved first instructions (patch.c).
-void (*rsl_sng_verify_original)(rc_ctx *);
-void rs_crypto_dsa_verify(rc_ctx *c) { rsl_sng_verify_original(c); }
-
 // The calling thread's context (rc.h). Where the game's code is translated it holds the thread's registers between
 // calls; here the registers are the CPU's and nothing reads it. The fixes name it where they set a register for a
 // call into Learn & Play's game, which this one is not.

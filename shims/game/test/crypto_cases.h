@@ -554,6 +554,9 @@ static uint8_t *cr_psarc_entry(const char *path, const cr_psarc *a, uint32_t i, 
   return out;
 }
 
+// Which edition's songs: the Mac's; Learn & Play's test sets its own (win-x86/test/natives_compare.c)
+static const char *cr_songs_suffix = "_m.psarc", *cr_songs_dir = "/bin/macos/";
+
 // Finds the real-data inputs (deterministic: sorted names, fixed caps).
 static void crypto_real_init(const char *game_dir) {
   cr_npsarcs = cr_nsngs = 0;
@@ -568,7 +571,7 @@ static void crypto_real_init(const char *game_dir) {
     const char *p = cr_psarcs[pi].path, *base = strrchr(p, '/') + 1;
     size_t bl = strlen(base);
     int is_songs = strcmp(base, "songs.psarc") == 0, is_static = strcmp(base, "static.psarc") == 0;
-    int is_dlc_m = strstr(p, "/dlc/") && bl > 8 && strcmp(base + bl - 8, "_m.psarc") == 0;
+    int is_dlc_m = strstr(p, "/dlc/") && bl > 8 && strcmp(base + bl - 8, cr_songs_suffix) == 0;
     if (!is_songs && !is_static && !(is_dlc_m && dlc_m_used < 20)) continue;
     dlc_m_used += is_dlc_m;
     cr_psarc a;
@@ -583,7 +586,7 @@ static void crypto_real_init(const char *game_dir) {
         if (nl) *nl = 0;
         size_t sl = strlen(s);
         if (is_static && strcmp(s, "pkgconfig.ini") == 0) cr_pkg = (cr_ref){pi, idx};
-        if (!is_static && strstr(s, "/bin/macos/") && sl > 4 && strcmp(s + sl - 4, ".sng") == 0) {
+        if (!is_static && strstr(s, cr_songs_dir) && sl > 4 && strcmp(s + sl - 4, ".sng") == 0) {
           cr_sngs = realloc(cr_sngs, sizeof *cr_sngs * (size_t)(cr_nsngs + 1));
           cr_sngs[cr_nsngs++] = (cr_ref){pi, idx};
         }

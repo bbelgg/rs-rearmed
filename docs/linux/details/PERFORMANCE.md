@@ -11,6 +11,9 @@ Measurements of the Linux build, where the Mac game's own x86-64 code runs untra
 - **An Arch desktop** with a PulseAudio daemon (an Intel Core i7-6850K), in exclusive mode through the same mixer.
 - **The Linux Mint PC**, for PulseAudio itself: an Intel Core i7-4790S with its HD Graphics 4600, the Real Tone cable
   ([PulseAudio itself](#pulseaudio-itself)).
+- **An Intel Core i7-7700** with its HD Graphics 630 and Ubuntu 26.04, and **an Intel Core i7-4790S** with its HD
+  Graphics 4600 and Ubuntu 24.04, for the processor time of both games in a song
+  ([Learn & Play's route](#learn--plays-route)).
 
 The measured figures are the log's ([LOG.md](../LOG.md): the steps X0 to X5, and the Log), each with the conditions
 it gives there. Figures from outside the project are marked as such. The other editions:
@@ -19,7 +22,8 @@ it gives there. Figures from outside the project are marked as such. The other e
 ## Summary
 
 The Mac edition's [measured runs](../../mac/details/PERFORMANCE.md#measured-runs) give CPU by thread, frame times and
-memory. None of these has been measured on Linux yet. What has been measured:
+memory. On Linux both games have such figures for one song on one PC ([Measured runs](#measured-runs)), and Learn &
+Play's CPU has been measured on another ([its route](#learn--plays-route)). What else has been measured:
 
 - the guitar's delay through the game: through PipeWire, PipeWire's PulseAudio service and exclusive mode, on two
   machines;
@@ -29,14 +33,14 @@ memory. None of these has been measured on Linux yet. What has been measured:
 |---|---|---|
 | Interface input to output | 22.7 ms | From the interface's input to its output through the game: its Pro Audio profile, the lean input queue, PipeWire at 128 frames ([Audio latency](#audio-latency)). |
 | The game alone | 15.6 ms | Between made-up PipeWire devices, at 128 frames and at 64. |
-| Frame rate | not measured | One frame per refresh of the display. `RS_FPS=N` fixes a rate. |
-| CPU | not measured yet | |
-| Memory | not measured yet | |
+| Frame rate | 60 a second, 99% of the frames within 18 ms | In a song at `RS_FPS=60`, both games, on an Intel Core i7-4790S ([Measured runs](#measured-runs)). Without it, one frame per refresh of the display. |
+| CPU | Learn & Play 75% of a core, the Mac game 79% | The same runs; 165 and 83% in 1.24.0. Not released. |
+| Memory | Learn & Play 661 MB, the Mac game 767 MB | The same runs; 677 and 668 MB in 1.24.0. |
 | GPU | 36% busy | The Tone Designer at 1920x1080 and 60 fps. 72% at a 150% render scale, 99% at 200% ([Renderer](#renderer)). |
 
 - **Against the Mac edition**: 23.3 ms on Linux on the Pro Audio profile, and 22.9 ms on the Mac, within a
   millisecond. This is from the string to the game's sound, through the same mixer and cable
-  ([Against the Mac edition](#against-the-mac-edition)). CPU, frames and memory have not been compared.
+  ([Against the Mac edition](#against-the-mac-edition)). CPU, frames and memory have not been compared on one PC.
 - **Against the Windows game under Proton**, on the Bazzite PC, from the string to the game's sound: 21.4 ms to its
   27.1 ms at 128 frames, and 17.9 ms to 20.5 ms at 64. The Windows game had RS_ASIO and PipeASIO on the same PipeWire
   graph ([Against the Windows game under Proton](#against-the-windows-game-under-proton)).
@@ -68,16 +72,46 @@ memory. None of these has been measured on Linux yet. What has been measured:
   processor's and the GPU's load. With NVIDIA's driver it leaves the GPU's load out
   (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`). There, MangoHud's reading of it held a frame up about once a second, which
   its own frame-time graph showed as a spike.
-- **Noise**: not established for CPU. In the latency figures, starts of the game on the interface's default profile
-  spread over 3 ms (27.1 to 30.2). On its Pro Audio profile they agree. Measure several starts.
+- **Noise**: runs of one program were up to 6 points of a core apart in a song, as the stage's lights and cameras are
+  others each time. Take turns, and four runs of each. In the latency figures, starts of the game on the interface's
+  default profile spread over 3 ms (27.1 to 30.2). On its Pro Audio profile they agree. Measure several starts.
 
 ## Measured runs
 
-Not measured yet. No run of the Mac's bench has been made on Linux: a song at pinned settings, three runs of each
-edition, CPU by thread, frame intervals, memory and the GPU ([Mac](../../mac/details/PERFORMANCE.md#measured-runs)). It
-needs `tools/perf` to read a Linux process, and it needs frame times. The program has no log of its own for them. The
-Mac's `RS_GL_FRAMETIMES` is written by the Mac shell and the Mac's OpenGL hooks (`shims/platform/src/rsp_shell.m`,
-`shims/opengl/src/nsgl_hook.m`), which the Linux build doesn't compile.
+**Both games in the same song** (2026-12-25), 1.24.0 and what comes after it (not released). In the song's venue, the
+mean of four runs, with the least and the most in brackets:
+
+| | The Mac game, 1.24.0 | now | Learn & Play, 1.24.0 | now |
+|---|---|---|---|---|
+| Its own thread | 50.5 (49.9 to 51.7) | 47.5 (45.7 to 48.6) | 81.2 (79.7 to 82.8) | **43.4** (42.4 to 44.2) |
+| The sound engine (Wwise) | 6.7 | 6.4 | 39.4 | 10.5 (10.4 to 10.8) |
+| The note detection | 2.8 | 2.7 | 24.3 | 4.1 (4.0 to 4.2) |
+| The driver's thread, and others | 22.9 | 22.4 | 20.1 | 16.9 |
+| **The whole game** | 82.9 (81.8 to 85.3) | 79.0 (76.7 to 80.7) | 165.1 (162.3 to 166.6) | **74.9** (73.5 to 75.6) |
+| 99% of the frames within | 17.9 ms | 17.8 ms | 18.3 ms | 17.5 ms |
+| The longest frame of the four runs | 22.0 ms | 23.1 ms | 26.9 ms | 20.2 ms |
+| The processor's power | 23.7 W | 23.7 W | 28.8 W | 23.1 W |
+| Memory | 668 MB | 767 MB | 677 MB | 661 MB |
+| The first picture after the start | 0.23 s | 0.23 s | 0.42 s | 0.36 s |
+| The longest standstill of the start | 0.30 s | 0.26 s | 0.25 s | 0.19 s |
+
+- The first five rows are in percent of one core of an Intel Core i7-4790S held at 3.2 GHz, a PC of 2014, with its own
+  graphics (HD 4600) and Ubuntu 24.04. gcc 13.
+- One of the game's songs with a made-up guitar, at 800x600 and 60 frames a second (`RS_FPS=60`), from 45 to 85 s into
+  the song. The programs took turns, in one order twice and twice in the reverse. The graphics chip was 78 to 79% busy
+  in all.
+- **Learn & Play takes less than half of what it did**, and a little less than the Mac game, whose code runs as it is.
+  What is behind it: [its route](#learn--plays-route). Its SSE alone, in a series of the same day, brought it from 166
+  to 123.
+- The largest difference left between the two games is the sound engine: 10.5% of a core against 6.4.
+- In the stretch before, the room and the way into the venue, Learn & Play took 68 to 72% now, and 151 to 158 in 1.24.0;
+  the Mac game 69 to 76, and 72 to 79.
+
+No run of the Mac's bench has been made on Linux: a song at pinned settings, three runs of each edition, CPU by thread,
+frame intervals, memory and the GPU ([Mac](../../mac/details/PERFORMANCE.md#measured-runs)). It needs `tools/perf` to
+read a Linux process, and it needs frame times. The program has no log of its own for them: the runs above had a small
+addition that isn't in the repository. The Mac's `RS_GL_FRAMETIMES` is written by the Mac shell and the Mac's OpenGL
+hooks (`shims/platform/src/rsp_shell.m`, `shims/opengl/src/nsgl_hook.m`), which the Linux build doesn't compile.
 
 **Frame pacing**, as the shell does it (`linux/src/shell.c`):
 
@@ -91,24 +125,50 @@ Mac's `RS_GL_FRAMETIMES` is written by the Mac shell and the Mac's OpenGL hooks 
 
 ## Where the CPU goes
 
-Not measured yet: no profiler has been run on the Linux build. Not all that runs here is what runs on the Mac
-edition, and a profile would show it:
+**Learn & Play's own thread in a song**, by a profile of 15 s in the venue with the program of the [last
+column](#measured-runs), in points of a core. Beside it, one of the program with its SSE alone:
+
+| | With the SSE alone | Now |
+|---|---|---|
+| The game's own code and Microsoft's, translated | 49 | 21 |
+| of that, loads and compares with memory: most of it is waiting for the game's data | 23 | 9 |
+| of that, x87 | 9 | 2 |
+| What is native of its engine: the drawing of its meshes 4.1, the walks through its scene 2.8, the rest 0.6 | none | 7.5 |
+| The Direct3D layer, the way into it, its lock, and copies | 16 | 5 |
+| Mesa's driver, and the renderer's library | 9 | 8 |
+| The kernel, imports and the rest | 5 | 4 |
+
+- **The largest cost is still the wait for the game's data**, now spread over hundreds of functions. None of those that
+  are translated takes more than 0.8% of the thread, and the largest native one takes 2.8%.
+- **The next is the driver**, 16% of the thread. Fewer or cheaper calls of OpenGL's would lessen that, not faster code.
+
+The Mac game's own thread has no such table here. Not all that runs here is what runs on the Mac edition, and a profile
+of it would show it:
 
 - **The game's code is the original's**, as built for the Mac. Nothing is translated, and there are no memory-order
   fences. The Mac edition's translated code fences its accesses, except in the functions it relaxes
   ([Mac](../../mac/details/PERFORMANCE.md#build-options)). In Learn & Play the fences cost about 1 ms a frame
   ([Windows](../../windows/details/PERFORMANCE.md#memory-order)).
 - **Two of the Mac edition's native builds of the game's libraries are used**, for speed: its `zlib` override module,
-  over zlib-ng, and the AES of `crypto`, on AES-NI ([zlib and AES](#zlib-and-aes)). The others are not: `png`, `jpeg`,
-  `lua`, `efd`, `dsp`, the DSA check ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What
-  the Linux build replaces (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the
-  `audio` module's three, zlib's eight, four of AES, and the built-in fixes'.
+  over zlib-ng, and the AES of `crypto`, on AES-NI ([below](#zlib-aes-and-7-zip)). `png`, `jpeg` and `lua` are used
+  too (not released), and gain no time. A PNG or a JPEG never comes by. Lua's own work isn't in the profiles
+  of a song. The game's 473 scripts are Guitarcade's, the lessons' and the menus'. Over all of them, each driven by
+  `libraries_test`, the native one takes what the game's own does, 1.4 to 1.9 s either way. Over a made-up loop it takes
+  8% longer (the best of seven runs). The others are not used on x86-64: `efd`, `dsp`, the DSA check
+  ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What the Linux build replaces
+  (`linux/src/patch.c`: `rsl_install_overrides`): the `online` module's functions, two of the `audio` module's three,
+  zlib's eight, four of AES, libpng's 26, libjpeg's 10, Lua's 106, the Vorbis decoder's three,
+  Kiss FFT's three, twelve of the game's JSON ([below](#the-menus-pauses)), two that count its strings and three that look
+  for a file (not released), and the built-in fixes'.
 - **An import is a call**, with no thunk between. It goes to the host's own function for the C library, libm, libgcc
   and GNU libstdc++ (the `same` rows of `linux/darwin-imports.tsv`). Else it goes to the Darwin layer or one of the
   project's libraries (the renderer's, Cg's, Steam's).
-- **The videos** are decoded by the game's own Bink library: RAD's x86-64 code with its own vector instructions,
-  loaded beside the image. The Mac edition decodes them with FFmpeg's Bink 2 decoder, in C. The Linux speed is not
-  measured. A lesson's video played whole in a run at 60 frames a second (2026-12-10).
+- **The videos** are decoded by FFmpeg's Bink 2 decoder, in C, as the Mac edition's are (not released).
+  - It takes 3.8 ms a frame over the 394 videos, on the Bazzite PC while it was busy with other work (2026-12-24). A
+    video wants a frame each 40 or 42 ms.
+  - RAD's own library, the game's in 1.24.0, takes 1.6 ms there, with its own vector instructions.
+  - Our patch has the decoder's busiest loops in a form that compilers vectorize: one lesson's video decodes at 346
+    frames a second, 155 before.
 - **vDSP's FFT** (`vDSP_fft_zop`), which the game calls, is PFFFT's here (`linux/darwin/dw_accelerate.c` over
   `linux/third_party/pffft`). The Mac edition's calls go to Apple's Accelerate. PFFFT replaced a plain radix-2
   transform in C on 2026-12-08. A call with its copies in and out, measured alone (a benchmark outside the tree, the
@@ -216,27 +276,272 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
   for it, and Apple's doesn't (`linux/gl/picture_gl.c`). In Learn & Play at 1280x720 on the Linux Mint
   PC (HD Graphics 4600), 4x takes a four-player song from about 53 frames a second to 36.
 - **Anisotropic filtering** (`RS_METAL_ANISO`) is 16x by default, as on the Mac. It is the least a texture gets that
-  the game filters between mipmaps (`linux/gl/picture_gl.c`).
+  the game filters between mipmaps (`linux/gl/picture_gl.c`). On a Raspberry Pi's graphics the default is the game's own
+  ([below](#a-raspberry-pi-5), not released).
 - **Mesa's multithreaded OpenGL** (`RS_GL_MTENGINE=1`) is off by default, as on the Mac. It carries out the game's
   drawing calls on a thread of the driver's (`mesa_glthread`). NVIDIA's driver doesn't take the switch.
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
-  GPU to finish that frame before it starts the next (`linux/src/upscale.c`).
+  GPU to finish that frame before it starts the next (`linux/src/upscale.c`), and no finished picture waits for the
+  screen ([below](#the-picture-and-the-music)).
 
-### zlib and AES
+### The picture and the music
 
-The game's zlib and AES against the Linux build's (zlib-ng; AES-NI). Measured in `linux/test/crypto_test.c` on the
-Bazzite PC, 2026-12-08. Each side had the same inputs and gave the same results.
+How old a picture is when it comes on the screen, and how the notes on it lie against the music (not released;
+[DESIGN.md](../DESIGN.md#screen-and-window)). Measured on the Ubuntu 24.04 PC (Intel Core i7-4790S with its HD Graphics
+4600 and Mesa 25.2.8; GNOME 46, where SDL 3 goes through Xwayland), 2026-12-24. Both games played the same 45 s of a
+song in a window of 800x600 at 60 Hz, with vertical sync, made-up PipeWire devices, and the settings each game comes
+with. Two runs each.
+
+| | The Mac game: before | now | Learn & Play: before | now |
+|---|---|---|---|---|
+| From the song's clock being read to its picture on the screen | 48.9, 48.9 ms | 31.9, 32.0 | 64.5, 64.5 ms | 31.3, 31.3 ms |
+| From a key in the main menu to its picture on the screen (the middle of 50) | 29.3, 41.1 ms | 40.6, 41.8 | 70.9, 72.5 ms | 40.1, 41.4 |
+| Refreshes with no new picture, of the 2,700 in 45 s | 4 to 9 | 4 to 13 | 2 to 7 | 1 to 8 |
+| Steps of the highway on the screen more than 10 ms off, in a minute | 24, 19 | 19, 16 | 19, 13 | 3, 7 |
+| Processor time, of one core | 83, 84% | 83, 82% | 151, 149% | 150, 149% |
+
+- "Before" is the same program with `RS_WAIT_FIRST=0`, `RS_MODS_NOTE_SYNC=0` and `RS_AUDIO_WAKE=0`. The keys' "before"
+  is the program as it was.
+- "On the screen" is when Xwayland's answer for the picture comes. The desktop's own time after it is the same for both
+  games.
+- The Mac game's keys took 29 or 41 ms before, by how many finished pictures happened to wait.
+- The refreshes with no new picture are pictures the desktop shows late, though the game was done in time. They vary
+  from run to run, so all runs are in that row. The Mac game has a few more now, 8.5 on average in ten runs, where it
+  was 6.3 in seven: one picture less waits, to bridge a late one. Learn & Play has fewer: 3.3 in eleven runs, 4.6 in
+  five before.
+
+**The graphics driver's version** decides what there is to gain on X11. Mesa up to 25 lets two finished pictures wait,
+and Mesa from 26 on one. Tried with a small window in Learn & Play's order (the clock read, 9.5 ms of work, then the
+drawing into the window) at 60 Hz, not with the games. From the clock to the screen, two runs each:
+
+| Mesa | On | Before | Now |
+|---|---|---|---|
+| 23.2, 25.2.8, 25.3.6 | AMD, gamescope | 66 ms | 33 ms |
+| 26.0.3, 26.2.4, 26.3.1 | AMD, gamescope | 33 ms | 33 ms |
+| 26.2.4 | Intel, GNOME 50 through Xwayland | 33 ms | 33 ms |
+
+**The notes on the screen against the music**, Learn & Play's compared with the Mac game's (the sound of both runs laid
+on the song's clock, and each run's own time from that clock to the screen):
+
+| Learn & Play's sound | Before | Now |
+|---|---|---|
+| Exclusive mode through ALSA, as the game comes (the PC's own sound card) | 31, 29 ms later | 0.7, 0.8 ms sooner |
+| `ExclusiveMode=1` through PipeWire (`RS_AUDIO_EXCLUSIVE=0`) | 24.0, 24.0 ms later | 0.4, 0.4 ms sooner |
+| The same, on the PC's own sound card | not measured | 0.3, 0.3 ms sooner |
+| `ExclusiveMode=0` | 15.0, 15.0 ms later | 0.4, 0.4 ms sooner |
+
+**The notes against the song's own sound as it leaves the program**, with the game's Display Lag Correction at 0: 10 ms
+late in both games now. It was 27 ms in the Mac game and 51 ms in Learn & Play (`ExclusiveMode=1` through PipeWire).
+The screen's own time and the sound card's come on top. So with a new profile's 50 the notes are about 40 ms before the
+sound, and 10 is the better number to begin with ([INSTALL.md](INSTALL.md#the-notes-and-the-music)).
+
+**In a song slowed down** the notes keep their place. With Note timing at 100 they moved by 100 ms of the clock's in
+the Mac game, with Riff Repeater's slider at 100, at 88 (0.74 of the song's speed; two runs), at the steps between, and
+at 68 (0.51; one run). It was the same in a song at 1.2 of its speed, with rearmed-mods 0.23.0. In Learn & Play it was
+108 ms: the 100, and the 8 that line its notes up with the Mac game's.
+
+With `ExclusiveMode=0`, the song's clock was 1.5 ms or more off from one frame to the next in 15.8 and 16.0% of frames
+before, and in 0.1 and 0.2% now. The Mac game has 0.1 to 0.3%.
+
+**Gaps in the sound** in exclusive mode, in two minutes of Learn & Play after its start: 25 and 60 of 2.7 ms before, none
+in four runs now ([DESIGN.md](../DESIGN.md#audio)). The song's clock fell behind the PC's by 55 and 98 ms in 45 s with
+them. It keeps to it now.
+
+**The guitar's delay** hasn't grown (from the game's input to its output, as `linux/latency_test.py` measures it): 37.0 ms
+in the Mac game and 26.0 ms in Learn & Play, as before, and 31 to 34 ms with `ExclusiveMode=0` (34 to 37 before). In
+ALSA's exclusive mode it wasn't measured. The game writes no further ahead of the card there than before (5.6 to 6.9 ms;
+5.5 to 8.3 before).
+
+**At the PC's limit** the pictures on the screen in a second, two runs each:
+
+| | Before | Now |
+|---|---|---|
+| Learn & Play, its own work on a frame about as long as a refresh | 58.9, 56.9 | 59.1, 58.6 |
+| The Mac game at 1280x720, the graphics card 98% busy | 57.0, 56.4 | 58.0, 55.8 |
+| Learn & Play at 1280x720, the graphics card 99% busy | 55.1, 55.8 | 57.9, 55.7 |
+| The Mac game full screen at 1080p, drawn at half that size | 59.3, 57.6 | 57.9, 58.3 |
+| Learn & Play full screen at 1080p, the same way | 29.2, 29.6 | 30.3, 29.8 |
+
+**On Wayland itself**, on the Ubuntu 26.04.1 PC (GNOME 50, HD Graphics 630, a 120 Hz screen), a small window with
+made-up work, from the beginning of a frame to the screen (`wp_presentation`):
+
+| | As it is | Low-latency presentation |
+|---|---|---|
+| 60 Hz | 37.4, 37.4 ms | 20.9, 20.8 ms |
+| 120 Hz | 32.5, 32.5 ms | 24.6, 24.6 ms |
+
+GNOME keeps one frame more itself where the graphics card runs slowly. It is 66 ms at 60 Hz then.
+
+**On an X server of its own**, with no desktop in between, on the same Ubuntu 24.04 PC: from the song's clock being read
+to its picture on the screen, full screen at 800x600. Every refresh had a new picture, but for the Mac game's with
+low-latency presentation (six in 45 s had none).
+
+| | Before | Now | Low-latency presentation |
+|---|---|---|---|
+| The Mac game | 32.9 ms | 32.7, 32.7 ms | 15.2 ms |
+| Learn & Play | 48.2 ms | 31.9, 31.9 ms | 31.9 ms |
+
+- In a window on a 1080p screen it is 32.6 ms in the Mac game and 31.8 ms in Learn & Play.
+- Learn & Play's own work on a frame and the graphics card's don't fit in one refresh together on this PC. So with
+  low-latency presentation it went back to one waiting picture.
+
+**With a fixed rate** of 60 frames a second (`RS_FPS=60`), which waits for its own clock and not for the screen, a picture
+is there 15.0 and 15.8 ms after the song's clock was read in the Mac game, and 13.8 and 16.2 ms in Learn & Play. Some
+refreshes have no new picture then, as the two clocks drift past each other: 10 in 45 s in the Mac game, 17 and 38 in
+Learn & Play.
+
+### A Raspberry Pi 5
+
+Measured on 2026-12-24 (64-bit Raspberry Pi OS 12, V3D 7.1, Mesa 24.2.8), with no game running. One recorded frame was
+drawn over and over through the arm64 `libRSSystemGL.so`, without a window. The recordings are 1280x720. For the other
+sizes the pictures as large as the window, and their halves, were scaled. So these are the graphics chip's times alone.
+They leave out the game's own work, the desktop and vertical sync.
+
+| Milliseconds a frame | 1920x1080: 1.24.0 | now (not released) | 1280x720: 1.24.0 | now |
+|---|---|---|---|---|
+| Learn & Play, a song's highway | 60.5 | 47.5 | 33.0 | 23.8 |
+| The Mac game, a song's highway | 63.0 | 50.1 | 34.3 | 25.5 |
+| Learn & Play, a busier one\* | 70.0 | 52.5 | 37.6 | 26.5 |
+| Learn & Play, the song list\* | 62.5 | 54.0 | 31.4 | 26.6 |
+
+\* Now: with every texture at 1x, as these recordings don't have the game's own filtering. In the first row, where it
+is known, it took 1.6 ms more than 1x at 1920x1080.
+
+- **Shading is the limit.** Moving pictures between the chip and memory, and all vertices, are at most 10.5 of a frame's
+  70 ms at 1920x1080. 720p takes a little over half of 1080p's time.
+- **Texture filtering at 16x** took 10 to 15 ms of a song's frame at 1920x1080. So the default there is the game's own
+  (`RS_METAL_ANISO=1`): 1x for most textures, and 2x or 4x for one in eight in Learn & Play, one in four in the Mac
+  game.
+- **What nobody reads** is neither loaded nor stored (`RS_GL_TILES`, [DESIGN.md](../DESIGN.md#renderer)). It takes 3 ms off
+  Learn & Play's frame at 1920x1080 and 1.5 ms off the Mac game's.
+  - By the chip's counters no picture is read back into it any more. Pictures loaded and stored went from 115 to 80 MB a
+    frame in Learn & Play's song, 143 to 95 in its song list, and 80 to 61 in the Mac game.
+  - The picture is the same byte for byte on the Pi, in every frame measured. On the Bazzite PC, with what is given up
+    filled with magenta, 6,500 pictures from seven recordings of both games are the same too. Both games were run there
+    to a song's highway that way, with no magenta in their pictures.
+  - A frame costs 120,000 to 170,000 more processor instructions, 3 to 7% of what the drawing calls take. So it is off on
+    a PC, where it wins nothing.
+- **The game's depth of field** blurs the stage behind the highway. Off, both games leave out five passes a frame
+  (Learn & Play 17 instead of 22, the Mac game 16 instead of 21, run on the Bazzite PC). The stage stays sharp, and the
+  highway, notes and texts look the same. Without those passes Learn & Play's frame took 10.5 ms less of 55 at
+  1920x1080.
+  - `EnableDepthOfField=0` in `Rocksmith.ini` counts only with `VisualQuality=3` (custom). The Low quality has it off
+    too, with smaller textures.
+- **Left**, at 1920x1080:
+  - Learn & Play's last two full-screen steps as one: 2.1 ms.
+  - The depth of the stage and of the highway, written for nothing: 0.7 ms each. The games never say that they are done
+    with them, and in a few frames at the start both do read them.
+
+### zlib, AES and 7-Zip
+
+The game's zlib, AES and LZMA decoder against the Linux build's (zlib-ng; AES-NI; the LZMA SDK's of today). Measured in
+`linux/test/crypto_test.c` on the Bazzite PC, 2026-12-08, and the archives of 7-Zip on 2026-12-24. Each side had the
+same inputs and gave the same results.
 
 | | The game's | The Linux build's |
 |---|---|---|
 | Inflating 68,014 blocks, 3.7 GB (49 of the game's archives and made-up streams) | 7.91 s | 4.12 s |
 | AES-CTR, 4 MB (the songs' files) | 19.9 ms | 4.0 ms |
 | AES-CFB, 4 MB (the archives' tables) | 18.1 ms | 2.5 ms |
+| Unpacking the 1,396 files of the game's ten 7-Zip archives, 109 MB (not released) | 1.49 s | 0.79 s |
 
-It changes little in a run, as little of the mounting is zlib or AES. Mounting the PC's library of 1,987 archives
+zlib and AES change little in a run, as little of the mounting is either. Mounting the PC's library of 1,987 archives
 took 3.30 and 3.58 s, against 4.16 and 3.48 s before. That is two runs each, offscreen, with `RS_MODS_LOG=1`, and
 within what runs differ by. A song's start inflates and decrypts more (its sound banks, its arrangements). It hasn't
 been timed.
+
+The 7-Zip archives are the start's: most of their files are unpacked in its first seconds, by the game's loading
+threads. In the game, medians of three starts of each, the checksums with them, in CPU time:
+
+| | Files | PC | By the game's own decoder | By the native one |
+|---|---|---|---|---|
+| The Mac game | 1,219, 67 MB | the Bazzite PC | 1.28 s | 0.75 s |
+| Learn & Play | 1,428, 73 MB | the Bazzite PC | 1.43 s | 0.80 s |
+| Learn & Play | 1,428, 73 MB | an i7-7700 with Ubuntu 26.04 | 1.28 s | 0.62 s |
+
+**The start of both games**, 1.24.0's and with all that isn't released yet, on that second PC with nothing else running
+(2026-12-25). Four runs of each, taking turns, offscreen and silent, the files in the page cache; medians:
+
+| | Learn & Play, 1.24.0 | now | The Mac game, 1.24.0 | now |
+|---|---|---|---|---|
+| The title takes keys after | 2.52 s | 2.25 s | 2.46 s | 2.11 s |
+| CPU time in the first five seconds | 5.8 s | 4.4 s | 3.6 s | 3.2 s |
+| CPU time of the whole route | 55.2 s | 46.5 s | 23.2 s | 22.6 s |
+
+- The route: the title, a small profile, Learn a Song and back twice, the main menu. It takes 130 s in Learn & Play and
+  100 s in the Mac game.
+- In the menus no frame took more than 60 ms, in either game and with either version.
+- With a profile of 1.2 MB and 208 archives of songs, Learn & Play has a few longer ones, and as many as before. On the
+  Bazzite PC, while it did other work too: into Learn a Song 66 and 58 ms in 1.24.0, and 69, 74 and 151 now; at a song's
+  start 266 and 153 ms, and 88, 189 and 65.
+- The libraries are a part of it: 7-Zip alone is about half of what Learn & Play saves in the first five seconds.
+
+On arm64 the same AES runs on that processor's instructions, where it has them (a Raspberry Pi 5 does, a Pi 4
+doesn't; not released). `make -C linux check` holds it to the reference code and to the published answers
+(`aes_test`). It was run under qemu-user alone, so its speed on a real arm64 PC isn't measured.
+
+### Vorbis
+
+The sound engine's Vorbis decoder, one for both games (not released), against each game's own. CPU time for one second
+of a song's sound (48,000 frames, stereo), measured on the Bazzite PC on 2026-12-24 while it was busy with other work,
+busier for the first row:
+
+| | The game's own | The one both share |
+|---|---|---|
+| The Mac game, on x86-64 | 2.7 ms | 2.0 ms |
+| Learn & Play, translated | 3.9 ms | 1.4 ms |
+
+A song plays one such stream, and a menu a few, so neither game's player notices it. Learn & Play's own took 9.5 ms
+before its SSE instructions were the processor's ([the recompiler's SSE](../../recompiler/README.md#sse)). On arm64 it
+isn't measured: there the Mac game's own decoder was translated too.
+
+Kiss FFT, the sound engine's FFT (not released), gains no time. A transform of 4,096 numbers takes 37 us in the release
+both games have now. Learn & Play's own, translated, took 27 to 30. In the Mac game on x86-64 the game's own copy, built
+with its own shortcuts, is twice as fast. All of them are too little to notice: 0.2% of a core at most.
+
+### The busiest functions
+
+112 of the Mac game's own functions are native on x86-64 too (not released;
+[Design](../DESIGN.md#libraries)), so that both games run the same parts as code that can be read. They stand in for
+machine code that is as fast. Measured on 2026-12-28 on the i7-4790S with Ubuntu 24.04, its clock held at 3.2 GHz: a
+whole song by scripted keys, 205 s at 60 frames a second, 800x600, offscreen and silent, taking turns. CPU time of the
+whole game:
+
+| | CPU time | Of a core |
+|---|---|---|
+| The game's own (their switches at 0) | 74.2, 74.3, 74.4, 74.5 and 74.5 s | 36.3% |
+| Native, as they were first | 77.0, 77.2, 77.6 and 77.7 s | 37.7% |
+| Native now | 74.9, 75.4 and 76.0 s | 36.8% |
+
+- What was won back: a stub that saves only the registers such a function is given (1.2 s), then an object's memory
+  asked for while the one before it is worked on, and the reverb's lines read in runs (0.7 s).
+- Half a point of a core is left. The processor's counters lay it to the code's size and place: 10% more misses of the
+  instruction cache, and 75% more of the instructions' addresses, as the game's code is on huge pages and the
+  program's isn't.
+- On arm64, where they stand in for translated code, they are not measured.
+
+### The menus' pauses
+
+How long the game stands still as a page of the menus opens. Most of it was the game reading its JSON, which the app
+now does itself ([Design](../DESIGN.md#libraries)). Measured on 2026-12-24 on an i7-4790S with HD Graphics 4600 and
+Ubuntu 24.04, at 800x600 and 60 frames a second, with a player's profile of 1.6 MB of text. The page was opened and
+left four to six times a run, by scripted keys. The figure is the longest frame after the key, the middle one of a run.
+Two runs or more each way agree within 7 ms:
+
+| | Before | Now |
+|---|---|---|
+| Learn a Song opens, 1,949 song archives | 262 ms | 127 ms |
+| Learn a Song closes, which saves the profile | 182 ms | 54 ms |
+| Learn a Song opens, 185 archives | 55 ms | 36 ms |
+| It closes | 178 ms | 52 ms |
+| Lessons opens, 1,949 archives | 253 ms | 28 ms |
+
+- Not all of it is JSON. The save is compressed at zlib's level 5, not 9, and is as small. The time zone's file is read
+  once, not for every song. With these alone (`RS_NATIVE_JSON=0`) Learn a Song closes in 150 ms.
+- What is left as Learn a Song opens has no one cause: a row is made for every song.
+- With Seven-String Guitar on, a tuning's name is the game's own code: about 35 ms more with 1,949 archives, by a
+  profile.
+- On arm64 the same functions are native, and were not measured in the game.
 
 ### Shader preparation
 
@@ -755,6 +1060,87 @@ Measured on the Bazzite PC (2026-11-29) through the mixer and its cable loop, wi
 - Tried and left out: periods of half the game's buffer (the output ran dry all along); and the card's input read on
   the output's thread, as JACK does (the delay then varied from click to click).
 
+### Less guitar delay inside the engine: the trials
+
+Four numbers of the games' sound settings ([Mac design](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)) and
+the Mac game's smaller blocks ([DESIGN.md](../DESIGN.md#audio)), each by itself and together. All are off by default and
+not released. Measured on the Bazzite PC on 2026-12-25 in the Tone Designer, silent, between made-up devices, from the
+game's input to its output. An interface's own delay comes on top. 128 frames asked for unless said, the render in the
+output's callback and the lean queue in the Mac game; in Learn & Play the game's exclusive mode on PipeWire with
+`LatencyBuffer=2`.
+
+| | The Mac game, clicks | Learn & Play, clicks | Strings, both games |
+|---|---|---|---|
+| As the game has it | 10.3 ms (two starts) | 20.6 and 17.9 ms (two starts) | |
+| `RS_AUDIO_GUITAR_START=1` | 8.3 | 18.6 | 2.0 ms sooner |
+| `RS_AUDIO_GUITAR_LIMITERS=1` | 8.4 | 18.6 | 2.0 ms sooner |
+| `RS_AUDIO_GUITAR_GATE=1` | 8.1 | 18.7 | no sooner |
+| `RS_AUDIO_LAST_LIMITER=1` | 9.4 | 19.6 | 1.0 ms sooner |
+| All four | 3.1 | 13.8 | 4.9 ms sooner |
+| `RS_WWISE_BLOCK=128` | 7.7 | | 2.7 ms sooner |
+| All four and `RS_WWISE_BLOCK=128` | 0.5 | | 7.6 ms sooner |
+| 64 frames asked for | 14.3 | | |
+| 64 frames, `RS_WWISE_BLOCK=64` | 6.3 | | 5.3 ms sooner than the line above |
+| 64 frames, `RS_WWISE_BLOCK=64`, all four | 1.8 | | 8.9 ms sooner than at 64 as the game has it |
+
+- **A click comes after a silence, a string mostly after another.** So the clicks have the gate's 2 ms and the strings
+  haven't. The strings are made up, 15 seconds of them, the same in each run: hard muted ones, single notes, soft ones,
+  a chord and a long note. Each part was lined up by the sample.
+- **A start can have one buffer more or less** of guitar input waiting (2.7 ms at 128 frames, 1.3 at 64), with the
+  switches or without: Learn & Play's two starts, and the two rows of 64 frames with small blocks. So compare the
+  strings' column.
+- **What changes in the strings' sound.** Levels and the loudest peaks are within 0.1 dB everywhere. What is left of a
+  recording after taking the unchanged one from it is 40 dB below the guitar or less for the start, the last limiter
+  and the blocks, 35 for the guitar's limiters, and about 20 for the gate, which opens in another shape. The clicks'
+  peaks were up to 4% higher in an earlier run.
+- **The render** took 0.2 ms of the 2.7 ms with everything on at 128 frames, 0.07 of the 1.3 at 64. In each
+  run of a minute and a half the output went on without a render once at 128 frames and twice at 64, with the switches
+  and without.
+- **Not shown**: a real guitar or interface, a whole song, how it sounds to a player.
+
+### Learn & Play: the same switches
+
+`RS_AUDIO_ONE_CALLBACK=1`, `RS_AUDIO_INPUT_LEAN=1` and `RS_WWISE_BLOCK` in Learn & Play ([DESIGN.md](../DESIGN.md#audio)),
+trials, off, not released. Measured like the trials above, on the Bazzite PC, the first two in the night to 2026-12-26
+and the blocks on 2026-12-28: the Tone Designer, silent, PipeWire, made-up devices, `LatencyBuffer=2`, from the game's
+input to its output. An interface's own delay comes on top. "Both" is `RS_AUDIO_ONE_CALLBACK=1` and
+`RS_AUDIO_INPUT_LEAN=1`, "the four" are the trials above.
+
+| Learn & Play | Clicks | Strings |
+|---|---|---|
+| As the game has it, 128 frames asked for | 20.6 and 17.9 ms (two starts) | |
+| Both | 9.9 (three starts) | 8.0 to 10.7 ms sooner |
+| Both, 64 frames asked for, blocks of 128 | 12.6 | |
+| Both, 64 frames and `RS_WWISE_BLOCK=64` | 8.6 | 2.7 ms sooner than both alone |
+| Both, 32 frames and `RS_WWISE_BLOCK=32` | 7.0 | 3.3 ms sooner than both alone |
+| The four | 13.8 | |
+| The four and both | 3.1 | |
+| The four and both, 64 frames and `RS_WWISE_BLOCK=64` | 1.8 | |
+| The four and both, 32 frames and `RS_WWISE_BLOCK=32` | 3.8 (2.5 to 3.8), with a block kept ready | |
+
+- **The sound is the same.** The made-up strings had the same level to 0.01 dB in each run without the four. Where the
+  recordings can be laid over each other, what is left after taking one from the other is 38 dB below the guitar or
+  less.
+- **The game's own latency buffer** (`LatencyBuffer`) makes no difference with it: 9.9 ms at 4, the game's own, which
+  is 25.9 without the switches.
+- **A smaller buffer without a smaller block doesn't help.** The engine still makes 128 frames at a time, and the output
+  has to ask for them earlier.
+- **A computer that is late for it keeps one block ready**, which costs a block's length for half a minute or more
+  ([DESIGN.md](../DESIGN.md#audio)). The last line of the table was measured in such a time. So were some of the runs
+  that are left out here, in which 64 frames with the four took 4.5 ms.
+- **How long a piece takes**: at 128 frames, in a run of four minutes through the menus and two minutes of a song with a
+  recorded guitar, 99.97% of 97,260 pieces were there within 0.75 ms of being asked for, of the 2 ms they have. Three
+  came too late, all while the game was starting. The guitar's input was never short. In runs of the same kind with
+  smaller blocks and other work on the PC, 97.98% were there within 0.5 ms at 64 frames, of the 1 ms they have, and
+  99.43% within 0.25 ms at 32, of 0.5.
+- **Gaps**: those two runs had 15 late pieces at 64 frames and 35 at 32. In the 163 seconds of the song that were
+  recorded, that was 6 gaps of 1.3 to 2.7 ms at 64, and 28 of mostly 0.7 ms at 32. With builds beside the game, runs of
+  two to three minutes at 128 frames had from 7 to 238 late pieces, most of them in moments in which the whole PC stood
+  still for 20 ms and more. The game's threads had no real-time priority in any of these runs, as nobody was signed in
+  at the PC.
+- **Not shown**: a real guitar or interface, ALSA and exclusive mode on a card, a player's desktop, where the threads are
+  real-time.
+
 ### How it is measured
 
 - **`linux/latency_test.py`** runs a second, windowless copy of the game on a copy of RS Re-ARMed's folder (cloned
@@ -861,11 +1247,39 @@ choice between a smooth room and the songs in sooner. On the Steam Deck (its own
   50 (not measured there this way).
 - Not measured: a first start after the system's, with the archives not in the page cache.
 
+**What makes a large library ready sooner** (not released). On an Ubuntu 24.04 PC (Intel Core i7-4790S, its clock held
+at 3.2 GHz, ext4), the runs in turns:
+
+| 1,949 archives mounted in | The Mac game | Learn & Play |
+|---|---|---|
+| Before | 6.36, 6.30, 6.29 s | 9.13, 8.84, 10.55, 8.84 s |
+| A folder's names kept | 3.68, 3.65, 3.72, 4.92, 3.59 s | 6.89, 6.64, 6.60, 6.60 s |
+| And strings counted natively | 3.30, 3.17 s | 6.08, 6.19, 5.93, 6.30 s |
+| And a file looked for in all archives natively | 2.27, 2.26, 2.62, 2.35 s | |
+| The Mac game with all three switched off | 6.30 s | |
+| **All that isn't released together**, with the JSON of both games | **1.18, 1.19 s** | **1.71, 1.63, 1.68, 1.70 s** |
+| 1.24.0, in turns with that | 7.47, 6.25 s | 11.12, 11.14 s |
+
+- Learn & Play's runs in the first rows had one more change in them, a trial of a faster sort of its JSON.
+- **A folder's names kept** ([Design](../DESIGN.md#platform)). Both games ask for songs in small letters, and for files
+  that aren't there. Each of these questions read the whole folder. The song folder was read 4,400 times in either game,
+  and smaller folders 12,000 times in the Mac game and 41,000 times in Learn & Play.
+- **Strings counted natively** ([Design](../DESIGN.md#libraries)). The hash of a name asked for the name's length and for
+  one character at every character, and the game counts from the first one each time.
+- **A file looked for in all archives natively** ([Design](../DESIGN.md#libraries)). For each file the Mac game opened, it
+  copied and sorted the set of all archives, and each archive made the MD5 of the same path.
+- **The room meanwhile**, with all of it: 47 frames a second in the Mac game (39 in 1.24.0) and 44 in Learn &
+  Play (25). A budget of 11 or 8 ms had the songs in later (1.5 and 1.8 s, 2.1 and 2.8 s), and the longest frames were no
+  shorter. So 16 ms stays.
+
 ## A long run
 
-Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
+Not measured for half an hour yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 ([Mac](../../mac/details/PERFORMANCE.md#a-long-run)), reads macOS's process tables. What there is:
 
+- **Memory over 14 songs in 17 minutes**, each game once, offscreen at 1280 x 720 (2026-12-25): Learn & Play stayed at 667
+  to 679 MB, and the Mac game levelled off at about 650 MB. The open files grew by about one a song in both, as in
+  1.24.0.
 - **Sound**: a player's three quarters of an hour of songs on the Pro Audio profile with the lean input queue. The
   queue's log had no empty reads, and nothing was heard ([LOG.md](../LOG.md), 2026-11-28).
 - **The FFT setups**, read from the code, not measured. The built-in fix that keeps one FFT setup of each size
@@ -878,10 +1292,129 @@ Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 
 Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
 
-- Its first build took about 40 minutes with gcc on the Bazzite PC.
-- Its frame times, CPU, memory and guitar delay in a game are not measured.
+- **Its first build** took about 40 minutes with gcc on the Bazzite PC in 1.24.0. It takes a quarter of that now (not
+  released): 7 minutes in place of 32 to 33 on an i7-7700 ([below](#learn--plays-build)).
+  - What each part took there in 1.24.0: D3DCompiler_42 6 minutes, d3dx9_42 3 and bink2w32 1. Native code is in their
+    place now. msvcr100 and msvcp100 took 3.6 more on 2026-12-24, with three jobs. In their place is native code too.
+- Its guitar delay in a game is not measured. Its frames, memory and CPU beside the Mac game's are under [Measured
+  runs](#measured-runs), with everything below together.
+- **The instructions that do it.** On x86-64 each of the game's SSE instructions ran as four operations in C. Now each
+  is the processor's own ([the recompiler's SSE](../../recompiler/README.md#sse)). This change alone, on another PC
+  (2026-12-24):
+
+  | | 1.24.0 | Now |
+  |---|---|---|
+  | The whole game | 100.1, 99.7 | 64.7, 64.5 |
+  | Its own thread | 42.2, 41.8 | 40.9, 41.0 |
+  | The sound engine (Wwise) | 30.9, 30.8 | 10.8, 10.8 |
+  | The note detection | 19.1, 19.1 | 5.0, 5.0 |
+
+  - An Intel Core i7-7700 held at 3.6 GHz, with its own graphics and Ubuntu 26.04; gcc 15. One of the game's own songs
+    with a made-up guitar, 640x360 with no window, the sound to a file. Two runs of each, taking turns: 70 s of the
+    song.
+  - What the instructions compute is the same, but for three corner cases that none of the song's calls met
+    ([the Log](../LOG.md#log), 2026-12-24).
+- **Its own thread, since then** (2026-12-24, not released). The recompiler writes other C for the same results
+  ([decode and memory](../../recompiler/README.md#decode-and-memory), [x87](../../recompiler/README.md#x87-and-mmx)). In
+  points of one core on the i7-4790S at 3.2 GHz, against the form above, where the thread takes 75:
+
+  | | Points less |
+  |---|---|
+  | A register plus an offset is one addressing mode | 2.2 |
+  | x87 values stay in locals over a whole function | 3.8 |
+  | Calls through a pointer: compared with what they mostly reach, and no look-up at the rare ones | 1.3 |
+  | gcc's vectorizer (SLP) and the marks for branch tracking off | 1.0 |
+  | **All of it** | **8.9** |
+  | The same, compiled by clang 20 | 9.9 |
+
+  - One program had each build's 90 busiest files of the game's 254, and went on to the next build every 30 frames. So all
+    of them ran in the same song, the thread's own time counted for each. The figures are of six runs of 45 s in the
+    venue, the middle ones of eight in an earlier series. The standard error is 0.2 to 0.4.
+  - gcc 13 where nothing else is said. The new C also compiles in about a fifth less of the processor's time (57 s instead
+    of 69 for three large files), and its translation takes a twelfth more. With this
+    alone a whole build by the setup's own steps took 27 min 12 s and 27 min 56 s on an Intel Core i7-7700 with gcc 15,
+    where 1.24.0's took 31 min 43 s and 33 min 21 s. What made it a quarter of that is [below](#learn--plays-build).
+  - Tried, and left out, as nothing showed: three registers passed to a function in the processor's own (0.4 points
+    more), functions of up to 32 instructions in place instead of 16 (0.0), and the functions that run often put
+    together by the compiler (0.3).
+  - x87 in single precision, as Windows does it on this thread: 0.9 points more, with other last digits. Not taken.
+- **Its drawing** (2026-12-24, not released), measured after that on the second PC: the game's thread took 73% of a core
+  in a song, 61% with the engine's drawing native and a shorter way into the Direct3D layer, and 56% once only the
+  vertices that the draws read were copied. The whole game took 117%, 103% and 97%
+  ([the Log](../LOG.md#log), 2026-12-24).
+- **Its busiest functions, native** (2026-12-24, not released): the engine's walks through its scene, four long loops
+  and the note detection's spectra ([Learn & Play design](../../windows/DESIGN.md#libraries)). In percent of one core,
+  at 60 frames a second, with the SSE above in both:
+
+  | | Before | With them |
+  |---|---|---|
+  | The whole game | 119 (117 to 122) | 109 (107 to 112) |
+  | Its own thread | 75.9 (73.7 to 78.3) | 69.8 (67.7 to 72.2) |
+  | The note detection | 8.8 (8.7 to 8.9) | 5.2 (5.1 to 5.3) |
+
+  - An Intel Core i7-4790S held at 3.2 GHz, with its own graphics and Ubuntu 24.04; gcc 13. A minute of a song in its
+    venue, at 800x600, with a made-up guitar. Four runs of each, taking turns: the mean, then the least and the most.
+  - About half of what the game's thread saves is what the walks fetch ahead: 3.2, 2.1 and 2.9 points in three runs in
+    which that alone was switched on and off every half second. 8 places ahead do as much as 32.
+  - One of the loops grows with the square of the song packs in the account. With 1,600 packs the game's own takes 2.8
+    ms of every frame on the Bazzite PC, and the native one 0.006.
+  - Fetching ahead was tried at a hundred places of the translated code too, those where a profile had the thread
+    waiting. It cost 10 and 11 points in two such runs, and was left out.
+  - Not timed on arm64.
+- **Two of its sound engine's effects, native** (2026-12-24, not released; [Learn & Play
+  design](../../windows/DESIGN.md#libraries)). The same PC and song, four runs of each, taking turns: the sound engine
+  takes 14.0 (13.3 to 14.3) percent of a core, and 14.7 (14.3 to 15.2) with `LP_NATIVE_EFFECTS=0`. By a profile the two
+  effects take 0.65 in the place of 1.9.
+- **Its start** (2026-12-24, not released). Two more things are native: a JSON object's new member put in its place, and
+  how a file is looked for in the mounted archives ([Learn & Play design](../../windows/DESIGN.md#libraries)). The same
+  PC, with 1,949 songs in the library:
+
+  | | Before | The JSON alone | And the look-ups | And only the archives asked that have the file |
+  |---|---|---|---|---|
+  | The longest frame after the sign-in | 1.06 to 1.07 s | 0.12 to 0.14 s | 0.13 s | 0.12 to 0.14 s |
+  | The next longest | 0.31 to 0.32 s | 0.10 s | 0.09 to 0.10 s | 0.10 s |
+  | The archives mounted | 11.5 to 13.2 s | 9.3 to 9.5 s | 7.8 to 8.1 s | 6.2 to 6.5 s |
+
+  With everything else that isn't released it is 1.7 s ([above](#start-up-and-first-play)). Learn a Song then opens in
+  130 ms, 319 in 1.24.0, and closes in 60, 148 in 1.24.0 (the longest frame).
+
+  - Three runs of each of the first three, taking turns, then four of the third (7.6 to 8.0 s) and of the last. The 13.2
+    s was the very first run.
+  - The longest frame came with any number of songs, as it was the profile being read. The rest comes with a large
+    library.
+- **Its C runtime makes no difference to its speed** (not released). That was measured before its functions were native
+  (it is this project's own now, with no translated code). The same song was measured with Wine's and with
+  Microsoft's in turns, three times each: a PC with an Intel Core i7-4790S and its HD Graphics 4600, Ubuntu 24.04,
+  800x600, the clock held at 3.2 GHz, 45 seconds in the venue.
+  - Both kept 60 pictures a second. 99 of 100 took less than 18.5 ms with Wine's, and 18.2 with Microsoft's.
+  - Of one core the program took 158.5% with Wine's and 158.8% with Microsoft's. The runs of one program are as far
+    apart: 157.8 to 160.6.
+  - 1,949 songs were in the lists after 11.0 and 11.2 seconds with Wine's, and after 11.0 twice with Microsoft's.
+- **Its videos** (not released) are decoded natively, by the library the Mac game's have
+  ([Where the CPU goes](#where-the-cpu-goes)).
 - Its audio layer's own delay, between made-up PipeWire devices, is in
   [TESTING.md](../TESTING.md#tests-in-the-repository).
+
+## Huge pages
+
+Both games' memory is on pages of 2 MB where the system gives them ([DESIGN.md](../DESIGN.md#huge-pages); 2026-12-24, not
+released).
+
+| In a song, on the i7-4790S at 3.2 GHz | The Mac game | Learn & Play |
+|---|---|---|
+| Its own thread on ordinary pages | 47.3% of a core | 67.8% |
+| On huge pages | **3.7 points less** (±0.4) | **1.3 points less** (±0.6) |
+| Memory in all | 767 MB, 663 before | 43 MB more |
+| The first picture after the start | 0.23 s, 0.24 before | 0.41 s, as before |
+
+- The first two rows: three runs of each game, its memory moved between the two kinds of pages every 4 seconds.
+- **The Mac game as its start makes it**, in four runs of each, taking turns: 42.8 to 44.0% of a core for its own thread
+  instead of 45.6 to 47.6, and 74.3 for the whole game instead of 77.8.
+- **On a PC with 4 GB** the cost is small. In a virtual machine of that size, 434 MB were touched for the first time, as
+  Learn & Play does over its start and its loading:
+  - with the memory full of files, in 253 to 448 ms on huge pages, and 279 to 401 on ordinary ones;
+  - with the memory in pieces as well, in 509 to 871 ms against 371 to 547. The longest single wait was 42 to 121 ms,
+    and 21 to 72 on ordinary pages. The system then found huge pages for a quarter of it at most.
 
 ## Hook points
 
@@ -892,10 +1425,10 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 
 | Patch | On each call | Where |
 |---|---|---|
-| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the built-in fixes' |
-| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 215 (28 for mods, 31 for what a song does, 152 for a third and a fourth player, 4 for the lock on the menus' sound parameters), with a hook on them or not |
+| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the Vorbis decoder's, Kiss FFT's, the JSON's, those that count strings and look for a file, the built-in fixes' |
+| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 224 (28 for mods, 31 for what a song does, 154 for a third and a fourth player, 4 for the lock on the menus' sound parameters, 1 for a tone's sound banks, 4 for the guitar's delay, 2 for the 7-Zip archives), with a hook on them or not |
 | A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
-| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 410 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
+| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 542 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
 | An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
 | An edit longer than its range | a jump to the new instructions in a stub, and a jump back | 153 (`linux/patch-edits.tsv`), all with a jump |
 
@@ -910,13 +1443,15 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 
 ## The build: memory and time
 
-Nothing of the game is compiled or translated. So the Mac's build of the game and its shader warm-up have no
-counterpart.
+Nothing of the Mac game is compiled or translated on x86-64. So the Mac's build of the game and its shader warm-up have
+no counterpart there. [Learn & Play](#learn--plays-build) is built on the player's PC, and so is the Mac game on arm64
+([its figures](../ARM64.md#the-setup-on-arm64)).
 
 - `make -C linux all` compiles the program (the loader, the Darwin layer, the program's native code, and the shell
   where SDL 3's headers are), the Steam library and the sound modules.
 - `make -C linux gl` compiles the renderer's and Cg's libraries.
-- Nothing is built for the videos: their library is the game's own.
+- The videos' library (`libRSBink.so`, not released) is part of `make -C linux all`: FFmpeg's few files for Bink, under
+  a minute.
 - The AppImage to hand out is built in a container of Ubuntu 22.04 (`linux/install/container-build.sh`). The first
   AppImage was 3.2 MB (LOG.md's X4).
 - The build's time and memory: not measured.
@@ -933,6 +1468,70 @@ On a player's machine the setup takes the place of the Mac's build. Its steps on
 | Preparing shaders | none |
 
 On a file system without clones the copy is a real one of 7.7 GB. Its time is not measured. Memory: not measured.
+
+### Learn & Play's build
+
+The setup's own driver, from nothing (2026-12-24 and 25), 1.24.0's and what comes after it (not released):
+
+| The whole build | 1.24.0 | Now |
+|---|---|---|
+| An i7-7700 (4 cores, 8 threads) with Ubuntu 26.04 and 16 GB of memory, gcc 15.2 | 31 min 43 s, 33 min 21 s | **7 min 15 s** |
+| The same PC, clang 21.1 | not measured | **6 min 40 s** |
+| An i7-4790S (4 cores, 8 threads) held at 3.2 GHz, Ubuntu 24.04, gcc 13.3 | not measured | **8 min 34 s** |
+
+**What made it shorter**, step by step, on the i7-7700 with gcc: [what the game can't
+reach](../../windows/DESIGN.md#what-the-build-leaves-out) is left out; then Crypto++ too, and there is no DLL to
+translate, as native code is in the place of all five (at the time of these figures the AppImage brought the C runtime's
+two, translated and compiled); and last, [the short ways](../DESIGN.md#installer-and-build) with that:
+
+| | 1.24.0 | Without the dead code | And without the DLLs | With the short ways: now |
+|---|---|---|---|---|
+| Functions translated: the game | 61,770 | 49,642 | 47,609 | 47,609 |
+| Functions translated: the DLLs | 16,040, five | 14,865, five | none | none |
+| The generated C | 1,131 MB | 863 MB | 630 MB | 630 MB |
+| Translating | 12 min 1 s, 13 min 14 s | 10 min 5 s, 10 min 6 s | 5 min 57 s, 5 min 57 s | 2 min 11 s |
+| Compiling | 19 min 42 s, 20 min 6 s | 15 min 12 s | 10 min 45 s, 10 min 43 s | 5 min 3 s |
+| **The whole build** | **31 min 43 s, 33 min 21 s** | **25 min 18 s** | **16 min 42 s, 16 min 40 s** | **7 min 15 s** |
+| CPU time | 1 h 46 min, 1 h 49 min | 1 h 21 min | 58 min, 58 min | 41 min |
+| The largest process | 1.5 GB | 1.6 GB | 1.5 GB | 0.7 GB |
+| Memory taken at the most | not measured | 2.9 GB | not measured | 3.0 GB |
+| The program | 128.8 MB | 102.7 MB | 81.2 MB | 65.2 MB |
+| The build folder at the end | 1.4 GB | 1.1 GB | 0.90 GB, 0.21 GB of it kept | 0.85 GB |
+
+- The first three took four to five jobs at a time, by the free memory, and now it is as many as fit.
+- **Which compiler**: where a PC has both, the setup takes clang, as before. It is half a minute
+  sooner and takes 1.9 GB of memory at the most, 3.0 with gcc, and the game runs as fast.
+- **On PCs with less memory**, measured with the DLLs still in the build, so it takes less now:
+  - 8 GB: 10 min 59 s with gcc, on the same PC, the build being told that 5 GB of memory are free, as on such a PC with
+    its desktop, where the whole of its memory gave 10 min 43 s. It took 2.7 GB at the most.
+  - 4 GB: 20 min 42 s with gcc 14, in a virtual PC on the same machine with four of its eight threads, no swap, 2.6 GB of
+    memory free and other work beside it. 0.9 GB stayed free at the least, and the system ended nothing.
+- **Before the build** the setup copies the game, 25 s (5.6 GB, an SSD), and makes the code image, 1 min 40 s on the
+  Bazzite PC. Of that, the unpacking in front takes 79 s, as before, and the image 21 s of processor time, 255 before.
+- **Memory for a compile**: about 100 MB, and 120 bytes for each byte of C with gcc, 80 with clang. Most files have 3 to
+  4 MB of C.
+- **On arm64** the setup takes the same ways. Its compile hasn't been timed there. Three of the game's C files took gcc
+  11.4 for arm64 0.54 of `-O2`'s time at `-O1`.
+- `RS_BUILD_ONLINE=1` builds the game's dead code in, `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` the three DLLs, and
+  `LP_MSCRT=1` Microsoft's C runtime.
+- **The memory of the running game**, at Learn a Song's list, on the Bazzite PC, two runs of each of the first two:
+  600 and 605 MB in 1.24.0, 551 and 573 MB without the dead code. The program's own pages are 4 to 10 MB of that. The
+  rest is the game's data, where two runs of the same program also differed by 24 MB, so not all of it need come from
+  this.
+
+What `-O1` costs the game, on the Ubuntu 24.04 PC (i7-4790S at a fixed 3.2 GHz, gcc 13.3), with *all* of the game and its
+DLLs at `-O1`, not only what takes no time (two runs each, in turn):
+
+| | All at `-O2` | All at `-O1` |
+|---|---|---|
+| In a song: the game thread, of one core | 71.5, 72.5% | 72.5, 72.4% |
+| In a song: all threads | 114.7, 114.5% | 115.2, 115.1% |
+| CPU time of the sign-in, with 1,949 songs mounted | 40.7, 40.8 s | 40.9, 41.5 s |
+| The songs mounted in | 11.7, 11.9 s | 12.0, 12.2 s |
+| CPU time of the start | 8.1, 8.2 s | 8.3, 8.2 s |
+
+So a function that ought to be on the list and isn't costs next to nothing. The list keeps the busy ones at `-O2`
+anyway: they are an eighth of the C, and nobody has measured `-O1` with clang or on arm64.
 
 ## Build options
 
@@ -952,7 +1551,8 @@ of the driver's), `RS_AUDIO_RT=0` (an ordinary audio engine thread, as the origi
 
 ## Opportunities, by expected payoff
 
-Nothing on the CPU has been measured, so the order rests on the latency figures and the code.
+The order rests on the latency figures and the code. Both games' CPU in a song came later ([Measured
+runs](#measured-runs)).
 
 1. **Measured runs on Linux.** `tools/perf` able to read a Linux process, and frame times from the shell or MangoHud.
    Then CPU, frames and memory can be set beside the Mac edition's. What the CPU's opportunities are waits for it.
@@ -970,6 +1570,10 @@ Nothing on the CPU has been measured, so the order rests on the latency figures 
    point and hooked mid point passes through one of them. What `-O0` costs is not measured.
 7. **The FFT setups** through the built-in fix that keeps one of each size ([A long run](#a-long-run)). Memory only,
    and little.
+
+8. **The program's own code on huge pages**, as the game's image is ([The busiest functions](#the-busiest-functions)).
+   Perhaps one percent of the CPU time, by the misses counted. Not tried.
+9. **Learn & Play's walk through the scene** asking for the next object early, as the Mac game's does. Not tried.
 
 Tried, with no gain:
 

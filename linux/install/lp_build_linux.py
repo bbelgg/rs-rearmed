@@ -7,15 +7,18 @@ they agree on, and installs what it makes.
 
     lp_build_linux.py build WORK --image EXE --dlls DIR --game DIR --py PYTHON --host DIR --tools DIR [--jobs N]
                             [--progress-lines]
-        the game's code image EXE and the Microsoft DLLs in DIR translated, compiled and linked with --host's
-        lp-host.o by its lp-link.sh into WORK/out: rs2014_lp (the program), lp_game.exe (the image it runs), dlls/
-        (the DLLs it loads). --game: the copy of the game files (Bink 2's DLL is read from it). --py: a Python with
-        win-x86/install/requirements.txt's packages. --host: the folder with lp-host.o, lp-link.sh and sysroot/ (the
+        the game's code image EXE translated, compiled and linked with --host's lp-host.o (and lp-crt.o, where it has
+        one) by its lp-link.sh into WORK/out: rs2014_lp (the program), lp_game.exe (the image it runs), dlls/ (the
+        DLLs it loads, if any). --dlls: Microsoft's DLLs, for a build that translates any (below). --game: the copy of
+        the game files (Bink 2's DLL is read from it). --py: a Python with win-x86/install/requirements.txt's packages. --host:
+        the folder with lp-host.o, lp-link.sh and sysroot/ (the
         AppImage's usr/lib/rs-rearmed/learn-play, or the repository's build/linux/learn-play), whose parent has the
         libraries the program links with. --tools: where a downloaded compiler is kept (<home>/learn-play/tools).
         Resumable: each translation is keyed by the SHA-256 of its input and of the translator, and one whose key
         matches is not redone. Then the build's intermediates are deleted but WORK/out, the translated libraries and
-        what a relink needs (LP_KEEP_BUILD=1 keeps everything).
+        what a relink needs (LP_KEEP_BUILD=1 keeps everything). A DLL that the program has something else in the place of
+        is not in it (lp_build.NATIVE has them, and the switch for each that puts it in, to compare the two:
+        LP_MSCRT=1 for Microsoft's C runtime, which a build with LP_BUILD_D3DX=1 takes too: lp_driver.choose_crt).
     lp_build_linux.py relink WORK --host DIR --tools DIR [--progress-lines]
         WORK/out's program linked again from the translated libraries the last build kept, with --host's lp-host.o:
         the link alone, in seconds, whatever compiler or Python the PC has now (any that links; none is downloaded).
@@ -36,8 +39,11 @@ by its SHA-256; 0.6 GB of it is kept), with a copy of the AppImage's sysroot (li
 library's headers and start files a PC with no compiler lacks). On an arm64 PC each is told that plain char is signed
 (CHAR_FLAG), as it is on x86-64 and the Mac, which the shared sources are written for; an $LP_CC that cross-compiles
 for arm64 elsewhere says so itself. Each is tried first: a file with the translated C's headers compiled as
-build.ninja compiles them, put in an archive, linked as lp-link.sh links and run. The jobs are as many as fit in the
-free memory (lp_build.default_jobs; gcc's count double).
+build.ninja compiles them, put in an archive, linked as lp-link.sh links and run.
+
+A command runs on each processor thread, or --jobs of them, as far as they fit in the free memory (crew): the game and
+the DLLs are translated and compiled side by side, and the functions that take no time in the game are compiled at
+COLD_OPT. RS_BUILD_FAST=0: one image after another, everything at -O2, as many jobs as lp_build.default_jobs says.
 
 The build runs from a copy of its tools (WORK/kit): the AppImage is mounted at another path each time it runs, and
 the build's keys and commands name the tools' paths.
@@ -72,15 +78,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = HERE if os.path.isfile(os.path.join(HERE, "win-x86", "install", "lp_build.py")) else \
     os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "play-native"))
+sys.path.insert(0, HERE)
+import lp_driver  # noqa: E402
 
 EXE = "rs2014_lp"
 # The repository's files the build reads (lp_build.py, the translator, the runtime's headers, the target's tables);
 # the AppImage carries them (kit), and the build runs from a copy of them in WORK/kit.
 KIT = ["VERSION", "win-x86/install/lp_build.py", "win-x86/d3dx/rebase_pe.py", "tools/ws7/recomp/xlat/*.py",
        "tools/ws7/recomp/build/gen_image.py", "tools/ws7/recomp/build/gen_image_pe.py",
-       "tools/ws7/recomp/runtime/*.h", "tools/ws7/vtables/macho.py", "tools/targets/targets.py",
+       "tools/ws7/recomp/runtime/*.h", "tools/ws7/vtables/macho.py", "tools/targets/targets.py", "tools/targets/hot.py",
        "tools/targets/names/*.list", "tools/targets/names/*/*.list", "tools/targets/win-x86/*",
        "tools/targets/mac-x64/*"]
+HEADERS = "tools/ws7/recomp/runtime"  # in the kit: the headers the translated C includes
 EXIT_NO_LINK = 3
 EXIT_REBUILD = 4
 # The clang a PC with no compiler gets: LLVM's release for x86-64 Linux, or for arm64 Linux on an arm64 PC (each glibc
@@ -121,6 +130,10 @@ PROBE_C = ('#include <string.h>\n#include <stdint.h>\n#include <math.h>\n'
            '(int)strlen("x"); }\n#endif\n')
 PROBE_MAIN = 'int lp_probe(double);\nint main(void) { return lp_probe(4.0) != 3; }\n'
 PROBE_LIBS = ["-l:libstdc++.so.6", "-l:libasound.so.2", "-ldl", "-lm", "-pthread"]
+
+
+# What gcc and clang say when the system has killed the compiler proper, most likely as the memory ran out
+KILLED = ("Killed signal terminated program", "unable to execute command: Killed", "\nKilled")
 
 
 class BuildError(Exception):
@@ -189,11 +202,17 @@ def kit_hash(root=ROOT, kit=None):
     return h.hexdigest()
 
 
-def copy_kit(dest, root=ROOT, prune=True, kit=None):
+def copy_kit(dest, root=ROOT, prune=True, kit=None, headers=True):
     """KIT's files from root into dest, each only when it differs; with prune, a file of dest's that is not one of
-    them removed (the build's copy: dest is the kit alone). Returns kit_hash."""
+    them removed (the build's copy: dest is the kit alone). Without HEADERS, the runtime's headers stay the last
+    build's when dest has them: kit_headers sees to those. Returns kit_hash."""
     files = kit_files(root, kit)
+    if not headers and glob.glob(os.path.join(dest, HEADERS, "*.h")):
+        files = [f for f in files if os.path.dirname(f) != HEADERS]
+        files += [os.path.relpath(p, dest) for p in glob.glob(os.path.join(dest, HEADERS, "*.h"))]
     for rel in files:
+        if os.path.dirname(rel) == HEADERS and not headers and os.path.isfile(os.path.join(dest, rel)):
+            continue
         src, dst = os.path.join(root, rel), os.path.join(dest, rel)
         with open(src, "rb") as f:
             data = f.read()
@@ -214,6 +233,26 @@ def copy_kit(dest, root=ROOT, prune=True, kit=None):
             if rel not in keep and "__pycache__" not in rel:
                 os.remove(os.path.join(d, n))
     return kit_hash(dest, kit)
+
+
+def kit_headers(kit, lpb, root=ROOT, work=None, **how):
+    """The runtime's headers in KIT, which copy_kit left as the last build had them, made this version's, unless this
+    PC's compiler has the same of both (lp_build.py, headers_changed: HOW). A change for another processor, or of a
+    comment, leaves them, and so the keys of what was made with them. WORK: beside each library there that has no
+    record of what it was made from, as 1.24.0's builds leave them, the headers it was made with (Builder.made)."""
+    here = os.path.join(kit, HEADERS)
+    old, new = lpb.runtime_headers(here), lpb.runtime_headers(os.path.join(root, HEADERS))
+    if old == new or lpb.headers_changed(old, new, **how) == set():
+        return
+    for lib in glob.glob(os.path.join(work, "game", "obj", "libgame_rc.a")) + \
+            glob.glob(os.path.join(work, "modules", "*", "obj", "libgame_rc.a")) if work else ():
+        if os.path.exists(lib + ".key") and not os.path.exists(lib + ".made"):
+            write_json(lib + ".made", {"headers": old})
+    for n in set(old) - set(new):
+        os.remove(os.path.join(here, n))
+    for n in new:
+        shutil.copyfile(os.path.join(root, HEADERS, n), os.path.join(here, n + ".tmp"))
+        os.replace(os.path.join(here, n + ".tmp"), os.path.join(here, n))
 
 
 _lp_build = []
@@ -493,27 +532,42 @@ def use_compiler(c):
 
 # --- the build -----------------------------------------------------------------------------------------------
 
+def module_library(work, name):
+    """The translated library of a DLL in WORK."""
+    return os.path.join(work, "modules", name, "obj", "libgame_rc.a")
+
+
 def linux_builder(lp_build):
     class LinuxBuilder(lp_build.Builder):
         """lp_build.Builder with Linux's last step: lp-link.sh, not build.sh, and no Metal shaders."""
-        WEIGHTS = dict(lp_build.Builder.WEIGHTS, app=0.02)
+        WEIGHTS = {"translate:game": 0.23, "compile:game": 0.60, "modules": 0.15, "app": 0.02}
+        DISCOVERY, DISCOVERY_SECS = 0.65, 100.0
 
-        def __init__(self, *a, host, **kw):
+        def __init__(self, *a, host, crew=None, cold_opt=None, **kw):
             super().__init__(*a, **kw)
-            self.host = host
+            self.host, self.crew, self.cold_opt = host, crew, cold_opt
+
+        def stage_dlls(self):
+            """What an earlier build left of a DLL that this one does without goes: the link takes every library that is
+            there. (A relink leaves it: an earlier version, whose program has no native code in the DLL's place, can
+            then be gone back to.)"""
+            for n in lp_build.left_out():
+                shutil.rmtree(os.path.join(self.work, "modules", n), ignore_errors=True)
+                for d in (os.path.join("modules", "in"), os.path.join("out", "dlls")):
+                    lp_build.remove(os.path.join(self.work, d, n + ".dll"))
+            super().stage_dlls()
 
         def app(self):
             out = os.path.join(self.work, "out")
             os.makedirs(os.path.join(out, "dlls"), exist_ok=True)
-            libs = {u.name: u.lib for u in self.units()}
-            # the game first, then the DLLs; D3DCompiler_42 and Bink 2 are weak in lp_main.c, so named (-u) to be
-            # taken from their archives
-            args = [libs["game"]] + [libs[n] for n, _, _ in lp_build.MODULES if os.path.isfile(libs[n])]
-            for n in ("d3dcompiler_42", "bink2w32"):
-                if os.path.isfile(libs[n]):
-                    args.append("-Wl,-u,%s_rc32_mod" % n)
-                else:
-                    self.say("  note: no %s: linking without it" % n)
+            # the game first, then a C runtime that isn't ours (the AppImage's object, or Microsoft's two), and each
+            # other DLL whose library is there; those are weak in lp_main.c, so named (-u) to be taken from their archives
+            crt = lp_driver.choose_crt(self.host)
+            libs = {n: module_library(self.work, n) for n, _, _ in lp_build.MODULES if not (crt and n in lp_build.CRT)}
+            there = [n for n in libs if os.path.isfile(libs[n])]
+            args = [os.path.join(self.work, "game", "obj", "libgame_rc.a")] + \
+                ([crt] if crt and crt != lp_driver.OURS else []) + \
+                [libs[n] for n in there] + ["-Wl,-u,%s_rc32_mod" % n for n in there if n not in lp_build.CRT]
             exe = os.path.join(out, EXE)
             env = dict(os.environ, LP_LIBS=os.path.dirname(os.path.abspath(self.host)))
             os.makedirs(self.logs, exist_ok=True)
@@ -543,9 +597,12 @@ def linux_builder(lp_build):
         @staticmethod
         def compile_retry(cmd, output):
             """A part the compiler failed on with an error of its own (gcc 16 on msvcr100's functions that set a
-            resume point, rc32_gen.h's _setjmp: "SSA corruption") compiled again at -O1."""
+            resume point, rc32_gen.h's _setjmp: "SSA corruption") compiled again at -O1; one the system ended for want
+            of memory once more as it was."""
             if "internal compiler error" in output and " -O2 " in cmd:
                 return cmd.replace(" -O2 ", " -O1 ", 1)
+            if any(s in output for s in KILLED):
+                return cmd
             return None
 
     return LinuxBuilder
@@ -573,24 +630,37 @@ class Run:
             raise BuildError("another build of Learn & Play is running in %s" % self.work)
         try:
             self.kit = os.path.join(self.work, "kit")
-            copy_kit(self.kit)
+            copy_kit(self.kit, headers=False)
             self.lp_build = lp_build_module(self.kit)
             self.compiler = choose_compiler(self.work, os.path.abspath(tools), self.host, fetch, self.progress, say,
                                             runner, fetcher)
+            use_compiler(self.compiler)
+            kit_headers(self.kit, self.lp_build, work=self.work)
         except BaseException:
             self.lock.close()
             raise
-        use_compiler(self.compiler)
         say("  the compiler: %s" % self.compiler.describe())
+
+    def builder(self, image, dlls, game, py, jobs=None):
+        lpb = self.lp_build
+        team = crew(lpb, jobs) if fast() else None
+        if team:
+            CREWS[:] = [team]
+            os.nice(10)   # (it takes every processor: the desktop goes first)
+        jobs = team.jobs if team else jobs or lpb.default_jobs()
+        self.say("  %d jobs at a time%s" % (jobs, ", " + within(team) if team else ""))
+        return linux_builder(lpb)(self.work, image, dlls, game, py, jobs, self.progress, self.say, self.runner,
+                                  host=self.host, crew=team, cold_opt=COLD_OPT if fast() else None)
 
     def build(self, image, dlls, game, py, jobs=None):
         lpb = self.lp_build
+        crt = lp_driver.choose_crt(self.host)
+        self.say("  the C runtime: %s" % ("our own" if crt == lp_driver.OURS else "Wine's (%s)" % crt if crt else
+                                          "Microsoft's, translated with the game"))
+        without = lpb.left_out()
         rec = {"image": os.path.abspath(image), "dlls": os.path.abspath(dlls), "game": os.path.abspath(game),
-               "py": py, "abi": abi_key(lpb)}
-        jobs = jobs or lpb.default_jobs()
-        self.say("  %d jobs at a time" % jobs)
-        b = linux_builder(lpb)(self.work, rec["image"], rec["dlls"], rec["game"], py, jobs, self.progress, self.say,
-                                self.runner, host=self.host)
+               "py": py, "without": without, "abi": abi_key(lpb, without)}
+        b = self.builder(rec["image"], rec["dlls"], rec["game"], py, jobs)
         try:
             secs = b.run()
         except lpb.BuildError as e:
@@ -617,15 +687,57 @@ class Run:
         self.lock.close()
 
 
-def abi_key(lpb):
+def fast(env=None):
+    """Whether the build takes its short ways (docs/linux/DESIGN.md): the images side by side, and the lighter -O1 for
+    the functions that take no time in the game. RS_BUILD_FAST=0: one image after another, everything at -O2."""
+    return (os.environ if env is None else env).get("RS_BUILD_FAST") != "0"
+
+
+# The flags for the functions that aren't in hot.map: gcc takes 0.6 of -O2's time with them, clang 0.9. The second is one
+# of -O2's: a jump from one of the game's functions to another stays a jump, so that a loop of them doesn't fill the
+# thread's stack.
+COLD_OPT = "-O1 -foptimize-sibling-calls"
+
+
+# What a compile takes at its peak: so many bytes, and so many more for each byte of its C (docs/linux/details/PERFORMANCE.md)
+COMPILE_MEMORY = {"gcc": (100 << 20, 120), "clang": (100 << 20, 80)}
+
+
+def processors():
+    """The processor threads this program may use (all there are where Python can't say: a Mac, which runs the tests)."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+
+
+def crew(lpb, jobs=None, memory=None, compiler=None):
+    """The places for the build's commands: one for each processor thread (or JOBS), within three quarters of the
+    memory that is free now, the rest being for the desktop and what else is open; more, once more is free. COMPILER:
+    what it says it is; None: lp_build's own."""
+    memory = lpb.available_memory() if memory is None else memory
+    return lpb.Crew(jobs or processors(), memory // 4 * 3,
+                    COMPILE_MEMORY["clang" if "clang" in (compiler or lpb.compiler_version()) else "gcc"],
+                    lpb.available_memory, lambda: lpb.available_memory() // 4 * 3)
+
+
+def within(crew):
+    """The CREW's memory, in the log's words."""
+    return "as far as they fit in %.1f GB of memory, and in more once more is free" % (crew.memory / 1e9)
+
+
+def abi_key(lpb, without=()):
     """What the translated libraries were made against that the program they are linked into has to match: the
     translator (the generated C's calls into the runtime), the hook tables (the hook points, edits and mid points by
-    their places), the runtime's headers (rc_ctx and the rest) and the built-in fixes' list (which functions the
-    translation leaves out for the program's own). Not the compiler or the Python: those make the same code."""
+    their places), the runtime's headers (rc_ctx and the rest), the built-in fixes' list (which functions the
+    translation leaves out for the program's own) and the list of dead code it leaves out (a game that reached some of it
+    is to be built again by the version that has the list put right). Not the compiler or the Python: those make the same
+    code. WITHOUT: the DLLs that build left to the program's native code. A key without them is what an earlier version,
+    which has no such code, looks for: it asks for a new build, where it would link a program that lacks them."""
     overrides = os.path.join(lpb.ROOT, "tools", "targets", "names", "overrides")
     k = {"translator": lpb.translator_hash(), "hooks": lpb.hook_tables_hash(),
          "runtime": lpb.tree_hash(lpb.files_in(os.path.join(lpb.RECOMP, "runtime"), (".h",))),
-         "overrides": lpb.tree_hash(lpb.files_in(overrides, (".list",)))}
+         "overrides": lpb.tree_hash(lpb.files_in(overrides, (".list",))),
+         "drops": lpb.tree_hash([os.path.join(lpb.ROOT, "tools", "targets", lpb.TARGET, "drops.map")])}
+    if without:
+        k["without"] = sorted(without)
     return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
 
 
@@ -663,7 +775,11 @@ def relink(work, host, tools, progress=None, say=say_nothing, **kw):
     kw.setdefault("fetch", False)
     run = Run(work, host, tools, progress, say, **kw)
     try:
-        if rec.get("abi") != abi_key(run.lp_build):
+        if rec.get("abi") != abi_key(run.lp_build, rec.get("without") or ()):
+            return EXIT_REBUILD
+        if not lp_driver.choose_crt(run.host) and \
+                not all(os.path.isfile(module_library(work, n)) for n in run.lp_build.CRT):
+            say("  Microsoft's C runtime is not in what was built here (a setup with LP_MSCRT=1 puts it in)")
             return EXIT_REBUILD
         run.link(rec)
     finally:
@@ -726,10 +842,12 @@ def descendants(pid, proc="/proc"):
         except OSError:
             continue
         try:  # pid (comm) state ppid ...: comm may hold spaces and brackets
-            ppid = int(stat[stat.rindex(")") + 2:].split()[1])
-        except (ValueError, IndexError):
+            state, ppid = stat[stat.rindex(")") + 2:].split()[:2]
+        except ValueError:
             continue
-        kids.setdefault(ppid, []).append(int(d))
+        if state == "Z":   # (it has ended)
+            continue
+        kids.setdefault(int(ppid), []).append(int(d))
     out = []
 
     def walk(p):
@@ -740,21 +858,31 @@ def descendants(pid, proc="/proc"):
     return out
 
 
-def stop_children(proc="/proc", kill=os.kill):
+CREWS = []   # the build's, whose waiting commands on_stop keeps from starting
+
+
+def stop_children(proc="/proc", kill=os.kill, sleep=time.sleep):
     """SIGTERM to everything this process started (the translator and its workers, the compiles' shells and
-    compilers), twice: a compile thread may start one more between the first look and the exit."""
-    for _ in range(2):
-        for pid in descendants(os.getpid(), proc):
+    compilers), until none is left: a compile's thread may start one more between a look and the next. What is still
+    there after a second gets SIGKILL."""
+    for look in range(20):
+        found = descendants(os.getpid(), proc)
+        if not found and look:
+            return
+        for pid in found:
             try:
-                kill(pid, signal.SIGTERM)
+                kill(pid, signal.SIGTERM if look < 10 else signal.SIGKILL)
             except OSError:
                 pass
-        time.sleep(0.1)
+        sleep(0.1)
 
 
 def on_stop(signum, frame):
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    # (not SIG_IGN: a command that starts at this moment would have it too, and go on alone beside the next build)
+    signal.signal(signal.SIGTERM, lambda *a: None)
+    signal.signal(signal.SIGHUP, lambda *a: None)
+    for c in CREWS:
+        c.stop()
     stop_children()
     try:
         # (not print: the signal may have come in the middle of one, and Python refuses a second then)

@@ -4,6 +4,8 @@
 
 #include "../win32_crtfmt.c"
 
+int w32_log;  // win32_guestobj.c's log level (win32_ksync.c has it in the game)
+
 static uint64_t seed = 88172645463325252ull;
 static uint64_t rnd(void) {
   seed ^= seed << 13;
@@ -32,7 +34,7 @@ int main(void) {
     if (x != x || x - x != 0 || x == 0) continue;
     if (n++ & 1) x = -x;
     char a[19], b[19];
-    int da, db, ra = digits17(x, a, &da), rb = digits17_any(x, b, &db);
+    int da, db, ra = digits17(x, a, &da), rb = digits17_any(x, b, &db, 0);
     double m = x < 0 ? -x : x;
     if (ra) fast++;
     if (!rb) left++;

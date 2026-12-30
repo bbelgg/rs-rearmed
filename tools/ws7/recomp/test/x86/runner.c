@@ -18,6 +18,7 @@
 // At start the runner writes 'R' 'U' 'N' '1' imp_area image_base image_size.
 #include <setjmp.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +26,7 @@
 #include <unistd.h>
 
 #include "rc32.h"
+#include "rc32_x87.h"
 #include "rc_int.h"
 #include "rc_mid.h"
 
@@ -53,17 +55,34 @@ uint64_t rc32_rdtsc(void) { return 0x12345678; }
 // (test/x86/spillcases.py)
 typedef struct { uint32_t what, addr, r[8]; uint64_t high, xmm[16], fpu; } ctx_rec;
 static FILE *ctx_out;
+// RC32_RUNNER_NAN=1 (test/x86/x87cases.py): a NaN is any other, in the records and the memory given back. Which of two
+// NaNs a sum or a product hands on is the compiler's choice of its operands' order. By words: a double's upper word is one's
+static int nan_alike;
+static uint32_t nan_word(uint32_t v) { return nan_alike && (v & 0x7fffffffu) > 0x7f800000u ? 0x7fc00000u : v; }
+int rc87_astray;  // (rc32_x87.h: the x87 stack overflowed or ran empty in this case, in a build that watches)
 static int ctx_left;
 static void ctx_write(const rc_ctx *c, uint32_t what, uint32_t addr) {
   ctx_rec e = {.what = what, .addr = addr};
   for (int k = 0; k < 8; k++) {
-    e.r[k] = (uint32_t)c->r[k];
+    e.r[k] = nan_word((uint32_t)c->r[k]);
     e.high |= c->r[k] >> 32;
   }
   memcpy(e.xmm, c->x, sizeof e.xmm);
-  const uint8_t *f = (const uint8_t *)&c->fpu;
+  // the x87 state as a program can see it: an empty register's value is nobody's (xlat/x87_locals.py), and where the
+  // condition bits are kept is the runtime's
+  rc_fpu u = c->fpu;
+  for (int k = 0; k < 8; k++)
+    if (u.tag >> k & 1 || (nan_alike && u.st[k] != u.st[k])) u.st[k] = u.tag >> k & 1;
+  uint16_t w[3] = {u.cw, rc87_fnstsw(c), u.tag};
+  const uint8_t *f[2] = {(const uint8_t *)&u, (const uint8_t *)w};
   e.fpu = 0xcbf29ce484222325ull;
-  for (size_t k = 0; k < sizeof c->fpu; k++) e.fpu = (e.fpu ^ f[k]) * 0x100000001b3ull;
+  if (rc87_astray) {
+    e.fpu = 0;
+    fwrite(&e, sizeof e, 1, ctx_out);
+    return;
+  }
+  for (size_t k = 0; k < offsetof(rc_fpu, cw); k++) e.fpu = (e.fpu ^ f[0][k]) * 0x100000001b3ull;
+  for (size_t k = 0; k < sizeof w; k++) e.fpu = (e.fpu ^ f[1][k]) * 0x100000001b3ull;
   fwrite(&e, sizeof e, 1, ctx_out);
 }
 void rc32_trace(rc_ctx *c, int what, uint32_t addr) {  // what: rc32_gen.h, RC32_TRACE_ENTER ...
@@ -92,6 +111,7 @@ typedef struct { double st[8]; uint64_t mm[8]; uint16_t cw, sw; uint8_t top, tag
 
 int main(int argc, char **argv) {
   verbose = getenv("RC32_RUNNER_VERBOSE") != 0;
+  nan_alike = getenv("RC32_RUNNER_NAN") != 0;
   if (getenv("RC32_RUNNER_CTX")) ctx_out = fopen(getenv("RC32_RUNNER_CTX"), "wb");
   if (argc < 2 || rc32_mem_init() || rc32_image_load(argv[1])) return 1;
   // test/x86/innercases.py: the edits' side of the image (rc_mid.h)
@@ -146,7 +166,7 @@ int main(int argc, char **argv) {
     memcpy(c.fpu.st, wf.st, sizeof wf.st);
     memcpy(c.fpu.mm, wf.mm, sizeof wf.mm);
     c.fpu.cw = wf.cw;
-    c.fpu.sw = wf.sw;
+    rc87_fldsw(&c, wf.sw);
     c.fpu.top = wf.top;
     c.fpu.tag = wf.tag;
     rd(c.x, 8 * 16);
@@ -160,6 +180,7 @@ int main(int argc, char **argv) {
     uint32_t nd = rd32(), da[64], dn[64];
     for (uint32_t k = 0; k < nd && k < 64; k++) { da[k] = rd32(); dn[k] = rd32(); }
     rc32_resume_reset();
+    rc87_astray = 0;
     rc_fn fn = rc32_lookup(func);
     info = 0;
     ctx_left = 4000;
@@ -181,13 +202,21 @@ int main(int argc, char **argv) {
     memcpy(wf.st, c.fpu.st, sizeof wf.st);
     memcpy(wf.mm, c.fpu.mm, sizeof wf.mm);
     wf.cw = c.fpu.cw;
-    wf.sw = c.fpu.sw;
-    wf.top = c.fpu.top;
+    wf.sw = rc87_word(c.fpu.sw, c.fpu.cc);
+    wf.top = rc87_astray ? 0xff : c.fpu.top;
     wf.tag = c.fpu.tag;
     wr(&wf, sizeof wf);
     wr(c.x, 8 * 16);
     wr(&c.mxcsr, 4);
-    for (uint32_t k = 0; k < nd; k++) wr(rc_mem + da[k], dn[k]);
+    for (uint32_t k = 0; k < nd; k++) {
+      for (uint32_t o = 0; nan_alike && o + 4 <= dn[k]; o += 4) {
+        uint32_t v;
+        memcpy(&v, rc_mem + da[k] + o, 4);
+        v = nan_word(v);
+        memcpy(rc_mem + da[k] + o, &v, 4);
+      }
+      wr(rc_mem + da[k], dn[k]);
+    }
     if (ctx_out) fflush(ctx_out);
     fflush(stdout);
   }

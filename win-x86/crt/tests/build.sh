@@ -59,11 +59,16 @@ fi
 for f in rc32_mem rc32_image rc32_teb rc32_seh rc32_wrappers; do $CC -w -c "$rt/$f.c" -o "$out/obj/$f.o"; done
 $CC -Wall -c "$root/win-x86/shims/win32_guestobj.c" -o "$out/obj/win32_guestobj.o"
 $CC -Wall -O2 -c "$root/win-x86/shims/win32_crtmath.c" -o "$out/obj/win32_crtmath.o"
-$CC -Wall -O2 -c "$root/win-x86/shims/win32_crtfmt.c" -o "$out/obj/win32_crtfmt.o"
+for f in win32_crtfmt win32_crt win32_crtstr win32_crtnum win32_crttime win32_crtmisc win32_crtheap win32_heap win32_heap_old; do
+  $CC -Wall -O2 -c "$root/win-x86/shims/$f.c" -o "$out/obj/$f.o"
+done
+$CC -Wall -c "$root/win-x86/shims/tests/no_own.c" -o "$out/obj/no_own.o"  # (without our own pair of DLLs)
 $CC -Wall $defs -c "$here/crt_probe.c" -o "$out/obj/crt_probe.o"
 $CC -Wall -c "$here/math_probe.c" -o "$out/obj/math_probe.o"
 $CC -Wall -c "$here/fmt_probe.c" -o "$out/obj/fmt_probe.o"
 $CC -Wall -c "$here/lib_probe.c" -o "$out/obj/lib_probe.o"
+$CC -Wall -c "$here/api_probe.c" -o "$out/obj/api_probe.o"
+$CC -Wall -c "$here/heap_probe.c" -o "$out/obj/heap_probe.o"
 # every member of the archives (-all_load, --whole-archive): the trees reach each other only through the registry,
 # not by symbol
 $LINK "$out"/obj/*.o $whole -o "$out/crt_probe"

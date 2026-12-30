@@ -1,0 +1,1110 @@
+# What pair_probe says, recorded from a copy of Microsoft's pair and from Wine's (pair.py --record): the lines are
+# this test's own. "ms: " and "wine: " lines are said with that pair alone; "wine alone: " with Wine's without the
+# native functions, and "ms, native: " with Microsoft's, and with Wine's and them.
+== start-up
+strerror's text stays where it is 1, errno 0
+ms, native: 0 "No error"
+wine alone: 0 "Success"
+1 "Operation not permitted"
+2 "No such file or directory"
+3 "No such process"
+ms, native: 4 "Interrupted function call"
+wine alone: 4 "Interrupted system call"
+5 "Input/output error"
+6 "No such device or address"
+ms, native: 7 "Arg list too long"
+wine alone: 7 "Argument list too long"
+8 "Exec format error"
+9 "Bad file descriptor"
+10 "No child processes"
+11 "Resource temporarily unavailable"
+ms, native: 12 "Not enough space"
+wine alone: 12 "Cannot allocate memory"
+13 "Permission denied"
+14 "Bad address"
+15 "Unknown error"
+ms, native: 16 "Resource device"
+wine alone: 16 "Device or resource busy"
+17 "File exists"
+ms, native: 18 "Improper link"
+wine alone: 18 "Invalid cross-device link"
+19 "No such device"
+20 "Not a directory"
+21 "Is a directory"
+22 "Invalid argument"
+23 "Too many open files in system"
+24 "Too many open files"
+ms, native: 25 "Inappropriate I/O control operation"
+wine alone: 25 "Inappropriate ioctl for device"
+26 "Unknown error"
+27 "File too large"
+28 "No space left on device"
+ms, native: 29 "Invalid seek"
+wine alone: 29 "Illegal seek"
+30 "Read-only file system"
+31 "Too many links"
+32 "Broken pipe"
+ms, native: 33 "Domain error"
+ms, native: 34 "Result too large"
+wine alone: 33 "Numerical argument out of domain"
+wine alone: 34 "Numerical result out of range"
+35 "Unknown error"
+36 "Resource deadlock avoided"
+37 "Unknown error"
+ms, native: 38 "Filename too long"
+wine alone: 38 "File name too long"
+39 "No locks available"
+40 "Function not implemented"
+41 "Directory not empty"
+ms, native: 42 "Illegal byte sequence"
+wine alone: 42 "Invalid or incomplete multibyte or wide character"
+43 "Unknown error"
+44 "Unknown error"
+45 "Unknown error"
+the number of them stays where it is 1
+setlocale(0, 0) "C", errno 0
+setlocale(1, "C") "C", errno 0
+setlocale(2, 0) "C", errno 0
+setlocale(3, "C") "C", errno 0
+setlocale(4, 0) "C", errno 0
+setlocale(5, "C") "C", errno 0
+ms:   (the invalid parameter handler)
+ms: setlocale(6, 0) "none", errno 22
+wine: setlocale(6, 0) "none", errno 0
+localeconv, the same place 1: "." "" "" "" "" "" "" "" "" "" 127 127 127 127 127 127 127 127 2e 0 0 0 0 0 0 0, 1 bytes at most
+getenv("SystemRoot") "C:\Windows", the same place 1, errno 0
+getenv("SYSTEMROOT") "C:\Windows", the same place 1, errno 0
+getenv("OS") "Windows_NT", the same place 1, errno 0
+getenv("os") "Windows_NT", the same place 1, errno 0
+getenv("Temp") "C:\Users\Player\AppData\Local\Temp", the same place 1, errno 0
+getenv("TMP") "C:\Users\Player\AppData\Local\Temp", the same place 1, errno 0
+getenv("O") "none", the same place 1, errno 0
+getenv("OSx") "none", the same place 1, errno 0
+getenv("") "none", the same place 1, errno 0
+getenv("=") "none", the same place 1, errno 0
+getenv("OS=") "none", the same place 1, errno 0
+getenv("OS=Windows_NT") "none", the same place 1, errno 0
+getenv("HOMEPATH") "\Users\Player", the same place 1, errno 0
+what is set after the start isn't there: 1, "Windows_NT"
+  (the invalid parameter handler)
+getenv(0): 0, errno 22
+ms, native: system(0): 0, errno 0
+ms, native: system(""): -1, errno 2
+ms, native: system("dir"): -1, errno 2
+wine alone: system(0): 1, errno 0
+wine alone: system(""): -1, errno 13
+wine alone: system("dir"): -1, errno 13
+clock goes with the system's 1, from the start 1
+_clearfp 0
+a list from 0 to 16: _initterm ran 11, _initterm_e 0 and ran 11
+a list from 0 to 0: _initterm ran 0, _initterm_e 0 and ran 0
+a list from 1 to 2: _initterm ran 0, _initterm_e 0 and ran 0
+a list from 3 to 9: _initterm ran 4, _initterm_e 1234 and ran 3
+a list from 0 to 16: _initterm ran 11, _initterm_e 1234 and ran 1
+a list from 5 to 6: _initterm ran 1, _initterm_e 0 and ran 1
+a list from 4 to 3: _initterm ran 0, _initterm_e 0 and ran 0
+3000 in a list of a DLL's, 0 wrong
+swscanf_s("VID_045E&PID_028E", "VID_%4X") 1, errno 0: 45e eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("PID_28e", "PID_%4X") 1, errno 0: 28e eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("pid_028E", "PID_%4X") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("", "%d") -1, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+ms, native: swscanf_s("  ", "%d") -1, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+wine alone: swscanf_s("  ", "%d") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("12 -7 0x1f 017", "%d %d %x %i") 4, errno 0: c eeeeeeee fffffff9 eeeeeeee 1f eeeeeeee f eeeeeeee
+swscanf_s("12,13;14", "%u,%u;%hu") 3, errno 0: c eeeeeeee d eeeeeeee eeee000e eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("99999999999 4", "%d%d") 2, errno 0: 4876e7ff eeeeeeee 4 eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("7", "%*d%d") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("a", "%d") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("123456", "%3d%1d%d") 3, errno 0: 7b eeeeeeee 4 eeeeeeee 38 eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("18446744073709551615", "%I64u") 1, errno 0: ffffffff ffffffff eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("+5 %", "%d %%%d") 1, errno 0: 5 eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+swscanf_s("1.5 2e3", "%f %lf") 2, errno 0: 3fc00000 eeeeeeee 0 409f4000 eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+ms, native: swscanf_s("VID_", "VID_%4X") -1, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+wine alone: swscanf_s("VID_", "VID_%4X") 0, errno 0: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+32 threads: 32 ended with their numbers, 32 had their own errno
+  (the invalid parameter handler)
+a thread of nothing: 0, errno 22
+four threads count under a lock: 12000
+== heap
+malloc(0) 1, another 1
+_msize 100
+realloc keeps 1, aligned 0
+smaller keeps 1
+to nothing: 0, errno 0
+from nothing: 1, errno 0
+too much: 0, errno 12
+a product that wraps: 0, errno 12
+calloc's zeros 1
+at multiples of 1: 0 0 1
+at multiples of 4: 0 0 1
+at multiples of 16: 0 0 1
+at multiples of 64: 0 0 1
+at multiples of 256: 0 0 1
+at multiples of 1024: 0 0 1
+at multiples of 4096: 0 0 1
+ms:   (the invalid parameter handler)
+at multiples of 3: 0, errno 22
+_strdup "a copy", of nothing 0
+== files
+a file that isn't there: 0, errno 2
+fopen "w" 1, errno 0
+  fprintf 12, fputs 0, fputc 99, fwrite 3, fflush 0
+  written: at 30, eof 0, error 0, errno 0
+  fread 0, sum 0
+ms:   read: at 0, eof 0, error 1, errno 0
+wine:   read: at 0, eof 0, error 0, errno 0
+  fclose 0
+fopen "wb" 1, errno 0
+  fprintf 13, fputs 0, fputc 99, fwrite 3, fflush 0
+  written: at 29, eof 0, error 0, errno 0
+  fread 0, sum 0
+ms:   read: at 0, eof 0, error 1, errno 0
+wine:   read: at 0, eof 0, error 0, errno 0
+  fclose 0
+ms: fopen "w+" 1, errno 22
+wine: fopen "w+" 1, errno 0
+  fprintf 13, fputs 0, fputc 99, fwrite 3, fflush 0
+ms:   written: at 31, eof 0, error 0, errno 22
+wine:   written: at 31, eof 0, error 0, errno 0
+  fread 29, sum efbf94d9
+ms:   read: at 31, eof 1, error 0, errno 22
+wine:   read: at 31, eof 1, error 0, errno 0
+  fclose 0
+fopen "a" 1, errno 0
+  fprintf 12, fputs 0, fputc 99, fwrite 3, fflush 0
+  written: at 61, eof 0, error 0, errno 0
+  fread 0, sum 0
+ms:   read: at 0, eof 0, error 1, errno 0
+wine:   read: at 0, eof 0, error 0, errno 0
+  fclose 0
+fopen "r+b" 1, errno 0
+  fprintf 14, fputs 0, fputc 99, fwrite 3, fflush 0
+  written: at 30, eof 0, error 0, errno 0
+  fread 61, sum 7631e39d
+  read: at 61, eof 1, error 0, errno 0
+  fclose 0
+fopen "rt" 1, errno 0
+ms:   fprintf -1, fputs -1, fputc -1, fwrite 0, fflush 0
+wine:   fprintf 0, fputs -1, fputc -1, fwrite 0, fflush 0
+  written: at 0, eof 0, error 1, errno 9
+  fread 58, sum b77496fe
+  read: at 61, eof 1, error 0, errno 9
+  fclose 0
+fopen "a+t" 1, errno 0
+  fprintf 14, fputs 0, fputc 99, fwrite 3, fflush 0
+  written: at 93, eof 0, error 0, errno 0
+  fread 88, sum 71ff4be3
+  read: at 93, eof 1, error 0, errno 0
+  fclose 0
+fopen "wbc" 1, errno 0
+  fprintf 14, fputs 0, fputc 99, fwrite 3, fflush 0
+  written: at 30, eof 0, error 0, errno 0
+  fread 0, sum 0
+ms:   read: at 0, eof 0, error 1, errno 0
+wine:   read: at 0, eof 0, error 0, errno 0
+  fclose 0
+fopen "wbn" 1, errno 0
+  fprintf 14, fputs 0, fputc 99, fwrite 3, fflush 0
+  written: at 30, eof 0, error 0, errno 0
+  fread 0, sum 0
+ms:   read: at 0, eof 0, error 1, errno 0
+wine:   read: at 0, eof 0, error 0, errno 0
+  fclose 0
+fopen "rbS" 1, errno 0
+ms:   fprintf -1, fputs -1, fputc -1, fwrite 0, fflush 0
+wine:   fprintf 0, fputs -1, fputc -1, fwrite 0, fflush 0
+  written: at 0, eof 0, error 1, errno 9
+  fread 30, sum 9db73f4e
+  read: at 30, eof 1, error 0, errno 9
+  fclose 0
+fopen "rbR" 1, errno 0
+ms:   fprintf -1, fputs -1, fputc -1, fwrite 0, fflush 0
+wine:   fprintf 0, fputs -1, fputc -1, fwrite 0, fflush 0
+  written: at 0, eof 0, error 1, errno 9
+  fread 30, sum 9db73f4e
+  read: at 30, eof 1, error 0, errno 9
+  fclose 0
+  fgets "r" 1 6f 6e 65 0a
+ms:   so: at 10, eof 0, error 0, errno 9
+wine:   so: at 11, eof 0, error 0, errno 9
+  fgets "r" 1 74 77
+ms:   so: at 12, eof 0, error 0, errno 9
+wine:   so: at 13, eof 0, error 0, errno 9
+  fgets "r" 1 6f 0a
+ms:   so: at 15, eof 0, error 0, errno 9
+wine:   so: at 16, eof 0, error 0, errno 9
+  fgets "r" 1 74 68 72 65 65 0d 0a
+  so: at 24, eof 0, error 0, errno 9
+  fgets "r" 0
+  so: at 24, eof 1, error 0, errno 9
+  fgets "r" 0
+  so: at 24, eof 1, error 0, errno 9
+  fseek to 5 0
+  then: at 5, eof 0, error 0, errno 9
+  to 3 before the end 0
+  then: at 21, eof 0, error 0, errno 9
+  to before the start -1
+  then: at 21, eof 0, error 0, errno 22
+  to past the end 0
+  then: at 1000, eof 0, error 0, errno 22
+  _fseeki64 0, _ftelli64 7 0
+  fread in fives 1
+  read: at 24, eof 1, error 0, errno 0
+  _setmode 4000, then 8000
+  fgets "rb" 1 6f 6e 65 0d 0a
+  so: at 5, eof 0, error 0, errno 0
+  fgets "rb" 1 74 77
+  so: at 7, eof 0, error 0, errno 0
+  fgets "rb" 1 6f 0a
+  so: at 9, eof 0, error 0, errno 0
+  fgets "rb" 1 74 68 72 65 65 0d 0d 0a
+  so: at 17, eof 0, error 0, errno 0
+  fgets "rb" 1 1a 61 66 74 65 72 0a
+  so: at 24, eof 0, error 0, errno 0
+  fgets "rb" 0
+  so: at 24, eof 1, error 0, errno 0
+  fseek to 5 0
+  then: at 5, eof 0, error 0, errno 0
+  to 3 before the end 0
+  then: at 21, eof 0, error 0, errno 0
+  to before the start -1
+  then: at 21, eof 0, error 0, errno 22
+  to past the end 0
+  then: at 1000, eof 0, error 0, errno 22
+  _fseeki64 0, _ftelli64 7 0
+  fread in fives 3
+  read: at 24, eof 1, error 0, errno 0
+  _setmode 8000, then 8000
+a large file 100000
+400 reads all over it, 0 wrong
+  then: at 48729, eof 0, error 0, errno 0
+fopen_s of none 2, 0, errno 2
+fopen_s 0, 1
+_wfopen_s 0, 1
+_fstat64i32 0, mode 100666, size 100000
+_stat64i32 "C:\Rocksmith2014\probe.txt" 0, mode 100666, links 1, size 100000
+_stat64 "C:\Rocksmith2014\probe.txt" 0, mode 100666, links 1, size 100000
+_wstat64 "C:\Rocksmith2014\probe.txt" 0, mode 100666, links 1, size 100000
+_stat64i32 "C:\Rocksmith2014\folder" 0, mode 40777, links 1, size 0
+_stat64 "C:\Rocksmith2014\folder" 0, mode 40777, links 1, size 0
+_wstat64 "C:\Rocksmith2014\folder" 0, mode 40777, links 1, size 0
+ms: _stat64i32 "C:\Rocksmith2014\folder\" 0, mode 40777, links 1, size 0
+ms: _stat64 "C:\Rocksmith2014\folder\" 0, mode 40777, links 1, size 0
+ms: _wstat64 "C:\Rocksmith2014\folder\" 0, mode 40777, links 1, size 0
+wine: _stat64i32 "C:\Rocksmith2014\folder\" -1, errno 2
+wine: _stat64 "C:\Rocksmith2014\folder\" -1, errno 2
+wine: _wstat64 "C:\Rocksmith2014\folder\" -1, errno 2
+_stat64i32 "C:\none" -1, errno 2
+_stat64 "C:\none" -1, errno 2
+_wstat64 "C:\none" -1, errno 2
+_stat64i32 "probe.txt" 0, mode 100666, links 1, size 100000
+_stat64 "probe.txt" 0, mode 100666, links 1, size 100000
+_wstat64 "probe.txt" 0, mode 100666, links 1, size 100000
+_stat64i32 "folder/../PROBE.TXT" 0, mode 100666, links 1, size 100000
+_stat64 "folder/../PROBE.TXT" 0, mode 100666, links 1, size 100000
+_wstat64 "folder/../PROBE.TXT" 0, mode 100666, links 1, size 100000
+_stat64i32 "" -1, errno 2
+_stat64 "" -1, errno 2
+_wstat64 "" -1, errno 2
+rename: 0, errno 0
+rename: -1, errno 17
+remove: 0, errno 0
+remove: -1, errno 2
+_mkdir: 0, errno 0
+_mkdir: -1, errno 17
+_getcwd C:\Rocksmith2014
+_getcwd into 3 bytes: 0, errno 34
+tmpnam 1
+the standard file 0 has the number 0
+the standard file 1 has the number 1
+the standard file 2 has the number 2
+printf 5 a text
+puts
+the console: printf 7, puts 0, fputs 0, fputc 10, fwrite 3, 24 of 24 bytes there before fflush: 35 20 74 65 78 74 0d 0a 61 0d 0a 62 0d 0a 63 0d 0d 0a 0d 0a 64 0d 0a 65
+its input: fgetc -1, feof 1, ferror 0
+names outside ASCII, 0 wrong
+no room for 10 bytes: fwrite took them 1, ferror 0, fclose -1; fflush -1, and then fclose 0
+no room for 100 bytes: fwrite took them 1, ferror 0, fclose -1; fflush -1, and then fclose 0
+no room for 1000 bytes: fwrite took them 1, ferror 0, fclose -1; fflush -1, and then fclose 0
+no room for 10000 bytes: fwrite took them 0, ferror 1, fclose 0; fflush 0, and then fclose 0
+== texts
+ms, native: strerror(0) "No error"
+wine alone: strerror(0) "Success"
+strerror(1) "Operation not permitted"
+strerror(2) "No such file or directory"
+strerror(5) "Input/output error"
+strerror(9) "Bad file descriptor"
+ms, native: strerror(12) "Not enough space"
+wine alone: strerror(12) "Cannot allocate memory"
+strerror(13) "Permission denied"
+strerror(17) "File exists"
+strerror(22) "Invalid argument"
+strerror(24) "Too many open files"
+strerror(28) "No space left on device"
+ms, native: strerror(33) "Domain error"
+ms, native: strerror(34) "Result too large"
+ms, native: strerror(38) "Filename too long"
+wine alone: strerror(33) "Numerical argument out of domain"
+wine alone: strerror(34) "Numerical result out of range"
+wine alone: strerror(38) "File name too long"
+strerror(41) "Directory not empty"
+ms, native: strerror(42) "Illegal byte sequence"
+wine alone: strerror(42) "Invalid or incomplete multibyte or wide character"
+strerror(50) "Unknown error"
+strerror(100) "Unknown error"
+strerror(-1) "Unknown error"
+__sys_nerr 43
+_configthreadlocale(0) 2
+_configthreadlocale(1) 2
+_configthreadlocale(2) 1
+== other locales
+setlocale(LC_ALL, "(no name)") "C"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "") "English_United States.1252"
+  localeconv "." "," "USD" "$" 2, 1 bytes at most
+  isalpha(0xe9) 1, toupper(0xe9) c9, "abc" before "ABD" 0
+setlocale(LC_ALL, "C") "C"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "English_United States.1252") "English_United States.1252"
+  localeconv "." "," "USD" "$" 2, 1 bytes at most
+  isalpha(0xe9) 1, toupper(0xe9) c9, "abc" before "ABD" 0
+setlocale(LC_ALL, "French") "none"
+  localeconv "." "," "USD" "$" 2, 1 bytes at most
+  isalpha(0xe9) 1, toupper(0xe9) c9, "abc" before "ABD" 0
+setlocale(LC_ALL, "nonsense") "none"
+  localeconv "." "," "USD" "$" 2, 1 bytes at most
+  isalpha(0xe9) 1, toupper(0xe9) c9, "abc" before "ABD" 0
+setlocale(LC_ALL, ".1252") "English_United States.1252"
+  localeconv "." "," "USD" "$" 2, 1 bytes at most
+  isalpha(0xe9) 1, toupper(0xe9) c9, "abc" before "ABD" 0
+setlocale(LC_ALL, ".ACP") "English_United States.1252"
+  localeconv "." "," "USD" "$" 2, 1 bytes at most
+  isalpha(0xe9) 1, toupper(0xe9) c9, "abc" before "ABD" 0
+setlocale(LC_ALL, "LC_ALL=C") "none"
+  localeconv "." "," "USD" "$" 2, 1 bytes at most
+  isalpha(0xe9) 1, toupper(0xe9) c9, "abc" before "ABD" 0
+setlocale(1, "English") "English_United States.1252", all "English_United States.1252"
+setlocale(2, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE=English_United States.1252;LC_MONETARY=C;LC_NUMERIC=C;LC_TIME=C"
+setlocale(3, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE=C;LC_MONETARY=English_United States.1252;LC_NUMERIC=C;LC_TIME=C"
+setlocale(4, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE=C;LC_MONETARY=C;LC_NUMERIC=English_United States.1252;LC_TIME=C"
+setlocale(5, "English") "English_United States.1252", all "LC_COLLATE=C;LC_CTYPE=C;LC_MONETARY=C;LC_NUMERIC=C;LC_TIME=English_United States.1252"
+== program
+getenv "C:\Windows" "C:" 0
+__getmainargs 0: 1, "C:\Rocksmith2014\Rocksmith2014.exe", and then 0
+_acmdln ""C:\Rocksmith2014\Rocksmith2014.exe""
+__argc 1, __argv "C:\Rocksmith2014\Rocksmith2014.exe"
+ms: _fmode 0, _commode 0, _HUGE 7ff0000000000000
+wine: _fmode 4000, _commode 0, _HUGE 7ff0000000000000
+signal 0, then 1
+clock 1
+_controlfp_s 0 9001f, _clearfp 0
+rand 41, from 7 61 17422
+_initterm ran 2, _initterm_e 0 and ran 2
+__dllonexit took 40, its list has 40
+_onexit 1
+  in a thread: its own errno 1
+_beginthreadex 1, an id 1: it ended with 77, errno here is still 3
+one that ends itself: 55
+== names of several functions
+??1_Container_base12@std@@QAE@XZ: the object as it was 1
+?_Init@?$codecvt@DDH@std@@IAEXABV_Locinfo@2@@Z: the object as it was 1
+?denorm_min@?$numeric_limits@F@std@@SAFXZ: 0, 0
+?denorm_min@?$numeric_limits@_J@std@@SA_JXZ: 0, 0
+== C++ exceptions
+throw 0
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  int 42
+  0 alive
+throw 1
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  Counted 7, 1 alive
+  0 alive
+throw 2
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  Error 5 "an error of ours"
+  0 alive
+throw 3
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  Error 12 "a special one"
+  0 alive
+throw 4
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  text "a text"
+  0 alive
+throw 5
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  Top * 4
+  0 alive
+throw 6
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  Top & 4
+  0 alive
+throw 7
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  something else, uncaught 0
+  0 alive
+throw 8
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  exception "too long" .?AVlength_error@std@@
+  0 alive
+throw 9
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  exception "out of range" .?AVout_of_range@std@@
+  0 alive
+throw 10
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  something else, uncaught 0
+  0 alive
+throw 11
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  Counted * 0
+  0 alive
+throw 12
+  the thrower unwound, uncaught 1
+  the one between unwound, uncaught 1
+  exception "bad allocation" .?AVbad_alloc@std@@
+  0 alive
+throwing in a catch
+  the inner try unwound, uncaught 1
+  caught 0
+  0 alive, 11
+  the inner try unwound, uncaught 1
+  caught 1
+  thrown again 6
+  0 alive, 6
+  the inner try unwound, uncaught 1
+  caught 2
+  another 7
+  0 alive, 7
+  the inner try unwound, uncaught 1
+  caught 3
+  thrown again 8
+  0 alive, 8
+a try in a catch
+  by value 1002, 2 alive
+  and once more 2, 1 alive
+  the thrower unwound, uncaught 1
+  cut down to its base "an error of ours"
+  still in the first catch 1
+  0 alive
+a throw in a destructor
+  thrown and caught in a destructor 77, uncaught 1
+  the outer one is still 3
+  0 alive
+in a loop 1293, 0 alive
+the stack moved 0 times
+20 frames up 9, 0 alive of 80
+== structured exceptions
+  filter 1: 0xe0001001 with 2, 0x55
+  finally, abnormal 1
+  the inner handler: 0xe0001001
+  -> 0x7
+  filter 1: 0xe0001002 with 2, 0x55
+  filter 2: 0xe0001002 with 2, 0x55
+  finally, abnormal 1
+  the outer handler
+  -> 0x9
+  the raiser went on
+a filter that goes on 1
+ms:   the thrower unwound, uncaught 1
+wine:   the thrower unwound, uncaught 0
+a C++ exception at a __try 5, 0 alive
+a raised one through a C++ function 9
+ms:   a frame that is jumped over unwound, uncaught 1
+wine:   a frame that is jumped over unwound, uncaught 0
+longjmp 216
+== types
+  down 1 0, across 1 1
+  from a virtual base 1 1 4, of nothing 0
+  the same 1 1 0
+  names "struct Mixed" "class std::exception" "int *" "void (__cdecl*)(int,char const *)"
+  a name is kept 1
+  and made again once it is gone "struct Mixed"
+== streams, written
+  a new one: state 0, throws at 0, flags 0x201, precision 6, width 0, fill 32
+  0x0, 6: "0 ************-0 1 ************-1 0.1 ***********2.5 3.14159 ********1e+010 1e+015 ********1e+016 1.5e-007 ********123457 1.23457e+006 ********1e+300 -4.94066e-324 ********1e+100 "
+  0x0, 0: "0 ************-0 1 ************-1 0.1 ***********2.5 3.14159 ********1e+010 1e+015 ********1e+016 1.5e-007 ********123457 1.23457e+006 ********1e+300 -4.94066e-324 ********1e+100 "
+  0x0, 12: "0 ************-0 1 ************-1 0.1 ***********2.5 3.14159265359 ***10000000000 1e+015 ********1e+016 1.5e-007 ****123456.789 1234567 ********1e+300 -4.94065645841e-324 ********1e+100 "
+  0x2000, 6: "0.000000 *****-0.000000 1.000000 *****-1.000000 0.100000 ******2.500000 3.141593 10000000000.000000 1000000000000000.000000 10000000000000000.000000 0.000000 *123456.789000 1234567.000000 -0.000000 "
+  0x2000, 0: "0 ************-0 1 ************-1 0 *************3 3 ***10000000000 1000000000000000 10000000000000000 0 ********123457 1234567 -0 "
+ms:   0x2000, 12: "0.000000000000 -0.000000000000 1.000000000000 -1.000000000000 0.100000000000 2.500000000000 3.141592653590 10000000000.000000000000 1000000000000000.000000000000 10000000000000000.000000000000 0.000000150000 123456.789000000000 1234567.000000000000 -0.000000000000 "
+wine:   0x2000, 12: "0.000000000000 -0.000000000000 1.000000000000 -1.000000000000 0.100000000000 2.500000000000 3.141592653590 10000000000.000000000000 1000000000000000.000000000000 10000000000000000.000000000000 0.000000150000 123456.789000000004 1234567.000000000000 -0.000000000000 "
+  0x1000, 6: "0.000000e+000 -0.000000e+000 1.000000e+000 -1.000000e+000 1.000000e-001 *2.500000e+000 3.141593e+000 *1.000000e+010 1.000000e+015 *1.000000e+016 1.500000e-007 *1.234568e+005 1.234567e+006 *1.000000e+300 -4.940656e-324 *1.000000e+100 "
+  0x1000, 0: "0.000000e+000 -0.000000e+000 1.000000e+000 -1.000000e+000 1.000000e-001 *2.500000e+000 3.141593e+000 *1.000000e+010 1.000000e+015 *1.000000e+016 1.500000e-007 *1.234568e+005 1.234567e+006 *1.000000e+300 -4.940656e-324 *1.000000e+100 "
+  0x1000, 12: "0.000000000000e+000 -0.000000000000e+000 1.000000000000e+000 -1.000000000000e+000 1.000000000000e-001 2.500000000000e+000 3.141592653590e+000 1.000000000000e+010 1.000000000000e+015 1.000000000000e+016 1.500000000000e-007 1.234567890000e+005 1.234567000000e+006 1.000000000000e+300 -4.940656458412e-324 1.000000000000e+100 "
+ms:   0x10, 6: "0.000000 *****-0.000000 1.00000 ******-1.00000 0.100000 *******2.50000 3.14159 **1.00000e+010 1.00000e+015 **1.00000e+016 1.50000e-007 *******123457. 1.23457e+006 **1.00000e+300 -4.94066e-324 **1.00000e+100 "
+ms:   0x10, 0: "0.000000 *****-0.000000 1.00000 ******-1.00000 0.100000 *******2.50000 3.14159 **1.00000e+010 1.00000e+015 **1.00000e+016 1.50000e-007 *******123457. 1.23457e+006 **1.00000e+300 -4.94066e-324 **1.00000e+100 "
+ms:   0x10, 12: "0.000000000000 -0.000000000000 1.00000000000 -1.00000000000 0.100000000000 *2.50000000000 3.14159265359 *10000000000.0 1.00000000000e+015 1.00000000000e+016 1.50000000000e-007 *123456.789000 1234567.00000 1.00000000000e+300 -4.94065645841e-324 1.00000000000e+100 "
+wine:   0x10, 6: "0.00000 ******-0.00000 1.00000 ******-1.00000 0.100000 *******2.50000 3.14159 **1.00000e+010 1.00000e+015 **1.00000e+016 1.50000e-007 *******123457. 1.23457e+006 **1.00000e+300 -4.94066e-324 **1.00000e+100 "
+wine:   0x10, 0: "0.00000 ******-0.00000 1.00000 ******-1.00000 0.100000 *******2.50000 3.14159 **1.00000e+010 1.00000e+015 **1.00000e+016 1.50000e-007 *******123457. 1.23457e+006 **1.00000e+300 -4.94066e-324 **1.00000e+100 "
+wine:   0x10, 12: "0.00000000000 -0.00000000000 1.00000000000 -1.00000000000 0.100000000000 *2.50000000000 3.14159265359 *10000000000.0 1.00000000000e+015 1.00000000000e+016 1.50000000000e-007 *123456.789000 1234567.00000 1.00000000000e+300 -4.94065645841e-324 1.00000000000e+100 "
+  0x20, 6: "+0 ************-0 +1 ************-1 +0.1 **********+2.5 +3.14159 *******+1e+010 +1e+015 *******+1e+016 +1.5e-007 *******+123457 +1.23457e+006 *******+1e+300 -4.94066e-324 *******+1e+100 "
+  0x20, 0: "+0 ************-0 +1 ************-1 +0.1 **********+2.5 +3.14159 *******+1e+010 +1e+015 *******+1e+016 +1.5e-007 *******+123457 +1.23457e+006 *******+1e+300 -4.94066e-324 *******+1e+100 "
+  0x20, 12: "+0 ************-0 +1 ************-1 +0.1 **********+2.5 +3.14159265359 **+10000000000 +1e+015 *******+1e+016 +1.5e-007 ***+123456.789 +1234567 *******+1e+300 -4.94065645841e-324 *******+1e+100 "
+  0x1004, 6: "0.000000E+000 -0.000000E+000 1.000000E+000 -1.000000E+000 1.000000E-001 *2.500000E+000 3.141593E+000 *1.000000E+010 1.000000E+015 *1.000000E+016 1.500000E-007 *1.234568E+005 1.234567E+006 *1.000000E+300 -4.940656E-324 *1.000000E+100 "
+  0x1004, 0: "0.000000E+000 -0.000000E+000 1.000000E+000 -1.000000E+000 1.000000E-001 *2.500000E+000 3.141593E+000 *1.000000E+010 1.000000E+015 *1.000000E+016 1.500000E-007 *1.234568E+005 1.234567E+006 *1.000000E+300 -4.940656E-324 *1.000000E+100 "
+  0x1004, 12: "0.000000000000E+000 -0.000000000000E+000 1.000000000000E+000 -1.000000000000E+000 1.000000000000E-001 2.500000000000E+000 3.141592653590E+000 1.000000000000E+010 1.000000000000E+015 1.000000000000E+016 1.500000000000E-007 1.234567890000E+005 1.234567000000E+006 1.000000000000E+300 -4.940656458412E-324 1.000000000000E+100 "
+  0x2010, 6: "0.000000 *****-0.000000 1.000000 *****-1.000000 0.100000 ******2.500000 3.141593 10000000000.000000 1000000000000000.000000 10000000000000000.000000 0.000000 *123456.789000 1234567.000000 -0.000000 "
+  0x2010, 0: "0. ***********-0. 1. ***********-1. 0. ************3. 3. **10000000000. 1000000000000000. 10000000000000000. 0. *******123457. 1234567. -0. "
+ms:   0x2010, 12: "0.000000000000 -0.000000000000 1.000000000000 -1.000000000000 0.100000000000 2.500000000000 3.141592653590 10000000000.000000000000 1000000000000000.000000000000 10000000000000000.000000000000 0.000000150000 123456.789000000000 1234567.000000000000 -0.000000000000 "
+wine:   0x2010, 12: "0.000000000000 -0.000000000000 1.000000000000 -1.000000000000 0.100000000000 2.500000000000 3.141592653590 10000000000.000000000000 1000000000000000.000000000000 10000000000000000.000000000000 0.000000150000 123456.789000000004 1234567.000000000000 -0.000000000000 "
+  0x3000, 6: "0x0.000000p+0 -0x0.000000p+0 0x1.000000p+0 -0x1.000000p+0 0x1.99999ap-4 *0x1.400000p+1 0x1.921fb5p+1 0x1.2a05f2p+33 0x1.c6bf52p+49 0x1.1c3793p+53 0x1.421f5fp-23 0x1.e240cap+16 0x1.2d6870p+20 -0x0.000000p-1022 "
+  0x3000, 0: "0x0p+0 *******-0x0p+0 0x1p+0 *******-0x1p+0 0x2p-4 ********0x1p+1 0x2p+1 *******0x1p+33 0x2p+49 *******0x1p+53 0x1p-23 *******0x2p+16 0x1p+20 -0x0p-1022 "
+  0x3000, 12: "0x0.000000000000p+0 -0x0.000000000000p+0 0x1.000000000000p+0 -0x1.000000000000p+0 0x1.99999999999ap-4 0x1.400000000000p+1 0x1.921fb54442d1p+1 0x1.2a05f2000000p+33 0x1.c6bf52634000p+49 0x1.1c37937e0800p+53 0x1.421f5f40d837p-23 0x1.e240c9fbe76dp+16 0x1.2d6870000000p+20 -0x0.000000000000p-1022 "
+  0x2120, 6: "+0.000000 -*****0.000000 +1.000000 -*****1.000000 +0.100000 +*****2.500000 +3.141593 +10000000000.000000 +1000000000000000.000000 +10000000000000000.000000 +0.000000 +123456.789000 +1234567.000000 -0.000000 "
+  0x2120, 0: "+0 -************0 +1 -************1 +0 +************3 +3 +**10000000000 +1000000000000000 +10000000000000000 +0 +*******123457 +1234567 -0 "
+ms:   0x2120, 12: "+0.000000000000 -0.000000000000 +1.000000000000 -1.000000000000 +0.100000000000 +2.500000000000 +3.141592653590 +10000000000.000000000000 +1000000000000000.000000000000 +10000000000000000.000000000000 +0.000000150000 +123456.789000000000 +1234567.000000000000 -0.000000000000 "
+wine:   0x2120, 12: "+0.000000000000 -0.000000000000 +1.000000000000 -1.000000000000 +0.100000000000 +2.500000000000 +3.141592653590 +10000000000.000000000000 +1000000000000000.000000000000 +10000000000000000.000000000000 +0.000000150000 +123456.789000000004 +1234567.000000000000 -0.000000000000 "
+  0x40, 6: "0 -0************ 1 -1************ 0.1 2.5*********** 3.14159 1e+010******** 1e+015 1e+016******** 1.5e-007 123457******** 1.23457e+006 1e+300******** -4.94066e-324 1e+100******** "
+  0x40, 0: "0 -0************ 1 -1************ 0.1 2.5*********** 3.14159 1e+010******** 1e+015 1e+016******** 1.5e-007 123457******** 1.23457e+006 1e+300******** -4.94066e-324 1e+100******** "
+  0x40, 12: "0 -0************ 1 -1************ 0.1 2.5*********** 3.14159265359 10000000000*** 1e+015 1e+016******** 1.5e-007 123456.789**** 1234567 1e+300******** -4.94065645841e-324 1e+100******** "
+  0x80, 6: "0 ************-0 1 ************-1 0.1 ***********2.5 3.14159 ********1e+010 1e+015 ********1e+016 1.5e-007 ********123457 1.23457e+006 ********1e+300 -4.94066e-324 ********1e+100 "
+  0x80, 0: "0 ************-0 1 ************-1 0.1 ***********2.5 3.14159 ********1e+010 1e+015 ********1e+016 1.5e-007 ********123457 1.23457e+006 ********1e+300 -4.94066e-324 ********1e+100 "
+  0x80, 12: "0 ************-0 1 ************-1 0.1 ***********2.5 3.14159265359 ***10000000000 1e+015 ********1e+016 1.5e-007 ****123456.789 1234567 ********1e+300 -4.94065645841e-324 ********1e+100 "
+  0x120, 6: "+0 -************0 +1 -************1 +0.1 +**********2.5 +3.14159 +*******1e+010 +1e+015 +*******1e+016 +1.5e-007 +*******123457 +1.23457e+006 +*******1e+300 -4.94066e-324 +*******1e+100 "
+  0x120, 0: "+0 -************0 +1 -************1 +0.1 +**********2.5 +3.14159 +*******1e+010 +1e+015 +*******1e+016 +1.5e-007 +*******123457 +1.23457e+006 +*******1e+300 -4.94066e-324 +*******1e+100 "
+  0x120, 12: "+0 -************0 +1 -************1 +0.1 +**********2.5 +3.14159265359 +**10000000000 +1e+015 +*******1e+016 +1.5e-007 +***123456.789 +1234567 +*******1e+300 -4.94065645841e-324 +*******1e+100 "
+  0x200: "0 0|...........1 1|255 255|.......65535 65535|1234567 54919|..2147483647 65535|4294967295 65535|"
+  0x800: "0 0|...........1 1|ff ff|........ffff ffff|12d687 d687|....7fffffff ffff|ffffffff ffff|"
+  0x400: "0 0|...........1 1|377 377|......177777 177777|4553207 153207|.17777777777 177777|37777777777 177777|"
+  0x808: "0 0|.........0x1 0x1|0xff 0xff|......0xffff 0xffff|0x12d687 0xd687|..0x7fffffff 0xffff|0xffffffff 0xffff|"
+  0x408: "0 0|..........01 01|0377 0377|.....0177777 0177777|04553207 0153207|017777777777 0177777|037777777777 0177777|"
+  0x80c: "0 0|.........0X1 0X1|0XFF 0XFF|......0XFFFF 0XFFFF|0X12D687 0XD687|..0X7FFFFFFF 0XFFFF|0XFFFFFFFF 0XFFFF|"
+  0x220: "0 0|...........1 1|255 255|.......65535 65535|1234567 54919|..2147483647 65535|4294967295 65535|"
+  0x0: "0 0|...........1 1|255 255|.......65535 65535|1234567 54919|..2147483647 65535|4294967295 65535|"
+  0x908: "0 0|0x.........1 0x1|0xff 0xff|0x......ffff 0xffff|0x12d687 0xd687|0x..7fffffff 0xffff|0xffffffff 0xffff|"
+  0x240: "0 0|1........... 1|255 255|65535....... 65535|1234567 54919|2147483647.. 65535|4294967295 65535|"
+  written to: state 0, throws at 0, flags 0x241, precision 6, width 0, fill 32
+  "   # right|left      |written$" read up to 0
+  sought before the start: state 2, throws at 0, flags 0x241, precision 6, width 0, fill 32
+  "   # right|left      |written$"
+  to 1 digits: "1e+006 0.1 3 1 1e+006 1e+001 1e-005 1e-005 0.0001 1e+021 5e-324 1e+011 1234565.0 0.1 2.5 1.0 999999.5 10.0 0.0 0.0 0.0 123456789012.5 "
+ms:   to 6 digits: "1.23457e+006 0.123457 2.5 1 1e+006 10 1.23456e-005 1e-005 0.0001 1e+021 4.94066e-324 1.23457e+011 1234565.000000 0.123457 2.500000 1.000001 999999.500000 9.999999 0.000012 0.000010 0.000100 123456789012.500000 "
+wine:   to 6 digits: "1.23457e+006 0.123456 2.5 1 1e+006 10 1.23456e-005 1e-005 0.0001 1e+021 4.94066e-324 1.23457e+011 1234565.000000 0.123456 2.500000 1.000001 999999.500000 9.999999 0.000012 0.000010 0.000100 123456789012.500000 "
+  to 11 digits: "1234565 0.1234565 2.5 1.0000005 999999.5 9.9999995 1.234565e-005 1e-005 0.0001 1e+021 4.9406564584e-324 1.2345678901e+011 1234565.00000000000 0.12345650000 2.50000000000 1.00000050000 999999.50000000000 9.99999950000 0.00001234565 0.00001000000 0.00010000000 123456789012.50000000000 "
+ms:   to 16 digits: "1234565 0.1234565 2.5 1.0000005 999999.5 9.9999995 1.234565e-005 1e-005 0.0001 1e+021 4.940656458412465e-324 123456789012.5 1234565.0000000000000000 0.1234565000000000 2.5000000000000000 1.0000005000000001 999999.5000000000000000 9.9999994999999995 0.0000123456500000 0.0000100000000000 0.0001000000000000 123456789012.5000000000000000 "
+wine:   to 16 digits: "1234565 0.1234565 2.5 1.0000005 999999.5 9.999999499999999 1.234565e-005 1e-005 0.0001 1e+021 4.940656458412465e-324 123456789012.5 1234565.0000000000000000 0.1234565000000000 2.5000000000000000 1.0000005000000001 999999.5000000000000000 9.9999994999999995 0.0000123456500000 0.0000100000000000 0.0001000000000000 123456789012.5000000000000000 "
+  "_____0100|64_______|________0|7|", width 0
+  tied: 12 13, written out 6 and 0 times, locked 4 and 3
+  the second: state 1, throws at 0, flags 0x201, precision 6, width 0, fill 32
+== streams, read
+  "12 34 56" 0: 12/0 34/0 56/1, read up to 8
+  "12 34 56" 1: 18/0 52/0 86/1, read up to 8
+  "12 34 56" 2: 12/0 34/0 56/1, read up to 8
+  "  7,8" 0: 7/0 8/2 9/2, read up to -1
+  "  7,8" 1: 7/0 8/2 9/2, read up to -1
+  "  7,8" 2: 7/0 8/2 9/2, read up to -1
+  "abc" 0: 7/2 8/2 9/2, read up to -1
+  "abc" 1: 2748/1 8/3 9/3, read up to -1
+  "abc" 2: 7/2 8/2 9/2, read up to -1
+  "65536 1" 0: 7/2 1/1 9/3, read up to -1
+  "65536 1" 1: 7/2 1/1 9/3, read up to -1
+  "65536 1" 2: 7/2 1/1 9/3, read up to -1
+  "4294967296 5" 0: 7/2 5/1 9/3, read up to -1
+  "4294967296 5" 1: 7/2 5/1 9/3, read up to -1
+  "4294967296 5" 2: 7/2 5/1 9/3, read up to -1
+  "18446744073709551616" 0: 7/3 8/3 9/3, read up to -1
+  "18446744073709551616" 1: 7/3 8/3 9/3, read up to -1
+  "18446744073709551616" 2: 7/3 8/3 9/3, read up to -1
+  "0x1f 0X2G" 0: 0/0 8/2 9/2, read up to -1
+  "0x1f 0X2G" 1: 31/0 2/0 9/2, read up to -1
+  "0x1f 0X2G" 2: 31/0 2/0 9/2, read up to -1
+  "-1 -5 -9" 0: 65535/0 4294967291/0 18446744073709551607/1, read up to 8
+  "-1 -5 -9" 1: 65535/0 4294967291/0 18446744073709551607/1, read up to 8
+  "-1 -5 -9" 2: 65535/0 4294967291/0 18446744073709551607/1, read up to 8
+  "" 0: 7/3 8/3 9/3, read up to -1
+  "" 1: 7/3 8/3 9/3, read up to -1
+  "" 2: 7/3 8/3 9/3, read up to -1
+  "+3 077 08" 0: 3/0 77/0 8/1, read up to 9
+  "+3 077 08" 1: 3/0 119/0 8/1, read up to 9
+  "+3 077 08" 2: 3/0 63/0 0/0, read up to 8
+  "99999999999999999999999 1" 0: 7/2 1/1 9/3, read up to -1
+  "99999999999999999999999 1" 1: 7/2 1/1 9/3, read up to -1
+  "99999999999999999999999 1" 2: 7/2 1/1 9/3, read up to -1
+  "1,234,567 8" 0: 1/0 8/2 9/2, read up to -1
+  "1,234,567 8" 1: 1/0 8/2 9/2, read up to -1
+  "1,234,567 8" 2: 1/0 8/2 9/2, read up to -1
+  "12abc" 0: 12/0 8/2 9/2, read up to -1
+  "12abc" 1: 7/3 8/3 9/3, read up to -1
+  "12abc" 2: 12/0 8/2 9/2, read up to -1
+  in hexadecimal ff 10
+  read "0123", 4
+  read "6789", 4
+  read past the end: state 3, throws at 0, flags 0x201, precision 6, width 0, fill 32
+  at 7
+  sought past the end: state 2, throws at 0, flags 0x201, precision 6, width 0, fill 32
+  at -1, nowhere is -1
+  0, 0: 0/0 0/0
+  0, 1: 7/3 8/3
+  0, 2: 7/3 8/3
+  1, 0: 0/0 0/0
+  1, 1: 7/2 8/2
+  1, 2: 7/2 8/2
+  2, 0: 7/3 8/3
+  2, 1: 7/3 8/3
+  2, 2: 7/3 8/3
+  3, 0: 7/2 8/2
+  3, 1: 7/2 8/2
+  3, 2: 7/2 8/2
+  4, 0: 7/2 8/2
+  4, 1: 7/2 8/2
+  4, 2: 7/2 8/2
+  5, 0: 0/0 0/0
+  5, 1: 0/0 0/0
+  5, 2: 0/0 0/0
+  6, 0: 1/1 4294901761/1
+  6, 1: 7/3 4294552267/1
+  6, 2: 1/1 4294901761/1
+  7, 0: 7/3 4294901760/1
+  7, 1: 7/3 4294552266/1
+  7, 2: 7/3 4294901760/1
+  8, 0: 7/3 1/1
+  8, 1: 7/3 8/3
+  8, 2: 7/3 1/1
+  9, 0: 7/3 8/3
+  9, 1: 7/3 8/3
+  9, 2: 7/3 8/3
+  10, 0: 7/2 777777/0
+  10, 1: 7/2 7829367/0
+  10, 2: 7/2 262143/0
+  11, 0: 12/0 12/0
+  11, 1: 18/0 18/0
+  11, 2: 10/0 10/0
+  12, 0: 9/1 9/1
+  12, 1: 9/1 9/1
+  12, 2: 9/1 9/1
+  13, 0: 5/0 5/0
+  13, 1: 5/0 5/0
+  13, 2: 5/0 5/0
+  14, 0: 1/0 1/0
+  14, 1: 485/1 485/1
+  14, 2: 1/0 1/0
+  without skipping 2
+== streams that throw
+  a state it doesn't throw at
+ms:   setstate: "ios_base::badbit set" .?AVfailure@ios_base@std@@
+wine:   setstate: "badbit is set" .?AVfailure@ios_base@std@@
+  after it: state 6, throws at 4, flags 0x201, precision 6, width 0, fill 32
+ms:   a number that is none: "ios_base::failbit set" .?AVfailure@ios_base@std@@, 1
+ms:   read: "ios_base::eofbit set"
+wine:   a number that is none: "failbit is set" .?AVfailure@ios_base@std@@, 1
+wine:   read: "eofbit is set"
+  0: nothing
+  1: nothing
+  2: .?AVfailure@ios_base@std@@, state 4
+  3: .?AVfailure@ios_base@std@@, state 3
+ms:   raised in it, 0: 9, state 0, width 2, locked 1, unlocked 0, 7
+ms:   raised in it, 1: 9, state 0, width 2, locked 1, unlocked 0, 7
+wine:   raised in it, 0: 9, state 0, width 0, locked 1, unlocked 0, 7
+wine:   raised in it, 1: 9, state 0, width 0, locked 1, unlocked 0, 7
+  raised in it, 2: 9, state 0, width 2, locked 1, unlocked 0, 7
+  raised in it, 3: 9, state 0, width 2, locked 2, unlocked 1, 7
+  raised in it, 4: 9, state 0, width 2, locked 1, unlocked 0, 7
+  raised in it, 5: 9, state 0, width 2, locked 0, unlocked 0, 7
+ms:   raised in it, 6: 9, state 0, width 2, locked 1, unlocked 0, 7
+wine:   raised in it, 6: 9, state 0, width 0, locked 1, unlocked 0, 7
+  raised in it, 7: 9, state 0, width 2, locked 1, unlocked 0, 7
+== C++, the rest
+  locks taken twice, a container's proxy 0
+  the new handler
+  the new handler
+  new: "bad allocation" .?AVbad_alloc@std@@ after 2
+  a handler left 0
+  "Unknown exception" "one" "one" "a text of ours" "a text of ours", copied 1 0
+== C++ exceptions, more
+kind 0
+  const Top * 4
+  const void *const & 0
+  none of the values
+  neither
+kind 1
+  Top * 0
+  Left *& 0
+  none of the values
+  neither
+kind 2
+  Top * 4
+  Left *& 1
+  none of the values
+  neither
+kind 3
+  int * 5
+  int *const & 5
+  volatile int * 5
+  neither
+kind 4
+  const void * 1
+  const void *const & 1
+  none of the values
+  neither
+kind 5
+  none of the pointers
+  RightOf & 13
+  LeftOf 1 11
+  neither
+kind 6
+  void * 0
+  const void *const & 0
+  none of the values
+  neither
+kind 7
+  none of the pointers
+  none of the references, uncaught 0
+  Hidden 1
+  neither
+kind 8
+  none of the pointers
+  exception & "a far one" .?AUFar@@
+  Error 21 "an error of ours"
+  Far, not named
+kind 9
+  Pad * 7
+  const void *const & 0
+  none of the values
+  neither
+kind 10
+  none of the pointers
+  Counted & 30, 1 alive
+  Counted 1030, 2 alive
+  Virtual 1030 60, 2 alive
+kind 11
+  none of the pointers
+  Counted & 31, 1 alive
+  Pad 6
+  Below 1031 62 6, 2 alive
+kind 12
+  none of the pointers
+  none of the references, uncaught 0
+  Colour 3
+  neither
+kind 13
+  none of the pointers
+  none of the references, uncaught 0
+  char 99
+  neither
+kind 14
+  none of the pointers
+  unsigned long long 5
+  unsigned long long 5
+  neither
+kind 15
+  none of the pointers
+  float 15
+  float 15
+  neither
+kind 16
+  none of the pointers
+  none of the references, uncaught 0
+  a function 1
+  neither
+kind 17
+  void * 1
+  const void *const & 1
+  none of the values
+  neither
+kind 18
+  none of the pointers
+  none of the references, uncaught 0
+  volatile int * 5
+  neither
+kind 19
+  none of the pointers
+  none of the references, uncaught 0
+  bool 1
+  neither
+kind 20
+  none of the pointers
+  exception & "Unknown exception" .?AVexception@std@@
+  exception "Unknown exception"
+  neither
+ms:   by reference alone 77
+wine:   by value 77
+  thrown by another DLL 78
+states 1040455 40455
+catches in catches
+  the first is 50
+  the second is -60
+  the third is 70
+  the second again -60
+  the first again 51, 1 alive
+  the same object 1
+  asked at the end of 1: uncaught 1
+  still the same object 1
+  and once more 51, 1 alive
+  after it 0 alive
+up 30 frames, a new one every 0: 530, 1 alive
+up 30 frames, a new one every 1: 530, 1 alive
+up 30 frames, a new one every 2: 530, 1 alive
+up 30 frames, a new one every 3: 530, 1 alive
+a handler left in way 0: 1104, 0 alive
+a handler left in way 1: 1100, 0 alive
+a handler left in way 2: 2090, 0 alive
+a handler left in way 3: 2150, 0 alive
+a handler left in way 4: 103, 0 alive
+a handler left in way 5: 2210, 0 alive
+  part 1 made
+  part 2 made
+  part 2 gone
+  part 1 gone
+  a part threw 83, 0 alive
+  part 1 made
+  part 2 made
+  part 4 made
+  the whole gone
+  part 4 gone
+  part 2 gone
+  part 1 gone
+  the end of the block
+  beside it unwound, uncaught 1
+  thrown by a destructor 90, 1 alive
+  by one in a handler 91, 1 alive
+  by none while unwinding 6, 0 alive
+  a destructor's own: before 0, in a handler 0, after 0
+  a destructor's own: before 1, in a handler 1, after 1
+  the one that passed 5, 1 alive
+  a destructor's own: before 0, in a handler 0, after 0
+  0 alive
+  over a __finally unwound, uncaught 1
+through a __finally 146, 0 alive
+  over a __finally unwound, uncaught 1
+through a __finally 145, 0 alive
+  over a __finally unwound, uncaught 1
+through a __finally 145, 0 alive
+  over a __finally unwound, uncaught 0
+through a __finally 123, 0 alive
+a filter and a __finally with C++ in them 12, 0 alive
+  asked about 0xe0005001
+  the __finally raises
+  asked about 0xe0005002
+another exception in a __finally 2
+another in an __except block 1230
+a __except takes the object, 0 0 0 alive
+ms: and one thrown again, 0 alive, 0 after it
+wine: and one thrown again, -1 alive, 0 after it
+  filter 1: 0xe0001001 with 2, 0x55
+  finally, abnormal 1
+  the inner handler: 0xe0001001
+  filter 1: 0xe0001002 with 2, 0x55
+  filter 2: 0xe0001002 with 2, 0x55
+  finally, abnormal 1
+  the outer handler
+ms: structured ones in a handler 1680, 0 alive
+ms:   0xe0001234 at a catch (...): 1 2, 1 alive
+ms:   0x80000003 at a catch (...): 2 2, 2 alive
+ms:   0x80000004 at a catch (...): 1 2, 3 alive
+ms:   0xc0000005 at a catch (...): 1 2, 4 alive
+ms:   0xc0000094 at a catch (...): 1 2, 5 alive
+ms:   0xe06d7363 at a catch (...): 1 2, 5 alive
+ms:   0x80000026 at a catch (...): 1 2, 5 alive
+wine: structured ones in a handler 1680, -1 alive
+wine:   0xe0001234 at a catch (...): 1 2, 0 alive
+wine:   0x80000003 at a catch (...): 1 2, 1 alive
+wine:   0x80000004 at a catch (...): 1 2, 2 alive
+wine:   0xc0000005 at a catch (...): 1 2, 3 alive
+wine:   0xc0000094 at a catch (...): 1 2, 4 alive
+wine:   0xe06d7363 at a catch (...): 1 1, 4 alive
+wine:   0x80000026 at a catch (...): 1 1, 4 alive
+a jump 20, 0 alive, uncaught 0
+a jump 41, 0 alive, uncaught 0
+  a __finally jumped over, abnormal 1
+a jump 9, 0 alive, uncaught 0
+a jump that tells the frame 30756
+texts "Unknown exception" "Unknown exception" "Unknown exception" "" ""
+== casts, more
+ms:   R0: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R1 by R0: -1 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R1: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R0: 0 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R1 by R0: 0 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R1: 0 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+  R3 by R1's R0: 0 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R3 by R2's R0: 12 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   R3 by R2: -1 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R3 by R2's R0: 0 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   R3 by R2: 0 0 12 0, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+  V3 by R0: 28 -1 -1 -1, 0 12 0 -1, -1 -1 -1, -1 -1 -1
+  V3 by V2: 28 -1 -1 -1, 0 12 0 -1, -1 -1 -1, -1 -1 -1
+  V3: 28 -1 -1 -1, 0 12 0 -1, -1 -1 -1, -1 -1 -1
+  V4 by the shared R0: 44 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+ms:   V4 by R1's R0: 28 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+ms:   V4 by V1: -1 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+ms:   P1 by its hidden R1: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P1 by the R0 in it: -1 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P1: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P2 by V1: -1 -1 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+ms:   P2 by P1: -1 -1 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+ms:   P2 by the hidden R1: -1 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P2 by the R0 in P1: 0 0 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P2 by the shared R0: 32 -1 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+ms:   P3 by the R0 in P1: 12 12 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P3 by the R1 in P1: -1 12 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P3 by the hidden V2: -1 -1 -1 -1, -1 0 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   P3 by P1: -1 -1 -1 -1, -1 -1 -1 -1, 12 -1 0, -1 -1 -1
+ms:   P3 by the R0 of V2: 32 -1 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+ms:   Q1 by R3: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+ms:   Q1 by V2: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+ms:   Q1 by the shared R0: 60 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+ms:   Q2 by Alone: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, 60 -1 -1
+ms:   Q2 by Q1: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 0
+ms:   Q2 by R2: -1 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 0
+ms:   Alone: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+wine:   V4 by R1's R0: 44 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+wine:   V4 by V1: 44 28 -1 -1, 0 12 0 0, -1 -1 -1, -1 -1 -1
+wine:   P1 by its hidden R1: 0 0 -1 -1, -1 -1 -1 -1, 0 -1 -1, -1 -1 -1
+wine:   P1 by the R0 in it: 0 0 -1 -1, -1 -1 -1 -1, 0 -1 -1, -1 -1 -1
+wine:   P1: 0 0 -1 -1, -1 -1 -1 -1, 0 -1 -1, -1 -1 -1
+wine:   P2 by V1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by P1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by the hidden R1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by the R0 in P1: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P2 by the shared R0: 0 0 -1 -1, 16 -1 -1 -1, 0 0 -1, -1 -1 -1
+wine:   P3 by the R0 in P1: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by the R1 in P1: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by the hidden V2: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by P1: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   P3 by the R0 of V2: 32 12 -1 -1, -1 0 -1 -1, 12 -1 0, -1 -1 -1
+wine:   Q1 by R3: 0 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+wine:   Q1 by V2: 0 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+wine:   Q1 by the shared R0: 0 0 12 0, 28 40 28 -1, -1 -1 -1, -1 0 -1
+wine:   Q2 by Alone: 0 0 12 0, 28 40 28 -1, -1 -1 -1, 60 0 0
+wine:   Q2 by Q1: 0 0 12 0, 28 40 28 -1, -1 -1 -1, 60 0 0
+wine:   Q2 by R2: 0 0 12 0, 28 40 28 -1, -1 -1 -1, 60 0 0
+wine:   Alone: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, 0 -1 -1
+  nothing: -1 -1 -1 -1, -1 -1 -1 -1, -1 -1 -1, -1 -1 -1
+ms:   N1 by R1: 0 0 -1 -1, 0 -1 -1 -1
+ms:   N1 by Alone: -1 -1 -1 12, -1 -1 -1 -1
+ms:   N1: 0 0 -1 -1, 0 -1 -1 -1
+ms:   N2 by R2: -1 0 24 -1, 0 0 -1 -1
+ms:   N2 by R1: -1 0 24 -1, 0 0 -1 -1
+ms:   N2 by Alone: -1 -1 -1 12, -1 -1 -1 -1
+ms:   N2 by R2's R0: 24 0 24 -1, 0 0 -1 -1
+ms:   N3 by Pad: -1 -1 -1 -1, -1 -1 0 40
+ms:   N3 by N2: -1 -1 -1 -1, -1 0 -1 -1
+ms:   N3 by R2: -1 -1 24 -1, -1 0 -1 -1
+ms:   N3 by Alone: -1 -1 -1 12, -1 -1 -1 -1
+ms:   N3 by R1's R0: 0 0 -1 -1, 0 0 -1 -1
+ms:   N3: -1 -1 -1 -1, -1 -1 0 40
+ms:   T3 by the shared R0 -1 0 0, T4 by the R0 behind T1 0 -1
+wine:   N1 by R1: 0 0 -1 12, 0 -1 -1 -1
+wine:   N1 by Alone: 0 0 -1 12, 0 -1 -1 -1
+wine:   N1: 0 0 -1 12, 0 -1 -1 -1
+wine:   N2 by R2: 0 0 24 12, 0 0 -1 -1
+wine:   N2 by R1: 0 0 24 12, 0 0 -1 -1
+wine:   N2 by Alone: 0 0 24 12, 0 0 -1 -1
+wine:   N2 by R2's R0: 0 0 24 12, 0 0 -1 -1
+wine:   N3 by Pad: 0 0 24 12, 0 0 0 40
+wine:   N3 by N2: 0 0 24 12, 0 0 0 40
+wine:   N3 by R2: 0 0 24 12, 0 0 0 40
+wine:   N3 by Alone: 0 0 24 12, 0 0 0 40
+wine:   N3 by R1's R0: 0 0 24 12, 0 0 0 40
+wine:   N3: 0 0 24 12, 0 0 0 40
+wine:   T3 by the shared R0 0 0 0, T4 by the R0 behind T1 0 0
+  with the table in the shared base 1 1 1 0
+  a type of another DLL's 1 1
+  by reference 1
+== casts that are refused
+ms:   left out
+wine:   "Bad dynamic_cast!" .?AVbad_cast@std@@
+wine:   0
+wine:   "Bad dynamic_cast!" .?AVbad_cast@std@@
+wine:   0
+== streams whose buffer throws
+  throws at 0, room 0
+ms, native:   0: no exception, state 4
+wine alone:   0: Counted 49, state 0, 1 alive
+  1: no exception, state 0
+ms, native:   2: no exception, state 6
+wine alone:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 7, room 0
+ms:   0: Counted 49, state 4, 1 alive
+wine:   0: Counted 49, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: Error 66, state 4
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 0, room 2
+ms, native:   0: no exception, state 4
+wine alone:   0: Counted 51, state 0, 1 alive
+  1: no exception, state 0
+ms, native:   2: no exception, state 6
+wine alone:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 7, room 2
+ms:   0: Counted 51, state 4, 1 alive
+wine:   0: Counted 51, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: Error 66, state 4
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 0, room 4
+ms, native:   0: no exception, state 4
+wine alone:   0: Counted 53, state 0, 1 alive
+  1: no exception, state 0
+ms, native:   2: no exception, state 6
+wine alone:   2: Error 66, state 0
+  3: int 67, state 0
+  throws at 7, room 4
+ms:   0: Counted 53, state 4, 1 alive
+wine:   0: Counted 53, state 0, 1 alive
+  1: no exception, state 0
+ms:   2: Error 66, state 4
+wine:   2: Error 66, state 0
+  3: int 67, state 0
+== threads
+eight threads of C++ at once: 0 of 480 answers wrong
+== the end
+a function of the exit list
+_cexit came back
+== other locales, own
+setlocale(LC_ALL, "(no name)") "C"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "C") "C"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "English_United States.1252") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "French") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "nonsense") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, ".1252") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, ".ACP") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(LC_ALL, "LC_ALL=C") "none"
+  localeconv "." "" "" "" 127, 1 bytes at most
+  isalpha(0xe9) 0, toupper(0xe9) e9, "abc" before "ABD" 0
+setlocale(1, "English") "none", all "C"
+setlocale(2, "English") "none", all "C"
+setlocale(3, "English") "none", all "C"
+setlocale(4, "English") "none", all "C"
+setlocale(5, "English") "none", all "C"
+== casts that are refused, own
+  "Bad dynamic_cast!" .?AVbad_cast@std@@
+  0
+  "Bad dynamic_cast!" .?AVbad_cast@std@@
+  0

@@ -10,7 +10,8 @@
 //                   only this: the default input played straight to the default output for SECONDS, through the
 //                   layer as the game's guitar and sink open them, for linux/lp_audio_test.py's measure of the delay
 //   --made-up       a made-up sound system (made_up_backend.c), and after the shared test lp_audio_test_more;
-//                   --made-up hand: its inputs handed over on the output's thread
+//                   --made-up hand: its inputs handed over on the output's thread. With "last" at the end, only this:
+//                   mixing at the last moment (RS_AUDIO_ONE_CALLBACK=1, lp_audio_last_moment)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,7 @@
 #include "wa_engine.h"
 
 void lp_audio_made_up(int hand);
+void lp_audio_last_moment(void);
 
 static sem_t g_more;
 static void more(void *arg) { (void)arg, sem_post(&g_more); }
@@ -96,6 +98,9 @@ void lp_audio_test_setup(int argc, char **argv) {
   unsetenv("RS_AUDIO_INPUT_FILE");
   int system = argc > 1 && !strcmp(argv[1], "--system");
   int made_up = argc > 1 && !strcmp(argv[1], "--made-up"), hand = made_up && argc > 2 && !strcmp(argv[2], "hand");
+  int last = made_up && !strcmp(argv[argc - 1], "last");
+  if (last) setenv("RS_AUDIO_ONE_CALLBACK", "1", 1);  // (else as in a player's start without it)
+  else if (!system) unsetenv("RS_AUDIO_ONE_CALLBACK");
   if (!system) setenv("RS_AUDIO", "silent", 1);
   char user[256], game[256];
   snprintf(user, sizeof user, "%s/user", root);
@@ -104,6 +109,10 @@ void lp_audio_test_setup(int argc, char **argv) {
   if (made_up) {  // (as lp_audio_init would have chosen it)
     lp_audio_made_up(hand);
     lp_audio_use();
+  }
+  if (last) {
+    lp_audio_last_moment();
+    exit(0);
   }
   if (system && argc > 3 && !strcmp(argv[2], "loop")) loop(atof(argv[3]));
   printf("sound: %s; folders in %s\n",

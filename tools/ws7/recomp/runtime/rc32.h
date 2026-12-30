@@ -28,8 +28,9 @@ void rc32_mem_guard(uint32_t g, uint32_t size);  // no access: a page-aligned ra
 // never freed; it steps over the ranges of mapped images). 0 when the arena is full. The block
 // reads as zero: it is pages nothing has written, not cleared here.
 uint32_t rc32_alloc(uint32_t size);
-// Replace [g, g + size), whole pages of a block, with fresh pages: they read as zero and the old
-// ones leave memory. 0 on success.
+uint32_t rc32_alloc_stack(uint32_t size);  // the same for a thread's stack, of which most stays untouched
+// Replace [g, g + size), whole pages of a thread's stack, with fresh pages: they read as zero and the
+// old ones leave memory. 0 on success.
 int rc32_mem_fresh(uint32_t g, uint32_t size);
 extern uint64_t rc_img_lo, rc_img_hi;  // the game's image, host addresses: what a mod reads as on the Mac (rc_rt.h)
 uint32_t rc32_arena_used(void);  // bytes of the arena handed out so far (it never shrinks)
@@ -138,14 +139,24 @@ rc_fn rc32_lookup(uint32_t g);
 // translated function, an import's cell (return address popped, then its thunk), a host
 // function a hook claims (rc32_hostfn_hook_add), else rc_fail.
 void rc32_icall(rc_ctx *c, uint32_t g);
+// What the translation leaves out (build/gen_image_pe.py), from the game's table.c: 1 when g is a function on the target's
+// list of dead code (--skip's `drop`: tools/targets/<id>/drops.map), 2 for any other address when code nothing refers to
+// is left out as well (--no-gaps), else 0.
+int rc32_left_out(uint32_t g);
+// There is no translated function at g, which was called or jumped to (the caller's return address is at guest esp):
+// a function the translation leaves out is named in the log, and the run ended with rc32_end_run(1) where the program
+// has set it (its exit); anything else fails with what (rc_fail).
+_Noreturn void rc32_no_function(rc_ctx *c, const char *what, uint32_t g);
+extern void (*rc32_end_run)(int code);
 // rc32_lookup's cache (rc32_image.c), and an indirect call through it at the call site: a branch of its own for each
-// site for the predictor, where rc32_icall has one for all of them. Whatever isn't a hit goes to rc32_icall.
+// site for the predictor, where rc32_icall has one for all of them. Whatever isn't a hit goes to rc32_icall. (An empty
+// entry is no hit: it has address 0, whose own entry never is empty.)
 #define RC32_LOOKUP_BITS 16
 #define RC32_LOOKUP_NONE 0x7fffffffu
 extern uint64_t rc32_lookup_cache[1u << RC32_LOOKUP_BITS];
 #define RC32_ICALL(c, g) do { uint32_t g_ = (g); \
     uint64_t e_ = __atomic_load_n(&rc32_lookup_cache[(g_ * 2654435761u) >> (32 - RC32_LOOKUP_BITS)], __ATOMIC_RELAXED); \
-    if (__builtin_expect((uint32_t)(e_ >> 32) == g_ && e_ && (uint32_t)e_ != RC32_LOOKUP_NONE, 1)) \
+    if (__builtin_expect((uint32_t)(e_ >> 32) == g_ && (uint32_t)e_ != RC32_LOOKUP_NONE, 1)) \
       ((rc_fn)(uintptr_t)((const char *)(uintptr_t)rc32_lookup + (int32_t)(uint32_t)e_))(c); \
     else rc32_icall(c, g_); } while (0)
 // When set, rc32_icall reports every target to it first (diagnostics: LP_PROF_IMPORTS).

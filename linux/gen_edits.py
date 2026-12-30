@@ -22,13 +22,14 @@ TARGET = "mac-x64"
 
 
 def longer_rows(text):
-    """{address: (range, new, covered, fixes, a jump can be written)} of patch-edits.tsv."""
+    """{(address, bytes of the new instructions): (range, covered, fixes, a jump can be written)} of patch-edits.tsv: the
+    same edit for other numbers (GROUP_128, GROUP_64) may be at the address, with the same length or another."""
     out = {}
     for line in text.splitlines():
         p = line.split("\t")
         if line.startswith("#") or len(p) < 6:
             continue
-        out[int(p[0], 16)] = (int(p[1]), int(p[2]), int(p[3]), int(p[4]), p[5] == "yes")
+        out[int(p[0], 16), int(p[2])] = (int(p[1]), int(p[3]), int(p[4]), p[5] == "yes")
     return out
 
 
@@ -48,20 +49,21 @@ def table(edits, rows):
             data = b"".join(bytes([off, len(b)]) + b for off, b in patches)
         covered, fixes, can = n, 0, True
         if whole and len(data) > n:
-            if addr not in rows:
+            key = (addr, len(data))
+            if key not in rows:
                 raise ValueError("%s: its new instructions are longer than its range and linux/patch-edits.tsv has no row "
                                  "for it: run linux/check_patch_sites.py --write" % where)
-            r = rows[addr]
-            if (r[0], r[1]) != (n, len(data)):
+            r = rows[key]
+            if r[0] != n:
                 raise ValueError("%s: linux/patch-edits.tsv was made for another edit there: run linux/check_patch_sites.py "
                                  "--write" % where)
-            covered, fixes, can = r[2], r[3], r[4]
-            seen.add(addr)
+            covered, fixes, can = r[1:]
+            seen.add(key)
         out.append("BYTES(%d, %s)" % (k, ", ".join("0x%02x" % b for b in data)))
         out.append('EDIT("%s", 0x%xull, %d, 0x%su, %d, %d, %d, %d, %d)' % (group, addr, n, check, whole, covered, fixes, can, k))
     if set(rows) - seen:
         raise ValueError("linux/patch-edits.tsv has rows for edits edits.map does not have (0x%x): run "
-                         "linux/check_patch_sites.py --write" % min(set(rows) - seen))
+                         "linux/check_patch_sites.py --write" % min(set(rows) - seen)[0])
     return "\n".join(out) + "\n"
 
 

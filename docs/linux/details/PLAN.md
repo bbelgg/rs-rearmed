@@ -70,10 +70,18 @@ What the edition does today. What has not been tested or done is under [Open iss
     is installed).
   - Adv Display Settings lists eleven of the picture switches: the Mac's thirteen without RENDERER and COLOR
     (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
-- **Videos** (new in 1.23.0), since 2026-12-10. The game's own Bink library, RAD's `libBink2Macx64.dylib`, plays
-  them. It is loaded beside the image as the image is, as Learn & Play's own `bink2w32.dll` is there. The setup copies
-  it beside the image. A start copies it when an older setup left none. The AppImage carries no FFmpeg, and a release
-  no FFmpeg source ([DESIGN.md](../DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
+- **Videos**. Both games' are native (not released): the Mac edition's Bink library, over FFmpeg, on x86-64 and arm64,
+  in the place of each game's own ([DESIGN.md](../DESIGN.md#video-bink)). Every frame of the 394 videos of each game is
+  its own library's, bit for bit. The AppImage carries the library (`libRSBink.so`), and a release FFmpeg's source
+  beside it. In 1.24.0 the Mac game plays them with its own Bink library, RAD's, loaded beside the image; with
+  `RS_NATIVE_BINK=0` it still does.
+- **Vorbis and Kiss FFT**. Both games decode their sounds with one decoder (not released), on x86-64 and arm64, made
+  from the source the games' own was made from ([DESIGN.md](../DESIGN.md#libraries)). Every sample compared is each
+  game's own ([TESTING.md](../TESTING.md#vorbis)). The sound engine's Kiss FFT is one for both too. Neither has been
+  heard yet on an arm64 PC.
+- **Learn & Play without Microsoft's libraries** (not released): its C runtime, its D3DX and its videos are native. So a
+  setup downloads and translates nothing but the game ([design](../../windows/DESIGN.md#libraries)), and the AppImage
+  has no other project's C runtime either.
 - **Fixes and mods** (new in 1.23.0).
   - The built-in fixes run whole: hook points, mid points, edit groups.
   - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,
@@ -121,7 +129,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   an SDL 3 window, and an audio layer on this edition's sound ([DESIGN.md](../DESIGN.md#screen-and-window)).
   - **The setup** (`setup --learn-play`, or **Game: Learn & Play** in the installer's window) has Steam download the
     Windows game, or takes a folder. It unpacks the exe with the seed the AppImage carries (`RS_LP_SEED` at its
-    build) and downloads Microsoft's DLLs. Then it translates, compiles and links the game
+    build). Then it translates, compiles and links the game
     (`linux/install/lp_build_linux.py`) with the PC's clang or gcc. Where the AppImage has a sysroot (`LP_SYSROOT=1`),
     it can download a pinned clang 23.
   - It installs into `learn-play/` with a menu entry of its own. A newer AppImage relinks it at its first start
@@ -134,13 +142,35 @@ What the edition does today. What has not been tested or done is under [Open iss
     the program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
   - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows
     ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
+  - **Its SSE** on x86-64 is the processor's own (not released), which takes a quarter to a third off its use of the
+    processor in a song ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). An update that changes the runtime's
+    headers alone compiles only the files it reaches ([DESIGN](../DESIGN.md#installer-and-build)).
+  - **Its own thread** takes about a tenth less since (not released): the recompiler writes other C for it
+    ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). Not measured on arm64, where the recompiler's suites pass.
+  - **Its busiest functions** are native, on x86-64 and arm64 (not released): the walks through the scene, four long
+    loops, the note detection's spectra, two of the sound engine's effects, and at the start the JSON objects and the
+    look-ups in archives ([Learn & Play design](../../windows/DESIGN.md#libraries)). On x86-64 they take 10 points of a
+    core off ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). On arm64 they pass the same tests under qemu-user.
+    Nobody has timed them or played with them there.
+  - **The engine's drawing** is native too, on x86-64 and arm64 (not released; [Learn & Play
+    design](../../windows/DESIGN.md#native-drawing)).
+  - **All of it together** takes less than half of 1.24.0's processor time in a song on x86-64, less than the Mac game
+    ([PERFORMANCE](PERFORMANCE.md#measured-runs)). arm64 passes the tests under qemu-user; nobody has played or timed it
+    there.
+- **Both games' memory is on huge pages** where the system has them (not released, [DESIGN](../DESIGN.md#huge-pages)). It
+  takes 3 points of a core off the Mac game, for about 100 MB. Not measured on arm64.
 - **arm64, Learn & Play**, a beta (new in 1.24.0): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on
   the player's PC as on x86-64.
   - Tested on a Raspberry Pi 5, with Steam as the snap (its x86-64 client run by FEX), and on an M1 MacBook Air with
     Fedora Asahi Remix.
   - On the Pi 5 (V3D 7.1, Mesa 24.2.8) a song plays at about 19 frames a second at 1920x1080, with the dynamic
     buffers' uploads unsynchronized ([DESIGN.md](../../windows/DESIGN.md#direct3d-9)). The GPU is the limit
-    ([step 6](#6-learn--play)).
+    ([step 6](#6-learn--play)). A frame of a song takes its graphics a quarter less time since (not released): the
+    game's own texture filtering by default, and no picture loaded or stored that nobody reads
+    ([Performance](PERFORMANCE.md#a-raspberry-pi-5)).
+  - Owed there: a setup with [the shorter build](../DESIGN.md#installer-and-build) (not released), timed, and a song
+    played after it. The Mac game's build on arm64 has the faster translator from the same work, and could take the
+    rest: gcc's `-O1` for what takes no time in it, with a list of its own.
 - **arm64, the Mac game**, a beta (new in 1.24.0): translated, compiled and linked for arm64 Linux on the x86-64 PC, and
   run there under qemu-user. Its imports are bound as on x86-64, and its 3,487 initializers run, translated
   ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run)).
@@ -218,8 +248,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   and through Xwayland there (not released). On an X server without a Wayland desktop it doesn't: SDL 3.4.20 is told
   nothing of a change of the rate alone, and goes on giving the old one (seen on Xvfb with `xrandr`; not tried on a real
   Xorg). From 60 to 144 Hz the game is then mostly held at about 60 frames a second by its own wait, as it was on
-  Wayland. Starting the game again puts it right. A fix would ask the X server for that change itself (RandR's
-  `RRCrtcChangeNotify`).
+  Wayland. From 144 to 60 Hz, with Mesa up to 25, one more finished picture waits, and the notes come 17 ms later
+  (worked out, not measured). Starting the game again puts it right. A fix would ask the X server for that change itself
+  (RandR's `RRCrtcChangeNotify`), or work out the rate from the driver's count of refreshes (`frame_wait.c`,
+  `shown_but`).
 - **The game's own songs not listed for one player** (issue 18). The songs of the player's DLC were listed, and the
   game's own were not. The machines here list both (the song list against the Mac's, [the Log](../LOG.md#log),
   2026-12-08). The player's answer is still to come.
@@ -238,6 +270,12 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Not tested or not done yet**
 
+- **The notes against the music, and the wait for the display** (not released): measured in both games
+  ([PERFORMANCE.md](PERFORMANCE.md#the-picture-and-the-music)).
+  - Left, on a PC: a player's eyes and ears at a real screen and real speakers; NVIDIA's driver, which doesn't say which
+    of a window's pictures are on the screen, so its own queue stays there; an AMD card.
+  - Left, of the sound: PulseAudio and JACK, where the difference to the Mac game is worked out and was not measured with
+    the sound; the guitar's delay in exclusive mode.
 - **Learn & Play** (new in 1.24.0): played with ALSA's exclusive mode and a USB interface, and with MangoHud. Not yet
   checked one by one:
   - the three window modes and their Resets;
@@ -249,6 +287,10 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **arm64**: Learn & Play is a beta (new in 1.24.0) on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix,
   not tried on other arm64 PCs. Steam under muvm on Fedora Asahi Remix is not checked ([step 6](#6-learn--play)). The
   Mac game is a beta there too, set up and run on the M1 alone ([the steps](#arm64-the-steps)).
+- **Learn & Play's native D3DX, videos and C runtime on arm64** (new, not released).
+  They are on there as on x86-64, and no game has been run with them: a song, a Guitarcade game, a lesson's video and the
+  credits. With `LP_NATIVE_CRT=check` the log must say `0 differ`. The order in which threads see each other's memory is
+  what an emulator doesn't test.
 - **A JACK server of its own** (jackd). PipeWire's JACK library ran the game with sound and inputs. A jackd server has
   not been run, and JACK's latency has not been measured.
 - **A cable plugged in and pulled out by hand** while the game runs. On the Linux Mint PC the cable put back never came
@@ -322,6 +364,22 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
+- **The Mac game's JSON read natively** (not released): members, tunings, song records, lessons' songs, the profile's
+  text and the keys ([DESIGN.md](../DESIGN.md#libraries)). Measured on x86-64
+  ([PERFORMANCE.md](PERFORMANCE.md#the-menus-pauses)).
+  - **On arm64** its functions gave the game's answers in `json_test`, on the translation, under emulation, but for the
+    two look-ups by a text, which are newer. Not run in the game there, and not measured.
+  - **Owed**: a player's session with `RS_NATIVE_JSON=check`, with Seven-String Guitar on.
+  - **The Mac, iPhone and iPad** don't have it ([the Mac's plan](../../mac/details/PLAN.md#next-work)).
+- **The Mac game's busiest functions natively** (not released): 112 of them, on x86-64 and arm64
+  ([DESIGN.md](../DESIGN.md#libraries)). Each function that is native in Learn & Play and has a counterpart in the Mac
+  game is among them, whether it gains time or not: the two games are to be as alike as they can be. They passed their
+  tests on x86-64 against the game's own code, and a song played with every switch at `check` had no difference. For
+  arm64 they passed them under qemu-user.
+  - **Owed on arm64**: the whole translation with all of them, and a song on an arm64 PC with each switch at `check`,
+    then at `0` against none for the time a frame, the sound engine and the note detection take.
+  - **Not shown**: the order of memory between threads. It was read, and an emulator can't show it.
+  - **The Mac, iPhone and iPad** don't have them ([the Mac's plan](../../mac/details/PLAN.md#next-work)).
 - **Third-party mods in the installer** (not released): the page is there, as on the Mac
   ([design](../DESIGN.md#installer-and-build)). Both mods' published releases were installed with it on arm64 Ubuntu
   22.04 in a container, with FUSE and without. Still to do: the same on an x86-64 PC, a game run with mods installed
@@ -363,9 +421,15 @@ To do before a release, and after it, with no promise of when:
     branch with the signing job off and nothing published (2026-12-10).
   - 1.23.0 is the first release made with them. Its AppImage, downloaded from the release's page, is still to be
     played.
+- **A large library ready sooner** (not released). What is done is in
+  [PERFORMANCE.md](PERFORMANCE.md#start-up-and-first-play). Owed: a run on an arm64 PC, and the time a frame may take for
+  the mounting (16 ms) measured again on a Steam Deck.
 - **One case-insensitive file lookup.** The iPhone and iPad app's (`ci_path` in `tools/ws7/recomp/runtime/rc_file.c`,
   on iOS alone) and this edition's (`dw_path` in `linux/darwin/dw_file.c`) do the same job in two ways. Both turn the
   game's spelling of a path into the disk's.
+  - The look-up in one folder, with the folder's names kept (`rc_folder.c`, not released), is one source for both games
+    here. The iPhone and iPad app and the Mac's Learn & Play (`ci_find` in `win32_kfile.c`) read the folder each time,
+    as before. They could take it too. That needs a build and a run on each.
   - The iOS one takes whichever match the folder lists first, and covers the runtime's file calls.
   - This one takes the first in byte order, and covers the Darwin layer's calls too (`mkdir`, `rename`, `unlink`,
     `chdir`).
@@ -470,6 +534,13 @@ To do before a release, and after it, with no promise of when:
     install clang or gcc. `THIRD_PARTY_NOTICES.md` would name Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
+- **The Mac game's own walk through its scene** waits for memory as Learn & Play's did. One function, which goes over an
+  object's properties and what animates them (`0x100e3b5e0`), takes 6% of its thread in a song on x86-64, nearly all of
+  it at two loads.
+  - A trial put it in C and fetched ahead as Learn & Play's walk does (`win-x86/shims/win32_trail.h`). In one run on an
+    Intel Core i7-4790S that took 1.2 to 1.7 points of a core off, of 48. It isn't in.
+  - On arm64, where that code is translated, nothing has been timed. There the 64-bit translator would first have to
+    keep the original beside a native function, for the switch and the comparison.
 - **arm64**: [the steps](#arm64-the-steps).
   - Step 0 needs a Mac.
   - Step 1 is done, under emulation and on the Asahi machine.
@@ -791,10 +862,9 @@ Done when: the tuner hears a string, calibration finishes, and a song is played 
 
 Done when: the documented commands take a fresh Fedora Asahi Remix from a clone to a song.
 
-**The videos** (new in 1.24.0; 2026-12-21): the game's own Bink library is translated with the game and plays them
-([Video](../ARM64.md#video-bink)). Under qemu-user, all 394 of the game's videos decode as RAD's own code decodes them,
-frame by frame. On the M1, 34 of 34 are the same as x86-64's, and a lesson's video was looked at in a run's pictures
-(2026-12-22). Left: its sound heard, its frame rate on a Raspberry Pi 5, and mods loaded beside it.
+**The videos**: native, as on x86-64 (not released; [Video](../ARM64.md#video-bink)). In 1.24.0 the game's own Bink
+library is translated with the game and plays them: on the M1, 34 of 34 were the same as x86-64's (2026-12-22). Left:
+the native ones on a real arm64 PC, with their sound, and their frame rate on a Raspberry Pi 5.
 
 **Where it stands** (a beta, new in 1.24.0; 2026-12-22): the arm64 AppImage sets the Mac game up. It gets the game's
 files as on x86-64, builds the program there with the PC's clang or gcc, and installs it beside the image. At a start
@@ -805,6 +875,9 @@ after an update it links it again ([the setup](../ARM64.md#the-setup-on-arm64)).
 - **On the x86-64 PC**: the installer's tests, the AppImage's build and checks under emulation, and a player's build
   from its AppDir with a cross clang (633 s).
 - **Left**: a Raspberry Pi 5; the route from Steam's download on arm64; and a song from a home the setup made.
+- **Left too**: a run on an arm64 PC of the build [without its old online code and Crypto++](../ARM64.md#translation) (not
+  released). It has run under emulation alone, and with traps in place of that code on x86-64. Learn & Play's, without
+  [its own](../../windows/DESIGN.md#what-the-build-leaves-out), has been played on x86-64 and not on arm64.
 
 ### 5. Parity and performance
 
@@ -831,9 +904,11 @@ and its program builds for arm64.
   screen. `container-build.sh aarch64` makes an arm64 AppImage, which a release builds as a beta (new in 1.24.0).
 - **On a Raspberry Pi 5** (64-bit Raspberry Pi OS, V3D 7.1, Mesa 24.2.8): that AppImage set the game up with the Steam
   snap, run by FEX. A song plays at about 19 frames a second at 1920x1080, the menus at about 31. The GPU is the limit.
+  What is lighter there since (not released), and what is left to win:
+  [Performance](PERFORMANCE.md#a-raspberry-pi-5).
 - **On an M1 MacBook Air** with Fedora Asahi Remix (16 KB pages): the setup and the game work, with the Real Tone Cable.
-- **Left**: the Pi 5's speed; Steam under muvm on Fedora Asahi Remix; a song with mods on arm64; and other arm64 PCs,
-  such as an ARM laptop.
+- **Left**: a song on the Pi 5 timed in play since; the last two full-screen steps there as one; Steam under muvm on
+  Fedora Asahi Remix; a song with mods on arm64; and other arm64 PCs, such as an ARM laptop.
 - **The Tests workflow** has an arm64 job (GitHub's arm64 runners, a real kernel, so the filter's check runs), not run
   yet.
 

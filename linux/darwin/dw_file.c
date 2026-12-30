@@ -19,12 +19,14 @@
 #include <unistd.h>
 
 #include "dw.h"
+#include "rc_folder.h"
 
 // --- names ---
 // macOS's file system takes a name in any letter case, and the game relies on it. A path that is not there as
 // written is walked part by part, and a part that is missing is looked for by a name that differs in case alone:
 // where a folder has two such names (Song_p.psarc and song_p.psarc), the first in byte order, whatever order the
-// folder lists them in. What is still missing after that (a file about to be made) stays as written.
+// folder lists them in. What is still missing after that (a file about to be made) stays as written. The folder's
+// names are kept from one question to the next (runtime/rc_folder.c, one source with Learn & Play).
 static int file_log(void) {
   static int on = -1;
   if (on < 0) {
@@ -39,10 +41,15 @@ const char *dw_path(const char *path, char *buf, size_t n) {
   if (!path || !*path || lstat(path, &st) == 0) return path;
   size_t len = strlen(path);
   if (len + 1 > n) return path;
-  size_t out = 0;      // buf[0..out) is the part found so far
-  const char *p = path;
+  // buf[0..out) is the part found so far: first what of the path is there as written, without its last names
+  size_t out = len;
+  do {
+    while (out && path[out - 1] != '/') out--;
+    memcpy(buf, path, out);
+    buf[out] = 0;
+  } while (out > 1 && lstat(buf, &st) != 0 && --out);
+  const char *p = path + out;
   int changed = 0;
-  if (*p == '/') buf[out++] = *p++;
   while (*p) {
     const char *end = strchrnul(p, '/');
     size_t part = (size_t)(end - p);
@@ -51,25 +58,21 @@ const char *dw_path(const char *path, char *buf, size_t n) {
     out += part;
     buf[out] = 0;
     if (part && lstat(buf, &st) != 0) {
-      buf[at] = 0;
-      DIR *d = opendir(at ? buf : ".");
-      int found = 0;
-      if (d) {
-        for (const struct dirent *e; (e = readdir(d));)
-          if (strlen(e->d_name) == part && !strncasecmp(e->d_name, p, part) &&
-              (!found || memcmp(e->d_name, buf + at, part) < 0))
-            memcpy(buf + at, e->d_name, part), found = 1;
-      }
+      char name[NAME_MAX + 1];
+      int found = part < sizeof name;
       if (found) {
-        changed = 1;
-      } else {
-        memcpy(buf + at, p, part);  // not there in any case: the rest as written
-        if (d) closedir(d);
+        memcpy(name, p, part);
+        name[part] = 0;
+        buf[at] = 0;
+        found = rc_folder_find(at ? buf : ".", name);
+      }
+      if (!found) {  // not there in any case: the rest as written
+        memcpy(buf + at, p, part);
         memcpy(buf + out, end, strlen(end) + 1);
         break;
       }
-      closedir(d);
-      buf[out] = 0;
+      memcpy(buf + at, name, part);
+      changed = 1;
     }
     if (*end) buf[out++] = '/';
     buf[out] = 0;
@@ -127,7 +130,9 @@ int dw_open(const char *path, int flags, ...) {
   }
   char buf[PATH_MAX];
   path = dw_path(path, buf, sizeof buf);
-  return rc_file_open ? rc_file_open(path, host_open_flags(flags), mode) : open(path, host_open_flags(flags), mode);
+  int fd = rc_file_open ? rc_file_open(path, host_open_flags(flags), mode) : open(path, host_open_flags(flags), mode);
+  if (fd >= 0 && flags & 0x200) rc_folder_forget();
+  return fd;
 }
 DW_FUNCTION("_open", dw_open);
 
@@ -147,6 +152,7 @@ FILE *dw_fopen(const char *path, const char *mode) {
   char buf[PATH_MAX];
   const char *host = dw_path(path, buf, sizeof buf);
   FILE *f = rc_file_fopen ? rc_file_fopen(host, mode) : fopen(host, mode);
+  if (f && *mode != 'r') rc_folder_forget();
   if (!f && file_log()) fprintf(stderr, "[file] fopen %s (%s): %s\n", path, mode, strerror(errno));
   return f;
 }
@@ -159,6 +165,7 @@ DW_FUNCTION("_fopen", dw_fopen);
 // rather than putting a second file beside it. None of these goes through a mod's files (rc_file has none of them),
 // on the Mac either.
 static int file_done(int r, const char *what, const char *path) {
+  if (!r) rc_folder_forget();
   if (r && file_log()) {
     int e = errno;
     fprintf(stderr, "[file] %s %s: %s\n", what, path, strerror(e));
@@ -273,6 +280,7 @@ struct dw_dir {
 struct dw_dir *dw_opendir(const char *path) {
   char buf[PATH_MAX];
   path = dw_path(path, buf, sizeof buf);
+  rc_folder_forget();  // what is looked up after a listing is to be as new as the listing
   DIR *host = rc_file_opendir ? rc_file_opendir(path) : opendir(path);
   if (!host) return NULL;
   struct dw_dir *dir = malloc(sizeof *dir);

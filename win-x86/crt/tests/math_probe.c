@@ -88,6 +88,7 @@ static void run(rc_ctx *c, rc_fn f, int kind, double x, double y, int i, result 
   c->r[0] = 0xdeadbeef;
   c->fpu.cw = 0x27f;  // MSVC's default: 53-bit precision, every exception masked
   c->fpu.sw = 0;
+  c->fpu.cc = 0;
   c->fpu.top = 0;
   c->fpu.tag = 0xff;
   c->mxcsr = 0x1f80;

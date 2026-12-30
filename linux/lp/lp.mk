@@ -1,12 +1,15 @@
 # Learn & Play's program on Linux (x86-64 and arm64), included by linux/Makefile: everything of it but the game,
 # built here without the game, as one relocatable object the setup links with the translated game (stage 3).
 #
-#   make -C linux lp        build/linux/learn-play/lp-host.o and lp-link.sh beside it
+#   make -C linux lp        build/linux/learn-play/lp-host.o, and lp-link.sh beside it
+#   make -C linux check-lp-d3dx     the native D3DX (win32_d3dx*.c) on a made-up effect. make check runs it too
 #   make -C linux check-lp-program  the program linked with no game (lp/test/lp_nogame.c): its start, the network guard
 #                           and its filter first; and the names a mod looks up in it. make check runs it
+#   make -C linux check-lp-bink  the videos, played through the game's bink2w32 imports. make check runs it
 #   make -C linux check-lp-menu     Adv Display Settings' rows, the native half's against the overlay's. make check runs
 #                           it too
-#   make -C linux lp-check  those two and the window's test, which needs a graphics driver
+#   make -C linux check-lp-crt      its C runtime: what it answers against what Microsoft's did. make check runs it too
+#   make -C linux lp-check  check-lp-program, check-lp-menu and the window's test, which needs a graphics driver
 #
 # lp-host.o is one `ld -r` of the app (win-x86/app: lp_main.c, lp_screen.c, lp_settings.c; lp/: its window, its start
 # and the D3D9 context's hand-over), the SDL and OpenGL code it shares with the Mac game's shell (src/: the keys, the
@@ -17,43 +20,65 @@
 # would never be pulled in from one. Its sound is LP_SOUND_OBJ (linux/Makefile): the audio layer, its host on this
 # edition's sound and what that takes of the Darwin layer; where there is no ALSA to build with, lp_nosound.c.
 ifneq ($(SDL_LIBS),)
+OBJCOPY ?= objcopy
 LPO = $(OUT)/lp
 LPDIR = $(OUT)/learn-play
 LP_TGT = $(LPO)/target
 LP_SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
 # (as the seam's tests build it on Linux: the Darwin names it uses from compat/; -fno-omit-frame-pointer for the crash
-# report's frame chain, lp_host_fault)
-LP_CFLAGS = -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-comment -Wno-format-truncation \
-    -Wno-missing-field-initializers -Wno-unused-result -fno-strict-aliasing -pthread -D_GNU_SOURCE -DRC_GUEST32 \
+# report's frame chain, lp_host_fault; -ffp-contract=off, as the translated game has it: on arm64 a product and a sum
+# would become one instruction that rounds once, and what is native of the engine rounds twice, as the game does)
+LP_CFLAGS = -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -ffp-contract=off -Wall -Wno-unused-parameter -Wno-comment \
+    -Wno-format-truncation -Wno-missing-field-initializers -Wno-unused-result -fno-strict-aliasing -pthread \
+    -D_GNU_SOURCE -DRC_GUEST32 \
     -DLP_VERSION='"$(APP_VERSION)"' $(LP_SDL_CFLAGS) -Icompat -include compat/rs_linux.h -I$(LP_TGT) -I$(RUNTIME) \
     -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OVERRIDES)/mods -I$(LP)/app -I$(OGL)/src -I$(PLATFORM)/include -I../shims/include -Ilp -Isrc
 APP_VERSION ?= $(shell cat ../VERSION)
 
 LP_APP_SRC = $(LP)/app/lp_main.c $(LP)/app/lp_screen.c $(LP)/app/lp_settings.c lp/lp_window.c lp/lp_host.c \
     lp/d3d9_ctx_egl.c
-LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/gl_pass.c src/upscale.c src/picture_grade.c src/overlay_text.c \
+LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/frame_wait.c src/gl_pass.c src/upscale.c src/picture_grade.c src/overlay_text.c \
     $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_overlay_text.c $(PLATFORM)/src/rsp_logic.c
 LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/online/online32.c
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
-LP_FIXES = mods_shared framerate menu_options_common game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed \
+# (sevenzip: the 7-Zip archives of a start, over the LZMA SDK's decoder, linux/Makefile's LZMA_OBJ)
+LP_FIXES = mods_shared framerate note_timing guitar_delay menu_options_common sevenzip game_state song_chart chart_sng chart_edit highway highway_view highway_parts highway_colours play_speed player_info player_choice scene_draw mods_common mod_keys mod_buttons mod_settings feed \
     $(patsubst $(OVERRIDES)/mods/%.c,%,$(sort $(wildcard $(OVERRIDES)/mods/players*.c)))
+# (the game's encryption, win32_crypto.c: the Mac app's source of it, shims/game's)
+LP_CRYPTO = crypto_aes crypto_bn crypto_dsa
 LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
-    rc_asset rc_7z rc_psarc
+    rc_asset rc_7z rc_psarc rc_folder
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
-    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
+    $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_CRYPTO:%=$(LPO)/%.o) $(LZMA_OBJ) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o $(LPO)/pffft.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
-    $(OUT)/native/netguard.o $(OUT)/native/crypto_aes.o $(OUT)/shims/compat.o
+    $(OUT)/native/netguard.o $(OUT)/native/ak_vorbis.o $(KISSFFT_LIB) $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
+
+# Its C runtime is this project's own (win-x86/shims/win32_crtown.c), in lp-host.o. To compare with, LP_CRT=FILE makes a
+# program on Wine's msvcr100 and msvcp100: FILE is the lp-crt.tar.xz of win-x86/crt/wine/make.sh, whose translated code is
+# compiled into lp-crt.o with the two files in it (lp_crt.c). A setup from this folder links that one in then. No release
+# is made so.
+LP_CRT ?=
+ifneq ($(LP_CRT),)
+LP_CRT_O = $(LPDIR)/lp-crt.o
+LP_CRT_SUM := $(firstword $(shell sha256sum "$(LP_CRT)"))
+LP_CRT_ID := $(shell echo $(LP_CRT_SUM) | cut -c1-12)
+LP_CRT_DIR = $(LPO)/crt-$(LP_CRT_ID)
+LP_CRT_OBJ := $(patsubst lp-crt/%.c,$(LP_CRT_DIR)/lp-crt/%.o,$(filter %.c,$(shell tar -tf "$(LP_CRT)")))
+endif
 
 vpath %.c $(LP)/app lp src $(PLATFORM)/src $(LP)/shims $(LP)/shims/d3d9 $(LP)/online
 
 $(LP_TGT)/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/win-x86/*) $(wildcard $(TARGET)/names/*)
 	@mkdir -p $(LP_TGT)
 	$(PYTHON) -I $(TARGET)/targets.py gen --target win-x86 $(LP_TGT) >/dev/null
+# (a recipe of its own, as in linux/Makefile: without one, make takes the file's date from before the header's recipe
+# wrote it, and leaves rt_rc_target.o with the tables of the time before)
 $(LP_TGT)/rc_target.c: $(LP_TGT)/rc_target_names.h
+	@:
 $(LPO)/overlay_text.o: LP_CFLAGS += $(TEXT_CFLAGS)
 LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/gl_pass.h \
-    $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h)
+    $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h $(OVERRIDES)/mods/json_values.h) $(BINK)/bink2_abi.h
 # (rsp_overlay.c keeps Apple's form of two calls, which libRSOpenGL has, as on the Mac: the overlay draws into the back
 # buffer at Present with the game's own OpenGL, and the program has no system library of OpenGL's)
 $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h
@@ -63,7 +88,9 @@ $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h
 $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
-	    -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -I../shims/include -c -o $@ $<
+	    -D_GNU_SOURCE $(LP_FIX_CFLAGS) -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -I../shims/include -c -o $@ $<
+$(LPO)/fix_sevenzip.o: LP_FIX_CFLAGS = $(SEVENZIP_CFLAGS)
+$(LPO)/fix_sevenzip.o: $(wildcard $(LZMA)/C/*.h) $(ZLIBNG)/lib/libz.a
 # (rc_hook.c and rc_mid.c at -O0, as linux/Makefile builds them: each has weak, constant defaults for the tables the
 # translated game gives it, the hook points' among them; optimizing, gcc reads a default's value where it is used, and
 # the game's hook points would number none)
@@ -80,13 +107,36 @@ $(LPO)/rt_rc_target.o: $(LP_TGT)/rc_target.c
 	$(CC) -std=gnu11 -O2 -g -fPIE -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 # the 32-bit Steam face (win-x86/shims/steam: its own Makefile, with the host's compilers; one run of it makes all three)
 $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o &: \
-    $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h)
+    $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h) \
+    $(LP)/shims/win32_guestobj.h
 	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC) -fPIE" CXX="$(CXX) -fPIE" $(abspath $(LPO))/steam/libsteam32.a
 
+$(LPO)/win32_crypto.o: LP_CFLAGS += -I$(GAME)/include
+$(LPO)/win32_crypto.o: $(GAME)/include/rs_crypto.h
+$(LP_CRYPTO:%=$(LPO)/%.o): $(LPO)/%.o: $(GAME)/src/%.c $(GAME)/src/crypto_internal.h $(GAME)/include/rs_crypto.h
+	@mkdir -p $(LPO)
+	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wextra -pthread -D_GNU_SOURCE -Icompat -include compat/rs_linux.h \
+	    -I$(GAME)/include -c -o $@ $<
 # (the game's compress2 is zlib-ng's, win32_zlib.c: the members of its library that it takes, its names all rs_z_*)
 $(LPO)/win32_zlib.o: LP_CFLAGS += -I$(ZLIBNG)/include
 $(LPO)/win32_zlib.o: $(ZLIBNG)/lib/libz.a
-$(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o) $(ZLIBNG)/lib/libz.a
+# (the note detection's spectra are PFFFT's, win32_spectrum.c, as the Mac game's under vDSP: a build of its own with its
+# names hidden, as the program's are what a mod's library is given first)
+$(LPO)/win32_spectrum.o: LP_CFLAGS += -I$(PFFFT)
+$(LPO)/pffft.o: $(PFFFT)/pffft.c $(PFFFT)/pffft.h
+	@mkdir -p $(LPO)
+	$(CC) -std=gnu11 -O2 -g -fPIE -fvisibility=hidden -c -o $@ $<
+# (the sound engine's half of mixing at the last moment, and its smaller blocks: the audio layer's headers)
+$(LPO)/win32_lastmoment.o $(LPO)/win32_block.o: LP_CFLAGS += -I$(POLICY)
+# (its PNG and JPEG pictures are libpng's and libjpeg-turbo's, the Mac game's on Linux: linux/Makefile, PICTURES)
+$(LPO)/win32_png.o $(LPO)/win32_jpeg.o: LP_CFLAGS += -DLP_PICTURES $(PICTURES_CFLAGS)
+$(LPO)/win32_png.o $(LPO)/win32_jpeg.o: $(PICTURES)/lib/libpictures.a
+# (its Vorbis decoder is the one the Mac game has here: linux/Makefile, VORBIS_OBJ)
+$(LPO)/win32_vorbis.o: LP_CFLAGS += -DLP_VORBIS -I$(GAME)/include
+# (and its sound engine's FFT: KISSFFT)
+$(LPO)/win32_kissfft.o: LP_CFLAGS += -DLP_KISSFFT -I$(KISSFFT)
+$(LPO)/win32_vorbis.o: $(GAME)/include/rs_vorbis.h $(GAME)/include/rs_vorbis_game.h
+$(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o) $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
 	@mkdir -p $(LPDIR)
 	$(LD) -r -o $@ $^
 $(LPDIR)/lp-link.sh: lp/lp-link.sh
@@ -96,21 +146,44 @@ $(LPDIR)/lp-link.sh: lp/lp-link.sh
 $(LPDIR)/sysroot/.made: lp/lp-sysroot.sh
 	CC="$(CC)" sh lp/lp-sysroot.sh $(LPDIR)/sysroot
 	touch $@
-lp: $(LPDIR)/lp-host.o $(LPDIR)/lp-link.sh $(LPDIR)/sysroot/.made
+ifneq ($(LP_CRT),)
+$(LP_CRT_DIR)/.made: | $(LPO)/crt.sum
+	mkdir -p $(LP_CRT_DIR)
+	tar -xf "$(LP_CRT)" --no-same-owner -C $(LP_CRT_DIR)
+	touch $@
+# (as the setup compiles the game's, gen_image.py's write_ninja: x86's order of memory accesses among them)
+$(LP_CRT_OBJ): %.o: $(LP_CRT_DIR)/.made $(wildcard $(RUNTIME)/*.h)
+	$(CC) -O2 -w -fPIE -fno-strict-aliasing -ffp-contract=off -DRC_GUEST32 -DRC_MO_TSO -I$(RUNTIME) -I$(@D) -c -o $@ $*.c
+$(LP_CRT_DIR)/lp_crt.o: $(LP)/crt/wine/lp_crt.c $(LP_CRT_DIR)/.made
+	wine=$$(sed -n 's/.* built from \(Wine [0-9.]*[0-9]\).*/\1/p' $(LP_CRT_DIR)/lp-crt/README.txt) && $(CC) -O2 -Wall -fPIE \
+	    -DLP_CRT_DIR='"$(LP_CRT_DIR)/lp-crt"' -DLP_CRT_NAME="\"$$wine's (lp-crt.tar.xz $(LP_CRT_ID))\"" -c -o $@ $<
+$(LP_CRT_O): $(LP_CRT_OBJ) $(LP_CRT_DIR)/lp_crt.o $(LPO)/crt.sum
+	@mkdir -p $(LPDIR)
+	$(LD) -r -o $@ $(LP_CRT_OBJ) $(LP_CRT_DIR)/lp_crt.o
+else
+lp: no-lp-crt
+no-lp-crt:  # (an earlier build's, which a setup from this folder would take)
+	@rm -f $(LPDIR)/lp-crt.o
+endif
+# (another file, or none, is another program, whatever the files' dates)
+$(LPO)/crt.sum: FORCE
+	@mkdir -p $(LPO); echo "$(LP_CRT_SUM)" | cmp -s - $@ || echo "$(LP_CRT_SUM)" > $@
+FORCE:
+lp: $(LPDIR)/lp-host.o $(LP_CRT_O) $(LPDIR)/lp-link.sh $(LPDIR)/sysroot/.made
 
 # --- lp-check -----------------------------------------------------------------------------------------------------
 # The program linked as lp-link.sh links it, with no game: lp_nogame.c's empty modules in the game's place, a stand-in
-# for each of the game's functions lp-host.o calls by name (its W_ names: they abort). Beside the sound servers'
-# modules, as the program is in the AppImage's folder.
+# for each of the game's functions lp-host.o calls by name (its W_ names: they abort). Beside the sound servers' modules,
+# as the program is in the AppImage's folder.
 $(LPO)/nogame_calls.c: $(LPDIR)/lp-host.o
 	nm -u $< | awk 'BEGIN {print "void lp_nogame_call(const char *name);"} \
 	  $$2 ~ /^[WF]_[0-9a-f]+$$/ {print "void " $$2 "(void *c) { (void)c; lp_nogame_call(\"" $$2 "\"); }"}' > $@
-LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o
+LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o $(LP_CRT_O)
 $(LPO)/test_%.o: lp/test/%.c $(LP_H)
 	$(CC) $(LP_CFLAGS) -c -o $@ $<
 $(LPO)/nogame_calls.o: $(LPO)/nogame_calls.c
 	$(CC) -fPIE -c -o $@ $<
-$(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) lp/lp-link.sh $(LP_TEST_MODULES) | gl
+$(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) $(LPO)/crt.sum lp/lp-link.sh $(LP_TEST_MODULES) | gl
 	CC="$(CC)" LP_LIBS=$(abspath $(OUT)) LP_SOUND_LIBS="$(if $(LP_SOUND_OBJ),-l:libasound.so.2)" \
 	    sh lp/lp-link.sh $@ $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ)
 	cp $(OUT)/libRSOpenGL.so $(OUT)/libRSSystemGL.so $(LPO)/
@@ -120,7 +193,7 @@ $(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) lp/lp-link.sh $(LP_TEST_MO
 # (d3d9_ctx_egl.c). Under SDL's offscreen driver always, and under xvfb-run (X11) where it is there, which checks the
 # pictures.
 LP_WT_SRC = lp/test/lp_window_test.c lp/test/lp_window_hand.c lp/lp_window.c lp/d3d9_ctx_egl.c $(LP)/app/lp_screen.c $(LP)/shims/win32_input.c src/sdl_keys.c \
-    src/sdl_screen.c src/gl_pass.c src/upscale.c src/picture_grade.c $(PLATFORM)/src/rsp_logic.c \
+    src/sdl_screen.c src/frame_wait.c src/gl_pass.c src/upscale.c src/picture_grade.c $(PLATFORM)/src/rsp_logic.c \
     $(RUNTIME)/rc32_mem.c $(RUNTIME)/rc32_teb.c $(RUNTIME)/rc32_image.c $(RUNTIME)/rc32_seh.c $(RUNTIME)/rc_file.c
 $(LPO)/lp_window_test: $(LP_WT_SRC) $(LP_H) $(LP_TGT)/rc_target_names.h | gl
 	$(CC) $(LP_CFLAGS) -w -I$(GLDIR) $(LP_WT_SRC) $(OUT)/shims/compat.o -o $@ $(SDL_LIBS:-lGL=) -L$(OUT) -lRSOpenGL \
@@ -140,17 +213,27 @@ check-lp-menu: $(LPO)/lp_menu_list
 	   [ "$$native" = "$$overlay" ] || { echo "Adv Display Settings ($$1): the native rows"; echo "$$native"; \
 	     echo "and the overlay's ($$2)"; echo "$$overlay"; exit 1; }; \
 	   echo "Adv Display Settings ($$1): the native half and the overlay have the same $$(echo "$$native" | wc -l) rows"; \
+	   for d in "0 16X" "16 16X" "1 1X"; do shown=$$(env -u RS_METAL_ANISO $(LPO)/lp_menu_list $$1 $${d% *}) || exit 1; \
+	     [ "$$shown" = "$${d#* }" ] || { echo "a TEXTURE FILTERING default of $${d% *} shows as $$shown"; exit 1; }; done; \
 	 done
 check: check-lp-menu
 
 # The window's size as the game's resolution, with no game: win32_overrides.c compiled into the test, which has the calls
 # into the game in its hand. In make check, as it needs no window.
-$(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(LP_H) $(LP_TGT)/rc_target_names.h
+$(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(OUT)/shims/compat.o $(LP_H) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
-	$(CC) $(LP_CFLAGS) -w $< $(RUNTIME)/rc32_mem.c -o $@ -Wl,--unresolved-symbols=ignore-all -lm -pthread
+	$(CC) $(LP_CFLAGS) -w $< $(RUNTIME)/rc32_mem.c $(OUT)/shims/compat.o -o $@ -Wl,--unresolved-symbols=ignore-all -lm -pthread
 check-lp-resize: $(LPO)/lp_resize_test
 	$(LPO)/lp_resize_test 2>/dev/null || { $(LPO)/lp_resize_test; exit 1; }
 check: check-lp-resize
+# The C runtime: its answers have to be Microsoft's, which the test has written down (win-x86/crt/tests/pair_answers.txt);
+# and Wine's, where the build is made with it
+check-lp-crt: $(LP_CRT_O)
+	CC="$(CC)" $(PYTHON) $(LP)/crt/tests/pair.py --own $(LPO)/crt-own
+ifneq ($(LP_CRT),)
+	CC="$(CC)" $(PYTHON) $(LP)/crt/tests/pair.py --built $(LP_CRT_O) "$(LP_CRT)" $(LPO)/crt
+endif
+check: check-lp-crt
 
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
 lp-check: $(LPO)/lp_window_test check-lp-program check-lp-menu check-lp-resize
@@ -189,6 +272,7 @@ check-lp-program: $(LPO)/rs2014_lp lp/test/lp_mod_names.list
 	 echo "$$out" | grep -q 'network guard' || { echo "no line of the network guard's"; exit 1; }; \
 	 g=$$(echo "$$out" | grep -n -m1 'network guard' | cut -d: -f1); a=$$(echo "$$out" | grep -n -m1 '^\[audio\]' | cut -d: -f1); \
 	 [ -n "$$a" ] && [ "$$a" -gt "$$g" ] || { echo "no line of the sound's after the network guard's"; exit 1; }; \
+	 echo "$$out" | grep -q "C runtime: $(if $(LP_CRT),Wine,our own)" || { echo "no line of the C runtime's, or another's"; exit 1; }; \
 	 echo "$$out" | grep -q 'cannot map' || { echo "no 'cannot map'"; exit 1; }; \
 	 [ -f $(LP_CHECK_HOME)/learn-play/logs/netguard.log ] || { echo "no logs/netguard.log in the home"; exit 1; }; \
 	 echo "the start without a game: the guard first, its log in the home, the sound after it, exit 1 at the image"
@@ -223,5 +307,24 @@ check-lp-program: $(LPO)/rs2014_lp lp/test/lp_mod_names.list
 
 check: check-lp-program
 
-.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize
+# The native D3DX, by its own test of the seam's suite (win-x86/shims/tests)
+check-lp-d3dx:
+	$(MAKE) -s -C $(LP)/shims/tests CC="$(CC)" OUT=$(abspath $(LPO))/shims $(abspath $(LPO))/shims/test_d3dx
+	@# (without its leak check, which needs ptrace: a build container may not have it, and qemu-user hasn't)
+	ASAN_OPTIONS=detect_leaks=0 $(LPO)/shims/test_d3dx
+check: check-lp-d3dx
+
+# The videos, as the game plays them through its bink2w32 imports (win-x86/shims/win32_bink.c), without the game: the
+# made-up ones (shims/bink/test/made_up.py), read by a reader of the test's own. The probe is the program's objects with
+# its own main; with the DLL's translation too it compares the two players (win-x86/bink/tests/build.sh)
+$(LPO)/lp-host-nomain.o: $(LPDIR)/lp-host.o
+	$(OBJCOPY) --redefine-sym main=lp_program_main $< $@
+$(LPO)/bink_probe $(LPO)/bink_probe_dll: $(LP)/bink/tests/bink_probe.c $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(LPO)/crt.sum $(OUT)/libRSBink.so | gl
+	$(CC) $(LP_CFLAGS) -pie -rdynamic -o $@ $< $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(BINK_PROBE_DLL) -L$(OUT) -lRSOpenGL \
+	    -l:libSDL3.so.0 $(if $(LP_SOUND_OBJ),-l:libasound.so.2) -l:libstdc++.so.6 -lz -ldl -lm -pthread -Wl,-rpath,'$$ORIGIN/..'
+check-lp-bink: $(LPO)/bink_probe
+	$(PYTHON) -I $(BINK)/test/made_up.py --dll $(LPO)/bink_probe -hash -
+check: check-lp-bink
+
+.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-crt check-lp-resize check-lp-d3dx check-lp-bink
 endif

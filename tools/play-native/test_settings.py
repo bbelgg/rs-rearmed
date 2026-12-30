@@ -267,6 +267,17 @@ class Used(unittest.TestCase):
         spec = re.search(r'OptionSpec\(key: "RS_MODS_PLAYERS".*?editions: "(\w+)"', read(INSTALLER), re.S)
         self.assertEqual(spec.group(1), "both")
 
+    def test_both_editions_are_offered_less_guitar_delay(self):
+        """The sound engine's block and what goes with it: on both pages of the Mac's installer, each off or the game's
+        own until it is chosen, and not among what is for tracking down a problem."""
+        src = read(INSTALLER)
+        for key in ("RS_WWISE_BLOCK", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_GUITAR_START",
+                    "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER"):
+            spec = re.search(r'OptionSpec\(key: "%s".*?kind: (.*?), editions: "(\w+)", group: "Audio and guitar input", '
+                             r'advanced: (\w+)\)' % key, src, re.S)
+            self.assertEqual(spec.group(2, 3), ("both", "false"), key)
+            self.assertRegex(spec.group(1), r'^\.toggle\(defaultOn: false\)|^\.choice\(\[\("[^"]*", ""\)', key)
+
 
 class Readers(unittest.TestCase):
     @classmethod
@@ -531,7 +542,7 @@ int main(int argc, char **argv) {
 }
 """
     OPTIONS = ("RS_AUDIO_BACKEND=pipewire\nRS_AUDIO_EXCLUSIVE=yes\nRS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3\n"
-               "RS_AUDIO_ONE_CALLBACK=0\nRS_AUDIO_FRAMES=128\nRS_AUDIO_USB_STEADY=1\n")
+               "RS_AUDIO_LAST_MOMENT=0\nRS_AUDIO_FRAMES=128\nRS_AUDIO_USB_STEADY=1\nRS_NOTE_TIMING=-20\n")
 
     @classmethod
     def setUpClass(cls):
@@ -550,35 +561,38 @@ int main(int argc, char **argv) {
         r = subprocess.run([cc, "-Wall", "-Werror"] + list(flags) + ["-I", LP_DIR, os.path.join(self.tmp, "harness.c"),
                             os.path.join(LP_DIR, "lp_settings.c"), "-o", exe], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        env = {"PATH": "/usr/bin:/bin", "HOME": self.tmp, "RS_AUDIO_ONE_CALLBACK": "1"}
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.tmp, "RS_AUDIO_LAST_MOMENT": "1"}
         r = subprocess.run([exe, os.path.join(self.tmp, "options.env")], capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.splitlines()
 
-    def test_on_linux_the_sound_switches_are_taken(self):
+    def test_on_linux_its_own_switches_are_taken(self):
         self.assertEqual(self.run_built("-D__linux__"), [
-            "RS_AUDIO_BACKEND=pipewire", "RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "RS_AUDIO_ONE_CALLBACK=1",
-            "[options] RS_AUDIO_BACKEND=pipewire",
+            "RS_AUDIO_BACKEND=pipewire", "RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "RS_AUDIO_LAST_MOMENT=1",
+            "RS_NOTE_TIMING=-20", "[options] RS_AUDIO_BACKEND=pipewire",
             "[options] ignored: RS_AUDIO_EXCLUSIVE=yes",  # (a toggle: 0 or 1)
             "[options] RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3",
-            "[options] RS_AUDIO_ONE_CALLBACK=0 not used: the environment has RS_AUDIO_ONE_CALLBACK=1",
+            "[options] RS_AUDIO_LAST_MOMENT=0 not used: the environment has RS_AUDIO_LAST_MOMENT=1",
             "[options] RS_AUDIO_FRAMES=128",
-            "[options] ignored: RS_AUDIO_USB_STEADY=1"])  # (the installer's and the Mac game's start's, not the program's)
+            "[options] ignored: RS_AUDIO_USB_STEADY=1",  # (the installer's and the Mac game's start's, not the program's)
+            "[options] RS_NOTE_TIMING=-20"])
 
     def test_elsewhere_they_are_ignored(self):
         if sys.platform.startswith("linux"):
             self.skipTest("built on Linux, the program is Linux's")
         self.assertEqual(self.run_built(), [
             "[options] ignored: RS_AUDIO_BACKEND=pipewire", "[options] ignored: RS_AUDIO_EXCLUSIVE=yes",
-            "[options] ignored: RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "[options] ignored: RS_AUDIO_ONE_CALLBACK=0",
-            "[options] RS_AUDIO_FRAMES=128", "[options] ignored: RS_AUDIO_USB_STEADY=1"])
+            "[options] ignored: RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "[options] ignored: RS_AUDIO_LAST_MOMENT=0",
+            "[options] RS_AUDIO_FRAMES=128", "[options] ignored: RS_AUDIO_USB_STEADY=1",
+            "[options] ignored: RS_NOTE_TIMING=-20"])
 
     def test_not_in_the_shared_list(self):
         src = read(os.path.join(LP_DIR, "lp_settings.c"))
         body = re.search(r"#ifdef __linux__\n.*?lp_linux_options_keys\[\] = \{(.*?)\};", src, re.S).group(1)
         own = re.findall(r'"([A-Z0-9_]+)"', body)
-        self.assertEqual(own, ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
-                               "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF"])
+        self.assertEqual(own, ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT",
+                               "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING",
+                               "RS_BUILD_ONLINE"])
         self.assertEqual(set(own) & set(lp_options()), set())
 
 

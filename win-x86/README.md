@@ -12,7 +12,7 @@ uses the 32-bit front end of the ws7 recompiler (`tools/ws7/recomp`, PE mode). T
 ## Architecture
 
 ```
-game image (image/lp_image.py, unpack/ or a harvest)    msvcr100 / msvcp100 / d3dx9_42 / D3DCompiler_42 / bink2w32
+game image (image/lp_image.py, unpack/ or a harvest)    msvcr100 / msvcp100; on the Mac d3dx9_42 / D3DCompiler_42 / bink2w32
         |  gen_image_pe.py (--wrappers, --target, --skip)    |  gen_image_pe.py --module NAME
         v                                                    v
    game/obj/libgame_rc.a                           modules/NAME/obj/libgame_rc.a
@@ -30,7 +30,10 @@ At run time `rs2014_lp`:
 3. starts the DLLs (DllMain);
 4. calls the game's entry point on a thread with a large host stack.
 
-An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`).
+An import that no image exports goes to the Win32 seam by name (`shims/win32_dispatch.c`). On Linux those are D3DX's and
+Bink's too: d3dx9_42, D3DCompiler_42 and bink2w32 are not in the build (`LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1` put them
+in). Its msvcr100 and msvcp100 are this project's own (`shims/win32_crtown.c`): images with no translated code, whose
+exports are native functions (`LP_MSCRT=1` puts Microsoft's in).
 
 ## Components
 
@@ -51,16 +54,30 @@ An import that no image exports goes to the Win32 seam by name (`shims/win32_dis
   - `build.sh`: all of them, then the link.
 - `shims/`: the Win32 seam.
   - `win32_dispatch.c`: imports by name.
-  - `win32_kernel32.c`, `win32_kfile.c`, `win32_ksync.c`: kernel32.
+  - `win32_kernel32.c`, `win32_kfile.c`, `win32_ksync.c`: kernel32. `win32_ntdll.c`: ntdll.
+  - `win32_heap.c`: the guest's heap. `win32_heap_old.c` is 1.24.0's, kept for one release.
   - `win32_user32.c`: user32.
   - `win32_input.c`: keyboard and mouse from the host window.
   - `win32_net.c`: ws2_32, iphlpapi and wininet, all offline.
-  - `win32_misc.c`: advapi32, ole32, shell32, winmm, setupapi, rpcrt4, dinput8, xinput1_3, gdi32 and bink2w32.
+  - `win32_misc.c`: advapi32, ole32, shell32, winmm, setupapi, rpcrt4, dinput8, xinput1_3 and gdi32.
+  - `win32_bink.c`: bink2w32, the videos, over the Mac edition's Bink library (`shims/bink`). Linux's, where the DLL is
+    not translated.
   - `win32_d3d9.c` and `d3d9/`: Direct3D 9 on libRSOpenGL.
+  - `win32_d3dx.c` and `win32_d3dx_effect.c`: D3DX, native.
   - `win32_overrides.c`: native replacements of game functions. These are the built-in fixes only this edition
     has. The fixes both editions share are in `tools/ws7/recomp/overrides/mods/`: `mods_shared.c`, `framerate.c`, and
     the `players*.c` files of a third and a fourth player.
-  - `win32_crtmath.c`: msvcr100's math, native.
+  - `win32_crtmath.c`: msvcr100's math and `memcpy`, native.
+  - `win32_crtfmt.c`: its `sprintf` and the like.
+  - `win32_crt.c`, `win32_crtstr.c`, `win32_crtnum.c`, `win32_crttime.c`, `win32_crtmisc.c`: its strings, numbers from
+    text, calendar, sorting and paths, and the check beside the translated ones.
+  - `win32_crtheap.c`: its `malloc`, `new` and their like, native.
+  - `win32_crteh.c`: its exceptions, `setjmp`, `std::exception` and `dynamic_cast`, native.
+  - `win32_crtstart.c`: its start-up, native: initializers, the environment, the "C" locale, locks, threads.
+  - `win32_crtfile.c`: its files (`fopen` to `printf`, `_stat64`, `rename`), native.
+  - `win32_crtstream.c`: msvcp100's streams, native.
+  - `win32_crtown.c`, `win32_crtcpp.c`: the two DLLs themselves, for a program without translated ones: their images,
+    and the few functions and the data that the files above leave to them.
   - `win32_frame.c`: the frame log.
   - `steam/`: the offline steam_api.
   - `audio/`: WASAPI and winmm on CoreAudio.
@@ -72,6 +89,8 @@ An import that no image exports goes to the Win32 seam by name (`shims/win32_dis
 - `app/`: `lp_main.c` loads, binds, starts and runs the game. `lp_window.m` and `lp_screen.c` make the window
   and its rules. `lp_settings.c` reads `settings.env`, `options.env` and the copy's `steam.env`.
 - `crt/`, `d3dx/`, `bink/`: the CRT, D3DX and Bink probes, which run the DLLs without the game.
+- `crt/wine/`: makes a C runtime from Wine's source, translated, to compare the native one with
+  ([its page](crt/wine/README.md)). No release has it.
 - `test/`: the host tests of the D3D9 layer and the window rules. The seam's tests are in `shims/tests`,
   `shims/audio/tests`, `shims/steam/tests` and `online/tests`.
 

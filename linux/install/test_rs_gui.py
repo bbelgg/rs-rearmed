@@ -142,7 +142,7 @@ class Window(unittest.TestCase):
     def test_what_learn_and_play_needs(self):
         self.choose("learnplay")
         text = self.win.what_happens()
-        for words in ("5.5 GB", "2 GB free", "about 40 minutes", "clang or gcc"):
+        for words in ("5.5 GB", "2 GB free", "about 8 minutes", "clang or gcc"):
             self.assertIn(words, text)
         self.assertNotIn("not released", text)
         self.assertNotIn("beta", text)
@@ -156,7 +156,7 @@ class Window(unittest.TestCase):
         self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED))
         self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
         self.assertTrue(all(c.is_sensitive() for c in page.controls.values()))  # (none greyed: all work there)
-        for key in ("RS_AUDIO_USB_STEADY", "RS_AUDIO_INPUT_LEAN"):
+        for key in ("RS_AUDIO_USB_STEADY", "RS_AUDIO_STABLE_UIDS"):
             self.assertNotIn(key, page.controls)
         self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
 
@@ -705,6 +705,7 @@ class ThirdPartyMods(unittest.TestCase):
                       mock.patch.dict(os.environ, {"XDG_DATA_HOME": os.path.join(self.home, "data")}),
                       mock.patch.object(rs_mods, "latest", self.latest),
                       mock.patch.object(rs_mods, "install", self.install),
+                      mock.patch.object(rs_mods, "refuse_running", lambda: None),  # (a game may run on this PC)
                       mock.patch.object(rs_mods, "open_app", lambda mod, home: self.opened.append((mod["id"], home)) or True)):
             patch.start()
             self.addCleanup(patch.stop)

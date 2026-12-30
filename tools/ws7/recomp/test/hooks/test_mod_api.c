@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <objc/runtime.h>
@@ -162,9 +163,16 @@ static void set_menu(const char *name) {
   *(char **)(menu + O_NAME + O_INLINE) = text;
 }
 static void post(const char *event, uint32_t id) { run("ak_post_event_name", (uint64_t)(uintptr_t)event, 0x1234, 0, id); }
+static double skip;  // what the game's clock is ahead of the real one
+double rs_game_clock(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec + (double)t.tv_nsec * 1e-9 + skip;
+}
+static int waits = 1;
 static void frames(int n) {  // of 20 ms, a playing sound's position with them
   while (n--) {
-    usleep(20000);
+    if (waits) usleep(20000); else skip += 0.02;
     for (int k = 0; k < 64; k++) if (sound[k] > 0) sound[k] += 20;
     run("game_frame", 0, 0, 0, 1);
   }
@@ -629,6 +637,91 @@ static void buttons(void) {
   heard[0] = 0;
 }
 
+// --- the song, paused, started and left for the player -------------------------------------------------------------------
+static int raises;
+int rs_window_raise(void) { raises++; return 0; }
+static void steps(double seconds) { waits = 0, frames((int)(seconds * 50)), waits = 1; }
+static void playing(uint32_t id) {
+  set_menu("LearnASong_Game"), sound[id] = 1000, post("Play_CherubRock", id), frames(10);
+  rc_game_state s = {.size = sizeof s};
+  CHECK(!rc_game_get(&s) && s.playing && !s.paused);
+}
+static void control(void) {
+  CHECK(rc_game_pause() == -1 && rc_game_to_front() == -1);  // no mod has asked
+  CHECK(!rc_game_can_control() && !rc_game_can_control() && rc_game_in_front());
+  set_menu("MainMenu"), frames(80), nsunk = 0;
+  CHECK(rc_game_pause() == -1 && rc_game_resume() == -1 && rc_game_leave_song() == -1 && rc_game_play_song() == -1);
+  playing(40), steps(0.6), nsunk = 0;
+  CHECK(!rc_game_resume());  // it plays already
+  frames(3);
+  CHECK(game_got("") && !rc_game_pause());
+  frames(1);
+  CHECK(game_got("+5 "));
+  frames(1);
+  CHECK(game_got("-5 "));
+  set_menu("LearnASong_Pause"), sound[40] = -1, steps(2);
+  CHECK(game_got("") && !rc_game_pause());  // once is enough
+  steps(1);
+  CHECK(game_got(""));
+  // going on waits for the window, asked for again each second, and presses nothing before
+  CHECK(!run("set_app_focus", 0, 0, 0, 0) && !rc_game_in_front() && !rc_game_resume());
+  steps(1.5);
+  CHECK(raises == 2 && game_got(""));
+  run("set_app_focus", 1, 0, 0, 0), steps(0.5);
+  CHECK(rc_game_in_front() && game_got("+5 -5 "));
+  set_menu("LearnASong_Game"), sound[41] = 1500, post("Play_CherubRock", 41), steps(2.5);
+  CHECK(game_got(""));
+  // a lost press is pressed again; pausing needs no front
+  run("set_app_focus", 0, 0, 0, 0);
+  CHECK(!rc_game_pause());
+  steps(1.8);
+  CHECK(raises == 2 && game_got("+5 -5 +5 -5 "));
+  set_menu("LearnASong_Pause"), sound[41] = -1, steps(0.5);
+  // leaving: down to EXIT once the pause menu is there, then the page; and what was asked right after, the song again
+  CHECK(!rc_game_leave_song() && !rc_game_play_song());
+  steps(2.5);
+  CHECK(game_got("+1 -1 +1 -1 +1 -1 +1 -1 +1 -1 +1 -1 +1 -1 +4 -4 "));
+  set_menu("LearnASong_Game"), steps(1.5);
+  CHECK(game_got(""));
+  set_menu("LearnASong_SongOptions"), steps(0.5);
+  CHECK(game_got("") && raises == 3);
+  run("set_app_focus", 1, 0, 0, 0), steps(1);
+  CHECK(game_got("+4 -4 "));
+  steps(2);
+  CHECK(game_got("+4 -4 "));  // not taken: again, until the page opens something
+  run("song_page_open", 0, 0, 0, 0), steps(3);
+  CHECK(game_got(""));
+  // the page stays up while the song loads: asked for again, nothing. Nor once the player is somewhere else
+  CHECK(!rc_game_play_song() && !rc_game_leave_song());
+  steps(3);
+  CHECK(game_got(""));
+  set_menu("LearnASong_PreSongTuner"), steps(1);
+  CHECK(rc_game_play_song() == -1);
+  set_menu("LearnASong_SongOptions"), steps(1);
+  CHECK(!rc_game_play_song());
+  steps(0.2);
+  CHECK(game_got("+4 -4 "));
+  set_menu("LearnASong_PreSongTuner"), run("set_app_focus", 0, 0, 0, 0), steps(5);
+  CHECK(game_got("") && raises == 3);
+  run("set_app_focus", 1, 0, 0, 0);
+  // a pedal that bounces, and one thing right after the other: each waits for what the last press does
+  playing(42), steps(1), nsunk = 0;
+  CHECK(!rc_game_pause() && !rc_game_pause());
+  steps(0.1);
+  CHECK(!rc_game_pause());
+  steps(0.3);
+  CHECK(game_got("+5 -5 ") && !rc_game_resume());
+  steps(0.3);
+  set_menu("LearnASong_Pause"), sound[42] = -1, steps(2);
+  CHECK(game_got("+5 -5 "));
+  CHECK(!rc_game_pause());  // the song isn't heard yet, but it is going on
+  set_menu("LearnASong_Game"), steps(2);
+  CHECK(game_got("+5 -5 "));
+  set_menu("LearnASong_Pause"), steps(3);
+  CHECK(game_got(""));
+  set_menu("MainMenu"), frames(80), told[0] = 0;
+}
+
 // --- the feed ----------------------------------------------------------------------------------------------------------
 static int dial(void) {
   struct sockaddr_un a = {.sun_family = AF_UNIX};
@@ -688,6 +781,7 @@ int main(int argc, char **argv) {
   settings();
   in_a_child(without_buttons);
   buttons();
+  control();
   in_a_child(feed_fails);
   feed();
   puts("test_mod_api: ok");

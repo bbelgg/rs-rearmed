@@ -98,7 +98,14 @@ rc_feature_on
 rc_feature_replace
 rc_game_get
 rc_game_on
+rc_game_can_control
+rc_game_in_front
+rc_game_leave_song
+rc_game_pause
+rc_game_play_song
+rc_game_resume
 rc_game_seek
+rc_game_to_front
 rc_highway_follow
 rc_highway_on
 rc_highway_colours_changed

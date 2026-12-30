@@ -89,6 +89,24 @@ int rc_game_get(rc_game_state *out);
 // Moves the playing song to `seconds`, on the game's thread (an event, or a hook of game_frame); 0, or -1
 int rc_game_seek(double seconds);
 
+// What the player does with a song, done for them: for a pedal, a remote control or a voice. A mod that uses these asks
+// in its constructor whether it can: 0, or -1 with a log line (not in this game or build).
+int rc_game_can_control(void);
+// Each is asked for on any thread and done over the next frames, so 0 means it is on its way, or so already. -1: not from
+// here. The events say when it has happened (RC_GAME_SONG_PAUSE, …_RESUME, …_END, …_START, RC_GAME_MENU), and a log line
+// when it couldn't. A new one takes the last one's place.
+int rc_game_pause(void);   // the song that plays
+int rc_game_resume(void);  // from the pause menu. The window comes to the front first
+// From the song or its pause menu to the song's page, as EXIT does. In Learn a Song
+int rc_game_leave_song(void);
+// On a song's page in Learn a Song: Select, which is Play Song unless the player moved to another entry. The window comes
+// to the front first, the tuner before the song. Asked right after rc_game_leave_song it waits for the page: the same song
+// again, its arrangement loaded anew.
+int rc_game_play_song(void);
+// Whether the game's window is in front. When it isn't, the game pauses the song and is silent, unless a mod keeps it on
+int rc_game_in_front(void);
+int rc_game_to_front(void);  // 0 when it was asked for; the system may refuse. -1: it can't be
+
 // A chart at full difficulty and in time order: how many notes and chords, the first at *notes; 0 without one. On the
 // game's thread; they hold until the event or hook returns. Only for a mod that asks for RC_GAME_CHART in its
 // constructor. `player`, from 0, has theirs from when the song's first frame is drawn. RC_CHART_LOADED is the arrangement

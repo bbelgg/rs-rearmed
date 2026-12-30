@@ -263,7 +263,7 @@ static void tell(uint32_t kind, const rc_game_state *s, const char *song) {
     if (g_on[k].kinds & kind) RS_MOD_CALL(g_on[k].fn, g_on[k].fn(&e, g_on[k].user));
 }
 
-static double now(void) {
+__attribute__((weak)) double rs_game_clock(void) {  // (a test has its own)
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
   return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
@@ -275,7 +275,7 @@ static double now(void) {
 static uint32_t new_song(char song[128], double *time) {
   static struct { char song[128]; uint32_t id; double posted, moved; } may[MAYBE];
   static uint32_t seen;
-  double t = now();
+  double t = rs_game_clock();
   pthread_mutex_lock(&g_lock);
   if (g_posted.posts - seen > NPOSTED) seen = g_posted.posts - NPOSTED;
   for (; seen != g_posted.posts; seen++) {
@@ -319,7 +319,7 @@ static void frame(void) {
   memcpy(s.selected, g_posted.selected, sizeof s.selected);
   pthread_mutex_unlock(&g_lock);
 
-  double t = now(), at = 0;
+  double t = rs_game_clock(), at = 0;
   char song[128];
   uint32_t new_id = new_song(song, &at);
   // The same song's sound again goes on, unless the song was set back to its start: after a pause near where it stopped,

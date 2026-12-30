@@ -40,6 +40,7 @@ headers say how each call behaves.
 | Know the menu, the song, its time, and the notes hit and missed | `rc_game_on`, `rc_game_get` | `rc_game.h` |
 | Read a player's notes in time order | `rc_game_on` with `RC_GAME_CHART`, then `rc_chart_get` in the event | `rc_game.h` |
 | Move to another place in the song | `rc_game_seek` | `rc_game.h` |
+| Pause, resume, leave or start a song, or bring the window to the front | `rc_game_can_control`, then `rc_game_pause` and the others | `rc_game.h` |
 | Know who plays: instrument, tuning, level, hits | `rc_player_follow`, `rc_player_get` | `rc_player.h` |
 | Change the highway: speed, length, shape, camera, colours, or hide its parts | `rc_highway_on`, `rc_highway_on_spot`, `rc_highway_on_camera`, `rc_highway_on_colours` | `rc_highway.h` |
 | Leave out, change, hide, move or judge notes | `rc_note_on_spawn`, `rc_note_on_look`, `rc_note_on_judge` | `rc_notes.h` |
@@ -112,6 +113,27 @@ A mod can press those buttons from its own input: a controller, a foot switch or
 - Buttons don't set off hotkeys. While the MOD SETTINGS page is open, they control it.
 - In Learn & Play, once a mod asks for the buttons, the keyboard's F1 to F10 do what L1, L2, R1, R2, Start, View,
   Triangle, Square, L3 and R3 do.
+
+## Pausing and starting a song
+
+Don't press buttons for this. These calls find the way through the game's menus, and press again what the game missed.
+
+```c
+rc_game_can_control();   // in the constructor: 0, or -1 when this game or build can't
+```
+
+Then, from any thread:
+
+- `rc_game_pause()` and `rc_game_resume()` work in any song.
+- `rc_game_leave_song()` goes to the song's page. In Learn a Song only.
+- `rc_game_play_song()` works on that page, or right after `rc_game_leave_song()`. The two together start the same song
+  again, with its arrangement loaded anew. It presses Select, so it is Play Song unless the player has moved to another entry.
+  It can't choose the song, and the tuner comes first.
+
+They answer 0 when it is on its way, or so already, and -1 when it can't be done from here. `rc_game_on` tells when it has
+happened. A new request replaces the last one. Resuming and starting bring the game's window to the front.
+
+[`remote.c`](../tools/mods/samples/remote.c) does each when you write PAUSE, RESUME, LEAVE or PLAY to its pipe.
 
 ## The rules
 

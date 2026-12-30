@@ -1,5 +1,6 @@
 // The game's controller buttons by name, from a pipe in this mod's folder, and Start going on with a paused song too:
 //   echo START > "$HOME/Library/Application Support/RS Re-ARMed/mods-data/remote/buttons"
+// PAUSE, RESUME, LEAVE and PLAY do that with the song, whatever buttons it takes.
 // "DOWN 1500" holds the button for that many milliseconds and sends it again meanwhile, as a list needs.
 #include <errno.h>
 #include <fcntl.h>
@@ -24,12 +25,16 @@ static const char *const NAMES[RC_BUTTON_COUNT] = {
     [RC_BUTTON_BOTTOM] = "BOTTOM", [RC_BUTTON_TONE_1] = "TONE_1", [RC_BUTTON_TONE_2] = "TONE_2",
     [RC_BUTTON_TONE_3] = "TONE_3", [RC_BUTTON_TONE_4] = "TONE_4",
 };
+static const struct { const char *name; int (*call)(void); } SONG[] = {
+    {"PAUSE", rc_game_pause}, {"RESUME", rc_game_resume}, {"LEAVE", rc_game_leave_song}, {"PLAY", rc_game_play_song}};
 static char path[1100];
 
 static void press(const char *line) {
   char name[40];
   int ms = 100;
   if (sscanf(line, "%39s %d", name, &ms) < 1) return;
+  for (int k = 0; k < 4; k++)
+    if (!strcmp(name, SONG[k].name) && SONG[k].call()) fprintf(stderr, "[remote] no %s from here\n", name);
   for (int b = 0; b < RC_BUTTON_COUNT; b++) {
     if (strcmp(name, NAMES[b])) continue;
     for (int at = 0; at < ms; at += 100) {
@@ -70,6 +75,7 @@ __attribute__((constructor)) static void init(void) {
   char dir[1000];
   pthread_t t;
   if (rc_button_on(on_button, NULL) || rc_mod_dir(dir, sizeof dir)) return;
+  rc_game_can_control();  // (without it the four words do nothing, and say so)
   snprintf(path, sizeof path, "%s/buttons", dir);
   if (mkfifo(path, 0600) && errno != EEXIST) return;
   if (!pthread_create(&t, NULL, reader, NULL)) pthread_detach(t);

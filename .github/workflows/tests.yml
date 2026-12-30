@@ -18,7 +18,9 @@
 # owner turns on (docs/mac/TESTING.md, On GitHub).
 #
 # A newer push to a branch, or a newer update of a pull request, cancels the run still going for it; on main each
-# commit has a run of its own, which nothing cancels. On a public repository GitHub's standard runners cost nothing.
+# commit has a run of its own, which nothing cancels. A Mac job that GitHub had no Mac for is restarted by
+# restart-mac.yml, which knows this workflow and that job by their names. On a public repository GitHub's standard
+# runners cost nothing.
 name: Tests
 
 on:

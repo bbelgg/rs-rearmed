@@ -333,9 +333,10 @@ The app build's checks, the seam unit test and the translation's determinism are
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request, on
 GitHub's Mac. It runs `tools/release/check.py --all`, which has this page's suites (`lp.*`, `hand32`, `inner32`,
-`spill32`, `x87`, `sse`, `drop32`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so none of
-the suites skips for want of them. [Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its checks are
-made required.
+`spill32`, `x87`, `sse`, `drop32`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so
+none of the suites skips for want of them. [Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its
+checks are made required. When GitHub had no Mac for the job, the **Restart Mac** workflow restarts it, as that page says
+too.
 
 It leaves out whatever needs the game or Microsoft's DLLs:
 

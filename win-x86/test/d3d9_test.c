@@ -824,9 +824,7 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
         d3d9_buffer_fill(b, 64, quad, 64, 0, 0, 64);
 #ifdef __linux__
         if (!b->shared)  // (Vulkan reads the guest's copy: nothing is ever aside)
-#endif
-#ifdef __linux__
-        b->aside_lo = 0, b->aside_hi = ROOM;  // (so that a lock brings all of it back)
+            b->aside_lo = 0, b->aside_hi = ROOM;  // (so that a lock brings all of it back)
 #endif
         d3d9_dev_unlock(b->dev);
         check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_READONLY) == D3D_OK, "a filled buffer locked to be read");

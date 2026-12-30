@@ -715,10 +715,10 @@ static int lazy_on(void) {
 // stay glBufferSubData. LP_D3D9_UNSYNC=0: glBufferSubData always, as before; =1: unsynchronized, glthread or not. The
 // device's release logs how many uploads went each way (d3d9_buffer_uploads) and how many events waited for the GPU.
 //
-// All that is OpenGL's. The Vulkan renderer takes the bytes a draw reads as the draw is issued, and never waits for the GPU
-// to do so: whatever LP_D3D9_UNSYNC says, nothing is unsynchronized there, and an event is answered at once. It takes them
-// from the guest copy itself (shared: rs_gfx_buffer_memory, d3d9_create_buffer). So an Unlock's glBufferSubData copies
-// nothing and only says what has changed, and no draw has to work out what it reads.
+// All that is OpenGL's. The Vulkan renderer takes the bytes a draw reads as the draw is issued, and never waits for the
+// GPU to do so: whatever LP_D3D9_UNSYNC says, nothing is unsynchronized there, and an event is answered at once. It takes
+// them from the guest copy itself (shared: rs_gfx_buffer_memory, d3d9_create_buffer). So an Unlock's glBufferSubData
+// copies nothing and only says what has changed, and no draw has to work out what it reads.
 #define GL_MAP_READ_BIT 0x0001
 #define GL_MAP_WRITE_BIT 0x0002
 #define GL_MAP_INVALIDATE_RANGE_BIT 0x0004
@@ -1002,8 +1002,8 @@ static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
 int d3d9_buffer_from(d3d9_buffer *b, const void *src, uint32_t n) {
 #ifdef __linux__
     enum { SMALL = 16384 };  // (not worth new storage each time)
-    if (b->shared || b->locks || b->is_index || (b->usage & USAGE_DYNAMIC) || n != b->size || n < SMALL || fill_once() < FILL_READ ||
-        !lazy_on())
+    if (b->shared || b->locks || b->is_index || (b->usage & USAGE_DYNAMIC) || n != b->size || n < SMALL ||
+        fill_once() < FILL_READ || !lazy_on())
         return 0;
     if (!b->from_before) return b->from_before = 1, 0;  // (most are written once: all of it then, and nothing pending)
     // New storage, as what was there is written over: no draw has read it, so nothing waits for the GPU. What draws read

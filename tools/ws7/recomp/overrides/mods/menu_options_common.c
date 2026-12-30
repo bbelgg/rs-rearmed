@@ -49,8 +49,8 @@ typedef rs_menu_option option;
 
 static int g_lp;  // Learn & Play's list
 
-// On Linux the renderer is the installer's to choose (linux/src/renderer.c): the renderer's choice and Metal's options are not in its list
-// (cache_overlay.py, LINUX_MENU_OPTIONS), and the OpenGL engine's row, Mesa's there, is open unless
+// On Linux the renderer is the installer's to choose (linux/src/renderer.c): the renderer's choice and Metal's options
+// are not in its list (cache_overlay.py, LINUX_MENU_OPTIONS), and the OpenGL engine's row, Mesa's there, is open unless
 // Vulkan draws.
 #ifdef __linux__
 enum { LINUX_LIST = 1 };

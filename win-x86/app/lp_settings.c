@@ -33,8 +33,9 @@ const char *const lp_options_keys[] = {
 // (linux/install/rs_settings.py, LP_OFFERED): the program's sound reads the first three there
 // (linux/src/audio_select.c, audio_exclusive.c), and RS_AUDIO_LAST_MOMENT is what the first trial builds called
 // RS_AUDIO_ONE_CALLBACK and RS_AUDIO_INPUT_LEAN together (win-x86/shims/audio/wa_ask.c); its window reads the
-// three of HDR (linux/src/hdr_window.c), and the built-in fixes the notes' (overrides/mods/note_timing.c). The Vulkan renderer reads RS_GRAPHICS_CARD (shims/opengl/src/vk/vk_host.c), and the start
-// sets OpenGL's card up by it (linux/install/rs_cards.py). Read from options.env as the others, after them.
+// three of HDR (linux/src/hdr_window.c), and the built-in fixes the notes' (overrides/mods/note_timing.c). The Vulkan
+// renderer reads RS_GRAPHICS_CARD (shims/opengl/src/vk/vk_host.c), and the start sets OpenGL's card up by it
+// (linux/install/rs_cards.py). Read from options.env as the others, after them.
 // RS_AUDIO_MIN_QUANTUM and RS_WIFI_POWER_SAVE_OFF are the start's and the last one the setup's
 // (linux/install/rs_lp.py), here for the log.
 const char *const lp_linux_options_keys[] = {

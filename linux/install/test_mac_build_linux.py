@@ -648,10 +648,12 @@ class SetupRun(Tmp):
 
     def test_the_compiles_run_as_far_as_they_fit_in_the_free_memory(self):
         """As Learn & Play's: a small PC with Steam still open at the start isn't held to one compile to the end."""
+        # (Linux's rule on a Mac too, where Learn & Play's counts all the memory, not what is free)
         def built(**env):
             shutil.rmtree(self.work, True)
             FakeNinja.runs, FakeNinja.crew, self.said = [], None, []
             with mock.patch.dict(os.environ, env), mock.patch.object(os, "nice", nice), \
+                    mock.patch.object(sys, "platform", "linux"), \
                     mock.patch.object(lpb, "available_memory", lambda: 3 << 30), \
                     mock.patch.object(mbl, "lp_build_at", lambda root: lpb), \
                     mock.patch.object(os, "sched_getaffinity", lambda pid: range(4), create=True), \

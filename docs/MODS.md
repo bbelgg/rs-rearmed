@@ -129,10 +129,14 @@ Then, from any thread:
 - `rc_game_leave_song()` goes to the song's page. In Learn a Song only.
 - `rc_game_play_song()` works on that page, or right after `rc_game_leave_song()`. The two together start the same song
   again, with its arrangement loaded anew. It presses Select, so it is Play Song unless the player has moved to another entry.
-  It can't choose the song, and the tuner comes first.
+  It can't choose the song, and the tuner comes first. Without a cable the game stops at its TUNE UP! message, and the
+  song starts once the player chooses OK there.
 
 They answer 0 when it is on its way, or so already, and -1 when it can't be done from here. `rc_game_on` tells when it has
 happened. A new request replaces the last one. Resuming and starting bring the game's window to the front.
+
+A request that isn't done in 30 seconds is dropped, with a line in the log. Requests wait while
+the MOD SETTINGS page is open, and the 30 seconds keep running.
 
 [`remote.c`](../tools/mods/samples/remote.c) does each when you write PAUSE, RESUME, LEAVE or PLAY to its pipe.
 

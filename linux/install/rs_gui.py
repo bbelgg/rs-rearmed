@@ -16,6 +16,7 @@ For a test with no person at hand: --screenshot FILE draws the window, saves a p
 --page settings it is the settings page's (advanced: with Advanced open; info: with the first option's information),
 with --page mods the third-party mods' (with nothing asked of the network).
 """
+import gc
 import os
 import re
 import signal
@@ -49,6 +50,31 @@ GAMES = [("mac", "Rocksmith 2014 for Mac"), ("learnplay", "Learn & Play (the Win
 STEAM_PAGE = "https://store.steampowered.com/about/"
 # (where Steam's own page has nothing for the PC: rs_install.GUIDE_ARM64)
 STEAM_PAGE_ARM64 = rs_install.PROJECT_URL + "/blob/main/docs/linux/INSTALL.md#arm64-beta"
+
+
+# GTK's widgets are the window's thread's, to free as well: freed on another, where Python's collector may run, a widget
+# leaves GTK broken, and the program ends at some later one (seen in the tests on GitHub). So the collector runs on this
+# thread alone, by the main loop, and a thread's work (away) is let go of here.
+def collect():
+    if gc.get_count()[0] > 2000:
+        gc.collect()
+    return True
+
+
+gc.disable()
+GLib.timeout_add_seconds(5, collect)
+
+
+def away(work, *args):
+    """WORK, on a thread of its own."""
+    held = [work, args]
+
+    def run():
+        try:
+            held[0](*held[1])
+        finally:
+            GLib.idle_add(lambda: held.clear())  # (None: once)
+    threading.Thread(target=run, daemon=True).start()
 
 
 def version(build=False):
@@ -701,7 +727,7 @@ class PhonePage(Gtk.Dialog):
             def load():
                 text = licence()
                 GLib.idle_add(lambda: self.show_terms(text) and False)
-            threading.Thread(target=load, daemon=True).start()
+            away(load)
 
     def show_terms(self, text):
         self.terms.get_buffer().set_text(text or "The licence's text could not be loaded. Read it on Google's page (below) before "
@@ -774,7 +800,7 @@ class ModsPage(Gtk.Dialog):
             if row.release:
                 self.queue.append(row)
             elif ask and rs_mods.installable(row.mod):
-                threading.Thread(target=self.look_up, args=(row,), daemon=True).start()
+                away(self.look_up, row)
         self.show_all()
         self.show_rows()
         self.next()
@@ -834,7 +860,7 @@ class ModsPage(Gtk.Dialog):
         self.placing = self.stopping = False
         row.said, row.failed = "", False
         self.show_rows()
-        threading.Thread(target=self.install, args=(row,), daemon=True).start()
+        away(self.install, row)
 
     def install(self, row):
         """(On a thread of its own.)"""
@@ -1237,7 +1263,7 @@ class Installer(Gtk.Window):
             found = rs_install.latest_release()
             if found:
                 GLib.idle_add(lambda: self.show_release(found) and False)
-        threading.Thread(target=ask, daemon=True).start()
+        away(ask)
 
     def show_release(self, release):
         """Offered once, and in the title row from then on for whoever chose Later."""
@@ -1321,7 +1347,7 @@ class Installer(Gtk.Window):
             except Exception as e:  # noqa: BLE001  (whatever it is, the window goes on and says it)
                 path, why = None, str(e)
             GLib.idle_add(lambda: self.updated(path, why) and False)
-        threading.Thread(target=work, daemon=True).start()
+        away(work)
 
     def updated(self, path, why):
         if path and rs_install.open_updated(path, self.home, self.steam):
@@ -1362,7 +1388,7 @@ class Installer(Gtk.Window):
                 self.offer_mods()
             if found:
                 GLib.idle_add(lambda: got() and False)
-        threading.Thread(target=ask, daemon=True).start()
+        away(ask)
 
     def ask_broken(self):
         """The installed mods the game starts without: asked at the window's start and after an install, one question for
@@ -1371,7 +1397,7 @@ class Installer(Gtk.Window):
             found = rs_mods.broken(self.home)
             if found:
                 GLib.idle_add(lambda: self.offer_broken(found) and False)
-        threading.Thread(target=look, daemon=True).start()
+        away(look)
 
     def offer_broken(self, found):
         if self.child is not None:  # (a setup runs: its end asks again)

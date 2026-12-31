@@ -9,6 +9,7 @@ as a setup's output comes, and the third-party mods' page and offer. Needs PyGOb
 (GDK_BACKEND: GTK 3 draws on the Wayland session of a logged-in user before xvfb-run's X, and a session whose screen is
 off has no monitor, where a list gets no size.)
 """
+import gc
 import json
 import os
 import re
@@ -1090,6 +1091,38 @@ class Window(unittest.TestCase):
         self.assertEqual(len(sections), 7)
         for line in sections:
             self.assertIn(rs_gui.section_step(line)[:-1], titles, line)
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Threads(unittest.TestCase):
+    """A widget freed on another thread than GTK's ends the program, at some later widget."""
+
+    def test_a_widget_is_freed_on_the_windows_thread_alone(self):
+        self.assertFalse(gc.isenabled())  # (the collector: on whichever thread it is due, else)
+        freed, ran = [], threading.Event()
+
+        class Page:
+            def __del__(self):
+                freed.append(threading.current_thread())
+
+            def work(self, what):
+                ran.what = what
+        page = Page()
+
+        def work(what):
+            page.work(what)
+        rs_gui.away(work, 5)
+        del page, work
+        end = GLib.get_monotonic_time() + 5 * 10**6
+        while not freed and GLib.get_monotonic_time() < end:
+            Gtk.main_iteration_do(False)
+            GLib.usleep(1000)
+        self.assertEqual((ran.what, freed), (5, [threading.main_thread()]))
+
+    def test_the_collector_runs_in_the_main_loop(self):
+        with mock.patch.object(rs_gui.gc, "get_count", return_value=(2001, 0, 0)), mock.patch.object(rs_gui.gc, "collect") as run:
+            self.assertTrue(rs_gui.collect())
+        run.assert_called_once_with()
 
 
 @unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")

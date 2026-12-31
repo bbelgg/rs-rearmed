@@ -2287,6 +2287,22 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - The test has both desktops (`vk_picture_test third`), and its rows no longer depend on one another's random numbers.
   - A virtual screen of KWin's on the same MacBook didn't show it: 60 frames a second with two under way.
   - Not tried: a guitar with it, other desktops at 60 Hz.
+- **2026-12-29, the Android beta on top of the Vulkan renderer and the new settings page** (not released): the same app
+  as before ([its status](../../android/README.md#status)), whose button is now in a section of its own on the page.
+  - **Not obeyed on a phone**: HDR, Multithreaded GL Engine and Resolution, which a PC's settings may have and which go
+    along with the first copy. The game's own menu shows the first two as `NOT ON A PHONE`.
+  - **The newer trials for less guitar delay** are in the app's settings, under Advanced. The Mac game's app reads its
+    settings after its libraries are loaded, so the ring of the smaller sound block is set up by the app's start.
+  - **Checked** on x86-64 Linux: the suites of [TESTING.md](TESTING.md), `check-gles` and `android/check.sh`. An
+    AppImage made with the app's parts built both games' apps on a PC with no SDK in its path, in 7 and 12 minutes. A
+    song in each game on Linux, unseen and silent, with rearmed-mods, Learn & Play with OpenGL and with Vulkan.
+  - **On the Android 16 emulator** each app, as a build for tests, played a song to its end, with ten trips to the home
+    screen on the way and no fault. A 64-frame sound block was in force in both, and Resolution, HDR and Multithreaded
+    GL Engine had no effect. The Mac game had 14 frames a second in the main menu before the song and 8 after it, there
+    alone: a build of 26 December had 8 after a song too, and the phone 59 to 60 in its last minutes. Why wasn't looked
+    into.
+  - Not tried: this build on a phone, a guitar with the smaller blocks there, and a Mac's or an iPhone's build of the
+    shared code.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

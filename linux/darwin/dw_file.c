@@ -7,6 +7,9 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <poll.h>
+#ifdef __ANDROID__
+#include <pthread.h>
+#endif
 #include <semaphore.h>
 #include <setjmp.h>
 #include <stdarg.h>
@@ -406,6 +409,62 @@ DW_FUNCTION("_select$1050", dw_select);
 
 // --- a named semaphore ---
 // The flags (O_CREAT is 0x200 on Darwin, O_EXCL 0x800), and failure is -1 on Darwin, 0 here.
+#ifdef __ANDROID__
+// bionic has no named semaphores (its sem_open only fails, and the game would try one name after another for ever):
+// they are this process's here, as no other opens them, and stay till its end, as the game unlinks none
+#define SEM_NAMES 64
+static struct {
+  char *name;
+  sem_t sem;
+  int opened;
+} g_sems[SEM_NAMES];
+static pthread_mutex_t g_sems_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static sem_t *own_sem_open(const char *name, int flags, mode_t mode, unsigned value) {
+  (void)mode;
+  sem_t *s = SEM_FAILED;
+  int e = ENOENT, room = -1;
+  pthread_mutex_lock(&g_sems_lock);
+  for (int i = 0; i < SEM_NAMES; i++) {
+    if (!g_sems[i].name) {
+      if (room < 0) room = i;
+    } else if (!strcmp(g_sems[i].name, name)) {
+      e = EEXIST;
+      if (!((flags & O_CREAT) && (flags & O_EXCL))) g_sems[i].opened++, s = &g_sems[i].sem;
+      goto done;
+    }
+  }
+  if (!(flags & O_CREAT)) goto done;
+  e = room < 0 ? ENFILE : ENOMEM;
+  if (room < 0 || !(g_sems[room].name = strdup(name))) goto done;
+  if (sem_init(&g_sems[room].sem, 0, value)) {
+    e = errno;
+    free(g_sems[room].name);
+    g_sems[room].name = NULL;
+    goto done;
+  }
+  g_sems[room].opened = 1;
+  s = &g_sems[room].sem;
+done:
+  pthread_mutex_unlock(&g_sems_lock);
+  if (s == SEM_FAILED) errno = e;
+  return s;
+}
+
+#define sem_open own_sem_open
+
+int dw_sem_close(sem_t *s) {
+  int r = -1;
+  pthread_mutex_lock(&g_sems_lock);
+  for (int i = 0; i < SEM_NAMES && r; i++)
+    if (g_sems[i].name && g_sems[i].opened && s == &g_sems[i].sem) g_sems[i].opened--, r = 0;
+  pthread_mutex_unlock(&g_sems_lock);
+  if (r) errno = EINVAL;
+  return r;
+}
+DW_ANDROID_FUNCTION("_sem_close", dw_sem_close);
+#endif
+
 sem_t *dw_sem_open(const char *name, int flags, ...) {
   int mode = 0;
   unsigned value = 0;

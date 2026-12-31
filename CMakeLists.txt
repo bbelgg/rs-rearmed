@@ -154,6 +154,9 @@ if(Python3_FOUND)
   add_test(NAME linux.shaders COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_shaders.py)
   # A start on the graphics card the player chose (linux/install/rs_cards.py), with made-up cards.
   add_test(NAME linux.cards COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_cards.py)
+  # A game put on an Android phone from the setup (linux/install/rs_android.py): Google's tools, the phone and the build
+  # made up.
+  add_test(NAME linux.android COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_android.py)
   # The Mac game's build on arm64 Linux (linux/install/mac_build_linux.py; not released): the skip list of the host
   # part's modules, the dropped functions put back in by their ELF names, the compiler, and each step's command, with
   # no game and no compile.

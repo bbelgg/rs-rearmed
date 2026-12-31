@@ -98,6 +98,9 @@ RSL_GL_CALLS(RSL_GL_DECLARE)
 #define RSL_UNIT_FRAME 14
 #define RSL_UNIT_CUBE 15
 
+void *rsl_gl_proc(const char *name);     // an OpenGL call by its name
+void *rsl_gl_lib_fn(const char *name);   // a function of libRSSystemGL.so, once it is loaded (upscale.c)
+
 // The calls, found once; 0 when this OpenGL lacks one (said once, with WHO's name)
 int rsl_gl_calls(const char *who);
 

@@ -35,6 +35,12 @@ released; each owner builds it for their own device from their own copy of the g
 A change to either of those editions reaches that app too; what the app does differently (the network guard below,
 no mods) is in its README.
 
+Android has none either (`android/`, a beta, not released): the Linux edition's code, an app for Learn & Play and one
+for the Mac game, built with the NDK on the owner's PC for their own device ([android/README.md](android/README.md)).
+What the shared code needs for it is an `#ifdef __ANDROID__`. A change to Linux's Learn & Play reaches that app too, and
+one to its Mac game's arm64 build the other. They load only mods made for Android, and don't start without the network
+guard's filter.
+
 Shared: the recompiler (`tools/ws7/recomp`, 64-bit and 32-bit PE front ends,
 [docs/recompiler](docs/recompiler/README.md)), whose runtime Linux compiles too; the renderer (`shims/opengl`,
 libRSOpenGL with its Metal backend; Learn & Play's D3D9 layer draws through it, and Linux has its OpenGL path); the
@@ -201,6 +207,11 @@ and no test of this repository builds or runs them: a change here can break one 
   the process as in the Mac game's program; the render API is `libRSOpenGL.so`'s, with Learn & Play's hashes.
   `make -C linux check` holds it to `linux/lp/test/lp_mod_names.list`.
 
+- **On Android** ([its mods](android/README.md#how-it-differs-from-the-linux-edition)), as on arm64 Linux, but: a mod
+  is made with the NDK, and finds the runtime in `libgame.so`, which is linked with `-z global` for it; the overlay
+  and render APIs it finds by linking `libRSOpenGL.so` itself; the installer of a mod puts its Android library into
+  `android/mods/` of the game's folder on the PC, and `android/deploy.py` takes it from there.
+
 ### What the installer takes of a mod's release
 
 The Third-party mods page of the Mac installer (`tools/installer/ThirdPartyMods.swift`) and of the Linux one
@@ -348,6 +359,8 @@ Code's `/release` follows them.
 - iPhone and iPad (the Mac and Learn & Play editions): `ios/build_mac.sh` and `ios/build_lp.sh` (`device` or
   `simulator`), then `ios/deploy_mac.sh` and `ios/deploy_lp.sh` to put the app, the game files and the saves on it,
   per [ios/README.md](ios/README.md).
+- Android, on x86-64 Linux: `android/build_lp.py` or `android/build_mac.py`, then `android/deploy.py`
+  ([android/README.md](android/README.md#build)).
 - Build output goes under `build/` or `$RS_BUILD_DIR`, never into the tree.
 - Don't build while a game run is in progress.
 
@@ -366,6 +379,9 @@ Code's `/release` follows them.
 - iPhone and iPad: `ios/check.sh` builds the Mac and Learn & Play editions' apps for the device and the simulator
   without game files, and checks their native code for network imports; the rest needs the simulator or a device
   ([Mac testing](docs/mac/TESTING.md#iphone-and-ipad)).
+- Android: `android/check.sh` (without game files; it needs Android's SDK and NDK, and skips without them),
+  `make -C linux check-gles` on Linux, and with the game on a device `android/test/smoke.sh`
+  ([android/README.md](android/README.md#check)).
 - Shared: `python3 tools/targets/check.py`, `tools/play-native/test_gamefiles.py`, the `opengl.*` tests.
 - Any edition: `tools/release/check.py` runs the suites a change calls for (`tools/release/scope.py` says which,
   `--all` runs every one). It builds, so not during a game run. It runs on the Mac, so it names Linux's build and

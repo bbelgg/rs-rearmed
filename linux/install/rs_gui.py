@@ -16,6 +16,7 @@ For a test with no person at hand: --screenshot FILE draws the window, saves a p
 --page settings it is the settings page's (advanced: with Advanced open; info: with the first option's information),
 with --page mods the third-party mods' (with nothing asked of the network).
 """
+import gc
 import os
 import re
 import signal
@@ -29,6 +30,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")  # (asked for itself: a newer PyGObject loads Gdk 4 when it is imported first)
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
+import rs_android  # noqa: E402
 import rs_dropdown  # noqa: E402
 import rs_in_effect  # noqa: E402
 import rs_install  # noqa: E402
@@ -43,10 +45,36 @@ LISTS = ("choice", "outputs", "cards", "sizes")  # an option's kinds that are a 
 # The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py),
 # each in its own folder of the home and with its own entry in the applications menu.
 EDITIONS = ("Rocksmith 2014 for Mac", "Rocksmith 2014 Learn & Play")  # the settings pages', by lp
+PHONE = 1  # (the settings page's answer when its phone button was pressed)
 GAMES = [("mac", "Rocksmith 2014 for Mac"), ("learnplay", "Learn & Play (the Windows game)")]
 STEAM_PAGE = "https://store.steampowered.com/about/"
 # (where Steam's own page has nothing for the PC: rs_install.GUIDE_ARM64)
 STEAM_PAGE_ARM64 = rs_install.PROJECT_URL + "/blob/main/docs/linux/INSTALL.md#arm64-beta"
+
+
+# GTK's widgets are the window's thread's, to free as well: freed on another, where Python's collector may run, a widget
+# leaves GTK broken, and the program ends at some later one (seen in the tests on GitHub). So the collector runs on this
+# thread alone, by the main loop, and a thread's work (away) is let go of here.
+def collect():
+    if gc.get_count()[0] > 2000:
+        gc.collect()
+    return True
+
+
+gc.disable()
+GLib.timeout_add_seconds(5, collect)
+
+
+def away(work, *args):
+    """WORK, on a thread of its own."""
+    held = [work, args]
+
+    def run():
+        try:
+            held[0](*held[1])
+        finally:
+            GLib.idle_add(lambda: held.clear())  # (None: once)
+    threading.Thread(target=run, daemon=True).start()
 
 
 def version(build=False):
@@ -204,6 +232,18 @@ class SettingsPage(Gtk.Dialog):
             rows = [o for o in rs_settings.in_group(group, lp=lp) if rs_settings.offered(o, values)]
             if rows:
                 self.option_rows(self.section(box, group), group, rows, values)
+
+        self.phone = None
+        if rs_android.offered(lp):
+            there = rs_android.installed(os.path.dirname(home) if lp else home, lp)
+            self.phone = Gtk.Button(label="Put on a Phone…")
+            self.phone.connect("clicked", lambda _: self.response(PHONE))
+            where = "It saves this page first."
+            info = self.info("Builds an app from your installed game and copies both to your own phone over USB. After an "
+                             "update of RS Re-ARMed, it updates the app and keeps the saves in it.", where)
+            self.section(box, "On an Android phone (beta)").pack_start(
+                self.row("The game on your phone", self.phone, "Builds an app from your game and copies it over USB." if there
+                         else "Install the game on this computer first.", info, there), False, False, 0)
 
         # Advanced: folded by default, as the Mac sheet has it, unless an option in it is set
         under = [o for group in rs_settings.GROUPS for o in rs_settings.in_group(group, True, lp)]
@@ -592,7 +632,7 @@ class SettingsPage(Gtk.Dialog):
         return off, values, None
 
     def run_page(self):
-        """True when saved."""
+        """True when saved; "phone" when the phone's button was, which saves too."""
         while True:
             answer = self.run()
             if answer == Gtk.ResponseType.REJECT:
@@ -601,8 +641,9 @@ class SettingsPage(Gtk.Dialog):
             if answer == Gtk.ResponseType.APPLY:
                 self.import_other()
                 continue
-            if answer != Gtk.ResponseType.OK:
+            if answer not in (Gtk.ResponseType.OK, PHONE):
                 return False
+            done = True if answer == Gtk.ResponseType.OK else "phone"
             off, values, bad = self.read()
             if bad:
                 self.unfold(bad.key)
@@ -622,7 +663,7 @@ class SettingsPage(Gtk.Dialog):
             # when it is already so). The Mac game's page alone: Learn & Play's has not the switch, and leaves the rule
             # as it is.
             if self.lp:
-                return True
+                return done
             on = values.get(rs_settings.USB_RULE_KEY) == "1"
             try:
                 _, note = rs_settings.apply_usb_rule(on)
@@ -630,7 +671,68 @@ class SettingsPage(Gtk.Dialog):
                 note = "The rule for USB audio could not be %s: %s" % ("written" if on else "removed", e)
             if note:
                 alert(self, rs_settings.title(rs_settings.OPTION[rs_settings.USB_RULE_KEY]), note, Gtk.MessageType.WARNING)
-            return True
+            return done
+
+
+# --- on an Android phone --------------------------------------------------------------------------------------
+
+class PhonePage(Gtk.Dialog):
+    """Before the app is built and put on a phone (rs_android.py): what happens, what it takes, and, the first time, Google's
+    licence for its tools, whose text is Google's own as it is now. It is the player's to accept, by the button."""
+
+    def __init__(self, parent, home, name, mods=(), licence=rs_android.licence):
+        super().__init__(title="Put the game on an Android phone", transient_for=parent, modal=True)
+        apply_style(self)
+        self.set_default_size(620, 0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        for side in ("start", "end", "top", "bottom"):
+            getattr(box, "set_margin_" + side)(20)
+        box.pack_start(styled(label("%s on an Android phone (beta)" % name), "rs-sheet-title"), False, False, 0)
+        size = rs_android.download_size(home)
+        box.pack_start(label("The installer builds an app from your installed game, which can take 10 to 30 minutes, then copies "
+                             "it and the game to your phone over USB. You need a phone with Android 11 or later and 8 GB free, "
+                             "and its cable. The installer says when to connect it and what to do on it.", wrap=True), False, False, 0)
+        box.pack_start(label("The game on the phone is yours: don't share it. The songs in the game's dlc folder stay behind, "
+                             "the ones you bought too. The app can take songs in later. " + ("These mods go along: %s." % ", ".join(mods) if mods else
+                                                 "Mods need an Android version of their own, and you have none installed."), wrap=True), False, False, 0)
+        self.terms = None
+        if size:
+            box.pack_start(label("It needs Google's Android tools: %d MB, downloaded from Google once. They come under this licence, "
+                                 "between you and Google:" % (size // 10**6), wrap=True), False, False, 0)
+            self.terms = Gtk.TextView()
+            self.terms.set_editable(False)
+            self.terms.set_cursor_visible(False)
+            self.terms.set_wrap_mode(Gtk.WrapMode.WORD)
+            for side in ("left", "right", "top", "bottom"):
+                getattr(self.terms, "set_%s_margin" % side)(10)
+            scroll = styled(Gtk.ScrolledWindow(), "rs-log-box")
+            scroll.set_min_content_height(220)
+            scroll.add(self.terms)
+            box.pack_start(scroll, True, True, 0)
+            link = Gtk.LinkButton(uri=rs_android.TERMS, label="The licence on Google's page")
+            link.set_halign(Gtk.Align.START)
+            link.connect("activate-link", lambda w: parent.open_uri(w.get_uri()) or True)
+            box.pack_start(link, False, False, 0)
+        self.get_content_area().pack_start(box, True, True, 0)
+        self.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        self.go = self.add_button("I Accept, Continue" if size else "Continue", Gtk.ResponseType.OK)
+        self.go.get_style_context().add_class("suggested-action")
+        self.get_action_area().set_margin_bottom(14)
+        self.get_action_area().set_margin_end(20)
+        self.show_all()
+        if size:
+            self.go.set_sensitive(False)  # (until there is something to accept)
+            self.terms.get_buffer().set_text("Loading the licence…")
+
+            def load():
+                text = licence()
+                GLib.idle_add(lambda: self.show_terms(text) and False)
+            away(load)
+
+    def show_terms(self, text):
+        self.terms.get_buffer().set_text(text or "The licence's text could not be loaded. Read it on Google's page (below) before "
+                                         "you accept it.")
+        self.go.set_sensitive(True)
 
 
 # --- Third-party mods -----------------------------------------------------------------------------------------
@@ -698,7 +800,7 @@ class ModsPage(Gtk.Dialog):
             if row.release:
                 self.queue.append(row)
             elif ask and rs_mods.installable(row.mod):
-                threading.Thread(target=self.look_up, args=(row,), daemon=True).start()
+                away(self.look_up, row)
         self.show_all()
         self.show_rows()
         self.next()
@@ -758,7 +860,7 @@ class ModsPage(Gtk.Dialog):
         self.placing = self.stopping = False
         row.said, row.failed = "", False
         self.show_rows()
-        threading.Thread(target=self.install, args=(row,), daemon=True).start()
+        away(self.install, row)
 
     def install(self, row):
         """(On a thread of its own.)"""
@@ -1161,7 +1263,7 @@ class Installer(Gtk.Window):
             found = rs_install.latest_release()
             if found:
                 GLib.idle_add(lambda: self.show_release(found) and False)
-        threading.Thread(target=ask, daemon=True).start()
+        away(ask)
 
     def show_release(self, release):
         """Offered once, and in the title row from then on for whoever chose Later."""
@@ -1245,7 +1347,7 @@ class Installer(Gtk.Window):
             except Exception as e:  # noqa: BLE001  (whatever it is, the window goes on and says it)
                 path, why = None, str(e)
             GLib.idle_add(lambda: self.updated(path, why) and False)
-        threading.Thread(target=work, daemon=True).start()
+        away(work)
 
     def updated(self, path, why):
         if path and rs_install.open_updated(path, self.home, self.steam):
@@ -1286,7 +1388,7 @@ class Installer(Gtk.Window):
                 self.offer_mods()
             if found:
                 GLib.idle_add(lambda: got() and False)
-        threading.Thread(target=ask, daemon=True).start()
+        away(ask)
 
     def ask_broken(self):
         """The installed mods the game starts without: asked at the window's start and after an install, one question for
@@ -1295,7 +1397,7 @@ class Installer(Gtk.Window):
             found = rs_mods.broken(self.home)
             if found:
                 GLib.idle_add(lambda: self.offer_broken(found) and False)
-        threading.Thread(target=look, daemon=True).start()
+        away(look)
 
     def offer_broken(self, found):
         if self.child is not None:  # (a setup runs: its end asks again)
@@ -1639,6 +1741,8 @@ class Installer(Gtk.Window):
         argv = [sys.executable, "-I", os.path.join(rs_install.HERE, "rs_install.py"), "--home", self.home]
         if self.steam:
             argv += ["--steam", self.steam]
+        if what == "android":  # (started from PhonePage alone, whose button accepts Google's licence)
+            return argv + ["android", "--accept-licence", "--progress-lines"] + (["--learn-play"] if self.learn_play() else [])
         argv += ["setup" if what == "install" else "refresh", "--progress-lines"]
         if self.learn_play():
             argv += ["--learn-play"]
@@ -1754,7 +1858,8 @@ class Installer(Gtk.Window):
             self.result_action = again
         elif code:
             self.step.set_text("Failed")
-            self.show_guide("The refresh did not finish" if self.what == "refresh" else "The install did not finish",
+            self.show_guide({"refresh": "The refresh did not finish", "android": "The game is not on the phone yet"}.get(
+                self.what, "The install did not finish"),
                             said or "See the log.", "Try Again", "Show Log File")
             self.result_action = again
         else:
@@ -1770,6 +1875,12 @@ class Installer(Gtk.Window):
             self.step.set_text("Done")
 
             def done():
+                if self.what == "android":
+                    self.show_guide("The game is on your phone",
+                                    "You can unplug it. Open %s on the phone to play. To update the app after an update of "
+                                    "RS Re-ARMed, put the game on the phone again: only what changed is copied, and the saves "
+                                    "on the phone stay." % rs_android.app_name(self.learn_play()), "", "Show Log File")
+                    return
                 self.show_guide("The game files are up to date" if self.what == "refresh" else
                                 "%s is installed" % (rs_lp.NAME if self.learn_play() else "RS Re-ARMed"),
                                 ("Custom songs go in %s." % os.path.join(self.edition_home(), "game", "dlc")) + note
@@ -1805,9 +1916,22 @@ class Installer(Gtk.Window):
 
     def show_settings(self, _):
         page = self.settings_page()
-        page.run_page()
+        answer = page.run_page()
         page.destroy()
         self.load_choices(changed_only=True)
+        if answer == "phone":
+            self.put_on_phone()
+
+    def phone_page(self):
+        lp = self.learn_play()
+        return PhonePage(self, self.home, rs_install.game_name("learn-play" if lp else None), rs_android.mods(self.home, lp))
+
+    def put_on_phone(self):
+        page = self.phone_page()
+        answer = page.run()
+        page.destroy()
+        if answer == Gtk.ResponseType.OK:
+            self.start("android")
 
     def browse_game(self, _):
         folder = self.choose_folder("The %s game's folder" % ("Windows" if self.learn_play() else "Mac"))
@@ -1894,6 +2018,11 @@ def main(argv=None):
         if a.screenshot:
             screenshot(page, a.screenshot)
         GLib.idle_add(lambda: page.run_page() and False)
+    elif a.page == "phone":
+        page = win.phone_page()
+        if a.screenshot:
+            GLib.timeout_add(3000, lambda: screenshot(page, a.screenshot) and False)  # (the licence's text loaded)
+        GLib.idle_add(lambda: page.run() and False)
     elif a.screenshot and not a.run:
         screenshot(win, a.screenshot)
     if a.run in ("install", "refresh"):

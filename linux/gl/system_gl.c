@@ -24,6 +24,9 @@
 
 #include <OpenGL/OpenGL.h>
 
+#include "gles.h"
+#include "glrec.h"
+
 #define EXPORT __attribute__((visibility("default")))
 
 #ifndef EGL_PLATFORM_SURFACELESS_MESA
@@ -34,7 +37,8 @@
 // libglvnd's libOpenGL exports the core names; an older alias (glDrawArraysInstancedARB) comes from
 // eglGetProcAddress, or is the function without the ending. Every name of libRSOpenGL's table is a forwarder
 // that asks here once (gen_system_gl.py).
-void *rs_system_gl_find(const char *name) {
+void *rs_system_gl_driver(const char *name) {
+  if (rs_gles_on()) return rs_gles_find(name);
   static void *lib;
   if (!lib && !(lib = dlopen("libOpenGL.so.0", RTLD_NOW | RTLD_LOCAL))) lib = dlopen("libGL.so.1", RTLD_NOW | RTLD_LOCAL);
   void *p = lib ? dlsym(lib, name) : NULL;
@@ -52,6 +56,14 @@ void *rs_system_gl_find(const char *name) {
   }
   return p;
 }
+// The same through the recorder, when it is on (glrec.c). The shell's own passes ask here too (linux/src/gl_pass.c)
+// where the driver's functions by name would not do: on OpenGL ES, and while recording.
+EXPORT void *rs_system_gl_find(const char *name) {
+  void *p = rs_glrec_find(name);
+  return p ? p : rs_system_gl_driver(name);
+}
+EXPORT int rs_system_gl_through(void) { return rs_gles_on() || rs_glrec_on(); }
+EXPORT void rs_system_gl_frame(void) { rs_glrec_frame(); }
 #define mesa rs_system_gl_find
 #define MESA(type, name)           \
   static __typeof__(type) real;    \
@@ -82,7 +94,13 @@ static EGLDisplay offscreen_display(void) {
   if (!tried) {
     tried = 1;
     const char *ext = eglQueryString(EGL_NO_DISPLAY, EGL_EXTENSIONS);
-    if (ext && strstr(ext, "EGL_MESA_platform_surfaceless"))
+    // (RS_GL_ES_ANGLE=1: Google's ANGLE over Vulkan, where its libEGL is the one found: another OpenGL ES to try with)
+    const char *angle = rs_gles_on() ? getenv("RS_GL_ES_ANGLE") : NULL;
+    if (angle && *angle == '1') {
+      const EGLAttrib how[] = {0x3203, 0x3450, 0x3209,  0x320A,
+                               0x348F, 0x34A5, EGL_NONE};  // Vulkan, the GPU's, no window
+      display = eglGetPlatformDisplay(0x3202, EGL_DEFAULT_DISPLAY, how);
+    } else if (ext && strstr(ext, "EGL_MESA_platform_surfaceless"))
       display = eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, NULL);
     if (display == EGL_NO_DISPLAY) display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (display != EGL_NO_DISPLAY && !eglInitialize(display, NULL, NULL)) display = EGL_NO_DISPLAY;
@@ -140,8 +158,9 @@ EXPORT CGLError CGLCreateContext(CGLPixelFormatObj pix, CGLContextObj share, CGL
   *ctx = NULL;
   EGLDisplay display = share ? share->display : offscreen_display();
   if (display == EGL_NO_DISPLAY) return kCGLBadDisplay;
-  if (!eglBindAPI(EGL_OPENGL_API)) return kCGLBadDisplay;
-  const EGLint want[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_RED_SIZE, 8,
+  if (!eglBindAPI(rs_gles_on() ? EGL_OPENGL_ES_API : EGL_OPENGL_API)) return kCGLBadDisplay;
+  const EGLint kind = rs_gles_on() ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_BIT;
+  const EGLint want[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, kind, EGL_RED_SIZE, 8,
                          EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24,
                          EGL_STENCIL_SIZE, 8, EGL_NONE};
   EGLConfig config;
@@ -150,7 +169,10 @@ EXPORT CGLError CGLCreateContext(CGLPixelFormatObj pix, CGLContextObj share, CGL
   const EGLint legacy[] = {EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT, EGL_NONE};
   const EGLint core[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 2, EGL_CONTEXT_OPENGL_PROFILE_MASK,
                          EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT, EGL_NONE};
-  EGLContext context = eglCreateContext(display, config, share ? share->context : EGL_NO_CONTEXT, pix->core ? core : legacy);
+  // (3.0 has all the layer needs; a driver answers with the newest it has that is compatible)
+  const EGLint es[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 0, EGL_NONE};
+  EGLContext context = eglCreateContext(display, config, share ? share->context : EGL_NO_CONTEXT,
+                                        rs_gles_on() ? es : pix->core ? core : legacy);
   if (context == EGL_NO_CONTEXT) return kCGLBadContext;
   const EGLint size[] = {EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE};  // what is drawn goes to framebuffer objects
   EGLSurface surface = eglCreatePbufferSurface(display, config, size);
@@ -203,7 +225,7 @@ static void keep_surface(void) {
 }
 
 EXPORT CGLError CGLSetCurrentContext(CGLContextObj ctx) {
-  eglBindAPI(EGL_OPENGL_API);
+  eglBindAPI(rs_gles_on() ? EGL_OPENGL_ES_API : EGL_OPENGL_API);
   keep_surface();
   if (!ctx) {
     EGLDisplay display = eglGetCurrentDisplay();
@@ -223,7 +245,7 @@ EXPORT CGLError CGLSetCurrentContext(CGLContextObj ctx) {
 // The context that is current, whoever made it so: one of ours, or the shell's, which gets an object here the
 // first time it is seen.
 EXPORT CGLContextObj CGLGetCurrentContext(void) {
-  eglBindAPI(EGL_OPENGL_API);
+  eglBindAPI(rs_gles_on() ? EGL_OPENGL_ES_API : EGL_OPENGL_API);
   EGLContext context = eglGetCurrentContext();
   if (context == EGL_NO_CONTEXT) return t_current = NULL;
   if (t_current && t_current->context == context) return t_current;
@@ -234,6 +256,13 @@ EXPORT CGLContextObj CGLGetCurrentContext(void) {
   pthread_mutex_unlock(&g_list);
   if (!c && (c = new_context(eglGetCurrentDisplay(), context, eglGetCurrentSurface(EGL_DRAW), 1))) add_context(c);
   return t_current = c;
+}
+
+// The shell's window has another surface now (Android takes it away in the background): the current context's object
+// goes with it, or the next thread the context is handed to makes it current with the one that is gone.
+EXPORT void rs_system_gl_new_surface(void) {
+  CGLContextObj c = CGLGetCurrentContext();
+  if (c && c->foreign) c->surface = eglGetCurrentSurface(EGL_DRAW);
 }
 
 EXPORT CGLShareGroupObj CGLGetShareGroup(CGLContextObj ctx) { return ctx ? (CGLShareGroupObj)ctx->group : NULL; }

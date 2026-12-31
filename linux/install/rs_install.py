@@ -2582,6 +2582,13 @@ def main(argv=None):
     p.add_argument("--no-dlc", action="store_true")
     p.add_argument("--progress-lines", action="store_true")
     p.add_argument("--learn-play", action="store_true")
+    p = sub.add_parser("android")  # (the game on an Android phone, a beta: rs_android.py)
+    p.add_argument("--home", default=argparse.SUPPRESS)
+    p.add_argument("--learn-play", action="store_true")
+    p.add_argument("--accept-licence", action="store_true")
+    p.add_argument("--no-phone", action="store_true")
+    p.add_argument("--jobs", type=int, default=None)
+    p.add_argument("--progress-lines", action="store_true")
     p = sub.add_parser("run")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)
@@ -2630,6 +2637,13 @@ def main(argv=None):
                     return step(a)
             with one_setup(home), Logged(home, a.cmd):
                 return step(a)
+        if a.cmd == "android":
+            import rs_android
+            import rs_lp
+            home = rs_lp.home_of(home_folder(a.home)) if a.learn_play else home_folder(a.home)
+            os.makedirs(os.path.join(home, "logs"), exist_ok=True)
+            with one_setup(home), contextlib.nullcontext() if a.progress_lines else Logged(home, a.cmd):
+                return rs_android.run(a)
         if a.cmd == "status":
             return status(a)
         if a.cmd == "machine":

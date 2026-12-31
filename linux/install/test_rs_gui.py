@@ -9,6 +9,7 @@ as a setup's output comes, and the third-party mods' page and offer. Needs PyGOb
 (GDK_BACKEND: GTK 3 draws on the Wayland session of a logged-in user before xvfb-run's X, and a session whose screen is
 off has no monitor, where a list gets no size.)
 """
+import gc
 import json
 import os
 import re
@@ -33,6 +34,7 @@ except (ImportError, ValueError):
     GTK = False
 
 if GTK:
+    import rs_android
     import rs_dropdown
     import rs_gui
     import rs_mods
@@ -1003,6 +1005,72 @@ class Window(unittest.TestCase):
         self.assertEqual(rs_gui.section_step("== Building the Mac game for this PC (this can take hours on a small "
                                              "PC)"), "Building the game…")
 
+    def phone(self, offered=True, there=True):
+        for patch in (mock.patch.object(rs_android, "offered", return_value=offered),
+                      mock.patch.object(rs_android, "installed", return_value=there)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_the_phones_button(self):
+        page = self.win.settings_page()  # (no parts of the app in this build)
+        self.assertIsNone(page.phone)
+        page.destroy()
+        self.phone(there=False)
+        page = self.win.settings_page()
+        self.assertFalse(page.phone.is_sensitive())
+        self.assertTrue(page.sections["On an Android phone (beta)"].get_expanded())
+        self.assertLess(list(page.sections).index("On an Android phone (beta)"), list(page.sections).index("Advanced"))
+        page.sections["On an Android phone (beta)"].set_expanded(False)  # (folds, and stays so, as any other)
+        page.destroy()
+        page = self.win.settings_page()
+        self.assertFalse(page.sections["On an Android phone (beta)"].get_expanded())
+        page.destroy()
+        with mock.patch.object(rs_android, "installed", return_value=True):
+            self.choose("learnplay")
+            page = self.win.settings_page()
+            page.mods[rs_settings.MODS[0].key].set_active(False)
+            GLib.idle_add(lambda: page.phone.clicked() and False)
+            self.assertEqual(page.run_page(), "phone")
+            page.destroy()
+        self.assertEqual(rs_settings.read_mods_off(self.lp), {rs_settings.MODS[0].key})  # (saved first)
+
+    def test_googles_licence_is_asked_before_the_tools_are_fetched(self):
+        self.phone()
+        with mock.patch.object(rs_android, "download_size", return_value=748 * 10**6):
+            page = rs_gui.PhonePage(self.win, self.home, "the game", licence=lambda: "THE TERMS")
+            self.addCleanup(page.destroy)
+            self.assertFalse(page.go.is_sensitive())  # (until the text is there)
+            page.show_terms("THE TERMS")
+            self.assertTrue(page.go.is_sensitive())
+            self.assertIn("Accept", page.go.get_label())
+            page.show_terms(None)
+            b = page.terms.get_buffer()
+            self.assertIn("could not be loaded", b.get_text(b.get_start_iter(), b.get_end_iter(), False))
+        with mock.patch.object(rs_android, "download_size", return_value=0):  # (accepted before: the tools are here)
+            page = rs_gui.PhonePage(self.win, self.home, "the game", ["one"])
+            self.addCleanup(page.destroy)
+            self.assertIsNone(page.terms)
+            self.assertEqual(page.go.get_label(), "Continue")
+
+    def test_cancel_there_starts_nothing(self):
+        for answer, started in ((Gtk.ResponseType.CANCEL, 0), (Gtk.ResponseType.OK, 1)):
+            with mock.patch.object(self.win, "phone_page", return_value=mock.Mock(run=lambda a=answer: a)), \
+                    mock.patch.object(self.win, "start") as start:
+                self.win.put_on_phone()
+            self.assertEqual(start.call_count, started)
+
+    def test_the_phones_run(self):
+        self.choose("learnplay")
+        argv = self.win.command("android")
+        self.assertEqual(argv[-4:], ["android", "--accept-licence", "--progress-lines", "--learn-play"])
+        self.win.what, self.win.stopped = "android", False
+        self.win.finished(0, "")
+        self.assertIn("RS Re-ARMed Learn & Play", self.win.guide_text.get_text())
+        self.assertFalse(self.win.guide_action.get_visible())
+        self.win.finished(1, "why")
+        self.assertIn("phone", self.win.guide_title.get_text())
+        self.assertEqual(self.win.guide_text.get_text(), "why")
+
     def test_section_step(self):
         # (the Mac installer's titles of the same steps)
         self.assertEqual(rs_gui.section_step("== The Windows game (Learn & Play)"), "Downloading the Windows game…")
@@ -1023,6 +1091,38 @@ class Window(unittest.TestCase):
         self.assertEqual(len(sections), 7)
         for line in sections:
             self.assertIn(rs_gui.section_step(line)[:-1], titles, line)
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Threads(unittest.TestCase):
+    """A widget freed on another thread than GTK's ends the program, at some later widget."""
+
+    def test_a_widget_is_freed_on_the_windows_thread_alone(self):
+        self.assertFalse(gc.isenabled())  # (the collector: on whichever thread it is due, else)
+        freed, ran = [], threading.Event()
+
+        class Page:
+            def __del__(self):
+                freed.append(threading.current_thread())
+
+            def work(self, what):
+                ran.what = what
+        page = Page()
+
+        def work(what):
+            page.work(what)
+        rs_gui.away(work, 5)
+        del page, work
+        end = GLib.get_monotonic_time() + 5 * 10**6
+        while not freed and GLib.get_monotonic_time() < end:
+            Gtk.main_iteration_do(False)
+            GLib.usleep(1000)
+        self.assertEqual((ran.what, freed), (5, [threading.main_thread()]))
+
+    def test_the_collector_runs_in_the_main_loop(self):
+        with mock.patch.object(rs_gui.gc, "get_count", return_value=(2001, 0, 0)), mock.patch.object(rs_gui.gc, "collect") as run:
+            self.assertTrue(rs_gui.collect())
+        run.assert_called_once_with()
 
 
 @unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")

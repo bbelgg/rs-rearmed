@@ -232,3 +232,16 @@ int dw_tcsetattr(int fd, int actions, const void *termios) {
   return no_terminal();
 }
 DW_FUNCTION("_tcsetattr", dw_tcsetattr);
+
+#ifdef __ANDROID__
+// --- what bionic has in no library: bzero, a macro there, and compiler-rt's functions, which each library has to
+// itself ---
+void dw_bzero_bionic(void *p, size_t n) { memset(p, 0, n); }
+DW_ANDROID_FUNCTION("_bzero", dw_bzero_bionic);
+
+unsigned __int128 dw_udivti3(unsigned __int128 a, unsigned __int128 b) { return a / b; }
+DW_ANDROID_FUNCTION("___udivti3", dw_udivti3);
+
+unsigned __int128 dw_umodti3(unsigned __int128 a, unsigned __int128 b) { return a % b; }
+DW_ANDROID_FUNCTION("___umodti3", dw_umodti3);
+#endif

@@ -280,4 +280,7 @@ uint32_t w32_heap_realloc(uint32_t p, uint32_t size, int in_place, int zero) {
   return q;
 }
 
+const char *w32_heap_said(uint32_t tag) {
+  return KIND(tag) == USED ? ", a block in use" : KIND(tag) == FREE ? ", a block given back" : "";
+}
 uint64_t w32_heap_taken(void) { return atomic_load_explicit(&taken, memory_order_relaxed); }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What goes along when the player moves to another phone (allowBackup="false" keeps Android's cloud out, not this):
+     the saves alone. The game's library and files stay behind: they are for the owner's own PC to copy. -->
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="root" path="." />
+  </cloud-backup>
+  <device-transfer>
+    <include domain="file" path="steam" />
+    <include domain="file" path="userdata" />
+    <include domain="file" path="players.txt" />
+  </device-transfer>
+</data-extraction-rules>

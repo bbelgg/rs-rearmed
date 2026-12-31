@@ -28,10 +28,10 @@ LP_SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
 # (as the seam's tests build it on Linux: the Darwin names it uses from compat/; -fno-omit-frame-pointer for the crash
 # report's frame chain, lp_host_fault; -ffp-contract=off, as the translated game has it: on arm64 a product and a sum
 # would become one instruction that rounds once, and what is native of the engine rounds twice, as the game does)
-LP_CFLAGS = -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -ffp-contract=off -Wall -Wno-unused-parameter -Wno-comment \
+LP_CFLAGS = -std=gnu11 -O2 -g $(PIE) -fno-omit-frame-pointer -ffp-contract=off -Wall -Wno-unused-parameter -Wno-comment \
     -Wno-format-truncation -Wno-missing-field-initializers -Wno-unused-result -fno-strict-aliasing -pthread \
     -D_GNU_SOURCE -DRC_GUEST32 \
-    -DLP_VERSION='"$(APP_VERSION)"' $(LP_SDL_CFLAGS) -Icompat -include compat/rs_linux.h -I$(LP_TGT) -I$(RUNTIME) \
+    -DLP_VERSION='"$(APP_VERSION)"' $(GLES_DEF) $(LP_SDL_CFLAGS) -Icompat -include compat/rs_linux.h -I$(LP_TGT) -I$(RUNTIME) \
     -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OVERRIDES)/mods -I$(LP)/app -I$(OGL)/src -I$(PLATFORM)/include -I../shims/include -Ilp -Isrc
 APP_VERSION ?= $(shell cat ../VERSION)
 
@@ -87,7 +87,7 @@ $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h
 # the built-in fixes the games share, built as a mod is, by the game's names at run time (as build_shims.sh)
 $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 	@mkdir -p $(LPO)
-	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
+	$(CC) -std=gnu11 -O2 -g $(PIE) -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
 	    -D_GNU_SOURCE $(LP_FIX_CFLAGS) -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -I../shims/include -c -o $@ $<
 $(LPO)/fix_sevenzip.o: LP_FIX_CFLAGS = $(SEVENZIP_CFLAGS)
 $(LPO)/fix_sevenzip.o: $(wildcard $(LZMA)/C/*.h) $(ZLIBNG)/lib/libz.a
@@ -97,25 +97,25 @@ $(LPO)/fix_sevenzip.o: $(wildcard $(LZMA)/C/*.h) $(ZLIBNG)/lib/libz.a
 $(LPO)/rt_rc_hook.o $(LPO)/rt_rc_mid.o: LP_RT_OPT = -O0
 $(LPO)/rt_%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/*.h $(RUNTIME)/*.inc) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
-	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g -fPIE -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
+	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g $(PIE) -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
 	    -include compat/rs_linux.h $(LP_RT_INC) -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 # (what reads the game's archives for the edits mods make of its files, rc_asset.h: over zlib-ng, and with the AES of the
 # Mac game's program, crypto_aes.o)
 $(LPO)/rt_rc_7z.o $(LPO)/rt_rc_psarc.o: LP_RT_INC = -I$(ZLIBNG)/include -I../shims/game/include
 $(LPO)/rt_rc_7z.o $(LPO)/rt_rc_psarc.o: $(ZLIBNG)/lib/libz.a
 $(LPO)/rt_rc_target.o: $(LP_TGT)/rc_target.c
-	$(CC) -std=gnu11 -O2 -g -fPIE -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
+	$(CC) -std=gnu11 -O2 -g $(PIE) -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 # the 32-bit Steam face (win-x86/shims/steam: its own Makefile, with the host's compilers; one run of it makes all three)
 $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o &: \
     $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h) \
     $(LP)/shims/win32_guestobj.h
-	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC) -fPIE" CXX="$(CXX) -fPIE" $(abspath $(LPO))/steam/libsteam32.a
+	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC) $(PIE)" CXX="$(CXX) $(PIE)" $(abspath $(LPO))/steam/libsteam32.a
 
 $(LPO)/win32_crypto.o: LP_CFLAGS += -I$(GAME)/include
 $(LPO)/win32_crypto.o: $(GAME)/include/rs_crypto.h
 $(LP_CRYPTO:%=$(LPO)/%.o): $(LPO)/%.o: $(GAME)/src/%.c $(GAME)/src/crypto_internal.h $(GAME)/include/rs_crypto.h
 	@mkdir -p $(LPO)
-	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wextra -pthread -D_GNU_SOURCE -Icompat -include compat/rs_linux.h \
+	$(CC) -std=gnu11 -O2 -g $(PIE) -fno-omit-frame-pointer -Wall -Wextra -pthread -D_GNU_SOURCE -Icompat -include compat/rs_linux.h \
 	    -I$(GAME)/include -c -o $@ $<
 # (the game's compress2 is zlib-ng's, win32_zlib.c: the members of its library that it takes, its names all rs_z_*)
 $(LPO)/win32_zlib.o: LP_CFLAGS += -I$(ZLIBNG)/include
@@ -125,7 +125,7 @@ $(LPO)/win32_zlib.o: $(ZLIBNG)/lib/libz.a
 $(LPO)/win32_spectrum.o: LP_CFLAGS += -I$(PFFFT)
 $(LPO)/pffft.o: $(PFFFT)/pffft.c $(PFFFT)/pffft.h
 	@mkdir -p $(LPO)
-	$(CC) -std=gnu11 -O2 -g -fPIE -fvisibility=hidden -c -o $@ $<
+	$(CC) -std=gnu11 -O2 -g $(PIE) -fvisibility=hidden -c -o $@ $<
 # (the sound engine's half of mixing at the last moment, and its smaller blocks: the audio layer's headers)
 $(LPO)/win32_lastmoment.o $(LPO)/win32_block.o: LP_CFLAGS += -I$(POLICY)
 # (its PNG and JPEG pictures are libpng's and libjpeg-turbo's, the Mac game's on Linux: linux/Makefile, PICTURES)
@@ -139,7 +139,8 @@ $(LPO)/win32_vorbis.o: $(GAME)/include/rs_vorbis.h $(GAME)/include/rs_vorbis_gam
 $(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o) $(PICTURES)/lib/libpictures.a $(ZLIBNG)/lib/libz.a
 	@mkdir -p $(LPDIR)
 	$(LD) -r -o $@ $^
-$(LPDIR)/lp-link.sh: lp/lp-link.sh
+LP_LINK_SH = $(or $(ANDROID_LP_LINK),lp/lp-link.sh)
+$(LPDIR)/lp-link.sh: $(LP_LINK_SH)
 	@mkdir -p $(LPDIR)
 	cp $< $@
 # what the setup compiles and links with when it brings its own compiler (lp-sysroot.sh)
@@ -153,9 +154,9 @@ $(LP_CRT_DIR)/.made: | $(LPO)/crt.sum
 	touch $@
 # (as the setup compiles the game's, gen_image.py's write_ninja: x86's order of memory accesses among them)
 $(LP_CRT_OBJ): %.o: $(LP_CRT_DIR)/.made $(wildcard $(RUNTIME)/*.h)
-	$(CC) -O2 -w -fPIE -fno-strict-aliasing -ffp-contract=off -DRC_GUEST32 -DRC_MO_TSO -I$(RUNTIME) -I$(@D) -c -o $@ $*.c
+	$(CC) -O2 -w $(PIE) -fno-strict-aliasing -ffp-contract=off -DRC_GUEST32 -DRC_MO_TSO -I$(RUNTIME) -I$(@D) -c -o $@ $*.c
 $(LP_CRT_DIR)/lp_crt.o: $(LP)/crt/wine/lp_crt.c $(LP_CRT_DIR)/.made
-	wine=$$(sed -n 's/.* built from \(Wine [0-9.]*[0-9]\).*/\1/p' $(LP_CRT_DIR)/lp-crt/README.txt) && $(CC) -O2 -Wall -fPIE \
+	wine=$$(sed -n 's/.* built from \(Wine [0-9.]*[0-9]\).*/\1/p' $(LP_CRT_DIR)/lp-crt/README.txt) && $(CC) -O2 -Wall $(PIE) \
 	    -DLP_CRT_DIR='"$(LP_CRT_DIR)/lp-crt"' -DLP_CRT_NAME="\"$$wine's (lp-crt.tar.xz $(LP_CRT_ID))\"" -c -o $@ $<
 $(LP_CRT_O): $(LP_CRT_OBJ) $(LP_CRT_DIR)/lp_crt.o $(LPO)/crt.sum
 	@mkdir -p $(LPDIR)
@@ -182,7 +183,7 @@ LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o $(LP_CRT_O)
 $(LPO)/test_%.o: lp/test/%.c $(LP_H)
 	$(CC) $(LP_CFLAGS) -c -o $@ $<
 $(LPO)/nogame_calls.o: $(LPO)/nogame_calls.c
-	$(CC) -fPIE -c -o $@ $<
+	$(CC) $(PIE) -c -o $@ $<
 $(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) $(LPO)/crt.sum lp/lp-link.sh $(LP_TEST_MODULES) | gl
 	CC="$(CC)" LP_LIBS=$(abspath $(OUT)) LP_SOUND_LIBS="$(if $(LP_SOUND_OBJ),-l:libasound.so.2)" \
 	    sh lp/lp-link.sh $@ $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ)

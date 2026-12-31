@@ -9,10 +9,22 @@
 #define RSL_GL_DEFINE(ret, name, args) ret(*p_##name) args;
 RSL_GL_CALLS(RSL_GL_DEFINE)
 
+// An OpenGL call by its name: the driver's, or libRSSystemGL's in its place where that has to see it (OpenGL ES, a
+// recording: linux/gl/system_gl.c)
+void *rsl_gl_proc(const char *name) {
+  static void *(*find)(const char *);
+  static int known;
+  if (!known) {  // (asked again until the library is loaded: rsl_gl_lib_fn)
+    int (*through)(void) = (int (*)(void))rsl_gl_lib_fn("rs_system_gl_through");
+    if (through && (known = 1) && through()) find = (void *(*)(const char *))rsl_gl_lib_fn("rs_system_gl_find");
+  }
+  return find ? find(name) : (void *)SDL_GL_GetProcAddress(name);
+}
+
 int rsl_gl_calls(const char *who) {
   static int ready = -1;
   if (ready >= 0) return ready;
-#define LOAD(ret, name, args) p_##name = (ret(*) args)SDL_GL_GetProcAddress(#name);
+#define LOAD(ret, name, args) p_##name = (ret(*) args)rsl_gl_proc(#name);
   RSL_GL_CALLS(LOAD)
 #define CHECK(ret, name, args)                                                                  \
   if (!p_##name) {                                                                              \

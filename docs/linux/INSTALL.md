@@ -275,6 +275,47 @@ starts with low picture settings (not released).
 If something goes wrong, see [Troubleshooting](#troubleshooting), and say in your issue which arm64 PC you have. Every
 detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).
 
+## On an Android phone (beta)
+
+The installer can put either game on your Android phone, as an app. It is a beta: so far one phone has been tried, a
+Galaxy S25 Ultra. The Real Tone Cable works there in both games.
+
+What stays behind:
+
+- The songs in the game's `dlc` folder: your custom songs, and the DLC you bought. The app can take songs in later,
+  from a folder on the phone ([the launcher's Songs](../../android/README.md#the-launcher)).
+- Mods, except the ones that have an Android version.
+
+You need:
+
+- The game installed with this installer, on an x86-64 PC. Learn & Play needs its build files too: if you had them
+  deleted after the install, turn **Delete build files after install** off and click **Install Again** first.
+- A phone or tablet with Android 11 or later and 8 GB free, and a USB cable that carries data.
+- About 750 MB of downloads from Google, the first time: its Android build tools. They come under Google's licence,
+  which the installer shows you first.
+
+Then:
+
+1. Open the installer, choose the game and click **Settings and switches…**. Under **On an Android phone (beta)**, near
+   the end of the page, click **Put on a Phone…**.
+2. Read Google's licence. To go on, click **I Accept, Continue**. The installer builds the app from your game, which
+   takes 10 to 30 minutes.
+3. When the box says **Connect your phone**, do what it says. On a Samsung, turn Auto Blocker off first. Then allow this
+   computer on the phone.
+4. The installer copies the app and the game, 6 to 7 GB. When it says it is done, open **RS Re-ARMed Mac** or
+   **RS Re-ARMed Learn & Play** on the phone.
+
+Do the same again to update the app. Your saves on the phone stay. If you stop it, the next time goes on from where it
+was.
+
+- **Never share the app's files**: the game on the phone is your own copy.
+- **Keep the key.** The first time, the installer makes `android-signing-key.json` in
+  `~/.local/share/rs-rearmed/android/`. Android takes an update from the same key alone, and removing the app removes
+  the saves in it.
+- When you are done, turn USB debugging off, and Auto Blocker on again.
+
+How to play on the phone, its settings, songs and saves: [the Android guide](../../android/README.md#the-launcher).
+
 ## Update and uninstall
 
 **Update**: when a newer version is out, the installer offers it when it opens. Click **Update Now**: the new version
@@ -294,16 +335,18 @@ If a message says the game has to be built again, open the installer, choose the
    audio device, even with the game gone.
 2. To keep your progress, back up `~/.local/share/rs-rearmed/steam/`. Learn & Play's is `learn-play/steam/` in the
    `rs-rearmed` folder.
-3. Delete RS Re-ARMed's folder and its menu entries. In a terminal:
+3. If you put a game on an Android phone, keep `~/.local/share/rs-rearmed/android/android-signing-key.json`: copy it
+   somewhere else. Without it, the app on the phone can't be updated any more, only removed, and its saves go with it.
+4. Delete RS Re-ARMed's folder and its menu entries. In a terminal:
 
    ```sh
    rm -rf ~/.local/share/rs-rearmed ~/.local/share/applications/rs-rearmed.desktop \
      ~/.local/share/applications/rs-rearmed-learn-play.desktop \
      ~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg
    ```
-4. If you put the game files or the build on another drive, delete `RS Re-ARMed` or `rs-rearmed-build` there too.
+5. If you put the game files or the build on another drive, delete `RS Re-ARMed` or `rs-rearmed-build` there too.
 
-4. If you installed third-party mods, delete their apps too:
+6. If you installed third-party mods, delete their apps too:
 
    ```sh
    rm -rf ~/.local/share/rearmed-mods ~/.local/share/rearmed-songbridge \

@@ -404,7 +404,7 @@ static void test_kill(void) {
 // not write into a program it doesn't own, must keep values set meanwhile, and
 // must leave GL on program 0 once its profiles are disabled.
 static GLuint own_program(void) {
-    const char *src[2] = {"uniform vec4 u; void main() { gl_Position = gl_Vertex + u * 0.0; }",
+    const char *src[2] = {"attribute vec4 p; uniform vec4 u; void main() { gl_Position = p + u * 0.0; }",
                           "uniform vec4 u; void main() { gl_FragColor = u; }"};
     GLuint prog = glCreateProgram();
     for (int i = 0; i < 2; i++) {

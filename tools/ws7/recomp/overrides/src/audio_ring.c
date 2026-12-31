@@ -64,7 +64,11 @@ static void small_block(void) {
   rs_audio_log("the sound engine renders %u frames at a time (RS_WWISE_BLOCK)", n);
 }
 
+#ifdef __ANDROID__
+void rs_audio_ring_init(void) {  // (by the app's start, once it has read the settings: android/mac/mac_android.c)
+#else
 __attribute__((constructor)) static void ring_init(void) {
+#endif
   small_block();
   if (rc_hook_add(RC_ADDR(ak_init), before_ak_init, NULL, NULL)) rs_audio_log("no AK::SoundEngine::Init hook point");
 }

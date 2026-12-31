@@ -14,6 +14,7 @@
 
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef __APPLE__
 #include <dlfcn.h>
@@ -601,15 +602,19 @@ static void own_target(void) {
     // Fixed function: GL_TEXTURE_2D on unit 0, the target there, is a draw that samples it (its one texel, at the
     // current coordinate 0,0, times the current colour, white); off, it is not
     glUseProgram(0);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
-    own_pixel(16, 16, 255, 255, 255, "own target: fixed function, no texture on, drawn");
-    check(own_draws() == want, "own target: fixed function, no barrier with no texture on");
-    glEnable(GL_TEXTURE_2D);
-    glClear(GL_COLOR_BUFFER_BIT);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
-    glDisable(GL_TEXTURE_2D);
-    own_pixel(16, 16, 128, 0, 0, "own target: fixed function, GL_TEXTURE_2D on, the clear before");
-    check(own_draws() == ++want, "own target: fixed function, the barrier with GL_TEXTURE_2D on");
+    if (getenv("RS_GL_ES")) {  // (Linux's OpenGL ES layer: OpenGL ES has no fixed function, and no game draws with it)
+        printf("own target, fixed function: skipped, OpenGL ES has none\n");
+    } else {
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        own_pixel(16, 16, 255, 255, 255, "own target: fixed function, no texture on, drawn");
+        check(own_draws() == want, "own target: fixed function, no barrier with no texture on");
+        glEnable(GL_TEXTURE_2D);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDisable(GL_TEXTURE_2D);
+        own_pixel(16, 16, 128, 0, 0, "own target: fixed function, GL_TEXTURE_2D on, the clear before");
+        check(own_draws() == ++want, "own target: fixed function, the barrier with GL_TEXTURE_2D on");
+    }
     // An ARB fragment program (the Cg library's arb backend): the units its text samples, texture[0] here
     const char *ext = (const char *)glGetString(GL_EXTENSIONS);
     if (ext && strstr(ext, "GL_ARB_fragment_program")) {

@@ -222,6 +222,9 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   released) have run on Linux alone too, and the same is owed for them.
 - **Two crashes seen once each**: one on the stage at the tuner skip (`lp: signal 10: guest address 0x0`), and a fault
   at guest address 0x168 before it. Neither has come back.
+- **The registers in a crash's report.** On Linux and Android the report has the processor's registers and the words of
+  the game's memory they point at (`fault_regs`, `linux/lp/lp_host.c`; not released). The Mac's (`on_fault`,
+  `win-x86/app/lp_main.c`) doesn't have them yet.
 - **A song ending a few seconds in**: with the machine heavily loaded by other builds, a song went back to its page
   soon after it started, in most runs. The profile was saved as at a song's end, and there was no game exception
   (`RC32_LOG_RAISE`). Not looked into further.

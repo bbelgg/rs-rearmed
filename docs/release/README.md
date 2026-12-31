@@ -134,6 +134,11 @@ system.
 - `tools/release/sign-linux.sh` signs each AppImage with the update key ([The update signature](#the-update-signature)).
   It runs where the key is, not where the AppImages are built.
 
+- **The Android button (beta).** `ANDROID_PARTS=DIR` beside the seed puts the Android app's ready-made parts in, and the
+  installer then can build the games for a phone. Make them at the release commit, on a PC with Android's SDK and NDK
+  ([From the installer](../../android/README.md#from-the-installer)). Without it the AppImage is as before, with no
+  button. The Release workflow doesn't make them yet.
+
 The arm64 AppImage is a beta. It sets up both games.
 
 - **Build**: `tools/release/linux.sh aarch64`, with the same seed. It refuses an AppImage without the Mac game's part.

@@ -100,6 +100,10 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `tile_gl.c`: what a tile-based graphics chip, as a Raspberry Pi's, need not load or store
   - `halves_gl.c`: uploads in two halves on a Raspberry Pi, around a fault of its driver
   - `hdr_gl.c`: what of HDR happens inside the game's frame
+  - `gles.c`, `gles_shader.c`, `gles_tex.c`: an OpenGL ES 3 layer for the Android port
+    ([android/README.md](../android/README.md)). `glrec.c` records the OpenGL calls, and `test/glreplay.c` draws a
+    recording again. None of them is in the Linux edition: only a build with `GLES=1` has them, which `check-gles`
+    makes.
   - `gen_system_gl.py`, `khronos_headers.py`: the build runs them. The first makes libRSSystemGL's forwarders. The
     second makes OpenGL's headers from Khronos's, as Mesa installs them.
 - `compat/`: the few macOS functions and header names the shared code uses, so `shims/` builds from its own sources.

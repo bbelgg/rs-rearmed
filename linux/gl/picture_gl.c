@@ -40,6 +40,7 @@
 #include <GL/gl.h>
 #include <GL/glext.h>
 
+#include "gles.h"
 #include "hdr_gl.h"
 #include "rsp_scale.h"
 #include "tile_gl.h"
@@ -367,6 +368,12 @@ static void render_size(GLint *w, GLint *h) {
     *w = g_back_w, *h = g_back_h;
     return;
   }
+#ifdef __ANDROID__  // (the Mac game's app draws at a size of its own, off a window of another: mac_android.c)
+  if (g_screen) {
+    *w = g_screen_w, *h = g_screen_h;
+    return;
+  }
+#endif
   EGLDisplay d = eglGetCurrentDisplay();
   EGLSurface s = eglGetCurrentSurface(EGL_DRAW);
   EGLint sw = 0, sh = 0;
@@ -494,6 +501,9 @@ static void outdate(GLuint f) {
 // buffer holds, in all of its samples. F is bound, R what twinnable() took.
 static void fill_twin(GLuint f, fbo_rec *r) {
   tex_rec *c = tex_of(r->color, 0), *d = depth_of(r, 0);
+  // (OpenGL ES copies nothing into a framebuffer with samples, 3.2's 18.3.1: there the back buffer waits for a clear,
+  // as it did, and anti-aliasing changed in play may not reach it before the next start)
+  if (rs_gles_on()) return;
   if (r->color != g_back_tex || (c->valid && d->valid) || !make_twin(f, r)) return;
   MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
   MESA_FN(blit, void (*)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum),

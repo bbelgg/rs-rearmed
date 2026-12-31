@@ -49,12 +49,21 @@ static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_LAST
 const char *const lp_linux_options_keys[] = {NULL};
 static const char *const linux_toggles[] = {NULL};
 #endif
+// The Android app's own, after them (android/android_settings.py: ANDROID_ONLY)
+#ifdef __ANDROID__
+static const char *const android_keys[] = {"RS_HUD", "RS_AUDIO_OUTPUT_NODE", NULL};
+#else
+static const char *const android_keys[] = {NULL};
+#endif
 enum { NKEYS = sizeof lp_settings_keys / sizeof lp_settings_keys[0] - 1 };
 enum { NMKEYS = sizeof lp_options_keys / sizeof lp_options_keys[0] - 1 };
-enum { NOKEYS = NMKEYS + sizeof lp_linux_options_keys / sizeof lp_linux_options_keys[0] - 1 };
+enum { NLKEYS = NMKEYS + sizeof lp_linux_options_keys / sizeof lp_linux_options_keys[0] - 1 };
+enum { NOKEYS = NLKEYS + sizeof android_keys / sizeof android_keys[0] - 1 };
 
-// An options key by its number: the shared list's, then Linux's own.
-static const char *option_key(int i) { return i < NMKEYS ? lp_options_keys[i] : lp_linux_options_keys[i - NMKEYS]; }
+// An options key by its number: the shared list's, then Linux's own, then the Android app's.
+static const char *option_key(int i) {
+  return i < NMKEYS ? lp_options_keys[i] : i < NLKEYS ? lp_linux_options_keys[i - NMKEYS] : android_keys[i - NLKEYS];
+}
 
 // Toggles: only 0 or 1 counts, as in settings.env. Every other options key takes any non-empty value.
 // The key is line's first klen bytes (its ends already trimmed by the caller).

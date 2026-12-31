@@ -119,8 +119,9 @@ SUITES = {
                       " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
                       " && {py} linux/install/test_rs_gui.py && {py} linux/install/test_mac_build_linux.py"
                       " && {py} linux/install/test_rs_mac.py && {py} linux/install/test_rs_shaders.py"
-                      " && {py} linux/install/test_rs_cards.py"),
+                      " && {py} linux/install/test_rs_cards.py && {py} linux/install/test_rs_android.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
+    "android.compile": ("the Android app without the game (needs Android's SDK and NDK)", "cmd", "android/check.sh"),
 }
 
 RECOMP = ("hooks", "inner64", "inner32", "hand32", "spill32", "x87", "sse", "drop64", "drop32", "decode")
@@ -233,7 +234,7 @@ RULES = {
                  "test_downloads.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
                  "install/test_lp_build_linux.py", "install/test_rs_gui.py", "install/test_rs_mods.py",
-                 "install/test_rs_shaders.py", "install/test_rs_cards.py",
+                 "install/test_rs_shaders.py", "install/test_rs_cards.py", "install/test_rs_android.py",
                  "record_pipelines.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
@@ -609,6 +610,17 @@ RULES = {
     "ios/compat/rs_usb_pick.h": rule(suites=["ct.audio", "ios.compile"]),
     # (settings: test_settings.py runs its Rocksmith.ini forcing beside the Mac launcher's)
     "ios/mac/rsp_ios_launch.c": rule(suites=["ios.compile", "settings"]),
+
+    # Android (a beta: its apps are built on the owner's PC, android/build_lp.py, build_mac.py).
+    "android/": rule(suites=["android.compile"]),
+    # (the x86-64 AppImage carries them for its installer's button, linux/install/rs_android.py: linux/Makefile's ANDROID_PARTS)
+    **{"android/" + f: rule(build=[LINUX], suites=["android.compile", "linux"])
+       for f in ("build_lp.py", "build_mac.py", "android_settings.py", "deploy.py", "pack_apk.py")},
+    # (linux/Makefile includes it, where the compiler is the NDK's)
+    "android/android.mk": rule(build=[LINUX], suites=["android.compile"]),
+    # (the renderer's OpenGL ES 3 layer and its recorder, which no Linux build has but make -C linux check-gles')
+    **{"linux/gl/" + f: rule(suites=["android.compile"])
+       for f in ("gles.c", "gles_etc.h", "gles_shader.c", "gles_tex.c", "glrec.c", "gen_glrec.py")},
 }
 
 # The iOS builds (ios/build_lp.sh, ios/build_mac.sh) compile these too: what of them builds without the game is
@@ -627,7 +639,9 @@ for _prefix, _rule in RULES.items():
 # arm64's; but for what only the x86-64 program has: the Mac game's code run as it is.
 X86_64_ALONE = ("linux/src/loader.c", "linux/src/patch.c", "linux/src/direct.c", "linux/src/libraries.c",
                 "linux/gen_mids.py", "linux/gen_edits.py", "linux/patch-sites.tsv", "linux/patch-edits.tsv", "linux/test/call_test.c",
-                "linux/test/patch_test.c", "linux/test/crypto_test.c")
+                "linux/test/patch_test.c", "linux/test/crypto_test.c",
+                "android/build_lp.py", "android/build_mac.py", "android/android_settings.py", "android/deploy.py",
+                "android/pack_apk.py")
 for _prefix, _rule in RULES.items():
     if LINUX in _rule["build"] and _prefix not in X86_64_ALONE:
         for _k in ("build", "run"):
@@ -647,6 +661,23 @@ def rule_for(path):
         if hit and (best is None or len(prefix) > len(best)):
             best = prefix
     return RULES[best] if best is not None else None
+
+
+# What android/check.sh compiles of the others', with Android's C library: in the app without a game (android/build_stub.sh),
+# and in both games' libraries, of which here is what has an #ifdef of Android's (test_release.py looks for one that is
+# missing) and the makefiles. Each keeps its own rule, or its folder's.
+ANDROID_BUILT = ("linux/Makefile", "linux/lp/lp.mk", "linux/mac/mac.mk", "linux/compat/", "linux/darwin/", "linux/gl/gles.h",
+                 "linux/gl/glrec.h", "linux/gl/picture_gl.c", "linux/src/hdr_window.c", "linux/lp/lp_host.c", "linux/lp/lp_window.c", "linux/src/imports.c",
+                 "linux/src/main.c", "linux/src/sdl_screen.c", "linux/src/shell.c", "linux/src/translated.c", "linux/src/upscale.c",
+                 "ios/mac/rsp_ios_launch.c", "tools/ws7/recomp/overrides/mods/menu_options_common.c",
+                 "tools/ws7/recomp/overrides/mods/mods.c", "tools/ws7/recomp/overrides/src/audio_ring.c",
+                 "tools/ws7/recomp/runtime/rc_file.c",
+                 "tools/ws8/netguard/netguard_linux.c", "tools/ws8/netguard/netguard_rules.h", "win-x86/app/lp_main.c",
+                 "win-x86/app/lp_screen.c", "win-x86/app/lp_settings.c", "win-x86/shims/d3d9/", "win-x86/shims/win32_d3d9.c",
+                 "win-x86/shims/win32_kernel32.c", "win-x86/shims/win32_menu_options.c", "win-x86/test/d3d9_test.c")
+for _path in ANDROID_BUILT:
+    RULES[_path] = dict(rule_for(_path))
+    RULES[_path]["suites"] += ("android.compile",)
 
 
 def scope(paths):

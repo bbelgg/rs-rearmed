@@ -305,6 +305,12 @@ void RC_FN(menu_ads_refresh)(rc_ctx *c) {
     uint32_t states = json_find(&f, btn, gtext(&f, "States"));
     const char *why = rs_menu_locked(o);
     if (states) set_bool(&f, states, "Locked", why != NULL);
+#ifdef __ANDROID__  // (the text table's says what a PC's DISPLAY does)
+    if (!strcmp(o->id, "rsFrameRate"))
+      set_loc(
+          &f, btn, "Description",
+          "Frames a second. Above 60 is smoother and takes more power. Takes effect the next time the game starts.");
+#endif
     if (why == RS_MENU_SESSION)
       set_session_value(&f, btn, o);
     else

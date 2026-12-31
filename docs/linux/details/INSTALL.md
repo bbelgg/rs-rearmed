@@ -1167,6 +1167,20 @@ Not on the page:
 - **Steady latency for USB audio.** This is a WirePlumber rule for every program, which the Mac game's page writes or
   removes. Where it is on, Learn & Play has it too.
 
+## On an Android phone
+
+A beta: [how](../INSTALL.md#on-an-android-phone-beta), and [all about the app](../../../android/README.md). In a
+terminal:
+
+```sh
+RS_Re-ARMed-<version>-x86_64.AppImage android [--learn-play] [--accept-licence] [--no-phone]
+```
+
+Without `--accept-licence` it shows Google's licence and asks. `--no-phone` ends after the build. What it adds is in
+`android/` of the home: `tools/` (Google's, about 500 MB), `mac/` and `learn-play/` (the builds) and
+`android-signing-key.json`. All but the key can be deleted: the next time makes it again. A game that is built in
+another folder (**Build folder**, or `$RS_BUILD_DIR`) has its app's build there too, in `android/`.
+
 ## iPhone and iPad
 
 Not applicable. The iPhone and iPad app (experimental, not released, [ios/README.md](../../../ios/README.md)) is the

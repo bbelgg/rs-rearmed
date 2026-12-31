@@ -155,7 +155,7 @@ DW_FUNCTION("_pthread_cond_broadcast", dw_pthread_cond_broadcast);
 int dw_pthread_key_create(unsigned long *key, void (*destructor)(void *)) {
   pthread_key_t k;
   int r = pthread_key_create(&k, destructor);
-  if (!r) *key = k;
+  if (!r) *key = (unsigned)k;  // (an int with its top bit set in bionic)
   return DW_ERR(r);
 }
 DW_FUNCTION("_pthread_key_create", dw_pthread_key_create);

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the project's own guitar pick, not the game's icon -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+  <path android:fillColor="#FF101418" android:pathData="M0,0h48v48h-48z" />
+  <path android:fillColor="#FFE8781E" android:pathData="M24,41C19,41 8,22 8,15C8,9 16,7 24,7C32,7 40,9 40,15C40,22 29,41 24,41Z" />
+</vector>

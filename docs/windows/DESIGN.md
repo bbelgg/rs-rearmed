@@ -364,6 +364,10 @@ The D3D9 tests use it, on both backends.
   - Where Mesa runs its own thread for OpenGL (glthread: AMD's driver and zink do by default), the uploads stay
     `glBufferSubData`. A map waits for that thread, and the driver copies a `glBufferSubData` rather than wait.
   - `LP_D3D9_UNSYNC=0` keeps the uploads `glBufferSubData` everywhere. `=1` maps with glthread too.
+  - `LP_D3D9_MAPPED=1`, the Android app's default, goes without the map and unmap too: a dynamic buffer's storage stays
+    mapped, and an upload is a copy. The main menu uploads about 120 times a frame and its question before leaving 20,
+    and on a phone the menu was the slower by far. A DISCARD, and a lock that is neither DISCARD nor NOOVERWRITE, takes
+    another of the buffer's storages, of up to sixteen, that a fence says the GPU is done with.
   - With those maps an event query is answered once the GPU has reached it (a GL fence). A game may wait for one before
     it writes over what earlier draws read. Elsewhere the query is answered at once, as GL keeps a `glBufferSubData`
     after those draws.

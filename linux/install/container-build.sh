@@ -25,8 +25,10 @@
 # none (linux/Makefile appdir); a release leaves it out until THIRD_PARTY_NOTICES.md names what it holds.
 # MAC_GAME=0 (or empty; aarch64): the AppImage is made without the Mac game's part (linux/Makefile appdir), and sets up
 # Learn & Play alone. The checks have the Mac game's (mac-check, with no game) either way, as make check runs them.
-# VULKAN=0: without the Vulkan renderer (a trial, which the player chooses in the installer; OpenGL is the default), and
-# with none of what it takes to build in the container's image (linux/Makefile appdir, Containerfile).
+# ANDROID_PARTS=DIR (x86_64): the installer can put the games on an Android phone, with the app's ready-made parts in
+# DIR (android/build_lp.py and build_mac.py --make-parts DIR, on a PC with Android's SDK: android/README.md). VULKAN=0:
+# without the Vulkan renderer (a trial, which the player chooses in the installer; OpenGL is the default), and with none
+# of what it takes to build in the container's image (linux/Makefile appdir, Containerfile).
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
@@ -67,9 +69,15 @@ fi
 if [ -n "$crt" ]; then
     set -- "$@" -v "$(cd "$(dirname "$LP_CRT")" && pwd)/$(basename "$LP_CRT"):$crt:ro"
 fi
+parts=  # (make's ANDROID_PARTS)
+if [ -n "${ANDROID_PARTS:-}" ] && [ "$arch" = x86_64 ]; then
+    [ -f "$ANDROID_PARTS/mac/parts.json" ] || { echo "container-build: ANDROID_PARTS has no parts of the app: $ANDROID_PARTS" >&2; exit 1; }
+    parts=/android-parts
+    set -- "$@" -v "$(cd "$ANDROID_PARTS" && pwd):$parts:ro"
+fi
 "$engine" run --rm $platform --security-opt label=disable $as_caller -v "$root":/src "$@" -w /src/linux "$image" \
     make OUT=../$out APP_BUILD="$build" LP_SYSROOT="${LP_SYSROOT:-}" ${RS_LP_SEED:+RS_LP_SEED=/lp-seed.bin} \
-    LP_CRT="$crt" ${emulated:+EMULATED=1} \
+    LP_CRT="$crt" ANDROID_PARTS="$parts" ${emulated:+EMULATED=1} \
     ${vulkan:+VULKAN=1 VK_LIBS="-lglslang -lglslang-default-resource-limits"} \
     MAC_GAME="${MAC_GAME-1}" all gl check appimage
 if [ -f "$root/$out/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin" ]; then

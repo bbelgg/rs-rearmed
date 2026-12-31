@@ -78,7 +78,13 @@ static int by_name(const char *name, void *old, size_t *oldlen) {
     return give(old, oldlen, &v, 8);
   }
   if (!strcmp(name, "hw.logicalcpu") || !strcmp(name, "hw.physicalcpu") || !strcmp(name, "hw.ncpu")) {
+#ifdef __ANDROID__  // (a phone turns its cores off and on; told of one, the game starts no workers, and faults for want
+                    // of them)
+    int32_t v = (int32_t)sysconf(_SC_NPROCESSORS_CONF);
+    if (v < 2) v = 2;
+#else
     int32_t v = (int32_t)sysconf(_SC_NPROCESSORS_ONLN);
+#endif
     return give(old, oldlen, &v, 4);
   }
   if (!strcmp(name, "hw.cachelinesize"))

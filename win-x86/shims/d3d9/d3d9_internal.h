@@ -100,6 +100,10 @@ typedef struct {
     uint32_t took_lo, took_hi;    // and what draws read of it lies in [took_lo, took_hi)
     int from_before;              // it was asked for before
     uint8_t *sent;                // LP_D3D9_FILL=check: for each byte whether a fill left it out
+    // a dynamic buffer's storage that stays mapped (d3d9_resource.c, LP_D3D9_MAPPED): buf's, the others a DISCARD goes
+    // round, and what each still waits for; stores 0: not this one's
+    struct { GLuint buf; uint8_t *map; void *fence; uint64_t left; } store[16];
+    int stores, at;
     int shared;  // the renderer reads the guest copy itself, at the draw: an Unlock says what changed, no draw uploads
 #endif
 } d3d9_buffer;
@@ -135,6 +139,7 @@ extern uint64_t d3d9_buffer_checks[3];
 extern uint64_t d3d9_events[2];
 void d3d9_buffer_log_uploads(void);
 int d3d9_buffer_unsync(void);
+int d3d9_buffer_mapped(void);  // and whether their storage stays mapped (LP_D3D9_MAPPED)
 #endif
 
 // What the device is asked for, told to whoever compares two ways of asking (win32_draw.c's check); 0 but then. a..d:
@@ -329,6 +334,9 @@ void d3d9_state_defaults(d3d9_device *d, d3d9_state *s);
 void d3d9_shader_log_created(const d3d9_sm *sm);  // LP_SHADER_LOG (d3d9_device.c)
 void d3d9_shader_log_program(const char *kind, const d3d9_sm *vs, const d3d9_sm *ps, const void *key, size_t keylen,
                              const char *vsrc, const char *fsrc);
+// A program the driver refused: said once (the program is kept as failed, and its draws are left out)
+void d3d9_program_failed(const char *what, uint32_t vs_id, uint32_t ps_id, const char *log, const char *vsrc,
+                         const char *fsrc);
 GLuint d3d9_gl_link(const char *vs, const char *fs, void (*bind)(GLuint, void *), void *arg, char *log, size_t loglen);
 GLint d3d9_gl_uloc(GLuint p, const char *name);  // name, else name[0]
 extern int d3d9_program_failures;

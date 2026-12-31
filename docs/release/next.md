@@ -197,4 +197,5 @@ empties this file. -->
 - **Your game on an Android phone, as a beta.** The Linux installer, on an x86-64 PC, can build an app from either of
   your installed games and put it on your phone over USB: **Settings and switches…**, then **Put on a Phone…**. So far
   it has been played on one phone, a Galaxy S25 Ultra, with a guitar on the Real Tone Cable: tell us how yours does. The
-  app loads mods that were made for Android.
+  app loads mods that were made for Android. Your custom songs and the DLC you bought stay on the PC; the app can take
+  songs in from a folder on the phone.

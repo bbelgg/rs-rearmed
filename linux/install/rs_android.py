@@ -18,6 +18,7 @@
 
 x86-64 PCs alone: Google has no NDK for Linux on arm64.
 """
+import contextlib
 import os
 import re
 import shutil
@@ -419,6 +420,52 @@ def installed(home, lp):
     return rs_lp.installed(rs_lp.home_of(home)) if lp else rsi().set_up(home)
 
 
+def can_build(home, lp):
+    """A Failure where the build would only find out after the download that it can't be done."""
+    game_home, where = rs_lp.home_of(home) if lp else home, folder(home)
+    if any(ch.isspace() for ch in where):
+        raise Failure("The app can't be made with RS Re-ARMed in a folder with a space in its path (%s): Google's build tools "
+                      "can't be used there." % home, 2)
+    out = build_folder(home, lp)
+    if any(ch.isspace() for ch in out):
+        raise Failure("The app can't be built in a folder with a space in its path (%s). Choose another build folder "
+                      "(RS_BUILD_DIR in a terminal)." % out, 2)
+    if not lp:
+        return
+    if rs_lp.build_away(game_home):
+        raise Failure("The app is built from the files that Learn & Play was built with, and %s isn't there now. Connect its disk, "
+                      "then try again. If you no longer have it, click Install Again first." % rs_lp.build_away(game_home), 3)
+    made = rs_lp.build_dir(game_home)
+    if rs_places.build_deleted(game_home) or not os.path.exists(os.path.join(made, "venv", "bin", "python")):
+        raise Failure("The app is built from the files that Learn & Play was built with, and they aren't there any more. Choose Game: "
+                      "Learn & Play in the installer, turn \"Delete build files after install\" off and click Install Again. Then "
+                      "put the game on the phone.", 3)
+
+
+def menus(home, lp, progress, run_child=None):
+    """The copy's menus made by this version, as the game's next start here would make them (rs_lp.start_game,
+    rs_install.prepare): they go to the phone, and the app has this version's program. Learn & Play's program here is linked
+    again first, as the copy's menus are its own too."""
+    r = rsi()
+    import rs_settings
+    game_home = rs_lp.home_of(home) if lp else home
+    with r.one_game(game_home, edition(lp) if lp else None, by_name=True, setup=True):
+        host = None
+        if lp:
+            with contextlib.suppress(r.Failure):  # (a build without Learn & Play's program: the one here stays, with its menus)
+                host = rs_lp.host_dir()
+            if host and (rs_lp.relink_needed(game_home, host) or rs_lp.linked(game_home).get("crt") != rs_lp.crt_wanted(game_home, host)):
+                rs_lp.relink(game_home, host, progress, r.version(), run_child)
+        players = os.environ.get("RS_MODS_PLAYERS") or rs_settings.read_options(game_home).get("RS_MODS_PLAYERS", "")
+        said, r.starting.said = r.starting.said, True  # (no game starts, so no notification that one does)
+        try:
+            note = r.menu_overlay(game_home, edition=edition(lp), players=players in ("", "3", "4"), older=lp and not host)
+        finally:
+            r.starting.said = said
+    if note:
+        progress.say(note)
+
+
 def build(home, lp, args, progress, run_child=None):
     game_home = rs_lp.home_of(home) if lp else home
     out = build_folder(home, lp)
@@ -467,6 +514,7 @@ def run(args, run_child=None):
                       "This copy of RS Re-ARMed was made without the Android app's parts.", 2)
     if not installed(home, lp):
         raise Failure("Install %s on this computer first: the app is built from it." % r.game_name(edition(lp) if lp else None), 3)
+    can_build(home, lp)
     gamefiles, _ = r.the_tools()
     gamefiles.GUIDE.update(GUIDE)
     progress, guide = gamefiles.Progress(args.progress_lines), gamefiles.Guide(args.progress_lines)
@@ -475,6 +523,7 @@ def run(args, run_child=None):
         raise KeyboardInterrupt
     before = signal.signal(signal.SIGTERM, stop), signal.signal(signal.SIGHUP, stop)
     try:
+        menus(home, lp, Part(progress, 0.0, 0.0), run_child)
         get_tools(args, home, Part(progress, 0.0, 0.1))
         build(home, lp, args, Part(progress, 0.1, 0.6), run_child)
         if args.no_phone:

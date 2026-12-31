@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rs_android as ra  # noqa: E402
 import rs_install  # noqa: E402
+import rs_lp  # noqa: E402
 
 LLVM = ra.NDK_TOP + ra.LLVM
 
@@ -205,6 +206,7 @@ class All(unittest.TestCase):
         os.makedirs(self.home)
         for p in (mock.patch.dict(os.environ, {"RS_ANDROID_PARTS": self.parts}), mock.patch.object(rs_install, "MACHINE", "x86_64"),
                   mock.patch.object(ra, "installed", return_value=True), mock.patch.object(ra, "get_tools"),
+                  mock.patch.object(ra, "can_build"), mock.patch.object(ra, "menus"),
                   mock.patch.object(ra, "Adb", return_value=mock.Mock(devices=lambda: {"A": "device"}, prop=lambda s, n: "", locked=lambda s: False))):
             p.start()
             self.addCleanup(p.stop)
@@ -276,6 +278,13 @@ class All(unittest.TestCase):
         os.makedirs(inside)  # (one made before the folder was chosen goes on)
         self.assertEqual(ra.build_folder(self.home, True), inside)
 
+    def test_the_menus_before_the_build_and_the_checks_before_the_download(self):
+        calls = mock.Mock()
+        for name in ("can_build", "menus", "get_tools"):
+            calls.attach_mock(getattr(ra, name), name)
+        self.go(no_phone=True)
+        self.assertEqual([c[0] for c in calls.mock_calls], ["can_build", "menus", "get_tools"])
+
     def test_a_build_that_fails_copies_nothing(self):
         r, ran, _ = self.go(code=1)
         self.assertIn("not built", r)
@@ -290,6 +299,90 @@ class All(unittest.TestCase):
         self.assertFalse(ra.offered(False))
         with mock.patch.object(ra, "installed", return_value=False):
             self.assertIn("first", self.go()[0])
+
+
+class Before(unittest.TestCase):
+    """What is found out before anything is downloaded, and the copy's menus."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.home = os.path.join(t.name, "home")
+        self.lp = os.path.join(self.home, "learn-play")
+        for d in ("build/venv/bin", "game/.rearmed", "image"):
+            os.makedirs(os.path.join(self.lp, d))
+        os.makedirs(os.path.join(self.home, "game", ".rearmed"))
+        self.python = os.path.join(self.lp, "build", "venv", "bin", "python")
+        open(self.python, "w").close()
+        p = mock.patch.dict(os.environ)
+        p.start()
+        self.addCleanup(p.stop)
+        for k in ("RS_BUILD_DIR", "RS_MODS_PLAYERS"):
+            os.environ.pop(k, None)
+
+    def refused(self, home=None, lp=True):
+        with self.assertRaises(rs_install.Failure) as e:
+            ra.can_build(home or self.home, lp)
+        return str(e.exception)
+
+    def test_a_game_whose_build_was_deleted(self):
+        ra.can_build(self.home, True)
+        open(os.path.join(self.lp, "build-deleted"), "w").close()
+        self.assertIn("Install Again", self.refused())
+        os.remove(os.path.join(self.lp, "build-deleted"))
+        os.remove(self.python)
+        self.assertIn("Install Again", self.refused())
+        ra.can_build(self.home, False)  # (the Mac game's isn't needed)
+
+    def test_a_build_on_a_disk_that_isnt_there(self):
+        with open(os.path.join(self.lp, "build-dir"), "w") as f:
+            f.write("/nowhere/disk/win-x86\n")
+        self.assertIn("/nowhere/disk/win-x86", self.refused())
+
+    def test_a_space_in_the_path(self):
+        self.assertIn("space", self.refused(os.path.join(self.home, "my games"), False))
+        os.environ["RS_BUILD_DIR"] = "/my builds"
+        self.assertIn("another build folder", self.refused(lp=False))
+
+    def menus(self, lp=True, needed=False, players=None, relink=None):
+        os.environ.pop("RS_MODS_PLAYERS", None)
+        if players:
+            os.environ["RS_MODS_PLAYERS"] = players
+        with mock.patch.object(rs_lp, "host_dir", return_value="/host"), mock.patch.object(rs_lp, "relink_needed", return_value=needed), \
+                mock.patch.object(rs_lp, "crt_wanted", return_value=None), mock.patch.object(rs_lp, "relink", side_effect=relink) as linked, \
+                mock.patch.object(rs_install, "game_running", return_value=False), \
+                mock.patch.object(rs_install, "menu_overlay", return_value="made again") as made:
+            progress = mock.Mock()
+            try:
+                ra.menus(self.home, lp, progress)
+            except rs_install.Failure as e:
+                return str(e), linked, made
+        progress.say.assert_called_once_with("made again")
+        return None, linked, made
+
+    def test_the_menus_are_this_versions(self):
+        _, linked, made = self.menus(lp=False)
+        made.assert_called_once_with(self.home, edition="mac", players=True, older=False)
+        linked.assert_not_called()
+        _, linked, made = self.menus(players="2")
+        made.assert_called_once_with(self.lp, edition="learn-play", players=False, older=False)
+        linked.assert_not_called()
+        with open(os.path.join(self.lp, "options.env"), "w") as f:
+            f.write("RS_MODS_PLAYERS=2\n")
+        self.assertFalse(self.menus()[2].call_args.kwargs["players"])
+
+    def test_learn_and_plays_program_goes_along_with_its_menus(self):
+        _, linked, made = self.menus(needed=True)
+        self.assertEqual((linked.call_count, made.call_count), (1, 1))
+        said, _, made = self.menus(needed=True, relink=rs_install.Failure("Install Again", 3))
+        self.assertEqual(said, "Install Again")
+        made.assert_not_called()
+
+    def test_not_while_the_game_runs(self):
+        with rs_install.one_game(self.lp, "learn-play"):
+            said, _, made = self.menus()
+        self.assertIn("running", said)
+        made.assert_not_called()
 
 
 if __name__ == "__main__":

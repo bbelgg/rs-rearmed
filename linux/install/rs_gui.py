@@ -692,8 +692,8 @@ class PhonePage(Gtk.Dialog):
         box.pack_start(label("The installer builds an app from your installed game, which can take 10 to 30 minutes, then copies "
                              "it and the game to your phone over USB. You need a phone with Android 11 or later and 8 GB free, "
                              "and its cable. The installer says when to connect it and what to do on it.", wrap=True), False, False, 0)
-        box.pack_start(label("The game on the phone is yours: don't share it. Your custom songs stay behind; the app can take "
-                             "some in later. " + ("These mods go along: %s." % ", ".join(mods) if mods else
+        box.pack_start(label("The game on the phone is yours: don't share it. The songs in the game's dlc folder stay behind, "
+                             "the ones you bought too. The app can take songs in later. " + ("These mods go along: %s." % ", ".join(mods) if mods else
                                                  "Mods need an Android version of their own, and you have none installed."), wrap=True), False, False, 0)
         self.terms = None
         if size:

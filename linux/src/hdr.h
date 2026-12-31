@@ -68,6 +68,9 @@ void rsl_hdr_before_swap(void);
 // had on this desktop among it; and once it has its context, rsl_hdr_start's part. From then on the renderer asks
 void rsl_hdr_vk_window(rs_gfx_window *win);
 void rsl_hdr_vk_start(SDL_Window *window);
+// Whether the desktop is a Wayland one without a queue for frames (rs_gfx_window::holds), or can't be asked: with HDR
+// or without. 0 where SDL goes through anything but Wayland
+int rsl_wayland_holds(void);
 
 // --- hdr.c ---
 // Tells libRSSystemGL of the level, before the game makes a texture

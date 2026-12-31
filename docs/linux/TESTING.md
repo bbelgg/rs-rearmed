@@ -289,7 +289,9 @@ What each test checks:
     is as bright as the screen gets, and a screen turned HDR and back. Learn & Play's window starts hidden: it is
     `lp-check`'s `lp_window_test`, where that is built. Without `RS_HDR`, nothing may be said of the window.
 
-    The Vulkan renderer's window is opened there too, on Mesa's software Vulkan.
+    The Vulkan renderer's window is opened there too, on Mesa's software Vulkan. In one of those runs the desktop has
+    no `wp_fifo_v1`, and never says that a frame was shown, as behind another window. The program's frames have to go
+    on (`--no-fifo`, `--covered`).
   - `make -C linux check-vulkan` draws `hdr_gl_test.c`'s frames with the Vulkan renderer (`HDR_TEST_VULKAN=1`).
 
   Half floats are beyond that compositor: those were run on a headless KWin.
@@ -320,6 +322,8 @@ What each test checks:
     calls can come back with (`RS_POOR_WINDOW=present@60:lost,...`), and a card that is lost, or hangs, under the
     window. It also has a made-up screen that no frame comes on for four seconds (`RS_POOR_SCREEN=1-5`), as with a
     window that something covers and SDL says nothing of (`covered`). The program's frames have to go on meanwhile.
+    With `RS_POOR_HOLDS=1` that screen's presents wait for the last frame too, as on a Wayland desktop without
+    `wp_fifo_v1`, and `HOLDS=1` tells the renderer of it.
   - The picture's way into the window has `linux/test/vk_picture_test.c`. It draws one picture with the shell's passes
     of each renderer (the render scale, sharpening, a mod's grade, Learn & Play's back buffer in a window of another
     shape), and the test compares the two. Its `pace` holds the rule for frames that begin evenly, against a desktop and

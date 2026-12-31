@@ -518,15 +518,6 @@ To do before a release, and after it, with no promise of when:
   been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). HDR is in it, and
   has been seen on an HDR projector with NVIDIA's own driver. Not yet: Steam's overlay and anti-aliasing of Learn & Play's
   menus and texts in a frame that draws no 3D stage.
-  - A present that holds the game, on Wayland without `wp_fifo_v1`. Behind a window no one sees, the game stands still
-    until the window is seen again, and reads none of its events. It takes `SDL_VIDEODRIVER=wayland`, as SDL goes
-    through Xwayland there by itself. And one of these: a driver that doesn't tell when a frame is on the screen, a
-    window covered within the first 30 presents, or frames slower than the screen. In a headless compositor without that
-    protocol one present on AMD's driver took 4.7 s, as long as the window was covered.
-  - To do for that: look for `wp_fifo_manager_v1` in SDL's `wl_display` (`hdr_window.c` has the calls), and tell the
-    renderer of a desktop without it, by a new field at the end of `rs_gfx_window`. Each frame then waits for the last
-    from the start. Where the driver doesn't tell, the swapchain is `MAILBOX`, and `rsl_vk_wait` keeps the rate. Both
-    held in that compositor. The look itself isn't written.
 - **Song Stems on Linux** ([Decisions](#decisions)). Its helper and the GPU routes are on
   rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`). What was left on them is in
   [the Log](../LOG.md#log) (2026-12-10).

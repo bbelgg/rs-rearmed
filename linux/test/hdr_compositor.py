@@ -15,6 +15,8 @@ standard output for each thing the window says; PROTOCOL ERROR where it breaks t
     --features LIST     color-management-v1's features by number (parametric 1, primaries 2, luminances 4, mastering 5)
     --no-management     without the protocol
     --eight             buffers of 8 bits a colour alone
+    --no-fifo           without wp_fifo_v1, the desktop's queue for frames
+    --covered           from the third frame on no frame is said to be shown, as behind another window
 """
 import argparse
 import json
@@ -112,7 +114,9 @@ class Window:
             self.event(1, 1, uints(number))
             return
         self.new(number, "wl_registry")
-        names = [("wl_compositor", 6), ("wl_shm", 1), ("xdg_wm_base", 5), ("wl_output", 4), ("wp_fifo_manager_v1", 1)]
+        names = [("wl_compositor", 6), ("wl_shm", 1), ("xdg_wm_base", 5), ("wl_output", 4)]
+        if not self.a.no_fifo:
+            names.append(("wp_fifo_manager_v1", 1))
         if not self.a.no_management:
             names.append(("wp_color_manager_v1", 1))
         for k, (name, version) in enumerate(names, 1):
@@ -205,6 +209,8 @@ class Window:
             self.last = (b, bytes(b["pool"]["memory"][b["offset"]:b["offset"] + b["stride"] * b["h"]]), state["description"],
                          self.hdr)
             self.event(pending["buffer"], 0)
+        if self.a.covered and self.frames > 2:
+            return
         for callback in state["callbacks"]:
             self.event(callback, 0, uints(int(time.time() * 1000) & 0xffffffff))
             self.event(1, 1, uints(callback))
@@ -331,6 +337,8 @@ def main(argv):
     ap.add_argument("--features", type=lambda s: [int(k) for k in s.split(",") if k], default=[1, 2, 4, 5])
     ap.add_argument("--no-management", action="store_true")
     ap.add_argument("--eight", action="store_true")
+    ap.add_argument("--no-fifo", action="store_true")
+    ap.add_argument("--covered", action="store_true")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(line_buffering=True)
     os.makedirs(a.folder, exist_ok=True)

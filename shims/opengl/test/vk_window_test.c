@@ -13,7 +13,8 @@
 //   trouble  the errors a window's calls come back with (vk_poor.c makes them): frames go on after each
 //   covered  a window no one sees, which the program isn't told: no frame comes on the screen for some seconds
 //            (vk_poor.c has such a screen, RS_POOR_SCREEN). The program's frames go on meanwhile, and are shown again
-//            after. BEHIND=0: with low-latency presentation
+//            after, though each waits for the graphics card, as a game's do. BEHIND=0: with low-latency presentation.
+//            HOLDS=1: the desktop's presents hold the program, as rs_gfx_window::holds says
 //   pace     200 frames with the wait for the screen, and what the driver says of them (needs a display)
 //   full     into full screen and back, minimised and back (needs a desktop)
 //   follow   FOLLOW seconds (20) of frames, for someone or a script to move the window, cover it, minimise it, or give it
@@ -77,6 +78,7 @@ static void events(void) {
 
 static rs_gfx_context *context(int w, int h) {
     rs_gfx_window g = {win, extensions, surface, size, presented};
+    g.holds = getenv("HOLDS") != NULL;
     return rs_gfx_create_window(&g, w, h);
 }
 
@@ -473,6 +475,8 @@ static void covered(rs_gfx_context *c) {
     // (5.5 s, and until frames are shown again: a busy PC begins late. The first has the shaders to make)
     for (; last - t0 < 5500000000ull || (s.sent < sent + 20 && last - t0 < 15000000000ull); last = now, frames++) {
         quarters(w, h);
+        unsigned char one[4];
+        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, one);
         rs_gfx_present(c);
         rs_gfx_wait(c, behind, 100000000, &s);
         events();

@@ -2308,3 +2308,11 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
     (`edits.map`).
   - Learn & Play's sources for a Mac, an iPhone and an iPad missed two headers and a folder of them, and seven of the
     Mac's test suites failed on things that only Linux has. Corrected without a Mac here: GitHub's compiles and runs them.
+- **2026-12-31, the Vulkan renderer behind a covered window** (not released). Found in review: on Wayland without
+  `wp_fifo_v1` a present could hold the game until its window was seen again. Tried on x86-64 with AMD's driver (Mesa
+  26.3.1) in a headless KWin, with that protocol hidden and no frame said to be shown for 20 s from the first on.
+  - Before, the Mac game stood still for those 20 s (120 frames in the first 24.6 s). Now it goes on (1,080 frames in
+    21.2 s), and Learn & Play does. Seen again, both come back to the rate they had.
+  - The window's own test has one frame of 4.7 s before, and none over 0.14 s now. With a driver that doesn't tell when
+    a frame is there, the newest frame is shown, and no present waits.
+  - Not tried: a real desktop without the protocol, and NVIDIA's driver there.

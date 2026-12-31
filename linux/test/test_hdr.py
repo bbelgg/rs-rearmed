@@ -312,6 +312,14 @@ class HDR(unittest.TestCase):
         self.assertEqual(r.kept["format"], "XB30")
         self.light(r, self.MIDDLE, 200)
 
+    def test_vulkan_a_desktop_without_a_queue(self):
+        """No wp_fifo_v1: with vertical sync Mesa's present waits for the last frame, behind another window for good.
+        This driver doesn't tell when a frame is shown, so no present may wait."""
+        for hdr in ("0", "auto"):
+            r = self.vulkan(["--no-fifo", "--covered"], RS_HDR=hdr)
+            self.assertIn("the newest frame shown (with it this desktop could hold the game)", r.said)
+        self.assertNotIn("could hold the game", self.vulkan().said)
+
 
 if __name__ == "__main__":
     unittest.main()

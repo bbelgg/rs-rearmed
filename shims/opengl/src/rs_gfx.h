@@ -76,6 +76,9 @@ typedef struct {
     void (*hdr_way)(void *user, int way, int bits);      // once, before the first frame: RS_GFX_HDR_NO ...
     void (*hdr_next)(void *user, rs_gfx_hdr *next);      // before each of the game's frames
     void (*hdr_change)(void *user, void *change);        // just before the frame goes to the desktop, on another thread
+    // The desktop has no queue for frames (Wayland without wp_fifo_manager_v1): with vertical sync the driver's present
+    // waits until the one before it has been shown, behind a window no one sees for good
+    int holds;
 } rs_gfx_window;
 // A context whose frames are shown in WIN. Framebuffer 0 is W x H, and present fits it into the window, whatever size
 // that has by then: with the render scale's filters, black bars where the shape is another, and RS_METAL_SHARPEN.

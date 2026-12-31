@@ -14,9 +14,11 @@
 // last wait asked for no more than that (BEHIND 2, 3). When the one before those has not
 // come, the desktop takes none: that wait has a limit, and after it frames are dropped until it has been shown
 // (rs_gfx_screen::stalled). On Wayland without its fifo protocol a present itself waits for the one before it, and behind
-// a window no one sees for good. A present made while the last frame is still on its way shows that (present_holds, for
-// the first of them), and from then on the last has to be on the screen before the next goes to the desktop. With low
-// latency there is no such present: there a frame whose wait ran out has to come first (stalled_on).
+// a window no one sees for good. The program says so of its desktop (rs_gfx_window::holds): the last frame then has to
+// be on the screen before the next goes to the desktop. Where the driver doesn't tell of that, no present waits: the
+// newest frame is shown, and the program keeps the rate. Where the program doesn't say it, a present made while the
+// last frame is still on its way shows it (present_holds, for the first of them). With low latency there is no such
+// present: there a frame whose wait ran out has to come first (stalled_on).
 //
 //   RS_VK_FRAME_LOG=1  a line a second: how many frames, how long from a frame's beginning to its being on the screen
 #include "vk_present.h"
@@ -105,7 +107,7 @@ typedef struct rsm_window {
     uint64_t not_yet, not_yet_at;  // the last one looked for that wasn't there, and when
     bool stalled;                // the desktop takes no frames
     uint64_t stalled_at, stalled_on;  // since when, and the frame that didn't come (0: no image was free)
-    bool holds;                  // a present waits for the one before it
+    bool holds;                  // a present waits for the one before it: the program's word, or seen
     int looked;                  // the presents looked at for that
     uint64_t in_them, frames_of_them, presented;  // the time in those calls, their frames', and the end of the last call
     // Between the two: the answers to rsmtl_gfx_wait
@@ -392,6 +394,10 @@ static const char *result_name(VkResult r) {
     }
 }
 
+static void say_holds(void) {
+    rsm_log("the desktop holds a frame until the last is on the screen: each waits for that before it is handed over");
+}
+
 // The swapchain for a window of WW x WH. false: none now, and WHY says it (NULL: the window has no size).
 static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **why) {
     VkSurfaceCapabilitiesKHR c;
@@ -432,6 +438,8 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
     // one for each more under way up to a fifth, and one the desktop may still hold. (Where it doesn't, the wait is for a free
     // image, and one more would be one more frame.)
     bool tells2 = surface_tells(w->surface);
+    // (a present that waits for the last frame, and no word of when that is there: it could wait for good)
+    bool newest = vsync && w->prog.holds && !tells2 && !host.wait;
     uint32_t want = tells2 || host.wait ? 7 : 3, n = c.minImageCount > want ? c.minImageCount : want;
     n = c.maxImageCount && n > c.maxImageCount ? c.maxImageCount : n;
     static const VkCompositeAlphaFlagBitsKHR alphas[] = {
@@ -455,7 +463,7 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
                             ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
                             : c.currentTransform,
         .compositeAlpha = alphas[a],
-        .presentMode = pick_mode(w->surface, vsync),
+        .presentMode = pick_mode(w->surface, vsync && !newest),
         .clipped = VK_TRUE,
         .oldSwapchain = w->chain};
     VkSwapchainKHR chain = VK_NULL_HANDLE;
@@ -501,7 +509,13 @@ static bool chain_make(rsm_window *w, int ww, int wh, bool vsync, const char **w
                 w->mode == VK_PRESENT_MODE_FIFO_KHR      ? "vertical sync"
                 : w->mode == VK_PRESENT_MODE_MAILBOX_KHR ? "no vertical sync, the newest frame shown"
                                                          : "no vertical sync",
-                w->told1 || w->told2 ? ", and the driver tells when a frame is on the screen" : "");
+                w->told1 || w->told2 ? ", and the driver tells when a frame is on the screen"
+                : newest             ? " (with it this desktop could hold the game)"
+                                     : "");
+    if (w->holds && !w->looked && w->mode == VK_PRESENT_MODE_FIFO_KHR && (w->told1 || w->told2)) {
+        w->looked = LOOKS;  // (there is nothing to look for, and it is said once)
+        say_holds();
+    }
     w->failed = false;
     return true;
 }
@@ -833,7 +847,7 @@ static void present_holds(rsm_window *w, uint64_t took, uint64_t frame) {
     w->frames_of_them += frame;
     if (++w->looked == LOOKS && w->in_them * 3 > w->frames_of_them) {
         w->holds = true;
-        rsm_log("the desktop holds a frame until the last is on the screen: each waits for that before it is handed over");
+        say_holds();
     }
 }
 
@@ -1342,6 +1356,7 @@ rs_gfx_context *rsmtl_gfx_create_window(const rs_gfx_window *win, int fw, int fh
             abort();
         w->refs = 1;
         w->prog = *win;
+        w->holds = win->holds;
         w->hdr = way;
         w->prog.hdr = way.way ? win->hdr : 0;
         w->vsync = 1;

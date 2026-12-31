@@ -89,6 +89,7 @@ static void presented(void *user) {
 rs_gfx_context *rsl_vk_context(SDL_Window *window, int w, int h, void (*told)(void)) {
   rs_gfx_window win = {.user = window, .extensions = extensions, .surface = surface, .size = size, .presented = presented};
   if (rsl_hdr_asked()) rsl_hdr_vk_window(&win);
+  win.holds = rsl_wayland_holds();
   atomic_store(&g_presented, told);
   if (!atomic_load(&g_w)) rsl_vk_size(w, h);
   rs_gfx_context *c = rsl_gfx.create_window(&win, w, h);
@@ -370,9 +371,10 @@ int rsl_vk_wait(rs_gfx_context *c, uint64_t period_ns) {
     }
   }
   int64_t frame = now - last;
-  // A screen that holds no frame (no display, an X server of its own) is told by frames that come faster than its rate
+  // A screen that holds no frame (no display, an X server of its own) is told by frames that come faster than its rate.
+  // (Where a present could wait for good, and the driver tells nothing, the renderer has none that wait.)
   quick = !s.stalled && period > 0 && frame < period * 8 / 10 ? quick + 1 : 0;
-  if (quick >= 30 && !fast) {
+  if ((quick >= 30 || (!s.stalled && !s.told && rsl_wayland_holds())) && !fast) {
     fast = 1;
     fprintf(stderr, "%s the window's frames don't wait for the display: the game keeps to %.0f Hz itself\n", rsl_sdl_tag,
             1e9 / (double)period);

@@ -192,6 +192,12 @@ if [ $# = 0 ]; then
   run "the window, covered" " 0 failed" "${covered[@]}" -- "$w" covered
   run "the window, covered, low latency" " 0 failed" "${covered[@]}" BEHIND=0 -- "$w" covered
   run "the window, covered, low latency, presents that wait" " 0 failed" "${covered[@]}" BEHIND=0 RS_POOR_HOLDS=1 -- "$w" covered
+  # (from the first frames on, and presents that wait: the program has to say so of its desktop, as nothing shows it)
+  early=("${win[@]}" "${bad_driver[@]}" RS_POOR_SCREEN=0.05-4 RS_POOR_HOLDS=1 HOLDS=1)
+  run "the window, covered at once, presents that wait" " 0 failed" "${early[@]}" -- "$w" covered
+  run "the same with low latency" " 0 failed" "${early[@]}" BEHIND=0 -- "$w" covered
+  never="vertical sync, and"
+  run "the window, presents that wait, no word of the screen" "the newest frame shown (with" "${win[@]}" HOLDS=1 -- "$w"
   never=
   ends "a card that is lost under the window" "the graphics card was lost" SDL_VIDEODRIVER=offscreen RS_POOR_LOST=61 -- "$w" trouble
   ends "a card that hangs under the window" "the graphics card has stopped answering" SDL_VIDEODRIVER=offscreen RS_POOR_STUCK=60 -- "$w" trouble

@@ -49,6 +49,7 @@ struct wl_event_queue;
   X(void, wl_proxy_wrapper_destroy, (void *))                                                                  \
   X(void, wl_proxy_set_queue, (struct wl_proxy *, struct wl_event_queue *))                                    \
   X(struct wl_event_queue *, wl_display_create_queue, (struct wl_display *))                                   \
+  X(void, wl_event_queue_destroy, (struct wl_event_queue *))                                                   \
   X(int, wl_display_roundtrip_queue, (struct wl_display *, struct wl_event_queue *))                           \
   X(int, wl_display_dispatch_queue_pending, (struct wl_display *, struct wl_event_queue *))
 #define WL_DEFINE(ret, name, args) static ret(*p_##name) args;
@@ -650,6 +651,37 @@ void rsl_hdr_before_swap(void) {
   if (!h.surface) return;
   if (h.level == RSL_HDR_VIVID) rsl_hdr_next();  // (its frames have no pass of HDR's)
   tell(take_change());
+}
+
+// --- a desktop without a queue for frames ---
+static void on_fifo(void *found, struct wl_proxy *registry, uint32_t name, const char *interface, uint32_t version) {
+  (void)registry, (void)name, (void)version;
+  if (!strcmp(interface, "wp_fifo_manager_v1")) *(int *)found = 1;
+}
+static void (*fifo_listener[])(void) = {(void (*)(void))on_fifo, (void (*)(void))on_global_remove};
+
+int rsl_wayland_holds(void) {
+  static int holds = -1;
+  if (holds >= 0) return holds;
+  const char *driver = SDL_GetCurrentVideoDriver();
+  if (!driver || strcmp(driver, "wayland")) return holds = 0;
+  int found = 0;
+  struct wl_display *connection =
+      SDL_GetPointerProperty(SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, NULL);
+  struct wl_event_queue *queue = connection && wayland_calls() ? p_wl_display_create_queue(connection) : NULL;
+  struct wl_proxy *display = queue ? p_wl_proxy_create_wrapper(connection) : NULL, *registry = NULL;
+  if (display) {
+    p_wl_proxy_set_queue(display, queue);
+    registry = p_wl_proxy_marshal_flags(display, 1 /* get_registry */, p_registry_interface, 1, 0, NULL);
+    p_wl_proxy_wrapper_destroy(display);
+  }
+  if (registry) {
+    p_wl_proxy_add_listener(registry, fifo_listener, &found);
+    p_wl_display_roundtrip_queue(connection, queue);
+    p_wl_proxy_destroy(registry);
+  }
+  if (queue) p_wl_event_queue_destroy(queue);
+  return holds = !found;
 }
 
 // --- the Vulkan renderer's window (rs_gfx.h: rs_gfx_window) ---

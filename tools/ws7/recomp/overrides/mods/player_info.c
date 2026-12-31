@@ -66,6 +66,31 @@ int rc_player_get(int player, rc_player *out) {
   return 0;
 }
 
+// The game's detector has it, one for each player's input: 0 for none, 255 (in its low byte) as a note ends
+int rc_player_heard(int player) {
+  if (player < 0 || player >= RC_PLAYERS || !RC_HAS_OFF(detector_detection) || !RC_HAS_OFF(detection_instrument) ||
+      !RC_HAS_OFF(detection_note) || !RC_HAS_OFF(detection_note_bass))
+    return -1;
+  const uint64_t input = player < 2 ? 2 * (uint64_t)player : 2 * (uint64_t)player + 2;  // 0, 2, 6 and 8
+  const char *detection = NULL;
+  if (!player) {
+    const char *service = RC_ADDR(detection_service) ? rc_mod_ptr((const void *)(uintptr_t)RC_GA(detection_service)) : NULL;
+    const char *detector = service && RC_HAS_OFF(detection_service_detector) ? rc_mod_ptr(service + RC_OFF(detection_service_detector)) : NULL;
+    detection = detector ? rc_mod_ptr(detector + RC_OFF(detector_detection)) : NULL;
+  } else if (rs_player_game(player)) {  // (asked for without the player, the game may have no slot to look in)
+    if (RC_ADDR(play_get_detection)) {
+      detection = RC_HOST(OV_GUEST(play_get_detection, input));
+    } else if (RC_ADDR(play_detect_input)) {
+      const char *detector = RC_HOST(OV_GUEST(play_detect_input, input));
+      detection = detector ? rc_mod_ptr(detector + RC_OFF(detector_detection)) : NULL;
+    }
+  }
+  if (!detection) return -1;
+  const int bass = RC_LD(uint32_t, detection + RC_OFF(detection_instrument)) == 2;
+  const int note = RC_LD(int32_t, detection + (bass ? RC_OFF(detection_note_bass) : RC_OFF(detection_note))) & 0xff;
+  return note < 128 ? note : 0;
+}
+
 int rc_players_playing(void) {
   int n = 0;
   for (int p = 0; p < RC_PLAYERS; p++) n += rs_player_game(p) != NULL;

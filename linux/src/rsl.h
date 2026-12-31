@@ -95,6 +95,7 @@ void rsl_picture_grade_run(int width, int height);
 // SDL goes through Xwayland too). A mod asks from its constructor, before the window is made: 1 then, 0 once it is
 // (the window stays where it is).
 int rs_window_screen(int x, int y);
+int rs_window_raise(void);  // the window to the front (sdl_screen.c); 0 when asked for
 // The render scale (RS_METAL_SCALE, 1 without it), its frame scaled up to the window's W x H after the game's frame,
 // the frame handed to the GPU before the swap, and low-latency presentation after it (upscale.c)
 double rsl_render_scale(void);

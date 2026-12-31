@@ -56,7 +56,8 @@ enum {
   RC_CHART_LINKED = 0x8000000,          // the next note on the string goes on from this one, not picked again
   RC_CHART_LINKED_FROM = 0x10000000,    // it is that next note; cleared when no linked note is before it
   RC_CHART_ARPEGGIO = 0x20000000,       // (made) in an arpeggio's shape
-  RC_CHART_STRUM = (int)0x80000000,
+  RC_CHART_STRUM = (int)0x80000000,     // a chord drawn with its notes, not as a box alone. With an open string it needs
+                                        // chord_notes with RC_CHART_OPEN on that string, or the string is drawn on end
 };
 #define RC_CHART_NUMBERED 1u  // rc_chart_note.flags: its fret number is shown
 

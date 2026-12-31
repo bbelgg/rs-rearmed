@@ -123,7 +123,7 @@ static uint32_t g_held;
 
 int rs_button_of(int key) { return key >= RC_BUTTON_KEY(0) && key < RC_BUTTON_KEY(N) ? key - RC_BUTTON_KEY(0) : -1; }
 
-static void to_game(int b, int down) {
+void rs_button_to_game(int b, int down) {
   if (rc_guest_ptr_size == 8) {  // the Mac game's table, which it fills as it starts
     uint64_t at = RC_ADDR(scaleform_keycode_table);
     volatile uint32_t *t = at ? (volatile uint32_t *)(uintptr_t)RC_A(at) : NULL;
@@ -169,7 +169,7 @@ static void press(int b) {
   } else {
     tell(b, 1, 1, g_heard[b], NULL);
   }
-  if (g_whose[b] == GAMES) to_game(b, 1);
+  if (g_whose[b] == GAMES) rs_button_to_game(b, 1);
 }
 
 static void let_go(int b) {
@@ -178,7 +178,7 @@ static void let_go(int b) {
   g_held &= ~(1u << b);
   g_whose[b] = UP;
   tell(b, 0, 0, g_heard[b], NULL);
-  if (was == GAMES) to_game(b, 0);
+  if (was == GAMES) rs_button_to_game(b, 0);
 }
 
 static void on_frame(const rc_game_event *e, void *user) {

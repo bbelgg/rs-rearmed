@@ -77,13 +77,20 @@ static const struct { const char *name; int32_t v; } offs[] = {
     {"note_colour_note", C_NOTE}, {"note_colour_string", C_STRING}, {"note_colour_state", 0xc}, {"note_colour_by_row", 0x10}, {"note_colour_row", 0x14},
     {"ni_world_translate", CAM_PLACE}, {"camera_port", CAM_PORT}, {"camera_service_id", 77}, {"service_find_slot", 3},
     {"object_query_slot", 4}, {"sng_song_tuning", S_TUNING}, {"sng_song_capo", S_CAPO}, {"camera_record_refs", REC_REFS}, {"camera_record_camera", REC_CAMERA},
+    {"detection_service_detector", 0x18}, {"detector_detection", 8}, {"detection_instrument", 0}, {"detection_note", 4}, {"detection_note_bass", 8},
     {"scene_pipeline", 8}, {"scene_split", 0x10}, {"scene_camera_one", 0x18}};
 int64_t rc_off(const char *name) {
   for (size_t k = 0; k < sizeof offs / sizeof *offs; k++) if (!strcmp(name, offs[k].name)) return offs[k].v;
   return RC_NO_OFF;
 }
 static char colours[0x100 + 2 * 28 * 6 * 8], *manager = colours;
+// The note detectors: Player 1's in the service, another's asked for by its input, as its detector (the Mac) or its detection
+static char *detections, service_[0x20], detector[2][0x10];
+static int32_t detection[2][3];
+static const char *lookup = "play_detect_input";
 uint64_t rc_addr(const char *name) {
+  if (!strcmp(name, "detection_service")) return (uint64_t)(uintptr_t)&detections;
+  if (!strcmp(name, "play_detect_input") || !strcmp(name, "play_get_detection")) return !strcmp(name, lookup);
   if (!strcmp(name, "game_color_manager")) return (uint64_t)(uintptr_t)&manager;
   return !strcmp(name, "string_colour_at") || !strcmp(name, "entity_set_visible") || !strcmp(name, "player_instrument") || !strcmp(name, "input_mode");
 }
@@ -185,6 +192,8 @@ uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
   if (!strcmp(name, "player_instrument")) return a[0] == 1 ? 2 : a[0] ? 0xff : 1;
   if (!strcmp(name, "input_mode")) return 0xab00 + (a[0] == 1 ? 3 : 4);
   if (!strcmp(name, "service_manager")) return 0x700;
+  if (!strcmp(name, "play_detect_input")) { CHECK(a[0] == 2 && n == 1); return (uint64_t)(uintptr_t)detector[1]; }
+  if (!strcmp(name, "play_get_detection")) { CHECK(a[0] == 2 && n == 1); return (uint64_t)(uintptr_t)detection[1]; }
   if (!strcmp(name, "service_manager_holder")) return (uint64_t)(uintptr_t)holder;
   if (!strcmp(name, "entity_set_visible")) { CHECK(n == 2); shown[a[0] & 15] = (int)a[1], shows++; return 0; }
   if (!strcmp(name, "level_copy")) { CHECK(a[0] == (uint64_t)(uintptr_t)learned && n == 1); copies++; return 0; }
@@ -616,6 +625,17 @@ int main(void) {
   CHECK(!rc_player_get(2, &who) && !who.playing && !who.instrument && rc_player_get(4, &who) == -1);
   rc_player small = {.size = 12, .strings = 77};
   CHECK(!rc_player_get(0, &small) && small.playing == 1 && small.strings == 77);
+  // what is heard: a guitar's note for the one, a bass's for the other, none while a note ends
+  CHECK(rc_player_heard(0) == -1);
+  detections = service_, *(char **)(service_ + 0x18) = detector[0];
+  for (int p = 0; p < 2; p++) *(char **)(detector[p] + 8) = (char *)detection[p], detection[p][1] = 64, detection[p][2] = 31;
+  detection[0][0] = 1, detection[1][0] = 2;
+  CHECK(rc_player_heard(0) == 64 && rc_player_heard(1) == 31);
+  lookup = "play_get_detection";
+  CHECK(rc_player_heard(1) == 31);
+  detection[0][1] = 0xff, detection[1][2] = 0;
+  CHECK(!rc_player_heard(0) && !rc_player_heard(1));
+  CHECK(rc_player_heard(2) == -1 && rc_player_heard(-1) == -1 && rc_player_heard(4) == -1);
   e.kind = RC_GAME_SONG_START, on_game(&e, NULL);
   CHECK(!rc_player_get(0, &who) && !who.hits && !who.best);
 

@@ -1565,7 +1565,7 @@ What a mod has:
   `cache.psarc`, or a movie of `static.psarc`. Every mod's edits go into one file, written to `mod-edits/` in the game's
   folder. The pre hook on `frontend_open_file` opens it before the overlay's and the game's own
   ([how it works](../recompiler/README.md#edits-of-the-games-files)).
-- **The game's state, keys, buttons and settings** (`rc_game.h`, `rc_keys.h`, `rc_button.h`, `rc_settings.h`):
+- **The game's state, keys, buttons, songs and settings** (`rc_game.h`, `rc_keys.h`, `rc_button.h`, `rc_settings.h`):
   [below](#what-the-game-is-doing).
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`) works on both renderers. Its text is drawn by CoreText,
   into an image kept while it is used. A mod that changes a game texture
@@ -1606,6 +1606,15 @@ Nothing of it hooks the game until a mod, or the companion feed, asks for someth
     `win32_input.c`. A few of Apple's keys have such codes too (Spotlight 0x81, brightness 0x90 and 0x91). The window
     leaves those out (`rsp_shell.m`, `w32_input_key`), so that they press no button.
   - A press and its release reach the game in two frames, and what is held goes up when the window leaves the front.
+- **Pausing, starting and leaving a song** (`game_control.c`, `rc_game.h`). It presses the game's own buttons, a step a
+  frame, until the game's state says that it is done.
+  - A screen that has just come takes no button, so the first press waits 0.6 s, and a press that did nothing is made
+    again. After 30 s it gives up, with a log line. A press takes a while to show, so what is asked for next waits for it.
+  - Back pauses and goes on. Exit is the pause menu's last entry: Down seven times, where the cursor stays.
+  - After Play Song the page stays up for 15 to 30 s, and nothing in the game's state says that it was taken. The hook
+    point `song_page_open` does. A second request to play does nothing then.
+  - The window comes to the front before a song goes on or starts (`rs_window_raise`). Without the front the game is
+    silent and pauses the song, unless a mod keeps it on. `set_app_focus` says which it is.
 - **Settings** (`mod_settings.c`, `rc_settings.h`). One page for every mod, drawn with the overlay API. Each mod's
   choices are in `settings.txt`, in its own folder: `<home>/mods-data/<mod>/` (`rc_mod_dir`).
 - **The companion feed** (`feed.c`, `RS_FEED=1`). The events as lines of JSON on a unix socket in the home

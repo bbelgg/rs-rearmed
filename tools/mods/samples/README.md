@@ -15,7 +15,7 @@ NAME=wave tools/mod-template/build.sh --install tools/mods/samples/wave.c
 | `autoplay.c` | Player 1's part plays itself | `rc_note_on_judge` |
 | `single_notes.c` | Chords become single notes | `rc_chart_on_load` |
 | `trail.c` | A line across the highway where each note was hit, green in time and red early or late | `rs_scene_on_draw` |
-| `remote.c` | Presses the game's controller buttons named in the pipe `mods-data/remote/buttons`; Start also resumes a paused song | `rc_button_send`, `rc_button_on` |
+| `remote.c` | Presses the game's controller buttons named in the pipe `mods-data/remote/buttons`; Start also resumes a paused song. PAUSE, RESUME, LEAVE and PLAY do that with the song | `rc_button_send`, `rc_button_on`, `rc_game_pause` |
 
 A song that `autoplay.c` or `single_notes.c` changed isn't saved to the player's profile. An installed sample stays until
 you delete its file from the game's `mods/` folder.

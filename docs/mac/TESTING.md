@@ -106,7 +106,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - `test_hooks64`, `test_hooks32`: one mod dylib in the 64-bit and the 32-bit runtime, for each convention. What a
     hook reads, changes, sets and calls; adapted calls; refusals; names by run-time lookup; the mods folder, and the
     libraries left out of it as too old (`mods_known_test.inc`); the cost of a point without hooks.
-  - `test_files`: the files a mod serves (`rc_file.h`), as descriptors, as a `FILE` and in a folder's listing.
+  - `test_files`: the files a mod serves (`rc_file.h`), as descriptors, as a `FILE` and in a folder's listing,
+    and that a listing gives a link as what it leads to.
   - `test_assets64`, `test_assets32`: the edits mods make of files in the game's archives (`rc_asset.h`), as this edition
     and as Learn & Play have them, on archives the test makes. Two mods' edits of one file; edits that fail; a movie;
     which archive the file comes from; threads; a file that can't be written; archives cut short, and with each byte

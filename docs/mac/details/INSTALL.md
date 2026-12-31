@@ -350,6 +350,8 @@ The game downloads nothing. Steam's folders are read only when you press ENUMERA
    - Every install ends by naming that folder. It is there even with no DLC.
    - The game has them at its next start, whatever AppID they carry.
    - No refresh removes a song you put there.
+   - Songs can be kept on another disk: put a link to the song, or to a folder of songs, in `game/dlc`. While that
+     disk is away, the game starts without them.
    - Songs in the Steam game's `dlc` folder work too: a copy or a refresh brings them over.
 4. **Songs of the first Rocksmith.** Its DLC songs are all in one archive that comes with the game
    (`rs1compatibilitydlc`). As in the original, the game shows each only when you own the first Rocksmith's DLC it

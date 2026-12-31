@@ -457,6 +457,7 @@ The game looks in one place only when it starts: the `dlc` folder of its own cop
 3. **Custom songs** need the built-in CDLC signature skip. It is on unless you switched it off in Settings and
    switches…. Put them straight into `game/dlc`, in their Mac version, `_m.psarc`. Every setup ends by naming that
    folder. The game has them at its next start, whatever AppID they carry. No refresh removes a song you put there.
+   A link in `game/dlc` to a song, or to a folder of songs, on another disk works too.
    Songs in the `dlc` folder of `steamapps/common/Rocksmith2014` in a Steam library work too: a copy or a refresh
    brings them over.
 4. **Songs of the first Rocksmith.** The game shows the ones whose DLC you own, as in the Mac edition. On Linux,

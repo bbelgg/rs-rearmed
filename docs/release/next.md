@@ -187,3 +187,6 @@ empties this file. -->
 - **The Linux installer always downloads your DLC**, as the Mac's does, so its checkbox for that is gone. **Skip the
   Rest** leaves what is still to come for later: **Refresh Game Files** gets it. **Install Again** no longer waits for a
   closed Steam when your DLC is there.
+
+- **Custom songs can be on another disk.** Put a link to a song, or to a folder of songs, in the `dlc` folder, and the Mac
+  game finds them. On the Mac and on Linux. Learn & Play already did.

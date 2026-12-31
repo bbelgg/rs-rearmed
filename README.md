@@ -147,7 +147,6 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |
 | Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off | ⚠️ on OpenGL; not compared with them off |
 | Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried | ✅ on OpenGL |
-
 | A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried | ✅ MangoHud's, where it is installed; ⚠️ low-latency presentation |
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ one frame a refresh of the display at 60 Hz ([measured](docs/linux/details/PERFORMANCE.md#measured-runs)); ⚠️ other rates |
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
@@ -170,6 +169,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`). The Mac game reads the Mac ones (`*_m.psarc`), on the Mac and
 on Linux. Official DLC comes in both, and the installer has Steam fetch what your account owns. Custom songs often
 exist for one platform only.
+
 ² Tested with a virtual device named like the cable.
 
 Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PLAN.md#status),

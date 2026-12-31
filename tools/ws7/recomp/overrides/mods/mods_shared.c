@@ -39,6 +39,9 @@
 #include "players_game.h"
 #include "players_song.h"
 
+// Only mods call these (game_control.c): kept in the program
+__attribute__((used)) static int (*const g_game_control)(void) = rc_game_can_control;
+
 // ------------------------------------------------------------------------------------------------
 // Configuration
 // ------------------------------------------------------------------------------------------------

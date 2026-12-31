@@ -39,5 +39,8 @@ typedef struct rc_player {
 int rc_player_get(int player, rc_player *out);
 int rc_player_follow(void);
 int rc_players_playing(void);  // how many have a highway now
+// The single note the game hears a player play now, in a song or not: a MIDI number, 0 when it hears none, -1 when that
+// isn't known. As the tuner hears it, so a chord is any of its notes, or none. On the game's thread; each frame for all of them
+int rc_player_heard(int player);
 
 #endif

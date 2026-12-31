@@ -2023,6 +2023,10 @@ What a mod has:
   Run with the Mac game on x86-64 ([log](LOG.md)), not with Learn & Play yet.
 - **Controller buttons** (`rc_button.h`, new in 1.25.0), the Mac's code too. Run with the Mac game on x86-64
   ([log](LOG.md)), not with Learn & Play yet.
+- **Pausing, starting and leaving a song** (`rc_game.h`, new in 1.25.0), the Mac's code. SDL 3 brings the window to the
+  front (`rs_window_raise` in `linux/src/sdl_screen.c`). On Wayland the desktop may only mark it. Run with
+  both games on x86-64, not on arm64 yet. Raising the window was tried with the Mac game
+  alone, on KWin (Wayland), and worked. GNOME and X11 have not been tried.
 - **Control of the highway, the notes and the charts** (new in 1.25.0), the Mac's code
   ([Mac design](../mac/DESIGN.md#control-of-the-highway)). Two of the samples, `note_names` and `trail`, have run in
   the Mac game on x86-64. Changing a song's notes, judging or speed has not been run on Linux.

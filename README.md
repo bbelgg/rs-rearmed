@@ -167,11 +167,13 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
 | Edits of files inside the game's archives, shared by mods (`rc_asset.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ Learn & Play, not yet run |
 | Songs, notes, hotkeys and settings for mods, and the companion feed (`rc_game.h`, `rc_keys.h`, `rc_settings.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ hotkeys from a real keyboard, and Learn & Play, not yet tried |
+| Pausing, resuming, starting and leaving a song by a mod (`rc_game.h`, new in 1.25.0) | ✅ | ✅ | ✅ x86-64; ⚠️ arm64, not yet tried |
 | The game's controller buttons, for a mod that reads a controller (`rc_button.h`, new in 1.25.0) | ✅ | ✅ | ✅ the Mac game; ⚠️ Learn & Play, not yet tried |
 
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`). The Mac game reads the Mac ones (`*_m.psarc`), on the Mac and
 on Linux. Official DLC comes in both, and the installer has Steam fetch what your account owns. Custom songs often
 exist for one platform only.
+
 ² Tested with a virtual device named like the cable.
 
 Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PLAN.md#status),

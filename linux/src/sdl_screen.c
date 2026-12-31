@@ -72,6 +72,18 @@ int rs_window_screen(int x, int y) {
   return 1;
 }
 
+// The game's window to the front, for a mod (rc_game_to_front, overrides/mods/game_control.c): asked for on any thread.
+// A Wayland compositor may only mark it as wanting attention.
+static void raise_main(void *unused) {
+  (void)unused;
+  int n = 0;
+  SDL_Window **all = SDL_GetWindows(&n);
+  if (all && n && (SDL_GetWindowFlags(all[0]) & SDL_WINDOW_MINIMIZED)) SDL_RestoreWindow(all[0]);
+  if (all && n) SDL_RaiseWindow(all[0]);
+  SDL_free(all);
+}
+int rs_window_raise(void) { return SDL_RunOnMainThread(raise_main, NULL, false) ? 0 : -1; }
+
 static int round_i(float v) { return (int)(v < 0 ? v - 0.5f : v + 0.5f); }
 
 // SDL's display for the point, its bounds, and the point in SDL's units (*px, *py); 0 if no display has it. A

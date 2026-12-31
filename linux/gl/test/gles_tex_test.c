@@ -76,6 +76,32 @@ int main(int argc, char **argv) {
   int most = off && *off == '0' ? 0 : 9;  // (a driver's own decoder may round the colours between otherwise)
   glPixelStorei_(GL_UNPACK_ALIGNMENT, 8), glPixelStorei_(GL_UNPACK_ROW_LENGTH, 100);  // (nothing to a compressed image)
 
+  const char *kind = getenv("RS_GL_ES_TEX");
+  if (kind && !strcmp(kind, "etc2")) {  // (which is lossy: only that a texture is whole, and which levels are clear)
+    static const uint8_t opaque[8] = {0xFF, 0xFF, 0, 0}, clear[8] = {0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    for (int first = 0; first < 2; first++) {  // FIRST: the level with a transparent block is the first, or the second
+      GLuint t;
+      glGenTextures_(1, &t), glBindTexture_(GL_TEXTURE_2D, t);
+      glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+      glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 2);
+      for (int l = 0; l < 3; l++)
+        glCompressedTexImage2D_(GL_TEXTURE_2D, l, 0x83F1, 4 >> l, 4 >> l, 0, 8, l == !first ? clear : opaque);
+      for (int l = 0; l < 3; l++) {
+        uint8_t got[4];
+        glViewport_(0, 0, 1, 1), glUniform1f_(at, (float)l), glDrawArrays_(GL_TRIANGLES, 0, 3);
+        glReadPixels_(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, got);
+        int white = got[0] > 240 && got[1] > 240 && got[2] > 240 && got[3] == 255;
+        check(l == !first ? !got[0] && (first ? !got[3] : 1) : white, "a level of an ETC2 texture",
+              0x83F1, 4 >> l, 4 >> l, l, got[0]);
+      }
+      glDeleteTextures_(1, &t);
+    }
+    GLenum e = glGetError_();
+    check(!e, "an OpenGL error", e, 0, 0, 0, 0);
+    printf("%d passed, %d failed\n", passed, failed);
+    return failed != 0;
+  }
+
   static const unsigned formats[4] = {0x83F0, 0x83F1, 0x83F2, 0x83F3};
   static const int sizes[5][2] = {{64, 64}, {32, 8}, {12, 20}, {60, 28}, {4, 64}};
   srand(1);

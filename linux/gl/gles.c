@@ -189,6 +189,7 @@ typedef struct {
   unsigned char nearest;
   float bias;
   int w, h;
+  GLenum etc;  // S3TC as ETC2: the format of all its images
   uint32_t in[6][15],
       out[6][15];  // the bytes of each face and level, as asked and as the driver has them (for the log)
 } tex;
@@ -642,6 +643,10 @@ static void es_glCompressedTexImage2D(GLenum target, GLint level, GLenum interna
   ready();
   tex *t = tex_at(target);
   if (t) {
+    // (made anew, not only filled again: its first image may take another ETC2 format than the last one's)
+    if (level == 0 && (target == GL_TEXTURE_2D || target == GL_TEXTURE_CUBE_MAP_POSITIVE_X) &&
+        (t->asked != (GLint)internal || t->w != w || t->h != h))
+      t->etc = 0;
     t->internal = 0, t->asked = (GLint)internal, t->base = SW_RGBA, t->order = 1;
     if (level == 0) t->w = w, t->h = h;
     set_swizzle(t, param_target(target));
@@ -662,9 +667,9 @@ static void es_glCompressedTexImage2D(GLenum target, GLint level, GLenum interna
   }
   uint8_t *out = data ? malloc((size_t)(w + 3) / 4 * ((size_t)(h + 3) / 4) * 64 + 16) : NULL;
   if (drv.etc2) {
-    unsigned etc = 0;
-    if (data) rs_gles_s3tc_etc2(internal, data, w, h, out, &etc);
-    else etc = block == 8 ? GL_COMPRESSED_RGB8_PUNCHTHROUGH_ALPHA1_ETC2 : GL_COMPRESSED_RGBA8_ETC2_EAC;
+    unsigned etc = t ? t->etc : 0;
+    rs_gles_s3tc_etc2(internal, data, w, h, out, &etc);
+    if (t) t->etc = etc;
     if (s3tc_srgb(internal)) once(0x40000, "S3TC in sRGB as ETC2: not done");
     GLsizei n = (w + 3) / 4 * ((h + 3) / 4) * (etc == GL_COMPRESSED_RGBA8_ETC2_EAC ? 16 : 8);
     count.bc_out += (uint64_t)n, count.bc_ns += now_ns() - t0;

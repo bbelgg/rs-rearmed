@@ -798,6 +798,7 @@ check-gles-built: check-gl check-d3d9
 	$(CC) -std=gnu11 -O1 -g -Wall -Wextra gl/test/gles_tex_test.c gl/gles_tex.c -o $(GLDIR)/gles_tex_test -ldl
 	RS_GL_ES=1 $(GLDIR)/gles_tex_test $(abspath $(OUT))/libRSSystemGL.so
 	RS_GL_ES=1 $(GLES_LESS) $(GLDIR)/gles_tex_test $(abspath $(OUT))/libRSSystemGL.so
+	RS_GL_ES=1 RS_GL_ES_S3TC=0 RS_GL_ES_TEX=etc2 $(GLDIR)/gles_tex_test $(abspath $(OUT))/libRSSystemGL.so
 	$(CC) -std=gnu11 -O2 -g -Wall -Wno-misleading-indentation -I$(GLDIR) gl/test/glreplay.c -o $(GLDIR)/glreplay -ldl
 	RS_GL_BACKEND=gl RS_GL_RECORD=$(GLDIR)/d3d9_test.rec $(GLDIR)/d3d9_test
 	REPLAY_CHECK=1 $(GLDIR)/glreplay $(abspath $(OUT))/libRSSystemGL.so $(GLDIR)/d3d9_test.rec

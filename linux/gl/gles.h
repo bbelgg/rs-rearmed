@@ -34,5 +34,6 @@ size_t rs_gles_pixel_bytes(unsigned format, unsigned type);  // of a pixel of da
 
 // S3TC blocks decoded: W x H texels of RGBA8 (gles_tex.c), and encoded again as ETC2/EAC
 void rs_gles_s3tc_rgba(unsigned internal, const uint8_t *blocks, int w, int h, uint8_t *rgba);
+// ETC: the ETC2 format, 0 for the one the blocks need; the levels and faces of a texture have to have the same one
 void rs_gles_s3tc_etc2(unsigned internal, const uint8_t *blocks, int w, int h, uint8_t *out, unsigned *etc_internal);
 #endif

@@ -66,16 +66,18 @@ void rs_gles_s3tc_etc2(unsigned internal, const uint8_t *in, int w, int h, uint8
   int k = kind(internal), bw = (w + 3) / 4, bh = (h + 3) / 4;
   size_t n = (size_t)bw * (size_t)bh;
   // DXT1: opaque unless a block has its transparent colour in use
-  int alpha = k != 1;
-  if (k == 1 && internal != 0x83F0)
-    for (size_t i = 0; i < n && !alpha; i++) {
+  int alpha = k != 1 || *etc == 0x9278;
+  if (k == 1 && internal != 0x83F0 && !*etc)
+    for (size_t i = 0; in && i < n && !alpha; i++) {
       const uint8_t *b = in + 8 * i;
       if ((b[0] | b[1] << 8) > (b[2] | b[3] << 8)) continue;
       uint32_t ix;
       memcpy(&ix, b + 4, 4);
       alpha = (ix & ix >> 1 & 0x55555555u) != 0;
     }
+  if (!in) alpha = internal != 0x83F0 && *etc != 0x9274;  // (nobody knows yet)
   *etc = alpha ? 0x9278 /* RGBA8_ETC2_EAC */ : 0x9274 /* RGB8_ETC2 */;
+  if (!in) return;
   for (size_t i = 0; i < n; i++, in += k == 1 ? 8 : 16) {
     uint8_t t[64];
     block(k, in, t);

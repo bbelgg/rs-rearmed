@@ -68,8 +68,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   - Done on OpenGL: the render scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled
     desktop, MSAA, anisotropic filtering, low-latency presentation, and the performance overlay (MangoHud's, where it
     is installed).
-  - Adv Display Settings lists eleven of the picture switches: the Mac's thirteen without RENDERER and COLOR
-    (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
+  - Adv Display Settings lists twelve switches: the Mac's thirteen without RENDERER, and HDR in COLOR's place (not
+    released; `tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
 - **Videos**. Both games' are native (not released): the Mac edition's Bink library, over FFmpeg, on x86-64 and arm64,
   in the place of each game's own ([DESIGN.md](../DESIGN.md#video-bink)). Every frame of the 394 videos of each game is
   its own library's, bit for bit. The AppImage carries the library (`libRSBink.so`), and a release FFmpeg's source
@@ -255,14 +255,17 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **The game's own songs not listed for one player** (issue 18). The songs of the player's DLC were listed, and the
   game's own were not. The machines here list both (the song list against the Mac's, [the Log](../LOG.md#log),
   2026-12-08). The player's answer is still to come.
-- **What needs the Metal renderer or macOS.** There is no renderer choice and no COLOR row (the Metal renderer's
-  colour choice). rearmed-mods' ToneHost, whose helper is a Mac program, doesn't run. The render API (`rs_render.h`)
-  is here, on OpenGL ([DESIGN.md](../DESIGN.md#renderer)). Unlike the Metal core's, it counts every texture unit. So a
-  hidden texture left bound to a unit the draw's program doesn't sample hides that draw too.
+- **What needs the Metal renderer or macOS.** There is no renderer choice and no COLOR row (the Metal renderer's colour
+  choice, whose Vivid is one of HDR's levels here). rearmed-mods' ToneHost, whose helper is a Mac program, doesn't run.
+  The render API (`rs_render.h`) is here, on OpenGL ([DESIGN.md](../DESIGN.md#renderer)). Unlike the Metal core's, it
+  counts every texture unit. So a hidden texture left bound to a unit the draw's program doesn't sample hides that draw
+  too.
 
 - **Learn & Play** (new in 1.24.0):
   - Steam's window comes to the front for each command line the setup hands it, `-silent` or not. Steam's own
     behaviour. The DLC go 20 to a line (not released), so it comes up about 15 times for 220 DLC, not over 300.
+    - **Owed on the Mac**: Skip the Rest, and no wait for a closed Steam when a build runs again with the DLC there.
+      `gamefiles.DlcFetch` has `skip` for the first. The second is in Linux's `rs_install.fetch_dlc`.
     - **Owed**: a setup with that and an account's own DLC, on a PC, on arm64 (the snap's Steam, and Asahi's in its
       small virtual machine). There Steam is the same program, but it hasn't been seen.
   - `learn-play/game-dir` names the game folder by its whole path. So a copy of the home reads the first home's game
@@ -341,6 +344,10 @@ What the edition does today. What has not been tested or done is under [Open iss
     channels.
   - Read in the code and in alsa-ucm-conf's and WirePlumber's sources. Not seen: there is no such interface here.
   - It is older than the readers per device. Before them, one reader per card did the same.
+- **The resolution** (`RS_RESOLUTION`; Learn & Play's in its Rocksmith.ini; not released) is Linux's alone. Open: the
+  Mac installer's page could have it too, for Learn & Play with no change to the game's program. The Mac game's needs a
+  render scale of its own in full screen, as `shell.c` has here. In the game's own menu, SHARPER UPSCALING is greyed at
+  a render scale of 100%, also where a resolution is scaled up.
 - **Full resolution's pointer on a real scaled desktop**: checked on a virtual KWin screen only
   ([the Log](../LOG.md#log), 2026-11-29).
 - **The game on another screen, on GNOME or another compositor** (new in 1.23.0). rearmed-mods' Start On Secondary
@@ -384,6 +391,23 @@ To do before a release, and after it, with no promise of when:
   ([design](../DESIGN.md#installer-and-build)). Both mods' published releases were installed with it on arm64 Ubuntu
   22.04 in a container, with FUSE and without. Still to do: the same on an x86-64 PC, a game run with mods installed
   this way, and one with a mod that is left out as too old.
+- **HDR** (not released): `RS_HDR`, off by default ([how it works](../DESIGN.md#hdr)). Made on 2026-12-24 on the Bazzite
+  PC, which has no HDR screen, from the window's own values, read back as nits. Since 2026-12-28 it has been seen on the
+  Arch desktop: KWin, NVIDIA's driver and an HDR projector, both games' picture with OpenGL and with Vulkan.
+  - **Left: to look closer.** What only an HDR screen shows: whether the lift is too much or too little, whether the two
+    brightnesses are easy to set, whether a projector's own tone mapping spoils either, and flicker of the lift as lamps
+    move.
+  - **NVIDIA's driver**: which bits its OpenGL window got wasn't noted. Reports say that it has no Wayland window of 10
+    bits, and half floats from version
+    610. Before that the window should have 8 bits.
+  - **GNOME, Hyprland and sway** weren't run. Each has a stand-in in `linux/test/test_hdr.py`, made from its source.
+  - **What the picture was looked at in**: recordings of the OpenGL calls of Learn & Play (menus, songs, the tuner,
+    lessons, the Guitarcade, the Tone Designer, two and four players) and of the Mac game (menus, a song), played back
+    at each level, and runs of both games into a song. Not in: Session Mode, the Mac game's Guitarcade and Multiplayer,
+    and most venues.
+  - Vulkan's window would give NVIDIA 10 bits before 610. It would have to be fed from OpenGL. Only if 8 bits look poor.
+  - The Mac and Learn & Play on a Mac have none of it. The curves are ready for them in `rsp_hdr.h` ([Mac
+    plan](../../mac/details/PLAN.md#next-work)).
 - **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21.
   [The Mac's plan](../../mac/details/PLAN.md#next-work) says what there is.
   - **All of it is the Mac's**: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points,
@@ -464,11 +488,11 @@ To do before a release, and after it, with no promise of when:
     and 24.5, against 27.2 and 32.5.
   - Next: other interfaces, and a played session of songs. The installer's window suggests it while a USB audio device
     is plugged in.
-  - Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) is a switch for SteamOS's 256, off. The
-    window could suggest it where the minimum is above the game's buffer, now that a session of songs has played well
-    at 128 on the Deck. More sessions and other Decks first.
-  - Wi-Fi power saving off while playing (`RS_WIFI_POWER_SAVE_OFF`) is off too. The window could suggest it where
-    steamos-manager has power saving on. One Deck's Wi-Fi so far.
+  - Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) is a switch for SteamOS's 256. A
+    session of songs has played well at 128 on the Deck, so it is on by default there (not released), and off
+    elsewhere. Still to see: more sessions, and other Decks.
+  - Wi-Fi power saving off while playing (`RS_WIFI_POWER_SAVE_OFF`) is on by default on a Deck too (not released).
+    Tried with one Deck's Wi-Fi so far, the LCD model's.
   - With the cable, in the output's callback, the lean queue keeps a second slot of the cable's sound, as the cable is
     a clock of its own. To find out: whether it can be taken off without empty reads.
 - **The settings page's layout on the Mac** (the maintainer's to say). This page shows the switches tried for less
@@ -486,6 +510,14 @@ To do before a release, and after it, with no promise of when:
   - To do: more room at small periods, measured for the delay it may add where the input follows the output's buffer
     (implicit feedback).
   - Until then, the advice at 32 is Lower guitar latency off.
+- **Graphics card** (`RS_GRAPHICS_CARD`, not released; [how it works](../DESIGN.md#the-graphics-card)). The Arch desktop
+  has two, and draws on its NVIDIA card by this choice, with OpenGL and with Vulkan. Still to try there: its AMD card,
+  and the window on a screen of the other card. The Mac and Learn & Play editions don't need it: an Apple Silicon Mac
+  has one.
+- **The Vulkan renderer** (a trial, not released; [how it works](../DESIGN.md#the-vulkan-renderer)). Both games have
+  been played on it, a song from its start to its end ([figures](PERFORMANCE.md#the-vulkan-renderer)). HDR is in it, and
+  has been seen on an HDR projector with NVIDIA's own driver. Not yet: Steam's overlay and anti-aliasing of Learn & Play's
+  menus and texts in a frame that draws no 3D stage.
 - **Song Stems on Linux** ([Decisions](#decisions)). Its helper and the GPU routes are on
   rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`). What was left on them is in
   [the Log](../LOG.md#log) (2026-12-10).
@@ -499,7 +531,6 @@ To do before a release, and after it, with no promise of when:
     signed out, and then used once.
   - What to read there: whether a write into the Flatpak's pipe from outside its sandbox reaches its Steam; where its
     `download_depot` puts the depot; and whether its Steam signs the other one out.
-- **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs.** The game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user ([the Log](../LOG.md#log), 2026-11-29). On the Bazzite PC at 64 frames
   (2026-12-09), each of the ten (the mixer's twelve channels apiece) took 34 to 55 µs of a 1.3 ms cycle, and started 47
@@ -596,8 +627,9 @@ reach.
   game needs a few hundred functions, most of them libc's, linked into an ELF program.
 - **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
 - **No Objective-C runtime**: the engine's four functions become native.
-- **OpenGL on Mesa, and no Vulkan backend on either CPU.** Mesa's OpenGL is not going away as Apple's is, and a
-  Vulkan backend would be the Metal core written again. Zink is the way out where a driver lacks the compatibility
+- **OpenGL on Mesa, on both CPUs.** Mesa's OpenGL is not going away as Apple's is. A Vulkan renderer is the Metal core
+  written again. Both games can be tried on it ([how it
+  works](../DESIGN.md#the-vulkan-renderer), not released). Zink is the way out where a driver lacks the compatibility
   profile.
 - **CoreAudio's device model as the audio seam**, as the iPhone and iPad app has it (`ios/compat`). So the audio policy
   stays one source for every host.

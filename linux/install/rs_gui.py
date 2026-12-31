@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The RS Re-ARMed Installer's window on Linux, after the Mac installer's (tools/installer/RSReARMedInstaller.swift):
-the game folder, Settings and switches, Install with its progress, what the user has to do in Steam in a box of
-its own, the log, and Refresh Game Files; the settings page with the built-in mods and the options in their
-groups, the rest under Advanced, each with a short line under it and its whole description behind an information
-button: the chosen game's, the Mac game's or Learn & Play's (in its own folder, with what its program reads).
+the game folder, the renderer, Settings and switches, Install with its progress, what the
+user has to do in Steam in a box of its own, the log, and Refresh Game Files; the settings page with the built-in
+mods and the options in their groups, the rest under Advanced, each with a short line under it and its whole
+description behind an information button: the chosen game's, the Mac game's or Learn & Play's (in its own folder,
+with what its program reads).
 
     rs_install.py installer        opens it (and a start with no setup yet, from the desktop)
 
@@ -29,14 +30,19 @@ gi.require_version("Gdk", "3.0")  # (asked for itself: a newer PyGObject loads G
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import rs_dropdown  # noqa: E402
+import rs_in_effect  # noqa: E402
 import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
 import rs_mods  # noqa: E402
+import rs_places  # noqa: E402
 import rs_settings  # noqa: E402
 
 TITLE = "RS Re-ARMed Installer"
+PICK = "pick"  # the Game files list's entry that asks for a folder
+LISTS = ("choice", "outputs", "cards", "sizes")  # an option's kinds that are a list to choose from (rs_settings.py)
 # The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py),
 # each in its own folder of the home and with its own entry in the applications menu.
+EDITIONS = ("Rocksmith 2014 for Mac", "Rocksmith 2014 Learn & Play")  # the settings pages', by lp
 GAMES = [("mac", "Rocksmith 2014 for Mac"), ("learnplay", "Learn & Play (the Windows game)")]
 STEAM_PAGE = "https://store.steampowered.com/about/"
 # (where Steam's own page has nothing for the PC: rs_install.GUIDE_ARM64)
@@ -161,64 +167,58 @@ class SettingsPage(Gtk.Dialog):
         super().__init__(title="Settings and switches", transient_for=parent, modal=True)
         apply_style(self)
         self.home, self.lp = home, lp
+        self.steam, _ = rs_install.steam_choice(getattr(parent, "steam", None))
+        self.refresh = self.screens_rate()
         self.set_default_size(640, 620)
         self.mods, self.controls = {}, {}
-        self.names = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)  # the options' names one width: fields in a column
+        self.unders, self.under = {}, {}  # the arrows of the options that have others under them, and those others
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, "set_margin_" + side)(20)
-        box.pack_start(styled(label("Settings and switches: %s" % ("Rocksmith 2014 Learn & Play" if lp else
-                                                                   "Rocksmith 2014 for Mac")), "rs-sheet-title"),
+        box.pack_start(styled(label("Settings and switches: %s" % EDITIONS[lp]), "rs-sheet-title"),
                        False, False, 0)
-        box.pack_start(label("Set what you want. A change takes effect the next time the game starts, with nothing to "
-                             "reinstall. Empty fields and Default choices are the game's own settings.", wrap=True),
-                       False, False, 0)
-        box.pack_start(label("The defaults are what RS Re-ARMed is tested with. Changing these can have unexpected "
-                             "effects, and problems with other values are not supported: Reset to Defaults before "
-                             "reporting one.", wrap=True), False, False, 0)
+        box.pack_start(label("Changes take effect the next time the game starts. If something goes wrong, try Reset to "
+                             "Defaults before you report it.", wrap=True), False, False, 0)
 
-        box.pack_start(self.heading("Built-in mods"), False, False, 0)
+        self.sections, self.folds, self.unfolding = {}, [], False  # (the headings by name; every arrow, with what it folds)
+        self.folded = rs_settings.read_folds(home, lp)
+        self.infos = []
+        self.lines = {}  # an option's row, by its key
+        self.held = {}  # what the options greyed by another one are set to (hold)
+        self.earlier = None  # the options behind the guitar delay's first one, before it turned them on
+        self.filling = True  # (what changes now is no choice of the player's)
+        self.section_of = {}  # an option's heading, by its key
+        mods = self.section(box, "Built-in mods")
         off = rs_settings.read_mods_off(home)
         for mod in rs_settings.MODS:
-            check = Gtk.CheckButton(label=mod.title)
-            check.set_active(mod.key not in off)
-            check.set_tooltip_text("%s in %s" % (mod.key, rs_settings.settings_file(home)))
+            check = Gtk.Switch(active=mod.key not in off)
+            where = "%s in %s" % (mod.key, rs_settings.settings_file(home))
+            check.set_tooltip_text(where)
             self.mods[mod.key] = check
-            box.pack_start(self.row(check, rs_settings.detail(mod, lp)), False, False, 0)
+            text, more = rs_settings.brief(mod, lp), rs_settings.detail(mod, lp)
+            info = self.info(more, where) if more != text else None
+            mods.pack_start(self.row(mod.title, check, text, info), False, False, 0)
 
-        values = rs_settings.read_options(home)
-        self.infos = []
+        values = self.saved()
         for group in rs_settings.GROUPS:
-            rows = rs_settings.in_group(group, lp=lp)
+            rows = [o for o in rs_settings.in_group(group, lp=lp) if rs_settings.offered(o, values)]
             if rows:
-                box.pack_start(self.heading(group), False, False, 0)
-                for o in rows:
-                    box.pack_start(self.option_row(o, values), False, False, 0)
+                self.option_rows(self.section(box, group), group, rows, values)
 
-        # Advanced: one section, collapsed by default, as the Mac sheet has it
-        self.advanced_check = Gtk.Expander()
-        self.advanced_check.set_label_widget(styled(label("Advanced"), "rs-section"))
-        self.advanced_check.set_margin_top(12)
-        self.advanced_check.connect("notify::expanded", lambda w, _: self.open_advanced(w.get_expanded()))
-        box.pack_start(self.advanced_check, False, False, 0)
-        self.advanced = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.advanced.set_no_show_all(True)
-        self.advanced.pack_start(label(
-            "These turn off fixes or change how the game is run. Leave them alone unless you are tracking down a "
-            "problem. The defaults are what RS Re-ARMed is tested with: Reset to Defaults before reporting one.",
-            dim=True, small=True, wrap=True), False, False, 0)
+        # Advanced: folded by default, as the Mac sheet has it, unless an option in it is set
         under = [o for group in rs_settings.GROUPS for o in rs_settings.in_group(group, True, lp)]
-        for o in under:
-            self.advanced.pack_start(self.option_row(o, values), False, False, 0)
-        box.pack_start(self.advanced, False, False, 0)
-        if any(o.key in values for o in under):
-            self.advanced_check.set_expanded(True)
+        self.advanced = self.section(box, "Advanced", any(o.key in values for o in under))
+        self.advanced_check = self.sections["Advanced"]
+        self.advanced.pack_start(label(
+            "Leave these alone unless you are tracking down a problem.", dim=True, small=True, wrap=True),
+            False, False, 0)
+        self.option_rows(self.advanced, "Advanced", under, values)
 
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.add(box)
         self.get_content_area().pack_start(scroll, True, True, 0)
-        # The buttons in a strip of their own under the list: Reset to Defaults on the left, Cancel and Save right
+        # The buttons in a strip of their own under the list: Import and Reset to Defaults left, Cancel and Save right
         area = styled(self.get_action_area(), "rs-buttons")
         area.set_property("margin", 0)
         for side in ("start", "end"):
@@ -226,9 +226,12 @@ class SettingsPage(Gtk.Dialog):
         area.set_margin_top(0)
         area.set_margin_bottom(14)
         area.set_border_width(0)
+        bring = self.add_button("Import from Mac" if lp else "Import from Learn & Play", Gtk.ResponseType.APPLY)
+        bring.set_tooltip_text("Copy the other edition's settings and switches into this page (Save keeps them).")
         reset = self.add_button("Reset to Defaults", Gtk.ResponseType.REJECT)
         reset.set_tooltip_text("Every mod on and every other switch the game's own setting (Save keeps it).")
         if isinstance(area, Gtk.ButtonBox):
+            area.set_child_secondary(bring, True)
             area.set_child_secondary(reset, True)
             area.set_layout(Gtk.ButtonBoxStyle.END)
         self.add_button("Cancel", Gtk.ResponseType.CANCEL)
@@ -240,35 +243,98 @@ class SettingsPage(Gtk.Dialog):
                 area.set_child_non_homogeneous(b, True)  # each its own width, as the Mac's
         self.set_default_response(Gtk.ResponseType.OK)
         self.show_all()
-        for child in self.advanced.get_children():
-            child.show_all()
-        self.advanced.set_visible(self.advanced_check.get_expanded())
+        for head, body in self.folds:
+            for child in body.get_children():
+                child.show_all()
+            body.set_visible(head.get_expanded())
+        self.filling = False
+        self.follow()
         save.grab_focus()
 
-    def open_advanced(self, shown):
-        self.advanced.set_visible(shown)
-        for name in self.names.get_widgets():  # (the names' column measured again: it was measured without these)
-            name.queue_resize()
+    def section(self, box, name, opened=True):
+        """A heading in BOX whose arrow folds what is under it, the box returned. Open or folded as the player left it
+        the last time, on either game's page, else as OPENED says."""
+        head = Gtk.Expander()
+        head.set_label_widget(styled(label(name), "rs-section"))
+        head.set_margin_top(12)
+        head.set_expanded(self.folded.get(name, opened))
+        box.pack_start(head, False, False, 0)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.pack_start(body, False, False, 0)
+        self.sections[name] = head
+        self.fold(head, body)
+        head.connect("notify::expanded", lambda *_: self.keep_fold(name))
+        return body
+
+    def fold(self, head, body):
+        """BODY is shown while HEAD's arrow is open."""
+        body.set_no_show_all(True)
+        self.folds.append((head, body))
+        head.connect("notify::expanded", lambda *_: body.set_visible(head.get_expanded()))
+
+    def keep_fold(self, name):
+        if not self.unfolding:
+            self.folded[name] = self.sections[name].get_expanded()
+            rs_settings.save_folds(self.home, self.folded, self.lp)
+
+    def unfold(self, key):
+        """The option KEY in sight, for this time: how the player left its heading is kept."""
+        self.unfolding = True
+        self.section_of[key].set_expanded(True)
+        self.unfolding = False
+        for first, under in self.unders.items():
+            if key in self.under[first]:
+                under.set_expanded(True)
+
+    def option_rows(self, box, name, rows, values):
+        """ROWS under the heading NAME. An option that others belong to (rs_settings.under) has an arrow of its own,
+        open while it or one of them is on, or by hand, with those behind it."""
+        under = rs_settings.under([o.key for o in rows])
+        self.under.update(under)
+        behind = {k: first for first, others in under.items() for k in others}
+        bodies = {}
+        for o in rows:
+            self.section_of[o.key] = self.sections[name]
+            row = self.lines[o.key] = self.option_row(o, values)
+            bodies.get(behind.get(o.key), box).pack_start(row, False, False, 0)
+            if o.key in behind.values():
+                bodies[o.key] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                bodies[o.key].set_margin_start(20)
+                box.pack_start(bodies[o.key], False, False, 0)
+                self.fold(self.unders[o.key], bodies[o.key])
 
     @staticmethod
-    def heading(text):
-        w = styled(label(text), "rs-section")
-        w.set_margin_top(12)
-        return w
-
-    @staticmethod
-    def row(control, detail, sensitive=True, info=None):
-        """A control with what it does under it, in smaller, dimmer letters, and after it INFO, if there is one."""
-        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+    def row(name, control, detail, info=None, sensitive=True, arrow=None):
+        """An option as rearmed-mods' settings app has one: its NAME, with INFO after it if there is one, over what it
+        does, in smaller, dimmer letters; and at the right end CONTROL, every row's in line. ARROW, if there is one, is
+        left of the name, in the margin. A click on the words turns a switch, as on a checkbox's."""
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        words.set_margin_start(26)
+        words.set_valign(Gtk.Align.CENTER)
+        line = Gtk.Box(spacing=2)
+        title = label(name)
+        title.set_mnemonic_widget(control)  # (what a screen reader calls it)
+        line.pack_start(title, False, False, 0)
         if info:
-            line = Gtk.Box(spacing=2)
-            line.pack_start(control, False, False, 0)
             line.pack_start(info, False, False, 0)
-            control = line
-        b.pack_start(control, False, False, 0)
-        d = styled(label(detail, dim=True, wrap=True), "rs-hint")
-        d.set_margin_start(26)
-        b.pack_start(d, False, False, 0)
+        words.pack_start(line, False, False, 0)
+        hint = styled(label(detail, dim=True, wrap=True), "rs-hint")
+        words.pack_start(hint, False, False, 0)
+        left = Gtk.EventBox()
+        left.add(words)
+        if isinstance(control, Gtk.Switch):
+            left.click = Gtk.GestureMultiPress(widget=left)  # (kept with the box: nothing else holds it)
+            left.click.connect("released", lambda *_: control.set_active(not control.get_active()))
+        if arrow:
+            over = Gtk.Overlay()
+            over.add(left)
+            over.add_overlay(arrow)
+            left = over
+        control.set_valign(Gtk.Align.CENTER)
+        b = Gtk.Box(spacing=12)
+        b.title, b.hint = title, hint
+        b.pack_start(left, True, True, 0)
+        b.pack_end(control, False, False, 0)
         b.set_sensitive(sensitive)
         return b
 
@@ -302,76 +368,227 @@ class SettingsPage(Gtk.Dialog):
         value = values.get(o.key, "")
         there = rs_settings.available(o, self.lp)
         text = rs_settings.brief(o, self.lp) + ("" if there else " " + rs_settings.SOON)
-        tip = "%s in %s" % (o.key, rs_settings.options_file(self.home))
+        tip = rs_settings.where(o, self.home)
         more = rs_settings.detail(o, self.lp)
         info = self.info(more, tip) if more != rs_settings.brief(o, self.lp) else None
         kind = rs_settings.kind(o, self.lp)
         if kind[0] == "toggle":
-            control = Gtk.CheckButton(label=rs_settings.title(o))
-            control.set_active(value == "1" if value else kind[1])
-            self.controls[o.key] = control
-            control.set_tooltip_text(tip)
-            return self.row(control, text, there, info)
-        line = Gtk.Box(spacing=8)
-        name = label(rs_settings.title(o))
-        name.set_margin_start(26)
-        self.names.add_widget(name)
-        line.pack_start(name, False, False, 0)
-        if kind[0] in ("choice", "outputs"):  # (the outputs: what this computer has, and the one set)
+            control = Gtk.Switch(active=value == "1" if value else kind[1])
+        elif kind[0] in LISTS:  # (the outputs, the graphics cards: what this computer has, and the one set)
             control = rs_dropdown.Dropdown()
-            for title, v in rs_settings.choices(o, value, self.lp):
-                control.append(v or "default", title)
-            control.set_active_id(value or "default")
-            if control.get_active() < 0:
-                control.set_active(0)
+            self.fill(o, control, value)
         else:
             control = Gtk.Entry()
             control.set_text(value)
-            control.set_placeholder_text(kind[2])
-            control.set_width_chars(max(12, len(kind[2]) + 4))
+            control.set_width_chars(16)
         control.set_tooltip_text(tip)
         self.controls[o.key] = control
-        line.pack_start(control, False, False, 0)
-        if info:
-            line.pack_start(info, False, False, 0)
-        return self.row(line, text, there)
+        arrow = None
+        if o.key in self.under:
+            arrow = self.unders[o.key] = Gtk.Expander()
+            arrow.set_tooltip_text("More about %s" % rs_settings.title(o))
+            arrow.set_halign(Gtk.Align.START)
+            arrow.set_valign(Gtk.Align.CENTER)
+            arrow.set_expanded(any(values.get(k) for k in (o.key,) + self.under[o.key]))
+        control.connect("notify::active" if isinstance(control, Gtk.Switch) else "changed", self.changed, o.key)
+        return self.row(rs_settings.title(o), control, text, info, there, arrow)
+
+    def fill(self, o, control, value):
+        """CONTROL shows VALUE, or the default where it is empty; a list, a value it hasn't too, as it is."""
+        kind = rs_settings.kind(o, self.lp)
+        if kind[0] == "toggle":
+            control.set_active(value == "1" if value else kind[1])
+        elif kind[0] in LISTS:
+            if kind[0] == "sizes":
+                pairs = rs_in_effect.sizes(self.screens(), self.full_screen())
+            else:
+                pairs = list(rs_settings.choices(o, value, self.lp))
+            if value and value not in [v for _, v in pairs]:
+                pairs.append((value, value))
+            control.remove_all()
+            for title, v in pairs:
+                if not v:
+                    title = rs_in_effect.entry(o.key, self.home, self.lp) or title
+                control.append(v or "default", title)
+            control.set_active_id(value or "default")
+        else:
+            control.set_text(value)
+
+    def value(self, key):
+        """What KEY's control shows, "" for the default."""
+        control, kind = self.controls[key], rs_settings.kind(rs_settings.OPTION[key], self.lp)
+        if kind[0] == "toggle":
+            return "" if control.get_active() == kind[1] else "1" if control.get_active() else "0"
+        if kind[0] in LISTS:
+            v = control.get_active_id()
+            return "" if v in (None, "default") else v
+        return control.get_text().strip()
+
+    def changed(self, control, _, key=None):
+        """An option changed, by the player or as the page is filled. (A switch's signal has one argument more.)"""
+        key = key or _
+        if self.filling:
+            return
+        self.filling = True  # (what follows from it is not the player's)
+        try:
+            on = bool(self.value(key))
+            if key in self.under:
+                if key in rs_settings.GUITAR_DELAY:
+                    self.turn_on_together(key, on)
+                self.unders[key].set_expanded(any(self.value(k) for k in (key,) + self.under[key]))
+        finally:
+            self.filling = False
+        self.follow()
+
+    def turn_on_together(self, first, on):
+        """The options that shorten the guitar's delay together: with the FIRST one ON the others are too, until the
+        player switches one off again; without it they are as they were before."""
+        others = self.under[first]
+        if on:
+            self.earlier = {k: self.value(k) for k in others}
+        before = self.earlier or {}
+        for k in others:
+            self.fill(rs_settings.OPTION[k], self.controls[k], "1" if on else before.get(k, ""))
+        if not on:
+            self.earlier = None
+
+    def hold(self, key, value, why=""):
+        """KEY greyed and showing VALUE while another option decides it, with WHY under its name; with None the
+        player's again, and as it was. What it is set to is kept either way, and saved (shown_values)."""
+        if key not in self.controls or (value is None and key not in self.held):
+            return
+        o, control, line = rs_settings.OPTION[key], self.controls[key], self.lines[key]
+        if value is None:
+            self.fill(o, control, self.held.pop(key))
+        else:
+            self.held.setdefault(key, self.value(key))
+            self.fill(o, control, value)
+        line.hint.set_text(why if value is not None else rs_settings.brief(o, self.lp))
+        for w in (control, line.title):
+            w.set_sensitive(value is None)
+
+    def follow(self):
+        """What follows from the options as they are now: those another one decides, the empty fields' placeholders."""
+        filling, self.filling = self.filling, True
+        on = rs_in_effect.exclusive(self.home, self.lp, self.value("RS_AUDIO_EXCLUSIVE"))
+        self.hold("RS_AUDIO_BACKEND", "alsa" if on else None, "Exclusive mode always uses ALSA.")
+        self.hold("RS_RESOLUTION", *self.resolution_held())
+        # OpenGL's multithreaded engine, as it was once OpenGL is chosen again
+        threads, vulkan = "RS_GL_MTENGINE", "renderer" in self.controls and self.value("renderer") == "vulkan"
+        kept = self.held[threads] if threads in self.held else self.value(threads)
+        self.hold(threads, kept if vulkan else None, "For OpenGL only.")
+        size = self.controls.get("RS_RESOLUTION")
+        if size and "RS_RESOLUTION" not in self.held:
+            offered = rs_in_effect.sizes(self.screens(), self.full_screen())
+            if [r[0] for r in size.get_model()][:1] != [offered[0][0]]:  # (a window or full screen now, or the scale)
+                self.fill(rs_settings.OPTION["RS_RESOLUTION"], size, self.value("RS_RESOLUTION"))
+        shown = self.shown_values()
+        for key, control in self.controls.items():
+            if isinstance(control, Gtk.Entry):
+                control.set_placeholder_text(rs_in_effect.text(key, self.home, self.lp, shown, self.steam,
+                                                               self.refresh))
+        self.filling = filling
+
+    def resolution_held(self):
+        """(what the resolution comes to where another option decides it, that one), or (None, "")."""
+        full, scale = self.full_screen(), self.value("RS_METAL_SCALE")
+        if scale not in ("", "100") and (full or self.lp):
+            return rs_in_effect.drawn(self.screens(), full, scale) or "", "Render scale decides it."
+        if self.lp and self.value("RS_D3D9_DISPLAY"):
+            return self.value("RS_D3D9_DISPLAY"), "Desktop size decides it."
+        if self.lp and rs_in_effect.ini_path(self.home, True) is None:
+            return "", "Once the game is installed."
+        return None, ""
+
+    def full_screen(self):
+        """Whether the game starts in full screen, as the page has it."""
+        chosen = self.controls.get("RS_FULLSCREEN") and self.value("RS_FULLSCREEN")
+        return chosen == "1" if chosen else rs_in_effect.window_mode(self.home, self.lp) != 0
+
+    def screens(self):
+        """The screens' sizes as the game has them: the desktop's own units, or every pixel with Full resolution."""
+        display = Gdk.Display.get_default()
+        every = "RS_METAL_RETINA" in self.controls and self.controls["RS_METAL_RETINA"].get_active()
+        found = []
+        for m in (display.get_monitor(i) for i in range(display.get_n_monitors())):
+            g, s = m.get_geometry(), m.get_scale_factor() if every else 1
+            found.append((g.width * s, g.height * s))
+        return found
+
+    def saved(self):
+        """The options as the files have them; Learn & Play's resolution is the game's own."""
+        values = rs_settings.read_options(self.home)
+        if self.lp:
+            values["RS_RESOLUTION"] = rs_in_effect.resolution(self.home)
+        return {k: v for k, v in values.items() if v}
+
+    @staticmethod
+    def screens_rate():
+        """The screens' refresh rate in Hz where they all have the same, else None: which one the game will be on isn't
+        known here."""
+        display = Gdk.Display.get_default()
+        rates = {round(display.get_monitor(i).get_refresh_rate() / 1000) for i in range(display.get_n_monitors())}
+        return rates.pop() if len(rates) == 1 and 0 not in rates else None
+
+    def show_values(self, off, values):
+        """The page at OFF, the mods switched off, and VALUES, as the files would have them; nothing is written."""
+        for key, check in self.mods.items():
+            check.set_active(key not in off)
+        self.filling = True
+        self.earlier = None
+        for key in list(self.held):
+            self.hold(key, None)
+        for key, control in self.controls.items():
+            self.fill(rs_settings.OPTION[key], control, values.get(key, ""))
+        for first, others in self.under.items():
+            self.unders[first].set_expanded(any(self.value(k) for k in (first,) + others))
+        self.filling = False
+        self.follow()
+        # An advanced option that is set is in effect: it is not left out of sight
+        for key in self.controls:
+            if key in values and rs_settings.advanced(rs_settings.OPTION[key]):
+                self.unfold(key)
 
     def reset(self):
-        for check in self.mods.values():
-            check.set_active(True)
-        for key, control in self.controls.items():
-            kind = rs_settings.kind(rs_settings.OPTION[key], self.lp)
-            if kind[0] == "toggle":
-                control.set_active(kind[1])
-            elif kind[0] in ("choice", "outputs"):
-                control.set_active(0)
-            else:
-                control.set_text("")
+        self.show_values(set(), {})
+
+    def import_other(self):
+        """The other game's settings and switches in this page, as the Mac sheet's button does (imported): Save keeps
+        them. What only this page has stays as the page has it: the other game's files never hold those."""
+        other = os.path.dirname(self.home) if self.lp else rs_lp.home_of(self.home)
+        size = "" if self.lp else rs_in_effect.resolution(other)  # (Learn & Play's is in the game's own file)
+        if not size and not any(os.path.exists(f(other)) for f in (rs_settings.settings_file, rs_settings.options_file)):
+            alert(self, "Nothing to import", "%s has no settings of its own: everything there is at its default. This "
+                  "page is left as it is." % EDITIONS[not self.lp], Gtk.MessageType.INFO)
+            return
+        both = {o.key for o in rs_settings.shown(not self.lp) if rs_settings.available(o, not self.lp)}
+        values = {k: v for k, v in self.shown_values().items() if k not in both}
+        there = rs_settings.read_options(other)
+        if not self.lp:
+            there["RS_RESOLUTION"] = size
+        values.update((k, v) for k, v in there.items() if v and k in both and k in self.controls)
+        self.show_values(rs_settings.read_mods_off(other), values)
+
+    def shown_values(self):
+        """The options' values the page shows that are not the default, whether they are ones it takes or not."""
+        values = {key: self.held[key] if key in self.held else self.value(key) for key in self.controls}
+        return {key: value for key, value in values.items() if value}
 
     def read(self):
         """(mods switched off, the options' values that are not the default, the first option whose value is not
         one it takes or None). An option the page does not show keeps the line it had."""
         off = {k for k, check in self.mods.items() if not check.get_active()}
-        before = rs_settings.read_options(self.home)
+        before = self.saved()
         values = {k: v for k, v in before.items() if k not in self.controls}
-        for key, control in self.controls.items():
+        values.update(self.shown_values())
+        usb = rs_settings.USB_RULE_KEY
+        if usb in self.controls and usb in before and usb not in values:
+            values[usb] = "0"  # an answer to the window's suggestion, which it then makes no more
+        for key in self.controls:
             o = rs_settings.OPTION[key]
-            kind = rs_settings.kind(o, self.lp)
-            if kind[0] == "toggle":
-                if control.get_active() != kind[1]:
-                    values[key] = "1" if control.get_active() else "0"
-                elif key == rs_settings.USB_RULE_KEY and key in before:
-                    values[key] = "0"  # an answer to the window's suggestion, which it then makes no more
-            elif kind[0] in ("choice", "outputs"):
-                v = control.get_active_id()
-                if v and v != "default":
-                    values[key] = v
-            else:
-                v = control.get_text().strip()
-                if v and not rs_settings.valid(o, v, self.lp):
-                    return off, values, o
-                if v:
-                    values[key] = v
+            if key in values and rs_settings.kind(o, self.lp)[0] not in ("toggle",) + LISTS \
+                    and not rs_settings.valid(o, values[key], self.lp):
+                return off, values, o
         return off, values, None
 
     def run_page(self):
@@ -381,14 +598,22 @@ class SettingsPage(Gtk.Dialog):
             if answer == Gtk.ResponseType.REJECT:
                 self.reset()
                 continue
+            if answer == Gtk.ResponseType.APPLY:
+                self.import_other()
+                continue
             if answer != Gtk.ResponseType.OK:
                 return False
             off, values, bad = self.read()
             if bad:
+                self.unfold(bad.key)
                 alert(self, "%s isn't valid" % rs_settings.title(bad), rs_settings.detail(bad, self.lp))
                 continue
             try:
                 rs_settings.save_mods_off(self.home, off)
+                if self.lp:
+                    size = values.pop("RS_RESOLUTION", "")
+                    if size != rs_in_effect.resolution(self.home):
+                        rs_in_effect.set_resolution(self.home, size)
                 rs_settings.save_options(self.home, values)
             except OSError as e:
                 alert(self, "The settings could not be saved", str(e))
@@ -594,10 +819,11 @@ class ModsPage(Gtk.Dialog):
 
 # --- the window -----------------------------------------------------------------------------------------------
 
+SKIP = "Skip the Rest"
 GUIDE_BUTTON = {"steam-missing": "Get Steam", "steam-starting": "Open Steam", "sign-in": "Open Steam",
                 "wrong-account": "Open Steam", "wrong-account-mac": "Open Steam", "steam-offline": "Open Steam",
                 "installing-game": "Open Steam", "download-stalled": "Try Again", "download-failed": "Try Again",
-                "paste": "Try Again"}
+                "paste": "Try Again", "downloading-dlc": SKIP}
 
 
 # Learn & Play's setup's sections (rs_lp.py, as learn-play.sh's) by the Mac installer's titles of the same steps
@@ -626,6 +852,11 @@ def plain_notes(notes):
     notes = re.sub(r"(?<=\S)\n[ ]*(?![ ]*(?:[-*#>|]|\d+\.) )(?=\S)", " ", notes)
     notes = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", notes)
     return re.sub(r"(?m)^#+ +|\*\*|`", "", notes).strip()
+
+
+def no_title_bars(env=os.environ):
+    """gamescope shows this window, as a Steam Deck's Game Mode does: with no title bar, and so no X to close it."""
+    return bool(env.get("GAMESCOPE_WAYLAND_DISPLAY")) or "gamescope" in env.get("XDG_CURRENT_DESKTOP", "").lower()
 
 
 class Installer(Gtk.Window):
@@ -682,7 +913,9 @@ class Installer(Gtk.Window):
             # this build lacks for it)
         for value, title in games:
             self.game.append(value, title)
-        lp_only = (rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.files_set_up(self.home)) or \
+        lp_home = rs_lp.home_of(self.home)
+        lp_there = rs_lp.installed(lp_home) or self.copy_missing(lp_home)
+        lp_only = (lp_there and not rs_install.files_set_up(self.home)) or \
             not rs_install.mac_game_here(self.home)  # (files_set_up: on arm64, a Mac game setup begun is chosen)
         self.game.set_active_id("learnplay" if lp_only else "mac")
         self.game.connect("changed", lambda w: self.game_changed())
@@ -699,7 +932,6 @@ class Installer(Gtk.Window):
                         "learnplay": rs_install.chosen_folder(rs_lp.home_of(self.home)) or ""}
         self.shown_game = self.game.get_active_id()
         self.game_dir.set_text(self.folders[self.shown_game])
-        self.game_dir.connect("changed", lambda w: self.update_dlc())
         self.game_dir.set_placeholder_text("Steam's download folder")
         line.pack_start(self.game_dir, True, True, 0)
         self.browse = Gtk.Button(label="Browse…")
@@ -707,17 +939,50 @@ class Installer(Gtk.Window):
         line.pack_start(self.browse, False, False, 0)
         box.pack_start(line, False, False, 0)
 
-        # A row as the Mac's Renderer row: its label, a short hint, and the button at the right
-        line = Gtk.Box(spacing=10)
-        line.set_margin_top(8)
-        line.pack_start(styled(label("Game options:"), "rs-row-label"), False, False, 0)
-        hint = styled(label("Custom songs, the mods, the sound; no reinstall", dim=True), "rs-hint")
-        hint.set_ellipsize(Pango.EllipsizeMode.END)
-        line.pack_start(hint, True, True, 0)
+        # The Mac's Build folder: for a game that is built on this PC
+        self.build_label = styled(label("Build folder:"), "rs-row-label")
+        self.build_label.set_margin_top(4)
+        box.pack_start(self.build_label, False, False, 0)
+        self.build_row = Gtk.Box(spacing=8)
+        self.build_dir = Gtk.Entry()
+        self.build_dir.set_tooltip_text("Where the installer builds the game. Another folder, on any drive, gets "
+                                        "the build at the next Install, and the build files in the one before are "
+                                        "deleted. It can't have a space in its path.")
+        self.build_row.pack_start(self.build_dir, True, True, 0)
+        self.build_browse = Gtk.Button(label="Browse…")
+        self.build_browse.connect("clicked", self.browse_build)
+        self.build_row.pack_start(self.build_browse, False, False, 0)
+        box.pack_start(self.build_row, False, False, 0)
+
+        # The Mac's Renderer row: its label, the choice, a short hint, and the settings' button at the right. Without
+        # a renderer to choose it is not shown (load_choices), and the button is in one that says what is behind it.
+        self.choices, self.choice_rows = {}, {}
+        self.loading = False     # the lists are being filled: no choice of the user's
+        names = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self.settings = Gtk.Button(label="Settings and switches…")
         self.settings.connect("clicked", self.show_settings)
+        line = Gtk.Box(spacing=10)
+        line.set_margin_top(8)
+        self.options_row = self.option_line("Game options:", None, "Custom songs, the mods, the sound; no reinstall")
+        line.pack_start(self.options_row, True, True, 0)
         line.pack_end(self.settings, False, False, 0)
         box.pack_start(line, False, False, 0)
+        control = self.choices["renderer"] = rs_dropdown.Dropdown()
+        control.connect("changed", self.choice_changed, "renderer")
+        row = self.choice_rows["renderer"] = self.option_line(
+            "Renderer:", control, "Takes effect at the next start of the game", names)
+        line.pack_start(row, True, True, 0)
+        # The Mac's Game files: where RS Re-ARMed's own copy is
+        self.place = rs_dropdown.Dropdown()
+        self.place.connect("changed", self.place_changed)
+        self.place.set_tooltip_text("RS Re-ARMed plays from its own copy of the game. On another drive it needs that "
+                                    "drive connected. Install or Refresh Game Files moves a copy that is in the other place.")
+        self.place_row = self.option_line("Game files:", self.place, "Where RS Re-ARMed's copy of the game goes", names)
+        box.pack_start(self.place_row, False, False, 0)
+        self.place_row.show()
+        self.load_choices()
+        # (a game that went back to OpenGL by itself wrote that while the window was open)
+        self.connect("focus-in-event", lambda *_: self.load_choices(changed_only=True) or False)
 
         line = Gtk.Box(spacing=10)
         line.set_margin_top(4)
@@ -730,13 +995,19 @@ class Installer(Gtk.Window):
         line.pack_end(self.mods, False, False, 0)
         box.pack_start(line, False, False, 0)
 
-        self.dlc = Gtk.CheckButton(label="Download my DLC with Steam")
-        self.dlc.set_margin_top(6)
-        self.dlc.set_active(True)
-        box.pack_start(self.dlc, False, False, 0)
         self.menu = Gtk.CheckButton(label="Add the game to the applications menu")
+        self.menu.set_margin_top(6)
         self.menu.set_active(True)
         box.pack_start(self.menu, False, False, 0)
+        self.cleanup = Gtk.CheckButton()
+        self.cleanup.set_tooltip_text("Deletes only what the installer made in the build folder. A new version of RS "
+                                      "Re-ARMed then has to build the game again, which takes as long as the first "
+                                      "time. With the files kept that is mostly a matter of seconds.")
+        box.pack_start(self.cleanup, False, False, 0)
+        for w in (self.build_label, self.build_row, self.cleanup):
+            w.show_all()
+            w.set_no_show_all(True)
+        self.load_places()
 
         self.bar = styled(Gtk.ProgressBar(), "rs-bar")
         self.bar.set_margin_top(14)
@@ -799,6 +1070,7 @@ class Installer(Gtk.Window):
         self.refresh.connect("clicked", lambda w: self.start("refresh"))
         self.play = Gtk.Button(label="Play")
         self.play.connect("clicked", lambda w: self.start_game())
+        # The window's own X ends the installer, as on the Mac. A Close button only where windows have none.
         self.close_button = Gtk.Button(label="Close")
         self.close_button.connect("clicked", lambda w: self.close())
         self.install = Gtk.Button(label="Install")
@@ -813,12 +1085,74 @@ class Installer(Gtk.Window):
 
         for w in (self.show_log, self.refresh, self.play):
             w.set_no_show_all(True)  # there when there is something for them (update_buttons)
+        self.close_button.set_no_show_all(True)
+        self.close_button.set_visible(no_title_bars())
         self.set_log(self.what_happens())
         self.show_all()
         self.update_buttons()
         # the first button with something to do has the focus, not the folder field (whose hint then shows)
         (self.play if self.play.get_visible() else self.install).grab_focus()
         self.suggest_usb_steady()
+
+    @staticmethod
+    def option_line(title, control, hint, names=None):
+        """A row's label, its CONTROL if it has one, and a short hint; in no show_all of the window's, as it is shown
+        by what there is to choose (load_choices)."""
+        line = Gtk.Box(spacing=10)
+        name = styled(label(title), "rs-row-label")
+        if names:
+            names.add_widget(name)
+        line.pack_start(name, False, False, 0)
+        if control:
+            line.pack_start(control, False, False, 0)
+        words = styled(label(hint, dim=True), "rs-hint")
+        words.set_ellipsize(Pango.EllipsizeMode.END)
+        line.pack_start(words, True, True, 0)
+        line.show_all()
+        line.set_no_show_all(True)
+        return line
+
+    def load_choices(self, changed_only=False):
+        """The renderer as the chosen game has it, its row there where there is a choice. CHANGED_ONLY: only when the
+        game's files say something else than the list, as after Settings and switches, which has it too."""
+        home, lp = self.edition_home(), self.learn_play()
+        values = rs_settings.read_options(home)
+        if changed_only and all((control.get_active_id() or "default") == (values.get(key) or "default")
+                                for key, control in self.choices.items()):
+            return
+        there = rs_settings.has_vulkan()
+        self.loading = True
+        for key, control in self.choices.items():
+            o, value = rs_settings.OPTION[key], values.get(key, "")
+            control.remove_all()
+            for title, v in rs_settings.choices(o, value, lp):
+                control.append(v or "default", title)
+            control.set_active_id(value or "default")
+            if control.get_active() < 0:
+                control.set_active(0)
+            control.set_tooltip_text("%s\n\n%s" % (rs_settings.detail(o, lp), rs_settings.where(o, home)))
+            self.choice_rows[key].set_visible(there)
+        self.options_row.set_visible(not there)
+        self.loading = False
+
+    def choice_changed(self, control, key):
+        """A choice is the chosen game's at once, as Play needs no Install before it: its file has it, and the rest of
+        the game's options stay as they are."""
+        chosen = control.get_active_id()
+        if chosen is not None:
+            self.save_choice(key, "" if chosen == "default" else chosen)
+
+    def save_choice(self, key, value):
+        if self.loading:
+            return
+        home = self.edition_home()
+        values = rs_settings.read_options(home)
+        values[key] = value
+        try:
+            rs_settings.save_options(home, values)
+        except OSError as e:
+            alert(self, "The choice could not be saved", str(e))
+            self.load_choices()
 
     def ask_release(self):
         """The newest release, asked of GitHub away from the window's thread: when it is newer than this build, it
@@ -1033,11 +1367,92 @@ class Installer(Gtk.Window):
     def folder_text(self):
         return "%s game folder (leave empty to download it with Steam):" % ("Windows" if self.learn_play() else "Mac")
 
+    # --- the build's folder and the game files' place, the chosen game's
+
+    @staticmethod
+    def copy_missing(home):
+        return rs_places.missing_copy(os.path.join(home, "game"))
+
+    def built_here(self):
+        return self.learn_play() or not rs_install.runs_as_is()
+
+    def build_now(self):
+        """The build's folder as the last setup had it: HOME/build, or the folder that was chosen."""
+        home = self.edition_home()
+        if os.environ.get("RS_BUILD_DIR") not in (None, "", rs_places.HOME):
+            return rs_places.full(os.environ["RS_BUILD_DIR"])
+        kept = rs_lp.kept_build_dir(home)
+        return os.path.dirname(kept) if kept else os.path.join(home, "build")
+
+    def build_choice(self):
+        """The folder in the field, as --build-dir has it: another one than the last setup's gets a folder of the
+        installer's own in it, as on the Mac, so that the build never lands among other files."""
+        text = self.build_dir.get_text().strip()
+        default = os.path.join(self.edition_home(), "build")
+        if not text or rs_places.full(text) == default:
+            return rs_places.HOME
+        folder = rs_places.full(text)
+        return folder if folder == self.build_now() else rs_places.own_folder(folder, rs_places.BUILD_FOLDER)
+
+    def load_places(self):
+        """What the chosen game's folder says of both, and whether its last setup deleted the build's files."""
+        home, there = self.edition_home(), self.built_here()
+        for w in (self.build_label, self.build_row, self.cleanup):
+            w.set_visible(there)
+        self.build_dir.set_text(rs_install.tilde(self.build_now()))
+        self.cleanup.set_active(rs_places.build_deleted(home))
+        self.cleanup.set_label("Delete build files after install (saves about %s)" %
+                               ("0.5 GB" if self.learn_play() else "0.3 GB"))
+        self.fill_places(rs_places.place_now(home))
+
+    def fill_places(self, chosen):
+        self.loading = True
+        self.place.remove_all()
+        self.place.append(rs_places.HOME, "In your home folder")
+        for folder in dict.fromkeys((rs_places.place_now(self.edition_home()), chosen)):
+            if folder != rs_places.HOME:
+                self.place.append(folder, rs_install.tilde(folder))
+        self.place.append(PICK, "On another drive…")
+        self.place.set_active_id(chosen)
+        self.place_chosen = chosen
+        self.loading = False
+
+    def place_changed(self, _):
+        chosen = self.place.get_active_id()
+        if self.loading or chosen is None:
+            return
+        if chosen == PICK:
+            GLib.idle_add(lambda: self.pick_place() and False)  # (once the list has closed)
+            return
+        self.place_chosen = chosen
+
+    def pick_place(self):
+        folder = self.choose_folder("The folder for RS Re-ARMed's copy of the game")
+        if folder:
+            folder = rs_places.own_folder(folder, "RS Re-ARMed")
+            if self.learn_play():
+                folder = os.path.join(folder, rs_lp.FOLDER)
+        self.fill_places(folder or self.place_chosen)
+
+    def browse_build(self, _):
+        folder = self.choose_folder("The folder to build the game in")
+        if folder:
+            self.build_dir.set_text(rs_install.tilde(rs_places.own_folder(folder, rs_places.BUILD_FOLDER)))
+
+    def choose_folder(self, title):
+        d = Gtk.FileChooserDialog(title=title, transient_for=self, action=Gtk.FileChooserAction.SELECT_FOLDER)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
+        folder = d.get_filename() if d.run() == Gtk.ResponseType.OK else None
+        d.destroy()
+        return folder
+
     def game_changed(self):
         self.folder.set_text(self.folder_text())
         self.folders[self.shown_game] = self.game_dir.get_text()
         self.shown_game = self.game.get_active_id()
         self.game_dir.set_text(self.folders[self.shown_game])
+        self.load_choices()
+        self.load_places()
         if self.child is None:  # (how the other game's run ended is not this one's)
             self.hide_guide()
             self.bar.set_fraction(0.0)
@@ -1048,25 +1463,20 @@ class Installer(Gtk.Window):
             self.offer_mods()
         self.update_buttons()
 
-    def update_dlc(self):
-        """The DLC box, which is for a game from Steam: with a game folder chosen, Install downloads none."""
-        own = bool(self.game_dir.get_text().strip())
-        self.dlc.set_sensitive(self.child is None and not own)
-        self.dlc.set_tooltip_text("With a game folder chosen, Install downloads no DLC." if own else
-                                  "Each DLC the Steam account owns, a few seconds apiece. Refresh Game Files gets the "
-                                  "ones bought later.")
-
     def is_set_up(self):
         return rs_lp.installed(self.edition_home()) if self.learn_play() else rs_install.set_up(self.home)
 
     def what_happens(self):
+        missing = self.copy_missing(self.edition_home())
+        if missing:
+            return missing[1] + "\n"
         if self.learn_play():
             if self.is_set_up():
                 return ("Learn & Play is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought "
                         "since, and checks the copy of the game's files. Custom songs go in %s, as PC archives "
                         "(*_p.psarc).\n" % (self.edition_home(), os.path.join(self.edition_home(), "game", "dlc")))
-            return ("Click Install. Steam downloads the Windows game (5.5 GB), then the installer builds it for this PC. "
-                    "%s The build needs about 2 GB free. The installer tells you, in a box above this "
+            return ("Click Build & Install. Steam downloads the Windows game (5.5 GB), then the installer builds it for this "
+                    "PC. %s The build needs about 2 GB free. The installer tells you, in a box above this "
                     "text, whenever it needs you.\n\nWhat you need: Steam on this computer, signed in with the account "
                     "that owns Rocksmith 2014 Learn & Play, an internet connection, and clang or gcc from your "
                     "distribution's packages.\n%s"
@@ -1093,7 +1503,7 @@ class Installer(Gtk.Window):
             took = " %s It needs about %s free." % (rs_mac.build_time(cfg), rs_mac.human(cfg["build_disk_bytes"]))
         except Exception:  # noqa: BLE001  (the figures not at hand: the text without them)
             took = ""
-        return ("Click Install. Steam downloads the Mac game if needed (6.4 GB), then the installer copies its "
+        return ("Click Build & Install. Steam downloads the Mac game if needed (6.4 GB), then the installer copies its "
                 "files and builds the game for this PC.%s It tells you, in a box above this text, whenever it needs "
                 "you.\n\n"
                 "What you need: Steam on this computer, signed in with the account that owns Rocksmith 2014 Edition - "
@@ -1103,13 +1513,13 @@ class Installer(Gtk.Window):
     def update_buttons(self):
         running = self.child is not None or self.updating
         there = self.is_set_up()
-        for w in (self.game, self.game_dir, self.browse, self.menu):
+        for w in (self.game, self.game_dir, self.browse, self.menu, self.build_dir, self.build_browse,
+                  self.place, self.cleanup, *self.choices.values()):
             w.set_sensitive(not running)
-        self.update_dlc()
         self.settings.set_sensitive(not running)
         self.mods.set_sensitive(not running)
         self.install.set_sensitive(not running)
-        self.install.set_label("Install Again" if there else "Install")
+        self.install.set_label("Install Again" if there else "Build & Install" if self.built_here() else "Install")
         self.refresh.set_visible(there)
         self.refresh.set_sensitive(there and not running)
         self.play.set_visible(there)
@@ -1140,6 +1550,7 @@ class Installer(Gtk.Window):
         self.guide_text.set_text(text)
         self.guide_action.set_label(action)
         self.guide_action.set_visible(bool(action))
+        self.guide_action.set_sensitive(True)
         self.guide_second.set_label(second)
         self.guide_second.set_visible(bool(second))
         self.guide.show()
@@ -1159,6 +1570,11 @@ class Installer(Gtk.Window):
             return
         if self.guide_code == "steam-missing":
             self.open_uri(STEAM_PAGE if rs_install.runs_as_is() else STEAM_PAGE_ARM64)
+        elif self.guide_code == "downloading-dlc":
+            self.child.send_signal(signal.SIGUSR1)  # (rs_install.fetch_dlc)
+            self.guide_action.set_sensitive(False)
+            self.guide_text.set_text("Skipping: the DLC Steam is downloading now are finished first. Refresh Game "
+                                     "Files gets the others later.")
         elif self.guide_code in ("download-stalled", "download-failed", "paste"):
             try:
                 self.child.send_signal(signal.SIGUSR1)  # (gamefiles.mac_game: the download's Try Again)
@@ -1228,8 +1644,13 @@ class Installer(Gtk.Window):
             argv += ["--learn-play"]
         if what == "install" and self.game_dir.get_text().strip():
             argv += ["--game", os.path.expanduser(self.game_dir.get_text().strip())]
-        if not self.dlc.get_active():
-            argv += ["--no-dlc"]
+        if self.place_chosen != rs_places.place_now(self.edition_home()):
+            argv += ["--game-files", self.place_chosen if self.place_chosen == rs_places.HOME or not self.learn_play()
+                     else os.path.dirname(self.place_chosen)]
+        if what == "install" and self.built_here():
+            argv += ["--build-dir", self.build_choice()]
+            if self.cleanup.get_active():
+                argv += ["--delete-build"]
         return argv
 
     def start(self, what):
@@ -1240,6 +1661,12 @@ class Installer(Gtk.Window):
         except rs_install.Failure as e:
             alert(self, str(e), "", Gtk.MessageType.INFO)
             return
+        if what == "install" and self.built_here():
+            build = self.build_choice()
+            if build != rs_places.HOME and any(c.isspace() for c in build):
+                alert(self, "Choose a folder without spaces", "The build doesn't work in a folder with a space in its "
+                      "path: %s" % build)
+                return
         self.what, self.stopped = what, False
         self.hide_guide()
         self.log_file = rs_install.installer_log(self.edition_home(), what)  # (the one before: previous-installer.log)
@@ -1331,6 +1758,7 @@ class Installer(Gtk.Window):
                             said or "See the log.", "Try Again", "Show Log File")
             self.result_action = again
         else:
+            self.load_places()
             self.bar.set_fraction(1.0)
             note = ""
             if self.what == "install" and self.menu.get_active():
@@ -1379,14 +1807,12 @@ class Installer(Gtk.Window):
         page = self.settings_page()
         page.run_page()
         page.destroy()
+        self.load_choices(changed_only=True)
 
     def browse_game(self, _):
-        d = Gtk.FileChooserDialog(title="The %s game's folder" % ("Windows" if self.learn_play() else "Mac"),
-                                  transient_for=self, action=Gtk.FileChooserAction.SELECT_FOLDER)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
-        if d.run() == Gtk.ResponseType.OK:
-            self.game_dir.set_text(d.get_filename() or "")
-        d.destroy()
+        folder = self.choose_folder("The %s game's folder" % ("Windows" if self.learn_play() else "Mac"))
+        if folder:
+            self.game_dir.set_text(folder)
 
     def open_uri(self, uri):
         try:

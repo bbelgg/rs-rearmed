@@ -60,6 +60,7 @@ for f in "${files[@]}"; do [[ -s $f ]] || rel_die "the build made no $f"; done
 seed=$built/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin
 cmp -s "$RS_LP_SEED" "$seed" || rel_die "the AppImage's seed.bin is not $RS_LP_SEED"
 echo "the AppImage carries the seed (Learn & Play's setup)"
+[[ -s $built/AppDir/usr/lib/rs-rearmed/libRSVulkan.so ]] || rel_die "the AppImage has no Vulkan renderer (libRSVulkan.so; VULKAN=0?)"
 if [[ $arch == aarch64 ]]; then
     part=$built/AppDir/usr/lib/rs-rearmed/mac-game/mac-host.o
     if [[ ${MAC_GAME-1} == 1 ]]; then

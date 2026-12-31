@@ -18,6 +18,9 @@
 //                                main() may start again with RS_GL_BACKEND=gl
 //                                (no Metal device, Metal crash fallback:
 //                                shims/platform/include/rsp_renderer.h)
+//                         vulkan Linux: the functions libRSVulkan.so hands over
+//                                (src/vk/), or gl when it or the graphics card
+//                                can't be had. rs_gfx_select chooses again
 //                       The spy wraps only the game's imports and always uses
 //                       the system framework.
 //
@@ -84,6 +87,9 @@
 #define RS_WRAP_LINKAGE __attribute__((visibility("default")))
 #define RS_MODE "shim"
 static const char kSystemGL[] = "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL";
+#ifdef __linux__
+#include "vk/rsvk.h"
+#endif
 #endif
 
 // rs_real_<name>: the backend's implementation (the system framework, or
@@ -444,10 +450,19 @@ static struct rs_pt_group *rs_pt_cur_group(void) {
     return s ? s->g : NULL;
 }
 
+#if defined(__linux__) && !defined(RS_GL_SPY)
+static _Atomic int rs_ctx_made;  // a context has been made: the backend stays what it is (rs_gfx_select)
+int rs_gl_ctx_any(void) { return rs_ctx_made; }
+void rs_render_moved(void);  // rs_gfx.c: the mods' texture rules go along when it changes
+#endif
+
 // Called for every context created / destroyed (rs_gfx.c, nsgl_hook.m, CGL wrappers).
 void rs_gl_ctx_created(void *ctx, int new_group) {
     if (!ctx)
         return;
+#if defined(__linux__) && !defined(RS_GL_SPY)
+    rs_ctx_made = 1;
+#endif
     rs_pt_forget(ctx);
     if (!new_group)
         return;
@@ -674,6 +689,34 @@ static void *rs_report_thread(void *arg) {
 // --- Backend --------------------------------------------------------------------
 static _Atomic int rs_backend = -1;
 
+#if defined(__linux__) && !defined(RS_GL_SPY)
+// The Vulkan renderer, a library of its own beside this one (src/vk/): opened when it is asked for. Not to be had: one
+// line in the log, and the backend is OpenGL.
+static const rsvk_api *rs_vk;
+
+const rs_core_gfx *rs_vk_gfx(void) { return rs_vk->gfx; }
+
+static int rs_vk_load(void) {
+    if (rs_vk)
+        return 1;
+    char path[4096], why[512] = "";
+    Dl_info me;
+    const char *slash = dladdr((void *)rs_vk_load, &me) && me.dli_fname ? strrchr(me.dli_fname, '/') : NULL;
+    snprintf(path, sizeof path, "%.*s/libRSVulkan.so", slash ? (int)(slash - me.dli_fname) : 1, slash ? me.dli_fname : ".");
+    void *lib = access(path, F_OK) ? NULL : dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (!lib) {
+        const char *e = access(path, F_OK) ? NULL : dlerror();
+        snprintf(why, sizeof why, "%s%s", e ? "its library doesn't load: " : "this build has no Vulkan renderer", e ? e : "");
+    } else {
+        __typeof__(rsvk_open) *open_vk = (__typeof__(open_vk))dlsym(lib, "rsvk_open");
+        rs_vk = open_vk ? open_vk(RSVK_VERSION, RS_GL_COUNT, why, sizeof why) : NULL;
+    }
+    if (!rs_vk)
+        fprintf(stderr, "[rs-gl] renderer: OpenGL (Vulkan was chosen, but %s)\n", *why ? why : "it can't be used here");
+    return rs_vk != NULL;
+}
+#endif
+
 // RS_GL_BACKEND, parsed once (also when asked before the constructor ran). libRSOpenGL: Metal
 // unless it says gl (or opengl); the spy wraps the system framework only.
 static rs_gfx_backend_t rs_backend_get(void) {
@@ -702,6 +745,10 @@ static rs_gfx_backend_t rs_backend_get(void) {
         }
         if (!strcmp(v, "gl") || !strcmp(v, "opengl"))
             b = RS_GFX_GL;
+#ifdef __linux__
+        else if (!strcmp(v, "vulkan"))
+            b = rs_vk_load() ? RS_GFX_VULKAN : RS_GFX_GL;
+#endif
         else if (*v && strcmp(v, "metal"))
 #ifdef __linux__
             fprintf(stderr, "[rs-gl] unknown RS_GL_BACKEND=%s, using gl\n", e);
@@ -730,19 +777,9 @@ void rsmtl_unimplemented(int idx, const char *name) {
 #endif
 
 // --- Load ---------------------------------------------------------------------
-__attribute__((constructor)) static void rs_gl_init(void) {
-    const char *e;
-    rs_gfx_backend_t backend = rs_backend_get();
-    rs_check = (e = getenv("RS_GL_CHECK")) && *e == '1';
-    rs_verbose = (e = getenv("RS_GL_VERBOSE")) && *e == '1';
-    rs_log_path = getenv("RS_GL_LOG");
-    rs_shader_dir = getenv("RS_GL_DUMP_SHADERS");
-    if (rs_shader_dir)
-        mkdir(rs_shader_dir, 0755);
-
-    for (int i = 0; i < RS_GL_COUNT; i++)
-        rs_is_cgl[i] = !strncmp(rs_names[i], "CGL", 3);
-
+// The backend's functions behind the wrappers: as the library loads, and again when rs_gfx_select changes the backend.
+static void *rs_real_tab[RS_GL_COUNT];
+static void rs_bind(rs_gfx_backend_t backend) {
 #ifdef RS_GL_SPY
     (void)backend;
 #define RS_GL_FN(ret, name, params, args) rs_real_##name = name;
@@ -753,6 +790,14 @@ __attribute__((constructor)) static void rs_gl_init(void) {
 #include "gl_api.inc"
 #undef RS_GL_FN
 #undef RS_GL_VOID
+#ifdef __linux__
+    } else if (backend == RS_GFX_VULKAN) {
+#define RS_GL_FN(ret, name, params, args) *(void **)&rs_real_##name = rs_vk->gl[RS_GL_IDX_##name];
+#define RS_GL_VOID(name, params, args) RS_GL_FN(void, name, params, args)
+#include "gl_api.inc"
+#undef RS_GL_FN
+#undef RS_GL_VOID
+#endif
     } else {
     void *sys = dlopen(kSystemGL, RTLD_NOW | RTLD_LOCAL);
     if (!sys) {
@@ -778,16 +823,15 @@ __attribute__((constructor)) static void rs_gl_init(void) {
 #include "gl_api.inc"
 #undef RS_GL_FN
 #undef RS_GL_VOID
-    static void *real_tab[RS_GL_COUNT];
-#define RS_GL_FN(ret, name, params, args) real_tab[RS_GL_IDX_##name] = (void *)rs_real_##name;
+#define RS_GL_FN(ret, name, params, args) rs_real_tab[RS_GL_IDX_##name] = (void *)rs_real_##name;
 #define RS_GL_VOID(name, params, args) RS_GL_FN(void, name, params, args)
 #include "gl_api.inc"
 #undef RS_GL_FN
 #undef RS_GL_VOID
 #ifdef RS_GL_SPY
-    rs_tr_init(real_tab, rs_names, 1);
+    rs_tr_init(rs_real_tab, rs_names, 1);
 #else
-    rs_tr_init(real_tab, rs_names, backend == RS_GFX_GL);
+    rs_tr_init(rs_real_tab, rs_names, backend == RS_GFX_GL);
 #endif
     rs_impl_glGetError = rs_glGetError;
     rs_impl_glGetString = rs_glGetString;
@@ -808,6 +852,38 @@ __attribute__((constructor)) static void rs_gl_init(void) {
     rs_impl_CGLCreateContext = rs_CGLCreateContext;
     rs_impl_CGLDestroyContext = rs_CGLDestroyContext;
 #endif
+}
+
+#if defined(__linux__) && !defined(RS_GL_SPY)
+__attribute__((visibility("default"))) rs_gfx_backend_t rs_gfx_select(rs_gfx_backend_t b) {
+    rs_gfx_backend_t now = rs_backend_get();
+    if (b == now || rs_ctx_made || (b != RS_GFX_GL && b != RS_GFX_VULKAN) || (b == RS_GFX_VULKAN && !rs_vk_load()))
+        return now;
+    rs_backend = b;
+    rs_bind(b);
+    if (b == RS_GFX_GL && rs_vk) {  // (its library stays: a driver doesn't like to be unloaded)
+        rs_vk->close();
+        rs_vk = NULL;
+    }
+    rs_render_moved();
+    return b;
+}
+#endif
+
+__attribute__((constructor)) static void rs_gl_init(void) {
+    const char *e;
+    rs_gfx_backend_t backend = rs_backend_get();
+    rs_check = (e = getenv("RS_GL_CHECK")) && *e == '1';
+    rs_verbose = (e = getenv("RS_GL_VERBOSE")) && *e == '1';
+    rs_log_path = getenv("RS_GL_LOG");
+    rs_shader_dir = getenv("RS_GL_DUMP_SHADERS");
+    if (rs_shader_dir)
+        mkdir(rs_shader_dir, 0755);
+
+    for (int i = 0; i < RS_GL_COUNT; i++)
+        rs_is_cgl[i] = !strncmp(rs_names[i], "CGL", 3);
+
+    rs_bind(backend);
     rs_slow = rs_check || rs_log_path || rs_tr_on || ((e = getenv("RS_GL_STATS")) && *e == '1');
 
     if (rs_verbose || rs_log_path)
@@ -817,7 +893,7 @@ __attribute__((constructor)) static void rs_gl_init(void) {
 #else
                 "x86_64",
 #endif
-                RS_GL_COUNT, backend == RS_GFX_METAL ? "metal" : "gl", rs_check);
+                RS_GL_COUNT, backend == RS_GFX_METAL ? "metal" : backend == RS_GFX_VULKAN ? "vulkan" : "gl", rs_check);
     if (rs_log_path) {
         pthread_t t;
         pthread_create(&t, NULL, rs_report_thread, NULL);

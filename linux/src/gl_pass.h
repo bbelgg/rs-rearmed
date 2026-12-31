@@ -1,7 +1,8 @@
 // What the shell's own passes over the shown frame share (gl_pass.c): OpenGL's calls found by name through SDL (the
 // shell links no OpenGL headers), the game's state the passes touch saved and written back, a program from two
 // shaders, one triangle over the whole frame, and a texture holding a copy of the back buffer. The passes:
-// picture_grade.c (a mod's colour cube) and upscale.c (the render scale's frame to the window's size).
+// picture_grade.c (a mod's colour cube) and upscale.c (the render scale's frame to the window's size); and hdr.c, whose
+// frame in half floats the others draw into in the window's place (rsl_gl_target).
 #ifndef RSL_GL_PASS_H
 #define RSL_GL_PASS_H
 
@@ -32,7 +33,7 @@ enum {
   GL_FRAMEBUFFER_SRGB = 0x8DB9, GL_COLOR_WRITEMASK = 0x0C23, GL_POLYGON_MODE = 0x0B40, GL_FRONT_AND_BACK = 0x0408,
   GL_FILL = 0x1B02, GL_TRIANGLES = 0x0004, GL_VERTEX_SHADER = 0x8B31, GL_FRAGMENT_SHADER = 0x8B30,
   GL_COMPILE_STATUS = 0x8B81, GL_LINK_STATUS = 0x8B82, GL_TRUE = 1, GL_FALSE = 0,
-  GL_COLOR_BUFFER_BIT = 0x4000,
+  GL_COLOR_BUFFER_BIT = 0x4000, GL_COLOR_ATTACHMENT0 = 0x8CE0,
   GL_SYNC_GPU_COMMANDS_COMPLETE = 0x9117, GL_SYNC_FLUSH_COMMANDS_BIT = 0x1, GL_TIMEOUT_EXPIRED = 0x911B,
 };
 
@@ -53,6 +54,8 @@ enum {
   X(void, glCopyTexSubImage2D, (GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei))                     \
   X(void, glPixelStorei, (GLenum, GLint))                                                                         \
   X(void, glBindFramebuffer, (GLenum, GLuint))                                                                    \
+  X(void, glGenFramebuffers, (GLsizei, GLuint *))                                                                 \
+  X(void, glFramebufferTexture2D, (GLenum, GLenum, GLenum, GLuint, GLint))                                        \
   X(void, glReadBuffer, (GLenum))                                                                                 \
   X(void, glDrawBuffer, (GLenum))                                                                                 \
   X(void, glGenVertexArrays, (GLsizei, GLuint *))                                                                 \
@@ -104,11 +107,18 @@ typedef struct {
   GLint unpack_align, unpack_row, unpack_height, viewport[4], polygon[2];
   GLboolean blend, depth, scissor, cull, stencil, alpha, srgb, mask[4];
 } rsl_gl_saved;
-void rsl_gl_save(rsl_gl_saved *s);     // also binds framebuffer 0
+void rsl_gl_save(rsl_gl_saved *s);     // also binds framebuffer 0 (or rsl_gl_target's)
 void rsl_gl_restore(const rsl_gl_saved *s);
+
+// The framebuffer the passes draw into and copy from in the place of the window's, 0 (HDR's, hdr.c: half floats, whose
+// values go on above 1); 0 the window's again
+void rsl_gl_target(GLuint fbo);
 
 // A program of a vertex shader that gives v_uv over the frame (0 to 1) and FRAGMENT (GLSL 1.20); 0 on failure
 GLuint rsl_gl_program(const char *who, const char *fragment);
+// The same for a pass that is drawn into rsl_gl_target's framebuffer too, the values above 1 kept there: with one set,
+// the text CUT of FRAGMENT is KEPT
+GLuint rsl_gl_program_kept(const char *who, const char *fragment, const char *cut, const char *kept);
 // Draws the triangle over the frame, into framebuffer 0's back buffer at W x H, with blending, depth, the scissor
 // and the like off (the program bound by the caller)
 void rsl_gl_draw_over(int w, int h);

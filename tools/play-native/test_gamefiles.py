@@ -2078,6 +2078,35 @@ class Dlc(SteamSteps):
         self.assertEqual([d for d, _ in failed], [3, 4])
         self.assertEqual(self.kept(), ([1, 2], []))
 
+    def test_the_rest_skipped(self):
+        """What Steam is at is finished, nothing more is asked for, and the next run has the rest."""
+        skip = [False]
+        make = gamefiles.DlcFetch
+
+        def fetch(*a, **kw):
+            f = make(*a, **kw)
+            f.skip = lambda: skip[0]
+            return f
+        self.own([1, 2, 3, 4, 5])
+        plain, one = self.send_many, self.send
+
+        def pressed(pairs):
+            plain(pairs)
+            skip[0] = True
+        with mock.patch.object(gamefiles, "DlcFetch", fetch), mock.patch.object(self, "send_many", pressed):
+            self.assertEqual(self.fetch_many(batch=2), [])
+        self.assertEqual(self.kept()[0], [1, 2])
+        self.assertIn("3 DLC skipped", self.out.stream.getvalue())
+        skip[0] = False
+
+        def pressed_alone(app, depot):
+            one(app, depot)
+            skip[0] = depot == 4
+        with mock.patch.object(gamefiles, "DlcFetch", fetch), mock.patch.object(self, "send", pressed_alone):
+            self.assertEqual(self.fetch_many(batch=1), [])
+        self.assertEqual(self.kept()[0], [1, 2, 3, 4])
+        self.assertIn("1 DLC skipped", self.out.stream.getvalue())
+
     def test_one_dlc_or_batches_of_one_go_as_before(self):
         self.own([1])
         self.fetch_many()

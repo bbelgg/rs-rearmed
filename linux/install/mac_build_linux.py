@@ -818,7 +818,9 @@ class Build:
         os.replace(exe + ".new", exe)
         self.record["videos"] = videos
         copied, missing = [], []
-        for name in LIBRARIES + sorted(os.path.basename(p) for p in glob.glob(os.path.join(libs, "libRSAudio*.so"))):
+        # (and those a build may have: the sound servers' modules, the Vulkan renderer)
+        for name in LIBRARIES + sorted(os.path.basename(p) for m in ("libRSAudio*.so", "libRSVulkan.so")
+                                       for p in glob.glob(os.path.join(libs, m))):
             src = os.path.join(libs, name)
             if os.path.isfile(src):
                 shutil.copy2(src, os.path.join(self.out, name))

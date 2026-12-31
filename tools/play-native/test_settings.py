@@ -524,7 +524,7 @@ def launch_ini_snippet():
 
 
 class LinuxOwn(unittest.TestCase):
-    """Learn & Play's program on Linux also takes the Linux edition's own sound switches from options.env
+    """Learn & Play's program on Linux also takes the Linux edition's own switches, its sound's and HDR's, from options.env
     (lp_linux_options_keys; linux/install/rs_settings.py offers them on its Learn & Play page), as the shared ones;
     elsewhere they are lines it ignores. Compiled for each here (the file is plain C)."""
     HARNESS = r"""
@@ -542,7 +542,7 @@ int main(int argc, char **argv) {
 }
 """
     OPTIONS = ("RS_AUDIO_BACKEND=pipewire\nRS_AUDIO_EXCLUSIVE=yes\nRS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3\n"
-               "RS_AUDIO_LAST_MOMENT=0\nRS_AUDIO_FRAMES=128\nRS_AUDIO_USB_STEADY=1\nRS_NOTE_TIMING=-20\n")
+               "RS_AUDIO_LAST_MOMENT=0\nRS_AUDIO_FRAMES=128\nRS_AUDIO_USB_STEADY=1\nRS_NOTE_TIMING=-20\nRS_HDR=glow\nRS_HDR_WHITE=120\n")
 
     @classmethod
     def setUpClass(cls):
@@ -569,13 +569,13 @@ int main(int argc, char **argv) {
     def test_on_linux_its_own_switches_are_taken(self):
         self.assertEqual(self.run_built("-D__linux__"), [
             "RS_AUDIO_BACKEND=pipewire", "RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "RS_AUDIO_LAST_MOMENT=1",
-            "RS_NOTE_TIMING=-20", "[options] RS_AUDIO_BACKEND=pipewire",
+            "RS_HDR=glow", "RS_HDR_WHITE=120", "RS_NOTE_TIMING=-20", "[options] RS_AUDIO_BACKEND=pipewire",
             "[options] ignored: RS_AUDIO_EXCLUSIVE=yes",  # (a toggle: 0 or 1)
             "[options] RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3",
             "[options] RS_AUDIO_LAST_MOMENT=0 not used: the environment has RS_AUDIO_LAST_MOMENT=1",
             "[options] RS_AUDIO_FRAMES=128",
             "[options] ignored: RS_AUDIO_USB_STEADY=1",  # (the installer's and the Mac game's start's, not the program's)
-            "[options] RS_NOTE_TIMING=-20"])
+            "[options] RS_NOTE_TIMING=-20", "[options] RS_HDR=glow", "[options] RS_HDR_WHITE=120"])
 
     def test_elsewhere_they_are_ignored(self):
         if sys.platform.startswith("linux"):
@@ -584,14 +584,16 @@ int main(int argc, char **argv) {
             "[options] ignored: RS_AUDIO_BACKEND=pipewire", "[options] ignored: RS_AUDIO_EXCLUSIVE=yes",
             "[options] ignored: RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "[options] ignored: RS_AUDIO_LAST_MOMENT=0",
             "[options] RS_AUDIO_FRAMES=128", "[options] ignored: RS_AUDIO_USB_STEADY=1",
-            "[options] ignored: RS_NOTE_TIMING=-20"])
+            "[options] ignored: RS_NOTE_TIMING=-20", "[options] ignored: RS_HDR=glow",
+            "[options] ignored: RS_HDR_WHITE=120"])
 
     def test_not_in_the_shared_list(self):
         src = read(os.path.join(LP_DIR, "lp_settings.c"))
         body = re.search(r"#ifdef __linux__\n.*?lp_linux_options_keys\[\] = \{(.*?)\};", src, re.S).group(1)
         own = re.findall(r'"([A-Z0-9_]+)"', body)
         self.assertEqual(own, ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT",
-                               "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", "RS_NOTE_TIMING",
+                               "RS_AUDIO_LAST_MOMENT", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
+                               "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK", "RS_GRAPHICS_CARD", "RS_NOTE_TIMING",
                                "RS_BUILD_ONLINE"])
         self.assertEqual(set(own) & set(lp_options()), set())
 

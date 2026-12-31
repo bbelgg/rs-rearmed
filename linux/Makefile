@@ -36,7 +36,7 @@ ALL_CFLAGS = -std=gnu11 -Wall -Wextra -fno-strict-aliasing -pthread $(CFLAGS) $(
 LIBS = -ldl $(if $(filter x86_64,$(ARCH)),-lmvec) -lm -pthread -lstdc++
 
 LAYER = $(sort $(wildcard darwin/*.c))
-SRC = src/main.c src/loader.c src/imports.c src/video.c $(LAYER)
+SRC = src/main.c src/loader.c src/imports.c src/video.c src/renderer.c $(LAYER)
 OBJ = $(SRC:%.c=$(OUT)/%.o)
 
 TARGET = ../tools/targets
@@ -349,10 +349,13 @@ APP = ../tools/ws7/recomp/app
 SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-unused-variable -Wno-format-truncation \
     -Wno-unused-result \
     -fno-strict-aliasing -pthread $(CFLAGS) $(shell pkg-config --cflags sdl3) \
-    -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP)
+    -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP) \
+    -I../shims/opengl/src
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
     $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/rsp_overlay_text.o $(OUT)/shell/overlay_text.o $(OUT)/shell/picture_grade.o \
-    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o
+    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/hdr.o $(OUT)/shell/hdr_window.o $(OUT)/shell/hdr_picture.o \
+    $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o \
+    $(OUT)/shell/vk_window.o $(OUT)/shell/overlay_gl.o
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library,
 # libGL.so.1, which every desktop with OpenGL has, and not libOpenGL.so.0, which Ubuntu 26.04's desktop has not.)
 SDL_LIBS += -lGL
@@ -393,10 +396,12 @@ $(OUT)/libRSAudioJack.so: src/audio_jack.c src/rsl_audio.h darwin/dw.h
 	$(AUDIO_MODULE) $(shell pkg-config --cflags jack) -o $@ $< $(JACK_LIBS)
 endif
 endif
-$(OUT)/shell/shell.o: src/shell.c src/rsl.h src/rsl_sdl.h $(OUT)/target/rc_target_names.h
+$(OUT)/shell/shell.o: src/shell.c src/rsl.h src/rsl_sdl.h src/rsl_vk.h src/hdr.h ../shims/opengl/src/rs_gfx.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
-$(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/gl_pass.h
+$(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/hdr.o $(OUT)/shell/hdr_window.o \
+    $(OUT)/shell/hdr_picture.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h src/gl_pass.h src/hdr.h \
+    $(PLATFORM)/include/rsp_hdr.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 # (the mods' text: FreeType and fontconfig are found as the game runs, and their headers alone are needed here)
@@ -405,15 +410,23 @@ TEXT_CFLAGS := $(if $(shell pkg-config --exists freetype2 fontconfig 2>/dev/null
 $(OUT)/shell/overlay_text.o: src/overlay_text.c
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) $(TEXT_CFLAGS) -c -o $@ $<
-# (the keys, the window's screen and a frame's wait for it, which Learn & Play's window shares: linux/lp/lp.mk)
-$(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h
+# (the keys, the window's screen, a frame's wait for it and the Vulkan renderer's window, which Learn & Play's shares:
+# linux/lp/lp.mk)
+$(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o $(OUT)/shell/frame_wait.o $(OUT)/shell/vk_window.o: $(OUT)/shell/%.o: \
+    src/%.c src/rsl.h src/rsl_sdl.h src/rsl_vk.h ../shims/opengl/src/rs_gfx.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 $(OUT)/shell/seam_platform.o: $(APP)/seam_platform.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
-# (The overlay names Apple's form of two calls, for a context that has only that; Mesa has the standard form.)
-$(OUT)/shell/rsp_overlay.o: SHELL_CFLAGS += -DglGenVertexArraysAPPLE=glGenVertexArrays -DglBindVertexArrayAPPLE=glBindVertexArray
+# (The overlay names Apple's form of two calls, for a context that has only that; Mesa has the standard form. And it makes
+# them through a table, src/overlay_gl.h: the system's calls, or with the Vulkan renderer that one's.)
+$(OUT)/shell/rsp_overlay.o: SHELL_CFLAGS += -DglGenVertexArraysAPPLE=glGenVertexArrays -DglBindVertexArrayAPPLE=glBindVertexArray \
+    -DRSP_OVERLAY_GL='"overlay_gl.h"'
+$(OUT)/shell/rsp_overlay.o: src/overlay_gl.h
+$(OUT)/shell/overlay_gl.o: src/overlay_gl.c src/overlay_gl.h src/rsl.h
+	@mkdir -p $(OUT)/shell
+	$(CC) $(SHELL_CFLAGS) -DGL_GLEXT_PROTOTYPES -c -o $@ $<
 $(OUT)/shell/rsp_%.o: $(PLATFORM)/src/rsp_%.c $(wildcard $(PLATFORM)/include/*.h)
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
@@ -469,10 +482,12 @@ $(GLDIR)/system_gl_table.c: $(GLDIR)/gl_api.inc gl/gen_system_gl.py
 
 # (render_gl.c, the render API for mods: the shared texture hash, rs_hash.h, and the API's header, rs_render.h; -lm for
 # picture_gl.c's lround, which gcc on x86-64 and clang on arm64 both call: not every system's libGL brings libm in)
-$(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/tile_gl.h $(GLDIR)/system_gl_table.c $(COMPAT_H) \
-    $(PLATFORM)/include/rsp_scale.h $(OGL)/src/rs_hash.h ../shims/include/rs_render.h
+$(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/tile_gl.h \
+    gl/hdr_gl.c gl/hdr_gl.h $(GLDIR)/system_gl_table.c $(COMPAT_H) $(PLATFORM)/include/rsp_scale.h $(PLATFORM)/include/rsp_hdr.h $(OGL)/src/rs_hash.h \
+    ../shims/include/rs_render.h
 	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Icompat -I$(PLATFORM)/include -I$(OGL)/src -I../shims/include -shared -o $@ \
-	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c $(GLDIR)/system_gl_table.c -lGL -lEGL -lm -ldl -pthread
+	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c gl/tile_gl.c gl/halves_gl.c gl/hdr_gl.c \
+	    $(GLDIR)/system_gl_table.c -lGL -lEGL -lm -ldl -pthread
 
 # The wrapper table and the enum names, by the Mac build's own generators, from Khronos's headers.
 $(GLDIR)/headers/gl.h: gl/khronos_headers.py $(wildcard compat/OpenGL/*.h)
@@ -487,7 +502,7 @@ $(GLDIR)/gl_enums.inc: $(GLDIR)/headers/gl.h $(OGL)/tools/gen-gl-enums.py
 	$(PYTHON) $(OGL)/tools/gen-gl-enums.py $(GLDIR)/headers $@
 
 OGL_SRC = $(OGL)/src/rsgl.c $(OGL)/src/gltrace.c $(OGL)/src/rs_gfx.c $(OGL)/src/rs_scene.c
-$(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(GLDIR)/gl_api.inc $(GLDIR)/gl_enums.inc $(OUT)/shims/compat.o
+$(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(OGL)/src/vk/rsvk.h $(GLDIR)/gl_api.inc $(GLDIR)/gl_enums.inc $(OUT)/shims/compat.o
 	$(CC) -std=gnu11 $(GL_CFLAGS) -shared -o $@ $(OGL_SRC) $(GLDIR)/rsmtl_stubs.c $(OUT)/shims/compat.o -ldl -lm -pthread
 
 # --- videos: both games' Bink library, libRSBink.so (src/imports.c binds the Mac game's imports to it, and
@@ -546,6 +561,53 @@ check-kissfft: $(OUT)/kissfft_test
 	$(OUT)/kissfft_test $(wildcard $(IMAGE))
 check: check-kissfft
 
+# --- the Vulkan renderer (shims/opengl/src/vk), a library beside libRSOpenGL.so, which opens it with RS_GL_BACKEND=vulkan
+# and falls back to OpenGL without it: `make -C linux vulkan`. A trial: `gl` doesn't build it. It
+# needs Vulkan's headers, the Vulkan Memory Allocator's (vk_mem_alloc.h) and glslang's libraries (on Fedora vulkan-headers,
+# VulkanMemoryAllocator-devel, glslang-devel); the system's libvulkan is opened as the game runs.
+# The parts of the Metal core with no Objective-C in them are compiled as they are, as C (RSM_INTERNAL_H names the header
+# they include). C++'s runtime is linked in where the compiler has it to link (libstdc++-static), and hidden: the library
+# exports one name.
+VKS = $(OGL)/src/vk
+VKO = $(OUT)/vk
+VK_CFLAGS = $(GL_CFLAGS) -Wno-missing-field-initializers -fno-strict-aliasing -I../shims/include -I$(PLATFORM)/include -I$(OGL)/src/metal -DRSM_INTERNAL_H='"vk/vk_internal.h"'
+VK_SRC = $(wildcard $(VKS)/*.c)
+VK_CXX = $(wildcard $(VKS)/*.cpp)
+VK_MTL = mtl_state mtl_extras mtl_texlog
+VK_OBJ = $(VK_SRC:$(VKS)/%.c=$(VKO)/%.o) $(VK_CXX:$(VKS)/%.cpp=$(VKO)/%.o) $(VK_MTL:%=$(VKO)/%.o) $(VKO)/rsmtl_stubs.o
+# (glslang's; -lSPIRV-Tools* are for a glslang built with its optimizer, as Fedora's is, which isn't used)
+VK_LIBS ?= -lglslang -lglslang-default-resource-limits -lSPIRV-Tools-opt -lSPIRV-Tools
+VK_STATIC_CXX = $(if $(filter /%,$(shell $(CXX) -print-file-name=libstdc++.a)),-static-libstdc++ -static-libgcc)
+vulkan: gl $(OUT)/libRSVulkan.so $(OUT)/cg_corpus_load $(OUT)/lp_shaders
+# What takes the games' shaders out of the player's own files for it (install/rs_shaders.py): the Mac's tools for its Metal
+# corpus (tools/metal/make-corpus.sh)
+$(OUT)/cg_corpus_load: ../shims/cg/tests/corpus_load.c $(OUT)/libCg.so $(OUT)/libRSOpenGL.so $(OUT)/shims/compat.o
+	$(CC) -std=gnu11 $(GL_CFLAGS) -I$(CGS) -o $@ $< $(OUT)/shims/compat.o -L$(OUT) -lCg -lRSOpenGL -Wl,-rpath,'$$ORIGIN' -ldl -lm -pthread
+$(OUT)/lp_shaders: ../win-x86/shaders/lp_shaders.c $(addprefix ../win-x86/shims/d3d9/d3d9_,ffp_gen.c shader.c) $(wildcard ../win-x86/shims/d3d9/*.h) \
+    $(GLDIR)/gl_api.inc
+	$(CC) -std=gnu11 $(GL_CFLAGS) -Wno-missing-field-initializers -Wno-format-truncation -DRC_GUEST32 -I../win-x86/shims/d3d9 -I../win-x86/shims -I$(RUNTIME) -o $@ $(filter %.c,$^) -lm
+$(VK_OBJ): $(wildcard $(VKS)/*.h $(OGL)/src/*.h) $(GLDIR)/gl_api.inc $(COMPAT_H)
+$(VKO)/%.o: $(VKS)/%.c
+	@mkdir -p $(VKO)
+	$(CC) -std=gnu11 $(VK_CFLAGS) -c -o $@ $<
+$(VKO)/vk_ready.o: $(VKS)/known_pipelines.tsv
+$(VKO)/vk_ready.o: VK_CFLAGS += -DRSM_KNOWN_LIST='"$(VKS)/known_pipelines.tsv"'
+$(VKO)/%.o: $(VKS)/%.cpp
+	@mkdir -p $(VKO)
+	$(CXX) -std=c++17 $(VK_CFLAGS) -c -o $@ $<
+$(VKO)/mtl_%.o: $(OGL)/src/metal/mtl_%.m
+	@mkdir -p $(VKO)
+	$(CC) -std=gnu11 $(VK_CFLAGS) -x c -c -o $@ $<
+$(VKO)/rsmtl_stubs.o: $(GLDIR)/gl_api.inc
+	@mkdir -p $(VKO)
+	$(CC) -std=gnu11 $(VK_CFLAGS) -c -o $@ $(GLDIR)/rsmtl_stubs.c
+$(VKO)/rsvk.map:
+	@mkdir -p $(VKO)
+	echo '{ global: rsvk_open; local: *; };' > $@
+$(OUT)/libRSVulkan.so: $(VK_OBJ) $(OUT)/shims/compat.o $(VKO)/rsvk.map
+	$(CXX) -shared $(VK_STATIC_CXX) -o $@ $(VK_OBJ) $(OUT)/shims/compat.o -Wl,--version-script=$(VKO)/rsvk.map -Wl,--no-undefined \
+	    -Wl,--as-needed $(VK_LIBS) -ldl -lm -pthread
+
 # Only the Cg API is exported, as the Mac's library exports it (cg.exports: the same names with an underscore).
 $(GLDIR)/cg.map: $(CGS)/cg.exports
 	@mkdir -p $(GLDIR)
@@ -589,17 +651,18 @@ check-steam: $(OUT)/libsteam_api.so
 # an offscreen context drawn into and read back with exact pixels, and the Cg library's hand-written programs on
 # both of its backends, every call checked for an OpenGL error.
 GL_TEST_FLAGS = -std=gnu11 -O1 -g -Wno-deprecated-declarations -Icompat -include compat/rs_linux.h -I$(GLDIR) -I$(OGL)/src
-check-gl: gl
-	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_offscreen_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_offscreen_test \
-	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
-	@# (the context over a window's own, rs_gfx_create_current, on SDL's window without a display: Learn & Play's)
-	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_current_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_current_test \
-	    $(shell pkg-config --cflags --libs sdl3) -lEGL -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
-	$(CC) $(GL_TEST_FLAGS) -I$(CGS) ../shims/cg/tests/render_test.c $(OUT)/shims/compat.o -o $(GLDIR)/cg_render_test \
-	    -L$(OUT) -lCg -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
-	@# (what a tile-based chip need not move: on, on with what is given up filled first, and off)
-	$(CC) $(GL_TEST_FLAGS) test/tile_gl_test.c $(OUT)/shims/compat.o -o $(GLDIR)/tile_gl_test \
-	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+GL_TEST_LIBS = -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+$(GLDIR)/gfx_offscreen_test: $(OGL)/test/gfx_offscreen_test.c $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+# (the context over a window's own, rs_gfx_create_current, on SDL's window without a display: Learn & Play's)
+$(GLDIR)/gfx_current_test: $(OGL)/test/gfx_current_test.c $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(shell pkg-config --cflags --libs sdl3) -lEGL $(GL_TEST_LIBS)
+$(GLDIR)/cg_render_test: ../shims/cg/tests/render_test.c $(OUT)/libCg.so $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) -I$(CGS) $< $(OUT)/shims/compat.o -o $@ -L$(OUT) -lCg $(GL_TEST_LIBS)
+# (what a tile-based chip need not move: on, on with what is given up filled first, and off)
+$(GLDIR)/tile_gl_test: test/tile_gl_test.c $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+check-gl: gl $(GLDIR)/gfx_offscreen_test $(GLDIR)/gfx_current_test $(GLDIR)/cg_render_test $(GLDIR)/tile_gl_test
 	for tiles in 1 poison 0; do RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_GL_TILES=$$tiles $(GLDIR)/tile_gl_test || exit 1; done
 	@# (uploads in halves, around a fault of v3d's: every one, and as the chip has it)
 	$(CC) $(GL_TEST_FLAGS) test/halves_gl_test.c $(OUT)/shims/compat.o -o $(GLDIR)/halves_gl_test \
@@ -610,6 +673,69 @@ check-gl: gl
 	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(GLDIR)/gfx_current_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=arb $(GLDIR)/cg_render_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
+check-gl: check-hdr
+
+# HDR (src/hdr.h): its mathematics on the CPU, as the Mac's ctest runs them; and in OpenGL, with no HDR screen, the
+# formulas in their shaders and a frame made as the games make theirs, through both programs' ways into the window,
+# its values read back as nits: with and without multisampling, a render scale, and a window of 8 bits.
+HDR_TEST_SRC = test/hdr_gl_test.c src/hdr.c src/hdr_window.c src/gl_pass.c src/upscale.c src/picture_grade.c src/sdl_screen.c \
+    src/vk_window.c src/frame_wait.c $(PLATFORM)/src/rsp_overlay.c
+$(OUT)/hdr_gl_test: $(HDR_TEST_SRC) src/hdr.h src/gl_pass.h $(PLATFORM)/include/rsp_hdr.h $(OUT)/shims/compat.o | gl
+	$(CC) $(GL_TEST_FLAGS) -Wall -Wno-comment -Isrc -I$(PLATFORM)/include -I../shims/include $(HDR_TEST_SRC) $(OUT)/shims/compat.o -o $@ \
+	    $(shell pkg-config --cflags --libs sdl3) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN' -ldl -lm -pthread
+$(OUT)/rsp_hdr_test: $(PLATFORM)/test/rsp_hdr_test.c $(PLATFORM)/include/rsp_hdr.h
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -I$(PLATFORM)/include -o $@ $< -lm
+HDR_TEST = env -u RS_METAL_SCALE -u RS_METAL_MSAA -u RS_HDR_WHITE -u RS_HDR_PEAK -u RS_HDR_BITS -u RS_METAL_SHARPEN SDL_VIDEODRIVER=offscreen
+check-hdr: $(OUT)/hdr_gl_test $(OUT)/rsp_hdr_test
+	$(OUT)/rsp_hdr_test
+	@for t in "formulas" "off" "auto" "auto lp" "glow" "glow lp"; do $(HDR_TEST) $(OUT)/hdr_gl_test $$t 2>$(OUT)/hdr_gl_test.log \
+	   || { cat $(OUT)/hdr_gl_test.log; exit 1; }; done
+	@for e in "RS_METAL_MSAA=4 glow" "RS_METAL_MSAA=4 glow lp" "RS_METAL_MSAA=4 auto lp" "RS_METAL_SCALE=150 glow" \
+	   "RS_METAL_SCALE=50 auto" "RS_HDR_BITS=8 auto" "RS_HDR_BITS=8 glow lp"; do set -- $$e; v=$$1; shift; printf "$$v "; \
+	   $(HDR_TEST) $$v $(OUT)/hdr_gl_test $$* 2>$(OUT)/hdr_gl_test.log || { cat $(OUT)/hdr_gl_test.log; exit 1; }; done
+.PHONY: check-hdr
+
+# The Vulkan renderer's tests (test/check_vulkan.sh): the choice of the renderer and every way back to OpenGL (vk_poor.c
+# stands before the system's libvulkan and hides what a poorer card lacks); its window (vk_window_test.c), and the picture's
+# way into it against the OpenGL shell's (test/vk_picture_test.c); the Metal core's cases on Vulkan and on OpenGL, the
+# pictures compared; and what draws through the renderer: Cg's test and the D3D9 layer's. On Mesa's software driver with
+# Vulkan's validation layer, which both have to be here (Fedora: mesa-vulkan-drivers, vulkan-validation-layers);
+# RS_VK_CARD=1 adds the graphics card. `make -C linux check-vulkan`
+$(GLDIR)/vk_select_test: $(OGL)/test/vk_select_test.c $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+$(GLDIR)/vk_trouble_test: $(OGL)/test/vk_trouble_test.c $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+$(GLDIR)/vulkan_core_test: $(OGL)/test/metal_core_test.c $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+$(VKO)/poor/libvulkan.so.1: $(OGL)/test/vk_poor.c $(OGL)/test/vk_poor_card.c
+	@mkdir -p $(VKO)/poor
+	$(CC) -std=gnu11 -O1 -g -Wall -shared -fPIC -fvisibility=hidden -o $@ $^ -ldl
+$(GLDIR)/vk_window_test: $(OGL)/test/vk_window_test.c $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) $< $(OUT)/shims/compat.o -o $@ $(shell pkg-config --cflags --libs sdl3) $(GL_TEST_LIBS)
+# (-rdynamic: the overlay finds the runtime's count of a mod's time by name)
+$(GLDIR)/rsp_overlay_test: $(PLATFORM)/test/rsp_overlay_test.c $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_overlay_text.c \
+    $(OUT)/shell/overlay_text.o $(OUT)/libRSOpenGL.so
+	$(CC) $(GL_TEST_FLAGS) -rdynamic -Wno-comment -I$(PLATFORM)/include $(filter %.c %/overlay_text.o,$^) $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+# (beside libRSSystemGL.so, where the shell's supersampling looks for it)
+VK_PICTURE_SRC = test/vk_picture_test.c src/vk_window.c src/frame_wait.c src/upscale.c src/picture_grade.c \
+    src/gl_pass.c src/sdl_screen.c src/hdr.c src/hdr_window.c \
+    $(PLATFORM)/src/rsp_overlay.c ../win-x86/app/lp_screen.c
+$(OUT)/vk_picture_test: $(VK_PICTURE_SRC) $(OUT)/libRSOpenGL.so
+	$(CC) $(SHELL_CFLAGS) -I$(GLDIR) -I../win-x86/app $(VK_PICTURE_SRC) $(OUT)/shims/compat.o -o $@ \
+	    $(SDL_LIBS:-lGL=) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN' -ldl -lm -pthread
+check-vulkan: vulkan $(GLDIR)/vk_select_test $(GLDIR)/vk_trouble_test $(GLDIR)/vulkan_core_test $(VKO)/poor/libvulkan.so.1 $(GLDIR)/gfx_offscreen_test \
+    $(GLDIR)/gfx_current_test $(GLDIR)/cg_render_test $(GLDIR)/d3d9_test \
+    $(GLDIR)/vk_window_test $(OUT)/vk_picture_test $(OUT)/hdr_gl_test $(GLDIR)/rsp_overlay_test
+	test/check_vulkan.sh $(OUT)
+
+# A recording of a game's OpenGL calls drawn again (gl/test/glreplay.c), by OpenGL or by the Vulkan renderer, for pictures to
+# compare and for times. A recording holds the game's textures and shaders: it stays on the PC it was made on.
+# `make -C linux glreplay`
+$(GLDIR)/glrec_replay.inc: gl/gen_glrec.py $(GLDIR)/gl_api.inc
+	$(PYTHON) gl/gen_glrec.py $(GLDIR)/headers $(GLDIR)/glrec_record.inc $@
+glreplay: $(GLDIR)/glreplay
+$(GLDIR)/glreplay: gl/test/glreplay.c $(GLDIR)/glrec_replay.inc
+	$(CC) -std=gnu11 -O2 -g -Wall -Wno-misleading-indentation -I$(GLDIR) $< -o $@ -ldl
 
 # Learn & Play's D3D9 layer (win-x86/shims/d3d9, with the pieces of its Win32 layer and runtime it is linked with)
 # and its host test, as win-x86/test/d3d9_test.sh runs them on the Mac: no game and no guest code, the layer's draws
@@ -620,11 +746,11 @@ LP = ../win-x86
 D3D9_TEST_SRC = $(LP)/test/d3d9_test.c $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/shims/win32_d3d9.c \
     $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c $(RUNTIME)/rc32_image.c \
     $(RUNTIME)/rc32_teb.c $(RUNTIME)/rc32_seh.c lp/d3d9_ctx_egl.c
-check-d3d9: gl
+$(GLDIR)/d3d9_test: $(D3D9_TEST_SRC) $(wildcard $(LP)/shims/d3d9/*.h) $(OUT)/libRSOpenGL.so
 	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
 	    -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OGL)/src \
-	    -I$(PLATFORM)/include $(D3D9_TEST_SRC) $(OUT)/shims/compat.o -o $(GLDIR)/d3d9_test \
-	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	    -I$(PLATFORM)/include $(D3D9_TEST_SRC) $(OUT)/shims/compat.o -o $@ $(GL_TEST_LIBS)
+check-d3d9: gl $(GLDIR)/d3d9_test
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/d3d9_test
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_METAL_MSAA=4 $(GLDIR)/d3d9_test
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_GL_TILES=1 $(GLDIR)/d3d9_test
@@ -978,8 +1104,14 @@ MAC_GAME ?= 1
 APP_PROGRAMS := $(filter-out rs-rearmed $(if $(filter 1,$(MAC_GAME)),,libsteam_api.so),$(APP_PROGRAMS))
 APP_MAC = $(if $(filter 1,$(MAC_GAME)),mac $(OUT)/libsteam_api.so)
 endif
+# VULKAN=1: with the Vulkan renderer, as a release's has it (install/container-build.sh; what it takes to build is at its
+# target, above). The installer's page offers it where it is there.
+ifeq ($(VULKAN),1)
+APP_PROGRAMS += libRSVulkan.so cg_corpus_load lp_shaders
+APP_VULKAN = vulkan
+endif
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
-appdir: all gl lp $(APP_MAC)
+appdir: all gl lp $(APP_MAC) $(APP_VULKAN)
 	rm -rf $(APPDIR)
 	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/linux $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
@@ -1027,8 +1159,9 @@ endif
 	install -m 644 ../win-x86/imports/lp_harvest.py ../win-x86/imports/*.tsv $(APPSHARE)/win-x86/imports/
 	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
-	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_dropdown.py install/rs_lp.py \
-	    install/rs_mods.py install/lp_driver.py \
+	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_dropdown.py \
+	    install/rs_cards.py install/rs_in_effect.py install/rs_lp.py install/rs_places.py \
+	    install/rs_mods.py install/lp_driver.py install/rs_shaders.py \
 	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	install -m 644 $(OUT)/ffmpeg/src/ffmpeg-$(FFMPEG_VERSION)-linux-$(ARCH)/COPYING.LGPLv2.1 $(APPSHARE)/  # (FFmpeg's, in libRSBink.so)
@@ -1042,6 +1175,12 @@ endif
 	install -m 644 ../tools/loadscreen/logo.py ../tools/loadscreen/tag.png $(APPSHARE)/tools/loadscreen/
 	install -m 644 ../tools/targets/targets.py $(APPSHARE)/tools/targets/
 	install -m 644 ../tools/targets/mac-x64/target.toml $(APPSHARE)/tools/targets/mac-x64/
+	if [ "$(VULKAN)" = 1 ]; then mkdir -p $(APPSHARE)/tools/metal $(APPSHARE)/shims/cg/tools $(APPSHARE)/win-x86/shaders && \
+	    install -m 644 ../tools/metal/extract_scaleform.py $(APPSHARE)/tools/metal/ && \
+	    install -m 644 ../shims/cg/tools/extract_corpus.py $(APPSHARE)/shims/cg/tools/ && \
+	    install -m 644 ../win-x86/shaders/programs.tsv $(APPSHARE)/win-x86/shaders/ && \
+	    chmod 755 $(APPLIB)/cg_corpus_load $(APPLIB)/lp_shaders; \
+	    if [ -d /usr/local/share/licenses/rs-vulkan ]; then cp -r /usr/local/share/licenses/rs-vulkan $(APPSHARE)/licenses; fi; fi
 	install -m 644 first_run.py import_census.py darwin-imports.tsv bink-imports.tsv $(APPSHARE)/linux/
 	install -m 644 install/rs-rearmed.desktop $(APPDIR)/usr/share/applications/
 	install -m 644 install/rs-rearmed.svg $(APPDIR)/usr/share/icons/hicolor/scalable/apps/
@@ -1059,8 +1198,8 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/lua $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/vorbis_test $(OUT)/vorbis.got $(OUT)/kissfft_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/aes_test $(OUT)/lzma_test $(OUT)/crypto_test $(OUT)/libraries_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/vorbis_test $(OUT)/vorbis.got $(OUT)/kissfft_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so $(OUT)/libRSBink.so $(OUT)/vk $(OUT)/libRSVulkan.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
-.PHONY: all gl bink check-bink check-vorbis check-kissfft check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
+.PHONY: all gl vulkan check-vulkan glreplay bink check-bink check-vorbis check-kissfft check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

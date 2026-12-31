@@ -9,7 +9,11 @@
 //                           it out of the repository
 //   RS_GL_TEX_MARK=<hash,…> textures with these hashes draw as solid magenta, by a rule of the render API
 //                           (mtl_render.m): what changes on screen is what uses them
+#ifdef RSM_INTERNAL_H  // the Vulkan core (src/vk/) compiles this file too, as C, with its own types
+#include RSM_INTERNAL_H
+#else
 #include "mtl_internal.h"
+#endif
 #include "rsmtl_gfx.h"
 
 #include <pthread.h>

@@ -24,6 +24,8 @@
     rs_install.py run [-- ARGS]      start the game (ARGS go to rs-rearmed)
         --learn-play                 Learn & Play's (rs2014_lp), linked again first after the AppImage changed
     rs_install.py status             what is set up
+    rs_install.py hdr-test           the HDR test picture (linux/src/hdr_picture.c), with no game: white and the peak set
+                                     by eye on the screen at hand, and saved for both games
 
 On arm64 Linux, where the Mac game's x86-64 code can't run, the setup builds the Mac game's program on the PC from
 the game's own code (rs_mac.py), where the AppImage has the part of it that is built without the game;
@@ -630,13 +632,14 @@ def the_tools():
                 opener()
             super().__init__(steam, game, guide, state=seen, opener=open_once, **kw)
 
+    import rs_places
     mac_copier = gamefiles.Copier
 
     class Copier(mac_copier):
         def __init__(self, *a, **kw):
             kw.setdefault("clone", reflink)
             kw.setdefault("is_running", game_running)
-            kw.setdefault("placement", None)  # the copy is in the home folder: the Mac's "on the game's drive" is not here
+            kw.setdefault("placement", rs_places.place)  # in the home folder, unless another place is asked for
             super().__init__(*a, **kw)
 
         def _clone_works(self, src_st, src):
@@ -659,20 +662,37 @@ def the_tools():
 
     gamefiles.SteamGate = SteamGate
     gamefiles.Copier = Copier
+    gamefiles.missing_copy = rs_places.missing_copy
     return gamefiles, decrypt
 
 
 # --- setup ---------------------------------------------------------------------------------------------------
 
-def fetch_dlc(gamefiles, steam, home, lines, say, wait):
+def fetch_dlc(gamefiles, steam, home, lines, say, wait, edition=None):
     """The DLC the signed-in account owns, into Steam's downloads: the Mac archives are in each DLC's own depot,
     and Steam for Linux installs only the Windows ones. Never fails the setup: a refresh gets what is missing. WAIT:
-    the seconds Steam has to start and sign in, as the Mac installer gives it: 120 at a setup, 30 at a refresh."""
+    the seconds Steam has to start and sign in, as the Mac installer gives it: 120 at a setup, 30 at a refresh. A setup
+    over one that has its DLC only looks for new ones, so it doesn't open a closed Steam for that, and doesn't wait
+    longer than a refresh does. EDITION: Learn & Play's, in its own HOME. The window's Skip is SIGUSR1."""
     if os.environ.get("RS_DLC_FETCH", "1") == "0":
         return
+    state = os.path.join(home, "dlc-fetched.json")
+    if wait > 30 and (gamefiles.read_json(state) or {}).get("done"):
+        if not gamefiles.steam_running():
+            say("Steam is closed, so it wasn't asked for DLC you bought since the last time. Refresh Game Files gets "
+                "it.")
+            return
+        wait = 30.0
+    skipped = []
+    try:  # (stays: a press that comes late must not end the setup)
+        signal.signal(signal.SIGUSR1, lambda *_: skipped.append(True))
+    except ValueError:  # (not the main thread: a test's)
+        pass
     try:
-        gamefiles.DlcFetch(steam, os.path.join(home, "dlc-fetched.json"), gamefiles.Progress(lines),
-                           gamefiles.Guide(lines), wait, game=gamefiles.GAME_MAC).run()
+        fetch = gamefiles.DlcFetch(steam, state, gamefiles.Progress(lines), gamefiles.Guide(lines), wait,
+                                   game=gamefiles.GAME_LP if edition == "learn-play" else gamefiles.GAME_MAC)
+        fetch.skip = lambda: bool(skipped)
+        fetch.run()
     except (gamefiles.Failure, OSError) as e:
         say("note: the DLC was not downloaded (%s). `refresh` gets it later." % e)
 
@@ -811,13 +831,19 @@ def setup(args, run_child=None):
     progress = gamefiles.Progress(lines)
     say = progress.say
     os.environ["RS_NATIVE_HOME"] = home  # (gamefiles.mac_home)
+    own_ini = os.path.join(home, "game", "Rocksmith.ini")
+    import rs_places
+    rs_places.before_setup(home, getattr(args, "game_files", None))
+    first = no_settings_yet(home, set_up(home), own_ini)
     for d in ("image", "steam", "logs"):
         os.makedirs(os.path.join(home, d), exist_ok=True)
     no_game(home)
+    before = None
     if not runs_as_is():  # (arm64: the program is built here, by this build's part of it; said before Steam is asked)
         import rs_mac
         rs_mac.host_dir()
-        rs_mac.intro(home, say)
+        before = rs_places.choose_build(home, getattr(args, "build_dir", None))
+        rs_mac.intro(home, say, getattr(args, "delete_build", False))
     steam = setup_steam(gamefiles, args, home, lines, say)
     # 1. the Mac game: the folder given, else Steam's download of it, started here when it is not there
     try:
@@ -859,7 +885,9 @@ def setup(args, run_child=None):
     make_title_logo(home, say)
     menu_overlay(home, made=True)
     if not runs_as_is():  # 4, 5 on arm64: the program built from the image, and installed beside it
-        rs_mac.build(home, image, args, progress, run_child)
+        rs_mac.build(home, image, args, progress, run_child, before)
+    if first:
+        light_picture(home, os.path.join(dest, ".rearmed", "Rocksmith.ini"), own_ini, "[Renderer.MacOS]", say)
     say("RS Re-ARMed is set up in %s. Custom songs go in %s." % (home, os.path.join(dest, "dlc")))
     return 0
 
@@ -872,10 +900,13 @@ def refresh(args):
     progress = gamefiles.Progress(lines)
     os.environ["RS_NATIVE_HOME"] = home
     dest = os.path.join(home, "game")
+    import rs_places
+    rs_places.before_setup(home, getattr(args, "game_files", None))
     if not os.path.isdir(os.path.join(dest, ".rearmed")):
         raise Failure("There is no copy of the game's files in %s yet: install it first (Install in the installer's "
                       "window, or setup)." % home, 3)
     no_game(home)
+    rs_places.move(home, "mac", progress)
     path = os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)
     info = gamefiles.read_json(path) or {}
     if info.get("steam"):
@@ -986,6 +1017,50 @@ def with_keys(text, forced):
         if section not in seen:
             out += [section, "%s=%s" % (k, v)]
     return "\n".join(out) + "\n"
+
+
+def ini_with(path, own, forced):
+    """The Rocksmith.ini PATH with FORCED (with_keys) as OWN, its line ends and every other byte kept: written where
+    that changes anything."""
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
+        text = f.read()
+    new = with_keys(text, forced)
+    if "\r\n" in text:  # (Windows' line ends, as Learn & Play writes them)
+        new = new.replace("\n", "\r\n")
+    if new != text:
+        os.makedirs(os.path.dirname(own), exist_ok=True)
+        with open(own + ".new", "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(new)
+        os.replace(own + ".new", own)
+
+
+def no_settings_yet(home, ready, own):
+    """Before a setup of HOME's game: it is the first one, and nothing of it is the player's: not set up (READY), no
+    options.env, and no Rocksmith.ini of the game's own (OWN)."""
+    import rs_settings
+    return not ready and not os.path.exists(rs_settings.options_file(home)) and not os.path.exists(own)
+
+
+def light_picture(home, came, own, section, say):
+    """The first setup on a Raspberry Pi (no_settings_yet), whose graphics are the limit there
+    (docs/linux/details/PERFORMANCE.md, "A Raspberry Pi 5"): the game starts with its Low visual quality, in its
+    own Rocksmith.ini, OWN, made from CAME, the one its files came with, unless that has another than the one the game
+    ships; and with plain upscaling, in options.env. Both are the player's to change from then on. Never fails a
+    setup."""
+    import rs_settings
+    if not rs_settings.raspberry_pi_graphics():
+        return
+    try:
+        with open(came, encoding="utf-8", errors="replace") as f:
+            shipped = re.search(r"^%s\s*$[^\[]*?^VisualQuality=1\s*$" % re.escape(section), f.read(), re.M)
+        if shipped:
+            ini_with(came, own, {section: ("VisualQuality", "0")})
+        rs_settings.save_options(home, dict(rs_settings.read_options(home), RS_METAL_UPSCALE="0"))
+    except OSError as e:
+        say("note: the lower settings for a Raspberry Pi were not all set: %s" % e)
+        return
+    say("On a Raspberry Pi the game starts with low picture settings. The game's Visual Settings and the installer's "
+        "Settings and switches change them.")
 
 
 def write_ini(game, env):
@@ -1557,6 +1632,8 @@ def copy_bink(game, home):
 
 def must_be_set_up(home):
     """A Failure that says what is missing where the game can't be started from HOME yet."""
+    import rs_places
+    rs_places.check(home)
     game = os.path.join(home, "game")
     if not set_up(home):
         if files_set_up(home):  # (arm64: the copy made, the program not built)
@@ -1745,6 +1822,13 @@ def start_game(args, home):
     if exe is None:  # arm64: the program built here
         import rs_mac
         exe = rs_mac.program(home)
+    import rs_shaders
+    note = rs_shaders.before_start(env, home, "mac", image, game, os.path.dirname(program()) if runs_as_is() else None,
+                                   lambda: starting(game_name()))
+    if note:
+        notes.append(note)
+    import rs_cards
+    rs_cards.before_start(env, notes)
     notes.insert(0, "[steam] Steam's folder: %s (%s; %s)" % (tilde(steam), STEAM_NAMES[steam_kind(steam)], why))
     run_log(os.path.join(home, "logs"))
     argv = with_hud([exe, "--image", image, "--run", game] + list(args.rest), env, notes)
@@ -1753,6 +1837,54 @@ def start_game(args, home):
     for line in notes:
         os.write(2, (line + "\n").encode())
     os.execve(argv[0], argv, env)
+
+
+def hdr_test(args, out=sys.stdout):
+    """The HDR test picture, in the game's own window and last pass (rs-rearmed --hdr-test): its arrow keys set how bright
+    white and the peak are, and Enter writes both into options.env, the Mac game's and Learn & Play's, where each is set
+    up. HDR itself stays as Settings and switches has it."""
+    import rs_lp
+    import rs_settings
+    home = home_folder(args.home)
+    homes = [h for h in (home, rs_lp.home_of(home)) if os.path.isdir(h)]
+    if runs_as_is():
+        exe = program()
+    else:
+        import rs_mac
+        exe = rs_mac.program(home)
+        if not os.path.isfile(exe):
+            raise Failure("The HDR test picture is the Mac game's program's, which isn't built here yet: install the Mac "
+                          "game first.")
+    values = {}
+    for h in reversed(homes):
+        values.update(rs_settings.read_options(h))
+    env = dict(os.environ)
+    for key in ("RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK"):
+        if values.get(key) and not env.get(key):
+            env[key] = values[key]
+    import rs_cards
+    rs_cards.before_start(env, [], values.get(rs_cards.KEY))
+    with tempfile.TemporaryDirectory(prefix="rs-hdr-") as d:
+        path = os.path.join(d, "set")
+        status = subprocess.run([exe, "--hdr-test", "--hdr-save", path], env=env).returncode
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().split()
+        except OSError:  # (left without Enter)
+            lines = []
+    if not lines:
+        return status
+    new = dict(line.split("=", 1) for line in lines)
+    for h in homes:
+        options = rs_settings.read_options(h)
+        options.update(new)
+        rs_settings.save_options(h, options)
+        out.write("saved in %s\n" % tilde(rs_settings.options_file(h)))
+    if not homes:
+        out.write("RS Re-ARMed isn't set up yet, so nothing was saved: %s\n" % ", ".join(lines))
+    if values.get("RS_HDR") not in ("auto", "glow"):
+        out.write("HDR is off in Settings and switches: choose Auto HDR or Real glow there.\n")
+    return status
 
 
 def mac_status(home, out):
@@ -2439,7 +2571,12 @@ def main(argv=None):
     p.add_argument("--progress-lines", action="store_true")
     p.add_argument("--learn-play", action="store_true")
     p.add_argument("--jobs", type=int, default=None)
+    p.add_argument("--build-dir", metavar="DIR",
+                   help="the folder a game that is built on this PC is built in, from now on")
+    p.add_argument("--delete-build", action="store_true", help="delete the build's files once the game is installed")
+    p.add_argument("--game-files", metavar="PLACE", help="where the copy of the game's files goes: home, or a folder")
     p = sub.add_parser("refresh")
+    p.add_argument("--game-files", metavar="PLACE", help="move the copy of the game's files: home, or a folder")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)
     p.add_argument("--no-dlc", action="store_true")
@@ -2464,6 +2601,8 @@ def main(argv=None):
     p.add_argument("--remove", metavar="NAME")
     sub.add_parser("menu")
     sub.add_parser("machine")
+    p = sub.add_parser("hdr-test")
+    p.add_argument("--home", default=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     try:
         if as_root() and a.cmd not in ("status", "machine"):
@@ -2495,6 +2634,8 @@ def main(argv=None):
             return status(a)
         if a.cmd == "machine":
             return machine_report()
+        if a.cmd == "hdr-test":
+            return hdr_test(a)
         if a.cmd == "installer":
             return installer(a)
         if a.cmd == "mods":

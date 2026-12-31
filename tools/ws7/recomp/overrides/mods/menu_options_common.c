@@ -37,6 +37,9 @@ rs_menu_option rs_menu_opts[] = {
     {"rsTextureFiltering", "RS_METAL_ANISO", 1, METAL, 5, 4, {"1", "2", "4", "8", "16"},
      {"1X", "2X", "4X", "8X", "16X"}, 0},
     {"rsColor", "RS_METAL_COLORS", 1, METAL, 2, 0, {"", "vivid"}, {"SRGB", "VIVID"}, 0},
+#ifdef __linux__  // in COLOR's place, whose Vivid is one of its levels (linux/src/hdr.h; cache_overlay.py LINUX_HDR)
+    {"rsHdr", "RS_HDR", 1, 0, 4, 0, {"", "vivid", "auto", "glow"}, {"OFF", "VIVID COLORS", "AUTO HDR", "REAL GLOW"}, 0},
+#endif
     {"rsPerformanceOverlay", "RS_METAL_HUD", 0, METAL, 2, 0, OFF_ON, 0},
     {"rsModSettings", "", 0, 0, 1, 0, {""}, {"OPEN"}, 0, .page = 1},
 };
@@ -46,8 +49,9 @@ typedef rs_menu_option option;
 
 static int g_lp;  // Learn & Play's list
 
-// On Linux the Mac game has OpenGL alone (linux/): the renderer's choice and Metal's options are not in its list
-// (cache_overlay.py, LINUX_MENU_OPTIONS), and the OpenGL engine's row, Mesa's there, is open.
+// On Linux the renderer is the installer's to choose (linux/src/renderer.c): the renderer's choice and Metal's options
+// are not in its list (cache_overlay.py, LINUX_MENU_OPTIONS), and the OpenGL engine's row, Mesa's there, is open unless
+// Vulkan draws.
 #ifdef __linux__
 enum { LINUX_LIST = 1 };
 #else
@@ -100,11 +104,19 @@ static const char *home(void) {
 // A checkbox whose switch is 0 or 1, a toggle as the launchers read it (not Low Latency's none or 2).
 static int is_toggle(const option *o) { return !o->slider && !strcmp(o->value[1], "1"); }
 
+// The Mac's RS_METAL_COLORS=vivid, which counts for HDR's Vivid colours where RS_HDR isn't set (rsl_hdr_asked)
+static int is_hdr(const option *o) { return !strcmp(o->id, "rsHdr"); }
+static int colours_vivid(void) {
+  const char *v = getenv("RS_METAL_COLORS");
+  return v && !strcmp(v, "vivid");
+}
+
 // The choice a value of the option's switch is: a toggle's off when it starts with 0, n, N, f or F (as the launchers
 // read toggles), another checkbox's (Low Latency's) and a slider's by its value in any case; the default without one,
 // -1 for another value.
 static int choice_of(const option *o, const char *v) {
-  if (!v || !*v) return o->dflt;
+  if (!v || !*v) return is_hdr(o) && colours_vivid() ? 1 : o->dflt;
+  if (is_hdr(o) && (!strcmp(v, "off") || !strcmp(v, "0"))) return o->dflt;
   if (is_toggle(o)) return !strchr("0nNfF", v[0]);
   for (int i = 0; i < o->n; i++)
     if (!strcasecmp(v, o->value[i])) return i;
@@ -245,10 +257,15 @@ int (*rs_menu_live_switch)(const char *name, const char *value);
 // Each edition's glue sets it on Linux, to libRSOpenGL's rs_gfx_switch_default.
 int (*rs_menu_switch_default)(const char *name);
 
+// And to whether libRSOpenGL draws with Vulkan. What draws now, not the setting: the menu has no renderer's choice
+// there, and where Vulkan was chosen and couldn't start, OpenGL draws, and its engine can be chosen.
+int (*rs_menu_vulkan)(void);
+
 void rs_menu_set_choice(option *o, int c) {
   o->now = c;
   const char *v = o->value[c];
-  int r = o->env ? save_switch(o->env, c == o->dflt || !*v ? NULL : v) : save_renderer(v);
+  if (is_hdr(o) && !*v && colours_vivid()) v = "off";  // (said, as no line at all would leave that one's Vivid)
+  int r = o->env ? save_switch(o->env, !*v || (c == o->dflt && !is_hdr(o)) ? NULL : v) : save_renderer(v);
   int now = o->env && rs_menu_live_switch && rs_menu_live_switch(o->env, v);
   rs_mods_logf("menu options: %s %s%s%s", o->env ? o->env : "renderer", *v ? v : "(default)",
                r ? " (not written)" : "", now ? ", at once" : "");
@@ -306,6 +323,7 @@ const char *rs_menu_locked(const option *o) {
   const option *renderer = rs_menu_opt_of_id("rsRenderer"), *fps = rs_menu_opt_of_id("rsFrameRate");
   const option *retina = rs_menu_opt_of_id("rsFullRetina"), *scale = rs_menu_opt_of_id("rsRenderScale");
   int r = renderer ? rs_menu_choice(renderer) : LINUX_LIST ? OPENGL - 1 : METAL - 1;
+  if (LINUX_LIST && rs_menu_vulkan && rs_menu_vulkan()) r = -1;  // (neither of the two)
   if (o->only && o->only - 1 != r && !(LINUX_LIST && linux_has(o))) return o->only == METAL ? "METAL ONLY" : "OPENGL ONLY";
   // (one whose switch has a value it has no choice for, RS_METAL_DRAWABLES=3, stays open: the row is the way to
   // take it out)

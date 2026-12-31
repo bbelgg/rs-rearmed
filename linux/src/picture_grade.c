@@ -45,6 +45,15 @@ int rs_picture_grade(const float *cube, int size) {
   return 0;
 }
 
+int rsl_picture_grade_take(float **cube, int *size) {
+  pthread_mutex_lock(&g_lock);
+  int changed = g_pending_new;
+  *cube = g_pending, *size = g_pending_size;
+  g_pending = NULL, g_pending_new = 0;
+  pthread_mutex_unlock(&g_lock);
+  return changed;
+}
+
 // --- on the frame's thread, with the context current ---
 static int g_ready = -1;  // the program: -1 not made yet, 0 not to be had, 1 there
 static GLuint g_program, g_cube_tex;
@@ -64,7 +73,11 @@ static const char *k_fragment =
 
 // The program and the cube's texture (with the game's state saved: this binds them)
 static int set_up(void) {
-  if (!(g_program = rsl_gl_program("picture grade", k_fragment))) return 0;
+  // (an HDR frame's colour above white, hdr.c: looked up at white, and as far above it as it was)
+  if (!(g_program = rsl_gl_program_kept("picture grade", k_fragment, "texture3D(u_cube, c * u_scale + u_offset).rgb",
+                                        "texture3D(u_cube, c / max(1.0, max(c.r, max(c.g, c.b))) * u_scale + u_offset)"
+                                        ".rgb * max(1.0, max(c.r, max(c.g, c.b)))")))
+    return 0;
   p_glUseProgram(g_program);
   p_glUniform1i(p_glGetUniformLocation(g_program, "u_frame"), RSL_UNIT_FRAME);
   p_glUniform1i(p_glGetUniformLocation(g_program, "u_cube"), RSL_UNIT_CUBE);

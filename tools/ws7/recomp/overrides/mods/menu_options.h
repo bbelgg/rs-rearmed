@@ -53,6 +53,8 @@ extern int (*rs_menu_live_switch)(const char *name, const char *value);
 // The default of a switch that depends on the graphics, as its value; 0: the option's own (Linux's; NULL elsewhere).
 // Asked at rs_menu_opts_init.
 extern int (*rs_menu_switch_default)(const char *name);
+// Whether Vulkan draws this run (Linux's; NULL elsewhere): the OpenGL engine's row is then locked, as with Metal.
+extern int (*rs_menu_vulkan)(void);
 
 // The list's scroll bar: the overlay's edit of SettingsScene puts the game's own scroll bar beside the panel
 // (cache_overlay.py: BAR_GAP and THUMB_LEAST there, SettingsScene's BACKGROUND_* in the movie: the same numbers as

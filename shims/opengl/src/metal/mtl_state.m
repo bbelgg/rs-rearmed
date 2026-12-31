@@ -1,6 +1,10 @@
 // Metal core: fixed GL state (enables, blend, depth/stencil, rasterizer, pixel
 // store) and the glGet* queries answered from it.
+#ifdef RSM_INTERNAL_H  // the Vulkan core (src/vk/) compiles this file too, as C, with its own types
+#include RSM_INTERNAL_H
+#else
 #include "mtl_internal.h"
+#endif
 
 #include <math.h>
 #include <string.h>

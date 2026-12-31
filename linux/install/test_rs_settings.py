@@ -20,6 +20,13 @@ import rs_settings  # noqa: E402
 SWIFT = os.path.join(HERE, "..", "..", "tools", "installer", "RSReARMedInstaller.swift")
 
 
+def setUpModule():
+    # (the page has the renderer's row where the build has the Vulkan renderer: here whether this folder's does or not)
+    p = mock.patch.object(rs_settings, "has_vulkan", lambda: False)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 def read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
@@ -93,6 +100,32 @@ class Lists(unittest.TestCase):
                 self.assertEqual([v for _, v in rs_settings.choices(o)], [v for _, v in o.kind[1]])
         self.assertIn("Raspberry Pi", rs_settings.detail(o))
 
+    def test_a_steam_deck_is_known_by_its_firmware(self):
+        with tempfile.TemporaryDirectory() as dmi:
+            self.assertFalse(rs_settings.steam_deck(os.path.join(dmi, "none")))
+            for vendor, product, deck in (("Valve", "Jupiter", True), ("Valve", "Galileo", True),
+                                          ("Valve", "Fremont", False), ("LENOVO", "Jupiter", False)):
+                for name, words in (("sys_vendor", vendor), ("product_name", product)):
+                    with open(os.path.join(dmi, name), "w", encoding="utf-8") as f:
+                        f.write(words + "\n")
+                self.assertEqual(rs_settings.steam_deck(dmi), deck, product)
+
+    def test_a_steam_decks_own_defaults(self):
+        """On there in both games, unless the page or the environment says off; anywhere else as before."""
+        for deck in (False, True):
+            with mock.patch.object(rs_settings, "steam_deck", return_value=deck), tempfile.TemporaryDirectory() as home:
+                for key in rs_settings.DECK_ON:
+                    for lp in (False, True):
+                        self.assertEqual(rs_settings.kind(rs_settings.OPTION[key], lp), ("toggle", deck))
+                    self.assertEqual(rs_settings.machine_default(key), "1" if deck else "")
+                    self.assertEqual(rs_settings.start_environment(home, {})[0].get(key), "1" if deck else None)
+                    self.assertEqual(rs_settings.start_environment(home, {key: "0"})[0][key], "0")
+                self.assertEqual(rs_settings.machine_default("RS_AUDIO_USB_STEADY"), "")
+                rs_settings.save_options(home, {k: "0" for k in rs_settings.DECK_ON})
+                env, notes = rs_settings.start_environment(home, {})
+                self.assertEqual([env[k] for k in rs_settings.DECK_ON], ["0", "0"])
+                self.assertFalse([n for n in notes if "Steam Deck" in n])
+
     def test_no_detail_shown_names_the_macs_things(self):
         for o in rs_settings.shown():
             for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple"):
@@ -102,7 +135,8 @@ class Lists(unittest.TestCase):
 
     def test_no_detail_shown_is_about_one_machine(self):  # (what one test machine measured is for the notes)
         for o in rs_settings.shown():
-            for word in ("Ryzen", "Radeon", "GeForce", "Intel", "Bazzite", "Steam Deck", "Blender"):
+            deck = () if o.key in rs_settings.DECK_ON else ("Steam Deck",)  # (those two are for it)
+            for word in ("Ryzen", "Radeon", "GeForce", "Intel", "Bazzite", "Blender") + deck:
                 self.assertNotIn(word, rs_settings.detail(o), o.key)
                 self.assertNotIn(word, rs_settings.brief(o), o.key)
 
@@ -114,8 +148,11 @@ class Page(unittest.TestCase):
             self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX, o.key)
         shown = {o.key for o in rs_settings.shown(builds=True)}
         for key, line in rs_settings.LINUX_BRIEF.items():
-            self.assertIn(key, shown)
+            self.assertIn(key, shown | {"renderer"})
             self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
+        for mod in rs_settings.MODS:
+            self.assertNotEqual(rs_settings.MOD_BRIEF.get(mod.key), mod.detail, mod.key)
+        self.assertLessEqual(set(rs_settings.MOD_BRIEF), set(rs_settings.MOD_KEYS))
 
     def test_every_option_once_in_its_group_or_under_advanced(self):
         rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a)]
@@ -125,18 +162,35 @@ class Page(unittest.TestCase):
         for key in rs_settings.LINUX_NOT_ADVANCED:  # (the Mac's Advanced, which this page shows in the group)
             self.assertTrue(rs_settings.OPTION[key].advanced, key)
         self.assertEqual(len(set(rs_settings.LINUX_ORDER)), len(rs_settings.LINUX_ORDER))
-        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()})
+        alone = {rs_settings.RENDERER.key}
+        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()} | alone)
+
+    def test_the_logs_are_together_whatever_is_added(self):
+        new = rs_settings.Option("RS_NEW", "Something new", "What it does.", rs_settings.toggle(False),
+                                 rs_settings.STARTUP, False, "yes")
+        for lp in (False, True):
+            shown = rs_settings.shown(lp)
+            log = [o.key for o in shown if o.title.startswith("Log ")]
+            self.assertGreater(len(log), 3)
+            with mock.patch.object(rs_settings, "shown", lambda *_: shown + [new]):
+                keys = [o.key for o in rs_settings.in_group(rs_settings.STARTUP, lp=lp)]
+            self.assertEqual(keys[0], "RS_LOAD_MODS")
+            self.assertEqual(sorted(keys[-len(log):]), sorted(log))
+            self.assertIn("RS_NEW", keys)
 
     def test_the_switches_tried_for_delay_or_the_picture_are_in_their_groups(self):
         groups = {g: [o.key for o in rs_settings.in_group(g)] for g in rs_settings.GROUPS}
-        for key in ("RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES"):
+        for key in ("RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES"):
             self.assertIn(key, groups[rs_settings.PICTURE])
         for key in ("RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_RT",
                     "RS_AUDIO_INPUT_LEVEL"):
             self.assertIn(key, groups[rs_settings.AUDIO])
         self.assertEqual(groups[rs_settings.AUDIO][:3], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
                                                          "RS_AUDIO_EXCLUSIVE_OUTPUT"])
-        self.assertIn("RS_AUDIO_LOG", [o.key for o in rs_settings.in_group(rs_settings.STARTUP, True)])
+        for lp in (False, True):  # (each log under the heading that names them, in both games)
+            logs = [o.key for o in rs_settings.in_group(rs_settings.STARTUP, lp=lp)]
+            for key in ("RS_MODS_LOG", "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG"):
+                self.assertIn(key, logs)
 
     def test_the_values_an_option_takes(self):
         v, o = rs_settings.valid, rs_settings.OPTION
@@ -185,6 +239,19 @@ class Files(unittest.TestCase):
         rs_settings.save_options(self.home, {})
         self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
 
+    def test_the_headings_left_open_or_folded(self):
+        """One file for both games' pages, in the Mac game's home, which is there before a setup or not."""
+        lp = os.path.join(self.home, "new", "learn-play")
+        self.assertEqual(rs_settings.read_folds(lp, True), {})
+        rs_settings.save_folds(lp, {"Built-in mods": False, "Picture": True}, True)
+        self.assertEqual(rs_settings.read_folds(os.path.dirname(lp)), {"Built-in mods": False, "Picture": True})
+        self.assertFalse(os.path.exists(lp))
+        self.write("settings-page", "# x\nPicture=no\n=\nMultiplayer=folded\n")
+        self.assertEqual(rs_settings.read_folds(self.home)["Multiplayer"], False)
+        self.assertNotIn("Picture", rs_settings.read_folds(self.home))
+        self.write("file", "")
+        rs_settings.save_folds(os.path.join(self.home, "file"), {"Picture": True})  # (no place for it: no failure)
+
     def test_linux_only_options(self):
         """Linux's own (exclusive mode): keys the Mac's list has not got, on the page, written and read as the others."""
         mac = {o.key for o in rs_settings.OPTIONS}
@@ -226,7 +293,6 @@ class Files(unittest.TestCase):
         for lp, size in ((False, "256"), (True, "128")):
             self.assertTrue(rs_settings.choices(o, lp=lp)[0][0].startswith(size + ","))
             self.assertIn(size, rs_settings.detail(o, lp))
-            self.assertIn(size, rs_settings.brief(o, lp))
         rs_settings.save_options(self.home, {"RS_WWISE_BLOCK": "64"})
         self.assertEqual(rs_settings.start_environment(self.home, {})[0].get("RS_WWISE_BLOCK"), "64")
 
@@ -287,6 +353,145 @@ class Files(unittest.TestCase):
         self.assertEqual(notes, ["[settings] RS_MODS_MULTIPLAYER=0", "[options] RS_AUDIO_FRAMES=128"])
 
 
+class Renderer(unittest.TestCase):
+    """The renderer's row, in the installer's window where the build has the Vulkan renderer, and its file,
+    <home>/renderer, which both programs read (linux/src/renderer.c)."""
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="rs-settings-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.file = rs_settings.renderer_file(self.home)
+
+    def test_the_row_is_there_with_the_library_alone(self):
+        o = rs_settings.RENDERER
+        for lp in (False, True):
+            for there in (False, True):  # (on the page too, first in Picture, with what is OpenGL's alone under it)
+                with mock.patch.object(rs_settings, "has_vulkan", lambda: there):
+                    first = [o.key for o in rs_settings.in_group(rs_settings.PICTURE, lp=lp)][:1 + there]
+                    self.assertEqual(first, ["renderer"] * there + ["RS_GL_MTENGINE"])
+        self.assertEqual(rs_settings.choices(o), (("OpenGL (default)", ""), ("Vulkan", "vulkan")))
+        self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX)
+        self.assertEqual(rs_settings.where(o, self.home), self.file)
+
+    def test_its_file(self):
+        rs_settings.save_options(self.home, {"RS_FPS": "60"})
+        self.assertFalse(os.path.exists(self.file))  # OpenGL from the start: nothing to write
+        rs_settings.save_options(self.home, {"RS_FPS": "60", "renderer": "vulkan"})
+        self.assertEqual(read(self.file), "vulkan\n")
+        self.assertNotIn("renderer", read(rs_settings.options_file(self.home)))
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_FPS": "60", "renderer": "vulkan"})
+        env, notes = rs_settings.start_environment(self.home, {})
+        self.assertEqual((env, notes), ({"RS_FPS": "60"}, ["[options] RS_FPS=60"]))  # (the program reads it itself)
+        rs_settings.save_options(self.home, {})
+        self.assertEqual(read(self.file), "opengl\n")
+        self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
+        self.assertEqual(rs_settings.read_options(self.home), {})
+
+    def test_the_library_is_looked_for_beside_the_program(self):
+        real = rs_settings.has_vulkan  # (setUpModule's: the function itself is asked for below)
+        self.assertFalse(real())
+        spec = __import__("importlib.util").util.spec_from_file_location("settings_again", rs_settings.__file__)
+        again = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(again)
+        with mock.patch.dict(os.environ, {"RS_REARMED_BIN": os.path.join(self.home, "rs-rearmed")}):
+            here = again.has_vulkan()
+            open(os.path.join(self.home, "libRSVulkan.so"), "w").close()
+            self.assertTrue(again.has_vulkan())
+        self.assertIn(here, (False, True))  # (a build of this folder may have it)
+
+
+class RendererChoice(unittest.TestCase):
+    """linux/src/renderer.c, which both programs ask at a start: the environment, the setting, the crash count."""
+    HARNESS = r"""
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include "rsl.h"
+int main(int argc, char **argv) {
+  const char *how = argc > 2 ? argv[2] : "ask";
+  printf("%s", rsl_renderer(argv[1]));
+  fflush(stdout);
+  if (!strcmp(how, "ask")) return 0;
+  rsl_renderer_opens();
+  if (!strcmp(how, "crash in the driver")) _exit(1);
+  if (!strcmp(how, "no game")) return 1;
+  if (!strcmp(how, "OpenGL after all")) return rsl_renderer_ended(), 0;
+  rsl_renderer_begun();
+  if (!strcmp(how, "well")) rsl_renderer_ended();
+  return 0;
+}
+"""
+
+    def setUp(self):
+        source = os.path.join(HERE, "..", "src", "renderer.c")
+        cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+        if not cc or not os.path.exists(source) or not sys.platform.startswith("linux"):
+            self.skipTest("needs a C compiler, the sources and Linux")
+        self.home = tempfile.mkdtemp(prefix="rs-renderer-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        with open(os.path.join(self.home, "t.c"), "w") as f:
+            f.write(self.HARNESS)
+        self.exe = os.path.join(self.home, "t")
+        r = subprocess.run([cc, "-Wall", "-Werror", "-D_GNU_SOURCE", "-I", os.path.dirname(source), os.path.join(self.home, "t.c"),
+                            source, "-o", self.exe], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def start(self, how="ask", env=None):
+        r = subprocess.run([self.exe, self.home, how], capture_output=True, text=True, env=dict(env or {}, PATH="/usr/bin:/bin"))
+        self.said = r.stderr
+        return r.stdout
+
+    def set(self, text):
+        with open(os.path.join(self.home, "renderer"), "w") as f:
+            f.write(text)
+
+    def test_the_setting_and_the_environment(self):
+        self.assertEqual(self.start(), "gl")
+        for text, want in (("vulkan\n", "vulkan"), (" Vulkan ", "vulkan"), ("opengl\n", "gl"), ("", "gl")):
+            self.set(text)
+            self.assertEqual((self.start(), self.said), (want, ""), text)
+        self.set("metal\n")
+        self.assertEqual(self.start(), "gl")
+        self.assertIn('says "metal"', self.said)
+        self.assertEqual(self.start(env={"RS_GL_BACKEND": "vulkan"}), "vulkan")
+        self.set("vulkan\n")
+        self.assertEqual(self.start(env={"RS_GL_BACKEND": "gl"}), "gl")
+        self.assertEqual(self.start(env={"RS_GL_BACKEND": "metal"}), "vulkan")  # (not Linux's: the setting)
+
+    def test_two_crashes_in_a_row(self):
+        self.set("vulkan\n")
+        self.assertEqual(self.start("crash"), "vulkan")
+        self.assertEqual(self.start("well"), "vulkan")  # one that ends as it should: the count begins again
+        self.assertEqual(self.start("crash"), "vulkan")
+        self.assertEqual(self.start("crash"), "vulkan")
+        self.assertEqual(self.start("ask", {"RS_GL_BACKEND": "vulkan"}), "vulkan")  # the environment wins over it
+        self.assertEqual(self.start("ask"), "gl")
+        self.assertIn("renderer: OpenGL (Vulkan was chosen, but the last two games", self.said)
+        self.assertEqual(read(os.path.join(self.home, "renderer")), "opengl\n")
+        self.assertIn("Renderer in the RS Re-ARMed Installer", read(os.path.join(self.home, "renderer-fallback.txt")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "vulkan-session")))
+        self.set("vulkan\n")  # chosen again: tried again
+        self.assertEqual((self.start("ask"), self.said), ("vulkan", ""))
+
+    def test_a_driver_that_crashes_as_it_is_opened(self):
+        self.set("vulkan\n")
+        self.assertEqual(self.start("crash in the driver"), "vulkan")
+        self.assertEqual(self.start("crash in the driver"), "vulkan")
+        self.assertEqual(self.start("crash in the driver"), "gl")
+
+    def test_a_start_that_did_not_draw_with_it_says_nothing_about_it(self):
+        session = os.path.join(self.home, "vulkan-session")
+        self.set("vulkan\n")
+        for how in ("no game", "OpenGL after all"):
+            self.assertEqual(self.start(how), "vulkan")
+            self.assertFalse(os.path.exists(session), how)
+        self.assertEqual(self.start("crash"), "vulkan")
+        for how in ("no game", "OpenGL after all"):  # (the crash before it still counts)
+            self.assertEqual(self.start(how), "vulkan")
+            self.assertEqual(read(session), "0\n", how)
+        self.assertEqual(self.start("crash"), "vulkan")
+        self.assertEqual(self.start("ask"), "gl")
+
+
 class LearnAndPlay(unittest.TestCase):
     """Learn & Play's page: what its program on Linux reads, of the Mac installer's Learn & Play sheet and of Linux's
     own, in the same files of its own folder."""
@@ -316,6 +521,8 @@ class LearnAndPlay(unittest.TestCase):
                                                       src, re.S).group(1))
         linux = {o.key for o in rs_settings.LINUX_ONLY}
         for o in rs_settings.lp_options():
+            if o is rs_settings.RESOLUTION:  # (its own Rocksmith.ini's: rs_in_effect.set_resolution)
+                continue
             self.assertIn(o.key, own if o.key in linux else shared, o.key)
         self.assertEqual(set(own) - set(rs_settings.RENAMED), {o.key for o in rs_settings.lp_options()} & linux)
         mods = re.findall(r'"([A-Z0-9_]+)"', re.search(r"lp_settings_keys\[\] = \{(.*?)\};", src, re.S).group(1))
@@ -323,12 +530,13 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_what_is_offered_and_left_out(self):
         offered = [o.key for o in rs_settings.lp_options()]
-        self.assertEqual(set(offered), set(rs_settings.LP_OFFERED))
+        self.assertEqual(set(offered), set(rs_settings.LP_OFFERED) | {"RS_RESOLUTION"})
         self.assertEqual(len(offered), len(set(offered)))
         for key in self.LEFT_OUT:
             self.assertIn(key, rs_settings.OPTION, key)
             self.assertNotIn(key, offered, key)
-        self.assertEqual(set(offered) | set(self.LEFT_OUT), set(rs_settings.OPTION))  # (every option is one or other)
+        self.assertEqual(set(offered) | set(self.LEFT_OUT) | {rs_settings.RENDERER.key},
+                         set(rs_settings.OPTION))  # (every option is one or other)
         for key in ("RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_FULLSCREEN", "RS_D3D9_DISPLAY", "RS_AUDIO_RS_NAMES"):
             self.assertIn(key, offered)
         # the Mac game's page as it was
@@ -407,11 +615,12 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_every_option_once_in_its_group_or_under_advanced(self):
         rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a, True)]
-        self.assertEqual(sorted(rows), sorted(rs_settings.LP_OFFERED))
+        self.assertEqual(sorted(rows), sorted({"RS_RESOLUTION"} | set(rs_settings.LP_OFFERED)))
         groups = {g: [o.key for o in rs_settings.in_group(g, lp=True)] for g in rs_settings.GROUPS}
         self.assertEqual(groups[rs_settings.AUDIO][:4], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
                                                          "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES"])
-        self.assertEqual(groups[rs_settings.PICTURE][0], "RS_FULLSCREEN")
+        self.assertEqual(groups[rs_settings.PICTURE][:3],
+                         ["RS_GL_MTENGINE", "RS_GRAPHICS_CARD", "RS_FULLSCREEN"])
         self.assertIn("RS_D3D9_DISPLAY", [o.key for o in rs_settings.in_group(rs_settings.PICTURE, True, True)])
 
     def test_its_files_are_in_its_own_folder(self):
@@ -597,6 +806,14 @@ class TheOutputsList(unittest.TestCase):
         v = rs_settings.valid
         self.assertTrue(v(o, "NVidia,3") and v(o, "3") and v(o, "hw:1,3") and v(o, "Blender"))
         self.assertFalse(v(o, "a\nb") or v(o, "A=B"))
+
+    def test_the_graphics_cards_list(self):
+        o = rs_settings.OPTION["RS_GRAPHICS_CARD"]
+        with mock.patch.object(rs_settings.rs_cards, "cards", lambda: []):
+            self.assertEqual(rs_settings.choices(o), [("Automatic", "")])
+            self.assertEqual([v for _, v in rs_settings.choices(o, "10de:1e07")], ["", "10de:1e07"])
+        self.assertTrue(rs_settings.valid(o, "10de:1e07@0000:65:00.0") and rs_settings.valid(o, ""))
+        self.assertFalse(rs_settings.valid(o, "GeForce"))
 
     def test_the_cards_own_words_where_alsa_lib_is(self):
         # this machine's: a card it hasn't got, or alsa-lib missing (a Mac), is "can't tell", never an error

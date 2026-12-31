@@ -709,7 +709,9 @@ class Edits(unittest.TestCase):
             src = f.read()
         table = src[src.index("rs_menu_option rs_menu_opts[] = {"):]
         ids = re.findall(r'^\s*\{"(rs\w+)",', table[:table.index("};")], re.M)
-        self.assertEqual(ids, [o[0] for o in co.MENU_OPTIONS])
+        linux = re.findall(r'^#ifdef __linux__.*?^\s*\{"(rs\w+)",.*?^#endif', table[:table.index("};")], re.M | re.S)
+        self.assertEqual(linux, [co.LINUX_HDR[0]])  # Linux's own row, in COLOR's place there
+        self.assertEqual([i for i in ids if i not in linux], [o[0] for o in co.MENU_OPTIONS])
         mac_only = re.findall(r'^\s*\{"(rs\w+)",.*, 1\},$', table[:table.index("};")], re.M)
         self.assertEqual(tuple(mac_only), co.MAC_ONLY_OPTIONS)  # Learn & Play's list leaves the same out
         self.assertEqual(len({o[1] for o in co.MENU_OPTIONS} | {o[3] for o in co.MENU_OPTIONS}),
@@ -1050,13 +1052,15 @@ class Overlay(TmpDir):
         self.assertEqual([o[0] for o in co.LINUX_MENU_OPTIONS],
                          ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
                           "rsFullRetina", "rsRenderScale", "rsSharpening", "rsAntiAliasing", "rsTextureFiltering",
-                          "rsPerformanceOverlay", "rsModSettings"])
+                          "rsHdr", "rsPerformanceOverlay", "rsModSettings"])
         for o in co.MENU_OPTIONS:
             self.assertEqual('"%s":' % o[0] in options, o[0] in co.LINUX_OPTIONS, o[0])
         text = inner[co.NOTICES].decode()
         self.assertEqual(inner[co.NOTICES], co.edit_maingame(NOTICES, co.LINUX_MENU_OPTIONS).encode())
         self.assertIn("38918,Mesa's multithreaded OpenGL", text)
         self.assertIn("38901,SHARPER UPSCALING", text)
+        self.assertIn('"rsHdr":', options)
+        self.assertIn("38929,HDR,", text)
         for word in ("Metal", "METAL", "MetalFX", "Apple", "Retina"):
             self.assertNotIn(word, text[text.index("38911,"):], word)  # in the rows it adds
 
@@ -1066,11 +1070,11 @@ class Overlay(TmpDir):
             src = f.read()
         table = src[src.index("rs_menu_option rs_menu_opts[] = {"):]
         rows = re.findall(r'^\s*\{"(rs\w+)", (NULL|"\w*"), \d, (\w+),', table[:table.index("};")], re.M)
-        self.assertEqual(len(rows), len(co.MENU_OPTIONS))
+        self.assertEqual(len(rows), len(co.MENU_OPTIONS) + 1)  # (and HDR, Linux's own)
         # (rs_menu_opt_here: on Linux, not Metal's but for what Linux has of it, and not the renderer's choice, which
         # has no switch)
         self.assertEqual(tuple(i for i, env, only in rows if (only != "METAL" or i in co.LINUX_PICTURE) and env != "NULL"),
-                         co.LINUX_OPTIONS)
+                         tuple(o[0] for o in co.LINUX_MENU_OPTIONS))
         self.assertIn("if (LINUX_LIST && ((o->only == METAL && !linux_has(o)) || !o->env)) return 0;", src)
         has = re.search(r"static int linux_has\(.*?\{(.*?)\};", src, re.S).group(1)
         self.assertEqual(tuple(re.findall(r'"(rs\w+)"', has)), co.LINUX_PICTURE)
@@ -1091,7 +1095,7 @@ class Overlay(TmpDir):
         self.assertEqual([o[0] for o in co.LP_LINUX_MENU_OPTIONS],
                          ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
                           "rsFullRetina", "rsRenderScale", "rsSharpening", "rsAntiAliasing", "rsTextureFiltering",
-                          "rsPerformanceOverlay", "rsModSettings"])
+                          "rsHdr", "rsPerformanceOverlay", "rsModSettings"])
         self.assertEqual(co.LINUX_MENU_OPTIONS, co.LP_LINUX_MENU_OPTIONS)
         options = inner[co.OPTIONS].decode()
         for o in co.MENU_OPTIONS:
@@ -1099,6 +1103,8 @@ class Overlay(TmpDir):
         text = inner[co.NOTICES].decode()
         self.assertEqual(inner[co.NOTICES], co.edit_maingame(NOTICES, co.LP_LINUX_MENU_OPTIONS).encode())
         self.assertIn("38924,Shows MangoHud", text)
+        self.assertIn('"rsHdr":', options)
+        self.assertIn("38929,HDR,", text)
         self.assertIn("38918,Mesa's multithreaded OpenGL", text)
         for word in ("Metal", "METAL", "MetalFX", "Apple", "Retina"):
             self.assertNotIn(word, text[text.index("38911,"):], word)  # in the rows it adds

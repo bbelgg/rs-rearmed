@@ -20,6 +20,7 @@
 //   d3d9_test --corpus DIR    also create every shader blob in DIR (vs_*.bin / ps_*.bin, e.g. the
 //                             ones embedded in the game image) and link each in a draw
 #include <dirent.h>
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -222,6 +223,8 @@ static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_
 static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb, uint32_t vs, uint32_t ps);
 #ifdef __linux__
 static void antialiasing(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps);
+static void antialiasing_live(uint32_t dev, uint32_t bb, uint32_t rts, int w, int h, uint32_t decl, uint32_t vs,
+                              uint32_t ps);
 #endif
 
 // the seam's display size (win32_user32.c in the game): a fixed 1920x1080 desktop here
@@ -241,7 +244,8 @@ int main(int argc, char **argv) {
     const char *corpus_dir = 0;
     for (int k = 1; k < argc; k++)
         if (!strcmp(argv[k], "--corpus") && k + 1 < argc) corpus_dir = argv[++k];
-    printf("backend %s\n", rs_gfx_backend() == RS_GFX_METAL ? "metal" : "gl");
+    static const char *const backends[] = {"gl", "metal", "vulkan"};
+    printf("backend %s\n", backends[rs_gfx_backend()]);
     if (rc32_mem_init()) return 1;
     uint32_t stack = rc32_alloc(1 << 20);
     c->r[4] = stack + (1 << 20) - 64;
@@ -501,11 +505,11 @@ int main(int argc, char **argv) {
     // allows after the plain lock), a DISCARD, a NOOVERWRITE; and each draw's upload goes the way its
     // locks allow (unsynchronized, or glBufferSubData from a plain lock until a DISCARD), with
     // glBufferSubData always where the layer says so (LP_D3D9_UNSYNC=0, Mesa's own thread), and none
-    // at the draws with LP_D3D9_EAGER=1 (d3d9_resource.c).
+    // at the draws with LP_D3D9_EAGER=1, nor on Vulkan, which reads the guest copy itself (d3d9_resource.c).
     {
 #ifdef __linux__
         const char *unsync_env = getenv("LP_D3D9_UNSYNC"), *eager_env = getenv("LP_D3D9_EAGER");
-        int unsync = d3d9_buffer_unsync(), lazy = !(eager_env && *eager_env == '1');
+        int unsync = d3d9_buffer_unsync(), lazy = !(eager_env && *eager_env == '1') && rs_gfx_backend() == RS_GFX_GL;
         if (unsync_env && *unsync_env == '0') check(!unsync, "LP_D3D9_UNSYNC=0: uploads with glBufferSubData");
         if (unsync_env && *unsync_env == '1') check(unsync, "LP_D3D9_UNSYNC=1: uploads unsynchronized");
         printf("dynamic buffers' uploads at draws: %s\n", unsync ? "unsynchronized" : "with glBufferSubData");
@@ -573,6 +577,7 @@ int main(int argc, char **argv) {
     fills(dev, bb, rts, decl2, vs3, ps3);
 #ifdef __linux__
     antialiasing(dev, bb, rts, decl2, vs3, ps3);
+    antialiasing_live(dev, bb, rts, W, H, decl2, vs3, ps3);
 #endif
     formats(dev, bb, rts, vb, decl, vs, ps);
     fixed_function(dev, bb, tex, vb, vs, ps);
@@ -593,6 +598,12 @@ int main(int argc, char **argv) {
     check(game_devices == 2 && game_w == 2 * W && game_h == 2 * H && !game_windowed,
           "the game's settings told of the Reset's full-screen %dx%d (%d told, %dx%d, windowed %d)", 2 * W, 2 * H,
           game_devices, game_w, game_h, game_windowed);
+#ifdef __linux__
+    check(com(dev, DEV_GetBackBuffer, 4, 0, 0, 0, out) == D3D_OK, "GetBackBuffer after the Reset");
+    uint32_t bb2 = gptr(out);
+    antialiasing_live(dev, bb2, rts, 2 * W, 2 * H, decl2, vs3, ps3);
+    com(bb2, RES_Release, 0);
+#endif
 
     // release everything; the device goes last
     uint32_t objs[] = {sb, q, ib, vb2, decl2, vs3, ps3, rtt, vb, decl, vs, ps, tex, bb};
@@ -812,7 +823,8 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
         d3d9_dev_lock(b->dev);
         d3d9_buffer_fill(b, 64, quad, 64, 0, 0, 64);
 #ifdef __linux__
-        b->aside_lo = 0, b->aside_hi = ROOM;  // (so that a lock brings all of it back)
+        if (!b->shared)  // (Vulkan reads the guest's copy: nothing is ever aside)
+            b->aside_lo = 0, b->aside_hi = ROOM;  // (so that a lock brings all of it back)
 #endif
         d3d9_dev_unlock(b->dev);
         check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_READONLY) == D3D_OK, "a filled buffer locked to be read");
@@ -863,7 +875,7 @@ static void owed(uint32_t dev, uint32_t rts) {
     SENT();
 #ifdef __linux__
     const char *f = getenv("LP_D3D9_FILL"), *e = getenv("LP_D3D9_EAGER");
-    int owing = !(f && (*f == '0' || *f == 'a')) && !(e && *e == '1');
+    int owing = !(f && (*f == '0' || *f == 'a')) && !(e && *e == '1') && !b->shared;  // (Vulkan reads the guest's copy)
     check(took == owing, "written again: %s", owing ? "what draws read goes" : "all of it goes");
     uint64_t bytes = d3d9_buffer_uploads[0][1] + d3d9_buffer_uploads[1][1];
 #endif
@@ -1193,8 +1205,10 @@ static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb,
     com(dev, DEV_SetTexture, 2, 0, 0);
 
     // e. lighting: XYZ | NORMAL facing the camera, one directional light along +z, material
-    // diffuse 0.8 and ambient 1, RS_AMBIENT 0x20 grey, light ambient 0.1
-    float lq[4][6] = {{-1, 1, 0.5f, 0, 0, -1}, {1, 1, 0.5f, 0, 0, -1}, {-1, -1, 0.5f, 0, 0, -1}, {1, -1, 0.5f, 0, 0, -1}};
+    // diffuse 0.8 and ambient 1, RS_AMBIENT 0x20 grey, light ambient 0.1. (Over whole pixels too: with the edges in the
+    // middle of a row and a column of them, anti-aliasing mixes those with what was there.)
+    float l = -1 - hx, r = 1 - hx, t = 1 + hy, b = -1 + hy;
+    float lq[4][6] = {{l, t, 0.5f, 0, 0, -1}, {r, t, 0.5f, 0, 0, -1}, {l, b, 0.5f, 0, 0, -1}, {r, b, 0.5f, 0, 0, -1}};
     com(dev, DEV_SetTransform, 2, TS_WORLD, gmat(ident));
     com(dev, DEV_SetTransform, 2, TS_VIEW, gmat(ident));
     com(dev, DEV_SetTransform, 2, TS_PROJECTION, gmat(ident));
@@ -1602,11 +1616,9 @@ static void triangle(uint32_t dev, float z, float r, float g, float b, const flo
     check(com(dev, DEV_DrawPrimitiveUP, 4, PT_TRIANGLELIST, 1, gcopy(t, sizeof t), 16) == D3D_OK, "a triangle");
 }
 
-static void antialiasing(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps) {
-    const char *e = getenv("RS_METAL_MSAA");
-    int on = e && atoi(e) > 1;
-    static const float corner[3][2] = {{-1, 1}, {1, 1}, {-1, -1}}, all[3][2] = {{-1, 1}, {3, 1}, {-1, -3}};
-    uint32_t px[W * H], again[W * H];
+static const float corner[3][2] = {{-1, 1}, {1, 1}, {-1, -1}}, all[3][2] = {{-1, 1}, {3, 1}, {-1, -3}};
+
+static void triangles(uint32_t dev, uint32_t decl, uint32_t vs, uint32_t ps) {
     float ident[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     com(dev, DEV_SetVertexShaderConstantF, 3, 0, gcopy(ident, sizeof ident), 4);
     com(dev, DEV_SetVertexDeclaration, 1, decl);
@@ -1616,6 +1628,13 @@ static void antialiasing(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl,
     com(dev, DEV_SetRenderState, 2, RS_ZENABLE, 1);
     com(dev, DEV_SetRenderState, 2, RS_ZWRITEENABLE, 1);
     com(dev, DEV_SetRenderState, 2, RS_ZFUNC, 4 /* LESSEQUAL */);
+}
+
+static void antialiasing(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps) {
+    const char *e = getenv("RS_METAL_MSAA");
+    int on = e && atoi(e) > 1;
+    uint32_t px[W * H], again[W * H];
+    triangles(dev, decl, vs, ps);
     com(dev, DEV_SetRenderTarget, 2, 0, bb);
     com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET | CLEAR_ZBUFFER | CLEAR_STENCIL, 0xFF000000u, fbits(1.0f), 0);
     triangle(dev, 0.25f, 1, 0, 0, corner);
@@ -1653,5 +1672,62 @@ static void antialiasing(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl,
     check(again[W + 2] == 0xFF0000FFu && again[W * H - 1] == 0xFF00FF00u,
           "a depth surface released in a pass: what was drawn next is there (%08x, %08x)", again[W + 2], again[W * H - 1]);
     com(dev, DEV_SetRenderState, 2, RS_ZENABLE, 0);
+}
+
+// Anti-aliasing changed as the game runs (Adv Display Settings), and a back buffer made anew by a Reset. The game
+// clears its back buffer whole only as it starts: here, as from then on, the depth alone is cleared, and a triangle
+// covers the colour. The edge is smooth from the next frame on or no longer, and what the back buffer held before the
+// change stays, its depth too.
+static void live_frame(uint32_t dev, uint32_t bb, int w, int h, const char *count) {
+    uint32_t *px = malloc(sizeof *px * (size_t)(w * h));
+    int on = count && atoi(count) > 1, n = 0;
+    com(dev, DEV_Clear, 6, 0, 0, CLEAR_ZBUFFER | CLEAR_STENCIL, 0, fbits(1.0f), 0);
+    triangle(dev, 0.5f, 0, 1, 0, all);
+    triangle(dev, 0.25f, 1, 0, 0, corner);
+    read_target(dev, bb, w, h, px);
+    for (int k = 0; k < w * h; k++) n += (px[k] >> 16 & 255) > 8 && (px[k] >> 16 & 255) < 247;
+    check(on ? n >= h / 2 : n == 0, "%dx%d, anti-aliasing %s in play: %d pixels of the edge between the two colours",
+          w, h, on ? count : "off", n);
+    check(px[w + 2] == 0xFFFF0000u && px[w * h - 1] == 0xFF00FF00u, "the triangle, and what is behind it (%08x, %08x)",
+          px[w + 2], px[w * h - 1]);
+    free(px);
+}
+
+static void antialiasing_live(uint32_t dev, uint32_t bb, uint32_t rts, int w, int h, uint32_t decl, uint32_t vs,
+                              uint32_t ps) {
+    static const char *const counts[] = {"4", "1", "2", "8", "1", "4"};
+    const char *was = getenv("RS_METAL_MSAA");
+    if (rs_gfx_backend() != RS_GFX_GL) return;  // (the switch is libRSSystemGL's)
+    void *gl = dlopen("libRSSystemGL.so", RTLD_NOW | RTLD_NOLOAD);
+    int (*set)(const char *, const char *) = 0;
+    if (gl) *(void **)&set = dlsym(gl, "rs_system_gl_set_switch");
+    check(set != 0, "libRSSystemGL's switches");
+    if (!set) return;
+    uint32_t *px = malloc(sizeof *px * (size_t)(w * h));
+    triangles(dev, decl, vs, ps);
+    com(dev, DEV_SetRenderTarget, 2, 0, bb);
+    live_frame(dev, bb, w, h, was);  // (after the Reset: a back buffer never cleared whole)
+    for (size_t k = 0; k < sizeof counts / sizeof *counts; k++) {
+        check(set("RS_METAL_MSAA", counts[k]) == 1, "RS_METAL_MSAA=%s in play", counts[k]);
+        com(dev, DEV_Present, 4, 0, 0, 0, 0);
+        com(dev, DEV_SetRenderTarget, 2, 0, rts);  // (the stage's before it, with the scissor on over its W x H)
+        com(dev, DEV_SetRenderState, 2, RS_SCISSORTESTENABLE, 1);
+        triangle(dev, 0.9f, 1, 1, 1, all);  // (behind all there is)
+        com(dev, DEV_SetRenderState, 2, RS_SCISSORTESTENABLE, 0);
+        com(dev, DEV_SetRenderTarget, 2, 0, bb);
+        triangle(dev, 0.4f, 0, 0, 1, all);  // (behind the red one of the frame before, over the green one)
+        read_target(dev, bb, w, h, px);
+        check(px[w + 2] == 0xFFFF0000u && px[w + w / 2] == 0xFFFF0000u && px[w * h - 1] == 0xFF0000FFu,
+              "what the back buffer held before the change is there, and its depth (%08x, %08x, %08x)", px[w + 2],
+              px[w + w / 2], px[w * h - 1]);
+        live_frame(dev, bb, w, h, counts[k]);
+        com(dev, DEV_Present, 4, 0, 0, 0, 0);
+        live_frame(dev, bb, w, h, counts[k]);
+    }
+    set("RS_METAL_MSAA", was ? was : "");
+    com(dev, DEV_Present, 4, 0, 0, 0, 0);
+    com(dev, DEV_SetRenderState, 2, RS_ZENABLE, 0);
+    dlclose(gl);
+    free(px);
 }
 #endif

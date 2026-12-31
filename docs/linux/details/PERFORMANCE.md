@@ -255,9 +255,10 @@ Measured on the Bazzite PC ([LOG.md](../LOG.md), 2026-12-09):
 
 ### Renderer
 
-OpenGL only. The renderer's library runs its OpenGL path through EGL, on Mesa or NVIDIA's own driver
+OpenGL, in every release so far. The renderer's library runs its OpenGL path through EGL, on Mesa or NVIDIA's own driver
 (`libRSSystemGL.so`; the program sets `RS_GL_BACKEND=gl`). There is no Metal on Linux to set beside it
-([Mac](../../mac/PERFORMANCE.md#renderer) has the two side by side). Its CPU per frame is not measured.
+([Mac](../../mac/PERFORMANCE.md#renderer) has the two side by side). The Vulkan renderer, a trial, is
+[below](#the-vulkan-renderer).
 
 The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, the Tone Designer at 60 frames a second
 ([LOG.md](../LOG.md), 2026-11-29):
@@ -283,6 +284,52 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
   GPU to finish that frame before it starts the next (`linux/src/upscale.c`), and no finished picture waits for the
   screen ([below](#the-picture-and-the-music)).
+
+### The Vulkan renderer
+
+A trial, not released ([how it works](../DESIGN.md#the-vulkan-renderer)). Measured beside OpenGL on 2026-12-25: both
+games live, silent and without mods, a song played by the keyboard alone (DISCONNECTED). Milliseconds from one frame's
+beginning to the next. The last column is what the game's thread, and all threads together, compute for a frame.
+
+**The Ubuntu 26.04.1 PC** (Intel Core i7-7700, HD Graphics 630, Mesa 26.2.4, Wayland), 1920x1080 on its 120 Hz screen,
+nothing else running, the first two minutes of a second play:
+
+| | Frames a second | Median | 95% | 99% | 99.9% | Longest | Game's thread, all |
+|---|---|---|---|---|---|---|---|
+| The Mac game, Vulkan | 58.7 | 16.7 | 19.9 | 25.2 | 25.4 | 34.5 | 5.8, 9.1 |
+| OpenGL | 62.2 | 15.7 | 17.5 | 17.9 | 22.2 | 30.8 | 8.5, 11.5 |
+| Learn & Play, Vulkan | 75.5 | 12.7 | 16.6 | 20.4 | 22.0 | 27.7 | 6.3, 9.9 |
+| OpenGL | 78.2 | 12.8 | 14.3 | 15.2 | 16.9 | 31.5 | 8.4, 11.5 |
+
+- **Vulkan is slower there**: 6% fewer frames a second in the Mac game, 3% in Learn & Play, and its longer frames come
+  more often. With Vulkan one finished picture waits for the screen. With two the Mac game had 61.5 frames a second, but
+  each came on the screen 13 ms later, so one it is. The graphics chip also takes longer for the Mac game's frame: 14.8
+  ms against 13.7. One full-screen pass more is a part of that. How much was not measured. For Learn & Play's frame it
+  takes the same.
+- **The processor has less to do**: about a third less on the game's thread in the Mac game, a quarter less in Learn &
+  Play.
+- Graphics memory: 365 MB against 314 in the Mac game, 433 against 428 in Learn & Play.
+
+**The Bazzite PC** (Ryzen 5 PRO 4650GE and its Radeon, Mesa 26.2.7), 1280x720 at 60 Hz on a desktop without a screen,
+beside other work. The least disturbed of two or three runs each, two minutes of the song (Learn & Play's are first
+plays):
+
+| | Frames a second | Median | 95% | 99% | 99.9% | Longest | Game's thread, all |
+|---|---|---|---|---|---|---|---|
+| The Mac game, Vulkan | 60.0 | 16.7 | 16.8 | 17.3 | 17.5 | 19.1 | 4.0, 6.6 |
+| OpenGL | 60.0 | 16.7 | 17.0 | 17.2 | 17.6 | 19.3 | 6.4, 9.5 |
+| Learn & Play, Vulkan | 59.8 | 16.7 | 16.8 | 18.2 | 41.5 | 50.7 | 6.7, 11.3 |
+| OpenGL | 59.9 | 16.7 | 17.2 | 17.4 | 32.8 | 60.7 | 12.3, 19.7 |
+
+**A first play**, a whole song from empty shader caches:
+
+| | Made ready before play | Made in play | The song's longest frames, Vulkan | OpenGL |
+|---|---|---|---|---|
+| Ubuntu PC, the Mac game | 157 pipelines, 0.7 s | 16 | 173 (as the song ends), 34 | 172 (as it ends), 84, 40 |
+| Ubuntu PC, Learn & Play | 221, 1.0 s | 4 | 59 (as it ends), 33 | 105, 52 (as it ends), 38 |
+| Bazzite PC, Learn & Play | 221, 0.7 s | 4 | 60 (as it ends), 57 | 61, 45, two minutes of it |
+
+In a second play none is made in play.
 
 ### The picture and the music
 
@@ -389,6 +436,27 @@ low-latency presentation (six in 45 s had none).
 is there 15.0 and 15.8 ms after the song's clock was read in the Mac game, and 13.8 and 16.2 ms in Learn & Play. Some
 refreshes have no new picture then, as the two clocks drift past each other: 10 in 45 s in the Mac game, 17 and 38 in
 Learn & Play.
+
+### HDR
+
+HDR (`RS_HDR`, not released) costs graphics work: the back buffer has 64 bits a pixel, and the frame two more passes.
+The Mac game's main menu on the Bazzite PC's Radeon, 1920x1080 with no display and `RS_FPS=1000`, on 2026-12-24. Each is
+the mean of runs of 9,000 frames, the first 2,000 left out:
+
+| HDR | Frames a second |
+|---|---|
+| before HDR was there (three runs) | 104 |
+| off (three runs) | 115 |
+| Auto HDR (one run) | 75 |
+| Real glow (one run) | 60 |
+
+- Other programs used the processor and the graphics meanwhile, so the first two rows differ by that alone. A second
+  run of each level came at three times the load and isn't here.
+- With HDR off, no pass, target or shader is another than before. The shell's passes gave the same bytes as the version
+  before at each render scale, sharpening and anti-aliasing tried. So did recordings of both games' OpenGL calls, frame
+  for frame, and the title screens gave the same pictures once they had faded in.
+- Vivid colours costs nothing: the frame is the ordinary one.
+- A song wasn't measured, nor a graphics card of its own.
 
 ### A Raspberry Pi 5
 
@@ -551,7 +619,8 @@ Not applicable: there is no shader corpus and no warm-up at install.
   `arb` backend, the default off Metal (`shims/cg/src/cg_shim.cpp`). Mesa compiles them.
 - The Cg library's pair cache serves its GLSL backend. It is off here (`RS_CG_PAIR_CACHE=0`, set by
   `linux/src/main.c`).
-- Not measured: stalls at a first play. Not checked: whether Mesa's own shader cache keeps the programs between runs.
+- Stalls at a first play are under [The Vulkan renderer](#the-vulkan-renderer), for both renderers. Mesa's own shader
+  cache keeps the programs, so a second play has none of them.
 
 ### Against the Windows port
 

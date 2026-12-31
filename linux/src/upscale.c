@@ -18,7 +18,7 @@
 //
 // rsl_fit_run draws a texture into a rectangle of the window with the same filters (Learn & Play's back buffer,
 // letterboxed in its window): Catmull-Rom up (bilinear with RS_METAL_UPSCALE=0), down in linear light, and pixel for
-// pixel at its own size.
+// pixel at its own size. An HDR frame of either program (hdr.c) goes through it at any render scale.
 //
 // RS_METAL_DRAWABLES=2, with vertical sync: after each swap the shell waits for the GPU to finish that frame before it
 // starts the next, so no frame is queued behind the one on its way to the screen and the next one is made from
@@ -37,7 +37,15 @@
 #include "rsl.h"
 #include "rsp_scale.h"
 
-double rsl_render_scale(void) { return rsp_metal_scale(); }
+static double g_fit = 1.0;  // RS_RESOLUTION's part of it, in full screen (shell.c)
+double rsl_render_scale(void) { return rsp_metal_scale() * g_fit; }
+
+void rsl_render_fit(double fit, int opengl) {
+  g_fit = fit;
+  // (the OpenGL library tells the picture's own textures by the size the game draws at)
+  void (*tell)(double) = opengl ? (void (*)(double))rsl_gl_lib_fn("rs_system_gl_fit") : NULL;
+  if (tell) tell(fit);
+}
 
 static int upscale_bilinear(void) {
   const char *e = getenv("RS_METAL_UPSCALE");
@@ -127,8 +135,9 @@ void rsl_upscale_run(int width, int height) {
       p_glUniform1i(p_glGetUniformLocation(program, "u_frame"), RSL_UNIT_FRAME);
       u_size = p_glGetUniformLocation(program, "u_size");
     }
-    fprintf(stderr, "[rs-rearmed] render scale %.0f%% (RS_METAL_SCALE): %dx%d to %dx%d, %s\n", scale * 100, ew, eh,
-            width, height, !ready ? "not to be had" : bilinear ? "bilinear (RS_METAL_UPSCALE=0)" : "bicubic");
+    fprintf(stderr, "[rs-rearmed] render scale %.0f%% (%s): %dx%d to %dx%d, %s\n", scale * 100,
+            g_fit < 1.0 ? "RS_RESOLUTION" : "RS_METAL_SCALE", ew, eh, width, height,
+            !ready ? "not to be had" : bilinear ? "bilinear (RS_METAL_UPSCALE=0)" : "bicubic");
   }
   if (ready) {
     rsl_gl_copy_frame(ew, eh, GL_LINEAR);  // (the nine taps are bilinear ones)
@@ -153,7 +162,7 @@ int rsl_low_latency(void) {
 
 // A function of libRSSystemGL's (linux/gl/picture_gl.c), the library the renderer's library loaded, beside this
 // program; NULL without it.
-static void *gl_lib_fn(const char *name) {
+void *rsl_gl_lib_fn(const char *name) {
   static void *lib;
   static int tried;
   if (!tried++) {
@@ -175,7 +184,7 @@ int rsl_gl_set_switch(const char *name, const char *value) {
   static int (*set)(const char *, const char *);
   static int tried;
   if (!tried++) {
-    set = (int (*)(const char *, const char *))gl_lib_fn("rs_system_gl_set_switch");
+    set = (int (*)(const char *, const char *))rsl_gl_lib_fn("rs_system_gl_set_switch");
     if (!set) fprintf(stderr, "[rs-rearmed] the OpenGL library takes no switch as the game runs\n");
   }
   return set ? set(name, value) : 0;
@@ -189,8 +198,8 @@ static GLuint g_screen_tex;  // the game's frame at the render size, 0 none
 static int supersample_ready(void) {
   static int ready = -1;
   if (ready < 0) {
-    g_screen_fn = (GLuint(*)(int, int))gl_lib_fn("rs_system_gl_screen");
-    g_hold_fn = (void (*)(int))gl_lib_fn("rs_system_gl_screen_hold");
+    g_screen_fn = (GLuint(*)(int, int))rsl_gl_lib_fn("rs_system_gl_screen");
+    g_hold_fn = (void (*)(int))rsl_gl_lib_fn("rs_system_gl_screen_hold");
     ready = g_screen_fn && g_hold_fn && rsl_gl_calls("supersampling");
     if (!ready) fprintf(stderr, "[rs-rearmed] supersampling: not to be had with this OpenGL library\n");
   }
@@ -247,7 +256,8 @@ void rsl_fit_run(unsigned tex, int bw, int bh, const int r[4], int ww, int wh) {
   rsl_gl_saved s;
   rsl_gl_save(&s);
   if (!made++) {
-    program[UP] = rsl_gl_program("picture", upscale_bilinear() ? k_bilinear : k_bicubic);
+    program[UP] = upscale_bilinear() ? rsl_gl_program("picture", k_bilinear)
+                                     : rsl_gl_program_kept("picture", k_bicubic, "clamp(c, 0.0, 1.0)", "max(c, 0.0)");
     program[DOWN] = rsl_gl_program("picture", k_downscale);
     program[SAME] = rsl_gl_program("picture", k_bilinear);
     for (int k = 0; k < 3; k++)
@@ -356,11 +366,13 @@ void rsl_after_swap(int vsync) {
 // starts, as their rows say.
 int rsl_live_switch(const char *name, const char *value) {
   const char *v = value ? value : "";
+  int taken;
   if (!name) return 0;
   if (!strcmp(name, "RS_METAL_DRAWABLES")) {
     rsl_set_low_latency(atoi(v) == 2);
     return 1;
   }
+  if (rsl_vk_switch(name, v, &taken)) return taken;  // (the Vulkan renderer sharpens, smooths and filters by itself)
   if (!strcmp(name, "RS_METAL_SHARPEN")) {
     rsl_set_sharpen(v);
     return 1;

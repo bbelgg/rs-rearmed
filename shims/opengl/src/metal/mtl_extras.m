@@ -2,7 +2,11 @@
 // EXT / APPLE aliases, the CGL calls the tests and the shell make, and the ARB
 // assembly-program calls (the Cg shim uses its GLSL backend on Metal, so these
 // only fail cleanly).
+#ifdef RSM_INTERNAL_H  // the Vulkan core (src/vk/) compiles this file too, as C, with its own types
+#include RSM_INTERNAL_H
+#else
 #include "mtl_internal.h"
+#endif
 
 // --- Aliases -------------------------------------------------------------------------
 void rsmtl_glGenVertexArraysAPPLE(GLsizei n, GLuint *arrays) { rsmtl_glGenVertexArrays(n, arrays); }

@@ -15,9 +15,9 @@
 //   int (*ver)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "rs_render_api_version");
 //   if (ver && ver() >= 1) { ...dlsym the functions below... }
 //
-// The API is on the Metal renderer, and on the Linux edition's OpenGL (linux/gl/render_gl.c), which runs the Mac game
-// and takes the Mac's hashes. On a Mac's OpenGL (a Mac without Metal, or the fallback) rs_render_api_version returns
-// 0, and rs_render_match NULL.
+// The API is on the Metal renderer, and on the Linux edition's OpenGL (linux/gl/render_gl.c) and Vulkan
+// (shims/opengl/src/vk/vk_render.c), which take the hashes of the Mac's apps. On a Mac's OpenGL (a Mac without Metal,
+// or the fallback) rs_render_api_version returns 0, and rs_render_match NULL.
 //
 // Version 1: the textures, down to rs_render_hash. Version 2 (1.25.0): drawing on the highway too (rs_scene_).
 #ifndef RS_RENDER_H

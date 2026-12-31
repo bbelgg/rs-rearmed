@@ -18,6 +18,10 @@
 // context, and gives both up when another thread asks.
 // The state belongs to the context (rs_gfx_cgl: the window's EGL context, whichever wrapper of it a device has).
 //
+// With the Vulkan renderer there is nothing to hand over: its context can be current on several threads, one of which at a
+// time calls it. So the device has its lock there, as on the Mac, and each thread makes the context current for its own
+// calls (d3d9_ctx_take).
+//
 // env: LP_GL_LOG=1  each hand-over, and how many there were each second
 #include <pthread.h>
 #include <stdatomic.h>
@@ -64,6 +68,13 @@ static double now_s(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
   return (double)t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static int no_hand(void) {  // (asked once: whoever calls has a device or its context, and so the renderer is settled)
+  static _Atomic int none = -1;
+  int n = atomic_load_explicit(&none, memory_order_relaxed);
+  if (n < 0) atomic_store(&none, n = rs_gfx_backend() == RS_GFX_VULKAN);
+  return n;
 }
 
 static hand *hand_of(void *cgl) {
@@ -135,6 +146,7 @@ static hand *device_hand(d3d9_device *d) {
 }
 
 void d3d9_ctx_owner(d3d9_device *d) {
+  if (no_hand()) return;
   hand *h = device_hand(d);
   uintptr_t me = thread_id();
   if (atomic_load(&h->owner) != me) {
@@ -192,6 +204,11 @@ static void take(hand *h) {
 // The device for this thread's call (d3d9_dev_lock). The usual one is the presenting thread's, which holds the context
 // still: t_held says so, as no other thread takes it away.
 void d3d9_ctx_take(d3d9_device *d) {
+  if (no_hand()) {
+    pthread_mutex_lock(&d->mu);
+    if (rs_gfx_current() != d->ctx) rs_gfx_make_current(d->ctx);
+    return;
+  }
   if (t_depth++ > 0) return;
   hand *h = device_hand(d);
   if (t_held != h) {
@@ -209,7 +226,7 @@ void d3d9_ctx_take(d3d9_device *d) {
 // it takes the context through the hand-over, outside any device's call, and holds it as the presenter does between
 // its calls, for the caller to make it current. The device's next call keeps it; w32_ctx_park lets it go.
 void d3d9_ctx_hold(void *cgl) {
-  if (t_depth > 0 || !cgl) return;
+  if (t_depth > 0 || !cgl || no_hand()) return;
   hand *h = hand_of(cgl);
   if (atomic_load(&h->holder) != thread_id()) take(h);
   held(h);
@@ -217,7 +234,10 @@ void d3d9_ctx_hold(void *cgl) {
 
 // The end of the call (d3d9_dev_unlock)
 void d3d9_ctx_leave(d3d9_device *d) {
-  (void)d;
+  if (no_hand()) {
+    pthread_mutex_unlock(&d->mu);
+    return;
+  }
   if (--t_depth > 0) return;
   hand *h = t_held;
   if (!h) return;

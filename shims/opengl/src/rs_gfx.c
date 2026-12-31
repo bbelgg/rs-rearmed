@@ -1,5 +1,6 @@
-// rs_gfx.h for both backends. Metal: every call goes to the Metal core's
-// rsmtl_gfx_* (src/metal/; weak no-op defaults below). GL: CGL contexts.
+// rs_gfx.h for every backend. Metal: every call goes to the Metal core's
+// rsmtl_gfx_* (src/metal/; weak no-op defaults below). Vulkan (Linux): to the
+// functions libRSVulkan.so handed over (src/vk/). GL: CGL contexts.
 //
 // A GL offscreen context is a CGL context with a legacy (2.1) pixel format and
 // no drawable. Without a drawable it has no usable default framebuffer, so it
@@ -21,6 +22,7 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -64,6 +66,31 @@ RSMTL_WEAK int rsmtl_gfx_prepare_progress(rs_gfx_context *ctx, int *done, int *t
     return 0;
 }
 
+static const rs_core_gfx metal_core = {
+    rsmtl_gfx_create_offscreen, rsmtl_gfx_create_layer, rsmtl_gfx_destroy, rsmtl_gfx_make_current, rsmtl_gfx_current,
+    rsmtl_gfx_resize, rsmtl_gfx_set_output_size, rsmtl_gfx_set_switch, rsmtl_gfx_present, rsmtl_gfx_lock,
+    rsmtl_gfx_unlock, rsmtl_gfx_cgl, rsmtl_gfx_prepare, rsmtl_gfx_prepare_progress, rsmtl_gfx_flush_cache,
+    rsmtl_render_match, rsmtl_render_replace, rsmtl_render_hide, NULL,
+#ifdef __linux__
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL,  // (the window calls are the Vulkan core's: a layer is Metal's window)
+    NULL,
+#endif
+};
+
+// The renderer in use when it isn't OpenGL; NULL on OpenGL.
+static const rs_core_gfx *core(void) {
+    rs_gfx_backend_t b = rs_gfx_backend();
+#ifdef __linux__
+    if (b == RS_GFX_VULKAN)
+        return rs_vk_gfx();
+#endif
+    return b == RS_GFX_METAL ? &metal_core : NULL;
+}
+
+#ifdef __linux__
+int rs_gl_ctx_any(void);  // rsgl.c: a context has been made, so the backend stays
+#endif
+
 static const char kSystemGL[] = "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL";
 
 // --- The render API for mods (rs_render.h) ---------------------------------------------
@@ -88,9 +115,9 @@ static void gl_render_load(void) {
         gl_render = a;
 }
 
-// The system library's, on GL; NULL on Metal or without one.
+// The system library's, on GL; NULL on another renderer or without one.
 static const gl_render_api *gl_render_get(void) {
-    if (rs_gfx_backend() == RS_GFX_METAL)
+    if (core())
         return NULL;
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     pthread_once(&once, gl_render_load);
@@ -98,21 +125,114 @@ static const gl_render_api *gl_render_get(void) {
 }
 
 RS_EXPORT int rs_render_api_version(void) {
-    return rs_gfx_backend() == RS_GFX_METAL || gl_render_get() ? RS_RENDER_API_VERSION : 0;
+    const rs_core_gfx *m = core();
+    return (m ? m->render_match != NULL : gl_render_get() != NULL) ? RS_RENDER_API_VERSION : 0;
 }
+#ifndef __linux__
 RS_EXPORT rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
+    const rs_core_gfx *m = core();
     const gl_render_api *gl = gl_render_get();
     rs_tex_who(w, h, hash, __builtin_return_address(0));
-    return rs_gfx_backend() == RS_GFX_METAL ? rsmtl_render_match(w, h, hash) : gl ? gl->match(w, h, hash) : NULL;
+    return m ? (m->render_match ? m->render_match(w, h, hash) : NULL) : gl ? gl->match(w, h, hash) : NULL;
 }
 RS_EXPORT int rs_render_replace(rs_tex_rule *rule, int w, int h, const void *rgba) {
+    const rs_core_gfx *m = core();
     const gl_render_api *gl = gl_render_get();
-    return gl ? gl->replace(rule, w, h, rgba) : rsmtl_render_replace(rule, w, h, rgba);
+    return m && m->render_replace ? m->render_replace(rule, w, h, rgba) : gl ? gl->replace(rule, w, h, rgba) : -1;
 }
 RS_EXPORT int rs_render_hide(rs_tex_rule *rule, int on) {
+    const rs_core_gfx *m = core();
     const gl_render_api *gl = gl_render_get();
-    return gl ? gl->hide(rule, on) : rsmtl_render_hide(rule, on);
+    return m && m->render_hide ? m->render_hide(rule, on) : gl ? gl->hide(rule, on) : -1;
 }
+#else
+// A mod takes its rules in its constructor, and the renderer can still change after that (rs_gfx_select: Learn & Play's
+// setting, read later; a window Vulkan can't have). So the handle a mod has is ours. It knows the rule in the renderer
+// that draws, and what the mod gave it last, which goes along to another renderer. Once a context of rs_gfx.h's is made
+// the renderer stays, and no copy of the pixels is kept (the Mac game's OpenGL window is SDL's: there the last one is).
+enum { MAX_RULES = 64 };  // as each renderer has
+struct rs_tex_rule {
+    int w, h;
+    uint64_t hash;
+    gl_render_api api;  // the renderer the rule is in,
+    rs_tex_rule *in;    // and its own there
+    int given, new_w, new_h, hide;
+    void *rgba;
+};
+static rs_tex_rule g_rules[MAX_RULES];
+static int g_nrules;
+static pthread_mutex_t g_rules_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static gl_render_api render_api(void) {
+    const rs_core_gfx *m = core();
+    const gl_render_api *gl = gl_render_get();
+    return m ? (gl_render_api){m->render_match, m->render_replace, m->render_hide} : gl ? *gl : (gl_render_api){0};
+}
+
+RS_EXPORT rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
+    rs_tex_rule *r = NULL;
+    pthread_mutex_lock(&g_rules_mu);
+    for (int i = 0; i < g_nrules && !r; i++)
+        if (g_rules[i].w == w && g_rules[i].h == h && g_rules[i].hash == hash)
+            r = &g_rules[i];
+    if (!r && g_nrules < MAX_RULES) {
+        gl_render_api api = render_api();
+        rs_tex_rule *in = api.match ? api.match(w, h, hash) : NULL;
+        if (in) {
+            r = &g_rules[g_nrules++];
+            *r = (rs_tex_rule){.w = w, .h = h, .hash = hash, .api = api, .in = in};
+        }
+    }
+    pthread_mutex_unlock(&g_rules_mu);
+    return r;
+}
+
+RS_EXPORT int rs_render_replace(rs_tex_rule *r, int w, int h, const void *rgba) {
+    if (!r)
+        return -1;
+    pthread_mutex_lock(&g_rules_mu);
+    int bad = r->in ? r->api.replace(r->in, w, h, rgba) : -1;
+    if (!bad) {
+        free(r->rgba);
+        r->rgba = NULL;
+        r->given = 0;
+        size_t n = (size_t)w * (size_t)h * 4;
+        if (rgba && !rs_gl_ctx_any() && (r->rgba = malloc(n))) {
+            memcpy(r->rgba, rgba, n);
+            r->given = 1, r->new_w = w, r->new_h = h;
+        }
+    }
+    pthread_mutex_unlock(&g_rules_mu);
+    return bad;
+}
+
+RS_EXPORT int rs_render_hide(rs_tex_rule *r, int on) {
+    if (!r)
+        return -1;
+    pthread_mutex_lock(&g_rules_mu);
+    int bad = r->in ? r->api.hide(r->in, on) : -1;
+    if (!bad)
+        r->hide = on != 0;
+    pthread_mutex_unlock(&g_rules_mu);
+    return bad;
+}
+
+// The backend has changed (rs_gfx_select): the mods' rules go to the one that draws now.
+void rs_render_moved(void) {
+    pthread_mutex_lock(&g_rules_mu);
+    gl_render_api api = render_api();
+    for (int i = 0; i < g_nrules; i++) {
+        rs_tex_rule *r = &g_rules[i];
+        r->api = api;
+        r->in = api.match ? api.match(r->w, r->h, r->hash) : NULL;
+        if (!r->in)
+            continue;
+        api.replace(r->in, r->new_w, r->new_h, r->given ? r->rgba : NULL);
+        api.hide(r->in, r->hide);
+    }
+    pthread_mutex_unlock(&g_rules_mu);
+}
+#endif
 RS_EXPORT uint64_t rs_render_hash(const void *data, size_t bytes) { return rs_hash(data, bytes); }
 
 // --- GL ----------------------------------------------------------------------------
@@ -162,6 +282,8 @@ static struct {
     void (*ActiveTexture)(GLenum);
     void (*back_buffer)(unsigned fbo, int w, int h);  // libRSSystemGL's own (NULL without it)
     int (*switch_default)(const char *name);           // the same
+    int (*back_format)(void);                           // and its two for HDR: what the default framebuffer holds
+    void (*back_texture)(unsigned tex, int w, int h);
 #endif
 } sys;
 static int sys_ok;
@@ -202,6 +324,8 @@ static void sys_load(void) {
     S(ActiveTexture, "glActiveTexture");
     *(void **)&sys.back_buffer = dlsym(h, "rs_system_gl_back_buffer");
     *(void **)&sys.switch_default = dlsym(h, "rs_system_gl_default");
+    *(void **)&sys.back_format = dlsym(h, "rs_system_gl_back_format");
+    *(void **)&sys.back_texture = dlsym(h, "rs_system_gl_back_texture");
 #endif
 #undef S
     sys_ok = ok;
@@ -240,7 +364,8 @@ static int gl_storage_tex(rs_gfx_context *c) {
     sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    sys.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, c->w, c->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    sys.TexImage2D(GL_TEXTURE_2D, 0, sys.back_format ? sys.back_format() : GL_RGBA8, c->w, c->h, 0, GL_RGBA,
+                   GL_UNSIGNED_BYTE, NULL);
     sys.BindTexture(GL_TEXTURE_2D, (GLuint)tex);
     sys.ActiveTexture((GLenum)unit);
     sys.BindRenderbuffer(GL_RENDERBUFFER, c->depth_stencil);
@@ -363,8 +488,6 @@ static rs_gfx_context *gl_create_offscreen(int w, int h) {
 }
 
 // --- API ---------------------------------------------------------------------------
-#define METAL (rs_gfx_backend() == RS_GFX_METAL)
-
 // rsgl.c: rs_gl_current_program's per-context state (a new context shares nothing).
 void rs_gl_ctx_created(void *ctx, int new_group);
 void rs_gl_ctx_destroyed(void *ctx);
@@ -376,18 +499,21 @@ static rs_gfx_context *created(rs_gfx_context *c) {
 }
 
 RS_EXPORT rs_gfx_context *rs_gfx_create_offscreen(int w, int h) {
-    return created(METAL ? rsmtl_gfx_create_offscreen(w, h) : gl_create_offscreen(w, h));
+    const rs_core_gfx *m = core();
+    return created(m ? m->create_offscreen(w, h) : gl_create_offscreen(w, h));
 }
 
 RS_EXPORT rs_gfx_context *rs_gfx_create_layer(void *layer, int w, int h) {
-    return created(METAL ? rsmtl_gfx_create_layer(layer, w, h) : NULL);
+    const rs_core_gfx *m = core();
+    return created(m ? m->create_layer(layer, w, h) : NULL);
 }
 
 RS_EXPORT void rs_gfx_destroy(rs_gfx_context *c) {
+    const rs_core_gfx *m = core();
     if (c)
         rs_gl_ctx_destroyed(rs_gfx_cgl(c));
-    if (METAL) {
-        rsmtl_gfx_destroy(c);
+    if (m) {
+        m->destroy(c);
         return;
     }
     if (!c)
@@ -409,8 +535,9 @@ RS_EXPORT void rs_gfx_destroy(rs_gfx_context *c) {
 }
 
 RS_EXPORT void rs_gfx_make_current(rs_gfx_context *c) {
-    if (METAL) {
-        rsmtl_gfx_make_current(c);
+    const rs_core_gfx *m = core();
+    if (m) {
+        m->make_current(c);
         return;
     }
     if (!sys_get())
@@ -427,12 +554,14 @@ RS_EXPORT void rs_gfx_make_current(rs_gfx_context *c) {
 }
 
 RS_EXPORT rs_gfx_context *rs_gfx_current(void) {
-    return METAL ? rsmtl_gfx_current() : rs_gfx_cur;
+    const rs_core_gfx *m = core();
+    return m ? m->current() : rs_gfx_cur;
 }
 
 RS_EXPORT void rs_gfx_resize(rs_gfx_context *c, int w, int h) {
-    if (METAL) {
-        rsmtl_gfx_resize(c, w, h);
+    const rs_core_gfx *m = core();
+    if (m) {
+        m->resize(c, w, h);
         return;
     }
     if (!c || w <= 0 || h <= 0 || (w == c->w && h == c->h))
@@ -443,17 +572,19 @@ RS_EXPORT void rs_gfx_resize(rs_gfx_context *c, int w, int h) {
 }
 
 RS_EXPORT void rs_gfx_set_output_size(rs_gfx_context *c, int w, int h) {
-    if (METAL)
-        rsmtl_gfx_set_output_size(c, w, h);
+    const rs_core_gfx *m = core();
+    if (m)
+        m->set_output_size(c, w, h);
 }
 
 RS_EXPORT int rs_gfx_set_switch(const char *name, const char *value) {
-    return METAL && name ? rsmtl_gfx_set_switch(name, value ? value : "") : 0;
+    const rs_core_gfx *m = core();
+    return m && name ? m->set_switch(name, value ? value : "") : 0;
 }
 
 #ifdef __linux__
 RS_EXPORT int rs_gfx_switch_default(const char *name) {
-    return !METAL && sys_get() && sys.switch_default ? sys.switch_default(name) : 0;
+    return !core() && sys_get() && sys.switch_default ? sys.switch_default(name) : 0;
 }
 
 static int gl_show(rs_gfx_context *c) {
@@ -462,7 +593,11 @@ static int gl_show(rs_gfx_context *c) {
 }
 
 RS_EXPORT rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void *, unsigned, int, int), void *user) {
-    if (METAL || !show || w <= 0 || h <= 0 || !sys_get())
+    if (rs_gfx_backend() == RS_GFX_VULKAN) {  // (a program that knows OpenGL's window alone)
+        fprintf(stderr, "[rs-gl] renderer: OpenGL (Vulkan was chosen, but the window is OpenGL's)\n");
+        rs_gfx_select(RS_GFX_GL);
+    }
+    if (core() || !show || w <= 0 || h <= 0 || !sys_get())
         return NULL;
     CGLContextObj cur = sys.GetCurrentContext();
     if (!cur)
@@ -483,11 +618,78 @@ RS_EXPORT rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void 
     rs_gfx_make_current(c);
     return created(c);
 }
+
+RS_EXPORT void rs_gfx_back_texture(rs_gfx_context *c, unsigned tex, int w, int h) {
+    const rs_core_gfx *m = core();
+    if (m && m->back_texture && c)
+        m->back_texture(c, tex, w, h);
+    else if (!m && c && sys.back_texture)
+        sys.back_texture(tex, w, h);
+}
+#endif
+
+#ifdef __linux__
+RS_EXPORT int rs_gfx_buffer_memory(unsigned buffer, const void *mem, size_t size) {
+    const rs_core_gfx *m = core();
+    return m && m->buffer_memory ? m->buffer_memory(buffer, mem, size) : 0;
+}
+
+RS_EXPORT rs_gfx_context *rs_gfx_create_window(const rs_gfx_window *win, int w, int h) {
+    const rs_core_gfx *m = core();
+    if (!m || !m->create_window || !win || w <= 0 || h <= 0)
+        return NULL;
+    char why[512] = "";
+    rs_gfx_context *c = m->create_window(win, w, h, why, sizeof why);
+    if (!c) {
+        fprintf(stderr, "[rs-gl] renderer: OpenGL (Vulkan was chosen, but %s)\n",
+                *why ? why : "it can't draw into this window");
+        rs_gfx_select(RS_GFX_GL);
+        return NULL;
+    }
+    m->make_current(c);
+    return created(c);
+}
+
+RS_EXPORT void rs_gfx_window_state(rs_gfx_context *c, int vsync, int hidden) {
+    const rs_core_gfx *m = core();
+    if (m && m->window_state && c)
+        m->window_state(c, vsync, hidden);
+}
+
+RS_EXPORT void rs_gfx_scene_end(rs_gfx_context *c, int w, int h) {
+    const rs_core_gfx *m = core();
+    if (m && m->scene_end && c && w > 0 && h > 0)
+        m->scene_end(c, w, h);
+}
+
+RS_EXPORT int rs_gfx_grade(rs_gfx_context *c, const float *cube, int size) {
+    const rs_core_gfx *m = core();
+    return m && m->grade && c ? m->grade(c, cube, size) : -1;
+}
+
+RS_EXPORT unsigned char *rs_gfx_read_shown(rs_gfx_context *c, int *w, int *h) {
+    const rs_core_gfx *m = core();
+    return m && m->read_shown && c ? m->read_shown(c, w, h) : NULL;
+}
+
+RS_EXPORT int rs_gfx_present_texture(rs_gfx_context *c, unsigned tex, int top_down) {
+    const rs_core_gfx *m = core();
+    return m && m->present_texture && c && m->present_texture(c, tex, top_down);
+}
+
+RS_EXPORT void rs_gfx_wait(rs_gfx_context *c, int behind, uint64_t limit_ns, rs_gfx_screen *out) {
+    const rs_core_gfx *m = core();
+    if (out)
+        *out = (rs_gfx_screen){0};
+    if (m && m->wait && c)
+        m->wait(c, behind, limit_ns, out);
+}
 #endif
 
 RS_EXPORT void rs_gfx_present(rs_gfx_context *c) {
-    if (METAL) {
-        rsmtl_gfx_present(c);
+    const rs_core_gfx *m = core();
+    if (m) {
+        m->present(c);
         return;
     }
 #ifdef __linux__
@@ -501,26 +703,30 @@ RS_EXPORT void rs_gfx_present(rs_gfx_context *c) {
 }
 
 RS_EXPORT void rs_gfx_lock(rs_gfx_context *c) {
-    if (METAL)
-        rsmtl_gfx_lock(c);
+    const rs_core_gfx *m = core();
+    if (m)
+        m->lock(c);
     else if (c)
         sys.LockContext(c->cgl);
 }
 
 RS_EXPORT void rs_gfx_unlock(rs_gfx_context *c) {
-    if (METAL)
-        rsmtl_gfx_unlock(c);
+    const rs_core_gfx *m = core();
+    if (m)
+        m->unlock(c);
     else if (c)
         sys.UnlockContext(c->cgl);
 }
 
 RS_EXPORT int rs_gfx_prepare(rs_gfx_context *c, double max_seconds) {
-    return METAL ? rsmtl_gfx_prepare(c, max_seconds) : 0;
+    const rs_core_gfx *m = core();
+    return m ? m->prepare(c, max_seconds) : 0;
 }
 
 RS_EXPORT int rs_gfx_prepare_progress(rs_gfx_context *c, int *done, int *total) {
-    if (METAL)
-        return rsmtl_gfx_prepare_progress(c, done, total);
+    const rs_core_gfx *m = core();
+    if (m)
+        return m->prepare_progress(c, done, total);
     if (done) *done = 0;
     if (total) *total = 0;
     return 0;
@@ -559,7 +765,7 @@ static void *warm_thread(void *arg) {
 }
 
 RS_EXPORT int rs_gfx_warm_only(double max_seconds, double interval, FILE *out) {
-    if (!METAL) {
+    if (rs_gfx_backend() != RS_GFX_METAL) {
         fprintf(stderr, "[rs-gl] warm-shaders: no Metal backend (RS_GL_BACKEND=metal is needed)\n");
         return 2;
     }
@@ -612,10 +818,14 @@ RS_EXPORT int rs_gfx_warm_only(double max_seconds, double interval, FILE *out) {
     return rc == 0 ? 0 : rc == 1 ? 1 : 2;
 }
 
-RS_EXPORT int rs_gfx_flush_cache(double max_seconds) { return METAL ? rsmtl_gfx_flush_cache(max_seconds) : 0; }
+RS_EXPORT int rs_gfx_flush_cache(double max_seconds) {
+    const rs_core_gfx *m = core();
+    return m ? m->flush_cache(max_seconds) : 0;
+}
 
 RS_EXPORT CGLContextObj rs_gfx_cgl(rs_gfx_context *c) {
-    if (METAL)
-        return rsmtl_gfx_cgl(c);
+    const rs_core_gfx *m = core();
+    if (m)
+        return m->cgl(c);
     return c ? c->cgl : NULL;
 }

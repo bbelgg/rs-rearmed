@@ -12,6 +12,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **The game** | Played: menus, official and custom songs from a library of about 2,000, the tuner, calibration, note detection, lessons with their videos, full screen. |
 | **Sound** | PipeWire, JACK or PulseAudio, or the sound cards through ALSA, with an exclusive mode. About 21 ms from the string to the game's sound ([Performance](PERFORMANCE.md)). |
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver. Render scale, sharpening, MSAA, anisotropic filtering, low-latency presentation, and MangoHud as the performance overlay. |
+| **HDR** | Auto HDR, Real glow and Vivid colours on a Wayland desktop, off by default (not released). Seen on one HDR projector so far ([INSTALL.md](INSTALL.md#hdr)). |
 | **Fixes and mods** | All the built-in fixes run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but ToneHost and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
 | **Learn & Play** | Plays (new in 1.24.0): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
@@ -44,7 +45,7 @@ Songs have been played on each. Details: [Status](details/PLAN.md#status).
 | A cable pulled out and put back while the game runs wasn't heard again. | Fixed for PulseAudio and exclusive mode. Still to try through PipeWire. Some rarer cases are predicted from the code. |
 | A sound server restarted while the game runs. | Predicted from the code: no sound until the game is restarted. |
 | One player sees their DLC's songs but not the game's own (issue 18). | Not seen here. Waiting for their answer. |
-| No renderer choice, no COLOR option, no ToneHost. | These need macOS or the Metal renderer. |
+| No renderer choice in the game's menu, no ToneHost. | These need macOS or the Metal renderer. The menu has HDR in COLOR's place (not released): COLOR's Vivid is one of its levels. |
 | arm64 (new in 1.24.0): on a Raspberry Pi 5, about 20 frames a second at 1920x1080. | The Pi's GPU is the limit. 1280x720 is about twice as fast. |
 
 Not tried yet: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on GNOME, two
@@ -56,13 +57,13 @@ ENUMERATE, and the AppImage on a desktop without FUSE. Every issue in full: [Ope
 With no promise of when:
 
 - Play the 1.23.0 AppImage as downloaded from the release page.
+- HDR (not released): look at it on more HDR screens, and on GNOME, Hyprland and sway.
 - A third and a fourth player (new in 1.24.0): a beta, on by default, from the Mac's code, and played on Linux. What it
   costs a Steam Deck's graphics is still to be measured.
 - Try the installer's third-party mods page (not released) on a real PC, and play with the mods it installed.
 - Song Stems on Linux. Its helper is on branches of rearmed-mods' fork, with work left.
 - Try Steam as a Flatpak, and Debian's own package.
 - Measure JACK's delay, and handle its input as PipeWire's is.
-- Let RS Re-ARMed's copy of the game live on another drive than the home folder.
 - Turn Steady latency for USB audio on by default, once more interfaces have been tried.
 - arm64: the Mac game on a Raspberry Pi 5 with a screen and a guitar, its setup with Steam's own download, and the sound of its lessons' videos.
 - Smaller fixes inside the program, among them 32-frame buffers and the points left from the code review.
@@ -76,7 +77,8 @@ Every item in full: [Next work](details/PLAN.md#next-work).
   code.
 - **On x86-64 the game's code runs as it is**, not translated, so fixes and mods stay one source with the Mac's.
 - **A Darwin layer of our own**, not an existing macOS layer for Linux. The game needs a few hundred functions.
-- **OpenGL on Mesa, and no Vulkan backend.** A Vulkan backend would mean writing the renderer again.
+- **OpenGL on Mesa.** A Vulkan renderer is there beside it, as a trial ([how it works](DESIGN.md#the-vulkan-renderer),
+  not released). OpenGL stays the default and the way back.
 - **An AppImage built on Ubuntu 22.04**, with a `Makefile` of its own, not the Mac's CMake. It runs on any
   distribution with glibc 2.35 or newer.
 - **Offline.** The game can't go online, and mods load only while their network access is blocked too.

@@ -89,12 +89,12 @@ struct Config {
     Config() {
         const char *b = getenv("RS_CG_BACKEND");
         if (b && !strcmp(b, "glsl")) glsl = true;
-        // libRSOpenGL's Metal core implements no ARB programs. Its backend (Metal unless
-        // RS_GL_BACKEND=gl) is asked from libRSOpenGL itself; without it (the system framework)
-        // only an explicit RS_GL_BACKEND=metal counts.
+        // libRSOpenGL's Metal and Vulkan cores implement no ARB programs. Its backend (0 is OpenGL; Metal unless
+        // RS_GL_BACKEND=gl, on Linux OpenGL unless it says vulkan) is asked from libRSOpenGL itself; without it (the
+        // system framework) only an explicit RS_GL_BACKEND=metal counts.
         typedef int (*BackendFn)(void);
         if (BackendFn be = (BackendFn)dlsym(RTLD_DEFAULT, "rs_gfx_backend")) {
-            if (be() == 1) glsl = true;
+            if (be() != 0) glsl = true;
         } else {
             const char *gl = getenv("RS_GL_BACKEND");
             if (gl && !strcmp(gl, "metal")) glsl = true;

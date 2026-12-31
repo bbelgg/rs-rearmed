@@ -25,6 +25,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rs_install  # noqa: E402
+import rs_places  # noqa: E402
 AS_ROOT = rs_install.as_root  # (the tests' base stands it in)
 STEAM_PROGRAM = rs_install.steam_program  # (and this, so that no test finds this machine's Steam)
 import rs_settings  # noqa: E402
@@ -614,7 +615,7 @@ class Tools(Base):
         self.assertEqual(opened, [(None, self.steam)])  # the Steam whose folder the gate watches
         c = gamefiles.Copier("mac", "/src", "/dest")
         self.assertIs(c.clone, rs_install.reflink)
-        self.assertIsNone(c.placement)
+        self.assertIs(c.placement, rs_places.place)
         self.assertFalse(gamefiles.mac_game_pending(self.steam))
         self.assertEqual(gamefiles.mac_depot().game, rs_install.GAME_NAME)
 
@@ -679,6 +680,43 @@ class Setup(Base):
         self.assertIn("the game's copy: complete", out.getvalue())
         self.assertIn("Steam: %s (the system's Steam; RS_STEAM_DIR names it)" % self.steam, out.getvalue())
         self.assertIn("song archives in game/dlc: 1", out.getvalue())
+
+    def test_the_first_setup_on_a_raspberry_pi_starts_low(self):
+        """VisualQuality and the upscaling, once: nothing of the player's is written over, nor on any other PC."""
+        self.tools()
+        import rs_settings
+        src = self.game(os.path.join(self.tmp, "game"))
+        shipped = "[Audio]\nLatencyBuffer=4\n[Renderer.MacOS]\nFullscreen=2\nVisualQuality=1\nMsaaSamples=4\n"
+        write(os.path.join(src, "Rocksmith.ini"), shipped)
+        ini, options = os.path.join(self.home, "game", "Rocksmith.ini"), os.path.join(self.home, "options.env")
+
+        def again(pi, before=None):
+            """A setup in a home with nothing but BEFORE, a file and its text; then the ini and the options."""
+            shutil.rmtree(self.home, True)
+            if before:
+                write(os.path.join(self.home, before[0]), before[1])
+            with mock.patch.object(rs_settings, "raspberry_pi_graphics", return_value=pi):
+                self.assertEqual(self.setup("--game", src, "--no-download"), 0)
+            return (read(ini) if os.path.exists(ini) else None), rs_settings.read_options(self.home)
+        self.assertEqual(again(False), (None, {}))
+        head = "[Renderer.MacOS]\n"
+        low = shipped.replace("VisualQuality=1\n", "").replace(head, head + "VisualQuality=0\n")
+        self.assertEqual(again(True), (low, {"RS_METAL_UPSCALE": "0"}))
+        self.assertIn("starts with low picture settings", sys.stdout.getvalue())
+        rs_install.prepare(self.home, self.steam, {})  # (a start keeps it)
+        self.assertIn("\nVisualQuality=0\n", read(ini))
+        # Install Again, with both set back by the player
+        write(ini, shipped)
+        os.remove(options)
+        with mock.patch.object(rs_settings, "raspberry_pi_graphics", return_value=True):
+            self.assertEqual(self.setup("--game", src, "--no-download"), 0)
+        self.assertEqual((read(ini), os.path.exists(options)), (shipped, False))
+        # settings made before the install; the renderer chosen in the window stays with the rest
+        self.assertEqual(again(True, ("options.env", "RS_FPS=60\n")), (None, {"RS_FPS": "60"}))
+        self.assertEqual(again(True, ("renderer", "vulkan\n"))[1], {"RS_METAL_UPSCALE": "0", "renderer": "vulkan"})
+        # a game folder whose file has a quality of its own
+        write(os.path.join(src, "Rocksmith.ini"), shipped.replace("Quality=1", "Quality=2"))
+        self.assertEqual(again(True), (None, {"RS_METAL_UPSCALE": "0"}))
 
     def test_a_game_without_its_bink_library_is_set_up_all_the_same(self):
         """(the project's own plays the videos)"""
@@ -803,6 +841,36 @@ class Setup(Base):
         self.assertEqual(asked[1], (self.steam, "dlc-fetched.json", rs_install.GAME_NAME, 30.0))
         self.assertEqual(read(os.path.join(self.home, "game", "dlc", "later_m.psarc")), "later")
 
+    def test_a_setup_with_the_dlc_there_does_not_wait_for_steam(self):
+        """Steam closed: it isn't opened to ask for new DLC. Open: it has a refresh's time to sign in."""
+        gamefiles, asked, running = self.tools(), [], [False]
+
+        class Fetch:
+            def __init__(self, steam, state, progress, guide, wait, game=None):
+                asked.append((wait, game))
+
+            def run(self):
+                asked.append(self.skip())
+                os.kill(os.getpid(), signal.SIGUSR1)  # the window's Skip the Rest
+                asked.append(self.skip())
+        os.environ["RS_DLC_FETCH"] = "1"
+        said, before = [], signal.getsignal(signal.SIGUSR1)
+        self.addCleanup(signal.signal, signal.SIGUSR1, before)
+        with mock.patch.object(gamefiles, "DlcFetch", Fetch), \
+                mock.patch.object(gamefiles, "steam_running", lambda: running[0]):
+            def fetch(wait):
+                asked.clear()
+                said.clear()
+                rs_install.fetch_dlc(gamefiles, self.steam, self.home, True, said.append, wait, "learn-play")
+                return list(asked)
+            self.assertEqual(fetch(120.0), [(120.0, gamefiles.GAME_LP), False, True])  # none yet: Steam has its time
+            write(os.path.join(self.home, "dlc-fetched.json"), '{"done": [258348]}')
+            self.assertEqual(fetch(120.0), [])
+            self.assertIn("Steam is closed", said[0])
+            self.assertEqual(fetch(30.0)[0][0], 30.0)  # (a refresh asks all the same)
+            running[0] = True
+            self.assertEqual(fetch(120.0)[0][0], 30.0)
+
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
     def test_a_refresh_takes_the_steam_in_use_and_records_it(self):
         gamefiles = self.tools()
@@ -895,7 +963,7 @@ def helper_from_a_mount(test, folder, what, args, tool, script):
     AppImage: its mount goes with the game. The helper's output."""
     mount = os.path.join(folder, "mount")
     os.makedirs(mount)
-    for f in ("rs_install.py", "rs_settings.py"):
+    for f in ("rs_install.py", "rs_settings.py", "rs_cards.py"):
         shutil.copy(os.path.join(HERE, f), mount)
     fake = write(os.path.join(folder, "bin", tool), "#!/bin/sh\n" + script)
     os.chmod(fake, 0o755)
@@ -1217,6 +1285,49 @@ class Overlay(unittest.TestCase):
                          ["game"])
         self.assertEqual(notes, ["the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed "
                                  "here"])
+
+
+class HdrTest(unittest.TestCase):
+    """hdr-test: what the test picture sets is saved for both games, beside the options there are."""
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="rs-hdr-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.program = os.path.join(self.home, "program")
+
+    def run_it(self, script, homes=("", "learn-play"), env=()):
+        write(self.program, "#!/bin/sh\n[ \"$1 $2\" = \"--hdr-test --hdr-save\" ] || exit 9\n" + script)
+        os.chmod(self.program, 0o755)
+        home = os.path.join(self.home, "rs")
+        for h in homes:
+            os.makedirs(os.path.join(home, h), exist_ok=True)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, dict(env, RS_REARMED_BIN=self.program)), \
+                mock.patch.object(rs_install, "runs_as_is", lambda: True):
+            status = rs_install.hdr_test(argparse.Namespace(home=home), out)
+        import rs_settings
+        return status, out.getvalue(), [rs_settings.read_options(os.path.join(home, h)) for h in ("", "learn-play")]
+
+    def test_saved_for_both(self):
+        import rs_settings
+        home = os.path.join(self.home, "rs")
+        rs_settings.save_options(home, {"RS_HDR": "glow", "RS_HDR_PEAK": "900", "RS_METAL_MSAA": "4"})
+        status, said, options = self.run_it('[ "$RS_HDR $RS_HDR_PEAK" = "glow 900" ] || exit 8\n'
+                                            'printf "RS_HDR_WHITE=120\\nRS_HDR_PEAK=\\n" > "$3"\n')
+        self.assertEqual(status, 0)
+        self.assertEqual(options, [{"RS_HDR": "glow", "RS_HDR_WHITE": "120", "RS_METAL_MSAA": "4"}, {"RS_HDR_WHITE": "120"}])
+        self.assertEqual(said.count("saved in"), 2)
+        self.assertNotIn("HDR is off", said)
+
+    def test_left_as_it_was(self):
+        status, said, options = self.run_it("exit 0\n")
+        self.assertEqual((status, said, options), (0, "", [{}, {}]))
+        self.assertEqual(self.run_it("exit 1\n")[0], 1)
+
+    def test_with_no_game_set_up_and_hdr_off(self):
+        status, said, options = self.run_it('echo RS_HDR_WHITE=150 > "$3"\n', homes=())
+        self.assertEqual(options, [{}, {}])
+        self.assertIn("nothing was saved: RS_HDR_WHITE=150", said)
+        self.assertIn("HDR is off in Settings and switches", said)
 
 
 class Start(Base):

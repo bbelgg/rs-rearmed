@@ -78,6 +78,36 @@ class Base(test_rs_install.Base):
         return os.path.join(self.home, "game")
 
 
+class Places(Base):
+    """The build's folder and what is deleted of it (rs_places.py), as Learn & Play's (test_rs_lp.py)."""
+
+    def test_the_build_files_deleted(self):
+        self.tools()
+        own = self.game(os.path.join(self.tmp, "game"))
+        disk = os.path.join(self.tmp, "disk", "rs-rearmed-build")
+        write(os.path.join(self.tmp, "disk", "photos", "a.jpg"), b"mine")
+        self.assertEqual(self.setup("--game", own, "--no-download", "--build-dir", disk, "--delete-build"), 0)
+        self.assertEqual(self.built[0][4], os.path.join(disk, "mac-arm64", "mac"))
+        self.assertFalse(os.path.exists(os.path.join(disk, "mac-arm64")))
+        self.assertEqual(read(os.path.join(self.tmp, "disk", "photos", "a.jpg")), "mine")
+        self.assertTrue(rs_install.set_up(self.home))
+        with mock.patch.dict(os.environ):
+            os.environ.pop("RS_BUILD_DIR")
+            with self.assertRaisesRegex(rs_install.Failure, "needs the Mac game built again"):
+                rs_mac.relink(self.home, self.host, mock.Mock(lines=False), "2")
+
+    def test_the_copy_on_another_drive(self):
+        self.tools()
+        own, drive = self.game(os.path.join(self.tmp, "game")), os.path.join(self.tmp, "drive")
+        os.mkdir(drive)
+        self.assertEqual(self.setup("--game", own, "--no-download", "--game-files", drive), 0)
+        self.assertEqual(os.readlink(os.path.join(self.home, "game")), os.path.join(drive, "game"))
+        self.assertTrue(rs_install.set_up(self.home))
+        os.rename(drive, drive + "-away")
+        with self.assertRaisesRegex(rs_install.Failure, "Connect the drive"):
+            rs_install.must_be_set_up(self.home)
+
+
 class Setup(Base):
     def test_a_game_folder_to_an_installed_program(self):
         game = self.installed()

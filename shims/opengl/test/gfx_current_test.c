@@ -98,7 +98,8 @@ int main(void) {
     D(PixelStorei, "glPixelStorei");
     D(GetError, "glGetError");
 #undef D
-    check(rs_gfx_backend() == RS_GFX_GL, "OpenGL is the default backend");
+    // (with RS_GL_BACKEND=vulkan the window's context makes it OpenGL after all: rs_gfx_create_current)
+    check(getenv("RS_GL_BACKEND") || rs_gfx_backend() == RS_GFX_GL, "OpenGL is the default backend");
 
     // the window's own framebuffer 0, red, before the context is wrapped
     drv.BindFramebuffer(GL_FRAMEBUFFER, 0);

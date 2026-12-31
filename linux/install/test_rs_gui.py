@@ -36,6 +36,8 @@ if GTK:
     import rs_dropdown
     import rs_gui
     import rs_mods
+import rs_cards  # noqa: E402
+import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
 import rs_mac  # noqa: E402
 import rs_settings  # noqa: E402
@@ -127,6 +129,82 @@ class Window(unittest.TestCase):
         finally:
             page.destroy()
 
+    def test_the_build_folder_and_the_clean_up_are_for_a_game_built_here(self):
+        rows = (self.win.build_label, self.win.build_row, self.win.cleanup)
+        with mock.patch.object(rs_install, "MACHINE", "x86_64"):
+            for game, there in (("learnplay", True), ("mac", False), ("learnplay", True)):
+                self.choose(game)
+                self.assertEqual([w.get_visible() for w in rows], [there] * 3, game)
+                self.assertTrue(self.win.place_row.get_visible(), game)
+                self.assertEqual(self.win.install.get_label(), "Build & Install" if there else "Install")
+                self.assertEqual("--build-dir" in self.win.command("install"), there)
+        with mock.patch.object(rs_install, "MACHINE", "aarch64"):
+            self.choose("mac")
+            self.assertEqual([w.get_visible() for w in rows], [True] * 3)
+
+    def test_the_build_folder_as_the_setup_gets_it(self):
+        self.choose("learnplay")
+
+        def given():
+            argv = self.win.command("install")
+            return argv[argv.index("--build-dir") + 1]
+        self.assertEqual(self.win.build_dir.get_text(), rs_install.tilde(os.path.join(self.lp, "build")))
+        self.assertEqual(given(), "home")
+        self.win.build_dir.set_text("/mnt/disk")  # (a folder of the installer's own in it, as on the Mac)
+        self.assertEqual(given(), "/mnt/disk/rs-rearmed-build")
+        self.win.build_dir.set_text("/mnt/disk/rs-rearmed-build/")
+        self.assertEqual(given(), "/mnt/disk/rs-rearmed-build")
+        self.win.build_dir.set_text("")
+        self.assertEqual(given(), "home")
+        self.assertNotIn("--delete-build", self.win.command("install"))
+        self.win.cleanup.set_active(True)
+        self.assertIn("--delete-build", self.win.command("install"))
+        self.assertFalse({"--build-dir", "--delete-build"} & set(self.win.command("refresh")))
+        # the last setup's, one given with RS_BUILD_DIR too, stays as it is
+        os.makedirs(self.lp)
+        for name, text in (("build-dir", "/srv/build/win-x86\n"), ("build-deleted", "")):
+            with open(os.path.join(self.lp, name), "w") as f:
+                f.write(text)
+        self.win.load_places()
+        self.assertEqual((self.win.build_dir.get_text(), given()), ("/srv/build", "/srv/build"))
+        self.assertTrue(self.win.cleanup.get_active())
+
+    def test_a_build_folder_with_a_space_starts_nothing(self):
+        self.choose("learnplay")
+        self.win.build_dir.set_text("/mnt/My Disk")
+        with mock.patch.object(rs_gui, "alert") as alert, mock.patch.object(rs_gui.subprocess, "Popen") as run:
+            self.win.start("install")
+        run.assert_not_called()
+        self.assertEqual(alert.call_args[0][1], "Choose a folder without spaces")
+
+    def test_the_game_files_place(self):
+        for game, home, folder, given in (("mac", self.home, "/mnt/d/RS Re-ARMed", "/mnt/d/RS Re-ARMed"),
+                                          ("learnplay", self.lp, "/mnt/d/RS Re-ARMed/learn-play",
+                                           "/mnt/d/RS Re-ARMed")):
+            self.choose(game)
+            self.assertEqual(self.win.place.get_active_id(), "home")
+            self.assertNotIn("--game-files", self.win.command("refresh"))
+            with mock.patch.object(self.win, "choose_folder", return_value=None):
+                self.win.pick_place()  # (cancelled)
+            self.assertEqual(self.win.place.get_active_id(), "home")
+            with mock.patch.object(self.win, "choose_folder", return_value="/mnt/d"):
+                self.win.pick_place()
+            self.assertEqual(self.win.place.get_active_id(), folder)
+            for what in ("install", "refresh"):
+                argv = self.win.command(what)
+                self.assertEqual(argv[argv.index("--game-files") + 1], given)
+            # a copy that is there, its drive not connected
+            os.makedirs(home, exist_ok=True)
+            os.symlink(folder + "/game", os.path.join(home, "game"))
+            self.win.load_places()
+            self.assertEqual(self.win.place.get_active_id(), folder)
+            self.assertNotIn("--game-files", self.win.command("refresh"))
+            self.assertIn("Connect the drive", self.win.what_happens())
+            self.win.place.set_active_id("home")
+            argv = self.win.command("refresh")
+            self.assertEqual(argv[argv.index("--game-files") + 1], "home")
+            os.unlink(os.path.join(home, "game"))
+
     def test_the_button_is_there_for_either_game(self):
         for game in ("mac", "learnplay", "mac"):
             self.choose(game)
@@ -153,19 +231,160 @@ class Window(unittest.TestCase):
         self.addCleanup(page.destroy)
         self.assertTrue(page.lp)
         self.assertEqual(page.home, self.lp)
-        self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED))
+        self.assertEqual(set(page.controls) | {"RS_GRAPHICS_CARD"},  # (there with more than one card)
+                         ({"renderer"} if rs_settings.has_vulkan() else set()) | {"RS_RESOLUTION"}
+                         | set(rs_settings.LP_OFFERED))
         self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
-        self.assertTrue(all(c.is_sensitive() for c in page.controls.values()))  # (none greyed: all work there)
+        # (none greyed, as all work there, but the sound system: exclusive mode is on as the game comes. And the
+        # resolution, which is a line of the game's own file, not there yet)
+        self.assertEqual([k for k, c in page.controls.items() if not c.is_sensitive()],
+                         ["RS_AUDIO_BACKEND", "RS_RESOLUTION"])
         for key in ("RS_AUDIO_USB_STEADY", "RS_AUDIO_STABLE_UIDS"):
             self.assertNotIn(key, page.controls)
         self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
+
+    def rows(self):
+        """Which of the window's own choices have a row, and whether the settings' button is in one of its own."""
+        there = {key for key, row in self.win.choice_rows.items() if row.get_visible()}
+        self.assertEqual(self.win.options_row.get_visible(), "renderer" not in there)
+        return there
+
+    def test_the_renderer_is_in_the_window(self):
+        """As in the Mac installer's: each game's own, in its file as soon as it is chosen, with the rest as it was."""
+        self.assertEqual(self.rows(), {"renderer"} if rs_settings.has_vulkan() else set())
+        renderer = self.win.choices["renderer"]
+        with mock.patch.object(rs_settings, "has_vulkan", return_value=True):
+            for game, home in (("mac", self.home), ("learnplay", self.lp)):
+                rs_settings.save_options(home, {"RS_FPS": "60"})
+                self.win.game.set_active_id("learnplay" if game == "mac" else "mac")
+                self.choose(game)
+                self.assertIn("renderer", self.rows())
+                self.assertEqual(renderer.get_active_id(), "default")
+                self.assertFalse(os.path.exists(rs_settings.renderer_file(home)))  # (showing a game writes nothing)
+                self.assertIn(rs_settings.renderer_file(home), renderer.get_tooltip_text())
+                renderer.set_active_id("vulkan")
+                self.assertEqual(rs_settings.read_options(home), {"RS_FPS": "60", "renderer": "vulkan"})
+            renderer.set_active_id("default")  # Learn & Play's alone goes back
+            self.assertEqual(read(rs_settings.renderer_file(self.lp)), "opengl\n")
+            self.choose("mac")
+            self.assertEqual(renderer.get_active_id(), "vulkan")
+            # Settings and switches has it too: the same setting, which Cancel leaves and Save changes in the window
+            for answer, chosen in ((Gtk.ResponseType.CANCEL, "vulkan"), (Gtk.ResponseType.OK, "default")):
+                page = self.win.settings_page()
+                self.addCleanup(page.destroy)
+                self.assertEqual(page.controls["renderer"].get_active_id(), "vulkan")
+
+                def press():
+                    page.controls["renderer"].set_active_id("default")
+                    page.response(answer)
+                    return False
+                GLib.idle_add(press)
+                with mock.patch.object(self.win, "settings_page", return_value=page):
+                    self.win.show_settings(None)
+                self.assertEqual(renderer.get_active_id(), chosen)
+                self.assertEqual(rs_settings.read_options(self.home).get("renderer", "default"), chosen)
+            renderer.set_active_id("vulkan")
+            # a game that went back to OpenGL by itself, with the window open: seen when the user is back in it
+            with open(rs_settings.renderer_file(self.home), "w") as f:
+                f.write("opengl\n")
+            self.win.load_choices(changed_only=True)
+            self.assertEqual(renderer.get_active_id(), "default")
+
+    def test_opengls_threads_are_under_the_renderer(self):
+        """On the page alone, greyed with Vulkan, and kept as they were set."""
+        self.assertFalse(hasattr(self.win, "threads"))
+        key, both = "RS_GL_MTENGINE", {"RS_GL_MTENGINE": "1", "renderer": "vulkan"}
+        with mock.patch.object(rs_settings, "has_vulkan", return_value=True):
+            for game, home in (("mac", self.home), ("learnplay", self.lp)):
+                page = self.page(game)
+                renderer, threads = page.controls["renderer"], page.controls[key]
+                threads.set_active(True)
+                renderer.set_active_id("vulkan")
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (False, True))
+                self.assertEqual(page.lines[key].hint.get_text(), "For OpenGL only.")
+                self.assertTrue(self.save(page))
+                self.assertEqual({k: rs_settings.read_options(home).get(k) for k in both}, both)
+                page = self.page(game)
+                renderer, threads = page.controls["renderer"], page.controls[key]
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (False, True))
+                renderer.set_active_id("default")
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (True, True))
+                page.reset()
+                self.assertEqual((threads.is_sensitive(), threads.get_active()), (True, False))
+
+    def test_the_graphics_cards_are_this_pcs(self):
+        """On each game's page, not in the window, there with two cards or one chosen: the cards here, and the one set
+        where it was taken out. A choice made earlier, in the window, is the page's."""
+        amd = {"id": "1002:67b1", "at": "0000:03:00.0", "driver": "amdgpu", "node": "/dev/dri/renderD128"}
+        nvidia = {"id": "10de:1e07", "at": "0000:65:00.0", "driver": "nvidia", "node": "/dev/dri/renderD129"}
+        key = "RS_GRAPHICS_CARD"
+        self.assertNotIn(key, self.win.choices)
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            with mock.patch.object(rs_cards, "cards", return_value=[amd]):
+                self.assertNotIn(key, self.page(game).controls)
+            with mock.patch.object(rs_cards, "cards", return_value=[amd, nvidia]):
+                page = self.page(game)
+                control = page.controls[key]
+                self.assertEqual([r[1] for r in control.get_model()], ["default", "1002:67b1", "10de:1e07"])
+                self.assertTrue(self.save(page, lambda page: page.controls[key].set_active_id("10de:1e07")))
+                self.assertEqual(rs_settings.read_options(home), {key: "10de:1e07"})
+            with mock.patch.object(rs_cards, "cards", return_value=[amd]):  # taken out: still the choice
+                control = self.page(game).controls[key]
+                self.assertEqual(control.get_active_id(), "10de:1e07")
+                self.assertIn("not found", control.get_active_text())
+                self.assertTrue(self.save(self.win.settings_page(), lambda page: None))
+                self.assertEqual(rs_settings.read_options(home), {key: "10de:1e07"})
+                # Automatic: nothing is written
+                self.assertTrue(self.save(self.win.settings_page(), lambda page: page.controls[key].set_active(0)))
+                self.assertEqual(rs_settings.read_options(home), {})
+
+    def test_the_close_button_is_for_a_window_without_an_x(self):
+        self.assertEqual(self.win.close_button.get_visible(), rs_gui.no_title_bars())
+        for env, there in (({}, False), ({"XDG_CURRENT_DESKTOP": "KDE"}, False),
+                           ({"XDG_CURRENT_DESKTOP": "gamescope"}, True),
+                           ({"GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}, True)):
+            self.assertEqual(rs_gui.no_title_bars(env), there, env)
+            with mock.patch.object(rs_gui, "no_title_bars", return_value=there):
+                win = rs_gui.Installer(self.home)
+                self.addCleanup(win.destroy)
+                self.assertEqual(win.close_button.get_visible(), there)
+
+    def test_closing_while_a_setup_runs_asks_first(self):
+        """The window's X (delete-event): Keep Going leaves both as they are."""
+        with mock.patch.object(rs_gui.Gtk, "main_quit") as quit, mock.patch.object(self.win, "stop") as stop, \
+                mock.patch.object(rs_gui.Gtk, "MessageDialog") as ask:
+            self.win.child = object()
+            ask.return_value.run.return_value = Gtk.ResponseType.CANCEL
+            self.assertTrue(self.win.emit("delete-event", rs_gui.Gdk.Event.new(rs_gui.Gdk.EventType.DELETE)))
+            self.assertFalse(quit.called or stop.called)
+            ask.return_value.run.return_value = Gtk.ResponseType.OK
+            self.assertFalse(self.win.closing())
+            self.assertTrue(quit.called and stop.called)
+            self.win.child = None
+
+    def test_the_choices_wait_while_a_setup_runs(self):
+        self.win.child = object()
+        self.win.update_buttons()
+        self.assertFalse(any(c.get_sensitive() for c in self.win.choices.values()))
+        self.win.child = None
+        self.win.update_buttons()
+        self.assertTrue(all(c.get_sensitive() for c in self.win.choices.values()))
+
+    def test_a_choice_that_cannot_be_saved(self):
+        renderer = self.win.choices["renderer"]
+        with mock.patch.object(rs_settings, "save_options", side_effect=OSError("full")), \
+                mock.patch.object(rs_gui, "alert") as alert:
+            renderer.set_active_id("vulkan")
+        alert.assert_called_once()
+        self.assertEqual(renderer.get_active_id(), "default")
 
     def test_the_mac_games_page_is_as_it_was(self):
         page = self.win.settings_page()
         self.addCleanup(page.destroy)
         self.assertFalse(page.lp)
         self.assertEqual(page.home, self.home)
-        self.assertEqual(set(page.controls), {o.key for o in rs_settings.shown()})
+        self.assertEqual(set(page.controls) | {"RS_GRAPHICS_CARD"},  # (there with more than one card)
+                         {o.key for o in rs_settings.shown()})
 
     def test_learn_and_plays_page_writes_its_own_files_and_leaves_the_usb_rule(self):
         os.makedirs(self.lp)
@@ -174,6 +393,7 @@ class Window(unittest.TestCase):
 
         def change(page):
             page.mods["RS_MODS_INTRO"].set_active(False)
+            page.controls["RS_AUDIO_EXCLUSIVE"].set_active_id("0")
             page.controls["RS_AUDIO_BACKEND"].set_active_id("pulse")
             page.controls["RS_D3D9_DISPLAY"].set_text("1280x720")
             page.controls["RS_FPS"].set_text("")
@@ -183,7 +403,7 @@ class Window(unittest.TestCase):
         rule.assert_not_called()
         self.assertEqual(rs_settings.read_mods_off(self.lp), {"RS_MODS_INTRO"})
         self.assertEqual(rs_settings.read_options(self.lp), {"RS_METAL_HUD": "1", "RS_D3D9_DISPLAY": "1280x720",
-                                                             "RS_AUDIO_BACKEND": "pulse"})
+                                                             "RS_AUDIO_EXCLUSIVE": "0", "RS_AUDIO_BACKEND": "pulse"})
         self.assertFalse(os.path.exists(rs_settings.settings_file(self.home)))
         self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
         page = self.win.settings_page()  # (opened again: where it was left)
@@ -212,7 +432,342 @@ class Window(unittest.TestCase):
         self.choose("mac")
         mac = self.win.settings_page()
         self.addCleanup(mac.destroy)
-        self.assertIsInstance(mac.controls["RS_AUDIO_EXCLUSIVE"], Gtk.CheckButton)
+        self.assertIsInstance(mac.controls["RS_AUDIO_EXCLUSIVE"], Gtk.Switch)
+
+    def test_the_other_games_settings_imported(self):
+        """Into the page, and into the files with Save alone; what only this page has stays, changed or not."""
+        lp = rs_gui.rs_lp.home_of(self.home)
+        rs_settings.save_mods_off(lp, {"RS_MODS_FRAME_RATE"})
+        rs_settings.save_options(lp, {"RS_AUDIO_FRAMES": "128", "RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_RS_NAMES": "0",
+                                      "RS_METAL_ANISO": "3", "renderer": "vulkan", "RS_GRAPHICS_CARD": "1002:67b1"})
+        rs_settings.save_mods_off(self.home, {"RS_REARMED"})
+        rs_settings.save_options(self.home, {"RS_AUDIO_USB_STEADY": "1", "RS_FPS": "90", "RS_AUDIO_FRAMES": "512"})
+        self.choose("mac")
+        two = [{"id": i, "at": "0000:0%d:00.0" % n, "driver": "amdgpu", "node": "/dev/dri/renderD12%d" % n}
+               for n, i in enumerate(("1002:67b1", "1002:1638"))]
+        p = mock.patch.object(rs_settings, "has_vulkan", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+        with mock.patch.object(rs_cards, "cards", return_value=two):
+            page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        page.import_other()
+        self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_MODS_FRAME_RATE"})
+        wanted = {"RS_AUDIO_USB_STEADY": "1", "RS_AUDIO_FRAMES": "128", "RS_AUDIO_EXCLUSIVE": "1",
+                  "RS_METAL_ANISO": "3", "RS_GRAPHICS_CARD": "1002:67b1", "renderer": "vulkan"}
+        self.assertEqual(page.shown_values(), wanted)
+        self.assertEqual(rs_settings.read_options(self.home)["RS_AUDIO_FRAMES"], "512")
+        # the other way round, where the page has a switch of its own set and not saved
+        self.choose("learnplay")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.controls["RS_AUDIO_RS_NAMES"].get_active())
+        page.import_other()
+        self.assertEqual({k for k, c in page.mods.items() if not c.get_active()}, {"RS_REARMED"})
+        self.assertEqual(page.shown_values(), {"RS_AUDIO_RS_NAMES": "0", "RS_FPS": "90", "RS_AUDIO_FRAMES": "512"})
+        # (the renderer and the card too: the Mac game's have no choice here)
+        self.assertEqual(page.controls["renderer"].get_active_id(), "default")
+        self.assertIsNone(page.read()[2])
+
+    def test_import_then_save_or_cancel(self):
+        """The button pressed in the open page, which stays open until the next answer."""
+        rs_settings.save_options(rs_gui.rs_lp.home_of(self.home), {"RS_FPS": "90"})
+        self.choose("mac")
+        for answer, there in ((Gtk.ResponseType.CANCEL, {}), (Gtk.ResponseType.OK, {"RS_FPS": "90"})):
+            page = self.win.settings_page()
+            self.addCleanup(page.destroy)
+            GLib.idle_add(lambda: page.response(Gtk.ResponseType.APPLY) and False)
+            GLib.timeout_add(200, lambda: page.response(answer) and False)
+            self.assertEqual(page.run_page(), answer == Gtk.ResponseType.OK)
+            self.assertEqual(rs_settings.read_options(self.home), there)
+
+    def test_nothing_to_import(self):
+        for game, other in (("mac", "Learn & Play"), ("learnplay", "for Mac")):
+            self.choose(game)
+            page = self.win.settings_page()
+            self.addCleanup(page.destroy)
+            page.controls["RS_AUDIO_FRAMES"].set_text("300")
+            with mock.patch.object(rs_gui, "alert") as alert:
+                page.import_other()
+            self.assertEqual(alert.call_args[0][1], "Nothing to import")
+            self.assertIn("Rocksmith 2014 %s has no settings of its own" % other, alert.call_args[0][2])
+            self.assertEqual(page.controls["RS_AUDIO_FRAMES"].get_text(), "300")
+
+    def test_an_imported_advanced_option_is_in_sight(self):
+        rs_settings.save_options(rs_gui.rs_lp.home_of(self.home), {"RS_STEAM_LANGUAGE": "german"})
+        self.choose("mac")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.advanced_check.get_expanded())
+        page.import_other()
+        self.assertTrue(page.advanced_check.get_expanded())
+
+    def page(self, game="mac"):
+        self.choose(game)
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        return page
+
+    def test_every_heading_folds_and_stays_as_it_was_left(self):
+        page = self.page()
+        groups = {g for g in rs_settings.GROUPS if rs_settings.in_group(g)}
+        self.assertEqual(set(page.sections), {"Built-in mods", "Advanced"} | groups)
+        self.assertEqual([n for n, h in page.sections.items() if not h.get_expanded()], ["Advanced"])
+        for head, body in page.folds:
+            self.assertEqual(body.get_visible(), head.get_expanded())
+        self.assertTrue(page.mods["RS_MODS_INTRO"].is_visible())
+        page.sections["Built-in mods"].set_expanded(False)
+        page.sections["Advanced"].set_expanded(True)
+        self.assertFalse(page.mods["RS_MODS_INTRO"].is_visible())
+        self.assertTrue(page.controls["RS_STEAM_LANGUAGE"].is_visible())
+        page.sections["Advanced"].set_expanded(False)
+        rs_settings.save_options(self.lp, {"RS_STEAM_LANGUAGE": "german"})  # (folded by hand: not opened, though one is set)
+        for game in ("mac", "learnplay"):
+            page = self.page(game)
+            self.assertEqual([n for n, h in page.sections.items() if not h.get_expanded()], ["Built-in mods", "Advanced"])
+        self.assertTrue(self.save(page, lambda p: p.mods["RS_MODS_INTRO"].set_active(False)))  # (folded, and saved)
+        self.assertEqual(rs_settings.read_mods_off(self.lp), {"RS_MODS_INTRO"})
+
+    def test_the_switches_and_the_fields_are_in_line_at_the_right(self):
+        for game in ("mac", "learnplay"):
+            page = self.page(game)
+            page.show()
+            for _ in range(200):
+                Gtk.main_iteration_do(False)
+            ends = set()
+            others = [page.controls[k] for k in ("RS_AUDIO_RT", "RS_AUDIO_FRAMES", "RS_FULLSCREEN")]
+            for w in list(page.mods.values()) + others:
+                x, _ = w.translate_coordinates(page, 0, 0)
+                ends.add(x + w.get_allocated_width())
+            self.assertEqual(len(ends), 1, game)
+
+    def test_a_switch_turns_by_the_keyboard_and_by_its_words(self):
+        page = self.page()
+        switch = page.mods["RS_MODS_INTRO"]
+        page.show()
+        switch.grab_focus()
+        self.assertEqual(page.get_focus(), switch)
+        self.assertTrue(Gtk.bindings_activate(page, Gdk.KEY_space, 0))  # (it turns as the slide ends)
+        end = GLib.get_monotonic_time() + 2000000
+        while switch.get_active() and GLib.get_monotonic_time() < end:
+            Gtk.main_iteration_do(False)
+        self.assertFalse(switch.get_active())
+        words = switch.get_parent().get_children()[0]
+        words.click.emit("released", 1, 1.0, 1.0)
+        self.assertTrue(switch.get_active())
+
+    def test_a_value_that_isnt_taken_is_brought_in_sight(self):
+        """For that time: how its heading was left is kept."""
+        page = self.page()
+        page.sections[rs_settings.PICTURE].set_expanded(False)
+        page.controls["RS_HDR_WHITE"].set_text("5")
+        GLib.idle_add(lambda: page.response(Gtk.ResponseType.OK) and False)
+        GLib.timeout_add(200, lambda: page.response(Gtk.ResponseType.CANCEL) and False)
+        with mock.patch.object(rs_gui, "alert") as alert:
+            self.assertFalse(page.run_page())
+        self.assertIn("HDR white", alert.call_args[0][1])
+        self.assertTrue(page.controls["RS_HDR_WHITE"].is_visible())
+        self.assertFalse(self.page().sections[rs_settings.PICTURE].get_expanded())
+
+    def test_a_steam_decks_two_are_on_until_switched_off(self):
+        keys = rs_settings.DECK_ON
+        with mock.patch.object(rs_settings, "steam_deck", return_value=True):
+            for game, home in (("mac", self.home), ("learnplay", self.lp)):
+                page = self.page(game)
+                self.assertTrue(all(page.controls[k].get_active() for k in keys))
+                self.assertEqual(page.shown_values(), {})
+                self.assertTrue(self.save(page, lambda p: [p.controls[k].set_active(False) for k in keys]))
+                self.assertEqual(rs_settings.read_options(home), {k: "0" for k in keys})
+                self.assertFalse(any(self.page(game).controls[k].get_active() for k in keys))
+
+    def test_hdrs_two_values_wait_until_it_is_on(self):
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            page = self.page(game)
+            hdr, others = page.controls["RS_HDR"], [page.controls[k] for k in ("RS_HDR_WHITE", "RS_HDR_PEAK")]
+
+            def seen():
+                return [w.is_visible() for w in others]
+            self.assertEqual(seen(), [False, False])
+            hdr.set_active_id("auto")
+            self.assertEqual(seen(), [True, True])
+            hdr.set_active_id("default")
+            self.assertEqual(seen(), [False, False])
+            page.unders["RS_HDR"].set_expanded(True)  # (by its arrow, HDR off)
+            self.assertEqual(seen(), [True, True])
+            page.reset()
+            rs_settings.save_options(home, {"RS_HDR": "glow", "RS_HDR_PEAK": "800"})
+            page = self.page(game)
+            self.assertTrue(page.controls["RS_HDR_PEAK"].is_visible())
+            self.assertEqual(page.shown_values(), {"RS_HDR": "glow", "RS_HDR_PEAK": "800"})
+
+    def ini(self, text, lp=False):
+        folder = os.path.join(self.lp, "userdata", "game") if lp else os.path.join(self.home, "game")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "Rocksmith.ini"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_exclusive_mode_greys_the_sound_system(self):
+        """It shows ALSA then; what it was set to is kept, saved, and back when exclusive mode is off again."""
+        rs_settings.save_options(self.home, {"RS_AUDIO_BACKEND": "jack"})
+        page = self.page()
+        system, exclusive = page.controls["RS_AUDIO_BACKEND"], page.controls["RS_AUDIO_EXCLUSIVE"]
+        self.assertTrue(system.is_sensitive())
+        exclusive.set_active(True)
+        self.assertEqual((system.is_sensitive(), system.get_active_text()), (False, "ALSA"))
+        self.assertIn("Exclusive mode", page.lines["RS_AUDIO_BACKEND"].hint.get_text())
+        both = {"RS_AUDIO_BACKEND": "jack", "RS_AUDIO_EXCLUSIVE": "1"}
+        self.assertEqual(page.shown_values(), both)
+        exclusive.set_active(False)
+        self.assertEqual((system.is_sensitive(), system.get_active_id()), (True, "jack"))
+        self.assertEqual(page.lines["RS_AUDIO_BACKEND"].hint.get_text(), "Automatic suits most systems.")
+        rs_settings.save_options(self.home, both)
+        page = self.page()
+        system = page.controls["RS_AUDIO_BACKEND"]
+        self.assertEqual((system.is_sensitive(), system.get_active_id(), page.shown_values()), (False, "alsa", both))
+        page.reset()
+        self.assertEqual((system.is_sensitive(), system.get_active_id(), page.shown_values()), (True, "default", {}))
+        # Learn & Play: without a choice as its Rocksmith.ini says, and on where that isn't there yet
+        for text, on in ((None, True), ("[Audio]\nExclusiveMode=1\n", True), ("[Audio]\nExclusiveMode=0\n", False)):
+            if text:
+                self.ini(text, True)
+            page = self.page("learnplay")
+            self.assertEqual(page.controls["RS_AUDIO_BACKEND"].is_sensitive(), not on)
+            self.assertEqual(page.controls["RS_AUDIO_EXCLUSIVE"].get_active_text(),
+                             "Default (%s)" % ("on" if on else "off"))
+            self.assertEqual(page.shown_values(), {})
+            page.controls["RS_AUDIO_EXCLUSIVE"].set_active_id("0" if on else "1")
+            self.assertEqual(page.controls["RS_AUDIO_BACKEND"].is_sensitive(), on)
+
+    def test_the_guitars_delay_is_shortened_together(self):
+        """The first turns the others on; each can be switched off; opening the page, or filling it, changes nothing."""
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            page = self.page(game)
+            first = next(k for k in rs_settings.GUITAR_DELAY if k in page.controls)
+            others = page.under[first]
+            self.assertGreater(len(others), 3)
+            self.assertNotIn("RS_WWISE_BLOCK", others)
+            self.assertFalse(page.controls[others[-1]].is_visible())
+            page.controls[others[-1]].set_active(True)  # (one the player had on before)
+            page.controls[first].set_active(True)
+            self.assertEqual(page.shown_values(), {k: "1" for k in (first,) + others})
+            self.assertTrue(page.controls[others[-1]].is_visible())
+            page.controls[others[1]].set_active(False)
+            some = {k: "1" for k in (first,) + others if k != others[1]}
+            self.assertEqual(page.shown_values(), some)
+            rs_settings.save_options(home, some)
+            self.assertEqual(self.page(game).shown_values(), some)
+            page.controls[first].set_active(False)
+            self.assertEqual(page.shown_values(), {others[-1]: "1"})
+            rs_settings.save_options(home, {first: "1"})  # (from an earlier version: the others stay off)
+            page = self.page(game)
+            self.assertEqual(page.shown_values(), {first: "1"})
+            page.show_values(set(), {first: "1", others[1]: "1"})
+            self.assertEqual(page.shown_values(), {first: "1", others[1]: "1"})
+            page.controls[first].set_active(False)
+            self.assertEqual(page.shown_values(), {})
+
+    def sized(self, game, screens=((1920, 1080),)):
+        """GAME's page on made-up SCREENS, its Resolution, and what it lists."""
+        p = mock.patch.object(rs_gui.SettingsPage, "screens", lambda _: list(screens))
+        p.start()
+        self.addCleanup(p.stop)
+        page = self.page(game)
+        size = page.controls["RS_RESOLUTION"]
+        return page, size, [r[0] for r in size.get_model()]
+
+    def test_the_mac_games_resolution(self):
+        """A line of options.env, of the sizes a screen has room for; a render scale decides it in full screen."""
+        self.ini("[Renderer.MacOS]\nFullscreen=1\n")
+        page, size, listed = self.sized("mac")
+        self.assertEqual(listed[0], "Default (the screen's, 1920x1080)")
+        self.assertIn("1600x900", listed)
+        self.assertNotIn("2560x1440", listed)
+        self.assertTrue(self.save(self.win.settings_page(),
+                                  lambda page: page.controls["RS_RESOLUTION"].set_active_id("1600x900")))
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_RESOLUTION": "1600x900"})
+        page, size, _ = self.sized("mac")
+        scale, hint = page.controls["RS_METAL_SCALE"], page.lines["RS_RESOLUTION"].hint
+        scale.set_active_id("75")
+        self.assertEqual((size.is_sensitive(), size.get_active_text()), (False, "1440x810"))
+        self.assertEqual(hint.get_text(), "Render scale decides it.")
+        self.assertEqual(page.shown_values(), {"RS_RESOLUTION": "1600x900", "RS_METAL_SCALE": "75"})
+        page.controls["RS_FULLSCREEN"].set_active_id("0")  # a window has a size all the same
+        self.assertEqual((size.is_sensitive(), size.get_active_id()), (True, "1600x900"))
+        self.assertEqual(size.get_model()[0][0], "Default (1280x720)")
+        page.reset()
+        self.assertEqual((size.is_sensitive(), size.get_active_id()), (True, "default"))
+        _, _, listed = self.sized("mac", ((1920, 1080), (2560, 1440)))  # which screen the game will be on isn't known
+        self.assertEqual((listed[0], listed[-1]), ("Default (the screen's)", "2560x1440"))
+
+    def test_learn_and_plays_resolution_is_the_games_own(self):
+        """In its Rocksmith.ini, as its Visual Settings have it, and nowhere else."""
+        page, size, _ = self.sized("learnplay")
+        self.assertFalse(size.is_sensitive())  # nothing installed yet
+        name = self.ini("[Audio]\r\nLatencyBuffer=3\r\n[Renderer.Win32]\r\nFullscreen=1\r\nScreenWidth=0\r\n"
+                        "ScreenHeight=0\r\n", True)
+
+        def pick(value):
+            self.assertTrue(self.save(self.win.settings_page(),
+                                      lambda page: page.controls["RS_RESOLUTION"].set_active_id(value)))
+            self.assertNotIn("RS_RESOLUTION", rs_settings.read_options(self.lp))
+            found = rs_gui.rs_in_effect.ini(self.lp, True)
+            return [found[("[Renderer.Win32]", k)] for k in ("Fullscreen", "ScreenWidth", "ScreenHeight")]
+        page, size, listed = self.sized("learnplay")
+        self.assertEqual((size.get_active_text(), size.is_sensitive()), ("Default (the screen's, 1920x1080)", True))
+        self.assertEqual(pick("default"), ["1", "0", "0"])
+        self.assertEqual(pick("1280x720"), ["2", "1280", "720"])
+        page, size, _ = self.sized("learnplay")
+        self.assertEqual(size.get_active_id(), "1280x720")
+        page.controls["RS_D3D9_DISPLAY"].set_text("1600x900")
+        self.assertEqual((size.is_sensitive(), size.get_active_text()), (False, "1600x900"))
+        page.controls["RS_D3D9_DISPLAY"].set_text("")
+        self.assertEqual((size.is_sensitive(), size.get_active_id()), (True, "1280x720"))
+        self.assertEqual(pick("default"), ["1", "0", "0"])
+        self.ini("[Renderer.Win32]\r\nFullscreen=0\r\nScreenWidth=1024\r\nScreenHeight=768\r\n", True)
+        self.assertEqual(self.sized("learnplay")[1].get_active_id(), "1024x768")
+        self.assertEqual(pick("1600x900"), ["0", "1600", "900"])  # a window stays one
+        # and from one game's page to the other's
+        page = self.page("mac")
+        page.import_other()
+        self.assertEqual(page.shown_values(), {"RS_RESOLUTION": "1600x900"})
+
+    def test_an_empty_field_shows_what_it_comes_to(self):
+        def hint(key):
+            return page.controls[key].get_placeholder_text()
+        page = self.page()  # nothing installed: the game's own defaults
+        self.assertEqual((hint("RS_LATENCY_BUFFER"), hint("RS_AUDIO_FRAMES")), ("4", "256"))
+        self.assertEqual(page.controls["RS_FULLSCREEN"].get_active_text(), "Default (the game's setting)")
+        self.ini("[Audio]\nLatencyBuffer=1\n[Renderer.MacOS]\nFullscreen=0\n")
+        self.ini("[Audio]\r\nLatencyBuffer=3\r\n[Renderer.Win32]\r\nFullscreen=2\r\n", True)
+        for game, buffers, frames, mode in (("mac", "1", "128", "window"),
+                                            ("learnplay", "3", "256", "exclusive full screen")):
+            page = self.page(game)
+            self.assertEqual((hint("RS_LATENCY_BUFFER"), hint("RS_AUDIO_FRAMES")), (buffers, frames))
+            self.assertEqual(page.controls["RS_FULLSCREEN"].get_active_text(), "Default (%s)" % mode)
+            # (nothing is set by it: the exclusive full screen has a resolution of its own, which is the ini's)
+            self.assertEqual(page.shown_values(), {} if game == "mac" else {"RS_RESOLUTION": "1280x720"})
+            page.controls["RS_LATENCY_BUFFER"].set_text("1" if buffers == "3" else "2")  # the other field follows
+            self.assertEqual(hint("RS_AUDIO_FRAMES"), "128" if buffers == "3" else "256")
+            page.controls["RS_LATENCY_BUFFER"].set_text("99")
+            self.assertEqual(page.read()[2].key, "RS_LATENCY_BUFFER")
+            for key, control in page.controls.items():
+                if isinstance(control, Gtk.Entry):
+                    self.assertTrue(hint(key), key)
+            self.assertEqual((hint("RS_MODS_BUDGET_MS"), hint("RS_NOTE_TIMING"), hint("RS_AUDIO_INPUT_CHANNEL"),
+                              hint("RS_HDR_WHITE")), ("16", "0", "all", "auto"))
+        steam = os.path.join(self.home, "steam-folder")
+        os.makedirs(os.path.join(steam, "config"))
+        with open(os.path.join(steam, "config", "loginusers.vdf"), "w", encoding="utf-8") as f:
+            f.write('"users"\n{\n"76561197960265730"\n{\n"PersonaName" "One"\n"MostRecent" "0"\n}\n'
+                    '"76561197960265731"\n{\n"PersonaName" "The \\"Two\\""\n"MostRecent" "1"\n}\n}\n')
+        self.win.steam = steam
+        page = self.page()
+        self.assertEqual((hint("RS_STEAM_ID"), hint("RS_STEAM_PERSONA")), ("76561197960265731", 'The "Two"'))
+        os.makedirs(os.path.join(self.home, "game", ".rearmed"))
+        with open(os.path.join(self.home, "game", ".rearmed", "steam.env"), "w", encoding="utf-8") as f:
+            f.write("RS_STEAM_LANGUAGE=german\nRS_STEAM_ID=76561197960265730\n")
+        page = self.page()
+        self.assertEqual((hint("RS_STEAM_ID"), hint("RS_STEAM_LANGUAGE")), ("76561197960265730", "german"))
 
     def test_the_usb_suggestion_names_the_page_with_the_switch(self):
         with mock.patch.object(rs_settings, "usb_rule_suggested", return_value=["An Interface"]), \
@@ -426,13 +981,22 @@ class Window(unittest.TestCase):
         self.assertEqual(argv[argv.index("--game") + 1], win)
         self.assertNotIn("--game", again.command("refresh"))
 
-    def test_the_dlc_box_is_for_a_game_from_steam(self):
-        self.assertTrue(self.win.dlc.get_sensitive())
-        self.win.game_dir.set_text("/a/folder")
-        self.assertFalse(self.win.dlc.get_sensitive())
-        self.assertIn("downloads no DLC", self.win.dlc.get_tooltip_text())
-        self.choose("learnplay")
-        self.assertTrue(self.win.dlc.get_sensitive())
+    def test_the_dlc_is_always_part_of_it(self):
+        """As on the Mac: no choice in the window, and what is left of a long download can be skipped."""
+        for what in ("install", "refresh"):
+            self.assertNotIn("--no-dlc", self.win.command(what))
+        self.win.child = mock.Mock()
+        self.win.line("guide\tdownloading-dlc\tSteam is downloading your DLC\tNothing to do here")
+        self.win.line("progress 0.1 Downloading your DLC… 20 of 187")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Downloading your DLC…", "20 of 187"))
+        self.assertEqual(self.win.guide_action.get_label(), rs_gui.SKIP)
+        self.win.guide_action.clicked()
+        self.win.child.send_signal.assert_called_once_with(rs_gui.signal.SIGUSR1)
+        self.assertFalse(self.win.guide_action.get_sensitive())
+        self.assertIn("Skipping", self.win.guide_text.get_text())
+        self.win.line("guide\tsteam-offline\tSteam is offline\tGo online")
+        self.assertTrue(self.win.guide_action.get_sensitive())
+        self.win.child = None
 
     def test_the_mac_games_build_is_a_step_too(self):
         # (rs_mac.py's section, on arm64: the step line as Learn & Play's build has it)

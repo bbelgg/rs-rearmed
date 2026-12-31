@@ -149,6 +149,11 @@ if(Python3_FOUND)
   # Learn & Play's setup and start on Linux (linux/install/rs_lp.py, over win-x86/install): a made-up Windows game and
   # Microsoft's packages, stand-ins for the seed's unpacking and the build driver.
   add_test(NAME linux.lp-setup COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_lp.py)
+  # The games' shaders for Linux's Vulkan renderer (linux/install/rs_shaders.py), with the steps
+  # that read the game's files made up, and the list of pipelines built into it.
+  add_test(NAME linux.shaders COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_shaders.py)
+  # A start on the graphics card the player chose (linux/install/rs_cards.py), with made-up cards.
+  add_test(NAME linux.cards COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_cards.py)
   # The Mac game's build on arm64 Linux (linux/install/mac_build_linux.py; not released): the skip list of the host
   # part's modules, the dropped functions put back in by their ELF names, the compiler, and each step's command, with
   # no game and no compile.

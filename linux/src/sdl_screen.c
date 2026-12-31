@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "hdr.h"
 #include "rsl.h"
 #include "rsl_sdl.h"
 
@@ -18,7 +19,8 @@ void rsl_save_picture(SDL_Window *window, const char *path) {
   void (*pixel_store)(unsigned, int) = (void (*)(unsigned, int))SDL_GL_GetProcAddress("glPixelStorei");
   int w = 0, h = 0, bound = 0, pack = 4, pbo = 0;
   SDL_GetWindowSizeInPixels(window, &w, &h);
-  unsigned char *rgb = w > 0 && h > 0 ? malloc((size_t)w * (size_t)h * 3) : NULL;
+  int wide = rsl_hdr_on() ? 2 : 1;  // (an HDR window's values, in 16 bits)
+  unsigned char *rgb = w > 0 && h > 0 ? malloc((size_t)w * (size_t)h * 3 * (size_t)wide) : NULL;
   FILE *f = rgb ? fopen(path, "wb") : NULL;
   if (!read_pixels || !bind_framebuffer || !get_integer || !pixel_store || !f) {
     fprintf(stderr, "%s the frame could not be saved to %s\n", rsl_sdl_tag, path);
@@ -33,12 +35,19 @@ void rsl_save_picture(SDL_Window *window, const char *path) {
   if (pbo && bind_buffer) bind_buffer(0x88eb, 0);
   bind_framebuffer(0x8ca8, 0);  // the window's own
   pixel_store(0x0d05, 1);
-  read_pixels(0, 0, w, h, 0x1907 /* GL_RGB */, 0x1401 /* GL_UNSIGNED_BYTE */, rgb);
+  read_pixels(0, 0, w, h, 0x1907 /* GL_RGB */, wide == 2 ? 0x1403 /* GL_UNSIGNED_SHORT */ : 0x1401 /* GL_UNSIGNED_BYTE */, rgb);
   pixel_store(0x0d05, pack);
   bind_framebuffer(0x8ca8, (unsigned)bound);
   if (pbo && bind_buffer) bind_buffer(0x88eb, (unsigned)pbo);
-  fprintf(f, "P6\n%d %d\n255\n", w, h);
-  for (int y = h - 1; y >= 0; y--) fwrite(rgb + (size_t)y * (size_t)w * 3, 3, (size_t)w, f);  // OpenGL's rows start at the bottom
+  if (wide == 2) {  // (a PPM's 16 bits have the high byte first; its comment says what the values are)
+    for (size_t k = 0; k < (size_t)w * (size_t)h * 3; k++) {
+      unsigned char low = rgb[k * 2];
+      rgb[k * 2] = rgb[k * 2 + 1], rgb[k * 2 + 1] = low;
+    }
+    char text[160];
+    fprintf(f, "P6\n# %s\n%d %d\n65535\n", rsl_hdr_values(text, sizeof text), w, h);
+  } else fprintf(f, "P6\n%d %d\n255\n", w, h);
+  for (int y = h - 1; y >= 0; y--) fwrite(rgb + (size_t)y * (size_t)w * 3 * (size_t)wide, 3 * (size_t)wide, (size_t)w, f);  // OpenGL's rows start at the bottom
   fclose(f);
   free(rgb);
   fprintf(stderr, "%s frame saved: %s (%d x %d)\n", rsl_sdl_tag, path, w, h);

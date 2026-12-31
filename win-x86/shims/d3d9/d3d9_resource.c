@@ -10,6 +10,9 @@
 #endif
 
 #include "d3d9_internal.h"
+#ifdef __linux__
+#include "rs_gfx.h"
+#endif
 
 void d3d9_state_copy(d3d9_state *dst, const d3d9_state *src, const d3d9_state_mask *m);
 void d3d9_state_release(d3d9_state *s);
@@ -711,6 +714,11 @@ static int lazy_on(void) {
 // frame, each after 300 other calls, took 3.2 ms a frame mapped and 0.4 ms with glBufferSubData. So there the uploads
 // stay glBufferSubData. LP_D3D9_UNSYNC=0: glBufferSubData always, as before; =1: unsynchronized, glthread or not. The
 // device's release logs how many uploads went each way (d3d9_buffer_uploads) and how many events waited for the GPU.
+//
+// All that is OpenGL's. The Vulkan renderer takes the bytes a draw reads as the draw is issued, and never waits for the
+// GPU to do so: whatever LP_D3D9_UNSYNC says, nothing is unsynchronized there, and an event is answered at once. It takes
+// them from the guest copy itself (shared: rs_gfx_buffer_memory, d3d9_create_buffer). So an Unlock's glBufferSubData
+// copies nothing and only says what has changed, and no draw has to work out what it reads.
 #define GL_MAP_READ_BIT 0x0001
 #define GL_MAP_WRITE_BIT 0x0002
 #define GL_MAP_INVALIDATE_RANGE_BIT 0x0004
@@ -767,7 +775,8 @@ static map_range_fn map_range(void) {
     if (looked) return fn;
     looked = 1;
     const char *e = getenv("LP_D3D9_UNSYNC"), *why = 0;
-    if (e && *e == '0') why = "LP_D3D9_UNSYNC=0";
+    if (rs_gfx_backend() != RS_GFX_GL) why = "the renderer isn't OpenGL";
+    else if (e && *e == '0') why = "LP_D3D9_UNSYNC=0";
     else if (!(e && *e == '1') && mesa_glthread()) why = "Mesa runs its own thread; LP_D3D9_UNSYNC=1: unsynchronized";
     if (!why) {
         fn = (map_range_fn)mesas("glMapBufferRange");
@@ -923,6 +932,14 @@ void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi) {
     }
 }
 
+// Whether an Unlock leaves the upload to the draws (lazy_on): not of a buffer the renderer reads in the guest's copy.
+static int uploads_at_draws(const d3d9_buffer *b) {
+#ifdef __linux__
+    if (b->shared) return 0;
+#endif
+    return (b->usage & USAGE_DYNAMIC) && lazy_on();
+}
+
 static void buffer_unlock(d3d9_buffer *b) {
     D3D9_WATCH(D3D9W_UNLOCK, b->o.guest, 0, 0, 0, 0, 0);
     if (b->seen && b->dirty_hi > b->dirty_lo) {  // written: the vertex ranges of its draws are no longer known
@@ -932,7 +949,7 @@ static void buffer_unlock(d3d9_buffer *b) {
 #ifdef __linux__
     if (b->sent && b->dirty_hi > b->dirty_lo) sent(b, b->dirty_lo, b->dirty_hi, 1);
 #endif
-    if (b->locks > 0 && --b->locks == 0 && b->dirty_hi > b->dirty_lo && (b->usage & USAGE_DYNAMIC) && lazy_on()) {
+    if (b->locks > 0 && --b->locks == 0 && b->dirty_hi > b->dirty_lo && uploads_at_draws(b)) {
         if (b->discard) {  // new storage; the old contents are undefined
             GLenum tg = b->is_index ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
             glBindBuffer(tg, b->buf);
@@ -985,8 +1002,8 @@ static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
 int d3d9_buffer_from(d3d9_buffer *b, const void *src, uint32_t n) {
 #ifdef __linux__
     enum { SMALL = 16384 };  // (not worth new storage each time)
-    if (b->locks || b->is_index || (b->usage & USAGE_DYNAMIC) || n != b->size || n < SMALL || fill_once() < FILL_READ ||
-        !lazy_on())
+    if (b->shared || b->locks || b->is_index || (b->usage & USAGE_DYNAMIC) || n != b->size || n < SMALL ||
+        fill_once() < FILL_READ || !lazy_on())
         return 0;
     if (!b->from_before) return b->from_before = 1, 0;  // (most are written once: all of it then, and nothing pending)
     // New storage, as what was there is written over: no draw has read it, so nothing waits for the GPU. What draws read
@@ -1021,6 +1038,17 @@ int d3d9_buffer_fill(d3d9_buffer *b, uint32_t off, const void *src, uint32_t n, 
 #ifdef __linux__
     if (fill_once() < FILL_READ) lo = 0, hi = n;
     int dynamic = (b->usage & USAGE_DYNAMIC) != 0;
+    if (b->shared) {  // the renderer reads the guest's copy: that gets them, and it is told which
+        GLenum tg = b->is_index ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
+        free(b->seen);
+        b->seen = 0;
+        glBindBuffer(tg, b->buf);
+        if (dynamic && (flags & LOCK_DISCARD)) glBufferData(tg, (GLsizeiptr)b->size, 0, GL_DYNAMIC_DRAW);
+        if (hi == lo) return 1;
+        memcpy(RC32_H(b->mem + off + lo), (const uint8_t *)src + lo, hi - lo);
+        glBufferSubData(tg, (GLintptr)(off + lo), (GLsizeiptr)(hi - lo), RC32_H(b->mem + off + lo));
+        return 1;
+    }
     if (!b->is_index && fill_once() && (!dynamic || lazy_on())) {
         glBindBuffer(GL_ARRAY_BUFFER, b->buf);
         if (dynamic && (flags & LOCK_DISCARD)) {  // new storage; what was there is undefined, in the guest's copy too
@@ -1126,6 +1154,9 @@ uint32_t d3d9_create_buffer(d3d9_device *d, int is_index, uint32_t len, uint32_t
                              // in both copies)
 #endif
     glBufferData(tg, (GLsizeiptr)len, first, (usage & USAGE_DYNAMIC) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+#ifdef __linux__
+    b->shared = rs_gfx_buffer_memory(b->buf, RC32_H(b->mem), len);
+#endif
     const d3d9_slot *slots = is_index ? ib_slots : vb_slots;
     if (!d3d9_obj_publish(&b->o, d3d9_vtable(slots, (int)(sizeof vb_slots / sizeof vb_slots[0])))) {
         buffer_destroy(&b->o);

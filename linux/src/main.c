@@ -14,6 +14,8 @@
 //   rs-rearmed [--image FILE] --video FILE   one of the game's videos (a .bk2 file) decoded through the game's Bink
 //                                            library, with a hash of each frame's picture and sound (video.c)
 //       --video-preload                      read whole first, with no thread reading ahead, and not paced
+//   rs-rearmed --hdr-test [--hdr-save FILE]  the HDR test picture, with no game: white and the peak set by the arrow
+//                                            keys, which Enter writes to FILE (hdr_picture.c)
 //   --count                                  count each import's calls, and list them
 //   --no-overrides                           leave every game function as it is (the online services too)
 //   --survey                                 with --boot: a function with no answer is noted and returns 0, and
@@ -96,7 +98,8 @@ int main(int argc, char **argv, char **envp) {
   const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL, *video = NULL, *samples = NULL;
   int width = 0, height = 0;
   long picture_frame = 1, picture_every = 0;
-  int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0, preload = 0;
+  int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0, preload = 0, hdr_test = 0;
+  const char *hdr_file = NULL;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--image") && i + 1 < argc) path = argv[++i];
     else if (!strcmp(argv[i], "--bind-only")) bind_only = 1;
@@ -107,6 +110,8 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--video") && i + 1 < argc) video = argv[++i];
     else if (!strcmp(argv[i], "--video-preload")) preload = 1;
     else if (!strcmp(argv[i], "--video-sound") && i + 1 < argc) samples = argv[++i];
+    else if (!strcmp(argv[i], "--hdr-test")) hdr_test = 1;
+    else if (!strcmp(argv[i], "--hdr-save") && i + 1 < argc) hdr_file = argv[++i];
     else if (!strcmp(argv[i], "--boot") && i + 1 < argc) boot = argv[++i];
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--run") && i + 1 < argc) run = argv[++i];
@@ -117,9 +122,21 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--size") && i + 1 < argc && sscanf(argv[i + 1], "%dx%d", &width, &height) == 2) i++;
     else {
       fprintf(stderr, "usage: %s [--image FILE] [--count] --bind-only | --init-only | --boot DIR [--survey] | --run DIR | "
-                      "--video FILE\n", argv[0]);
+                      "--video FILE | --hdr-test [--hdr-save FILE]\n", argv[0]);
       return 2;
     }
+  }
+  if (hdr_test) {  // the HDR test picture: no game, and nothing of it needed (src/hdr_picture.c)
+#ifdef RSL_HAVE_SHELL
+    rsl_shell_options opt = {NULL, width, height, frames, 0, picture, picture_frame, picture_every, keys};
+    int status = rsl_hdr_test_picture(hdr_file, &opt);
+    fflush(NULL);
+    _exit(status);  // (as below: not exit)
+#else
+    (void)hdr_file;
+    fprintf(stderr, "rs-rearmed: built without the shell: no --hdr-test in this build\n");
+    return 2;
+#endif
   }
   if (!path || !*path) path = "build/steamless/Rocksmith2014_x64_decrypted";
 
@@ -161,9 +178,11 @@ int main(int argc, char **argv, char **envp) {
            : log_only ? "logs every socket that is not local to the kernel's log, and refuses nothing"
                       : "is on: no socket but a local one (unix, netlink), here and in every program started from here");
   }
-  // The renderer's library on OpenGL (its Metal backend is the Mac's), and the Cg library's cache of program
-  // pairs out of the Mac's ~/Library.
-  setenv("RS_GL_BACKEND", "gl", 1);
+  // The renderer's library on OpenGL (its Metal backend is the Mac's), or on Vulkan for a game in a window where that is
+  // chosen (renderer.c), and the Cg library's cache of program pairs out of the Mac's ~/Library.
+  const char *renderer = run ? rsl_renderer(home) : "gl";
+  setenv("RS_GL_BACKEND", renderer, 1);
+  if (!strcmp(renderer, "vulkan")) rsl_renderer_opens();  // (the renderer's library opens it as it is loaded, with the image)
   setenv_default("RS_CG_PAIR_CACHE", "0");
   // The time zone by its file's name, where the environment has none: glibc then keeps what it read, where it would look
   // at the file again (a system call, through the filter) at each localtime and mktime. The song list makes several for
@@ -242,6 +261,7 @@ int main(int argc, char **argv, char **envp) {
 #endif
     rsl_shell_options opt = {run, width, height, frames, survey, picture, picture_frame, picture_every, keys};
     int status = rsl_shell_run(&opt);
+    rsl_renderer_ended();
     if (count) rsl_report_calls(stdout);
     fflush(NULL);
     _exit(status);

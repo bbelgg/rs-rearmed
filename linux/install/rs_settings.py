@@ -28,6 +28,8 @@ import platform
 import re
 import subprocess
 
+import rs_cards
+
 Mod = collections.namedtuple("Mod", "key title detail")
 Option = collections.namedtuple("Option", "key title detail kind group advanced linux")
 
@@ -63,7 +65,8 @@ MODS = (
 
 
 # An option's kind: ("toggle", on by default), ("choice", ((title, value), ...)) with "" the default, ("outputs",)
-# for the sound cards' outputs this computer has (alsa_outputs), or ("text", check, hint) where check(value) says
+# for the sound cards' outputs this computer has (alsa_outputs), ("cards",) for its graphics cards (rs_cards.py), or
+# ("text", check, hint) where check(value) says
 # whether a value is one the game takes and empty is the default.
 def toggle(default_on):
     return ("toggle", default_on)
@@ -79,6 +82,14 @@ def text(check, hint):
 
 def outputs():
     return ("outputs",)
+
+
+def graphics_cards():
+    return ("cards",)
+
+
+def sizes():
+    return ("sizes",)
 
 
 def int_range(lo, hi):
@@ -255,10 +266,10 @@ LINUX_ONLY = (
     Option("RS_AUDIO_BACKEND", "Sound system",
            "The sound system the game plays through. Automatic picks the first one running: PipeWire, then JACK, "
            "then PulseAudio, otherwise the sound cards directly (ALSA). PipeWire has the least delay and is "
-           "recommended; PulseAudio adds delay. With ALSA directly, other programs can't play on the game's sound "
+           "recommended; PulseAudio adds delay. With ALSA, other programs can't play on the game's sound "
            "cards while it runs.",
            choice(("Automatic", ""), ("PipeWire", "pipewire"), ("JACK", "jack"), ("PulseAudio", "pulse"),
-                  ("ALSA directly", "alsa")), AUDIO, False, "yes"),
+                  ("ALSA", "alsa")), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE", "Exclusive mode",
            "The game opens its sound cards directly through ALSA, bypassing the sound system, like the Windows "
            "game's exclusive mode. This can lower the delay. Other programs can't play on those cards while the game "
@@ -280,7 +291,7 @@ LINUX_ONLY = (
            "With this on, PipeWire's minimum buffer is lowered to the game's while it runs, and restored when it "
            "ends. Other programs playing at the same time may use the smaller buffers too, for a little more "
            "processor time. If the minimum is already no larger than the game's buffer, nothing changes. If the "
-           "sound crackles or drops out, switch it off. Off: PipeWire's own minimum.",
+           "sound crackles or drops out, switch it off. On by default on a Steam Deck. Off: PipeWire's own minimum.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_WIFI_POWER_SAVE_OFF", "Wi-Fi power saving off while playing",
            "With power saving on, some Wi-Fi drivers hold a processor for milliseconds at a time while sending, and "
@@ -288,7 +299,7 @@ LINUX_ONLY = (
            "saving is off while the game runs and back on when it ends; if a run ends without that (power lost, "
            "session killed), the next start turns it back on. Needs steamos-manager, as on SteamOS (Steam's "
            "developer setting Enable Wi-Fi Power Management). Without it, or with power saving already off, nothing "
-           "changes. Off: as the system has it.",
+           "changes. On by default on a Steam Deck. Off: as the system has it.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_NOTE_TIMING", "Note timing",
            "Moves the notes and the lyrics against the music, in milliseconds, from -300 to 300. Above 0 they come "
@@ -297,6 +308,34 @@ LINUX_ONLY = (
            "Correction (Options, Visual Settings), which can only bring them sooner. When a note counts as hit "
            "doesn't move, so it can't make up for speakers that are far later, such as Bluetooth ones. Empty: 0.",
            text(signed_range(-300, 300), "ms"), PICTURE, False, "yes"),
+    Option("RS_HDR", "HDR",
+           "For an HDR screen or projector, with HDR turned on in the desktop's display settings. Vivid colours: the "
+           "picture in the screen's own colours, more saturated and no brighter. Auto HDR: stage lamps and other lights "
+           "are shown brighter than white, while text and menus keep their ordinary white. Real glow: as Auto HDR, and "
+           "lights that shine over each other go on getting brighter where the original game cuts them off at white, "
+           "for more graphics work. Needs a desktop on Wayland with colour management, such as KDE Plasma, GNOME, "
+           "Hyprland or sway. Anywhere else the picture is the ordinary one, and the game's log says why.",
+           choice(("Off", ""), ("Vivid colours", "vivid"), ("Auto HDR", "auto"), ("Real glow", "glow")), PICTURE, False,
+           "yes"),
+    Option("RS_HDR_WHITE", "HDR white brightness",
+           "How bright white text and menus are with Auto HDR and Real glow, in nits, from 50 to 1000. Empty: as bright "
+           "as the desktop shows white, usually about 200. For a projector in a dark room, try 120. If the desktop's white "
+           "is as bright as the screen gets, HDR only shows with a lower one. To set it by eye, start RS Re-ARMed from a "
+           "terminal with hdr-test after its name: a test picture, with this and the peak brightness on the arrow keys.",
+           text(int_range(50, 1000), "nits"), PICTURE, False, "yes"),
+    Option("RS_HDR_PEAK", "HDR peak brightness",
+           "The most light any part of the picture gets with Auto HDR and Real glow, in nits, from 100 to 10000. Most "
+           "stage lamps stay below it. Empty: as bright as the desktop says the screen can be, or 1000 where it doesn't "
+           "say. If bright lights lose their colour or look flat, lower it. hdr-test (see HDR white brightness) sets it by "
+           "eye.",
+           text(int_range(100, 10000), "nits"), PICTURE, False, "yes"),
+    Option("RS_GRAPHICS_CARD", "Graphics card",
+           "For a PC with more than one graphics card: the one the game draws on, with OpenGL and with Vulkan. The "
+           "window can be on any screen. Where the screen is connected to another card, each picture is handed over to that "
+           "one, which can cost some speed, so the card your screen is connected to is usually the best choice. If the "
+           "chosen card is taken out, the game takes one by itself until it is back. Automatic: with OpenGL the card "
+           "the desktop draws with, with Vulkan the first one the system lists. The game's log names the card in use.",
+           graphics_cards(), PICTURE, False, "yes"),
     Option("RS_BUILD_ONLINE", "Build the old online code too",
            "For developers. The game's program is built on this PC, without the code of its old online services: "
            "nothing in the game reaches it any more. With this on, that code is built in all the same. The game stays "
@@ -304,7 +343,28 @@ LINUX_ONLY = (
            "which then builds the game again.",
            toggle(False), STARTUP, True, "yes"),
 )
-ALL_OPTIONS = OPTIONS + LINUX_ONLY
+# The renderer: the one choice with a file of its own, <home>/renderer, as on the Mac. Both programs
+# read it there (linux/src/renderer.c), Learn & Play's in learn-play/, and set it back to OpenGL when two games in a row drawn
+# with Vulkan ended in a crash. In the installer's window, as on the Mac, and on
+# the page too, where this build has the renderer (has_vulkan).
+RENDERER = Option(
+    "renderer", "Renderer",
+    "What the game draws with. Vulkan is new, and is meant to look the same as OpenGL. It needs a graphics driver with "
+    "Vulkan: where it can't run, the game draws with OpenGL, and its log says why. The first start with it takes a few "
+    "seconds longer, as it takes the shaders out of the game's files. HDR works with both. After two crashes in a row the "
+    "game goes back to OpenGL by itself.",
+    choice(("OpenGL (default)", ""), ("Vulkan", "vulkan")), PICTURE, False, "yes")
+# The resolution. The Mac game has no such setting in its menus: its own is a line of options.env, which its shell reads
+# (linux/src/shell.c). Learn & Play has it in its Visual Settings, in its Rocksmith.ini, and its page reads and writes it
+# there (rs_in_effect.resolution, set_resolution): one setting, wherever it is changed.
+RESOLUTION = Option(
+    "RS_RESOLUTION", "Resolution",
+    "How many pixels the game draws. In full screen the picture is scaled up to the screen, so a lower resolution is "
+    "less graphics work and a softer picture. In a window it is the size the window starts with, and dragging its edges "
+    "still changes it. A render scale other than 100% decides it instead. Default: the screen's own in full screen, "
+    "1280x720 in a window.",
+    sizes(), PICTURE, False, "yes")
+ALL_OPTIONS = OPTIONS + LINUX_ONLY + (RENDERER, RESOLUTION)
 # What the setup reads, not the game: a build made on this PC, Learn & Play's and on arm64 the Mac game's. The Mac game's
 # page on x86-64 leaves them out, as nothing is built there (BUILDS_MAC_GAME).
 BUILD_OPTIONS = ("RS_BUILD_ONLINE",)
@@ -343,6 +403,7 @@ LINUX_DETAIL = {
                        "or 128 when the game's LatencyBuffer is 1, its usual setting, and never more than the sound "
                        "engine block when that is a smaller one. The sound system may use larger "
                        "blocks than asked for.",
+    "RS_FPS": "Empty: follows the display. A fixed rate turns vsync off.",
     "RS_WINDOW_ANY_SHAPE": "Off: the window keeps the original game's 16:9 shape.",
     "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
                    "other programs are less likely to interrupt it. Off: normal priority, as in the original game.",
@@ -350,7 +411,8 @@ LINUX_DETAIL = {
                            "For PipeWire and JACK. Works best when the guitar input and the sound output share a "
                            "clock, as with an audio interface on PipeWire's Pro Audio profile. With PulseAudio, "
                            "exclusive mode and ALSA the guitar input keeps no spare buffer anyway. Off: one spare "
-                           "buffer.",
+                           "buffer. Turning it on also turns on the options under its arrow, which shorten the delay "
+                           "together with it. Each of them can be switched off again.",
     "RS_WWISE_BLOCK": "How many frames of sound the game's sound engine makes at a time. The original game makes 256, "
                       "whatever the output device buffer is. With a smaller one the guitar comes out sooner: with an "
                       "audio interface at 64 frames, about 5 ms sooner with 64. Leave the output device buffer "
@@ -384,63 +446,105 @@ LINUX_DETAIL = {
     "RS_FULLSCREEN": "Follows the game's Windowed Mode setting, or forces a window or full screen at every start. "
                      "F11 or Alt+Enter switches while the game runs.",
 }
-# The page's own layout, which the Mac's lists leave as they are. Each option's line under it is short: what it is for
-# and whether to use it. Where its words are longer, they are behind the row's information button, and the line is
-# here. No line over BRIEF_MAX.
-BRIEF_MAX = 100
+# The page's own layout, which the Mac's lists leave as they are. Each option's line under it is a few words: whether to
+# use it, or what its values are. All the rest is behind the row's information button. No line over BRIEF_MAX.
+BRIEF_MAX = 60
 LINUX_BRIEF = {
-    "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
-    "RS_AUDIO_EXCLUSIVE": "Lower delay. Other programs can't play on the game's sound cards while it runs.",
-    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Where the game's sound plays in exclusive mode or with ALSA.",
-    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 128 or 256.",
-    "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
-    "RS_AUDIO_INPUT_LEAN": "2.7 ms less guitar delay at 128 frames, on PipeWire or JACK. Off if the guitar crackles.",
-    "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
-    "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
-    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 or empty. 256 if it crackles.",
-    "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",
-    "RS_AUDIO_GUITAR_START": "Trial: 2 ms less guitar delay, by when the guitar's sound starts. Sounds the same.",
-    "RS_AUDIO_GUITAR_LIMITERS": "Trial: 2 ms less guitar delay. A hard pick stroke can start a little louder.",
-    "RS_AUDIO_GUITAR_GATE": "Trial: a note after a silence is heard about 2 ms sooner.",
-    "RS_AUDIO_LAST_LIMITER": "Trial: 1 ms less delay, for the song too. The loudest moments can sound different.",
-    "RS_AUDIO_RT": "Gives the game's sound priority over other programs, against dropouts. Leave it on.",
-    "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
-    "RS_AUDIO_MIN_QUANTUM": "If the delay is high: limits PipeWire's buffers to the game's size while you play.",
-    "RS_WIFI_POWER_SAVE_OFF": "If sound drops out on Wi-Fi: turns power saving off while you play. Needs "
-                              "steamos-manager.",
-    "RS_FULLSCREEN": "A window or full screen at every start. Default: the game's setting; F11 switches.",
-    "RS_NOTE_TIMING": "If the notes and the music don't match: above 0 the notes come sooner, below 0 later.",
-    "RS_METAL_RETINA": "For a desktop scaled above 100%: draws every pixel of the screen, for up to 4x the work.",
-    "RS_METAL_SCALE": "Below 100% for speed on slow graphics, above for a cleaner picture on fast ones.",
-    "RS_METAL_UPSCALE": "A sharper picture when the render scale is below 100%. Leave it on.",
-    "RS_METAL_MSAA": "Smoother edges in 3D. Lower it if the frame rate drops.",
-    "RS_METAL_ANISO": "Sharper textures seen at an angle, as on the note highway. Lower it only on slow graphics.",
-    "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
-    "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
-    "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
-    "RS_MODS_PLAYERS": "Beta: up to four players on one screen, each with their own input and profile. 2 turns it off.",
-    "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
-    "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
-    "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",
-    "RS_BUILD_ONLINE": "For developers: the game's unused online code too. Takes effect at the next Install Again.",
+    "RS_AUDIO_BACKEND": "Automatic suits most systems.",
+    "RS_AUDIO_EXCLUSIVE": "Less delay. Other programs can't use the game's sound cards.",
+    "RS_AUDIO_EXCLUSIVE_OUTPUT": "For exclusive mode and ALSA.",
+    "RS_AUDIO_FRAMES": "32 to 4096. Smaller: less delay. Larger: fewer crackles.",
+    "RS_LATENCY_BUFFER": "1 to 16. Smaller: less delay. Empty: the game's setting.",
+    "RS_AUDIO_INPUT": "Off: the channel and gain settings do nothing.",
+    "RS_AUDIO_INPUT_CHANNEL": "Empty: every channel is listed.",
+    "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar. Leave it on.",
+    "RS_AUDIO_INPUT_LEAN": "Turns on those under it too. Off if the guitar crackles.",
+    "RS_AUDIO_INPUT_TRIM": "Keeps the guitar's delay from growing. Leave it on.",
+    "RS_AUDIO_INPUT_FILE": "Empty: guitar-input.ini.",
+    "RS_AUDIO_CHANNEL_ENTRIES": "0: one entry per device.",
+    "RS_AUDIO_STABLE_UIDS": "Keeps an interface when another device fails to open.",
+    "RS_WWISE_BLOCK": "Less delay with 64. Leave Output device buffer empty.",
+    "RS_AUDIO_ONE_CALLBACK": "Less delay. Off if the guitar ticks or drops out.",
+    "RS_AUDIO_GUITAR_START": "2 ms less delay. Sounds the same.",
+    "RS_AUDIO_GUITAR_LIMITERS": "2 ms less delay. Hard picking can start a little louder.",
+    "RS_AUDIO_GUITAR_GATE": "Notes after a silence are heard 2 ms sooner.",
+    "RS_AUDIO_LAST_LIMITER": "1 ms less delay. Loud moments can sound different.",
+    "RS_AUDIO_RT": "Fewer dropouts. Leave it on.",
+    "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable.",
+    "RS_AUDIO_MIN_QUANTUM": "For the Steam Deck, or if the delay is high.",
+    "RS_WIFI_POWER_SAVE_OFF": "For the Steam Deck in Game Mode, or dropouts on Wi-Fi.",
+    "RS_FULLSCREEN": "F11 switches while the game runs.",
+    "RS_RESOLUTION": "Lower: less graphics work, a softer picture.",
+    "RS_NOTE_TIMING": "Above 0: the notes come sooner. Below 0: later.",
+    "RS_METAL_RETINA": "For a scaled desktop: sharper, for up to 4x the work.",
+    "RS_METAL_SCALE": "Lower for speed, higher for a cleaner picture.",
+    "RS_METAL_UPSCALE": "Sharper with a render scale below 100%.",
+    "RS_METAL_MSAA": "Smoother edges. Lower it if the frame rate drops.",
+    "RS_METAL_ANISO": "Sharper textures at an angle. Lower it on slow graphics.",
+    "RS_METAL_SHARPEN": "Sharpens the finished picture.",
+    "RS_METAL_DRAWABLES": "A little less picture delay. Off if the picture stutters.",
+    "RS_GL_MTENGINE": "Runs Mesa's OpenGL on its own thread. Not for NVIDIA.",
+    "RS_METAL_HUD": "Frame rate and frame times, with MangoHud installed.",
+    "RS_HDR": "For an HDR screen, with HDR on in a Wayland desktop.",
+    "RS_HDR_WHITE": "Text and menus: 50 to 1000 nits. Empty: the desktop's.",
+    "RS_HDR_PEAK": "Brightest lights: 100 to 10000 nits. Empty: the screen's.",
+    "RS_GRAPHICS_CARD": "The card the game draws on, whichever screen it is on.",
+    "renderer": "Where Vulkan can't run, the game uses OpenGL.",
+    "RS_MODS_PLAYERS": "Up to four players on one screen. 2 turns it off.",
+    "RS_MODS_PLAYERS_VIEW": "With three or four players. Normal: the game's own view.",
+    "RS_MODS_BUDGET_MS": "Milliseconds a frame. 0: one archive a frame.",
+    "RS_STEAM_DLC": "For tests only. Leave it empty.",
+    "RS_STEAM_OWNED": "For tests only. Leave it empty.",
+    "RS_STEAM_ID": "Whose saves and profiles play. Empty: the copy's.",
+    "RS_STEAM_PERSONA": "Empty: the Steam account's name.",
+    "RS_BUILD_ONLINE": "For developers. Takes effect at the next Install Again.",
+    "RS_FEED": "Song and notes for stream overlays on this computer.",
+}
+# The built-in mods' lines, the same way
+MOD_BRIEF = {
+    "RS_MODS_BYPASS": "Off: custom songs are not listed.",
+    "RS_MODS_FIXES": "Large song libraries load faster.",
+    "RS_MODS_OVERLAY": "DIRECT CONNECT, ENUMERATE and EXIT GAME in the menus.",
+    "RS_MODS_MULTIPLAYER": "Off: Player 2 needs a Real Tone cable.",
+    "RS_MODS_GUITARCADE_SKIP": "Off: a Guitarcade game's tuner can't be skipped.",
+    "RS_MODS_MENU_RETRY": "Off: a menu can stay white for good.",
+    "RS_MODS_ARRANGEMENTS": "Off: the page crashes on such a song.",
+    "RS_MODS_SOUND_LOCK": "Off: the game can crash there now and then.",
+    "RS_MODS_TONE_BANKS": "Off: the main menu can stay an empty room.",
+    "RS_MODS_LONG_PLAY": "Off: the game crashes after about 110 songs.",
+    "RS_MODS_FRAME_RATE": "Off: they go wrong above 60 Hz.",
 }
 # What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
-# sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's.
-LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEVEL",
-                      "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO",
-                      "RS_METAL_DRAWABLES")
+# sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's,
+# and the logs, which are looked for under Startup and logging.
+LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_EXCLUSIVE_OUTPUT",
+                      "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES", "RS_MODS_LOG",
+                      "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG", "RS_MODS_TIME")
 # A group's order on this page, where the list's is not it; the rest follow in the list's order.
 LINUX_ORDER = (
     # the sound system and its buffers, the guitar's input, then what steadies the sound
     "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
-    "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
-    "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_WWISE_BLOCK", "RS_AUDIO_GUITAR_START",
+    "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_TRIM", "RS_WWISE_BLOCK",
+    "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
     "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER", "RS_AUDIO_RT",
     "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
-    # the window, its frame rate and the notes in it, how much is drawn, how it is smoothed, then the rest
-    "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_NOTE_TIMING", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
-    "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
+    # what draws (what is OpenGL's alone under it), the window, its frame rate and the notes in it, how much is drawn,
+    # how it is smoothed, then the rest
+    "renderer", "RS_GL_MTENGINE", "RS_GRAPHICS_CARD", "RS_FULLSCREEN", "RS_RESOLUTION", "RS_WINDOW_ANY_SHAPE",
+    "RS_FPS", "RS_NOTE_TIMING",
+    "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
+    "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_HDR", "RS_HDR_WHITE", "RS_HDR_PEAK",
+    "RS_METAL_DRAWABLES", "RS_METAL_HUD",
+    # the mods' start. The logs come last by themselves: in_group
+    "RS_LOAD_MODS", "RS_MODS_OFF", "RS_FEED", "RS_MODS_BUDGET_MS",
 )
+# Options that are for another one alone, and wait behind its arrow until it is on (rs_gui.SettingsPage.option_rows)
+UNDER = {"RS_HDR": ("RS_HDR_WHITE", "RS_HDR_PEAK")}
+# What shortens the guitar's delay together. The first of them a page has goes for the others too, which are behind its
+# arrow: turning it on turns them on, and each can be switched off again (rs_gui.SettingsPage.turn_on_together). Not the
+# sound engine's block, a size to choose, which goes with the output device buffer.
+GUITAR_DELAY = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_GUITAR_START",
+                "RS_AUDIO_GUITAR_LIMITERS", "RS_AUDIO_GUITAR_GATE", "RS_AUDIO_LAST_LIMITER")
 GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
@@ -507,18 +611,29 @@ LP_OFFERED = {
     "RS_STEAM_LOG": "shims/steam/src/shim.cpp",
     "RS_FILE_LOG": "tools/ws7/recomp/runtime/rc_file.c",
     "RS_MODS_TIME": "tools/ws7/recomp/runtime/rc_hook.c",
-    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; the last three are the start's and the setup's)
+    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; those of rs_lp.py are the start's, the last one the
+    # setup's)
     "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
     "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
     "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
     "RS_NOTE_TIMING": "tools/ws7/recomp/overrides/mods/note_timing.c",
+    "RS_HDR": "linux/src/hdr_window.c",
+    "RS_HDR_WHITE": "linux/src/hdr_window.c",
+    "RS_HDR_PEAK": "linux/src/hdr_window.c",
+    "RS_GRAPHICS_CARD": "shims/opengl/src/vk/vk_host.c",  # (and for OpenGL the start: rs_cards.py)
     "RS_BUILD_ONLINE": "win-x86/install/lp_build.py",
 }
 # The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and
 # Linux's for what Learn & Play's program does otherwise here; a line under the option where its words are long.
 LP_DETAIL = {
+    "RS_RESOLUTION": "How many pixels the game draws: Resolutions in the game's own Visual Settings, and a change in "
+                     "either place shows in the other. In full screen the picture is scaled up to the screen, so a lower "
+                     "resolution is less graphics work and a softer picture. The game's Windowed Mode is then Exclusive "
+                     "Fullscreen, as Non-Exclusive always has the screen's size. In a window it is the window's size. A "
+                     "render scale other than 100%, or a Desktop size, decides it instead. Default: the screen's own in "
+                     "full screen, 1280x720 in a window.",
     "RS_MODS_FIXES": "Large song libraries load faster; more open files.",
     "RS_REARMED": "Off: the game's original title logo and window title.",
     "RS_AUDIO_FRAMES": "The size of each block of sound the game sends to the sound system, in frames (48,000 per "
@@ -550,12 +665,15 @@ LP_DETAIL = {
                              "trial: if the guitar ticks or drops out, choose Off.",
 }
 LP_BRIEF = {
-    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
-    "RS_AUDIO_INPUT_LEAN": "After a slow moment the guitar doesn't stay late. Off if the guitar crackles.",
-    "RS_WWISE_BLOCK": "Trial: less guitar delay with 64, if the output device buffer is 64 or empty. 128 if it crackles.",
-    "RS_AUDIO_ONE_CALLBACK": "Trial: much less guitar delay, no sound is kept ready. Off if it ticks or drops out.",
-    "RS_AUDIO_EXCLUSIVE": "Lower delay; other programs can't use the game's sound cards. Default: the game's own, on.",
-    "RS_AUDIO_MIN_QUANTUM": "Only with Exclusive mode off: limits PipeWire's buffers to the game's size while you play.",
+    "RS_AUDIO_INPUT_LEAN": "Off if the guitar crackles.",
+    "RS_WWISE_BLOCK": LINUX_BRIEF["RS_WWISE_BLOCK"],
+    "RS_RESOLUTION": LINUX_BRIEF["RS_RESOLUTION"],
+    "RS_AUDIO_FRAMES": LINUX_BRIEF["RS_AUDIO_FRAMES"],
+    "RS_AUDIO_RS_NAMES": "Only the cable is called Rocksmith.",
+    "RS_AUDIO_ONE_CALLBACK": "A trial: much less delay. Off if the guitar ticks.",
+    "RS_AUDIO_EXCLUSIVE": LINUX_BRIEF["RS_AUDIO_EXCLUSIVE"],
+    "RS_AUDIO_MIN_QUANTUM": "For the Steam Deck, with Exclusive mode off.",
+    "RS_MODS_FIXES": MOD_BRIEF["RS_MODS_FIXES"],
 }
 # Where Learn & Play's choices are others than this page's: exclusive mode, which without the switch follows
 # ExclusiveMode in its own Rocksmith.ini (linux/lp/lp_audio.c, audio_exclusive.c), on as the Windows game comes, so
@@ -566,15 +684,26 @@ LP_CHOICES = {
 }
 
 
+def has_vulkan():
+    """This build has the Vulkan renderer: libRSVulkan.so beside the program (rs_install.program's places)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    named = os.environ.get("RS_REARMED_BIN")
+    places = [os.path.dirname(named)] if named else []
+    places += [os.path.join(here, "..", "..", "lib", "rs-rearmed"), os.path.join(here, "..", "..", "build", "linux")]
+    return any(os.path.isfile(os.path.join(p, "libRSVulkan.so")) for p in places)
+
+
 def lp_options():
     """The options Learn & Play's page offers, in the list's order."""
-    return [o for o in ALL_OPTIONS if o.key in LP_OFFERED]
+    return [o for o in ALL_OPTIONS if o.key in LP_OFFERED or (o is RENDERER and has_vulkan()) or o is RESOLUTION]
 
 
 def kind(option, lp=False):
     """An option's kind on this page (LP: on Learn & Play's, where a toggle can be a choice, LP_CHOICES)."""
     if lp and option.key in LP_CHOICES:
         return ("choice", LP_CHOICES[option.key])
+    if option.key in DECK_ON and steam_deck():
+        return toggle(True)
     return option.kind
 
 
@@ -584,9 +713,9 @@ def title(option):
 
 
 def choices(option, value="", lp=False):
-    """A choice option's (title, value) pairs on this page (LP: on Learn & Play's); for the outputs, those this
-    computer has, and VALUE, the one set, where it is none of them (a card that isn't connected now, or a value written
-    by hand)."""
+    """A choice option's (title, value) pairs on this page (LP: on Learn & Play's); for the outputs and the graphics
+    cards, those this computer has, and VALUE, the one set, where it is none of them (a card that isn't connected
+    now, or a value written by hand)."""
     if lp and option.key in LP_CHOICES:
         return LP_CHOICES[option.key]
     if option.kind[0] == "outputs":
@@ -594,9 +723,29 @@ def choices(option, value="", lp=False):
         if value and value not in [v for _, v in pairs]:
             pairs.append(("%s (not found)" % value, value))
         return pairs
+    if option.kind[0] == "cards":
+        return [("Automatic", "")] + rs_cards.choices(value)
     if option.key in PI_CHOICES and raspberry_pi_graphics():
         return PI_CHOICES[option.key]
     return LINUX_CHOICES.get(option.key, option.kind[1])
+
+
+# On by default on a Steam Deck, in both games: SteamOS keeps PipeWire's buffers larger than the game's, and its Wi-Fi
+# driver's power saving makes the sound drop out. Each start does nothing where there is nothing to change
+# (rs_install.lower_quantum, wifi_awake).
+DECK_ON = ("RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF")
+
+
+def steam_deck(dmi="/sys/class/dmi/id"):
+    """Whether this computer is a Steam Deck, by its firmware: Valve's Jupiter (LCD) or Galileo (OLED)."""
+    vendor, product = ("".join(_lines(os.path.join(dmi, f))).strip() for f in ("sys_vendor", "product_name"))
+    return vendor == "Valve" and product in ("Jupiter", "Galileo")
+
+
+def machine_default(key):
+    """What an option that is set nowhere is on this computer, where that is another value than everywhere else, or
+    "": the starts' part of kind()."""
+    return "1" if key in DECK_ON and steam_deck() else ""
 
 
 def raspberry_pi_graphics(drm="/sys/class/drm"):
@@ -743,7 +892,7 @@ def brief(option, lp=False):
     the row's information button."""
     if lp and (option.key in LP_DETAIL or option.key in LP_BRIEF):
         return LP_BRIEF.get(option.key) or LP_DETAIL[option.key]
-    return LINUX_BRIEF.get(option.key, detail(option))
+    return LINUX_BRIEF.get(option.key) or MOD_BRIEF.get(option.key) or detail(option)
 
 
 def advanced(option):
@@ -752,12 +901,31 @@ def advanced(option):
 
 
 def shown(lp=False, builds=None):
-    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options), and the
-    build's only where the Mac game is built (BUILDS: this PC)."""
+    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options), the
+    renderer only where this build has one to choose, and the build's only where the Mac game is built (BUILDS: this
+    PC)."""
     if lp:
         return lp_options()
     builds = BUILDS_MAC_GAME if builds is None else builds
-    return [o for o in ALL_OPTIONS if o.linux != "no" and (builds or o.key not in BUILD_OPTIONS)]
+    return [o for o in ALL_OPTIONS if o.linux != "no" and (builds or o.key not in BUILD_OPTIONS)
+            and (o is not RENDERER or has_vulkan())]
+
+
+def offered(option, values):
+    """The page has a row for OPTION: there is something to choose. For the graphics card that is a PC with more than
+    one, or one chosen before (VALUES: the options as the files have them)."""
+    if option.key != "RS_GRAPHICS_CARD":
+        return True
+    return bool(values.get(option.key)) or len(choices(option)) > 2  # (Automatic is one of them)
+
+
+def under(keys):
+    """{option: those behind its arrow}, of the options KEYS."""
+    found = {first: others for first, others in UNDER.items() if first in keys}
+    together = tuple(k for k in GUITAR_DELAY if k in keys)
+    if len(together) > 1:
+        found[together[0]] = together[1:]
+    return found
 
 
 def available(option, lp=False):
@@ -770,7 +938,8 @@ def in_group(group, under_advanced=False, lp=False):
     (LP: Learn & Play's page, in the same order)."""
     place = {k: i for i, k in enumerate(LINUX_ORDER)}
     rows = [o for o in shown(lp) if o.group == group and advanced(o) == under_advanced]
-    return sorted(rows, key=lambda o: place.get(o.key, len(place)))  # (sorted keeps the rest in the list's order)
+    # (sorted keeps the rest in the list's order; the logs stay together after all else, whatever is added)
+    return sorted(rows, key=lambda o: (o.title.startswith("Log "), place.get(o.key, len(place))))
 
 
 def valid(option, value, lp=False):
@@ -784,6 +953,10 @@ def valid(option, value, lp=False):
         return value in [v for _, v in k[1]]
     if k[0] == "outputs":  # (any card's name or number, and an output's; the game says when there is none)
         return "\n" not in value and "=" not in value
+    if k[0] == "cards":
+        return rs_cards.valid(value)
+    if k[0] == "sizes":
+        return re.fullmatch(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}", value) is not None
     return k[1] is None or bool(k[1](value))
 
 
@@ -793,6 +966,15 @@ def settings_file(home):
 
 def options_file(home):
     return os.path.join(home, "options.env")
+
+
+def renderer_file(home):
+    return os.path.join(home, RENDERER.key)
+
+
+def where(option, home):
+    """Where an option is kept, for the page: its switch and options.env, or the renderer's own file."""
+    return renderer_file(home) if option is RENDERER else "%s in %s" % (option.key, options_file(home))
 
 
 def _lines(path):
@@ -855,9 +1037,12 @@ def read_options(home):
             continue
         if OPTION[key].kind[0] == "toggle" and value not in ("0", "1"):
             continue
-        out[key] = value
+        if key != RENDERER.key:  # (it has a file of its own)
+            out[key] = value
     for key in old:
         out.setdefault(key, "1")
+    if _lines(renderer_file(home))[:1] and _lines(renderer_file(home))[0].strip().lower() == "vulkan":
+        out[RENDERER.key] = "vulkan"
     return out
 
 
@@ -865,6 +1050,11 @@ def save_options(home, values):
     """The whole file: the options set to something other than their default, or no file."""
     path = options_file(home)
     values = {k: v for k, v in values.items() if k in OPTION and v != ""}
+    # (OpenGL, the default, is written where the file was there before: a start that went back to it wrote it too)
+    vulkan = values.pop(RENDERER.key, "") == "vulkan"
+    if vulkan or os.path.exists(renderer_file(home)):
+        os.makedirs(home, exist_ok=True)
+        _write(renderer_file(home), "vulkan\n" if vulkan else "opengl\n")
     if not values:
         if os.path.exists(path):
             os.unlink(path)
@@ -874,6 +1064,28 @@ def save_options(home, values):
                  "the game. Each line is KEY=value; the switches are in docs/linux/details/INSTALL.md, \"Settings and "
                  "switches\".\n"
            + "".join("%s=%s\n" % (o.key, values[o.key]) for o in ALL_OPTIONS if o.key in values))
+
+
+def folds_file(home, lp=False):
+    """Which headings of the page are open: one file for both games' pages, in the Mac game's home."""
+    return os.path.join(os.path.dirname(home) if lp else home, "settings-page")
+
+
+def read_folds(home, lp=False):
+    """{heading: whether it is open}, of those the player has opened or folded."""
+    pairs = [line.partition("=") for line in _lines(folds_file(home, lp))]
+    return {name: state == "open" for name, _, state in pairs if state in ("open", "folded")}
+
+
+def save_folds(home, folds, lp=False):
+    """Never fails: a page that can't keep them opens as it comes."""
+    path = folds_file(home, lp)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _write(path, "# The headings opened and folded in the RS Re-ARMed Installer's Settings and switches\n"
+               + "".join("%s=%s\n" % (name, "open" if folds[name] else "folded") for name in sorted(folds)))
+    except OSError:
+        pass
 
 
 def build_environment(home, env):
@@ -898,13 +1110,18 @@ def start_environment(home, env):
     env, notes = dict(env), []
     from_settings = [(k, "0" if k in read_mods_off(home) else None) for k in MOD_KEYS]
     for name, pairs in (("settings", [(k, v) for k, v in from_settings if v is not None]),
-                        ("options", [(o.key, read_options(home)[o.key]) for o in ALL_OPTIONS if o.key in read_options(home)])):
+                        ("options", [(o.key, read_options(home)[o.key]) for o in ALL_OPTIONS
+                                     if o is not RENDERER and o.key in read_options(home)])):  # (the program reads that)
         for key, value in pairs:
             if env.get(key) and env[key] != value:
                 notes.append("[%s] %s=%s not used: the environment has %s=%s" % (name, key, value, key, env[key]))
             else:
                 env[key] = value
                 notes.append("[%s] %s=%s" % (name, key, value))
+    for key in DECK_ON:
+        if not env.get(key) and machine_default(key):
+            env[key] = machine_default(key)
+            notes.append("[options] %s=%s, the default on a Steam Deck" % (key, env[key]))
     return env, notes
 
 # --- Steady latency for USB audio: WirePlumber's rule -------------------------------------------------------------

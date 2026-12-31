@@ -134,5 +134,62 @@ empties this file. -->
   ticks or sounds wrong. The figures were measured on Linux. On Linux, **Render sound when it is needed** already
   existed, and in Learn & Play it only waited for the game's own sound. If you had set it to On for both games, Learn &
   Play now mixes its sound that way too.
+
+- **HDR on Linux, in both games.** On an HDR screen or projector, stage lamps and other lights can be brighter than
+  white, while text and menus stay as they were. It is off by default: set **HDR** to **Auto HDR** or **Real glow** in
+  **Settings and switches** or in the game's **OPTIONS → ADV DISPLAY SETTINGS**, with HDR turned on in a Wayland
+  desktop. The command `hdr-test` opens a test picture to set the brightness by eye. It has been seen on one HDR
+  projector so far: tell us how it looks on your screen.
+
+- **A Vulkan renderer for Linux, as a trial, for both games.** Choose it under **Renderer** in the installer. It is
+  meant to look the same as OpenGL, which stays the default. Where Vulkan can't run, the game draws with OpenGL by
+  itself. The first start with it takes a few seconds longer. HDR works with both.
+
+- **The Linux installer copies one game's settings to the other**, as the Mac's does. **Settings and switches** has
+  **Import from Learn & Play**, or **Import from Mac** on Learn & Play's page. Nothing is written until you click
+  **Save**.
+
+- **Both games on Linux: choose the resolution in the installer.** **Resolution** in **Settings and switches** sets how
+  many pixels the game draws in full screen, scaled up to your screen, and the size its window starts with. The Mac
+  game has no such setting of its own. In Learn & Play it is the same setting as **Resolutions** in the game's menus.
+  Where another option decides it, such as **Render scale**, it is greyed and says so.
+
+- **Both games on Linux: choose the graphics card.** On a PC with more than one, **Graphics card** in **Settings and
+  switches** says which one the game draws on. Each game has its own choice. Automatic, the default, is as before. If
+  the chosen card is taken out, the game takes one by itself. It has been used on one PC with two cards so far: tell us
+  how it goes on yours.
+
+- **Vivid colours on Linux.** The same **HDR** setting has the Mac's **Vivid**: a more saturated picture on a
+  wide-colour screen, on a Wayland desktop with colour management.
+
+- **Learn & Play on Linux: ANTI-ALIASING turned on in the game's menu smooths the whole picture at once.** Before, it
+  smoothed only the stage until the next start, and not the note highway, the menus and the text.
+
+- **Settings and switches on Linux is easier to find your way in.** Every heading folds, and stays as you left it. HDR's
+  two brightness settings show once HDR is on. The text under each option is a few words now. The rest is behind its ⓘ.
+  Toggle switches at the right take the place of the checkboxes. The logs are under **Startup and logging**, no longer
+  under Advanced. The installer's window has no **Close** button any more, as on the Mac: its own X does that.
+
+- **Steam Deck: two settings are on by themselves now**, in both games. While you play, PipeWire's minimum buffer is
+  lowered, for less guitar delay, and Wi-Fi power saving is off, against dropouts in Game Mode. Both are put back when
+  the game ends, and you can switch them off in **Settings and switches**.
+
+- **A Raspberry Pi starts with low picture settings**, in both games, when a game is installed there for the first time.
+  They can be raised in the game's Visual Settings and in **Settings and switches**.
+
+- **The Linux installer's settings say what is in effect.** An empty field shows the value the game uses, such as its
+  own latency buffer, until you type another. With Exclusive mode on, the sound system is greyed and shows ALSA. Lower
+  guitar latency turns on the other options that shorten the guitar's delay, and you can switch any of them off again.
+  The renderer is there too, with Multithreaded GL engine under it, which is greyed with Vulkan.
+
+- **The Linux installer has the Mac's Game files, Build folder and clean-up.** **Game files** puts RS Re-ARMed's copy of
+  either game on another drive, or brings it back. **Build folder** says where a game that is built on your PC is built:
+  Learn & Play, and the Mac game on arm64. **Delete build files after install** frees about 0.5 GB. The next version may
+  then have to build the game again.
+
+- **The Linux installer always downloads your DLC**, as the Mac's does, so its checkbox for that is gone. **Skip the
+  Rest** leaves what is still to come for later: **Refresh Game Files** gets it. **Install Again** no longer waits for a
+  closed Steam when your DLC is there.
+
 - **Custom songs can be on another disk.** Put a link to a song, or to a folder of songs, in the `dlc` folder, and the Mac
   game finds them. On the Mac and on Linux. Learn & Play already did.

@@ -127,6 +127,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | **Install and offline** | | | |
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; it tells you about a new release but doesn't install it |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ either game, by Steam for Linux |
+| The game files on another drive (the installer's Game files) | ✅ on the game's own drive | ✅ on the game's own drive | ✅ in any folder (not released); not yet tried on a second drive |
 | Learn & Play on Linux, built on your PC by the Linux installer | not applicable | not applicable | ✅ on x86-64; ✅ on arm64 as a beta, tested on a Raspberry Pi 5 and an M1 MacBook Air: [how](docs/linux/INSTALL.md#learn--play) |
 | The Mac game on arm64 Linux | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ on a Raspberry Pi 5 only in unattended runs: [how](docs/linux/INSTALL.md#arm64-beta) |
 | Learn & Play needs no Microsoft library to set up (not released) | not applicable | ❌ four, from Steam or from Microsoft | ✅ |
@@ -141,16 +142,19 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | The **Lower guitar latency** switch: no spare buffer of guitar input, for 2.7 ms less delay | ✅ | ❌ | ✅ |
 | Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ | ❌ ToneHost's helper is a Mac program |
 | **Picture** | | | |
-| Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked | ✅ a window and full screen; ❌ MetalFX and the colour choice, which are Metal's |
+| Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked | ✅ a window and full screen; ⚠️ the colour choice, as HDR's Vivid colours; ❌ MetalFX, which is Metal's |
+| Choice of the resolution (not released) | ❌ the window's or the screen's; Render scale | ✅ in the game's Visual Settings | ✅ in Settings and switches; Learn & Play's also in the game |
 | Render scale, 50-200%: less GPU work below 100%, a cleaner picture above (the installer's Render scale, under Advanced) | ✅ | ✅ 50% is fine; ⚠️ above 100% not yet tried | ✅ on OpenGL |
-| The picture switches in the game's own menu (OPTIONS → ADV DISPLAY SETTINGS) | ✅ | ✅ the eleven that apply to Metal, without RENDERER and MULTITHREADED GL ENGINE; ⚠️ SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR changing without a restart, not yet tried | ⚠️ the eleven that apply to OpenGL, without RENDERER and COLOR |
+| The picture switches in the game's own menu (OPTIONS → ADV DISPLAY SETTINGS) | ✅ | ✅ the eleven that apply to Metal, without RENDERER and MULTITHREADED GL ENGINE; ⚠️ SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR changing without a restart, not yet tried | ⚠️ the eleven that apply to OpenGL, without RENDERER and COLOR; HDR in COLOR's place (not released) |
 | A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |
 | Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off | ⚠️ on OpenGL; not compared with them off |
 | Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried | ✅ on OpenGL |
+| Choice of the graphics card, on a computer with more than one | not applicable: an Apple Silicon Mac has one | not applicable | ⚠️ in Settings and switches, tried on one PC with two |
+| HDR: lights brighter than white on an HDR screen (off by default) | ❌ | ❌ | ⚠️ Auto HDR and Real glow, on a Wayland desktop; seen on one HDR projector so far: [how](docs/linux/INSTALL.md#hdr) |
 | A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried | ✅ MangoHud's, where it is installed; ⚠️ low-latency presentation |
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ one frame a refresh of the display at 60 Hz ([measured](docs/linux/details/PERFORMANCE.md#measured-runs)); ⚠️ other rates |
-| Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
-| OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
+| Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL, or Vulkan as a trial (not released) |
+| OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the default, on Mesa or NVIDIA's driver through EGL, and what a start falls back to where Vulkan can't run |
 | Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/details/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/details/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every x86-64 PC it's been tested on, from a gaming PC to an Intel desktop of 2014, and on a Steam Deck; on arm64 (beta) the Mac game is smooth on an M1, and Learn & Play is slow on a Raspberry Pi 5 at 1920x1080; in a song on a PC of 2014, 75% of a core in Learn & Play and 79% in the Mac game (not released) ([details](docs/linux/PERFORMANCE.md)) |
 | **Mods** | | | |
 | Mods (`mods/` folder) | ✅ | ✅ the same dylib | ✅ a mod built for Linux (`.so`) |

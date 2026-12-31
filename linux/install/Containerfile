@@ -42,3 +42,25 @@ RUN if [ "$(uname -m)" = aarch64 ]; then curl -fL --retry 3 -o /tmp/capstone.whl
         && echo "${CAPSTONE_SHA256}  /tmp/capstone.whl" | sha256sum -c - \
         && python3 -m zipfile -e /tmp/capstone.whl "$(python3 -c 'import site; print(site.getsitepackages()[0])')" \
         && rm /tmp/capstone.whl && python3 -c 'import capstone'; fi
+# VULKAN=1 (container-build.sh's of that name): what the Vulkan renderer is built with (shims/opengl/src/vk). Khronos's glslang, linked in; Vulkan's headers, as this system's are too old; and the Vulkan
+# Memory Allocator, a header. The system's own libvulkan is opened as the game runs. Fixed releases, checked as SDL is.
+# The two whose code is in the result have their licences beside it (linux/Makefile appdir puts them into the AppImage).
+ARG VULKAN=
+ARG GLSLANG_VERSION=16.7.0
+ARG GLSLANG_SHA256=68b6beb0d4575fdac61b0530a46a427993543124f751fd08954048b4bf6ec04e
+ARG VK_HEADERS_VERSION=1.4.363.0
+ARG VK_HEADERS_SHA256=4a078be12bef21cfebc09d878b77a63cff9d68f899254a0b00d0e37ef73e7f7e
+ARG VMA_VERSION=3.5.0
+ARG VMA_SHA256=c5f3db848fca9cb9726b41f256cc3007773321fa92a86d1e0902e66474e8a9e3
+RUN if [ "$VULKAN" = 1 ]; then set -e; mkdir /tmp/vk; cd /tmp/vk; \
+        get() { curl -fL --retry 3 -o "$1" "$2"; echo "$3  $1" | sha256sum -c -; tar -xf "$1"; }; \
+        get glslang.tar.gz https://github.com/KhronosGroup/glslang/archive/refs/tags/${GLSLANG_VERSION}.tar.gz ${GLSLANG_SHA256}; \
+        get headers.tar.gz https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-${VK_HEADERS_VERSION}.tar.gz ${VK_HEADERS_SHA256}; \
+        get vma.tar.gz https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/v${VMA_VERSION}.tar.gz ${VMA_SHA256}; \
+        cp -r Vulkan-Headers-*/include/. /usr/local/include/; cp VulkanMemoryAllocator-*/include/vk_mem_alloc.h /usr/local/include/; \
+        l=/usr/local/share/licenses/rs-vulkan; mkdir -p $l; cp glslang-*/LICENSE.txt $l/glslang.txt; \
+        cp VulkanMemoryAllocator-*/LICENSE.txt $l/VulkanMemoryAllocator.txt; \
+        cmake -S glslang-${GLSLANG_VERSION} -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+            -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_CXX_VISIBILITY_PRESET=hidden -DBUILD_EXTERNAL=OFF \
+            -DENABLE_OPT=OFF -DENABLE_HLSL=OFF -DENABLE_GLSLANG_BINARIES=OFF -DGLSLANG_TESTS=OFF; \
+        cmake --build b; cmake --install b; cd /; rm -rf /tmp/vk; fi

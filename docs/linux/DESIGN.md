@@ -659,6 +659,12 @@ picture hitch once a second.
     scales it down in linear light, with the Mac's filter (`rsm_downscale_fs`).
   - On the Bazzite PC's Radeon at 1920 x 1080, in the Tone Designer at 60 frames a second, the GPU was busy 36% of the
     time at 100%, 72% at 150%, and 99% at 200% ([LOG.md](LOG.md), 2026-11-29).
+- **The resolution** (`RS_RESOLUTION`, the Mac game's; not released) is the size a window starts with. In full screen
+  the shell makes a render scale of it: the largest at which the picture fits in that size (`set_mode` in `shell.c`,
+  `rsl_render_fit`). It is worked out again whenever the window's size or mode changes, so F11 changes it too. The
+  game's own `ScreenWidth` and `RenderingWidth` have no effect here, as the shell tells it the window's size.
+  - Learn & Play's is `ScreenWidth`, `ScreenHeight` and `Fullscreen` of its Rocksmith.ini. The installer's page reads
+    and writes them there (`rs_in_effect.resolution`, `set_resolution`).
 - **Sharpening** (`RS_METAL_SHARPEN`, 0 to 100), after any scaling, with the Mac's filter (`rsm_sharpen_fs`).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`, with vertical sync). After each swap, the shell waits for the
   GPU to finish that frame. And no finished picture waits for the screen (not released), as with the Mac app's two
@@ -690,6 +696,8 @@ picture hitch once a second.
 - **The pointer** hides when it rests, and comes back when it moves, as on the Mac (`rsp_cursor_policy`).
 - **The screen saver.** The shell sets nothing for it, and leaves it to SDL. Whether the screen saver and display sleep
   stay off while the game is open isn't checked.
+
+- **HDR** (`RS_HDR`) has a window and a frame of its own: [HDR](#hdr).
 
 **Learn & Play's window** (new in 1.24.0) is SDL 3's too (`linux/lp/lp_window.c`). It is the counterpart of the Mac's
 `lp_window.m`, with its switches, modes and log lines.
@@ -724,11 +732,133 @@ picture hitch once a second.
   `compress2` not released), and so is the game's C runtime (not released; [Learn & Play
   design](../windows/DESIGN.md#libraries)).
 
+### HDR
+
+New, off by default, for both games ([what a player sees](details/INSTALL.md#hdr)). With `RS_HDR` not set, none of what
+follows runs, and the window, its frames and the calls to the driver are as they were.
+
+Where each part is:
+
+| Part | Where |
+|---|---|
+| The curves, PQ and the shaders | `shims/platform/include/rsp_hdr.h`, shared: C and GLSL from one text, so that the Mac and iOS can take them later |
+| The window, and what the desktop is told of it | `linux/src/hdr_window.c` |
+| The frame's way into the window | `linux/src/hdr.c` |
+| What happens inside the game's frame | `linux/gl/hdr_gl.c`, and `picture_gl.c` that finds its places; with the Vulkan renderer `shims/opengl/src/vk/vk_hdr.c` |
+| The test picture | `linux/src/hdr_picture.c` (`rs-rearmed --hdr-test`) |
+
+**The window.**
+
+- Neither Mesa's EGL nor NVIDIA's has an HDR colour space for a Wayland window, and SDL describes no OpenGL window. So
+  the window's surface is described here, over Wayland's color-management-v1, on SDL's connection and an event queue of
+  our own. Only one colour-management object may exist for a surface. SDL 3.4.20 makes none, nor do the drivers' EGL.
+- The messages are declared by hand and `libwayland-client` is the one SDL has loaded. So the build needs nothing of
+  Wayland, and a system without it starts the game as before.
+- The format is the first the driver has: 10 bits, half floats, 8 bits. `RS_HDR_BITS` picks one, for a test. There is no
+  depth or stencil, as the game's framebuffer 0 is a texture of ours. EGL is held loaded meanwhile: SDL ends it when a
+  format isn't to be had, and MangoHud 0.8.4 crashes in that end.
+- 10 bits and half floats are BT.2020 with PQ. 8 bits are gamma 2.2 whose end is the peak, as its steps at white are
+  1.6% where 8-bit PQ's are 3.8%. sway takes no such range and Hyprland takes no notice of it, so both get 8-bit PQ.
+- The brightest value is always stated, as the mastering luminance where a desktop takes one and as MaxCLL. Without it
+  KWin takes PQ's 10,000 nits for the picture's, and darkens white to make room. Hyprland reads it from the luminances
+  alone, where the protocol has the others ignore it with PQ. No luminances end below the desktop's white, for which
+  Mutter ends the program.
+- The screen is asked about once the window is shown. KWin tells a hidden one, as Learn & Play's is at first, of an
+  ordinary screen.
+- The description goes out on the presenting thread, just before the swap, whose commit it belongs to. Nothing here
+  commits the surface.
+- The desktop's word on the screen (`preferred_changed`) is followed. Where the peak is under 1.1 times white, the
+  description is taken away and the picture is the ordinary one. On Hyprland, which turns HDR on only for a full-screen
+  window that says it is HDR, such a window says so first, with nothing in it above white.
+
+**The Vulkan renderer's window** (`shims/opengl/src/vk/vk_present.c`, told of HDR by `rs_gfx.h`'s `rs_gfx_window`) has
+two ways, as a driver that offers HDR10 describes the window itself, and a surface can have one such object only:
+
+- *The driver's*: a swapchain of 10 bits in `HDR10_ST2084`, with the peak as `vkSetHdrMetadataEXT`'s. It comes first.
+  Here the screen is only asked about. While that shows no more than white, the swapchain is the ordinary one, so a
+  screen turned HDR or back costs a new swapchain.
+- *Ours*: where the driver has no HDR10 for the desktop, and for Vivid colours. The swapchain's colours pass through as
+  they are, and `hdr_window.c` describes the surface as it does OpenGL's. Each change goes with the frame it belongs to.
+  Not where the driver offers other colour spaces but none that passes through: it may describe such a window too, and a
+  second description ends the program. The picture is the ordinary one then, and the log says so.
+
+The rules inside the frame are OpenGL's. Vulkan has nothing like `glClampColor`, so each fragment shader has the cut at
+its end, and a constant of its pipeline says which: none, white, or Real glow's. The pipelines made before play are made
+for half floats too, which only a run with HDR does.
+
+**White and the peak.** PQ's signal has 203 nits for white, and a desktop shows that as its own white, R. So a white of
+N nits is N x 203 / R in the signal, and the peak likewise. The peak is never more than the desktop says the screen can
+show. A desktop's peak of 5,000 nits or more (Mutter gives PQ's 10,000) counts as not told.
+
+KWin's own white is 200 nits and up, and a projector may show no more at its brightest. So a lower white of the player's
+makes the room there, but only where the desktop has the screen in HDR (it is described with PQ, or in BT.2020): a white
+saved for the projector would darken an ordinary screen.
+
+**The frame.** Both games make their picture in the same steps: the stage in textures of the render size, its post
+effects, one opaque draw of it into the back buffer, and over that the highway, the notes, the lyrics and the menus.
+
+1. The back buffer has half floats: the Mac game's framebuffer 0 (supersampling's, at any render scale), and Learn &
+   Play's Direct3D back buffer (`rs_gfx_back_texture`).
+2. The first opaque draw into it that samples a texture of its size ends the stage. What it drew is lifted there, before
+   anything is drawn over it, so text and menus never are. A stage with a lesson's video on it isn't lifted, nor does it
+   go above white in Real glow: the video is a picture, whose hands and guitars would shine. `render_gl.c` knows its
+   textures by their size (1024 x 576 in both games) and by how they are given: whole pictures in Learn & Play, three
+   planes in the Mac game, which it draws into one. The lift is back half a second after the video.
+3. The frame is scaled to the window, sharpened, and gets the mods' overlay and colour grade, in half floats. The
+   grade's cube ends at white, so a colour above it is looked up at white and keeps how far above it is.
+4. The last pass encodes it for the window, and dithers it.
+
+A frame without such a draw isn't lifted (`hdr_gl_test` has the case). Learn & Play makes that draw with the game's post
+effects off too: in a run so, the stage was lifted as ever.
+
+**The curves** are this project's own. Light is value^2.2, and a colour's three channels are always scaled together, by
+the largest, so that its hue stays.
+
+- *The lift* raises light from a value of 0.6 on, to 1 + 1.4 (room - 1) times at white, 2.5 at most, room being the
+  peak over white. With the end below, a lamp gets three quarters of a small room, and 2.2 times white where the peak is
+  four times it. (With half the room for the lift, a lamp on a projector with white at 100 nits and a peak of 150 came
+  to 120, hardly brighter than white.)
+- A wall and a lamp are both white in an ordinary picture. So the lift is held back where the picture is bright all
+  around: from a mean of 0.35 to 0.7 over about a sixth of the height. A smaller area left the middle of a large lamp
+  darker than its rim. Nothing tells a lamp from paint whose largest channel is as high: an orange amplifier's edge is
+  lifted too.
+- *The end* leaves everything up to white as it is. Above it, 1 + (room - 1)(1 - e^(-(m - 1) / (room - 1))), which nears
+  the peak and never passes it.
+- The stage of Auto HDR has 8 bits, and the lift makes a step in it up to 2.2 times as large. Half a step of noise goes
+  in before it.
+
+**Real glow** keeps what the game's own targets cut off at white.
+
+- A colour texture gets half floats when it is first attached to a framebuffer, if it has the frame's shape and at least
+  an eighth of its width. The lyrics, the tuner's scope and shadow maps have other shapes and stay as they are.
+- What is drawn over the finished stage is cut off at white draw by draw, as in Auto HDR, and only what the draws add up
+  to goes above it. A target of half the frame's width stays at 8 bits. The glow of the tuner's lit peg needs both: a
+  yellow peg was orange without, the colour of another string, and five times as bright.
+- 8 bits also cut what the game's shaders count on having cut: alphas up to 24, and colours below 0. So every fragment
+  program, ARB or GLSL, gets an end of ours, which keeps its colour from 0 to 64 and its alpha from 0 to 1. (Auto HDR
+  needs none: `glClampColor` cuts there as 8 bits do.)
+- The menus' colour correction adds both halves of its overlay blend for a value of exactly 0.5, which 8 bits never
+  have. Half floats do, in coloured specks. That draw gets a copy of the scene in 8 bits, so what it cuts off stays cut
+  off: half of the main menu's wall is above white. Without depth of field it is the draw that ends the stage too.
+- In songs, up to 3% of the picture is above white, in either level: stage lamps, the highway's edges and lit strings.
+  Where the stage has lamps, Real glow has them up to 1.4 times as bright as Auto HDR, in the median of a frame.
+
+**MangoHud** draws in the swap, after all of this, into the window as it is. Its white would be PQ's 10,000 nits. So
+where it is around the game, its colours are put into `MANGOHUD_CONFIG` as the window's values, before it reads that at
+the first frame. It reads them once. So with a screen that isn't in HDR yet it gets an HDR window's too, which are grey
+in an ordinary one: its own would be blinding once HDR comes on. A player's own `MANGOHUD_CONFIG` is left alone, with a
+line in the log. With the Vulkan renderer MangoHud is a layer of its own, which should know an HDR10 swapchain by
+itself. Nothing is given to it there, and how it looks hasn't been seen.
+
+**Vivid colours** is the ordinary window, 8 bits, described as gamma 2.2 with the screen's own primaries as the desktop
+tells them.
+
 ## Renderer
 
 The game draws OpenGL 2.1 with Cg programs (Gamebryo) and GLSL 1.20 (Scaleform). Everything goes through
 `libRSOpenGL` (`shims/opengl`, built as `libRSOpenGL.so`) on its OpenGL backend. `main.c` sets `RS_GL_BACKEND=gl`, as
-Metal is the Mac's alone. The layers, and what the game needs from GL, are in [METAL.md](../mac/METAL.md#layers).
+Metal is the Mac's alone, or `vulkan` where that is chosen ([below](#the-vulkan-renderer), not released). The layers,
+and what the game needs from GL, are in [METAL.md](../mac/METAL.md#layers).
 
 - **`libRSSystemGL.so`** (`linux/gl/system_gl.c`) is the system's OpenGL, in the shape that backend expects Apple's
   framework to have. `rs_linux.h` sends `libRSOpenGL`'s `dlopen` of `OpenGL.framework` to it.
@@ -753,11 +883,16 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
   - MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8). It works through a multisampled twin of each
     framebuffer, resolved into the game's own textures. The default here is 1, off, where the Mac's is 4, for the cost
     on a GPU in the processor.
-  - supersampling's framebuffer 0
+  - supersampling's framebuffer 0, which HDR uses too, in half floats ([HDR](#hdr))
 
   These are Learn & Play's too (new in 1.24.0). Its Direct3D 9 layer has one framebuffer, whose attachments it changes
   for each target, and a depth that is a renderbuffer. So a pass there begins at `glCheckFramebufferStatus`, once they
   are in place, and the render size is its back buffer's (`rs_system_gl_back_buffer`).
+
+  A twin that is out of date waits for a clear that covers its target whole, and until then the target is drawn to
+  without MSAA. Learn & Play's back buffer, into which it draws the note highway, the menus and all text, is cleared so
+  only as the game starts. So its twin takes what the back buffer holds instead (`fill_twin`, not released): after MSAA
+  is changed in Adv Display Settings, and in a back buffer of another size.
 
   `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
 - **What a tile-based graphics chip need not move** (`linux/gl/tile_gl.c`, not released). Such a chip draws a pass in
@@ -827,8 +962,211 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
 
 ### Shader corpus
 
-Not applicable: the corpus and its warm-up are for Metal ([METAL.md](../mac/METAL.md#shader-translation)). On OpenGL,
-the driver compiles the game's programs as it loads them.
+The corpus and its warm-up are for Metal ([METAL.md](../mac/METAL.md#shader-translation)). On OpenGL, the driver
+compiles the game's programs as it loads them. The Vulkan renderer (not released) takes the shaders from the game's
+files at the first start with it ([below](#the-vulkan-renderer)).
+
+### The Vulkan renderer
+
+A trial, not released yet: the games draw with OpenGL unless Vulkan is chosen.
+
+- **A library of its own, `libRSVulkan.so`** (`shims/opengl/src/vk`, `make -C linux vulkan`), in the place the Metal
+  core has on the Mac. `libRSOpenGL` opens it when `RS_GL_BACKEND=vulkan` asks for it and at no other time. It hands
+  over one table with its function for each OpenGL call (`rsvk.h`), and everything above that table stays as it is.
+- **The graphics card is checked first** (`vk_host.c`). It needs Vulkan 1.1, dynamic rendering, synchronization2 and
+  timeline semaphores. Each is asked for by name, never by the driver's version. A software driver is never taken by
+  itself.
+- **Without a card, a driver or the library, the backend is OpenGL**, and the log says why:
+
+  ```
+  [rs-gl] renderer: OpenGL (Vulkan was chosen, but there is no libvulkan.so.1 on this system)
+  ```
+
+  A program that knows OpenGL's window alone ends there too, with that line.
+- **Which renderer a start draws with** (`linux/src/renderer.c`, for both games): `RS_GL_BACKEND=gl` or `vulkan` in the
+  environment, else the home's file `renderer` (`opengl` or `vulkan`), else OpenGL.
+  - Where anything of Vulkan is missing, OpenGL's window opens in the same start, with that one line in the log.
+  - A start with Vulkan leaves a mark in the home, `vulkan-session`, before anything of Vulkan is opened, as a broken
+    driver may crash there, and until the game ends as it should. After two in a row that didn't, the file says `opengl`
+    again. The log says so, and `renderer-fallback.txt` says when. The Mac app does the same with Metal.
+- **A program can choose again** after it has read its settings, before it makes its first context (`rs_gfx_select`).
+- **What draws through it stays as it is.** The Cg library gives it GLSL, as on the Mac. Learn & Play's Direct3D 9 layer
+  sees that the renderer isn't OpenGL and sends its uploads the plain way: a draw takes what it reads as it is issued,
+  so nothing ever waits for the graphics card to be done with a buffer.
+- **The core is written after the Metal core**, with the same function names where the logic is the same. Three of the
+  Metal core's files are compiled as they are, as C. Recordings of both games, drawn again by it, look as OpenGL's do,
+  from the title to the note highway.
+- **A draw that samples the picture it draws into** (the tuner's glow) samples a copy of it, as on the Mac.
+- **Anti-aliasing** (`RS_METAL_MSAA`, off by default as on OpenGL) has the Metal core's rules: a pass of the 3D scene
+  draws into twins of its targets with 2, 4 or 8 samples, which become the game's own pictures as the pass ends. It and
+  `RS_METAL_ANISO` can change while the game runs. Learn & Play's back buffer has it too, for the highway, the menus and
+  the texts: the game clears it only while it starts, and a first draw over all of it counts as a clear (`vk_pass.c`).
+- **A call of the game's records no Vulkan command.** It adds to a list of the frame (`vk_pass.c`): passes with their
+  draws, and copies. When the frame is shown, flushed or read back, the list goes to a thread of the renderer's own
+  (`vk_record.c`), which makes commands of it and gives them to the graphics card. The game's thread goes on with the
+  next frame, at most two ahead of the card.
+  - Uploads go in front of everything, unless the frame has already used what they replace. All barriers go in one call
+    before a pass.
+  - A chip that draws in tiles (the Raspberry Pi's, Apple's, a phone's) brings each picture from memory into its tiles
+    as a pass begins and writes it back as it ends, unless it is told not to. The whole list knows what is needed
+    (`vk_rules.c`): nothing is stored that is replaced before anybody looks at it, nothing is loaded that is cleared or
+    drawn over whole, and depth that no draw of a pass uses is left alone. A highway frame of Learn & Play moves 65 MB
+    of pictures at 1080p that way instead of 165, and one of the Mac game 49 instead of 132.
+  - Whether a draw covers its whole target is worked out from its vertices and the text of its vertex shader
+    (`vk_cover.c`).
+  - One rule guesses about the next frame: depth is dropped at a frame's end once 60 frames in a row have begun by
+    clearing it. If a later one needs it after all, the log says so, that one picture is wrong, and that depth is kept
+    from then on.
+- **Memory** (`vk_mem.cpp`, the Vulkan Memory Allocator) is asked of the driver in pieces of 64 MB at most. The
+  recordings of both games need 270 to 530 MB of it. When it runs out, what has been deleted is waited for and given
+  back. Then the game goes on without what there is no room for: a texture is black, or anti-aliasing is off.
+- **When the graphics card is lost**, or stops answering for 10 seconds, the pictures are gone and the game ends
+  (`vk_stop.c`). After either trouble the next start draws with OpenGL, and the log says why:
+
+  ```
+  [rs-gl] renderer: OpenGL (Vulkan was chosen, but the last game drawn with it had to stop: the graphics card was lost)
+  ```
+
+  The start after that is Vulkan's again. What carries the word is a file in the game's part of the home,
+  `vulkan-stopped`, removed as it is read.
+- **The CPU never reads the GPU's memory.** Every buffer has a copy of its own on the CPU's side. One that is written
+  once gets a copy in the GPU's memory too. Of one that changes, the part a draw reads goes into the frame's own memory
+  (`vk_ring.c`), once however many draws read it. Vertices that don't sit on 4 bytes are spread out on the way.
+  - Learn & Play's Direct3D layer keeps every buffer's contents itself, as the game writes into them. The renderer reads
+    them there (`rs_gfx_buffer_memory`) and has no copy of its own.
+- **Depth** that is no texture (Learn & Play's scene has it so) is made for drawing alone, as AMD's driver compresses it
+  better then. Neither game reads it back. If somebody does, it becomes one that can be read.
+- **Textures** keep the format the game gives them. S3TC is asked for format by format, as the Raspberry Pi 5 samples it
+  and yet says no to the feature. A card that can't sample it gets the textures unpacked, 4 to 8 times as large, and the
+  log says so.
+- **Shaders**: a pass over the words (`vk_glsl.c`) makes GLSL for Vulkan of the games' GLSL 1.20, and Khronos's glslang
+  makes SPIR-V of that. Each shader is converted once, alone: its varyings have fixed places by their names, and the
+  pass writes down the place of every uniform.
+  - Linking a program takes the pass alone. The SPIR-V, some 5 ms a shader, comes from up to 8 helper threads
+    (`vk_cache.c`), and the first draw with the program waits for it. That is nearly always at once: both games link a
+    program in the frame they draw it in. So the helpers have the same priority as other threads, and glslang, whose
+    first use takes 300 ms, is made ready ahead by a helper with nothing to do.
+  - Each shader's SPIR-V is kept in a file, in `cache/vulkan` of the home, or of its `learn-play` for Learn & Play
+    (`RS_METAL_CACHE_DIR` moves it, `RS_METAL_CACHE=0` keeps nothing), so it is made once. A file that is cut off,
+    damaged or another version's isn't used: that shader is made again. What nobody has used for 90 days goes.
+- **Pipelines** (a pair of shaders with the state they are drawn with) take 3 to 6 ms each to make, 30 at worst. So the
+  ones a run will need are made as it starts, by the same helpers (`vk_ready.c`), and the first draw finds them.
+  Culling, depth and stencil are no part of one where the card has extended dynamic state 1.
+  - `known_pipelines.tsv`, built in, lists the pipelines both games were seen to draw with: the hashes of two shaders
+    and the state, nothing of a game's. `linux/record_pipelines.py` adds what new runs drew with.
+  - The shaders themselves come from the player's own files. The first start with Vulkan chosen takes them out, in three
+    seconds or less (`linux/install/rs_shaders.py`, with the Mac's tools for its Metal corpus), into `shaders.glsl` in
+    the renderer's cache folder. A start does so again when the game's files or this version have changed.
+  - What a run draws with that the list hasn't got is noted in `pipelines.txt` there, and is ready in the next run.
+  - A pipeline that is still missing at a draw is made there and then. `RS_METAL_CACHE_STATS=1` has the log name it.
+- **The window** (`vk_present.c`, `rs_gfx_create_window`). The program makes the window, with SDL. The renderer asks it
+  for a surface and its size, and shows the frames in it by itself.
+  - A frame's end: its list goes to the graphics card first, so that the card is at work before anything waits for the
+    desktop. Then the lists' thread fetches the window's next image, draws the picture into it in one last pass, and
+    presents it.
+  - That pass turns the picture upright, fits it into the window, sharpens it and puts a mod's colour grade over it
+    (`vk_present_pass.c`), with the filters of the OpenGL shell. The two pictures are at most 2 of 255 apart, and 5 with
+    all of it at once.
+  - The game's picture can be scaled and sharpened before that, for the mods' overlay to be drawn over it at the
+    window's size (`rs_gfx_scene_end`), as the Mac game's shell has it.
+  - A caller that has its picture in a texture can have that shown, with no copy (`rs_gfx_present_texture`). Learn &
+    Play's Direct3D layer does, with its back buffer, while no mod draws over it.
+  - The wait for the screen is a call of its own (`rs_gfx_wait`): until the frame just presented is on the screen, or
+    the one before it. Where the driver tells when a frame is there (`VK_KHR_present_wait`, or its second version), it
+    goes by that. Else it goes by the graphics card, and by the next free image of the window. (Mesa before 26.2.6 calls
+    such a wait in an X11 window a lost graphics card when its time is up. It is taken for what it is.)
+  - Without vertical sync the newest frame is shown (`MAILBOX`), or each at once where the desktop hasn't that.
+  - A frame goes to the desktop as soon as it is made, with one before it at most still waiting for the screen. On
+    Wayland without its fifo protocol (`wp_fifo_v1`) a present itself waits for the one before it, behind a window no
+    one sees for good. The program looks for that protocol as it opens the window (`rsl_wayland_holds`), and tells the
+    renderer where it is missing (`rs_gfx_window::holds`). There the last frame has to be on the screen before the next
+    is handed over, from the first one on. Where the driver doesn't tell when a frame is there, no present may wait: the
+    newest frame is shown, and the game keeps the screen's rate itself.
+  - SDL goes through Xwayland on such a desktop by itself, where no present was seen to wait. The games ask it for
+    Wayland where HDR is on, and `SDL_VIDEODRIVER=wayland` does too.
+  - Where the program knows of nothing, a present made while the last frame is still on its way shows whether it waits.
+    The renderer looks at the first 30 of them, and then keeps to the same rule. With low-latency presentation the last
+    is there before the next is made, and nothing shows it. So a frame that didn't come in time has to come before
+    another is handed over.
+  - A window no one can see gets no frames. Where the program isn't told, the wait has a limit, and frames are left out
+    until the desktop takes one again. Every two seconds the renderer makes the swapchain again meanwhile, in case it is
+    only the word that doesn't come.
+  - A swapchain that no longer fits, a lost surface, or a present that fails cost a few frames and not the run: the
+    renderer makes the swapchain again, or asks for a new surface.
+- **The games in it** (`linux/src/vk_window.c`, for both):
+  - SDL makes the window, with no OpenGL. So the mods' overlay draws with the renderer's OpenGL calls in place of the
+    system's (`overlay_gl.c`), and Learn & Play has no context to hand from thread to thread.
+  - The wait for the screen comes after a frame is presented and before the game begins the next one. So the game reads
+    its keys and its song's clock as late as it can. One finished picture waits for the screen while the game makes the
+    next, and no more: a frame is on the screen two refreshes after the game began it.
+  - With low-latency presentation (`RS_METAL_DRAWABLES=2`) none waits, and a frame is there a refresh sooner. The
+    processor and the graphics card have one refresh together then.
+  - Where more than three frames of a second come late, one more waits, for ten seconds and then longer each time
+    (`rsl_more_waits`): one again with low-latency presentation, and two without it, but for Wayland. The log says when.
+  - Some desktops need three refreshes of a fast screen to show a frame: KDE Plasma on Wayland at 120 Hz took 25 ms from
+    a frame's beginning. A frame that takes the processor and the card nearly two refreshes together needs three as well
+    (Learn & Play's song on an integrated card at 120 Hz). With two frames under way that is 80 to 90 a second, and the
+    card is idle meanwhile. So a third may be under way there (`rsl_third_frame`). Each begins so that its commands
+    reach the card just before that is done with the last one's, so none waits there (`rsl_card_start`). It is tried
+    after two such seconds, and stays only where it makes frames a tenth more, each on the screen no later than before
+    by more than a quarter of a refresh. On a 60 Hz screen a twentieth more frames will do, each up to a refresh later:
+    KDE Plasma on an M1 with Asahi came to 41 to 55 frames a second in the menus with two, and to 60 with three, their
+    pictures about 12 ms later. One that was turned down there gets its next try after five seconds, then ten, up to
+    forty. Two are seen once more before it is kept, as a load may have ended meanwhile,
+    and now and then after that, first two seconds later, as the load may still have been ending. One that was turned
+    down gets its next try ten seconds later where the scene has become slower, and twice as long after that each time.
+    The log says when three are on their way.
+  - On a screen faster than 150 Hz a fourth and a fifth are asked for in the same way, once the one before is kept
+    (`rsl_frames_more`): KDE at 240 Hz with HDR and NVIDIA's card was four to five refreshes behind. There the rule
+    looks each half second, and allows three quarters of a refresh more: a desktop's own time differs by more than a
+    quarter of 4 ms from one second to the next. One that was turned down is tried again after five to ten seconds.
+  - Low-latency presentation has them all as well, from when one picture waits. Without them KDE Plasma at 240 Hz came
+    to 160 frames a second there: two frames in three refreshes.
+  - Where a frame takes the graphics card longer than a refresh, frames would begin in pairs, 25 ms and 8 ms after one
+    another on a 120 Hz screen, and the notes would jerk by that. So a frame begins no sooner after the last one than
+    nine tenths of what frames have taken lately (`rsl_even_start`). The card isn't free before that, so no picture is
+    later.
+  - Learn & Play's wait is at the end of Present, outside the device's lock. With `RS_FPS`, the clock's wait comes
+    before the keys too.
+  - Frames that come faster than the screen's rate, as with no display, aren't held by it: the program keeps the rate
+    itself, as with OpenGL.
+- **The render API for mods** (note and highway colours) is the Metal core's, with the same rules and hashes
+  (`vk_render.c`). A mod makes its rules as it loads. Learn & Play reads the Renderer setting after that, and OpenGL can
+  still take over as the window opens. So the rule a mod holds is `rs_gfx.c`'s, and goes along to the renderer that
+  draws.
+- **Known limits** at 120 Hz, on KDE Plasma and an integrated Intel card:
+  - The Mac game's menus fall below 100 frames a second for some seconds at times on Kubuntu 26.04, where OpenGL keeps
+    120: 92 to 114 on average over eight runs. Why isn't known. It is so with and without the last changes to
+    `rsl_third_frame`, and Manjaro with KDE keeps 120.
+  - After a load, a third frame may stay under way for up to about 15 seconds though two would do: notes are then 8 ms
+    later (25 ms after a frame's beginning, for 17). The look after two seconds often falls into the same load. Seen in
+    the Mac game, in four of six runs.
+- **HDR** has two ways into its window: [HDR](#hdr).
+
+Its switches: `RS_GRAPHICS_CARD`, the player's choice of a card ([below](#the-graphics-card)); `RS_VK_DEVICE=<part of a
+card's name>`, which goes before it; `RS_VK_FRAME_LOG=1`, a line a second in the log with the frames and how long after
+its beginning each is on the screen, and another with what the rules above go by (without it, that second line is there
+every ten seconds); for tests `RS_VK_VALIDATE=1` (Vulkan's validation layer), `RS_VK_LESS=1` (as a card with the least
+it needs), `RS_VK_ONE_THREAD=1` (all of it on the game's thread) and `RS_VK_POISON=1` (whatever a pass is told to drop
+is painted) and `RS_VK_READY_FIRST=1` (no draw before all known pipelines are made). `RS_METAL_PASS_TIMES=FILE` lists a
+frame's passes, as on the Mac: the graphics card's time for each, and the megabytes it loads and stores.
+
+### The graphics card
+
+`RS_GRAPHICS_CARD` names a card by its PCI numbers, which it keeps in another slot and under another driver. A start
+(`linux/install/rs_cards.py`, for both games) looks for it among the render nodes in `/sys/class/drm`.
+
+- **Vulkan**: the renderer takes the card with those numbers (`vk_host.c`), of two alike the one at the place given
+  (`VK_EXT_pci_bus_info`). Where Vulkan can't use it, OpenGL draws.
+- **OpenGL**: the choice is the driver's, by the environment. NVIDIA's own takes `__NV_PRIME_RENDER_OFFLOAD=1`, and the
+  card's node in `__NV_PRIME_RENDER_OFFLOAD_PROVIDER`. Mesa takes `DRI_PRIME=pci-…`. Where another maker's EGL driver
+  is installed too, that one is asked first, so EGL gets Mesa's alone (`__EGL_VENDOR_LIBRARY_FILENAMES`). What a
+  desktop's own hint has set of these for the menu's entry gives way to the player's choice.
+- **OpenGL is tried first**, in a process of its own: the session's display and a compatibility context, with no window.
+  A driver that can't hand its pictures to this desktop would otherwise leave the game without a window. Where the try
+  fails, the environment stays as it was.
+- **A card that isn't there**: the start sets `RS_GRAPHICS_CARD=auto`, so Learn & Play's program doesn't take the choice
+  from its `options.env` either.
 
 ## Libraries
 
@@ -1612,12 +1950,15 @@ What differs from the Mac:
   the Darwin layer's, which makes each setup anew, as the original game does.
 - **A clean quit while the gear loads.** The two replacements (`num_table_free`, `json_key_table_free`) are written,
   but the shutdown that calls them isn't run ([Input](#input)).
-- **Adv Display Settings** has eleven of RS Re-ARMed's options, not the Mac's thirteen (`menu_options_common.c` under
+- **Adv Display Settings** has twelve of RS Re-ARMed's options, not the Mac's thirteen (`menu_options_common.c` under
   `#ifdef __linux__`, and `cache_overlay.py`'s `LINUX_MENU_OPTIONS`). They are: frame rate, any window shape, the
   multithreaded GL engine, low latency, sharper upscaling, full resolution, render scale, sharpening, anti-aliasing
-  (off by default here), texture filtering, and the performance overlay. Left out are the renderer's choice, and the
-  Metal renderer's options that have no OpenGL form (COLOR). Learn & Play's (new in 1.24.0) is the same list in the same
-  words (`LP_LINUX_MENU_OPTIONS`). `make -C linux check-lp-menu` (in `check` and `lp-check`) holds both games' native
+  (off by default here), texture filtering, HDR (`rsHdr`, not released), and the performance overlay. Left out are the
+  renderer's choice and COLOR. HDR is Linux's own row in COLOR's place, as COLOR's Vivid is one of its levels
+  (`LINUX_HDR` in `cache_overlay.py`). The window's format is chosen as it opens, so
+  a change waits for the next start. The multithreaded GL engine's row is locked while Vulkan draws, as the Mac's is
+  with Metal. Learn & Play's (new in 1.24.0) is the same list in the same words
+  (`LP_LINUX_MENU_OPTIONS`). `make -C linux check-lp-menu` (in `check` and `lp-check`) holds both games' native
   rows to the overlay's.
 - **The menu overlay** is made at setup and refresh. The start, Learn & Play's too (new in 1.24.0), remakes it:
   - when `cache_overlay.py` or `bank_players.py` has changed (`.rearmed/overlay-tool` records the ones that made it)
@@ -1781,9 +2122,9 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - the program and its libraries in `usr/lib/rs-rearmed`, with the build system's SDL 3, the one library a system may
     lack
   - the setup in `usr/share/rs-rearmed`: `rs_install.py`, `rs_settings.py`, `rs_gui.py`, `rs_dropdown.py`,
-    `rs_mods.py` with the Mac installer's `mods.json`, the version, the commit built, the licences, and the Mac tools it
-    uses (`gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`,
-    `psarc_pack.py`, `logo.py` with `tag.png`, `targets.py` with `mac-x64/target.toml`)
+    `rs_cards.py`, `rs_mods.py` with the Mac installer's `mods.json`, the version, the commit built, the licences, and
+    the Mac tools it uses (`gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`,
+    `psarc_extract.py`, `psarc_pack.py`, `logo.py` with `tag.png`, `targets.py` with `mac-x64/target.toml`)
   - `usr/bin/rs-rearmed` as the command: `install/launch.sh`. It runs the setup with the system's Python 3, and says
     so in a window when there is none.
 
@@ -1885,13 +2226,28 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   fetch gives Steam 120 s to start and sign in at a setup, and 30 s at a refresh, as the Mac installer does.
 - **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's. It has Install, Refresh
   Game Files, and Settings and switches.
+  - **The renderer's row** (not released) is where the Mac's is, and on the settings page too: one setting. The graphics
+    card's is on that page, where there is more than one or one was chosen (`rs_settings.offered`). Play needs no
+    Install before it here, so a choice is written as it is made. The window reads both files again when it gets the
+    focus, as a game may have gone back to OpenGL meanwhile.
   - The settings come from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the Swift source).
     Each option is marked with whether the Linux build has it.
-  - The page's layout is Linux's own, over the Mac's lists. Under each option is a line of at most 100 characters
-    (`LINUX_BRIEF`). Its whole description is behind an information button: a popover, with the description as its
-    tooltip too. The switches tried for less delay or a lighter picture are shown in their groups
-    (`LINUX_NOT_ADVANCED`). Each group has an order of its own (`LINUX_ORDER`).
-  - Three of Linux's own options reach outside the game's folders:
+  - The page's layout is Linux's own, over the Mac's lists. Under each option is a line of at most 60 characters
+    (`LINUX_BRIEF`, and `MOD_BRIEF` for the built-in mods; 100 before, not released). Its whole description is behind an
+    information button: a popover, with the description as its tooltip too. The switches tried for less delay or a
+    lighter picture are shown in their groups (`LINUX_NOT_ADVANCED`). Each group has an order of its own
+    (`LINUX_ORDER`).
+  - Each row has its switch, list or field at the right end, as rearmed-mods' settings app has its switches (not
+    released; before, checkboxes at the left).
+  - What an option left alone comes to is worked out in `rs_in_effect.py` (not released): from the Rocksmith.ini the
+    next start reads, the copy's `steam.env`, Steam's `loginusers.vdf`, and this edition's defaults. The page has it as
+    the empty fields' placeholders, and to know whether exclusive mode is on. An option another one decides is greyed
+    (`SettingsPage.hold`), and what it was set to is what the page saves.
+  - Every heading of the page folds, as the Mac's Advanced does (not released). How the player left them is in
+    `settings-page` in the home, for both games' pages. An option that is only for another one (`rs_settings.UNDER`)
+    waits behind that one's arrow until it is on. A value that isn't valid is brought in sight, wherever it is.
+  - Three of Linux's own options reach outside the game's folders. The first two are on by default on a Steam Deck
+    (`rs_settings.DECK_ON`, not released), which is known by its firmware's names, in both games:
     - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). At a start where PipeWire's
       `clock.min-quantum` is larger than the game's buffer, it sets it to the game's buffer, through PipeWire's
       settings metadata. A helper puts it back when the game ends, unless it was set again meanwhile. The helper
@@ -2012,6 +2368,18 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     one's SHA-256), it puts them beside the program.
   - **A build folder** given with `RS_BUILD_DIR` is recorded in `learn-play/build-dir`, for the starts and setups after
     it.
+  - **Where things go** (`rs_places.py`; not released), for both games:
+    - **The build folder** chosen in the window gets a folder of the installer's own name in it, `rs-rearmed-build`, as
+      on the Mac. In that, a folder the setup makes itself is marked with a file, `.rs-rearmed-build`, that names the
+      home it is for.
+    - **Deleting the build's files** (`--delete-build`) takes the names a setup makes, in the home's `build/` or in a
+      folder with that mark. Without the mark nothing is deleted, and the log says so. Links and anything else in the
+      folder stay. `build-deleted` in the game's home then tells a relink that the game is to be built again, not that a
+      disk is missing.
+    - **The game's copy** (`--game-files`, `RS_GAME_COPY_DIR`) can be in a folder on any drive, with `game/` a link to
+      it. The moves are the Mac's (`gamefiles.py`): the new copy is made whole beside its place, then swapped in, and
+      the old one goes last. Linux's part is that any folder can be chosen, and that a drive without clones takes a
+      real copy. A name that is taken in the folder is left alone (`game 2`).
   - The start and the build folder are one code with the Mac game's on arm64 (`rs_lp.py`, `rs_mac.py`).
 - **Learn & Play's Settings and switches page** (`SettingsPage` with `lp`; new in 1.24.0) writes
   `learn-play/settings.env` and `options.env`. It has the built-in mods, and the options its program reads on Linux

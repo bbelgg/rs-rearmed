@@ -136,6 +136,24 @@ start the game again. MULTIPLAYER is then the game's own, and each player's inpu
 
 More: [Three and four players](details/INSTALL.md#three-and-four-players).
 
+### HDR
+
+On an HDR screen or projector, stage lamps and other lights can be brighter than white. Text and menus stay as bright as
+before. HDR is off by default. It has been seen on one HDR projector, with KDE Plasma and an NVIDIA card. Please
+[report](https://github.com/bbelgg/rs-rearmed/issues) how it looks on yours.
+
+1. Turn on HDR in your desktop's display settings. You need a Wayland desktop with colour management, such as KDE
+   Plasma, GNOME, Hyprland or sway. There is no HDR on X11.
+2. In **Settings and switches…**, set **HDR**. **Auto HDR** suits most screens. **Real glow** also keeps the brightness
+   of lights that shine over each other, for more graphics work. In the game, **OPTIONS → ADV DISPLAY SETTINGS** has the
+   same **HDR**. A change there takes effect the next time the game starts.
+3. Set the brightness by eye. This command shows a test picture that says what to do:
+   `./RS_Re-ARMed-<version>-x86_64.AppImage hdr-test`
+
+**Vivid colours**, in the same setting, makes the picture more saturated on a wide-colour screen, and no brighter.
+
+More: [HDR](details/INSTALL.md#hdr).
+
 ## Settings and switches
 
 **Settings and switches…** in the installer sets the game's options: the built-in mods (custom songs, skipping the
@@ -186,9 +204,14 @@ Remastered. Instead:
 To install it:
 
 1. In the installer, set **Game** to **Learn & Play**.
-2. Click **Install**. Steam downloads the game and your DLC, and the installer builds it. When it needs you, a box
+2. Click **Install** (**Build & Install** in the next release). Steam downloads the game and your DLC, and the
+   installer builds it. When it needs you, a box
    says so, as in [step 4](#4-when-it-needs-you).
 3. Start **RS Re-ARMed Learn & Play** from your applications menu.
+
+Short of space? (not released) **Game files** puts the installer's copy of the game on another drive, for either game.
+**Build folder** does the same for the build, and **Delete build files after install** frees about 0.5 GB when it is
+done. The next version may then have to build the game again.
 
 Then:
 
@@ -242,11 +265,12 @@ or **Windows game folder**. Your DLC isn't downloaded then.
    [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable and open it, as in
    [step 2](#2-open-it).
 2. Set **Game** to **Rocksmith 2014 for Mac** or **Learn & Play**, whichever you own, and click **Install**. To
-   stop the build, click **Close**, then **Stop and Close**. The next install goes on from there.
+   stop the build, close the window, then click **Stop and Close**. The next install goes on from there.
 3. Start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from your applications menu.
 
 On a Raspberry Pi 5, choose 1280x720 in the game's Visual Settings. Its graphics draw a song in Learn & Play at about 40
-frames a second then, and at about 20 at 1920x1080 ([more](PERFORMANCE.md#a-raspberry-pi-5)).
+frames a second then, and at about 20 at 1920x1080 ([more](PERFORMANCE.md#a-raspberry-pi-5)). A first install there
+starts with low picture settings (not released).
 
 If something goes wrong, see [Troubleshooting](#troubleshooting), and say in your issue which arm64 PC you have. Every
 detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).
@@ -277,6 +301,7 @@ If a message says the game has to be built again, open the installer, choose the
      ~/.local/share/applications/rs-rearmed-learn-play.desktop \
      ~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg
    ```
+4. If you put the game files or the build on another drive, delete `RS Re-ARMed` or `rs-rearmed-build` there too.
 
 4. If you installed third-party mods, delete their apps too:
 
@@ -325,8 +350,10 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   you.
 - **Setups not tried yet**, such as playing to a microphone, Steam as a Flatpak and a standalone JACK server:
   [the list](PLAN.md#open-issues).
-- **The game copy is always in your home folder.** You can't move it to another drive yet.
-- **No COLOR choice** in Adv Display Settings. It is Mac-only.
+- **The game copy on another drive** (not released) needs a drive with links, such as ext4, btrfs or NTFS. exFAT and FAT
+  don't work.
+- **[HDR](#hdr)** has been seen on one HDR projector so far. It isn't there on X11 or in a Steam Deck's Game Mode. With
+  NVIDIA's driver before version 610 it probably has 8 bits a colour, which is less smooth.
 - **No network, even to this PC.** The game, and any program it or a mod starts, can't open a network connection. So a
   sound server or display reached over the network (`PULSE_SERVER=tcp:…`, `ssh -X`) doesn't work. The usual local ones
   do.

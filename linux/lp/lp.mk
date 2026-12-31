@@ -37,7 +37,7 @@ APP_VERSION ?= $(shell cat ../VERSION)
 
 LP_APP_SRC = $(LP)/app/lp_main.c $(LP)/app/lp_screen.c $(LP)/app/lp_settings.c lp/lp_window.c lp/lp_host.c \
     lp/d3d9_ctx_egl.c
-LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/frame_wait.c src/gl_pass.c src/upscale.c src/picture_grade.c src/overlay_text.c \
+LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/frame_wait.c src/vk_window.c src/renderer.c src/gl_pass.c src/upscale.c src/picture_grade.c src/overlay_text.c src/hdr.c src/hdr_window.c \
     $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_overlay_text.c $(PLATFORM)/src/rsp_logic.c
 LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/online/online32.c
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
@@ -77,7 +77,7 @@ $(LP_TGT)/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/win-x86/*
 $(LP_TGT)/rc_target.c: $(LP_TGT)/rc_target_names.h
 	@:
 $(LPO)/overlay_text.o: LP_CFLAGS += $(TEXT_CFLAGS)
-LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/gl_pass.h \
+LP_H = $(wildcard $(LP)/shims/*.h $(LP)/shims/d3d9/*.h $(LP)/app/*.h lp/*.h src/rsl.h src/rsl_sdl.h src/rsl_vk.h src/gl_pass.h src/hdr.h \
     $(OGL)/src/rs_gfx.h $(PLATFORM)/include/*.h $(OVERRIDES)/mods/json_values.h) $(BINK)/bink2_abi.h
 # (rsp_overlay.c keeps Apple's form of two calls, which libRSOpenGL has, as on the Mac: the overlay draws into the back
 # buffer at Present with the game's own OpenGL, and the program has no system library of OpenGL's)
@@ -193,11 +193,12 @@ $(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) $(LPO)/crt.sum lp/lp-link.
 # (d3d9_ctx_egl.c). Under SDL's offscreen driver always, and under xvfb-run (X11) where it is there, which checks the
 # pictures.
 LP_WT_SRC = lp/test/lp_window_test.c lp/test/lp_window_hand.c lp/lp_window.c lp/d3d9_ctx_egl.c $(LP)/app/lp_screen.c $(LP)/shims/win32_input.c src/sdl_keys.c \
-    src/sdl_screen.c src/frame_wait.c src/gl_pass.c src/upscale.c src/picture_grade.c $(PLATFORM)/src/rsp_logic.c \
+    src/sdl_screen.c src/frame_wait.c src/vk_window.c src/renderer.c src/gl_pass.c src/upscale.c src/picture_grade.c src/hdr.c src/hdr_window.c $(PLATFORM)/src/rsp_logic.c \
     $(RUNTIME)/rc32_mem.c $(RUNTIME)/rc32_teb.c $(RUNTIME)/rc32_image.c $(RUNTIME)/rc32_seh.c $(RUNTIME)/rc_file.c
 $(LPO)/lp_window_test: $(LP_WT_SRC) $(LP_H) $(LP_TGT)/rc_target_names.h | gl
 	$(CC) $(LP_CFLAGS) -w -I$(GLDIR) $(LP_WT_SRC) $(OUT)/shims/compat.o -o $@ $(SDL_LIBS:-lGL=) -L$(OUT) -lRSOpenGL \
 	    -Wl,-rpath,'$$ORIGIN/..' -Wl,--wrap=rsl_display_refresh -ldl -lm -pthread
+check-vulkan: $(LPO)/lp_window_test  # (and in the Vulkan renderer's window: ../test/check_vulkan.sh)
 
 # Adv Display Settings' rows: the native half's list (the built-in fix as lp-host.o has it), Learn & Play's and the Mac
 # game's, against the overlay's for each (cache_overlay.py on Linux: LP_LINUX_MENU_OPTIONS, LINUX_MENU_OPTIONS). A
@@ -215,6 +216,9 @@ check-lp-menu: $(LPO)/lp_menu_list
 	   echo "Adv Display Settings ($$1): the native half and the overlay have the same $$(echo "$$native" | wc -l) rows"; \
 	   for d in "0 16X" "16 16X" "1 1X"; do shown=$$(env -u RS_METAL_ANISO $(LPO)/lp_menu_list $$1 $${d% *}) || exit 1; \
 	     [ "$$shown" = "$${d#* }" ] || { echo "a TEXTURE FILTERING default of $${d% *} shows as $$shown"; exit 1; }; done; \
+	   for d in "opengl=" "vulkan=rsMultithreadedGL: OPENGL ONLY"; do \
+	     shown=$$(env -u RS_GL_MTENGINE $(LPO)/lp_menu_list $$1 locked $${d%%=*} | grep -v "rsMetalFXUpscaling\|rsModSettings"); \
+	     [ "$$shown" = "$${d#*=}" ] || { echo "with $${d%%=*} drawing, these rows are locked: $$shown"; exit 1; }; done; \
 	 done
 check: check-lp-menu
 

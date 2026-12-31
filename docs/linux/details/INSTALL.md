@@ -88,13 +88,13 @@ system, as for any recording program. What it needs from the desktop, and what h
    [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), or make one from git
    ([From git, in one step](#from-git-in-one-step)).
 2. Make it executable and open it from the file manager. With nothing set up yet, it opens **RS Re-ARMed Installer**.
-   This is the Linux counterpart of the Mac installer's window. It has the game folder, **Settings and switches…**,
-   **Install** with its progress, a box for what Steam needs from you, and the log.
+   This is the Linux counterpart of the Mac installer's window. It has the game folder, the renderer (not released),
+   **Settings and switches…**, **Install** with its progress, a box for what Steam needs from you, and the log.
 3. Leave **Mac game folder** empty and click **Install**.
 
 Whenever the setup needs you, the box above the log says what to do, with a button for it. The setup goes on by itself
-when that is done. **Stop** in the box ends the run. With no box, **Close** and then **Stop and Close** end it. What is
-done is kept, and the next run goes on from there.
+when that is done. **Stop** in the box ends the run. With no box, close the window
+and click **Stop and Close**. What is done is kept, and the next run goes on from there.
 
 Other ways it can run:
 
@@ -142,6 +142,8 @@ as root, it says so and stops.
    - The list of what the account owns comes from its ownership ticket, where Steam wrote one. Else it comes from
      Steam's caches: the licenses in its package cache whose app info names the game as their parent.
    - A DLC that fails doesn't stop the setup. Refresh Game Files gets it later.
+   - A setup over one that has DLC only looks for new ones. Where Steam is closed it doesn't open it for that. Where
+     Steam isn't signed in it waits 30 seconds, not two minutes (not released). Refresh Game Files does open Steam.
 4. **Copying the game files.** This makes RS Re-ARMed's own copy of the game, `~/.local/share/rs-rearmed/game`
    ([Game files](#game-files)), with the [title logo](#the-title-logo) and the menu overlay. On btrfs the Bazzite PC's
    312 files, 7.7 GB, were cloned in eight seconds.
@@ -152,10 +154,24 @@ The window's other controls:
 - **Mac game folder** stays empty for Steam's download. Choose a folder (**Browse…**) only for a game that is
   somewhere else, such as a copy from a Mac. The installer remembers it for the next **Install Again**, for each game.
   With a folder chosen, no DLC is downloaded.
-- **Settings and switches…** sets the game's switches ([Settings and switches](#settings-and-switches)). A change
+- **Renderer**, as in the Mac's window: OpenGL or Vulkan (a trial, not released). It is there only where the build has
+  the Vulkan renderer, as a release's has. Its choice is in a file of its own, `renderer`, as the Mac's is. **Settings
+  and switches** has the same setting.
+- **Build folder** (not released), for a game that is built on your PC: Learn & Play, and the Mac game on arm64. With
+  **Browse…** you choose another folder, on another drive too. The installer makes `rs-rearmed-build` in it. Its path
+  can't have a space in it. The build files in the folder before are deleted once the new build is installed.
+- **Delete build files after install** (not released), for the same games, off by default. It frees about 0.5 GB for
+  Learn & Play and 0.3 GB for the Mac game, and deletes only what the installer made. The cost comes with a new
+  version of RS Re-ARMed: the game then has to be built again, as long as the first time, where the kept files mostly
+  make that a matter of seconds. On the Mac this box is the Mac game's alone, and Learn & Play's build cleans up by
+  itself.
+- **Game files** (not released): where RS Re-ARMed's copy of the game goes ([Game files](#game-files)).
+- Each game has its own choice of renderer. It is saved as you make it, and applies the next time the game starts.
+- **Settings and switches…** sets the game's other switches ([Settings and switches](#settings-and-switches)). A change
   applies the next time the game starts, with nothing to reinstall.
-- **Download my DLC with Steam** is on by default. Off, the setup leaves the DLC. A later refresh with it on fetches
-  them.
+- **Your DLC** is always downloaded, as on the Mac (not released; before, a checkbox could leave it). With a game folder
+  chosen, no DLC is downloaded. While it downloads, **Skip the Rest** in the box ends that step once Steam has
+  finished those it is at, and Refresh Game Files gets the others later.
 - **Refresh Game Files** shows once the game is set up. It has Steam fetch DLC you bought since, and syncs the copy
   with Steam's folders again ([Game files](#game-files)).
 - **Show Log File** opens the `logs` folder, with `installer.log`. Every setup and refresh writes it. The one before is
@@ -171,7 +187,8 @@ When a run ends, the box above the log says how it went:
   [custom songs](#how-the-game-finds-dlc).
 - Or that the install did not finish, with **Try Again** and **Show Log File**.
 
-**Install** then becomes **Install Again**, and **Close** ends the installer.
+**Install** then becomes **Install Again**. Closing the window ends the installer. In gamescope, such as a Steam Deck's
+Game Mode, windows have no X, so the installer has a **Close** button there.
 
 Later, start **RS Re-ARMed** from the applications menu. Its action **Installer and Settings** opens this window
 again. With the menu entry, a copy of the AppImage is kept in the home folder's `app/`, and the entry starts that. So
@@ -196,7 +213,7 @@ Play is set up. **Install** then takes the steps of the Mac installer's Learn & 
    - The first build takes the longest: about 8 minutes on a 4-core PC ([figures](PERFORMANCE.md#learn--plays-build);
      not released, with 1.24.0 about 40 on a 6-core PC).
    - It needs about 2 GB. About 500 MB of that stays: the program, and what later builds and relinks use.
-   - **Close**, then **Stop and Close**, ends it. The next Install goes on from there.
+   - Closing the window, then **Stop and Close**, ends it. The next Install goes on from there.
 4. **The install.** The program goes in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu,
    when **Add the game to the applications menu** is on.
 
@@ -249,6 +266,10 @@ no **Game** row.)
   - Two things are lighter there since (not released): textures have the game's own filtering by default
     (`RS_METAL_ANISO`), and the graphics chip no longer loads and stores pictures nobody reads. That is worth a quarter
     of a song's frame ([Performance](PERFORMANCE.md#a-raspberry-pi-5)). Not timed in play yet.
+  - A first install on a Pi starts with low picture settings, in both games (not released): `VisualQuality=0` (Low) in
+    the game's `Rocksmith.ini`, and **Sharper upscaling** (`RS_METAL_UPSCALE`) off. It is done where the PC draws with
+    the kernel's `v3d` driver alone, and never over settings you have made. Change them in the game's Visual Settings
+    and in Settings and switches.
 - **Sound**: on the Pi 5, **Exclusive mode** couldn't open the output (card 0), and the game played through PipeWire.
 - **The Mac game's videos** (the lessons' and the calibration's): a lesson's was seen on the M1. Its sound hasn't been
   listened to yet ([Video](../ARM64.md#video-bink)).
@@ -319,6 +340,7 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 |---|---|
 | `all` | A C and C++ compiler, `make`, Python 3, `curl`, `patch` and `xz`. The sources of zlib-ng, FFmpeg, libpng and libjpeg-turbo are downloaded once and checked. SDL 3's headers for the window: without them `rs-rearmed` is built without it, and `--run` says so and stops. ALSA's headers for the sound (with SDL 3's). PipeWire's, PulseAudio's and JACK's headers for their modules: each module is built where its headers are. |
 | `gl` | OpenGL's and EGL's headers |
+| `vulkan` (a trial, not released) | Vulkan's headers, the Vulkan Memory Allocator's, and glslang's libraries |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
 
 `linux/install/Containerfile` lists Ubuntu's packages for all of them. An image-based system such as Bazzite or
@@ -331,6 +353,7 @@ on the host.
 | `CFLAGS` | `-O2 -g` | the compiler's flags |
 | `PYTHON` | `python3` | the Python the build's generators run with |
 | `RC_IMAGE` | `build/steamless/Rocksmith2014_x64_decrypted` | the game's decrypted code, for `make check`'s run of the game's initializers (skipped without it) |
+| `VULKAN` | off; `container-build.sh`: `1` | `1`: `appimage` and `appdir` carry the Vulkan renderer (a trial, not released). `container-build.sh` has what that takes in its container, and leaves it out with `0` |
 | `CONTAINER_ENGINE` | podman, else docker | the container tool of `container-build.sh` and `build-from-git.sh` |
 
 ### 4. Set up and play
@@ -352,7 +375,7 @@ python3 linux/install/rs_install.py machine   # what this machine has of what th
 The AppImage takes the same commands: `./RS_Re-ARMed-<version>-x86_64.AppImage status`.
 
 - `setup --game DIR` takes the Mac game from a folder, such as a copy from a Mac.
-- `--no-download` asks nothing of Steam. `--no-dlc` leaves the DLC.
+- `--no-download` asks nothing of Steam. `--no-dlc` leaves the DLC, which the window has no choice for.
 - `--home DIR` (before the command) uses another home folder.
 - `--steam DIR` uses another Steam folder. Setup, refresh, run and status all take it.
 
@@ -400,8 +423,16 @@ after **Players** was switched on or off also makes it again, as on the Mac (3 a
 - **Disk use.** Where the file system has clones (btrfs, XFS) and Steam's folder is on the same one, every file is a
   clone, made by the kernel's own call. That takes seconds and no extra space, though `du` counts the full size.
   Elsewhere the copy is a real one, after a check for room.
-- **A Steam library on another drive.** The copy is always in the home folder. When the drive is another file system,
-  it is a real copy. Keeping the copy on the game's drive, as the Mac's **Game files** choice does: not yet.
+- **On another drive** (not released). **Game files** in the installer's window says where the copy is: **In your home
+  folder**, or a folder you choose with **On another drive…**, in which it makes `RS Re-ARMed/`. **Install** or
+  **Refresh Game Files** then moves the copy there, with everything in it, and removes the old one. It works for
+  either game.
+  - The game then needs that drive connected. Without it, a start and the installer say where the files are.
+  - Mount the drive in the same place each time. If the files are gone for good, delete the link `game` in RS
+    Re-ARMed's folder (`learn-play/game` for Learn & Play) and install again.
+  - The drive needs a file system with links, such as ext4, btrfs, XFS or NTFS. exFAT and FAT are refused.
+  - From a terminal: `setup --game-files FOLDER` or `refresh --game-files FOLDER`, and `home` for the home folder. There
+    `game/` (or `learn-play/game/`) is made in FOLDER itself. `RS_GAME_COPY_DIR` does the same.
 - **Refresh** after new DLC or custom songs: **Refresh Game Files** in the installer, or `refresh`.
   - It has Steam fetch the DLC bought since. Steam must be open and signed in; otherwise it says so and goes on.
   - It copies new and changed files and removes what the sources no longer have. It touches nothing else.
@@ -472,8 +503,10 @@ In the table, `…` is `~/.local/share/rs-rearmed`. Where `$XDG_DATA_HOME` is se
 | `…/steam/<account>/221680/remote/` | your profiles and progress |
 | `…/logs/` | `last-run.log` and `previous-run.log` (the game's); `installer.log` and `previous-installer.log` (the setup's and the refresh's); `netguard.log` (the network guard's refusals); `seed.log` (the saves copied from Steam's) |
 | `…/mods/` | mods loaded at startup |
+| `…/settings-page` | if you folded or opened a heading of that page: which are open |
 | `…/settings.env` | if you switched any off: the built-in mods switched off ([Settings and switches](#settings-and-switches)) |
 | `…/options.env` | if you set any: every other switch set ([Settings and switches](#settings-and-switches)) |
+| `…/renderer` | if you chose one: what the game draws with, `opengl` or `vulkan` (a trial, not released). With Vulkan also `vulkan-session`, while the game runs, `vulkan-stopped`, from a game whose graphics card was lost or full to the next start, `renderer-fallback.txt`, after two crashes in a row, and `cache/vulkan/`: the game's shaders, taken from its files at the first start with Vulkan, as they came and as the graphics card takes them. Learn & Play has all of these in `learn-play/`. `cache/` can be deleted: the next start makes it again ([Settings and switches](#settings-and-switches)) |
 | `…/guitar-input.ini` | if you made one: the guitar input's channel and gain ([Guitar input](#guitar-input)) |
 | `…/input-level-calibrated` | made by the game's first calibration. The level saved in your profile counts from then on. Delete it to start over ([Guitar input](#guitar-input)). |
 | `…/dlc-fetched.json` | the DLC already fetched from Steam, or found to have nothing to fetch. The next setup or refresh skips them. |
@@ -532,6 +565,17 @@ Enter (Play Song). Then tune, or skip with Delete and Enter on "Yes, continue wi
   desktop's own way into full screen (its shortcut or a window rule) works too. The game is told either way.
 - **At the start**: the game's own Windowed Mode setting (Visual Settings) is followed. `RS_FULLSCREEN=1` or `0`
   forces full screen or a window at every start.
+- **The resolution** (not released): **Resolution** in **Settings and switches**, under Picture. The default is the
+  screen's own in full screen, and 1280x720 in a window.
+  - In full screen, the game draws at the resolution and its picture is scaled up to the screen. That is less graphics
+    work, and a softer picture. The desktop's own resolution doesn't change. The picture keeps the screen's shape.
+  - In a window, it is the size the window starts with. Dragging its edges changes that, as before.
+  - The Mac game has no such setting in its menus (`RS_RESOLUTION`). Learn & Play has one, **Resolutions** in its Visual
+    Settings, and the installer's Resolution is that same setting. A change in either place shows in the other. The
+    game's Windowed Mode is Exclusive Fullscreen while it has a resolution of its own, as Non-Exclusive Fullscreen
+    always has the screen's.
+  - What decides it instead: a **Render scale** other than 100%, and Learn & Play's **Desktop size**. Resolution is then
+    greyed, with the size that comes of it where that is known. In a window of the Mac game both count.
 - **Which display**: full screen covers the display the window is on. On Wayland the desktop chooses where a window
   opens. With rearmed-mods' Start On Secondary Monitor, full screen opens on the display it names. On X11 a window
   does too.
@@ -549,11 +593,92 @@ paths it takes on a Mac.
 - There is no Metal renderer, so no choice, no fallback and no `renderer` file.
 - The Metal renderer's picture switches are done on OpenGL here: render scale, sharper upscaling, sharpening, full
   resolution, anti-aliasing, texture filtering, low-latency presentation, and the performance overlay as MangoHud.
-  Its colour choice is not ([Settings and switches](#settings-and-switches)).
+  Its colour choice is one of [HDR](#hdr)'s ([Settings and switches](#settings-and-switches)).
 - `logs/last-run.log` names the graphics card, its driver and the window system
   (`[rs-rearmed] graphics: …, by … (OpenGL …); the window through …`).
 - On a laptop with two graphics cards, the applications menu's entry asks the desktop to start the game on the
   dedicated one (`PrefersNonDefaultGPU`).
+
+#### More than one graphics card
+
+New, and not released. **Graphics card** in **Settings and switches**, under Picture (`RS_GRAPHICS_CARD`), says which
+card the game draws on, with OpenGL and with Vulkan. It is there when the PC has more than one, or when one was chosen
+before. Each game has its own choice. It has been used on one PC with two, an NVIDIA and an AMD card, to draw on the
+NVIDIA one.
+
+- **Automatic**, the default: OpenGL takes the card the desktop draws with, and Vulkan the first one the system lists.
+  Which screen is the main one makes no difference.
+- **A screen on another card**: the window can be on any screen. Where the screen is connected to another card, the
+  driver hands each picture over to that one, which can cost some speed. So the card your screen is connected to is
+  usually the best choice.
+- **A card that was taken out**: the game takes one by itself, and the log says so. The choice stays, for when the card
+  is back. The list then has it as "not found".
+- **A card that can't draw here**: where the chosen card has no Vulkan, or can't draw into the window with it, the game
+  draws with OpenGL. Where OpenGL doesn't start on it, OpenGL takes a card by itself.
+
+`[graphics] the graphics card chosen: …` in `logs/last-run.log` is what was asked for. The card in use is in the
+`graphics:` line with OpenGL, and in the `renderer:` line with Vulkan.
+
+For one run, set it in a terminal: `RS_GRAPHICS_CARD=10de:1e07`, with the card's PCI numbers (`lspci -nn` lists them),
+or `RS_GRAPHICS_CARD=auto` for Automatic.
+
+### HDR
+
+New, off by default, and for both games. Its picture has been measured, and seen on one HDR projector with an NVIDIA
+card, with both renderers.
+
+**HDR** in Settings and switches (`RS_HDR`), and in the game's OPTIONS → ADV DISPLAY SETTINGS, has three levels. A
+change takes effect the next time the game starts.
+
+- **Vivid colours** (`vivid`): the picture in the screen's own colours, as the Mac's Vivid. More saturated on a
+  wide-colour screen, no brighter. It makes no difference where the desktop takes the screen for an ordinary one.
+- **Auto HDR** (`auto`): the game's picture with the lights of its stage lifted above white. Its highway's lights go
+  above white where they add up. Text, menus, videos and mods' overlays stay at ordinary white. The room behind the
+  menus is a stage too, so the sun in its window is a little brighter than white. So is very bright paint, an orange
+  amplifier's. While a lesson's video is on the screen, nothing of the stage is lifted.
+- **Real glow** (`glow`): the same, and what the game's lights add up to on stage is kept, where the original cuts it
+  off at white. Some of the Guitarcade's games draw their figures brighter than white, and those shine with it.
+
+**What it needs**: a Wayland desktop with colour management (color-management-v1), and a screen with HDR turned on in
+that desktop's settings. The log's `HDR` lines say what the desktop offers, what the window has, and the reason when the
+picture stays the ordinary one. HDR turned on or off while the game runs is followed. It works with either renderer.
+
+| Desktop | HDR here |
+|---|---|
+| KDE Plasma (KWin) | Yes. Its white is 200 nits or more. Where the screen's peak is no higher, as a projector's may be, set a lower **HDR white brightness**: the log and the test picture say so. |
+| GNOME (Mutter 48 and later) | Yes. It doesn't tell the screen's peak, so 1000 nits are taken: set **HDR peak brightness**. |
+| Hyprland | Yes. It turns the screen's HDR on once the game is in full screen. |
+| sway 1.12 and later | Yes, with its Vulkan renderer and `output … hdr on`. No Vivid colours. |
+| gamescope (a Steam Deck's Game Mode) | No: it doesn't offer the protocol to a game's OpenGL window. |
+| X11, and a window through Xwayland | No. |
+
+Only KWin was tried, with one HDR projector. What the others do is from their source and a stand-in for each.
+
+**The window** has 10 bits a colour, or half floats, or 8 bits, the first that the graphics driver has. Mesa has 10
+bits. NVIDIA's driver is said to have half floats from version 610, and 8 bits alone before that. 8 bits are less
+smooth in dark places, and dithered.
+
+**Two brightnesses**, in nits:
+
+- **HDR white brightness** (`RS_HDR_WHITE`): white text and menus. Empty: as bright as the desktop shows white.
+- **HDR peak brightness** (`RS_HDR_PEAK`): the most light any part of the picture gets, and never more than the desktop
+  says the screen can show. Empty: that. Auto HDR's lamps stay below it: three quarters of the way from white to the
+  peak on a dim screen, and 2.2 times white where the peak is four times white.
+
+To set both by eye, run `hdr-test` after the AppImage's name, or `rs_install.py hdr-test`. It shows a test picture in
+the game's own window: white beside the peak, numbered steps of nits, ramps and lamps. The arrow keys set the two,
+Enter saves them for both games, and Escape leaves. A projector often maps bright light down by itself and shows far
+fewer nits than it is sent, so trust your eyes and not the numbers. Starting points:
+
+| Screen | White | Peak |
+|---|---|---|
+| A monitor or television | empty | empty |
+| A monitor of the DisplayHDR 400 kind | empty | 400 |
+| A projector in a dark room | 120 | 500 |
+
+- **The performance overlay**: MangoHud draws in the window after everything else. Its colours are given to it as an HDR
+  window has them, unless `MANGOHUD_CONFIG` is set. While the screen isn't in HDR they look grey.
+- What it costs: [PERFORMANCE.md](PERFORMANCE.md#hdr). How it works: [DESIGN.md](../DESIGN.md#hdr).
 
 ### Audio latency
 
@@ -737,7 +862,7 @@ In the game, set the audio engine setting to 1 ([Audio latency](#audio-latency),
 | Lower guitar latency (`RS_AUDIO_INPUT_LEAN`) | On | no spare buffer of guitar input |
 | Steady latency for USB audio (`RS_AUDIO_USB_STEADY`) | On | with an audio interface or the Real Tone cable; it turns on the next one too |
 | Render sound when it is needed (trial) (`RS_AUDIO_ONE_CALLBACK`) | On | each block of sound made with the newest guitar input |
-| Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) | On | SteamOS keeps PipeWire's buffers at 256 frames or more; this lowers the minimum to the game's 128 while the game runs |
+| Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) | On, as it is by default on a Deck (not released) | SteamOS keeps PipeWire's buffers at 256 frames or more; this lowers the minimum to the game's 128 while the game runs |
 | Render scale (`RS_METAL_SCALE`) | 75% | less graphics work |
 | Sharper upscaling (`RS_METAL_UPSCALE`) | Off | |
 | Low-latency presentation (`RS_METAL_DRAWABLES`) | On (2) | |
@@ -750,18 +875,19 @@ playing. Then turn off Render sound when it is needed.
 
 In Game Mode, with the game added to Steam as a non-Steam game, the same settings hold. Two things differ:
 
-- **Turn Wi-Fi power management off.**
+- **Wi-Fi power management has to be off.**
   - With it on, as SteamOS has it, the LCD model's Wi-Fi driver (Realtek's, `rtw88`) holds a processor for up to 4 ms
     at a time while it sends. The game's sound threads, which have to run every 2.7 ms, wait for it.
   - Game Mode keeps the network busier than the desktop does. There, a thread like the game's sound threads was held
     up 16 times by more than 1 ms in 3 minutes, and the sound dropped out. With power management off, it was never
     held up by more than 0.35 ms, and the same song played without a glitch.
-  - To turn it off in Steam: Settings, System, Enable Developer Mode. Then Settings, Developer, and turn Enable Wi-Fi
-    Power Management off. SteamOS keeps that in NetworkManager's settings, so it holds after a restart.
-  - Or turn on **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) in Settings and switches, to have
-    it off only while the game runs. SteamOS keeps the setting, so a run that ends without switching it back on
-    (the battery ran out, the session was killed) would leave it off. The next start of the game switches it on again
-    and says so in its log ("left off by an earlier run").
+  - On a Steam Deck the game does it by default (not released): **Wi-Fi power saving off while playing**
+    (`RS_WIFI_POWER_SAVE_OFF`) in Settings and switches is on there. Power saving is then off while the game runs, and
+    on again after. SteamOS keeps the setting, so a run that ends without switching it back on (the battery ran out,
+    the session was killed) would leave it off. The next start of the game switches it on again and says so in its log
+    ("left off by an earlier run").
+  - To turn it off for good, in Steam: Settings, System, Enable Developer Mode. Then Settings, Developer, and turn
+    Enable Wi-Fi Power Management off. SteamOS keeps that in NetworkManager's settings, so it holds after a restart.
   - Not tried: the OLED model, whose Wi-Fi is another maker's.
 - **The performance overlay is Steam's.** Under gamescope, Performance overlay (`RS_METAL_HUD`) shows nothing.
   gamescope gives MangoHud a configuration that hides it, for Steam's own overlay. Use the Performance Overlay Level in
@@ -769,38 +895,67 @@ In Game Mode, with the game added to Steam as a non-Steam game, the same setting
 
 ## Settings and switches
 
-The installer's **Settings and switches…** sets every `RS_*` switch below. The applications menu's Installer and
-Settings opens it too. The exceptions are `RS_NATIVE_HOME`, `RS_MODS_PATH`, and the diagnostics switches in
-[TESTING.md](../TESTING.md#diagnostics).
+The installer's **Settings and switches…** sets every `RS_*` switch below, and the **Renderer** (the same setting
+as in the installer's window). The applications menu's Installer and Settings opens it too. The exceptions are
+`RS_NATIVE_HOME`, `RS_MODS_PATH`, and the diagnostics switches in [TESTING.md](../TESTING.md#diagnostics).
 
 The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../../linux/install/rs_settings.py); a test holds it to the Mac installer's
 source).
 
-- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice, CoreAudio's device scan and
-  Learn & Play's desktop size.
-- **Linux's own seven**:
+- **Left out**: the switches for what Linux hasn't got. These are Metal's colour choice (whose Vivid is HDR's here),
+  CoreAudio's device scan and Learn & Play's desktop size.
+- **Linux's own twelve**:
+  - **Resolution** ([Window modes](#window-modes)), for Learn & Play its own Resolutions setting.
+  - **Graphics card** (`RS_GRAPHICS_CARD`), on a PC with more than one ([More than one graphics
+    card](#more-than-one-graphics-card)).
   - **Note timing** (`RS_NOTE_TIMING`) ([The notes and the music](#the-notes-and-the-music)).
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`). Saving it also writes or removes a WirePlumber rule.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)).
   - **Wi-Fi power saving off while playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)).
+  - **HDR** (`RS_HDR`), **HDR white brightness** and **HDR peak brightness** ([HDR](#hdr)).
 - **One more on arm64**, where the setup builds the game: **Build the old online code too** (`RS_BUILD_ONLINE`, under
   Advanced; not released).
 - **Two with Linux's names**: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling** (`RS_METAL_UPSCALE`).
-- **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files.
+- **Import from Learn & Play**, on the Mac game's page, copies Learn & Play's settings and switches into the page. Learn
+  & Play's page has **Import from Mac**. What only this page's game has stays as it is. Nothing else is copied: no
+  saves, songs or mods.
+- **Reset to Defaults** sets every control on the page back to its default. **Save** writes the files. Until then,
+  neither button has changed anything, and **Cancel** leaves the settings as they were.
 
-Under each option is one line: what it is for, and whether to use it. The ⓘ after it has the whole description. It
-shows on hover, or in a bubble at a click or a touch. The bubble also names the option's key and file.
+Each option has its switch, list or field at the right (switches in place of checkboxes: not released). Space turns a
+switch, and so does a click on its words. Under each option is one short line. The ⓘ after its name has the whole
+description. It shows on hover, or in a bubble at a click or a touch. The bubble also names the option's key and file.
 
-The groups are the Mac's. The switches tried for less delay or a lighter picture are in their groups here, not under
-Advanced, where the Mac keeps them:
+The groups are the Mac's. The switches tried for less delay or a lighter picture, and the logs, are in their groups
+here, not under Advanced, where the Mac keeps them:
 
 - in Audio and guitar input: **ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar
   input**, **Real-time audio thread** and [the trials for less guitar delay](#less-guitar-delay-trials);
-- in Picture: **Render scale**, **Texture filtering**, **Low-latency presentation** and **Multithreaded GL engine**.
+- in Picture: **Render scale**, **Texture filtering** and **Low-latency presentation**;
+- in Startup and logging: the logs, together at its end (not released).
 
-Advanced has the rest: the guitar input's file and list, the Steam account's settings and the logs.
+**Every heading folds** (not released). Click one to hide what is under it, for example **Built-in mods** if you never
+change those. The page remembers it for the next time, for both games. **HDR white brightness** and **HDR peak
+brightness** show once **HDR** is on, or with the arrow beside it.
+
+**Options that go together** (not released):
+
+- **Multithreaded GL engine** (`RS_GL_MTENGINE`) is right under **Renderer**. It is OpenGL's alone, so it is greyed with
+  Vulkan, whose renderer always works on a thread of its own.
+- With **Exclusive mode** on, **Sound system** is greyed and shows ALSA, which exclusive mode always uses. What you had
+  chosen is kept, and is back once exclusive mode is off. In Learn & Play it is on by default.
+- **Lower guitar latency** (in Learn & Play **Guitar delay: mix at the last moment**) has the other options that shorten
+  the guitar's delay under its arrow. Turning it on turns them all on, and you can switch off any of them again. Turning
+  it off puts them back. **Sound engine block** stays a choice of its own, as it goes with the output device buffer.
+
+**An empty field shows what it comes to** (not released), in dimmer letters: the game's own latency buffer, the output
+buffer that follows from it, the screen's frame rate, the account's name. Nothing is set until you type a value, and
+emptying the field goes back to it. `auto` stands for what only the running game knows. In the same way **Window mode**
+names the game's own setting, and so does Learn & Play's **Exclusive mode**.
+
+Advanced has the rest: the guitar input's file and list, and the Steam account's settings.
 
 **The files.** The page writes the built-in mods to `settings.env`, and every other switch to `options.env`. Both are
 in `~/.local/share/rs-rearmed/`, or in the home folder the page was opened with. Every start reads them. Without the
@@ -830,10 +985,10 @@ with. A variable set there wins over both files. The log then says so (`… not 
 RS_FPS=30 ./RS_Re-ARMed-<version>-x86_64.AppImage run
 ```
 
-**In the game.** OPTIONS → ADV DISPLAY SETTINGS lists eleven of the switches after the game's own rows: FRAME RATE,
+**In the game.** OPTIONS → ADV DISPLAY SETTINGS lists twelve of the switches after the game's own rows: FRAME RATE,
 ANY WINDOW SHAPE, MULTITHREADED GL ENGINE, LOW LATENCY, SHARPER UPSCALING, FULL RESOLUTION, RENDER SCALE, SHARPENING,
-ANTI-ALIASING, TEXTURE FILTERING and PERFORMANCE OVERLAY. These are the Mac edition's thirteen without RENDERER and
-COLOR, two of them under Linux's names.
+ANTI-ALIASING, TEXTURE FILTERING, HDR (not released) and PERFORMANCE OVERLAY. These are the Mac edition's thirteen
+without RENDERER, two of them under Linux's names, and with HDR in COLOR's place.
 
 A last row, MOD SETTINGS, opens the page with your mods' settings (new in 1.25.0). Control+O
 opens it too. If it doesn't, press Escape first. The arrow keys change a setting, and Escape closes the page. The page is for mods
@@ -843,9 +998,13 @@ its settings in its own app.
 - A change is written to `options.env`, as the installer writes it.
 - LOW LATENCY, SHARPENING, ANTI-ALIASING and TEXTURE FILTERING apply at once. The others apply the next time the game
   starts.
+- HDR has the four choices of Settings and switches: OFF, VIVID COLORS, AUTO HDR and REAL GLOW ([HDR](#hdr)). The two
+  brightnesses are in Settings and switches alone.
 - A switch the environment sets to another value than `options.env` shows that value, greyed, with SET FOR THIS
   SESSION.
 - LOW LATENCY is greyed at a fixed FRAME RATE. SHARPER UPSCALING is greyed with the render scale at 100% or more.
+- MULTITHREADED GL ENGINE is greyed, with OPENGL ONLY, while Vulkan draws (not released). Vulkan always has a thread of
+  its own for this.
 - The rows come with the menu overlay, so not with `RS_MODS_OVERLAY=0`.
 - Learn & Play lists the same rows in the same words. Its PERFORMANCE OVERLAY is MangoHud too.
 
@@ -879,17 +1038,23 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_STEAM_OWNED=LIST` | none | AppIDs of the first Rocksmith's DLC that count as owned, beside the ones a copy or refresh found. For tests: a copy finds the DLC you own, so no player needs it ([How the game finds DLC](#how-the-game-finds-dlc)). |
 | `RS_STEAM_PERSONA=NAME` | the name of the account Steam last logged in, else `Player` | The player name the game gets from Steam. |
 | `RS_METAL_RETINA=1` | off | Full resolution. On a desktop scaled above 100%, the game draws every pixel of the screen, which can take up to four times the graphics work. Off, the desktop enlarges the picture. At 100% it makes no difference. |
+| `RS_RESOLUTION=WxH` | the screen's own; 1280x720 in a window | The Mac game's resolution, from 800x600 ([Window modes](#window-modes); not released). In full screen the game draws at most that size, in the screen's shape, scaled up to it. In a window it is the size at the start. `RS_METAL_SCALE` other than 100 decides it in full screen. Learn & Play's is in its own Rocksmith.ini. |
 | `RS_METAL_SCALE=N` | 100 | The game renders at N% of the window's size, 50-200. Below 100, each frame is scaled up to the window: less graphics work for a softer picture, menus and text too. Above 100 it is drawn larger and scaled down (supersampling): a cleaner picture for more graphics work. What each costs: [PERFORMANCE.md](PERFORMANCE.md#renderer). |
 | `RS_METAL_UPSCALE=0` | on | Sharper upscaling off: below a render scale of 100%, a plain bilinear scale instead of a bicubic one. |
 | `RS_METAL_ANISO=N` | 16 (1 on a Raspberry Pi, not released) | The least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has). 1 keeps the game's own. |
 | `RS_METAL_MSAA=N` | 1 (off) | MSAA on the game's 3D picture: 2, 4 or 8. Off by default on Linux, unlike the Mac's 4, as graphics built into the processor pay for it. |
 | `RS_METAL_SHARPEN=N` | 0 | Sharpen the picture on the screen by N%, 0-100, after any scaling ([its cost](PERFORMANCE.md#renderer)). |
+| `RS_HDR=auto`, `glow` or `vivid` | off | HDR: Auto HDR, Real glow or Vivid colours ([HDR](#hdr)). `RS_METAL_COLORS=vivid`, the Mac's switch, counts as `vivid` where `RS_HDR` isn't set. |
+| `RS_HDR_WHITE=N` | the desktop's white | How bright white is in HDR, 50 to 1000 nits. |
+| `RS_HDR_PEAK=N` | the screen's, as the desktop says, else 1000 | How bright the brightest lights are in HDR, 100 to 10000 nits. No more than the desktop says the screen can show. |
+| `RS_GRAPHICS_CARD=VENDOR:DEVICE` | automatic | The graphics card the game draws on, by its PCI numbers, as `10de:1e07` (not released). One of two alike by its place too: `10de:1e07@0000:65:00.0`. `auto`: no choice, over the one in the installer ([More than one graphics card](#more-than-one-graphics-card)). |
 | `RS_METAL_DRAWABLES=2` | off: one finished picture waits | Low-latency presentation: with vsync, each frame is finished before the next one starts, and none waits for the screen. Each is there up to a refresh sooner (not released). Where frames then come late, one waits again for a while. |
 | `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load. With NVIDIA's driver it leaves out the graphics' readings, which make the picture hitch once a second there (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`: MangoHud's own settings file, without them), unless `MANGOHUD_CONFIG` is set. |
 | `RS_WINDOW_ANY_SHAPE=0` | on | A window keeps 16:9, as in the original ([Window modes](#window-modes)). |
 | `RS_FULLSCREEN=1`, or `0` | the game's setting | Full screen, or a window, at every start. |
 | `RS_FPS=N` | the display's rate | A fixed frame rate, a whole number from 1 to 1000, with vsync off. |
 | `RS_WAIT_FIRST=0` | on | For a comparison (not released): the wait for the screen, and how many finished pictures wait there, as the graphics driver and SDL have them. The keys and the notes on the screen are then older on X11, with Mesa 25 and earlier ([DESIGN.md](../DESIGN.md#screen-and-window)). |
+| `RS_GL_BACKEND=vulkan`, or `gl` | the **Renderer** setting, else OpenGL | What the game draws with (a trial, not released). Where Vulkan can't run, the game draws with OpenGL in the same start, and `logs/last-run.log` says why (`[rs-gl] renderer:`). After two games in a row that ended in a crash, the setting goes back to OpenGL. The first time a screen comes up it can stutter, as its shaders are made then. Not with Vulkan yet: HDR ([DESIGN.md](../DESIGN.md#the-vulkan-renderer)). |
 | `RS_GL_MTENGINE=1` | off | Mesa's multithreaded OpenGL: the game's drawing calls carried out on a thread of the driver's. |
 | `RS_AUDIO_BACKEND=NAME` | the first that is running | The sound system: `pipewire`, `jack`, `pulse` or `alsa` ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_EXCLUSIVE=1` | off, or `ExclusiveMode` in `Rocksmith.ini` | Exclusive mode: the game takes its sound cards through ALSA ([Audio latency](#audio-latency)). |
@@ -904,8 +1069,8 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial). The game's sound engine renders in the output's own callback, a block when it is needed, not on its own thread a period ahead. That is 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). In Learn & Play each piece of the game's sound is mixed as the sound system asks for it, and none is kept ready ([DESIGN.md](../DESIGN.md#audio), [PERFORMANCE.md](PERFORMANCE.md#learn--play-the-same-switches); not released). Not set, its output waits for sound the game hasn't written yet with PulseAudio, ALSA and exclusive mode (the last two not released). `=0` turns both off. |
 | `RS_AUDIO_GUITAR_START=1`, `RS_AUDIO_GUITAR_LIMITERS=1`, `RS_AUDIO_GUITAR_GATE=1`, `RS_AUDIO_LAST_LIMITER=1` | off | A trial, not released: 2, 2, 2 and 1 ms less guitar delay in the game's sound engine, each by one number of its sound settings ([DESIGN.md](../../mac/DESIGN.md#the-guitars-delay-in-the-sound-engine)). In the window, both games: four switches named Guitar delay ([Less guitar delay: trials](#less-guitar-delay-trials)). |
 | `RS_AUDIO_LAST_MOMENT=1` | off | Learn & Play: `RS_AUDIO_ONE_CALLBACK=1` and `RS_AUDIO_INPUT_LEAN=1` together, as the trial's first builds called them. The window writes those two in its place. |
-| `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
-| `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
+| `RS_AUDIO_MIN_QUANTUM=1` | off (on a Steam Deck on, not released) | Lower PipeWire's minimum buffer while playing. Where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's. A helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)). |
+| `RS_WIFI_POWER_SAVE_OFF=1` | off (on a Steam Deck on, not released) | Wi-Fi power saving off while playing. Where steamos-manager has it on, each start switches it off, as Steam's developer setting Enable Wi-Fi Power Management does. A helper of the launcher's switches it on again when the game ends. After a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)). |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio. Saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber. Off removes it. A lower delay, the same at every start, with an interface or the Real Tone cable ([Audio latency](#audio-latency)). |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | The guitar input's channel, gain, level and list: [Guitar input](#guitar-input). |
 | `RS_AUDIO_WAKE=0` | on | Learn & Play with `ExclusiveMode=0` (not released): the game's sound thread looks for room every millisecond, as in the original, and not as the output takes its sound. The notes then move less evenly ([DESIGN.md](../DESIGN.md#audio)). |
@@ -924,8 +1089,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 
 **Not in the Linux build**:
 
-- `RS_METAL_COLORS` (the Metal renderer's colour choice);
-- `RS_GL_BACKEND` (OpenGL is the only renderer);
+- `RS_METAL_COLORS` (the Metal renderer's colour choice), but for its `vivid`, which counts as `RS_HDR=vivid`;
 - `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's device scan);
 - `RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input and cables);
 - `RS_D3D9_DISPLAY` (Learn & Play's).
@@ -960,7 +1124,8 @@ network calls refused; the network guard in the program; the Uplay sign-in promp
 With **Game: Learn & Play** chosen, **Settings and switches…** opens Learn & Play's own page, laid out
 as this one. It writes `settings.env` and `options.env` in `learn-play/`. Its program reads them at every start, as the
 Mac's Learn & Play app does (the `[settings]` and `[options]` lines of `learn-play/logs/last-run.log`). The Mac game's
-files are not touched.
+files are not touched. **Renderer** is each game's own too (`learn-play/renderer`), here and in the installer's
+window.
 
 It has the same built-in mods, with **Faster loading and other fixes** in Learn & Play's words: it has no keyboard keys
 of the Mac game's. It also has the switches its program reads on Linux:
@@ -970,7 +1135,7 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **Players** (`RS_MODS_PLAYERS`, up to 4 by default, a beta) and **Highways side by side** (`RS_MODS_PLAYERS_VIEW`),
   as for the Mac game ([Three and four players](#three-and-four-players)). The first start after a change of Players
   makes the menus again, which takes some seconds.
-- **Multithreaded GL engine** (`RS_GL_MTENGINE`) and **Performance overlay** (MangoHud), as on the Mac game's page.
+- **Performance overlay** (MangoHud), as on the Mac game's page.
 - **Latency buffer** (`RS_LATENCY_BUFFER`), as on the Mac game's page. Each start writes it into
   `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty is the game's own setting, which you can
   also change in its Audio settings.
@@ -978,7 +1143,9 @@ of the Mac game's. It also has the switches its program reads on Linux:
 - **The trials for less guitar delay**, not released ([above](#less-guitar-delay-trials)): **Sound engine block**
   (`RS_WWISE_BLOCK`; 128, 64 and 32 here), **Render sound when it is needed** (`RS_AUDIO_ONE_CALLBACK`) and the four
   named **Guitar delay**, as on the Mac game's page.
-- **Six of Linux's own**:
+- **Eleven of Linux's own**:
+  - **Resolution** and **Graphics card**, as on the Mac game's page.
+  - **HDR**, **HDR white brightness** and **HDR peak brightness**, as on the Mac game's page ([HDR](#hdr)).
   - **Note timing** (`RS_NOTE_TIMING`), as on the Mac game's page.
   - **Sound system**, **Exclusive mode** and **ALSA output**.
   - **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`). It does nothing for sound in exclusive
@@ -1033,9 +1200,10 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
   Again** with **Game: Learn & Play** builds it again, with the game files kept.
 - When only the headers changed, that build compiles only the files the change reaches
   ([how](../DESIGN.md#installer-and-build)).
-- A build folder on another disk, given to `setup --learn-play` with `RS_BUILD_DIR`, is kept for later starts and
-  installs (`learn-play/build-dir`). With its disk not connected, both ask for it. If you no longer have the disk,
-  delete `learn-play/build-dir`. The next install then builds in RS Re-ARMed's own folder.
+- A build folder on another disk, chosen under **Build folder** (not released) or given to `setup --learn-play` with
+  `RS_BUILD_DIR`, is kept for later starts and installs (`learn-play/build-dir`). With its disk not connected, both ask
+  for it. If you no longer have the disk, choose another folder in the window, or delete `learn-play/build-dir`. The
+  next install then builds in RS Re-ARMed's own folder.
 - The build folder's path can't have a space in it. Where RS Re-ARMed's own folder has one, the setup says how to give
   the build another.
 
@@ -1058,6 +1226,7 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
    `steamapps/content/app_221680`, under the folder Steam's client runs in. The DLC downloads are beside it, a
    `depot_<number>` folder each, in `app_221680` or in an `app_<number>` folder of its own. Where the copy is clones
    of them (btrfs, XFS), deleting them frees nothing until the copy goes too.
+5. If the game files or the build are on another drive, delete `RS Re-ARMed` or `rs-rearmed-build` there too.
 
 ## Known issues
 
@@ -1089,11 +1258,10 @@ else to know. The work still to do on them is in the [plan](../PLAN.md#open-issu
 - **Setups not tried yet**: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on
   GNOME, two players with **Players** at 2, the mouse pointer with **Full resolution** on a real scaled desktop, the
   main menu's ENUMERATE, and the AppImage on a desktop without FUSE ([Open issues](PLAN.md#open-issues)).
-- **The game copy stays in the home folder.** The Mac edition's **Game files** choice can put its copy on the game's
-  drive. The Linux setup can't yet ([Next work](PLAN.md#next-work)). A home folder on another drive (`--home`,
-  `RS_NATIVE_HOME`) moves the copy with it.
-- **No COLOR choice** in Adv Display Settings, and no renderer choice. Both belong to the Mac's Metal renderer
-  ([Renderer](#renderer)).
+- **The game copy on another drive** (not released) needs a file system with links: not exFAT or FAT ([Game
+  files](#game-files)). It hasn't been tried on a real second drive yet.
+- **No renderer choice** in Adv Display Settings, and HDR in the place of COLOR, which belongs to the Mac's Metal
+  renderer ([Renderer](#renderer)).
 - **No network, even to this PC.** The game, and any program it or a mod starts, can open only local sockets. So a
   sound server or display reached over the network doesn't work with the game: `PULSE_SERVER=tcp:…`, or
   `DISPLAY=localhost:10.0` from `ssh -X`. The usual local ones do.

@@ -71,13 +71,14 @@ static scratch *game_memory(void) {  // what the game reads or fills is its own 
   if (!s) s = rc_guest_alloc(sizeof *s);
   return s;
 }
-static double position(uint32_t id) {
+static double position_as(uint32_t id, int guess) {  // guess: on from the last the engine played, by the clock
   scratch *s = id && ak_ready() ? game_memory() : NULL;
   if (!s) return -1;
   s->pos = 0;
-  if ((int)OV_GUEST(ak_source_play_position, id, (uint64_t)(uintptr_t)&s->pos, 1) != 1) return -1;
+  if ((int)OV_GUEST(ak_source_play_position, id, (uint64_t)(uintptr_t)&s->pos, (uint64_t)guess) != 1) return -1;
   return s->pos / 1000.0;
 }
+static double position(uint32_t id) { return position_as(id, 1); }
 
 int rc_game_seek(double seconds) {
   scratch *s = ak_ready() ? game_memory() : NULL;
@@ -305,6 +306,24 @@ static uint32_t new_song(char song[128], double *time) {
   return id;
 }
 
+static int ends_with(const char *s, const char *with) {
+  const size_t n = strlen(s), k = strlen(with);
+  return n >= k && !strcmp(s + n - k, with);
+}
+// On the pause menu with the song's sound still there: 1 once it stands still. Learn & Play's sound engine stops with its
+// window, before the pause has ended the sound: that comes when the window is back. at: where it stands
+static int stands_still(uint32_t id, int pause_menu, double t, double *at) {
+  static double last, since;
+  static int still;
+  if (!pause_menu) { still = 0, since = 0; return 0; }
+  if (still) return 1;  // (it moves for a moment as the engine starts again)
+  const double now = position_as(id, 0);
+  if (!since || now != last) { last = now, since = t; return 0; }
+  if (now < 0 || t - since < 0.25) return 0;
+  *at = now;
+  return still = 1;
+}
+
 static void frame(void) {
   static uint32_t selects, id;
   static double lost;  // since when the song's sound, or its screen, is gone
@@ -335,7 +354,8 @@ static void frame(void) {
   memcpy(s.song, new_id ? song : old.song, sizeof s.song);
   if (s.playing) {
     s.time = position(id);
-    int sound = s.time >= 0, game = on && strlen(s.menu) > 5 && !strcmp(s.menu + strlen(s.menu) - 5, "_Game");
+    if (stands_still(id, on && !new_id && ends_with(s.menu, "_Pause"), t, &old.time)) s.time = -1;
+    int sound = s.time >= 0, game = on && ends_with(s.menu, "_Game");
     // On a screen over the song its sound is gone for as long as the pause lasts. In the game itself it is over then,
     // and so it is on a screen of something else; each may be a moment behind the other, so has a second to be right.
     // What was paused stays so until then, wherever the player goes from the pause menu.

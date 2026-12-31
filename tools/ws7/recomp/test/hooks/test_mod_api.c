@@ -118,6 +118,7 @@ uint64_t rc_addr(const char *name) {
   return 0;
 }
 static int32_t sound[64];  // by its playing ID: ms, -1 gone
+static int32_t halted;     // not 0: the sound engine has stopped here, and guesses the position on from it
 static char seeked[200];
 static int sunk[64], sunk_as[64], sunk_ch[64], nsunk;
 static uint32_t stretched_by;
@@ -126,7 +127,7 @@ uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
   (void)n;
   if (!strcmp(name, "ak_source_play_position")) {
     if (sound[a[0]] < 0) return 2;
-    *(int32_t *)(uintptr_t)a[1] = sound[a[0]];
+    *(int32_t *)(uintptr_t)a[1] = halted && !a[2] ? halted : sound[a[0]];
     return 1;
   }
   if (!strcmp(name, "ak_seek_on_event_name"))
@@ -234,6 +235,20 @@ static void songs(void) {
   set_menu("LearnASong_Game");
   post("Play_CherubRock", 4);
   sound[4] = 4300;
+  frames(10);
+  CHECK(is("menu:CherubRock resume:CherubRock "));
+  // the pause as Learn & Play's window goes behind another: the sound engine stops first, so the sound isn't ended
+  // until the window is back, and its position goes on by the clock
+  const int32_t stopped = halted = sound[4];
+  set_menu("LearnASong_Pause");
+  frames(50);
+  CHECK(is("menu:CherubRock pause:CherubRock ") && !rc_game_get(&s) && s.playing && s.paused && s.time * 1000 == stopped);
+  halted = 0, frames(5);  // back: for a moment it moves again
+  sound[4] = -1, frames(80);
+  CHECK(is("") && !rc_game_get(&s) && s.paused && s.time * 1000 == stopped);
+  set_menu("LearnASong_Game");
+  post("Play_CherubRock", 4);
+  sound[4] = stopped;
   frames(10);
   CHECK(is("menu:CherubRock resume:CherubRock "));
   // Riff Repeater jumps in it: the same song goes on

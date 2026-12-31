@@ -21,7 +21,7 @@ with Python's standard library. The counterpart of ios/deploy_lp.sh and ios/depl
 --build: the build folder of android/build_lp.py, or of build_mac.py with --edition mac, whose out/ has the APK and the
 game's library (the same default).
 --home: this PC's folder of the edition (Linux: ~/.local/share/rs-rearmed, Learn & Play's its learn-play/). The songs of
-its game/dlc don't go along (RS_ANDROID_DLC=1: they do). --progress-lines: "progress F LABEL"
+its game/dlc, bought ones too, don't go along (RS_ANDROID_DLC=1: they do). --progress-lines: "progress F LABEL"
 lines, for the installer's window. A stored Ubisoft login (crd) never does. The device needs USB
 debugging on; the first time it asks to allow this PC. With several devices, -s names one (as `adb devices` lists them).
 All steps but install end the app, if it runs, and the copying ones keep the screen on.
@@ -47,7 +47,7 @@ MOD_SETTINGS = ["game/RSMods.ini"]  # (rearmed-mods': with a mod for the device 
 PLAYERS = "players.txt"  # (what players 3 and 4 chose and played that is in no profile: overrides/mods/players_saved.c)
 SAVES = {"lp": ["steam", "userdata", PLAYERS], "mac": ["steam", PLAYERS]}
 MODS = os.path.join("android", "mods")  # (in this PC's folder of the edition: the mods made for Android; mods/ has the PC's own)
-PROTOCOL = b"3"  # rs_android_deploy.c's
+PROTOCOL = b"4"  # rs_android_deploy.c's
 BUILDS = {"lp": ("build_lp.py", "learn-play", "learn-play.apk"), "mac": ("build_mac.py", "mac", "mac.apk")}  # (its folder and APK)
 OTHERS = {"lp": "_m.psarc", "mac": "_p.psarc"}  # (the songs made for the other game)
 # Of the game's folder, by its paths there (fnmatch's *): what the game and mods write for themselves, the PC's own, as
@@ -229,6 +229,7 @@ class Device:
                 if time.time() - self.last > 1:
                     self.last = time.time()
                     self.told(size - left)
+            self.sock.sendall(h.hexdigest().encode() + b"\n")  # (the file gets its name only when that is what came)
         if self.answer(line) != h.hexdigest():
             if again:
                 sys.exit("%s: what arrived isn't what was sent, twice" % path)
@@ -408,6 +409,12 @@ def step_restore(dev, a):
 def step_files(dev, a):
     files, last = what_goes(a)
     dev.open()
+    # Of what `files` copied before, a file of Update/ that is gone here goes there too: the game reads what it finds in
+    # it (the scene for players 3 and 4, by which the app has four players or two). Others gone here are in nobody's way
+    for p in dev.list("game/Update"):
+        if p not in files and not p.endswith(".part"):
+            dev.ask("DELETE " + p)
+            say("%s: gone here, so deleted there" % p)
     say("the game's library and files")
     copy(dev, files, last)
     lib = "lib/libgame.so"  # (the app may have found it damaged, which its size and time don't show)

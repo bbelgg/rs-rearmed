@@ -223,7 +223,7 @@ public class RsActivity extends SDLActivity {
     @Override protected void onResume() {
         super.onResume();
         if (mBrokenLibraries) return;
-        RsSongs.copyFolder(this);
+        RsSongs.copyFolder(this, false);
         // The other apps' music stops, as a game with sound of its own has it. During a call the answer is "later", and
         // the listener below hears when.
         nativeSound(

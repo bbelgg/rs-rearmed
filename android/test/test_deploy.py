@@ -7,6 +7,7 @@ adb's port gone however a run ends. check.sh runs it.
 """
 import argparse
 import contextlib
+import hashlib
 import io
 import os
 import shutil
@@ -21,6 +22,9 @@ import unittest.mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import deploy  # noqa: E402
+
+
+X = hashlib.sha256(b"x").hexdigest().encode()
 
 
 class Local(deploy.Device):
@@ -159,7 +163,7 @@ class Deploy(unittest.TestCase):
         # nor through a link, wherever one came from
         os.symlink("steam", self.at("foo"))
         for path in ("foo/1/221680/remote/LocalProfiles.json", "foo/new"):
-            self.dev.sock.sendall(b"PUT 0 1 0 %s\nx" % path.encode())
+            self.dev.sock.sendall(b"PUT 0 1 0 %s\nx%s\n" % (path.encode(), X))
             self.assertIsNone(self.dev.answer("PUT", None), path)
             self.assertIsNone(self.dev.ask("DELETE " + path, None), path)
         with self.assertRaises(SystemExit):
@@ -180,7 +184,7 @@ class Deploy(unittest.TestCase):
         self.assertFalse(os.path.exists(self.at("steam")))
         with self.assertRaisesRegex(SystemExit, "refused"):
             self.dev.put(crd, "steam.incoming/crd")
-        self.dev.sock.sendall(b"PUT 0 1 0 steam.incoming/crd\nx")
+        self.dev.sock.sendall(b"PUT 0 1 0 steam.incoming/crd\nx%s\n" % X)
         self.assertIsNone(self.dev.answer("PUT", None))
         self.assertFalse(os.path.exists(self.at("steam.incoming", "crd")))
 
@@ -204,6 +208,35 @@ class Deploy(unittest.TestCase):
         write(self.at("game", "big.%d-%d.part" % (st.st_size, int(st.st_mtime))), bytes(4 << 20))
         self.assertIn("once more", self.quiet(self.dev.put, src, "game/big"))
         self.assertEqual(read(self.at("game", "big")), read(src))
+
+    def test_a_file_gets_its_name_once_it_is_whats_sent(self):
+        """The cable pulled before the PC has compared: the next copy, which goes by size and time, sees no file."""
+        self.dev.open()
+        src = write(os.path.join(self.pc, "big"), os.urandom(5 << 20))
+        st, bad = os.stat(src), bytes(5 << 20)
+        put = b"PUT 0 %d %d game/big\n" % (st.st_size, int(st.st_mtime))
+        self.dev.sock.sendall(put + bad)
+        self.dev.drop()
+        self.dev.open()
+        self.assertFalse(os.path.exists(self.at("game", "big")))
+        self.dev.sock.sendall(put + bad + hashlib.sha256(read(src)).hexdigest().encode() + b"\n")
+        self.assertEqual(self.dev.answer("PUT"), hashlib.sha256(bad).hexdigest())
+        self.assertEqual(os.listdir(self.at("game")), [])
+        self.quiet(self.dev.put, src, "game/big")
+        self.assertEqual(read(self.at("game", "big")), read(src))
+        self.assertLess(abs(os.stat(self.at("game", "big")).st_mtime - st.st_mtime), 1)
+
+    def test_what_is_gone_of_the_menus_here_goes_there(self):
+        """Players 3 and 4 switched off on the PC: the scene for them would keep the app at four."""
+        a = self.home()
+        for f in ("game_split.psarc", "patcharchives.psarc"):
+            write(os.path.join(self.pc, "game", "Update", f), b"x")
+        self.quiet(deploy.step_files, self.dev, a)
+        write(self.at("game", "dlc", "song_p.psarc"), b"the phone's")
+        os.remove(os.path.join(self.pc, "game", "Update", "game_split.psarc"))
+        self.assertIn("game/Update/game_split.psarc: gone", self.quiet(deploy.step_files, self.dev, a))
+        self.assertEqual(os.listdir(self.at("game", "Update")), ["patcharchives.psarc"])
+        self.assertEqual(os.listdir(self.at("game", "dlc")), ["song_p.psarc"])
 
     def test_a_part_of_a_file_that_has_changed_is_deleted(self):
         a = self.home()
@@ -229,7 +262,7 @@ class Deploy(unittest.TestCase):
         for path in ("../secret", "/etc/passwd", "game/../../secret", "game/..", "./x", "a//b", ""):
             self.assertIsNone(self.dev.ask("GET " + path, None), path)
             self.assertIsNone(self.dev.ask("DELETE " + path, None), path)
-            self.dev.sock.sendall(b"PUT 0 1 0 %s\nx" % path.encode())
+            self.dev.sock.sendall(b"PUT 0 1 0 %s\nx%s\n" % (path.encode(), X))
             self.assertIsNone(self.dev.answer("PUT", None), path)
         os.symlink(self.top, self.at("up"))
         for line in ("LINK .. game/up", "LINK ../secret game/static.psarc", "GET up/secret", "HASH up/secret", "DELETE up/secret"):
@@ -386,7 +419,7 @@ class Deploy(unittest.TestCase):
             def answer():
                 c, _ = s.accept()
                 hello = c.recv(200).split()[1]
-                c.sendall(b"OK 3 1000000 " + hello + b"\n")
+                c.sendall(b"OK 4 1000000 " + hello + b"\n")
                 c.close()
             t = threading.Thread(target=answer)
             t.start()

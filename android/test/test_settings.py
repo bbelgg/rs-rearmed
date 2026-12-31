@@ -4,7 +4,10 @@ to the sources that read them. check.sh runs it."""
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,6 +15,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 import android_settings as a  # noqa: E402
 import rs_settings as rs  # noqa: E402
+
+JAVAC = os.path.join(os.environ.get("JAVA_HOME", ""), "bin", "javac")
+JAVAC = JAVAC if os.path.isfile(JAVAC) else os.path.realpath(shutil.which("javac") or "")
+JAVAC = JAVAC if os.path.isfile(JAVAC) else None
 
 
 def read(path):
@@ -69,6 +76,26 @@ class Settings(unittest.TestCase):
             else:
                 self.assertIn(k, ("text", "accounts"))
                 self.assertTrue(takes("76561197960265729") or k == "text")
+
+    @unittest.skipUnless(JAVAC, "no JDK")
+    def test_the_app_takes_what_the_option_takes(self):
+        """The launcher's own rule for a number (RsRules.java), on every row's values."""
+        lines = []
+        for r in self.rows:
+            if r["kind"] != "number":
+                continue
+            lo, hi = r["least"], r["most"]
+            values = {str(x) for x in (lo, hi, lo - 1, hi + 1, (lo + hi) // 2, 0, 1, -1)}
+            for v in values | {"1.5", "-1.5", "-", "+1", "1e2", "x", " 1", "1234567"}:
+                lines.append("%s %s %d %d %s" % (lo, hi, r["decimals"], rs.valid(a.OPTION[r["key"]], v, self.lp), v))
+        self.assertIn("-300 300 0 1 -1", lines)  # (the note timing)
+        with tempfile.TemporaryDirectory() as t:
+            rules = os.path.join(ROOT, "android/app/java/io/github/bbelgg/rsrearmed/RsRules.java")
+            subprocess.run([JAVAC, "-d", t, rules, os.path.join(HERE, "RulesTest.java")], check=True)
+            java = os.path.join(os.path.dirname(JAVAC), "java")
+            r = subprocess.run([java, "-cp", t, "io.github.bbelgg.rsrearmed.RulesTest"], input="\n".join(lines) + "\n",
+                               stdout=subprocess.PIPE, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_the_tables_have_no_more_than_the_page(self):
         keys = {r["key"] for r in self.rows + self.mods}

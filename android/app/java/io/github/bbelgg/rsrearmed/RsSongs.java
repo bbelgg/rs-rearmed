@@ -13,10 +13,13 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.FileUtils;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -31,7 +34,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 final class RsSongs {
-    private static final String TAG = "rs-rearmed", FOLDER = "songFolder", OPENED = "openedSongs";
+    private static final String TAG = "rs-rearmed", FOLDER = "songFolder", OPENED = "openedSongs",
+                                TROUBLE = "trouble";
     // one at a time: two copies of one song would step on each other's .part file
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static volatile String next;  // the folder just chosen, till its turn comes and it is written
@@ -70,18 +74,40 @@ final class RsSongs {
     // a document's name is another program's word: never a path
     private static String plain(String name) { return name.replace('/', '_').replace('\\', '_'); }
 
-    private static boolean copy(ContentResolver r, Uri from, File to, long size, long when) {
-        if (size >= 0 && to.length() == size && (when <= 0 || Math.abs(to.lastModified() - when) < 2000)) return false;
+    private static final class Full extends Exception {}
+    private static final String FULL = "The phone is nearly full";
+
+    // COPIED, or THERE already. An IOException: it can't be; Full: there is no room for it
+    private static final int COPIED = 0, THERE = 1;
+    private static int copy(ContentResolver r, Uri from, File to, long size, long when) throws IOException, Full {
+        if (size >= 0 && to.length() == size && (when <= 0 || Math.abs(to.lastModified() - when) < 2000)) return THERE;
+        if (!RsRules.fits(size, to.getParentFile().getUsableSpace())) throw new Full();
         File part = new File(to.getPath() + ".part");  // the game never sees half a song
         try (InputStream in = r.openInputStream(from); FileOutputStream out = new FileOutputStream(part)) {
             FileUtils.copy(in, out);
-        } catch (Exception e) {
+        } catch (Exception e) {  // (the other program's own too)
             Log.i(TAG, "song " + to.getName() + " not copied: " + e);
             part.delete();
-            return false;
+            if (!RsRules.fits(0, to.getParentFile().getUsableSpace())) throw new Full();
+            throw new IOException(e);
         }
         if (when > 0) part.setLastModified(when);
-        return part.renameTo(to);
+        if (!part.renameTo(to)) throw new IOException(to.getName());
+        return COPIED;
+    }
+
+    private static void say(Context c, String what) {
+        Log.i(TAG, "songs: " + what);
+        new Handler(Looper.getMainLooper()).post(
+            () -> Toast.makeText(c.getApplicationContext(), what, Toast.LENGTH_LONG).show());
+    }
+
+    // What is wrong with the song folder's songs, or null: the launcher shows it as long as it is so, and the player is
+    // told once, not at each return to the app. ASKED: they asked for the copy, so they are told again
+    static String trouble(Context c) { return prefs(c).getString(TROUBLE, null); }
+    private static void trouble(Context c, String what, boolean asked) {
+        if (what != null && (asked || !what.equals(trouble(c)))) say(c, what);
+        prefs(c).edit().putString(TROUBLE, what).commit();
     }
 
     static void opened(Context c, Intent i) {
@@ -107,11 +133,20 @@ final class RsSongs {
             }
         } catch (Exception e) { Log.i(TAG, "a song opened with the app can't be read: " + e); }
         if (!isOurs(c, name)) return;
-        boolean done = copy(c.getContentResolver(), u, new File(into(c), plain(name)), size, 0);
+        int done;
+        try {
+            done = copy(c.getContentResolver(), u, new File(into(c), plain(name)), size, 0);
+        } catch (Full e) {
+            say(c, FULL + ": " + name + " wasn't copied.");
+            return;
+        } catch (IOException e) {
+            say(c, name + " couldn't be copied.");
+            return;
+        }
         Set<String> mine = new HashSet<>(prefs(c).getStringSet(OPENED, new HashSet<>()));
         mine.add(plain(name));
         prefs(c).edit().putStringSet(OPENED, mine).commit();
-        Log.i(TAG, "song " + name + " opened with the app" + (done ? ", copied" : ""));
+        Log.i(TAG, "song " + name + " opened with the app" + (done == COPIED ? ", copied" : ""));
     }
 
     // The system's picker for the folder, without this app's own among them: that has the copies
@@ -130,7 +165,7 @@ final class RsSongs {
                 .setMessage(
                     "Songs in the song folder are copied in at every return to the app; then use ENUMERATE in the "
                     + "game's menu (or start it again).");
-        if (has) b.setNeutralButton("Copy Songs Now", (d, w) -> copyFolder(a));
+        if (has) b.setNeutralButton("Copy Songs Now", (d, w) -> copyFolder(a, true));
         b.show();
     }
 
@@ -142,15 +177,15 @@ final class RsSongs {
         work(c, () -> {
             prefs(c).edit().putString(FOLDER, s).commit();
             if (s.equals(next)) next = null;
-            folder(c, u);
+            folder(c, u, true);
         });
     }
 
     // (which folder is asked when its turn comes: another may be chosen while one is copied)
-    static void copyFolder(Context c) {
+    static void copyFolder(Context c, boolean asked) {
         work(c, () -> {
             String s = prefs(c).getString(FOLDER, null);
-            if (s != null) folder(c, Uri.parse(s));
+            if (s != null) folder(c, Uri.parse(s), asked);
         });
     }
 
@@ -172,26 +207,54 @@ final class RsSongs {
         return n;
     }
 
-    private static void folder(Context c, Uri tree) {
+    private static final class Song {
+        final String name;
+        final Uri at;
+        final long size, when;
+        Song(String name, Uri at, long size, long when) {
+            this.name = name;
+            this.at = at;
+            this.size = size;
+            this.when = when;
+        }
+    }
+
+    private static void folder(Context c, Uri tree, boolean asked) {
         Set<String> names = new HashSet<>(), opened = prefs(c).getStringSet(OPENED, new HashSet<>());
-        int[] copied = {0};
+        ArrayList<Song> songs = new ArrayList<>();
         try {
-            walk(c, tree, DocumentsContract.getTreeDocumentId(tree), "", names, opened, copied);
+            walk(c, tree, DocumentsContract.getTreeDocumentId(tree), "", songs, opened);
         } catch (Exception e) {  // nothing in android-import goes when the folder can't be read
-            Log.i(
-                TAG, "the song folder can't be read now (" + e + "): choose it again in the menu (the key bar's MORE)");
+            Log.i(TAG, "the song folder can't be read: " + e);
+            trouble(c, "The song folder can't be read now. If it was moved or deleted, choose it again.", asked);
             return;
         }
-        int gone = 0;
+        for (Song s : songs) names.add(s.name);
+        int gone = 0, copied = 0, failed = 0, left = 0;  // (those gone from the folder first: they make room)
         File[] have = into(c).listFiles();
         if (have != null) for (File f : have)
                 if (isSong(f.getName()) && !names.contains(f.getName()) && !opened.contains(f.getName()) && f.delete())
                     gone++;
-        Log.i(TAG, "song folder: " + names.size() + " songs, " + copied[0] + " copied, " + gone + " gone");
+        for (Song s : songs) {
+            try {
+                if (copy(c.getContentResolver(), s.at, new File(into(c), s.name), s.size, s.when) == COPIED) copied++;
+            } catch (Full e) {  // (a smaller one may still fit)
+                left++;
+            } catch (IOException e) { failed++; }
+        }
+        trouble(c,
+            left > 0         ? FULL + ": " + many(left) + " of the song folder not copied."
+                : failed > 0 ? many(failed) + " of the song folder couldn't be copied."
+                             : null,
+            asked);
+        Log.i(TAG,
+            "song folder: " + names.size() + " songs, " + copied + " copied, " + gone + " gone, " + left
+                + " without room, " + failed + " failed");
     }
+    private static String many(int n) { return n + (n == 1 ? " song" : " songs"); }
 
     private static void walk(
-        Context c, Uri tree, String id, String before, Set<String> names, Set<String> opened, int[] copied) {
+        Context c, Uri tree, String id, String before, ArrayList<Song> songs, Set<String> opened) {
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
         try (Cursor q = c.getContentResolver().query(children,
                  new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
@@ -203,14 +266,11 @@ final class RsSongs {
                 if (name == null || name.startsWith(".")) continue;
                 String full =
                     before + plain(name);  // two songs of one name in two folders don't take each other's place
-                if (Document.MIME_TYPE_DIR.equals(q.getString(2))) {
-                    walk(c, tree, q.getString(0), full + "~", names, opened, copied);
-                } else if (isOurs(c, name) && !opened.contains(full)) {
-                    names.add(full);
-                    if (copy(c.getContentResolver(), DocumentsContract.buildDocumentUriUsingTree(tree, q.getString(0)),
-                            new File(into(c), full), q.isNull(3) ? -1 : q.getLong(3), q.isNull(4) ? 0 : q.getLong(4)))
-                        copied[0]++;
-                }
+                if (Document.MIME_TYPE_DIR.equals(q.getString(2)))
+                    walk(c, tree, q.getString(0), full + "~", songs, opened);
+                else if (isOurs(c, name) && !opened.contains(full))
+                    songs.add(new Song(full, DocumentsContract.buildDocumentUriUsingTree(tree, q.getString(0)),
+                        q.isNull(3) ? -1 : q.getLong(3), q.isNull(4) ? 0 : q.getLong(4)));
             }
         }
     }

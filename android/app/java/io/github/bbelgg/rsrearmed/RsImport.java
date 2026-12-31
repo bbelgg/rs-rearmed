@@ -215,7 +215,7 @@ final class RsImport extends LinearLayout {
                 total += o.getLong("size");
                 if (!same(incoming(f, o.getString("path")), o) && !same(f, o)) need += o.getLong("size");
             }
-            if (need > RsActivity.home(app).getUsableSpace() - (200L << 20))
+            if (!RsRules.fits(need, RsActivity.home(app).getUsableSpace()))
                 throw new Refused(String.format("The phone needs %.1f GB more free space.", need / 1e9));
             if (ours) Files.write(new File(RsActivity.home(app), LIST).toPath(), head.getBytes(StandardCharsets.UTF_8));
             String what = which + "copying part " + pack + " of " + list.getInt("of");
@@ -292,6 +292,11 @@ final class RsImport extends LinearLayout {
                     Files.move(
                         came.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
+            // (a file of Update/ that is gone at the PC goes here too: deploy.py's step_files says why)
+            TreeSet<String> menus = new TreeSet<>();
+            for (int i = 0; i < files.length(); i++) menus.add(files.getJSONObject(i).getString("path"));
+            File[] there = file("game/Update").listFiles();
+            if (there != null) for (File f : there) if (!menus.contains("game/Update/" + f.getName())) f.delete();
             File logo = file("game/static.psarc");  // (the program links it again at its start, by RS_REARMED)
             if (!Files.exists(logo.toPath()) && file("game/static.psarc.rearmed").isFile()) {
                 Files.deleteIfExists(logo.toPath());

@@ -204,8 +204,7 @@ final class RsSettings {
     private static String wrong(JSONObject o, String v) {
         if (v.isEmpty() || !o.optString("kind").equals("number")) return null;
         double lo = o.optDouble("least"), hi = o.optDouble("most");
-        boolean number = v.matches(o.optBoolean("decimals") ? "-?[0-9]{1,6}(\\.[0-9]{1,6})?" : "[0-9]{1,6}");
-        return number && Double.parseDouble(v) >= lo && Double.parseDouble(v) <= hi
+        return RsRules.number(v, lo, hi, o.optBoolean("decimals"))
             ? null
             : "From " + (int)lo + " to " + (int)hi;
     }
@@ -217,8 +216,8 @@ final class RsSettings {
         EditText e = new EditText(app);
         e.setInputType(!number ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                                : InputType.TYPE_CLASS_NUMBER
-                    | (o.optBoolean("decimals") ? InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED
-                                                : 0));
+                    | (o.optBoolean("decimals") ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0)
+                    | (o.optDouble("least") < 0 ? InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
         e.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         e.setSingleLine();
         e.setText(now(file, o));

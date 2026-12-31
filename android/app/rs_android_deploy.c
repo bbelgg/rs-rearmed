@@ -11,11 +11,12 @@
 // The app does this alone when started for it, with no game, until the PC says END, or for half a minute without one.
 // A line for each request, UTF-8, a path within the home last on it; an answer's line begins OK or NO. The connection
 // ends at a line that isn't one of these:
-//   HELLO <SHA-256 of "pc WORD">  OK 3 <free bytes> <SHA-256 of "app WORD">
+//   HELLO <SHA-256 of "pc WORD">  OK 4 <free bytes> <SHA-256 of "app WORD">
 //   LIST <path>                 OK, a line "<size> <mtime> <path>" for each file under it, then a line "."
 //   HAVE <size> <mtime> <path>  OK <bytes of an unfinished copy of that very file>
-//   PUT <from> <size> <mtime> <path>  the bytes from FROM to SIZE follow; OK <SHA-256 of the whole file> once it is in
-//                               place, in one step
+//   PUT <from> <size> <mtime> <path>  the bytes from FROM to SIZE follow, then a line with the SHA-256 the whole file
+//                               has at the PC; OK <the SHA-256 of what came>. When the two are the same, the file is in
+//                               its place, in one step; else what came is deleted
 //   HASH <path>                 OK <SHA-256>
 //   GET <path>                  OK <size>, then its bytes
 //   LINK <to> game/static.psarc the title logo's link, to static.psarc.rearmed or static.psarc.original
@@ -144,7 +145,7 @@ static int part_name(char *out, size_t n, const char *at, long long size, long l
 // 0: the connection is of no more use (part of the bytes unread)
 static int put(long long from, long long size, long long mtime, const char *rel) {
   static char buf[1 << 18];
-  char at[1200], part[1260], hex[65];
+  char at[1200], part[1260], hex[65], pc[67];
   int ok = in_home(rel, at, sizeof at) && part_name(part, sizeof part, at, size, mtime), e = EINVAL;
   int fd = -1;
   rs_sha256 sum;
@@ -175,8 +176,12 @@ static int put(long long from, long long size, long long mtime, const char *rel)
     keep_time(fd, mtime);
     close(fd);
   }
-  if (ok && rename(part, at)) ok = 0, e = errno;
-  if (ok) rs_sha256_end(&sum, hex), fprintf(g_out, "OK %s\n", hex);
+  // (no such line, as the cable was pulled: it stays unfinished, since a later copy goes by a file's size and time)
+  if (!fgets(pc, sizeof pc, g_in) || strcspn(pc, "\n") != 64 || !pc[64]) return 0;
+  pc[64] = 0;
+  if (ok) rs_sha256_end(&sum, hex);
+  if (ok && (strcmp(hex, pc) ? unlink(part) : rename(part, at))) ok = 0, e = errno;
+  if (ok) fprintf(g_out, "OK %s\n", hex);
   else no(strerror(e));
   return 1;
 }
@@ -267,7 +272,7 @@ static int serve(const char *word, int *ours) {
     if (!strcmp(line, "HELLO")) {
       struct statvfs v = {0};
       statvfs(rs_android_home(), &v);
-      fprintf(g_out, "OK 3 %llu %s\n", (unsigned long long)v.f_bavail * v.f_frsize, app);
+      fprintf(g_out, "OK 4 %llu %s\n", (unsigned long long)v.f_bavail * v.f_frsize, app);
     } else if (!strcmp(line, "LIST")) {
       fprintf(g_out, "OK\n"), list(arg), fprintf(g_out, ".\n");
     } else if (!strcmp(line, "HAVE")) {

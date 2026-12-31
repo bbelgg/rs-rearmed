@@ -16,6 +16,7 @@
 
 #include "rs_android_rules.h"
 #include "rs_android_touch.h"
+#include "rs_android_typing.h"
 #include "rs_audio_aaudio.h"
 
 #define LOG(fmt, ...) fprintf(stderr, "%s: " fmt, rs_android_tag, ##__VA_ARGS__)
@@ -283,6 +284,7 @@ void rs_android_close(void) {
 }
 
 static _Atomic int g_any_tap;
+static _Atomic int g_field;  // a dialog asks for a text
 
 static int playing_menu(const char *m) {  // (rs_ios_app.m's)
   size_t n = strlen(m);
@@ -298,6 +300,7 @@ void rs_android_menu(const char *m) {
   atomic_store(&g_any_tap, !strcmp(m, "TitleScreen"));  // (only its "Begin" takes a click)
   static int asked;
   int ask = !strcmp(m, "TextEntryDialog"), songs = strstr(m, "_Songs") != NULL;  // (a dialog's field, and the search's)
+  atomic_store(&g_field, ask);
   if (ask || asked || songs) rs_android_typing(songs ? 0.32f : 0.48f, ask);
   asked = ask;
 }
@@ -321,22 +324,27 @@ static int char_key(uint32_t c) {
     if (rows[i] && (uint32_t)(unsigned char)rows[i] == c) return i;
   return -1;
 }
-#define TYPED 256
-static struct { int mac; uint32_t ch; } g_typed[TYPED];
+#define TYPED 1024
+static struct { int mac, down; uint32_t ch; } g_typed[TYPED];
 static unsigned g_typed_w, g_typed_r;
-static int g_typed_down;
 static int64_t g_typed_at;
+static void type_step(int mac, int down, uint32_t ch) {
+  g_typed[g_typed_w % TYPED].mac = mac, g_typed[g_typed_w % TYPED].down = down, g_typed[g_typed_w++ % TYPED].ch = ch;
+}
+// In a dialog's field a character that has Shift on the keyboard gets it, as Learn & Play goes by that key. Not in the
+// song search, whose own key it is there, and which takes no notice of capitals.
 static void type_key(int mac, uint32_t ch) {
-  if (g_typed_w - g_typed_r == TYPED) return;
-  g_typed[g_typed_w % TYPED].mac = mac, g_typed[g_typed_w++ % TYPED].ch = ch;
+  int shift = atomic_load(&g_field) && rs_typing_shifted(ch);
+  if (g_typed_w - g_typed_r > TYPED - 4) return;
+  if (shift) type_step(0x38, 1, 0);
+  type_step(mac, 1, ch), type_step(mac, 0, 0);
+  if (shift) type_step(0x38, 0, 0);
 }
 static int64_t type_tick(int64_t ms) {  // ms until the next, or -1
   if (g_typed_w == g_typed_r) return -1;
   if (ms < g_typed_at) return g_typed_at - ms;
-  int mac = g_typed[g_typed_r % TYPED].mac;
-  g_typed_down = !g_typed_down;
-  rs_android_face_key(mac, g_typed_down, g_typed_down ? g_typed[g_typed_r % TYPED].ch : 0);
-  if (!g_typed_down) g_typed_r++;
+  unsigned i = g_typed_r++ % TYPED;
+  rs_android_face_key(g_typed[i].mac, g_typed[i].down, g_typed[i].ch);
   g_typed_at = ms + g_press_ms;
   return g_press_ms;
 }
@@ -417,10 +425,18 @@ int rs_android_event(const SDL_Event *e) {
     case SDL_EVENT_KEY_UP:
       // SDL makes keys of the on-screen keyboard's characters itself (no keyboard's: 0), down and up in the same
       // moment, which a game that looks at its keys once a frame can miss: ours, held for some frames, come from the
-      // text below. Return puts the keyboard away.
+      // text below, and Backspace, which has no text, from here. A real keyboard's letters come both ways too while a
+      // text is typed (rs_android_typing.h). Return puts the keyboard away.
       if (e->key.scancode == SDL_SCANCODE_RETURN && e->type == SDL_EVENT_KEY_UP)
         SDL_StopTextInput(SDL_GetWindowFromID(e->key.windowID));
-      if (e->key.which == 0 && e->key.scancode != SDL_SCANCODE_RETURN) return 1;
+      static uint8_t dropped[SDL_SCANCODE_COUNT];  // (their releases go too: one would cut the typed key's press short)
+      if (e->type == SDL_EVENT_KEY_DOWN) {
+        int what = rs_typing_key(e->key.which, e->key.scancode, e->key.key, e->key.mod,
+                                 SDL_TextInputActive(SDL_GetWindowFromID(e->key.windowID)), atomic_load(&g_field));
+        if (what == RS_TYPING_BACKSPACE) type_key(0x33, 8);
+        if (e->key.which != RS_OUR_KEYBOARD) dropped[e->key.scancode] = what != RS_TYPING_GAME;
+      }
+      if (e->key.which != RS_OUR_KEYBOARD && dropped[e->key.scancode]) return 1;
       if (e->key.scancode != SDL_SCANCODE_AC_BACK) return 0;
       if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat) rs_android_face_key(0x35, 1, 27);  // the back button: Escape
       if (e->type == SDL_EVENT_KEY_UP) rs_android_face_key(0x35, 0, 0);

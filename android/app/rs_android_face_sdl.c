@@ -2,6 +2,7 @@
 // bar and Android's keyboard as SDL's own mouse, wheel and key events, so the two shells take them as they take a
 // desktop's and need nothing of their own for it.
 #include "rs_android.h"
+#include "rs_android_typing.h"
 #include "rsl_sdl.h"
 
 static SDL_WindowID window(float *px) {  // the window, and its pixels per point
@@ -53,7 +54,7 @@ void rs_android_face_key(int mac, int down, uint32_t ch) {
   SDL_Event e = {.key = {.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP,
                          .timestamp = SDL_GetTicksNS(),
                          .windowID = window(&d),
-                         .which = 0x5253,  // (a keyboard of ours)
+                         .which = RS_OUR_KEYBOARD,
                          .scancode = (SDL_Scancode)sc,
                          .key = SDL_GetKeyFromScancode((SDL_Scancode)sc, shift, true),
                          .mod = shift,

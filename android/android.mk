@@ -25,7 +25,6 @@ ANDROID_H = $(wildcard $(ANDROID_DIR)/app/*.h $(ANDROID_DIR)/compat/*.h src/rsl*
 android_names = $(basename $(notdir $(sort $(wildcard $(ANDROID_DIR)/$(1)/*.c))))
 ANDROID_APP = $(filter-out rs_android_nogame,$(call android_names,app))
 ANDROID_LP_OBJ = $(patsubst %,$(ANDROID_OUT)/%.o,$(ANDROID_APP) $(call android_names,compat) $(call android_names,learn-play))
-$(ANDROID_OUT)/lp_watched.o: ANDROID_CFLAGS += -DRC_GUEST32 -I$(RUNTIME)
 $(ANDROID_LP_OBJ): $(ANDROID_OUT)/%.o: %.c $(ANDROID_H)
 	@mkdir -p $(ANDROID_OUT)
 	$(CC) $(ANDROID_CFLAGS) -include compat/rs_linux.h -c -o $@ $<
@@ -71,7 +70,6 @@ $(ANDROID_OUT)/mac/%.o: %.c $(ANDROID_H) $(wildcard $(ANDROID_DIR)/mac/*.h)
 # (what the Mac's launcher does before a start, as the iPhone app has it in C)
 $(ANDROID_OUT)/mac/rsp_ios_launch.o $(ANDROID_OUT)/mac/mac_android.o: ANDROID_MAC_CFLAGS = -I../win-x86/app \
     -Drs_ios_fail=rs_android_fail -Drs_netguard_init=rs_mac_guard_on
-$(ANDROID_OUT)/mac/mac_watched.o: ANDROID_MAC_CFLAGS = -I$(RUNTIME)
 vpath %.c $(ANDROID_DIR)/mac
 vpath lp_settings.c ../win-x86/app
 vpath lp_screen.c ../win-x86/app

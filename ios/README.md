@@ -132,7 +132,7 @@ The touch screen alone plays the game. No keyboard or mouse is needed.
 | Two-finger tap | Escape: back, and in a song the pause menu |
 | The key bar | The keys the game's screens name, in two columns at the right edge: KEYBOARD, ENTER, ESC, SPACE, DELETE (Skip Tuner), CTRL (Path/Input), the song search (SHIFT in Learn & Play, / in the Mac game), MORE; the arrows, TAB and ALT. A button holds its key while it is touched |
 | Three-finger tap | Shows or hides the key bar until the next screen |
-| KEYBOARD | iOS's keyboard, for the song search (press its key first) and a profile's name. Its Return is ENTER and puts it away |
+| KEYBOARD | iOS's keyboard, for the song search (press its key first) and a profile's name. Its Return is ENTER and puts it away. A capital in Learn & Play's name may come out lower-case, as it did on Android (not tried here) |
 | MORE | The app's menu: the song folder |
 
 The key bar:

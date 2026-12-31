@@ -13,7 +13,6 @@
 # in the app has C++ to share it with.
 # -z global: a mod, loaded after it, finds the runtime's names in it. Android's linker goes by this mark alone; dlopen's
 # RTLD_GLOBAL does nothing for a library the app's Java loaded.
-# --wrap: lp_watched.c's functions run in front of these three of the game's.
 set -eu
 [ $# -ge 2 ] || { echo "usage: lp-link.sh OUTPUT lp-host.o GAME-OBJECTS-OR-ARCHIVES..." >&2; exit 2; }
 out=$1
@@ -21,6 +20,5 @@ host=$2
 shift 2
 ${CC:?} -shared -Wl,-soname,libgame.so -Wl,-Bsymbolic -Wl,-z,global -Wl,--no-undefined \
   -Wl,-z,max-page-size=16384 -o "$out" "$host" \
-  -Wl,--wrap=F_17cf760 -Wl,--wrap=F_17cf7e0 -Wl,--wrap=F_17cb520 \
   -Wl,--start-group "$@" -Wl,--end-group -L"${LP_LIBS:?}" -lRSOpenGL -lSDL3 -lc++_static -lc++abi \
   -laaudio -landroid -llog -ldl -lm

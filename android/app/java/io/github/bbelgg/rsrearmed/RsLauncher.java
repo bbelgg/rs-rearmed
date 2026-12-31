@@ -102,7 +102,7 @@ public class RsLauncher extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (game() == 0) RsSongs.copyFolder(this);  // (else the game's own to do)
+        if (game() == 0) RsSongs.copyFolder(this, false);  // (else the game's own to do)
         again();
     }
 
@@ -256,10 +256,11 @@ public class RsLauncher extends Activity {
         look(() -> {
             int many = RsSongs.count(this);
             long last = RsSaves.last(this, saves);
-            String folder = RsSongs.folderName(this);
+            String folder = RsSongs.folderName(this), trouble = folder != null ? RsSongs.trouble(this) : null;
             return () -> {
-                songs.setText(
-                    many + (many == 1 ? " song" : " songs") + " added" + (folder != null ? ", from " + folder : ""));
+                songs.setText(trouble != null ? trouble
+                                              : many + (many == 1 ? " song" : " songs") + " added"
+                            + (folder != null ? ", from " + folder : ""));
                 kept.setText(last > 0 ? String.format("Last played on %tF, %<tR", last) : "None yet");
             };
         });
@@ -354,7 +355,7 @@ public class RsLauncher extends Activity {
             () -> startActivityForResult(RsSongs.ask(), RsActivity.ASK_FOLDER));
         if (folder != null)
             row(c, "Copy Songs Now", "New and changed songs. This is also done each time the app opens.", () -> {
-                RsSongs.copyFolder(this);
+                RsSongs.copyFolder(this, true);
                 again();
             });
         note(in,
@@ -363,7 +364,9 @@ public class RsLauncher extends Activity {
                 + "this app, from the Files app.");
         Runnable count = () -> look(() -> {
             int n = RsSongs.count(this);
-            return () -> t.setText(n + (n == 1 ? " song" : " songs") + " added to the game's own.");
+            String trouble = folder != null ? RsSongs.trouble(this) : null;
+            return () -> t.setText(n + (n == 1 ? " song" : " songs") + " added to the game's own."
+                + (trouble != null ? "\n\n" + trouble : ""));
         });
         count.run();
         RsSongs.afterwards(() -> runOnUiThread(count));

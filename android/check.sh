@@ -48,6 +48,9 @@ if [ -n "${RS_ANDROID_APK:-}" ]; then check_apk "$RS_ANDROID_APK"; exit 0; fi
 if grep -nE 'java\.net\.(Socket|URL|Http|InetAddress|Datagram)|DownloadManager|WebView|HttpURL|android\.net\.http|openURL|ACTION_VIEW *,' \
   "$here"/app/java/io/github/bbelgg/rsrearmed/*.java "$here"/stub/java/io/github/bbelgg/rsrearmed/*.java; then echo "the app's Java names a way to the network" >&2; exit 1; fi
 ${HOST_CC:-cc} -Wall -Werror -I"$here/app" "$here/test/touch_test.c" "$here/app/rs_android_touch.c" -lm -o "$w/touch" && "$w/touch" | tail -1
+${HOST_CC:-cc} -Wall -Werror -I"$RS_SDL_AAR/prefab/modules/SDL3-Headers/include" -I"$here/app" "$here/test/typing_test.c" \
+  -o "$w/typing" && "$w/typing" >"$w/log" || { cat "$w/log" >&2; exit 1; }
+echo "a typed character goes to the game once: $(tail -1 "$w/log")"
 "$here/test/aaudio_unit_test.sh"  # (the sound's, on a made-up AAudio)
 for form in "" -DRS_ANDROID_TEST; do  # (a release's rules, and a test build's)
   # shellcheck disable=SC2086
@@ -55,13 +58,6 @@ for form in "" -DRS_ANDROID_TEST; do  # (a release's rules, and a test build's)
   "$w/rules" "$w" 2>/dev/null >"$w/log" || { cat "$w/log" >&2; exit 1; }
   echo "the offline rule's decisions${form:+, in a build for tests}: $(tail -1 "$w/log")"
 done
-# (the link's own --wrap options, so one that is missing there fails here)
-# shellcheck disable=SC2046
-${HOST_CC:-cc} -D_GNU_SOURCE -DRC_GUEST32 -I"$root/tools/ws7/recomp/runtime" "$here/test/watched_test.c" "$here/test/watched_game.c" \
-  "$here/learn-play/lp_watched.c" $(grep -o -- '-Wl,--wrap=[A-Za-z0-9_]*' "$here/learn-play/lp-link.sh") -o "$w/watched" && "$w/watched"
-# shellcheck disable=SC2046
-${HOST_CC:-cc} -D_GNU_SOURCE -I"$root/tools/ws7/recomp/runtime" "$here/test/mac_watched_test.c" "$here/test/mac_watched_game.c" \
-  "$here/mac/mac_watched.c" $(grep -o -- '-Wl,--wrap=[A-Za-z0-9_]*' "$here/mac/mac-link.sh") -o "$w/mac_watched" && "$w/mac_watched"
 ${HOST_CC:-cc} -O2 -Wall -Werror -I"$here/app" "$here/test/sha256_test.c" -o "$w/sha256"
 for n in 0 55 56 63 64 65 119 120 100000; do
   head -c $n "$here/app/rs_android_app.c" > "$w/data"

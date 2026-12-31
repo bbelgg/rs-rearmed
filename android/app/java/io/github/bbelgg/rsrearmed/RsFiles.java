@@ -24,7 +24,7 @@ public final class RsFiles extends DocumentsProvider {
             Root.COLUMN_DOCUMENT_ID, Root.COLUMN_AVAILABLE_BYTES};
     private static final String[] DOC = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE,
         Document.COLUMN_DISPLAY_NAME, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS, Document.COLUMN_SIZE};
-    private static final String TOP = "home", MOD_SETTINGS = TOP + "/game/RSMods.ini";  // (rearmed-mods')
+    private static final String TOP = RsRules.TOP;
 
     @Override public boolean onCreate() { return true; }
 
@@ -40,8 +40,7 @@ public final class RsFiles extends DocumentsProvider {
     private File file(String id) throws FileNotFoundException {
         File h = home();
         if (h == null) throw new FileNotFoundException("no storage");
-        if (!TOP.equals(id) && !id.startsWith(TOP + "/") || ("/" + id + "/").contains("/../"))
-            throw new FileNotFoundException(id);
+        if (!RsRules.isPath(id)) throw new FileNotFoundException(id);
         File f = TOP.equals(id) ? h : new File(h, id.substring(TOP.length() + 1));
         try {
             String top = h.getCanonicalPath(), p = f.getCanonicalPath();
@@ -52,16 +51,6 @@ public final class RsFiles extends DocumentsProvider {
         return f;
     }
 
-    // The game's own files, its library and image among them, stay as they were copied; its songs' folder is the
-    // player's
-    private static boolean writable(String id) {
-        if ((id + "/").startsWith(TOP + "/lib/") || (id + "/").startsWith(TOP + "/image/")
-                || (id + "/").startsWith(TOP + "/mods/")) return false;
-        if (id.equals(MOD_SETTINGS)) return true;
-        return !id.equals(TOP + "/game")
-            && (!id.startsWith(TOP + "/game/") || (id + "/").startsWith(TOP + "/game/dlc/"));
-    }
-
     // (a log is shared as the text it is. The settings aren't: the Files app would copy guitar-input.ini out as
     // .ini.txt)
     private static String kind(String name) {
@@ -69,7 +58,7 @@ public final class RsFiles extends DocumentsProvider {
     }
 
     private void add(MatrixCursor c, String id, File f) {
-        boolean dir = f.isDirectory(), w = writable(id);
+        boolean dir = f.isDirectory(), w = RsRules.writable(id);
         int flags = !w ? 0 : dir ? Document.FLAG_DIR_SUPPORTS_CREATE : Document.FLAG_SUPPORTS_WRITE;
         if (w && !TOP.equals(id) && !id.equals(TOP + "/game/dlc")) flags |= Document.FLAG_SUPPORTS_DELETE;
         c.newRow().add(Document.COLUMN_DOCUMENT_ID, id).add(Document.COLUMN_DISPLAY_NAME, f.getName())
@@ -113,13 +102,13 @@ public final class RsFiles extends DocumentsProvider {
     @Override
     public ParcelFileDescriptor openDocument(String id, String mode, CancellationSignal s)
         throws FileNotFoundException {
-        if (!"r".equals(mode) && !writable(id)) throw new FileNotFoundException(id + ": read only");
+        if (!"r".equals(mode) && !RsRules.writable(id)) throw new FileNotFoundException(id + ": read only");
         return ParcelFileDescriptor.open(file(id), ParcelFileDescriptor.parseMode(mode));
     }
 
     @Override public String createDocument(String parent, String mime, String name) throws FileNotFoundException {
         String id = parent + "/" + name.replace('/', '_');
-        if (!writable(id)) throw new FileNotFoundException(id + ": read only");
+        if (!RsRules.writable(id)) throw new FileNotFoundException(id + ": read only");
         File f = file(id);
         try {
             if (Document.MIME_TYPE_DIR.equals(mime) ? !f.mkdir() : !f.createNewFile())
@@ -132,6 +121,7 @@ public final class RsFiles extends DocumentsProvider {
 
     @Override public void deleteDocument(String id) throws FileNotFoundException {
         File f = file(id);
-        if (TOP.equals(id) || !writable(id) || !f.delete()) throw new FileNotFoundException(id + ": not deleted");
+        if (TOP.equals(id) || !RsRules.writable(id) || !f.delete())
+            throw new FileNotFoundException(id + ": not deleted");
     }
 }

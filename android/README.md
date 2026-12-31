@@ -27,10 +27,9 @@ arm64 PC's Android 17, with 4 KB and 16 KB pages: the menus, a song to its end, 
 drawn on the processor there, at 2 to 5 frames a second. (Learn & Play. The Mac game has run on the emulator alone.)
 
 One of seven runs crashed 16 seconds after a song's end, on the game's sound thread (`0x17cf690`). It is a fault of the
-game's own: the menus' thread changes a list of sound parameters with no lock while the sound thread reads it. The Linux
-edition can be made to crash the same way, and the Mac game's code reads the same. Here `lp_watched.c` puts the lock in,
-and `mac_watched.c` for the Mac game. With the list changed all the time, the app crashed in five of five runs, within a
-minute, and with the lock it ran for five minutes, through eleven times the changes of those five together.
+game's own, in both games and on every system: the menus' thread changes a list of sound parameters with no lock while
+the sound thread reads it. Both apps have the other editions' lock for it, which the sound thread never waits for
+([the built-in fixes](../docs/linux/DESIGN.md#built-in-fixes-and-mods), `RS_MODS_SOUND_LOCK`).
 
 ### The Mac game
 
@@ -114,8 +113,9 @@ game to send. Installing with adb needs no developer registered with Google.
 The app asks for the microphone at its first start: the guitar is one to Android. Without it the game has no guitar.
 
 - **The copy** goes on where it was stopped, and compares every file's SHA-256. A stored Ubisoft login is never sent.
-  Songs in `dlc/` stay behind: `deploy.py songs DIR` copies some, `RS_ANDROID_DLC=1` all. So do the game's own backups
-  of profiles, and the Mac game's `Rocksmith.ini`: the phone has its own.
+  A file of `game/Update/` that is gone on the PC goes from the phone too (players 3 and 4 switched off, say); others
+  stay. Songs in `dlc/`, custom and bought ones, stay behind: `deploy.py songs DIR` copies some, `RS_ANDROID_DLC=1` all.
+  So do the game's own backups of profiles, and the Mac game's `Rocksmith.ini`: the phone has its own.
 - **Without a cable**: `android/pack_files.py OUT` (`--edition mac OUT`) makes the same files into a few large ones.
   Download them to the phone over your own network, open the app, tap Add the Game and choose them. The order doesn't
   matter, each file is checked, and the other game's are refused. After an update of the app only the last part is new.
@@ -146,7 +146,8 @@ The app's icon opens it, and it is there again when the game ends. While the gam
 - **Settings**: the options and built-in mods of the other editions' installers that do something here, with stats on
   the screen, the frame rate (60, 90, 120) and the picture's size first. They count from the game's next start. It
   writes only what isn't the default, into `options.env` and `settings.env`, as those installers do.
-- **Songs**: a folder of the phone whose songs are copied in each time the app opens.
+- **Songs**: a folder of the phone whose songs are copied in each time the app opens. 200 MB of the phone stay free.
+  Songs that could not be copied, or a folder that can't be read any more, are told of here and once on the screen.
 - **Saves**: a copy as one ZIP file, where you choose, and one put back. Those that were there stay beside it, as
   `steam.before-<time>` and `userdata.before-<time>`. A stored Ubisoft login is left out, both ways.
 - **Log**: the last two runs' logs, given to an app you choose.
@@ -294,7 +295,6 @@ the message.
 | `compat/` | The sound: AAudio as a backend of `linux/darwin/dw_audio.c` |
 | `learn-play/lp_android.c`, `lp-link.sh` | Learn & Play's own part, and the link of the game's library |
 | `mac/mac_android.c`, `mac-link.sh` | The Mac game's own part (its start, its picture on the screen), and the link of its library |
-| `learn-play/lp_watched.c`, `mac/mac_watched.c` | A lock the game lacks, put in front of three of its functions by the link |
 | `stub/`, `build_stub.sh` | The app without a game: the phone probe |
 | `pack_apk.py`, `build_common.sh` | The APK, put together and signed; what the builds share |
 | `check.sh`, `test/` | The checks |
